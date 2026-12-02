@@ -539,7 +539,7 @@ def positive(value):
     return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
-def validate_sky_resources(resources, puff_form=False):
+def validate_sky_resources(resources, puff_form=False, inventory_version=1):
     if not isinstance(resources, list):
         raise ValueError('missing Sky resource inventory')
     names = set()
@@ -553,6 +553,12 @@ def validate_sky_resources(resources, puff_form=False):
             raise ValueError(f'duplicate Sky resource measurement: {name}')
         names.add(name)
     expected = SKY_RESOURCES | PUFF_RESOURCES if puff_form else SKY_RESOURCES
+    # Pre-cache receipts keep their original inventory. Version two records
+    # the complete inventory of the benchmark's admitted 1440p Metal recipe.
+    if inventory_version == 2:
+        expected = expected | {'cloud Sun clear columns', 'weather map column cache'}
+    elif inventory_version != 1:
+        raise ValueError(f'unknown Sky inventory version: {inventory_version}')
     if names != expected:
         missing = ', '.join(sorted(expected - names)) or 'none'
         unexpected = ', '.join(sorted(names - expected)) or 'none'
@@ -593,7 +599,7 @@ def validate_first_frame(record):
             if any(not positive(stats.get(key)) for key in
                    ('rays_traced', 'mean_samples', 'p95_samples')):
                 raise ValueError('missing traced rays, mean or p95 samples')
-            validate_sky_resources(row.get('resources'), puff_form)
+            validate_sky_resources(row.get('resources'), puff_form, row.get('sky_inventory_version', 1))
             if puff_form and not positive(row['maximum_weather_volume_fill_ns']):
                 raise ValueError('missing largest weather-volume fill')
         if (max(first['whole_frame_gpu_ns'], row['whole_frame_gpu_ns']) > 1e9 / 120

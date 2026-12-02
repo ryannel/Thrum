@@ -421,12 +421,24 @@ impl Prepared {
             })
             .collect();
         resources.extend(self.weather.volume.resource_bytes());
-        resources.extend(
+        resources.push((
+            "cloud Sun clear columns".into(),
             self.sun
                 .clear_columns()
                 .iter()
-                .map(|buffer| ("cloud Sun clear columns".into(), buffer.size())),
-        );
+                .map(wgpu::Buffer::size)
+                .sum(),
+        ));
+        if !self.weather.column_cache().is_empty() {
+            resources.push((
+                "weather map column cache".into(),
+                self.weather
+                    .column_cache()
+                    .iter()
+                    .map(wgpu::Buffer::size)
+                    .sum(),
+            ));
+        }
         resources.push(("cloud shape noise".into(), self.sun.shape_noise.bytes()));
         if let Some(map) = &self.placed_map {
             resources.extend([

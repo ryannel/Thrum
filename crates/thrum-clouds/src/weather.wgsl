@@ -15,6 +15,14 @@ struct Params {
 @group(0) @binding(4) var<storage,read> axes: array<vec2<u32>>;
 @group(0) @binding(5) var<storage,read> geometry: array<vec4<u32>>;
 
+struct ColumnPayload {
+    column: vec4<u32>,
+    depth: vec4<u32>,
+    bounds: vec4<u32>,
+    material: vec4<u32>,
+    identity: vec4<u32>,
+};
+
 fn hash(i: u32, j: u32, g: u32, stream: u32) -> u32 {
     var x = i * 0x9e3779b1u + j * 0x85ebca77u + g * 0xc2b2ae3du +
         (stream + 131u * p.integers.w) * 0x27d4eb2fu;
@@ -299,10 +307,18 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let layer = i32(p.rows.w);
     let deck_tau = deck.x * deck.y * p.material.z * (1.0 - 0.5 * (p.material.x + p.material.y));
     let top = p.deck.x + max(deck.x, heap.x);
-    textureStore(columns, q, layer, vec4(p.deck.x, top, max(deck.y, heap.y), p.deck.w));
-    textureStore(optical, q, layer, vec4(heap.z, deck_tau + heap.w, p.material.xy));
-    textureStore(optical, q, layer + i32(p.generation.y), vec4(deck, p.deck.x + heap.x, heap.w));
-    textureStore(optical, q, layer + 2 * i32(p.generation.y), vec4(p.material.z, p.deck.y, 0.0, 0.0));
     let generation = p.integers.z - u32(p.generation.x < hash(site.x, site.y, 0u, 1u));
-    textureStore(identities, q, layer, vec4(site, generation, generation_mask));
+    let payload = ColumnPayload(
+        bitcast<vec4<u32>>(vec4(p.deck.x, top, max(deck.y, heap.y), p.deck.w)),
+        bitcast<vec4<u32>>(vec4(heap.z, deck_tau + heap.w, p.material.xy)),
+        bitcast<vec4<u32>>(vec4(deck, p.deck.x + heap.x, heap.w)),
+        bitcast<vec4<u32>>(vec4(p.material.z, p.deck.y, 0.0, 0.0)),
+        vec4(site, generation, generation_mask),
+    );
+    if !column_changed(q, payload) { return; }
+    textureStore(columns, q, layer, bitcast<vec4<f32>>(payload.column));
+    textureStore(optical, q, layer, bitcast<vec4<f32>>(payload.depth));
+    textureStore(optical, q, layer + i32(p.generation.y), bitcast<vec4<f32>>(payload.bounds));
+    textureStore(optical, q, layer + 2 * i32(p.generation.y), bitcast<vec4<f32>>(payload.material));
+    textureStore(identities, q, layer, payload.identity);
 }

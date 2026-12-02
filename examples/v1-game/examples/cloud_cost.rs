@@ -252,6 +252,7 @@ async fn measure(
             "frames":whole.len(), "whole_frame_gpu_ns":mean(&whole), "pass_gpu_ns":pass_means, "pass_work":pass_work, "pass_total_gpu_ns":pass_totals,
             "maximum_sun_refill_ns":refill,
             "maximum_weather_volume_fill_ns":volume_fill,
+            "sky_inventory_version": 2,
             "resources":resources(host.cloud_resource_bytes(), volume.as_ref()),
             "view_volume_grid":volume.map(|volume| volume.grid),
             "storage":host.storage_report(), "view":host.scene_camera().map(v1_game::SceneCamera::eye),

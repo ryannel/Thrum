@@ -109,7 +109,11 @@ fn coherent_global_ramp_does_not_leave_half_second_old_rows() {
 #[test]
 fn shader_validates_and_uniform_offsets_match_rust() {
     use wgpu::naga;
-    let source = weather_shader(HeapedForm::Plumes, super::ColumnOpticalDepth::Complete);
+    let source = weather_shader(
+        HeapedForm::Plumes,
+        super::ColumnOpticalDepth::Complete,
+        true,
+    );
     let module = naga::front::wgsl::parse_str(&source).expect("weather WGSL");
     naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
@@ -308,5 +312,180 @@ fn check_plume_columns() {
         }
         assert!(counts.into_iter().all(|count| count > 0));
         writeln!(std::io::stderr().lock(), "Metal tick {tick}: counts {counts:?}, max error [top, coverage, optical depth] {errors:?}").expect("readback record");
+    }
+}
+
+thrum_test_support::macos_gpu_test! {
+    fn discarded_recenter_does_not_change_submitted_weather_columns() {
+        metal_column_retention(true);
+    }
+}
+
+thrum_test_support::macos_gpu_test! {
+    fn weather_stores_only_changed_column_payloads() {
+        metal_column_retention(false);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn metal_column_retention(check_discard: bool) {
+    use super::{
+        COLUMN_BYTES, ColumnOpticalDepth, WeatherMap, WeatherProfile, WeatherVolumeProfile,
+    };
+    use std::{io::Write as _, time::Duration};
+    use thrum_cloud_model::{Parameters, Profile, State, Type};
+    use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
+    use thrum_test_support::readback::{Mip, buffer, texture};
+
+    let Some(gpu) = thrum_test_support::gpu("weather column retention", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    let model = Profile {
+        pitch: 4600.0,
+        puff_fade: 300.0,
+        puff_erosion: 0.85,
+        period: 1800.0,
+        detail_mean: 0.5,
+        erosion: 0.61,
+    };
+    let fair = Type {
+        base: 1600.0,
+        depth: [1450.0, 3800.0],
+        liquid_water: 0.00032,
+        droplet_radius: 0.000_012,
+        deck: 0.0,
+        profile: [0.25, 0.47],
+    };
+    let size = 32;
+    let levels = 2;
+    let plane = (size * size) as usize;
+    let read = |map: &WeatherMap| {
+        map.textures()
+            .each_ref()
+            .map(|t| texture(&gpu.device, &gpu.queue, t, Mip::level(0), ..))
+    };
+    let frame = Duration::from_secs_f64(1.0 / 60.0);
+    let time = |tick| EffectTime {
+        epoch: 1,
+        timeline: 1,
+        tick,
+        tick_duration: frame,
+        alpha: 0.0,
+        display_phase: 0.0,
+        capture: false,
+    };
+    let record = |map: &mut WeatherMap, tick, state: &State, x, submit| {
+        map.upload(&gpu.queue, time(tick), state, [x, 16.0])
+            .expect("weather upload");
+        assert!(map.runs(), "the recording selects column updates");
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        map.encode(&mut encoder.begin_compute_pass(&Default::default()));
+        if submit {
+            gpu.queue.submit([encoder.finish()]);
+            map.submitted();
+        }
+    };
+    let run = |discard| {
+        let types = vec![
+            Type {
+                base: 1700.0,
+                depth: [900.0, 2600.0],
+                deck: 0.5,
+                ..fair
+            },
+            fair,
+        ];
+        let mut map = WeatherMap::new_with_heaped_form(
+            &DeviceSite::untracked(gpu.device.clone()),
+            39,
+            model,
+            types,
+            WeatherProfile {
+                size,
+                texels: vec![480.0, 3200.0],
+                maximum_age: 0.5,
+            },
+            WeatherVolumeProfile {
+                size: 16,
+                voxels: vec![480.0],
+                parts: [1, 1],
+                key_interval: 2,
+            },
+            (HeapedForm::Plumes, ColumnOpticalDepth::DeckOnly),
+        )
+        .expect("plume map");
+        map.rebuild(1, 1);
+        let mut state = State::new(
+            Parameters {
+                coverage: if check_discard { 0.69 } else { 0.5 },
+                kind: if check_discard { 0.0 } else { 1.0 },
+                wind: [0.0; 2],
+                time_scale: 1.0,
+            },
+            5.0,
+            0,
+        )
+        .expect("weather");
+        record(&mut map, 0, &state, 0.0, true);
+        let prior = (!check_discard).then(|| read(&map));
+        if discard {
+            record(&mut map, 0, &state, -1.0, false);
+        }
+        state.step(1, frame.as_secs_f64()).expect("weather step");
+        record(&mut map, 1, &state, 0.0, true);
+        let current = read(&map);
+        if let Some(prior) = prior {
+            let mut visits = 0;
+            let mut changes = 0;
+            let mut stores = 0;
+            assert_eq!(map.column_cache().len(), levels);
+            for (lev, cache) in map.column_cache().iter().enumerate() {
+                let bytes = buffer(&gpu.device, &gpu.queue, cache, ..);
+                let (start, count) = map.pending.ranges[lev];
+                visits += size * count;
+                for (column, entry) in bytes.chunks_exact(COLUMN_BYTES as usize).enumerate() {
+                    let at = lev * plane + column;
+                    let differs = |field: usize, index: usize| {
+                        prior[field][16 * index..16 * (index + 1)]
+                            != current[field][16 * index..16 * (index + 1)]
+                    };
+                    let changed = differs(0, at)
+                        || differs(2, at)
+                        || (0..3).any(|layer| differs(1, at + layer * levels * plane));
+                    let row = u32::try_from(column / size as usize).expect("bounded column");
+                    let visited = (row + size - start) % size < count;
+                    let stored =
+                        u32::from_le_bytes(entry[56..60].try_into().expect("store stamp")) == 1;
+                    assert!(!changed || visited, "untouched row changed");
+                    assert_eq!(stored, changed, "a store is issued iff the payload changes");
+                    changes += u32::from(changed);
+                    stores += u32::from(stored);
+                }
+            }
+            assert!(0 < changes && changes < visits);
+            writeln!(std::io::stderr().lock(),
+                "Metal seed 39, tick 1: {visits} visits, {changes} changed payloads, {stores} stores of {COLUMN_BYTES}-byte columns"
+            ).expect("readback record");
+        }
+        current
+    };
+    let straight = run(false);
+    if check_discard {
+        let interrupted = run(true);
+        let differences = straight
+            .each_ref()
+            .iter()
+            .zip(&interrupted)
+            .map(|(a, b)| {
+                a.chunks_exact(16)
+                    .zip(b.chunks_exact(16))
+                    .filter(|(x, y)| x != y)
+                    .count()
+            })
+            .collect::<Vec<_>>();
+        writeln!(std::io::stderr().lock(), "Metal column, optical and identity texel differences after discarded recenter: {differences:?}")
+            .expect("record the comparison");
+        assert_eq!(differences, [0; 3]);
     }
 }

@@ -282,7 +282,11 @@ fn snapshot(
                 clear_columns.len(),
                 graph.pass_names().filter(|name| is_sun_path(name)).count()
             );
-            let storage = chart.resource_indices_excluding(&storage, clear_columns.into_iter());
+            let is_weather_map = |name: &str| name.ends_with(": cloud weather map");
+            let weather =
+                thrum_render::registry_audit::persistent_read_writes(&graph, is_weather_map);
+            let storage = chart
+                .resource_indices_excluding(&storage, clear_columns.into_iter().chain(weather));
             if historical {
                 let light = thrum_test_support::BeforeLightSplit::new(&graph);
                 records.push_str(&light.resource_indices(&storage));

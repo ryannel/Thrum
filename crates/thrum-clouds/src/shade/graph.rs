@@ -104,6 +104,21 @@ pub(super) fn declaration(
             A::StorageRead,
         ));
     }
+    for (i, cache) in gpu.weather.column_cache().iter().enumerate() {
+        let resource = resources.len();
+        resources.push((
+            D::Buffer {
+                bytes: cache.size(),
+                usage: cache.usage(),
+            },
+            S::Persistent {
+                owner: 115 + i as u64,
+                epoch,
+                initialized: true,
+            },
+        ));
+        weather.push(access(resource, 0..cache.size(), A::StorageReadWrite));
+    }
     let mut passes = vec![EffectPass {
         name: crate::weather::PASS.into(),
         cadence: EffectCadence::TimeSliced,

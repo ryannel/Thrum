@@ -7,6 +7,7 @@ use thrum_render::{
 
 pub(crate) const PASS: &str = "cloud weather map";
 const OPTICAL_SECTIONS: u32 = 3;
+const COLUMN_BYTES: u64 = 80;
 
 /// The retained heaped reconstruction read from the weather map past the volume.
 pub const fn far_form() -> &'static str {
@@ -73,6 +74,8 @@ pub struct WeatherMap {
     textures: [wgpu::Texture; 3],
     uniforms: Vec<wgpu::Buffer>,
     axes: Vec<wgpu::Buffer>,
+    uploaded_origins: Vec<Option<[f64; 2]>>,
+    column_cache: Vec<wgpu::Buffer>,
     puff_sources: Vec<wgpu::Buffer>,
     geometry: Vec<geometry::Word>,
     source_bytes: u64,
@@ -91,11 +94,24 @@ pub(crate) enum ColumnOpticalDepth {
     DeckOnly,
 }
 
-fn weather_shader(form: HeapedForm, depth: ColumnOpticalDepth) -> String {
+fn weather_shader(form: HeapedForm, depth: ColumnOpticalDepth, cache: bool) -> String {
     use std::fmt::Write as _;
     let mut source = geometry::shader(include_str!("weather.wgsl"), form);
     let complete = matches!(depth, ColumnOpticalDepth::Complete);
     writeln!(source, "\nconst HEAPED_COLUMN_DEPTH: bool = {complete};").expect("write to string");
+    writeln!(
+        source,
+        "\nconst RECORD_COLUMN_WRITES: bool = {};",
+        cfg!(test)
+    )
+    .expect("write to string");
+    if cache {
+        source.push_str(include_str!("weather/column_cache.wgsl"));
+    } else {
+        source.push_str(
+            "fn column_changed(q: vec2<i32>, payload: ColumnPayload) -> bool { return true; }",
+        );
+    }
     source + include_str!("weather/plume_column.wgsl")
 }
 
@@ -111,6 +127,9 @@ impl WeatherMap {
     }
     pub(crate) fn axes(&self) -> &[wgpu::Buffer] {
         &self.axes
+    }
+    pub(crate) fn column_cache(&self) -> &[wgpu::Buffer] {
+        &self.column_cache
     }
     pub(crate) fn puff_sources(&self) -> &[wgpu::Buffer] {
         &self.puff_sources
@@ -256,9 +275,28 @@ impl WeatherMap {
                 view_formats: &[],
             })
         });
+        let cache_bytes = u64::from(profile.size).pow(2) * COLUMN_BYTES;
+        let cache = cache_bytes <= limits.max_storage_buffer_binding_size
+            && cache_bytes <= limits.max_buffer_size
+            && limits.max_storage_buffers_per_shader_stage >= 3;
+        let column_cache: Vec<_> = (0..if cache { layers } else { 0 })
+            .map(|_| {
+                device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("weather map column cache"),
+                    size: cache_bytes,
+                    usage: wgpu::BufferUsages::STORAGE
+                        | if cfg!(test) {
+                            wgpu::BufferUsages::COPY_SRC
+                        } else {
+                            wgpu::BufferUsages::empty()
+                        },
+                    mapped_at_creation: false,
+                })
+            })
+            .collect();
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("weather field"),
-            source: wgpu::ShaderSource::Wgsl(weather_shader(form, depth).into()),
+            source: wgpu::ShaderSource::Wgsl(weather_shader(form, depth, cache).into()),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(PASS),
@@ -318,36 +356,45 @@ impl WeatherMap {
             .iter()
             .zip(&axes)
             .zip(&puff_sources)
-            .map(|((uniform, axes), sources)| {
+            .enumerate()
+            .map(|(level, ((uniform, axes), sources))| {
+                let entries = [
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: uniform.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&views[0]),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&views[1]),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&views[2]),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: axes.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: sources.as_entire_binding(),
+                    },
+                ];
+                let entries: Vec<_> = entries
+                    .into_iter()
+                    .chain(column_cache.get(level).map(|cache| wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: cache.as_entire_binding(),
+                    }))
+                    .collect();
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("weather level"),
                     layout: &layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: uniform.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&views[0]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(&views[1]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::TextureView(&views[2]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 4,
-                            resource: axes.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 5,
-                            resource: sources.as_entire_binding(),
-                        },
-                    ],
+                    entries: &entries,
                 })
             })
             .collect();
@@ -374,6 +421,8 @@ impl WeatherMap {
             textures,
             uniforms,
             axes,
+            uploaded_origins: vec![None; levels],
+            column_cache,
             puff_sources,
             geometry: Vec::new(),
             source_bytes: 0,
@@ -440,10 +489,14 @@ impl WeatherMap {
                 self.pending.stamps[level].clone_from(&self.stamps[level]);
                 continue;
             }
-            if reset {
+            // Queue writes survive a dropped encoder. Track the uploaded axes
+            // independently of the submitted map anchor, including on return
+            // to the previously submitted origin.
+            if self.uploaded_origins[level].is_none_or(|uploaded| !same_origin(uploaded, origin)) {
                 let axes = texel_axes(origin, *texel, self.model, self.profile.size)?;
                 self.source_bytes += (axes.len() * size_of::<u32>()) as u64;
                 queue.write_buffer(&self.axes[level], 0, bytemuck::cast_slice(&axes));
+                self.uploaded_origins[level] = Some(origin);
             }
             let rows = &mut self.pending.stamps[level];
             rows.clone_from(&self.stamps[level]);
@@ -468,6 +521,12 @@ impl WeatherMap {
                 ],
                 kind,
             )?;
+            uniform.generation[2] = u32::from(step == EffectStep::Reset);
+            #[cfg(test)]
+            {
+                uniform.generation[3] = u32::try_from(time.tick & u64::from(u32::MAX))
+                    .expect("low word of the submitted tick");
+            }
             self.geometry.clear();
             let first = count.min(self.profile.size - start);
             let bin_width = *texel * (self.model.pitch / (12.0 * texel)).ceil().max(1.0);
