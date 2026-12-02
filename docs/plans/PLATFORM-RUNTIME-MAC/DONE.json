@@ -172,7 +172,7 @@
         "TEST-SUPPORT:WP7"
       ],
       "name": "The running world commits a tick while its Metal device is unavailable on a busy Mac",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "One live authoritative world commits during real device loss and draws its committed state on the successor.",
       "items": [
         {
@@ -182,8 +182,8 @@
           "lock": "gpu",
           "ask": "Trace the controlled clock from the resident worker to the replacement frame observation. Can a scheduling delay create extra due ticks? Do the tick observations bracket a commit after destruction and before replacement while the same owner is running, with health errors propagated and the normal queue and overload rules in force?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4/README.md",
           "verdict": "",
           "review": ""
         }
