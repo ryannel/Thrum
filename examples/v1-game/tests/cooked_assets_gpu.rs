@@ -1127,6 +1127,11 @@ fn a_fetched_generation_draws_like_the_mapped_store_case(
     gpu: &thrum_test_support::Gpu,
     path: CookedDrawPath,
 ) {
+    // This compares product paths at the same clock, not full-size image quality.
+    const PARITY_EXTENT: [u32; 2] = [thrum_test_support::target::SIZE; 2];
+    const STEP: Duration = Duration::from_millis(16);
+    const END: Duration = Duration::from_millis(16 * 120);
+    const WARM_TAIL: Duration = Duration::from_millis(16 * 8);
     let sources = Sources::new("g5-remote", tree(64));
     let cook = &sources.cook;
     let (_cooker, _) = sources.cook_all();
@@ -1173,7 +1178,7 @@ fn a_fetched_generation_draws_like_the_mapped_store_case(
                 &device,
                 &queue,
                 &capabilities,
-                FrameConfig::offscreen([640, 360]),
+                FrameConfig::offscreen(PARITY_EXTENT),
             )
             .await;
             let assets = CookedAssets::new(config(source)).expect("rigid placements");
@@ -1183,19 +1188,39 @@ fn a_fetched_generation_draws_like_the_mapped_store_case(
             assert_eq!(stats.lock().expect("stats").draw_path, Some(path));
             let mut clock = Duration::ZERO;
             wait_for(&mut host, &device, &stats, 1, &mut clock);
-            // Same world time for both, so only the product path can differ.
-            while clock < Duration::from_millis(16 * 120) {
-                clock += Duration::from_millis(16);
-                host.drive(clock, None).expect("frame");
+            // Step both worlds to the same observation time. After the upload, only
+            // the common tail needs to render to establish the compared frame history.
+            let warm_from = END - WARM_TAIL;
+            assert!(clock <= warm_from, "upload missed the comparison window");
+            while clock < warm_from {
+                clock += STEP;
+                host.advance_without_rendering(clock).expect("advance");
+            }
+            while clock < END {
+                clock += STEP;
+                assert!(host.drive(clock, None).expect("frame").submitted);
                 settle(&mut host, &device);
             }
-            frames.push(host.capture_pixels().expect("capture"));
+            let pixels = host.capture_pixels().expect("capture");
+            assert_eq!(
+                pixels.len(),
+                (PARITY_EXTENT[0] * PARITY_EXTENT[1] * 4) as usize
+            );
+            frames.push(pixels);
             let stats = stats.lock().expect("stats");
             assert!(stats.errors.is_empty(), "{:?}", stats.errors);
             assert_eq!(stats.swaps[0].texture_profile, Some(Profile::Portable));
+            assert!(
+                match path {
+                    CookedDrawPath::Indirect => stats.indexed_indirect_draws,
+                    CookedDrawPath::Direct => stats.indexed_direct_draws,
+                    _ => unreachable!("expected an indexed test path"),
+                } > 0,
+                "the parity sample must contain cooked draws"
+            );
         }
-        save("remote-store", &frames[0]);
-        save("remote-fetched", &frames[1]);
+        save_at_extent("remote-store", PARITY_EXTENT, &frames[0]);
+        save_at_extent("remote-fetched", PARITY_EXTENT, &frames[1]);
         assert_eq!(changed_pixels(&frames[0], &frames[1]), 0);
     });
     drop(server);
