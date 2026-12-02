@@ -19,6 +19,7 @@ EXIT = GAME / 'assets/exit'
 sys.path.insert(0, str(EXIT))
 import exit_terrain
 from solar_clearance import verify_sun
+from rock_sections import cliff_mesh
 
 ROUTE = GAME / 'routes/exit-flythrough.json'
 COUNTS = (10_000, 1_500)
@@ -27,26 +28,31 @@ SWEEP = ((8, 4), (16, 8), (32, 12))
 TRIANGLE_CAP = 48
 
 
+def read_mesh(source, name):
+    doc = json.loads((source / f'{name}.gltf').read_text())
+    primitive = doc['meshes'][0]['primitives'][0]
+    blob = (source / doc['buffers'][0]['uri']).read_bytes()
+
+    def read(index, fmt, component):
+        accessor = doc['accessors'][index]
+        view = doc['bufferViews'][accessor['bufferView']]
+        assert accessor['componentType'] == component and 'byteStride' not in view
+        start = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+        end = start + accessor['count'] * struct.calcsize(fmt)
+        return list(struct.iter_unpack(fmt, blob[start:end]))
+
+    positions = read(primitive['attributes']['POSITION'], '<3f', 5126)
+    indices = read(primitive['indices'], '<H', 5123)
+    triangles = [tuple(item[0] for item in indices[i:i + 3])
+                 for i in range(0, len(indices), 3)]
+    return positions, triangles
+
+
 class Terrain:
     """Sample the actual position and index accessors of the shipped glTF."""
 
     def __init__(self, source=EXIT):
-        doc = json.loads((source / 'terrain.gltf').read_text())
-        primitive = doc['meshes'][0]['primitives'][0]
-        blob = (source / doc['buffers'][0]['uri']).read_bytes()
-
-        def read(index, fmt, component):
-            accessor = doc['accessors'][index]
-            view = doc['bufferViews'][accessor['bufferView']]
-            assert accessor['componentType'] == component and 'byteStride' not in view
-            start = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
-            end = start + accessor['count'] * struct.calcsize(fmt)
-            return list(struct.iter_unpack(fmt, blob[start:end]))
-
-        self.positions = read(primitive['attributes']['POSITION'], '<3f', 5126)
-        indices = read(primitive['indices'], '<H', 5123)
-        self.triangles = [tuple(item[0] for item in indices[i:i + 3])
-                          for i in range(0, len(indices), 3)]
+        self.positions, self.triangles = read_mesh(source, 'terrain')
         # Exit subdivisions are contained by the original grid cells.
         # Bin the actual indexed triangles for both height and sight-line queries.
         xs, zs = generate.terrain_axes()
@@ -364,13 +370,15 @@ def write_terrain(output):
     try:
         generate.ROOT = output
         report = generate.write_mesh('terrain', exit_terrain.mesh(), material)
+        cliff = generate.write_mesh('exit-cliff', cliff_mesh(generate), material)
     finally:
         generate.ROOT = root
     print(f'exit terrain: {report["vertices"]} vertices, {report["triangles"]} triangles')
+    print(f'exit cliff: {cliff["vertices"]} vertices, {cliff["triangles"]} triangles')
 
 
 def verify_terrain(write):
-    names = ('terrain.gltf', 'terrain.bin')
+    names = ('terrain.gltf', 'terrain.bin', 'exit-cliff.gltf', 'exit-cliff.bin')
     if write:
         write_terrain(EXIT)
     with tempfile.TemporaryDirectory(prefix='exit-terrain-', dir=Path.cwd() / 'tmp') as scratch:
@@ -380,6 +388,47 @@ def verify_terrain(write):
             assert (path / name).read_bytes() == (EXIT / name).read_bytes(), (
                 f'exit {name} does not regenerate byte for byte')
 
+
+
+def verify_cliff(entities, loops, keys):
+    points, indices = read_mesh(EXIT, 'exit-cliff')
+    faces = [tuple(points[i] for i in tri) for tri in indices]
+    # The protected region is a union of half-planes, so all of each
+    # triangle stays out if all its vertices are on the unprotected side.
+    assert not any(exit_terrain.protected(x, z) for x, _, z in points)
+    # A horizontal enclosing disc bounds all of each triangle, not
+    # just its vertices. Its separation holds along the whole route.
+    minimum_path = math.inf
+    for face in faces:
+        horizontal = [(x, z) for x, _, z in face]
+        center = tuple(sum(axis) / 3 for axis in zip(*horizontal))
+        radius = max(math.dist(center, point) for point in horizontal)
+        minimum_path = min(minimum_path, path_distance(*center, keys) - radius)
+    assert minimum_path > 0., minimum_path
+    low = tuple(min(p[i] for p in points) for i in range(3))
+    high = tuple(max(p[i] for p in points) for i in range(3))
+    clearance = math.inf
+
+    def loop_clearance(center, extent, radius):
+        if any(center[i] + extent[i] + radius < low[i]
+               or center[i] - extent[i] - radius > high[i] for i in (0, 2)):
+            return math.inf
+        return center[1] - extent[1] - radius - high[1]
+
+    for entity, (center, extent, _, _) in zip(entities, loops):
+        clearance = min(clearance, loop_clearance(center, extent, 2 * entity[-1]))
+    assert clearance > 12., clearance
+    # An otherwise identical loop translated into the actual cliff bounds
+    # may not pass the continuous whole-footprint test.
+    target = tuple(sum(axis) / 3 for axis in zip(*faces[0]))
+    extent = (1., 1., 1.)
+    start = loop_position((0., 0., 0.), extent, 100, 0, 0)
+    center = tuple(position - delta for position, delta in zip(target, start))
+    assert math.dist(target, loop_position(center, extent, 100, 0, 0)) < 1e-8
+    assert loop_clearance(center, extent, 2.) < 0.
+    print(f'Cliff mesh: {len(indices)} triangles; continuous path clearance {minimum_path:.2f} m; '
+          f'balloon clearance {clearance:.2f} m; intersecting loop refused')
+    return faces
 
 
 def verify_terrain_edges(terrain):
@@ -511,7 +560,8 @@ def main():
     verify_protected_ground(terrain, valley)
     verify_surface(terrain, valley, args.write_terrain)
     eye = json.loads((SOURCE / 'scene.json').read_text())['camera']['position_m']
-    verify_sun(terrain, valley, eye)
+    landforms = verify_cliff(layout['entities'], layout['loops'], keys)
+    verify_sun(terrain, valley, eye, landforms)
     print(f'{COUNTS[0]} entities, {COUNTS[1]} loops, minimum sampled terrain clearance {sampled:.2f} m, '
           f'continuous lower bound {bounded:.2f} m')
     print(f'{COUNTS[0] - COUNTS[1]} still props intersect the terrain below their exposed tops')

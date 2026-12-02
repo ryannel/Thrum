@@ -61,7 +61,7 @@ def blocked(terrain, eye, ray):
     return False
 
 
-def verify_sun(exit_terrain, valley_terrain, eye):
+def verify_sun(exit_terrain, valley_terrain, eye, landforms=()):
     # Ask the public fixture the game uses for its solar directions. The
     # angle is authoring data from the renderer's shared shader constant.
     repo = Path(__file__).resolve().parents[4]
@@ -74,13 +74,14 @@ def verify_sun(exit_terrain, valley_terrain, eye):
                   (row.split() for row in rows)}
     assert list(directions) == list(range(1720, 1791))
 
-    def occlusion(terrain, step):
-        return [blocked(terrain, eye, ray) for ray in sun_rays(directions[step], radius)]
+    def occlusion(terrain, step, meshes=()):
+        return [blocked(terrain, eye, ray) or any(intersects(eye, ray, face) for face in meshes)
+                for ray in sun_rays(directions[step], radius)]
 
     blocked_by_hour = {}
     for step in directions:
         expected = occlusion(valley_terrain, step)
-        actual = occlusion(exit_terrain, step)
+        actual = occlusion(exit_terrain, step, landforms)
         assert actual == expected, f'Sun occlusion at {step/100:.2f} h: valley {expected}, exit {actual}'
         blocked_by_hour[step] = sum(actual)
     assert blocked_by_hour[1740] == 0 and blocked_by_hour[1790] == 9

@@ -1,8 +1,7 @@
 """Section drawings for the rock at the exit lookout and above its wash.
 
-The contours are projected into the heightfield, not shipped as separate
-instances. Their broken crowns, detached shoulders and talus share the same
-surface as footing, Ground weather and the Sun sight lines.
+The close crowns have opposing faces and undercuts and are placed as one
+cliff mesh. The distant shoulders can still be projected into the heightfield.
 """
 
 from math import exp
@@ -15,6 +14,7 @@ class Outcrop:
               z + dz * width + shift_z) for dx, dz in outline]
             for width, shift_x, shift_z, height, dip_x, dip_z in beds
         ]
+        self.rings = rings
         crown = rings[0]
         self.faces = [(crown[0], crown[i], crown[i + 1]) for i in range(1, len(crown) - 1)]
         for inner, outer in zip(rings, rings[1:]):
@@ -48,7 +48,8 @@ OUTCROPS = (
     Outcrop(-18.5, 33.5,
             ((-6.1, -1.5), (-3.7, -4.5), (1.3, -3.4), (5.8, -1.4),
              (4.4, 3.2), (-.8, 4.7), (-5.1, 2.8)),
-            ((.57, .6, -.4, 238.65, -.19, .23), (.67, -.2, -.5, 237.1, .06, -.23), (.81, -.7, .5, 235.4, .29, -.25),
+            ((.66, .3, -.35, 238.5, -.11, .33), (.58, -.35, -.2, 237.4, .06, -.23),
+             (.71, -.8, .15, 235.7, .29, -.25),
              (.88, -.5, .2, 233.6, .29, -.17), (1.25, -2.7, .9, 223.1, -.21, .29),
              (1.55, -2.2, 1.1, 189., 0., 0.))),
     Outcrop(-27.6, 40.3,
@@ -65,7 +66,8 @@ OUTCROPS = (
     Outcrop(-20.1, 1.0,
             ((-5.8, -1.2), (-2.1, -4.0), (3.4, -2.6), (4.3, .3), (2.3, 2.7),
              (-.5, 4.2), (-5.5, 1.6)),
-            ((.55, .4, .1, 237.8, -.32, .26), (.68, -.42, .3, 236.2, -.12, .23), (.85, -1.0, -.5, 234.55, .26, -.12),
+            ((.67, .1, .4, 237.65, -.31, .23), (.50, -.9, .25, 236.72, -.12, .23),
+             (.85, -1.0, -.5, 234.55, .26, -.12),
              (.94, -1.6, -.3, 230.7, .36, .12), (1.26, -1.2, .5, 214.1, -.36, .32),
              (1.61, -2.1, .5, 189., 0., 0.))),
     Outcrop(-29.5, -8.0,
@@ -112,10 +114,30 @@ def rock_sections(x, z, height, north_clearance):
         seam = north_clearance - 3.8 + shear * (z - centre)
         north_clefts += depth * exp(-((z - centre) / along)**2 - (seam / 3.1)**2)
     height -= 9.0 * southern_notch + 12. * northern_notch + north_clefts
-    for rock in OUTCROPS:
+    for rock in OUTCROPS[6:]:
         height = rock.above(x, z, height)
     # Part of the left bank has shed its upper bed into the wash. Its
     # fracture crosses the face obliquely and dies out in the talus.
     slit = z - 222. + .43 * (x + 394.)
     fall = exp(-(slit / 10.5)**2 - ((x + 387.) / 31.)**2)
     return height - 13.5 * fall
+
+
+def cliff_mesh(valley):
+    """The exposed side of each off-angle bed remains solid below its crown."""
+    points, normals, uv, indices = [], [], [], []
+    for rock in OUTCROPS[:6]:
+        toe = rock.rings[-1]
+        assert all(point[1] == toe[0][1] for point in toe)
+        # The authored rings run counter-clockwise in X/Z, which faces
+        # down in the world's Y-up coordinates. Flip every shell face.
+        faces = [(a, c, b) for a, b, c in rock.faces]
+        faces.extend((toe[0], toe[i], toe[i + 1]) for i in range(1, len(toe) - 1))
+        for a, b, c in faces:
+            normal = valley.unit(valley.cross(valley.sub(b, a), valley.sub(c, a)))
+            indices.append(tuple(range(len(points), len(points) + 3)))
+            for x, y, z in (a, b, c):
+                points.append((x, y, z))
+                normals.append(normal)
+                uv.append(valley.ground_uv(x + .72 * (y - 232.), z + .37 * (y - 232.)))
+    return points, normals, uv, indices
