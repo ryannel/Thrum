@@ -10,19 +10,31 @@ fn gpu_progress_under_controlled_delay_child() {
     let Ok(scenario) = std::env::var("THRUM_PROGRESS_CHILD") else {
         return;
     };
-    let guard = Pending::start(OPERATION, "frame 42, tick 7", Timer::Controlled);
+    let (timer, advances) = mpsc::channel::<(Duration, mpsc::Sender<()>)>();
+    let guard = Pending::start(OPERATION, "frame 42, tick 7", move |disarm| {
+        loop {
+            if !matches!(disarm.try_recv(), Err(mpsc::TryRecvError::Empty)) {
+                return false;
+            }
+            match advances.recv_timeout(super::super::wait::INTERVAL) {
+                Ok((elapsed, _)) if elapsed >= HANG_ALLOWANCE => return true,
+                Ok((_, observed)) => {
+                    let _ = observed.send(());
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return false,
+            }
+        }
+    });
     guard.observe(IDENTITY);
-    let timer = guard.signal.clone();
     let (producer, images) = mpsc::channel::<Result<(u64, [u8; 4]), &'static str>>();
     let mut first = true;
     let result = guard.wait(|_| {
         if std::mem::take(&mut first) {
             assert!(matches!(images.try_recv(), Err(mpsc::TryRecvError::Empty)));
-            let (seen, acknowledgment) = mpsc::sync_channel(0);
+            let (seen, acknowledgment) = mpsc::channel();
             // Put the pending wait beyond its old ten-second limit.
-            timer
-                .send(Signal::AdvanceTo(Duration::from_secs(11), seen))
-                .unwrap();
+            timer.send((Duration::from_secs(11), seen)).unwrap();
             acknowledgment.recv().unwrap();
             return Ok(None);
         }
@@ -30,8 +42,8 @@ fn gpu_progress_under_controlled_delay_child() {
             "delivered" => producer.send(Ok((42, [12, 34, 56, 255]))).unwrap(),
             "error" => producer.send(Err("original capture failed")).unwrap(),
             "silent" => {
-                let (seen, _acknowledgment) = mpsc::sync_channel(0);
-                timer.send(Signal::AdvanceTo(HANG_ALLOWANCE, seen)).unwrap();
+                let (seen, _acknowledgment) = mpsc::channel();
+                timer.send((HANG_ALLOWANCE, seen)).unwrap();
                 // Model even a blocked poll. Keep the producer connected until the watchdog exits.
                 std::hint::black_box(&producer);
             }
@@ -44,9 +56,9 @@ fn gpu_progress_under_controlled_delay_child() {
         "error" => assert_eq!(result, Err("original capture failed")),
         _ => panic!("the silent producer cannot return"),
     }
-    let (seen, _) = mpsc::sync_channel(0);
+    let (seen, _) = mpsc::channel();
     assert!(
-        timer.send(Signal::AdvanceTo(HANG_ALLOWANCE, seen)).is_err(),
+        timer.send((HANG_ALLOWANCE, seen)).is_err(),
         "delivery or an explicit error disarms and joins the watchdog"
     );
 }

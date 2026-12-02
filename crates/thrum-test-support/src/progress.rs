@@ -13,25 +13,12 @@ use std::{
 
 const HANG_ALLOWANCE: Duration = Duration::from_secs(120);
 
-enum Signal {
-    Disarm,
-    #[cfg(test)]
-    AdvanceTo(Duration, mpsc::SyncSender<()>),
-}
-
-#[derive(Clone, Copy)]
-enum Timer {
-    Wall(Instant),
-    #[cfg(test)]
-    Controlled,
-}
-
 /// A watchdog for one pending operation, independent of the thread doing the work.
 /// Dropping it disarms that operation. Progress updates never extend its allowance.
 pub struct Pending {
     operation: &'static str,
     identity: Arc<Mutex<String>>,
-    signal: mpsc::Sender<Signal>,
+    disarm: mpsc::Sender<()>,
     watchdog: Option<JoinHandle<()>>,
 }
 
@@ -41,17 +28,27 @@ impl Pending {
     /// # Panics
     /// Panics if the watchdog thread cannot start.
     pub fn new(operation: &'static str, identity: impl Display) -> Self {
-        Self::start(operation, identity, Timer::Wall(Instant::now()))
+        let started = Instant::now();
+        Self::start(operation, identity, move |disarm| {
+            matches!(
+                disarm.recv_timeout(HANG_ALLOWANCE.saturating_sub(started.elapsed())),
+                Err(RecvTimeoutError::Timeout)
+            )
+        })
     }
 
-    fn start(operation: &'static str, identity: impl Display, timer: Timer) -> Self {
+    fn start(
+        operation: &'static str,
+        identity: impl Display,
+        expired: impl FnOnce(mpsc::Receiver<()>) -> bool + Send + 'static,
+    ) -> Self {
         let identity = Arc::new(Mutex::new(identity.to_string()));
         let pending = Arc::clone(&identity);
-        let (signal, receive) = mpsc::channel();
+        let (disarm, receive) = mpsc::channel();
         let watchdog = thread::Builder::new()
             .name("thrum-test-watchdog".into())
             .spawn(move || {
-                if !expired(&receive, timer) {
+                if !expired(receive) {
                     return;
                 }
                 let identity = pending
@@ -65,7 +62,7 @@ impl Pending {
         let guard = Self {
             operation,
             identity,
-            signal,
+            disarm,
             watchdog: Some(watchdog),
         };
         guard.announce();
@@ -181,28 +178,9 @@ impl Pending {
 
 impl Drop for Pending {
     fn drop(&mut self) {
-        drop(self.signal.send(Signal::Disarm));
+        let _ = self.disarm.send(());
         if let Some(watchdog) = self.watchdog.take() {
             drop(watchdog.join());
-        }
-    }
-}
-
-fn expired(receive: &mpsc::Receiver<Signal>, timer: Timer) -> bool {
-    match timer {
-        Timer::Wall(started) => matches!(
-            receive.recv_timeout(HANG_ALLOWANCE.saturating_sub(started.elapsed())),
-            Err(RecvTimeoutError::Timeout)
-        ),
-        #[cfg(test)]
-        Timer::Controlled => {
-            while let Ok(Signal::AdvanceTo(elapsed, observed)) = receive.recv() {
-                if elapsed >= HANG_ALLOWANCE {
-                    return true;
-                }
-                let _ = observed.send(());
-            }
-            false
         }
     }
 }
