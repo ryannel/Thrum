@@ -232,3 +232,8 @@
   indirect paths. Each path witnessed the final-copy discard and produced equal submitted copy-byte
   totals, equal upload frame counts and byte-identical final pixels.
   [Metal output and source audit](../../../.orchestrate/evidence/CONTENT-LOOP/WP7/README.md)
+- 2026-12-02 The isolated merge candidate passed WP7.1, but the neighboring fetched/mapped parity
+  guard exceeded the gate's ten-second cutoff twice. The parity fixture now uses the kit's small
+  target and steps the same world clock without rendering until a common eight-frame tail. Both indexed
+  paths still check the portable texture selection and compare full-target pixels. The focused Metal
+  parity run passed in 1.201 s. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP7/metal-parity-tail-dec02.log)
