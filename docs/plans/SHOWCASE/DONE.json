@@ -474,8 +474,8 @@
           "statement": "On the Mac, from the lookout turned west, the exit scene reads as a rock ledge above a desert valley. The ledge's far edge is broken rock with ground falling away below it, landforms stand at three or more distances between the ledge and the west ridge, and the far floor carries relief. The Sun's disk is clear above the land at 17.4 h and hidden by the west ridge at 17.9 h, and the four authored stops show what the stop table gives them.",
           "inspect": "Capture the exit scene with the Mac's fixed engine capture, on either recipe: the `sunset-clear-sun` and `sunset-sun` presets, each again at yaw -70 and -110, the west view (yaw -90, pitch 0) at 12 h, and the other four presets. Judge each frame whole at player size before any crop. These frames are in the light main has, so the 17.9 h frames are judged here for the ledge's outline and the Sun alone; WP11.5 judges the drop and the dunes at that stop. 1. Seen whole, do the west frames at 12 h and 17.4 h read as the view from a rock ledge over a desert valley that steps back to a far ridge, as open country in Red Dead Redemption 2's New Austin does, and not as a flat strip in front of a backdrop? 2. In all seven west frames, does the ledge's far edge vary in distance and height across the frame, with no straight level line running the frame's width? 3. In the west view at 12 h and in the `sunset-clear-sun` view, is ground seen falling away below the ledge somewhere in the frame, nearer than the far floor? 4. At 12 h, name the landforms between the ledge and the west ridge. Do forms at three or more distances overlap in the frame? 5. At 12 h or at `sunset-clear-sun`, does the far floor show crests with a lit side and a shaded side? 6. Is the Sun's disk clear of every landform at `sunset-clear-sun`, and hidden by the west ridge at `sunset-sun`? 7. At `sunrise`, `noon`, `twilight` and `night-upslope`, are the sphere, the rock, their shadows and the ridge line as the design's stop table says, with no new landform in front of them?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -486,7 +486,7 @@
           "ask": "1. Does the layout command build the exit's terrain afresh from the generator and compare it byte for byte with the terrain file that the launcher's assembly step puts in the exit's cook source, and does it sample that same file for footing and clearance? Change one vertex height in that checked-in terrain and run the command: does it fail? Undo the change. 2. Does the exit ship a landform as a mesh? If it does, does the command fail a balloon loop that passes through that mesh? If all relief is in the terrain, answer yes: clearance from the terrain covers every landform. 3. Does `git diff` from the commit this work package started from show no change to the valley's terrain, scene file, textures or surface field, and no change to the six stop presets?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/review-fix/weathered-face-item-checks.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-layout.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -497,7 +497,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/review-fix/rows/summary.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/rows-selected/summary.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -508,7 +508,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/review-fix/rows/chrome.json.gz",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/rows-selected/chrome.json.gz",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -517,8 +517,8 @@
           "statement": "At the `sunset-sun` stop, in the light of `ATMOSPHERE` WP18's candidate and on each Mac recipe, the ground falling away below the ledge and the dune relief on the land beyond it can both be read at player size.",
           "inspect": "Take your own `sunset-sun` frame with the Mac's fixed engine capture on the Apple recipe and on the portable recipe, from the commit the log names: WP11's tree with the lighting of `build/atmosphere-wp18` at `48cfb3650` applied, on a local branch that is not merged. Judge each frame whole at the size the game window shows it, before any crop or enlargement. The Sun is behind the west ridge and the land is in its shadow, so look for outline, overlap and tone, not for lit and shaded sides. The colour, exposure and haze of the dusk are `ATMOSPHERE` WP18's and are not judged. 1. Seen whole, does each frame read as the view from a rock ledge onto a desert valley after sunset, as a ledge view in Red Dead Redemption 2's New Austin does at dusk, and not as a flat strip in front of a backdrop? 2. Without enlarging, is ground seen falling away below the ledge's edge, nearer than the far floor? Say where in the frame. 3. Without enlarging, can dune crests on the land beyond the drop be told from the ground between them? Say where in the frame. 4. Does no straight level line run the frame's width?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-dusk.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -529,7 +529,7 @@
           "ask": "Does the test named `exit_ground_field` take the Ground configuration by the path the host takes it for the exit scene and for the valley, and sample both at a node west of the lookout that this work package changed by more than 1 m? Does the host give the weather the exit's field for every Ground preset when the exit scene is selected?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/review-fix/weathered-face-item-checks.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-layout.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -540,7 +540,7 @@
           "ask": "Does the layout command draw the nine lines in the game's solar direction for each hour and at the disk radius the atmosphere draws, against the triangles the exit's cook draws and each landform mesh the exit ships? Does it also run them on a control with one vertex raised into the 17.5 h line, and fail unless that control is refused?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/review-fix/weathered-face-item-checks.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-layout.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         }

@@ -108,13 +108,13 @@
   },
   "showcase_wp11": {
     "scope": "West lookout relief in the authored exit scene",
-    "implementation": "The exit cooks its own west terrain. The fractured rim opens onto a wash, stepped mesas and separate dunes. Its layout and Ground weather surface field derive from the same triangles. The bare valley and six authored presets remain unchanged.",
-    "functional_validation": "The layout and terrain reproduce byte for byte. Ground field validation samples 90,601 nodes per scene and the host selects the proper field. The four authored views and flythrough retain the original terrain height. All 639 solar sight lines agree with the valley, and a raised-vertex control is refused. Both native rows and hardware Chrome draw the new generation-one root at all stops and over the flythrough.",
-    "experienced_quality": "The builder inspected eleven Mac Metal stills after reworking the rock and dune profiles, guided by fresh readers of earlier takes. Both Mac recipes show the descent and distinct dune crests under the local ATMOSPHERE WP18 candidate. Follow-up review remains pending.",
+    "implementation": "The exit cooks its own west terrain with closed, bedded cliff sections along the fractured rim. Below it a wash opens between eroded rock banks toward separate dunes. The layout and Ground weather surface field both sample the shipped heightfield. The bare valley and six authored presets remain unchanged.",
+    "functional_validation": "The terrain, cliff, layout and exit field reproduce byte for byte. Ground field validation samples 90,601 nodes per scene. The four authored views and flythrough retain the original ground. The camera and balloons clear the cliff sections. All 639 solar sight lines agree with the valley, and a raised-vertex control is refused. Both native rows and hardware Chrome draw the new generation-one root through the flythrough and all six stops.",
+    "experienced_quality": "The builder inspected eleven Mac Metal stills and a fixed west sweep. An independent visual check found that the broken rim frames the descent and the receding dunes read on both Mac recipes under the local ATMOSPHERE WP18 candidate. Follow-up review remains pending.",
     "platform_cost_baselines": {
-      "mac-metal": "Before and after sunset-sun GPU records cover both recipes with host load and held 1280 × 720 capture. The shared-load tripwire is not a speedup or display cadence claim."
+      "mac-metal": "The proof records before and after sunset-sun GPU spans on both recipes in held 1280 × 720 capture, with host load. Display cadence is measured separately."
     },
-    "evidence": ".orchestrate/evidence/SHOWCASE/WP11/review-fix/README.md"
+    "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-proof.md"
   },
   "showcase_m9": {
     "scope": "The authored lookout rim and sunrise stop",

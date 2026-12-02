@@ -308,3 +308,13 @@
   protected-ground witnesses. The [review repair proof](../../../.orchestrate/evidence/SHOWCASE/WP11/review-fix/README.md)
   has eleven whole frames and two dusk captures under the original local-only WP18 patch at
   `364ee4cb9fcfe46ec2094949bb927b50c11ebec1`. No lighting change or exact baseline refresh lands here.
+- 2026-12-02 Broke up the exposed rim with bedded and undercut rock sections. The two sides of the
+  wash now have different setbacks and visible breaks into the faces. The exit cook binds the closed cliff
+  mesh alongside the heightfield under the same terrain key. All three routes draw generation 1, root
+  `b33a5285bf2e30d79e45547ac9f7846d88ff9ac3994344c64b8bbfd2da48ebcf`.
+- Verified the protected ground, byte regeneration, prop footing, balloon and camera clearance, both
+  Ground field grids, and all 639 Sun sight lines. The [target evidence](../../../.orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-proof.md)
+  records eleven fixed Metal views, the west sweep, all three exit rows and the GPU tripwire under load.
+  The local branch `review/showcase-wp11-wp18-mixed` at
+  `f336d4608fce9cc1e408039adc5385ea3263b205` applies the original WP18 lighting delta from
+  `48cfb3650`. Both recipes distinguish the shadowed drop and central dune crests. WP18 still judges dusk light and haze.
