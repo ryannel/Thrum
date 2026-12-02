@@ -21,7 +21,10 @@
       "output": 2990,
       "turns": 1
     },
-    "at": "2026-12-01T17:11:53Z"
+    "at": "2026-12-01T17:11:53Z",
+    "items_owed": [
+      "WP33"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4765,6 +4768,15 @@
         "task": "WATERS WP14.6 failed again (WP14-review.md, 1 Dec 15:12) only on the numeric crop allowance the lead added earlier today",
         "at": "2026-12-01T14:25:22Z"
       }
+    },
+    "WP33": {
+      "definitions": "fbfb53324f3bf768387bbbf99b43828946ed4c50c926d0e572bf7c0319ff4b9c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main's workspace-tests fail ~1 run in 4 on water-scene::wet_provider_gpu dry_wetness_provider_is_pixel_exact_in_gale ('G",
+        "at": "2026-12-02T05:28:23Z"
+      }
     }
   },
   "tasks": [
@@ -5103,11 +5115,15 @@
     {
       "task": "WATERS WP14.6 failed again (WP14-review.md, 1 Dec 15:12) only on the numeric crop allowance the lead added earlier today: the reviewer judged the held reflected skyline steady as a whole at normal size, and the craft ghost, pan registration and cut reset all pass, but a 1:1 crop at 67% shows a 3.3 px staircase moving on the stationary ridge (allowance <2 px). That pixel allowance was an invented gate, against the owner's bar (plausible shipped-game look at normal viewing; references diagnose, never gate). Lead's decision: amend WP14.6 to judge the held reflection at 1x playback of the realtime sequence, with no crop-pixel threshold, keeping the ghost, swim and cut-reset parts; record the remaining still-water silhouette staircase under TAAU as a named defect in a later WATERS work package (temporal polish), not in WP14. Keep all WP14 evidence so WP14 can close on its existing proofs.",
       "at": "2026-12-01T14:25:22Z"
+    },
+    {
+      "task": "Main's workspace-tests fail ~1 run in 4 on water-scene::wet_provider_gpu dry_wetness_provider_is_pixel_exact_in_gale ('Gale camera 7 changed submitted pixels'). A PUDDLES planner traced it to the water: with wind at Gale and water drawn, the island doesn't submit identical pixels for one held time and camera; single frames differ at random. Its full diagnosis: /Users/ryannel/Workspace/thrum/tmp/lead/puddles-diagnosis.md. The workspace-tests bisect twice named WATERS WP14 3de63bb2c9d4 ('Retain steady mirror history and reject moving hulls') as the first failing commit, which fits temporal mirror history. Plan a fix work package ahead of WATERS' unfinished work (and ahead of PUDDLES WP7) so the water submits identical pixels every frame at a held time and camera. It blocks every merge that hits the test.",
+      "at": "2026-12-02T05:28:23Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-01T14:25:22Z"
+    "host": "claude",
+    "at": "2026-12-02T05:28:23Z"
   },
   "design_history": [
     {
