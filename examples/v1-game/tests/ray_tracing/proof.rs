@@ -10,9 +10,7 @@ use std::{
 
 use serde_json::{Value, json};
 use thrum_asset::{AssetStore, Profile};
-use thrum_asset_gpu::{
-    CookedAssets, CookedConfig, CookedStats, Drawn, MeshPlacement, await_drawn, rows::CookedRows,
-};
+use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedStats, MeshPlacement, rows::CookedRows};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::runtime::{FrameConfig, FrameHost};
 use thrum_render::{
@@ -21,6 +19,8 @@ use thrum_render::{
 };
 use thrum_test_support::{Gpu, Restriction, progress::Pending};
 use v1_game::{GameHost, GameScene, GameSetup, GameWorld};
+
+use crate::cooked_endpoint::await_cooked_endpoint;
 
 type Host = FrameHost<GameWorld, GameScene>;
 
@@ -278,8 +278,7 @@ where
     W: thrum_render::runtime::FrameWorld,
     V: thrum_render::runtime::SceneSource<W::Page>,
 {
-    render_frame(game);
-    await_drawn(game, stats, Drawn::Generation(generation))
+    await_cooked_endpoint(game, stats, generation, true)
         .unwrap_or_else(|error| panic!("generation {generation} never drew: {error}"));
     let pixels = capture_endpoint(game, "settling frame readback");
     let stats = stats.lock().expect("stats");

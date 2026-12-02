@@ -48,7 +48,7 @@ pub(crate) fn prove_casters() {
         let stats = cooked.stats();
         host.set_scene_contribution(Box::new(cooked))
             .expect("attach");
-        await_drawn(&mut host, &stats, Drawn::Generation(fixture.generation()))
+        await_cooked_endpoint(&mut host, &stats, fixture.generation(), false)
             .unwrap_or_else(|error| panic!("caster frame: {error}"));
         for (look, turned) in [([0.0, 0.0, -1.0], false), ([0.5, 0.0, -1.0], true)] {
             let view = view(look);

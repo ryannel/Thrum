@@ -123,7 +123,7 @@ fn load_valley(host: &mut Host) {
         .expect("attach")
         .expect("cooked valley");
     host.world_mut().pause().expect("pause");
-    thrum_asset_gpu::await_drawn(host, &stats, thrum_asset_gpu::Drawn::Generation(1))
+    crate::cooked_endpoint::await_cooked_endpoint(host, &stats, 1, false)
         .unwrap_or_else(|error| panic!("valley residency: {error}"));
     host.world_mut().resume(Duration::ZERO).expect("resume");
 }

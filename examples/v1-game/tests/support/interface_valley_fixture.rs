@@ -65,7 +65,7 @@ pub(crate) fn host(
     host.world_mut()
         .pause()
         .expect("pause during content residency");
-    thrum_asset_gpu::await_drawn(&mut host, &stats, thrum_asset_gpu::Drawn::Generation(1))
+    crate::cooked_endpoint::await_cooked_endpoint(&mut host, &stats, 1, false)
         .expect("valley placements drawn");
     host.world_mut()
         .resume(Duration::ZERO)
