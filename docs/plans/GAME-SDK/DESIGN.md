@@ -3423,9 +3423,11 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
   from a packaged release writes the one line with that release's version. `./dev new` is not built.
 - **What a restart keeps, until [code reloads](#code-that-reloads).** When a source file is saved, the tool
   runs the check and rebuilds. If either fails, the game that is running stays up and the failure is printed
-  with its code. Otherwise the game starts again in the scene it was in, where the rebuilt game still
-  can return to it, in the same window on the Mac, by
-  a reload of the page in Chrome and, from WP7, by a relaunch of the app on the simulator.
+  with its code. On a successful rebuild, the game starts again in the scene it was in with the value
+  it was entered with, where the rebuilt game can still return to that scene. In WP23, `thrum run --mac`
+  may reopen the native window and `thrum run --web` reloads the Chrome page. Keeping the original
+  AppKit window across a rebuild belongs to [live code reload in WP30](#code-that-reloads), not WP23.
+  From WP7 the simulator relaunches the app.
 - **How the tool knows that scene.** A game the tool started tells it, each time a scene is entered, four
   things: the scene's name, the layout of its fields, the value it was entered with, and the counts
   [the world gives names from](#2-the-world-entities-components-resources-and-prefabs), as they stood at
@@ -3498,6 +3500,8 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
 ### Code that reloads
 
 *Built in WP30. Extension point 8. Needs [the dev link](#the-dev-link) and the world image WP5 builds.*
+
+On the Mac, WP30 keeps the original AppKit window across the rebuild and handoff.
 
 Leading engines keep a game running through a code change: Unreal's Live Coding, Bevy's hot patching, Godot's
 scripts. They patch code into the running process, which cannot change a type's layout and, in Rust, works
