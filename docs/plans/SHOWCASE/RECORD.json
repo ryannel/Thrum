@@ -643,7 +643,7 @@
         {
           "verdict": "fail",
           "commit": "a69388976556e505f759b8d145729aba3b53a048",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review-2.md",
           "items": {
             "WP11.1": "fail",
             "WP11.2": "pass",
@@ -682,6 +682,50 @@
             "turns": 1
           },
           "at": "2026-12-02T18:20:49Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "807460bcbaafd1ffe5deb66cfe4117ca2adc0f56",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "items": {
+            "WP11.1": "fail",
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "pass",
+            "WP11.5": "fail",
+            "WP11.6": "pass",
+            "WP11.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "The new cliff caps read as thin polygonal plates at the oblique headings",
+              "item": "WP11.1",
+              "different": "The earlier parallel ramps descending from the tread are covered. The new cliff mesh introduces thin, sharply projecting caps at both oblique headings.",
+              "repeat": false
+            },
+            {
+              "name": "The dusk silhouettes repeat the same smooth slopes on both Mac recipes",
+              "item": "WP11.5",
+              "repeat": true
+            }
+          ],
+          "summary": "WP11 fails the daylight and dusk inspections. The wash opens below the player and the dunes overlap clearly, but the new cliff ends in thin polygonal plates at the oblique daylight headings, and the banks still resemble the dunes in silhouette at dusk. All five functional items pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 156837,
+            "cached": 4534144,
+            "output": 13954,
+            "turns": 1
+          },
+          "at": "2026-12-02T21:52:30Z"
         }
       ],
       "authorised": {

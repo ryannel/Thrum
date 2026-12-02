@@ -466,7 +466,7 @@
     {
       "id": "WP11",
       "name": "From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The view west from a ledge in Red Dead Redemption 2's New Austin: a broken rock rim, the ground dropping away under it, and mesas and dunes stepping back to the skyline. It is the reference for the shape of the land at noon and at the two sunset stops, and for how that land still reads from a ledge after the Sun has gone behind the far ridge: outlines one in front of another, paler with distance. The shape is judged here, in words from the running game. The colour, exposure and haze of the dusk are judged in `ATMOSPHERE` WP18.",
       "items": [
         {
@@ -474,8 +474,8 @@
           "statement": "On the Mac, from the lookout turned west, the exit scene reads as a rock ledge above a desert valley. The ledge's far edge is broken rock with ground falling away below it, landforms stand at three or more distances between the ledge and the west ridge, and the far floor carries relief. The Sun's disk is clear above the land at 17.4 h and hidden by the west ridge at 17.9 h, and the four authored stops show what the stop table gives them.",
           "inspect": "Capture the exit scene with the Mac's fixed engine capture, on either recipe: the `sunset-clear-sun` and `sunset-sun` presets, each again at yaw -70 and -110, the west view (yaw -90, pitch 0) at 12 h, and the other four presets. Judge each frame whole at player size before any crop. These frames are in the light main has, so the 17.9 h frames are judged here for the ledge's outline and the Sun alone; WP11.5 judges the drop and the dunes at that stop. 1. Seen whole, do the west frames at 12 h and 17.4 h read as the view from a rock ledge over a desert valley that steps back to a far ridge, as open country in Red Dead Redemption 2's New Austin does, and not as a flat strip in front of a backdrop? 2. In all seven west frames, does the ledge's far edge vary in distance and height across the frame, with no straight level line running the frame's width? 3. In the west view at 12 h and in the `sunset-clear-sun` view, is ground seen falling away below the ledge somewhere in the frame, nearer than the far floor? 4. At 12 h, name the landforms between the ledge and the west ridge. Do forms at three or more distances overlap in the frame? 5. At 12 h or at `sunset-clear-sun`, does the far floor show crests with a lit side and a shaded side? 6. Is the Sun's disk clear of every landform at `sunset-clear-sun`, and hidden by the west ridge at `sunset-sun`? 7. At `sunrise`, `noon`, `twilight` and `night-upslope`, are the sphere, the rock, their shadows and the ridge line as the design's stop table says, with no new landform in front of them?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -517,8 +517,8 @@
           "statement": "At the `sunset-sun` stop, in the light of `ATMOSPHERE` WP18's candidate and on each Mac recipe, the ground falling away below the ledge and the dune relief on the land beyond it can both be read at player size.",
           "inspect": "Take your own `sunset-sun` frame with the Mac's fixed engine capture on the Apple recipe and on the portable recipe, from the commit the log names: WP11's tree with the lighting of `build/atmosphere-wp18` at `48cfb3650` applied, on a local branch that is not merged. Judge each frame whole at the size the game window shows it, before any crop or enlargement. The Sun is behind the west ridge and the land is in its shadow, so look for outline, overlap and tone, not for lit and shaded sides. The colour, exposure and haze of the dusk are `ATMOSPHERE` WP18's and are not judged. 1. Seen whole, does each frame read as the view from a rock ledge onto a desert valley after sunset, as a ledge view in Red Dead Redemption 2's New Austin does at dusk, and not as a flat strip in front of a backdrop? 2. Without enlarging, is ground seen falling away below the ledge's edge, nearer than the far floor? Say where in the frame. 3. Without enlarging, can dune crests on the land beyond the drop be told from the ground between them? Say where in the frame. 4. Does no straight level line run the frame's width?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-dusk.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
@@ -545,13 +545,14 @@
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "The west rim reads as straight ramps and pointed mounds in daylight",
+          "name": "The new cliff caps read as thin polygonal plates at the oblique headings",
           "item": "WP11.1",
-          "repeat": true
+          "different": "The earlier parallel ramps descending from the tread are covered. The new cliff mesh introduces thin, sharply projecting caps at both oblique headings.",
+          "repeat": false
         },
         {
           "name": "The dusk silhouettes repeat the same smooth slopes on both Mac recipes",
