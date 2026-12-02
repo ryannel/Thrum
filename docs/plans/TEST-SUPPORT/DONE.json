@@ -401,7 +401,7 @@
     {
       "id": "WP7",
       "name": "The game\u2019s GPU tests wait for submitted work and advance the world on demand",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The same submitted pixels, frame identities and committed ticks decide the GPU correctness cases on a busy Mac. Genuine device errors, overload and hangs remain observable.",
       "items": [
         {
