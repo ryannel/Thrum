@@ -386,7 +386,7 @@
     {
       "id": "WP8",
       "name": "Both routes have a measured outcome for the 8.33 ms tail at 67% output",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The qualified WP7 replay sets the per-order reference at 67% on both governed Apple tile routes. The WP4 release identifies the shipping path. Use its matched views and the affected feature owner\u2019s approved cues for a runtime change.",
       "items": [
         {
