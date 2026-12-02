@@ -971,7 +971,7 @@
         },
         {
           "id": "WP6.11",
-          "statement": "A scene's deals line lists two named functions that return different cards of one choice type. A rule opens two offers of that type to one player in one tick, one with each function through choices_with. Each hand, when it reaches the front, holds its own function's cards and none of the other's. A to_each_player offer opened with choices_with has one player seated and that player's hand drawn. A second player then joins: the function is asked once more, for the joiner, the joiner's pending hand is what it returns for them, and the first player's cards read back unchanged. Startup refuses three games, each naming the callable and the fix: one whose deals lists a function defined outside the checked rules module, one whose deals lists a closure, and one whose scenes list two different functions with the same name. A rule that gives choices_with a named function its scene does not list, and one that gives it a closure, each have the tick refused with the committed tick and digest unchanged, naming the rule, the callable and the deals line to write. Guard: isolated prebuilt games, deterministic choices, explicit ticks and the windowless roster's join.",
+          "statement": "A scene's deals line lists two named functions that return different cards of one choice type. A rule opens two offers of that type to one player in one tick, one with each function through choices_with. Each hand, when it reaches the front, holds its own function's cards and none of the other's. A to_each_player offer opened with choices_with has one player seated and that player's hand drawn. A second player then joins: the function is asked once more, for the joiner, the joiner's pending hand is what it returns for them, and the first player's cards read back unchanged. Startup refuses three games, each naming the callable and the fix: one whose deals lists a function defined outside the checked rules module, one whose deals lists a closure, and one whose scenes list two different functions to which Rust gives one full path. A rule that gives choices_with a named function its scene does not list, and one that gives it a closure, each have the tick refused with the committed tick and digest unchanged, naming the rule, the callable and the deals line to write. Guard: isolated prebuilt games, deterministic choices, explicit ticks and the windowless roster's join.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^offer_hands::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -985,9 +985,9 @@
     },
     {
       "id": "WP28",
-      "name": "An agent sees into a game running alone and drives it: entities, settings, input, time and pictures",
+      "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
       "status": "not_started",
-      "quality_bar": "Unity's and Godot's MCP servers of 2026 and Bevy's remote protocol: an agent finds out why a swarm stalls without a person reading a screen to it. Godot's remote debugger, for reading a running game's own values and changing one without stopping it. The look of the game is WP3's and is not judged again.",
+      "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
           "id": "WP28.1",
@@ -1001,7 +1001,7 @@
         },
         {
           "id": "WP28.2",
-          "statement": "A client of the dev link, attached to a game with no window, reads a crowd's entities by prefab and by component, one entity's components by field and a resource by field. Each answer names the committed tick it was read at and equals what a `TestGame` reads at that tick. One of the components read is a cooldown that a rule writes and no frame function names. A request that gives a bound is answered with no more entities than the bound. An entity watched for ten ticks gets ten answers, each naming its committed tick and holding that tick's value, and none after the watch ends. A read made while the game is paused and commits nothing is answered with no tick stepped. The digest at every committed tick is equal with the reads made and without them. Guard: CPU tests on a small crowd with explicit ticks.",
+          "statement": "A client of the dev link, attached to a game with no window, reads a crowd's entities by prefab and by component, with the fields of the components the request names beside each entity listed. It reads one entity's components by field and a resource by field. Each answer names the committed tick it was read at and equals what a `TestGame` reads at that tick. One of the components read is a cooldown that a rule writes and no frame function names. A request that gives a bound is answered with no more entities than the bound. An entity watched for ten ticks gets ten answers, each naming its committed tick and holding that tick's value, and none after the watch ends. A read made while the game is paused and commits nothing is answered with no tick stepped. The digest at every committed tick is equal with the reads made and without them. Guard: CPU tests on a small crowd with explicit ticks.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^dev_reads::/)' --no-tests=fail",
           "target": "mac-metal",
           "reads": [
@@ -1034,61 +1034,10 @@
         },
         {
           "id": "WP28.4",
-          "statement": "A game built without `dev` holds none of the dev link, and one built with it pays nothing while no client asks. Under `thrum`'s default features and with them off, Cargo's resolved closure of a game built without `dev` holds no crate that only `dev` brings, and that game, started with the dev link's address given as the tool gives it, never connects to it. The allocation count of a warmed tick is equal in three games: built without `dev`; built with `dev`, with the link idle; and built with `dev`, after a watch and a profile request have ended. While a client asks for the tick's profile, each answer names every rule of the scene in its written order, by scene and phase, each with its time, and counts the entities of each prefab. When the client stops asking, the answers stop. Guard: the closure test with its rows for `dev`, and CPU tests on fixture games built both ways.",
+          "statement": "A game built without `dev` holds none of the dev link. One built with it allocates nothing more in a tick, and does no profiling work while no client asks for a profile. Under `thrum`'s default features and with them off, Cargo's resolved closure of a game built without `dev` holds no crate that only `dev` brings, and that game, started with the dev link's address given as the tool gives it, never connects to it. A `dev` build counts its profiling work, which is each clock read made to time a rule and each count taken of a prefab's entities, and a test reads that count. In a crowd game with a client attached and reading entities, the count is zero at every tick from startup to the first profile request. It rises at each tick while a profile request stands. From the tick after the last request ends it stays where it stood, over at least ten further ticks. The allocation count of a warmed tick is equal in three games: built without `dev`; built with `dev`, with the link idle; and built with `dev`, after a watch and a profile request have ended. While a client asks for the tick's profile, each answer names every rule of the scene in its written order, by scene and phase, each with its time, and counts the entities of each prefab. When the client stops asking, the answers stop. Guard: the closure test with its rows for `dev`, and CPU tests on fixture games built both ways.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^feature_closure::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^dev_cost::/)' --no-tests=fail",
           "target": "mac-metal",
           "reads": [
-            "crates/",
-            "tools/",
-            "Cargo.toml",
-            "Cargo.lock"
-          ],
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP28.5",
-          "statement": "`thrum mcp`, run in the folder of an outside `2d` game and driven over its standard input and output by a script as an agent would drive it, gives each of these as a tool: start and stop, the check, entities and a resource, settings, input, time, a picture, the profile and the log. The proof adds to that game a shared setting, a rule marked `.even_when_paused()` and an unmarked rule that each count their own runs in a resource, and a `Timer`. The script starts the game with no window, and it stands paused. It finds the ship with its place and the committed tick, takes a picture, sends input, steps ticks and finds the ship moved. A second picture's reply names the committed tick of that second read as its newer tick, with the fraction at one, and the ship is drawn at the place that read gave, where the first picture shows it at the first place. Then, with the session paused and the timer part-way through its wait, a dev edit moves the ship to a place steering could not have reached by then, and its reply names a committed tick one past the last. A read at that tick gives the new place, the marked rule's count one more than before the edit, and the unmarked rule's count, the game's tick and the timer's time left as they were. The next picture's reply names the same session and that committed tick with the fraction at one, and shows the ship at the new place. The settings tool lists each setting with its value, its range and its owner, and a shared setting it sets is read by a rule at the tick its reply names. The profile tool gives the tick by rule and the frame by pass. The check tool gives a float planted in a rule as a finding with its code, span and suggestion. The log tool gives a refused tick's error once, with its code. Record: the script's transcript, and each picture beside its reply's submission identity, ticks and fraction.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP28/dev_link.py offscreen",
-          "target": "mac-metal",
-          "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP28.6",
-          "statement": "The script of WP28.5 drives the same game in the Mac window, which `thrum mcp`'s start tool opens. Every step holds as it does with no window, but for the fraction, which need not be one. In every picture the ship is drawn at the place the reply's fraction gives between the committed reads at the reply's two ticks. One picture is taken while the ship moves on the game's own clock, and its fraction is under one. Record: the script's transcript, and each picture beside its reply's submission identity, ticks and fraction and the two reads.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP28/dev_link.py mac-metal",
-          "target": "mac-metal",
-          "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP28.7",
-          "statement": "The script of WP28.5 drives the same game in a Chrome page, which `thrum mcp`'s start tool opens and whose link reaches the tool through the tool's own server. Every step holds as it does with no window, but for the fraction, which need not be one. In every picture the ship is drawn at the place the reply's fraction gives between the committed reads at the reply's two ticks. One picture is taken while the ship moves on the game's own clock, and its fraction is under one. Record: the script's transcript, and each picture beside its reply's submission identity, ticks and fraction and the two reads.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP28/dev_link.py chrome-webgpu",
-          "target": "chrome-webgpu",
-          "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP28.8",
-          "statement": "The book has its chapter on looking into a running game, in `docs/sdk/`. It teaches `thrum mcp` and what each of its tools gives, with a session that finds a slow rule in a crowd, and it lists the dev link's messages with their version and each one's fields. The chapter's list of messages is the list the link takes: a message planted in the link and missing from the chapter fails, and so does one planted in the chapter that the link does not take. Every command in the chapter is the tool's, every code block compiles, and it links into neither `docs/plans/` nor `docs/design/`. Each template's `AGENTS.md` names `thrum mcp`. `thrum`'s changelog says what a game can now use. Guard: the guides' script suite, the tool's test of its templates, and a test that compares the chapter's messages with the link's.",
-          "check": "python3 scripts/test_sdk_guides.py && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^(templates|dev_messages)::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "reads": [
-            "docs/",
-            "scripts/",
             "crates/",
             "tools/",
             "Cargo.toml",
@@ -1107,7 +1056,7 @@
       "id": "WP29",
       "name": "A key press opens a running game's tools beside it: entities, profiles and settings",
       "status": "not_started",
-      "quality_bar": "Godot's remote scene tree and debugger, and Chrome's own developer tools: a second window beside what it inspects, with live values, a list that can be searched and a profile that names what is slow. A person tuning a crowd of 2,000 finds the slow rule and the wrong value in under a minute. The look of the game is WP6's and is not judged again.",
+      "quality_bar": "Godot's remote scene tree and debugger, and Chrome's own developer tools: a second window beside what it inspects, with live values, a table that sorts by a column's value and a profile that names what is slow. A person tuning a crowd of 2,000 finds the slow rule and the wrong value in under a minute. The look of the game is WP6's and is not judged again.",
       "items": [
         {
           "id": "WP29.1",
@@ -1127,9 +1076,9 @@
         },
         {
           "id": "WP29.2",
-          "statement": "The tools page is worked beside the `top-down` template's game, made outside the engine's checkout with its crowd set to 2,000 enemies and run by `thrum run` in the Mac window, with the page opened by `F1`. The proof plants two things in the game: a rule that does needless work, and one enemy with ten times the health of the rest. Where the template's game lacks a component or a setting this item names, the proof adds it. A script works the page through a browser. Entities: every prefab is listed with its count, and the counts are the game's at the committed tick the page names. A filter by a component leaves the entities that have it. An enemy picked shows every component it has by field, a cooldown that only a rule uses among them, and over ten committed ticks the page shows each tick's values. That enemy's place set from the page is a dev edit: a committed read at the tick the page then names gives the new place, and the next picture of the game draws the enemy there. Profile: the tick's list names every rule of the scene in its written order with its time, and the planted rule's time is the largest. The frame's list names its passes, and the count of each prefab stands beside them. Settings: every control the game declares is shown with its value, its range and its owner. A shared setting dragged on the page is read by a rule at its admitting tick, and the game's own panel shows the same value. A local setting changed on the page changes that screen in its next picture, and the panel shows the same value. Record: the script's transcript; a screenshot of each part of the page; T2 fixed captures of the game before and after the place's edit, with their submitted ticks; and the frame's profile with the page open and with it closed, as a tripwire.",
+          "statement": "The tools page is worked beside the `top-down` template's game, made outside the engine's checkout with its crowd set to 2,000 enemies and run by `thrum run` in the Mac window, with the page opened by `F1`. The proof plants two things in the game: a rule that does needless work, and one enemy with ten times the health its prefab gives. All 2,000 enemies are of one prefab and hold the same components. The others' health varies across the crowd, and none is above what the prefab gives. Nothing but the value of its health tells the planted enemy from the rest: no name, component, prefab or look. Where the template's game lacks a component or a setting this item names, the proof adds it. A script works the page through a browser. Entities: every prefab is listed with its count, and the counts are the game's at the committed tick the page names. A filter by a component leaves the entities that have it. The enemies' table shows health as a column, each row holding the game's value at the committed tick the table names. Sorted by that column from the highest, its first row is the planted enemy. An enemy picked shows every component it has by field, a cooldown that only a rule uses among them, and over ten committed ticks the page shows each tick's values. That enemy's place is then set from the page, to a place its rules could not have taken it by then. This is a dev edit: a committed read at the tick the page then names gives exactly the new place. Every T2 capture of the game taken after that tick committed draws the enemy at the place the capture's own fraction gives between the committed reads at the capture's two ticks. One of those captures has both its ticks at or after the edit's. Profile: the tick's list names every rule of the scene in its written order with its time, and the planted rule's time is the largest. The frame's list names its passes, and the count of each prefab stands beside them. Settings: every control the game declares is shown with its value, its range and its owner. A shared setting dragged on the page is read by a rule at its admitting tick, and the game's own panel shows the same value. A local setting changed on the page changes that screen in its next picture, and the panel shows the same value. Record: the script's transcript; a screenshot of each part of the page; T2 fixed captures of the game before and after the place's edit, each beside its submission's two ticks and fraction and the committed reads at those ticks; and the frame's profile with the page open and with it closed, as a tripwire.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP29/tools_page.py mac-metal",
-          "inspect": "Work the page yourself beside the running game of 2,000 enemies, with the page's window at the size a maker would keep beside a game. First, of the whole: does it read as a debugger beside a game, as Godot's remote scene tree and Chrome's own tools do, and could you tune this crowd with it? Then: 1. Starting from the page as it opens, do you find the planted slow rule from the profile in under a minute, without reading the game's source? 2. Do you find the one enemy with the wrong health from the entities part in under a minute, by its grouping, filter or search? 3. Do a picked entity's values keep up with the game while it runs, readable and steady, and does the page say which committed tick they are of? 4. When you change a field or drag a setting, does the game follow at once, and does the page show which settings are the world's and which this screen's? 5. With 2,000 entities listed, does the page stay quick to scroll and filter, and does the game beside it stay smooth?",
+          "inspect": "Work the page yourself beside the running game of 2,000 enemies, with the page's window at the size a maker would keep beside a game. First, of the whole: does it read as a debugger beside a game, as Godot's remote scene tree and Chrome's own tools do, and could you tune this crowd with it? Then: 1. Starting from the page as it opens, do you find the planted slow rule from the profile in under a minute, without reading the game's source? 2. Told only that one enemy's health is wrong, and not which enemy or what its health should be, do you find it from the entities part in under a minute, by the value alone? 3. Do a picked entity's values keep up with the game while it runs, readable and steady, and does the page say which committed tick they are of? 4. When you change a field or drag a setting, does the game follow at once, and does the page show which settings are the world's and which this screen's? 5. With 2,000 entities listed, does the page stay quick to scroll, sort and filter, and does the game beside it stay smooth?",
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
@@ -1139,9 +1088,9 @@
         },
         {
           "id": "WP29.3",
-          "statement": "The tools page is worked beside the `top-down` template's game, made outside the engine's checkout with its crowd set to 2,000 enemies and run by `thrum run --web` in a Chrome page, with the tools opened by `F1` pressed in the game's page. The proof plants two things in the game: a rule that does needless work, and one enemy with ten times the health of the rest. Where the template's game lacks a component or a setting this item names, the proof adds it. A script works the page through a browser. Entities: every prefab is listed with its count, and the counts are the game's at the committed tick the page names. A filter by a component leaves the entities that have it. An enemy picked shows every component it has by field, a cooldown that only a rule uses among them, and over ten committed ticks the page shows each tick's values. That enemy's place set from the page is a dev edit: a committed read at the tick the page then names gives the new place, and the next picture of the game draws the enemy there. Profile: the tick's list names every rule of the scene in its written order with its time, and the planted rule's time is the largest. The frame's list names its passes, and the count of each prefab stands beside them. Settings: every control the game declares is shown with its value, its range and its owner. A shared setting dragged on the page is read by a rule at its admitting tick, and the game's own panel shows the same value. A local setting changed on the page changes that screen in its next picture, and the panel shows the same value. Record: the script's transcript; a screenshot of each part of the page; T2 fixed captures of the game before and after the place's edit, with their submitted ticks; and the frame's profile with the page open and with it closed, as a tripwire.",
+          "statement": "The tools page is worked beside the `top-down` template's game, made outside the engine's checkout with its crowd set to 2,000 enemies and run by `thrum run --web` in a Chrome page, with the tools opened by `F1` pressed in the game's page. The proof plants two things in the game: a rule that does needless work, and one enemy with ten times the health its prefab gives. All 2,000 enemies are of one prefab and hold the same components. The others' health varies across the crowd, and none is above what the prefab gives. Nothing but the value of its health tells the planted enemy from the rest: no name, component, prefab or look. Where the template's game lacks a component or a setting this item names, the proof adds it. A script works the page through a browser. Entities: every prefab is listed with its count, and the counts are the game's at the committed tick the page names. A filter by a component leaves the entities that have it. The enemies' table shows health as a column, each row holding the game's value at the committed tick the table names. Sorted by that column from the highest, its first row is the planted enemy. An enemy picked shows every component it has by field, a cooldown that only a rule uses among them, and over ten committed ticks the page shows each tick's values. That enemy's place is then set from the page, to a place its rules could not have taken it by then. This is a dev edit: a committed read at the tick the page then names gives exactly the new place. Every T2 capture of the game taken after that tick committed draws the enemy at the place the capture's own fraction gives between the committed reads at the capture's two ticks. One of those captures has both its ticks at or after the edit's. Profile: the tick's list names every rule of the scene in its written order with its time, and the planted rule's time is the largest. The frame's list names its passes, and the count of each prefab stands beside them. Settings: every control the game declares is shown with its value, its range and its owner. A shared setting dragged on the page is read by a rule at its admitting tick, and the game's own panel shows the same value. A local setting changed on the page changes that screen in its next picture, and the panel shows the same value. Record: the script's transcript; a screenshot of each part of the page; T2 fixed captures of the game before and after the place's edit, each beside its submission's two ticks and fraction and the committed reads at those ticks; and the frame's profile with the page open and with it closed, as a tripwire.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP29/tools_page.py chrome-webgpu",
-          "inspect": "Work the page yourself beside the game's page in Chrome, each in a window of its own. First, of the whole: does it read as the same tool as beside the Mac window, with nothing missing or broken for a game in the browser? Then: 1. Does `F1` in the game's page open the tools and not the browser's own help? 2. Do a picked entity's values keep up with the game, and does the page say which committed tick they are of? 3. When you change a field or drag a setting, does the game's page follow at once? 4. With 2,000 entities listed, does the page stay quick to scroll and filter, and does the game beside it stay smooth?",
+          "inspect": "Work the page yourself beside the game's page in Chrome, each in a window of its own. First, of the whole: does it read as the same tool as beside the Mac window, with nothing missing or broken for a game in the browser? Then: 1. Does `F1` in the game's page open the tools and not the browser's own help? 2. Do a picked entity's values keep up with the game, and does the page say which committed tick they are of? 3. When you change a field or drag a setting, does the game's page follow at once? 4. With 2,000 entities listed, does the page stay quick to scroll, sort and filter, and does the game beside it stay smooth?",
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
@@ -1167,6 +1116,65 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP32",
+      "name": "An agent sees into a running game and drives it through `thrum mcp`, with pictures",
+      "status": "not_started",
+      "quality_bar": "Unity's and Godot's MCP servers of 2026 and Bevy's remote protocol: an agent finds out why a swarm stalls without a person reading a screen to it. The look of the game is WP3's and is not judged again.",
+      "items": [
+        {
+          "id": "WP32.1",
+          "statement": "`thrum mcp`, run in the folder of an outside `2d` game and driven over its standard input and output by a script as an agent would drive it, gives each of these as a tool: start and stop, the check, entities and a resource, settings, input, time, a picture, the profile and the log. The proof adds to that game a shared setting, a rule marked `.even_when_paused()` and an unmarked rule that each count their own runs in a resource, and a `Timer`. The script starts the game with no window, and it stands paused. It finds the ship with its place and the committed tick, takes a picture, sends input, steps ticks and finds the ship moved. A second picture's reply names the committed tick of that second read as its newer tick, with the fraction at one, and the ship is drawn at the place that read gave, where the first picture shows it at the first place. Then, with the session paused and the timer part-way through its wait, a dev edit moves the ship to a place steering could not have reached by then, and its reply names a committed tick one past the last. A read at that tick gives the new place, the marked rule's count one more than before the edit, and the unmarked rule's count, the game's tick and the timer's time left as they were. The next picture's reply names the same session and that committed tick with the fraction at one, and shows the ship at the new place. The settings tool lists each setting with its value, its range and its owner, and a shared setting it sets is read by a rule at the tick its reply names. The profile tool gives the tick by rule and the frame by pass. The check tool gives a float planted in a rule as a finding with its code, span and suggestion. The log tool gives a refused tick's error once, with its code. Record: the script's transcript, and each picture beside its reply's submission identity, ticks and fraction.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP32/dev_link.py offscreen",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP32.2",
+          "statement": "The script of WP32.1 drives the same game in the Mac window, which `thrum mcp`'s start tool opens. Every step holds as it does with no window, but for the fraction, which need not be one. In every picture the ship is drawn at the place the reply's fraction gives between the committed reads at the reply's two ticks. One picture is taken while the ship moves on the game's own clock, and its fraction is under one. Record: the script's transcript, and each picture beside its reply's submission identity, ticks and fraction and the two reads.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP32/dev_link.py mac-metal",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP32.3",
+          "statement": "The script of WP32.1 drives the same game in a Chrome page, which `thrum mcp`'s start tool opens and whose link reaches the tool through the tool's own server. Every step holds as it does with no window, but for the fraction, which need not be one. In every picture the ship is drawn at the place the reply's fraction gives between the committed reads at the reply's two ticks. One picture is taken while the ship moves on the game's own clock, and its fraction is under one. Record: the script's transcript, and each picture beside its reply's submission identity, ticks and fraction and the two reads.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP32/dev_link.py chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP32.4",
+          "statement": "The book has its chapter on looking into a running game, in `docs/sdk/`. It teaches `thrum mcp` and what each of its tools gives, with a session that finds a slow rule in a crowd, and it lists the dev link's messages with their version and each one's fields. The chapter's list of messages is the list the link takes: a message planted in the link and missing from the chapter fails, and so does one planted in the chapter that the link does not take. Every command in the chapter is the tool's, every code block compiles, and it links into neither `docs/plans/` nor `docs/design/`. Each template's `AGENTS.md` names `thrum mcp`. `thrum`'s changelog says what a game can now use. Guard: the guides' script suite, the tool's test of its templates, and a test that compares the chapter's messages with the link's.",
+          "check": "python3 scripts/test_sdk_guides.py && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^(templates|dev_messages)::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "docs/",
+            "scripts/",
+            "crates/",
+            "tools/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP24",

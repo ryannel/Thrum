@@ -29,6 +29,8 @@ so that game is served first. The core, the reference and the worked examples ar
 no hosting and no co-op. [The work packages](#the-work-packages) were reordered again, so the tool, the
 interface and the tools for tuning a crowd come before the match. No item's bar changed, and one work
 package, WP31, was added for the dev link's side of a match, which cannot be proved before a match exists.
+A design review then moved `thrum mcp` out of WP28 into a work package of its own, WP32, after the tools
+page, so that nothing only an agent's connection needs can hold up the inspector the game is waiting for.
 
 ## The request
 
@@ -3278,18 +3280,20 @@ Where each is answered. A module that already owns a thing answers for it, and o
 | R4 | Section 11, as approved, and [hosted play and invite codes](#hosted-play-and-invite-codes) | WP5, WP7 and WP26 |
 | R5 | [The dev link](#the-dev-link) and [the tools page](#the-tools-page) | WP28 and WP29 for a game played alone; WP31 in a match |
 | R6 | [`MATCH-HOSTING`](../MATCH-HOSTING/DESIGN.md), a new module, with `thrum serve` and [`thrum export --server`](#export) here | `MATCH-HOSTING`; WP5 and WP27 |
-| R7 | [An agent's connection](#an-agents-connection), and the book's `llms.txt` | WP28 and WP25 |
+| R7 | [An agent's connection](#an-agents-connection), and the book's `llms.txt` | WP32 and WP25 |
 | R8 | [Gamepads](#gamepads), as approved, and [the touch bindings](#touch-on-a-screen) | WP15 and WP7 |
 | R9 | [`AUDIO`'s music in layers](../AUDIO/DESIGN.md#13-music-in-layers), and [layers and saved sounds](#layers-and-saved-sounds) here | `AUDIO` WP5; WP18 |
 
 **The order follows the game** (O12). Its next milestone is a working game for one player, on the Mac and
 in Chrome, and it needs nothing of a match and nothing of 3D. So [the work packages](#the-work-packages)
-after WP3 run: the tool; the interface; the dev link and the tools page, for a game played alone; then the
-crate made ready to publish, saves, the match, the dev link in a match, the simulator, hosted play, export,
+after WP3 run: the tool; the interface; the dev link and the tools page, for a game played alone; then an
+agent's connection over the same link, the crate made ready to publish, saves, the match, the dev link in a
+match, the simulator, hosted play, export,
 the book, sound, code that reloads, and pads. The 3D work packages follow them. **Until WP24 a game names
 `thrum` by the repository and a revision**, with the two patch lines its template writes, as the game does
-today. **A guide that stands on its own arrives with each of the first four**: WP23, WP6, WP28 and WP29 each
-write the chapter for what they build, and [the book's](#the-book) rule against links into the engine's
+today. **A guide that stands on its own arrives with each thing a maker works**: WP23, WP6 and WP29 each
+write the chapter for what they build, as WP32 does after them, and [the book's](#the-book) rule against
+links into the engine's
 internals holds from the first chapter. **A game moves forward by pinning a later revision**: every work
 package from WP23 that changes what a game can use says so in `thrum`'s changelog, under what a game can now
 use and what it must change.
@@ -3386,7 +3390,7 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
 | `thrum shot <file>` | A picture, with no screen | WP23 |
 | `thrum serve [--port <n>]` | Hosts a match with no window | WP5 |
 | `thrum export`, with `--mac`, `--web`, `--ios` or `--server` | [Export](#export) | WP27 |
-| `thrum tools`, `thrum mcp` | [The tools page](#the-tools-page) and [an agent's connection](#an-agents-connection) | WP29; WP28 |
+| `thrum tools`, `thrum mcp` | [The tools page](#the-tools-page) and [an agent's connection](#an-agents-connection) | WP29; WP32 |
 
 - **It needs no engine checkout and no Python.** Today `cargo play` is an alias that runs a script inside an
   engine checkout, which a game in its own repository does not have. The tool is a crate of the workspace
@@ -3686,7 +3690,7 @@ must obey, and was told to register its game in the engine's own workspace. So:
   from the day it is written. What a maker must know that only a design says today is written into the
   book: the portable rules profile and why, what a control function may read, what a match compares and
   repairs, what a ticket is. **The first outside game is its first reader** (O12): the chapters of WP23,
-  WP6, WP28 and WP29 are what that game's session builds its next milestone from, and what it cannot find
+  WP6 and WP29 are what that game's session builds its next milestone from, and what it cannot find
   there comes back as a finding. A reader who has seen nothing judges the book in WP25 and WP8.
 - **The other modules' guides are the engine's own reference**: `docs/SESSION.md`, `docs/TRANSPORT.md`,
   `docs/GAME-INTERFACE.md`, `docs/SOUND.md`, `docs/SPRITE-SCENES.md`, `docs/SPRITE-SHEETS.md`,
@@ -3759,6 +3763,8 @@ hosts:
   a failed request and no word, and a refused preflight does the same before the request is ever sent. So
   the Chrome build's lobby is never promised the busy word, and shows this line where a Mac or the
   simulator, which read every refusal's word, show the line for busy. Both say to try again shortly.
+  Where the page can read the word, as when the service refuses one client's request after answering
+  its preflight, the Chrome lobby shows the line for busy as the others do.
 - **Join.** A code reaches the join screen as a ticket does: by a link that opened the game, a launch
   argument or a paste, through [GAME-UI's text drop](../GAME-UI/DESIGN.md#9-text-drops-and-the-clipboard).
   The game asks the service for the code's ticket and joins by it. A code for a match of another build of
@@ -3824,9 +3830,11 @@ Game::new("Swarm").multiplayer(
 
 ### The dev link
 
-*Built in WP28 for a game played alone, on the Mac, in Chrome and with no window. The simulator's game joins
-it in WP7, and its side of a match, with network conditions, is built in WP31. Extension points 6 and 8.
-The feature `dev`.*
+*Built in WP28 for a game played alone, and proved there by CPU tests on a game with no window. WP29 attaches
+the game in the Mac window and in the Chrome page and proves the link under the tools page. A picture and
+the session drawn offscreen arrive with `thrum mcp` in WP32. The simulator's game joins in WP7, and the
+link's side of a match, with network conditions, is built in WP31. Extension points 6 and 8. The feature
+`dev`.*
 
 An inspector, a profiler, live tweaking, network conditions, an agent's tools and code that reloads all need
 one thing: a way into a running game from outside it. Leading engines each have one, such as Godot's
@@ -3844,8 +3852,9 @@ client of it.
   [a save's capture](#10-content-assets-saves-and-settings) does: a request is answered between ticks, from
   the world as last committed, by the names the game registered, with every registered component and
   resource given as its fields whether or not any frame function names it. The answer copies what was asked
-  for and no more, entities by prefab or component up to the bound the request gives, and says the
-  committed tick it was read at. It runs in no tick, draws nothing from `Random`, changes nothing and is in
+  for and no more, entities by prefab or component up to the bound the request gives, each with the fields
+  of the components the request names beside it, and says the committed tick it was read at. It runs in no
+  tick, draws nothing from `Random`, changes nothing and is in
   no digest, and no rule and no picture waits for another's request: it is answered where the next tick
   would start. A paused game that commits nothing answers at once. An entity a client watches is the same
   request made again at each committed tick, for as long as it is watched. With no request standing nothing
@@ -3892,10 +3901,10 @@ client of it.
   nothing reaches it but through a player's machine. A dev edit is sent only from a host's own machine and
   admitted the same way, and a match under a host with no window refuses one, since that host is not a
   `dev` build. This is built in WP31, which follows the match. Between WP5 and WP31 the link in a match
-  reads and changes nothing: it answers a committed read, and refuses a shared setting, input, a pause, a
+  is read-only: it answers a committed read, and refuses a shared setting, input, a pause, a
   step and a dev edit, each with the reason, on every machine. WP5 proves that.
-- **A picture** is the next frame the engine submits for the game the link is attached to, through
-  [T2 capture](../T2-CAPTURE/DESIGN.md), as `thrum shot` takes it. The reply carries the image, the
+- **A picture**, built in WP32, is the next frame the engine submits for the game the link is attached to,
+  through [T2 capture](../T2-CAPTURE/DESIGN.md), as `thrum shot` takes it. The reply carries the image, the
   submission's identity, and where in time the frame was sampled, from T2's record of that submission:
   the two committed ticks it was drawn between and how far from the older to the newer. So a client sets
   a picture beside reads of the same session at those ticks. A picture asked for after a step or an edit
@@ -3903,13 +3912,22 @@ client of it.
   two committed poses**, so a thing that moved in the newer tick is drawn at the place the reply's
   fraction gives between the two reads, which is the newer read's place only where the fraction is one.
   A place a dev edit set is drawn the same way: the edit writes the field as a rule's line does, and
-  marks no `teleport`. **A frame of [a session with no window](#an-agents-connection) is drawn at its
+  marks no `teleport`. So an entity edited from x = 0 to x = 100 is rightly drawn at x = 50 in a frame
+  half-way through the tick that admitted the edit, while a committed read at that tick gives exactly
+  100. A proof holds the read to the new place and each picture to its own two ticks and fraction,
+  whether the picture is the link's or a T2 capture taken beside the game. **A frame of [a session with no
+  window](#an-agents-connection) is drawn at its
   newer tick**, with the fraction at one, whenever that session is not running freely: it has no clock to
   stand between two ticks by, so after a step or an edit the picture shows exactly what a committed read
   at the tick it names gives.
 - **The tick's profile.** Asked for, the SDK times each rule in its written order, by scene and phase, and
-  counts entities by prefab. It is two clock reads a rule while a client asks and nothing otherwise. The
-  frame's profile is [CREATOR](../CREATOR/DESIGN.md)'s rows, read as built.
+  counts entities by prefab. It is two clock reads a rule while a client asks and nothing otherwise.
+  **Nothing means the work is not done**, before the first request and after the last has ended: no rule
+  is timed and no prefab's entities are counted. Gathering a profile every tick and dropping it when
+  nobody listens is the fault this rules out, since a game run by `thrum run` with its tools closed would
+  pay for it. A `dev` build counts those two operations where it performs them, a clock read made to time
+  a rule and a count taken of a prefab's entities, so a test holds the count still while no request
+  stands. The frame's profile is [CREATOR](../CREATOR/DESIGN.md)'s rows, read as built.
 - **Network conditions**, built in WP31. A game in a match can put `TRANSPORT`'s conditioner round its own
   link: a delay, a jitter and a loss rate, set over the dev link for that machine, with the link's round
   trip, loss, ticks run ahead and corrections read back
@@ -3920,10 +3938,11 @@ client of it.
   with its statement and check as approved. [The mix](#audio), in WP18, is then the first local setting
   the SDK registers itself.
 - **Its messages are documented**, in the book, with a version, so a maker can write a client of their own.
+  The chapter that lists them is WP32's.
 
 ### An agent's connection
 
-*Built in WP28, as the dev link's first client. Extension point 8.*
+*Built in WP32, after the tools page, as the dev link's second client (O12). Extension point 8.*
 
 `thrum mcp` is a Model Context Protocol server over standard input and output for the game in the folder it
 is run from. It is what lets an agent build and judge a game as a person does with a window, and it is the
@@ -3966,9 +3985,15 @@ with `Game::dev_key(..)`. They open as a page in a browser beside the game, serv
 which `thrum tools` also opens. One page serves a game on the Mac, in Chrome and on the simulator, where no
 panel could. It has four parts:
 
-- **Entities.** Every entity, grouped by prefab with a count, filtered by component. Picking one shows the
-  fields of every component it has, a rule's own among them, at the committed tick the page names, live.
-  Changing a field is a dev edit.
+- **Entities.** Every entity, grouped by prefab with a count, filtered by component. **A group opens as a
+  table**, a row for each entity and a column for each field the maker chooses from the group's
+  components, and a column sorts the rows by its value. So the one enemy in 2,000 whose health is wrong
+  is the first row of a sort, though it shares its prefab and its components with every other and has no
+  name to search for. The table is one committed read of the whole group with those components' fields,
+  at the committed tick it names, and the page does the sorting: a sort is over every entity of the
+  group, never over the part of it on screen, and the game sorts nothing. Picking one shows the fields
+  of every component it has, a rule's own among them, at the committed tick the page names, live.
+  Changing a field is a dev edit, admitted at a tick and [drawn as any move is](#the-dev-link).
 - **Profile.** The tick, rule by rule, and the frame, pass by pass, with the counts beside them.
 - **Settings.** Every control the game declares, as the panel has them, each with
   [its owner](#the-dev-link): a shared one is the world's, and a local one is that of the screen the page
@@ -3980,7 +4005,8 @@ The panel CREATOR built, with its settings and its profiler, stays as it is on t
 here is drawn inside the game's own window: an inspector needs lists and text fields, which the game's
 interface does not have, and a second window is how Godot's and Unity's debuggers and a browser's own tools
 sit beside what they inspect. The bar for the page is those tools: a person tuning a crowd of 2,000 finds
-the slow rule and the wrong value in under a minute.
+the slow rule and the wrong value in under a minute, where the wrong value is found by what it is and not
+by a label on the entity that holds it.
 
 ### Touch on a screen
 
@@ -5477,7 +5503,7 @@ of entities beyond what the engine does.
 | Sound | Mixed by `AUDIO`, off the frame and off the tick. A frame function's call queues a voice and returns |
 | A pause | A paused tick that admits input runs the rules marked for it. One that admits nothing moves the committed tick and nothing else, so alone it is not stepped, and a recording keeps the count |
 | A capability left out | Nothing: a 2D game compiles no 3D pass, a game with no interface has no stage, a game without the `multiplayer` feature links no network crate |
-| The dev link | Nothing in a game built without `dev`, which holds none of its code. With it and no client asking, nothing in a tick or a frame. A read is one copy of what was asked, made between ticks from the world as last committed, and the tick's profile is two clock reads a rule while a client asks for it |
+| The dev link | Nothing in a game built without `dev`, which holds none of its code. With it and no client asking, nothing in a tick or a frame: no copy, no rule timed and no entity counted, before the first request and after the last has ended. A read is one copy of what was asked, made between ticks from the world as last committed, and the tick's profile is two clock reads a rule while a client asks for it. The tools page's table is one such read of a group, and its sort is the page's |
 | A reload | The check, the compiler's rebuild, and one world image taken and installed, as a joining machine's is |
 
 **Tripwires**, recorded and investigated while building goes on; none is a pass condition beyond a missing
@@ -5491,7 +5517,7 @@ measurement or a collapse:
 
 ## The work packages
 
-Thirty-one, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+Thirty-two, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -5499,12 +5525,14 @@ and whose own planners plan them. A work package builds an entry of
 [what the first outside game asked for](#what-the-first-outside-game-asked-for), only where this table gives
 it one.
 
-**Reordered on 2 December 2026, for the first outside game** (O9, O12). That game is 2D, so WP23 to WP31 are
+**Reordered on 2 December 2026, for the first outside game** (O9, O12). That game is 2D, so WP23 to WP32 are
 new and the 3D work packages (WP4, WP14, WP16 and WP17) follow the 2D and online ones. Its next milestone is
 a working game for one player, on the Mac and in Chrome, with no match (O12). So after WP3 come the tool
 (WP23), the interface (WP6), and the dev link with its tools page (WP28 and WP29), each with its chapter of
-the book. The crate made ready to publish, saves, the match and hosting follow, in the order they had among
-themselves. Nothing a Done or a started work package built changes. WP4 is parked, because work packages run
+the book but WP28, whose link a maker works through the page. An agent's connection (WP32) comes next: it
+is a second client of the link, and the milestone's inspector does not wait for it. The crate made ready to
+publish, saves, the match and hosting follow, in the order they had among themselves. Nothing a Done or a
+started work package built changes. WP4 is parked, because work packages run
 in order and it waits for two work packages of other modules that have not started. It keeps its items but
 WP4.2, which is WP28.1.
 
@@ -5516,11 +5544,19 @@ and the dev link now comes before the match, recordings, the simulator, export a
 - A recording that holds a dev edit is proved in WP13, an export with none of the link's code in WP27, and
   the simulator's game on the link and beside the tools page in WP7.
 - Local settings are built in WP28, with the rest of settings. WP18 was to build them first, for the mix.
-- WP24 follows the tools page. Until it is Done a game names `thrum` by the repository and a revision, which
-  WP23 proves and the first outside game does.
+- `thrum mcp` was WP28's and is WP32, after the tools page, with the picture, the session drawn offscreen
+  and the chapter that lists the link's messages. WP28 keeps the link and the four proofs the page stands
+  on. WP28.5 to WP28.8 are WP32.1 to WP32.4, each with its statement and check as approved.
+- WP24 follows the tools page and `thrum mcp`. Until it is Done a game names `thrum` by the repository and
+  a revision, which WP23 proves and the first outside game does.
 
-No item's bar changed. WP23.2 names `--mac`. WP23.6 and WP6.10 say what their chapters teach and carry the
-opening lines of the guides those chapters replace, which WP25 was to write.
+The reorder changed no item's bar. WP23.2 names `--mac`. WP23.6 and WP6.10 say what their chapters teach and
+carry the opening lines of the guides those chapters replace, which WP25 was to write. The design review
+of the reorder then changed three proofs, each to what the design already said: WP28.4 holds a `dev`
+build to no profiling work while no client asks, by a count of that work; WP28.2 reads a named
+component's fields beside each entity listed, which the page's table stands on; and WP29.2 and WP29.3
+find the planted enemy by sorting on its health, and judge the edited place by the committed read and
+each capture by its own two ticks and fraction.
 
 | Work package | Builds | Waits for |
 |---|---|---|
@@ -5534,12 +5570,13 @@ opening lines of the guides those chapters replace, which WP25 was to write.
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
 | WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file into the scene the game had reached, with whatever value a rule entered it with and with every handle that value carries still naming nothing, and into the starting scene with a line that says why where the rebuilt game cannot return to it; the tool and the crate held to one version at each command's dispatch; every command a message or a guide names, as a maker outside the checkout can run it; and the book's first chapters, from installing to a first sprite on screen, with the guard that keeps a chapter clear of the engine's internals, the opening line of the two sprite guides and the README's line for a game maker | Its own WP3 |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu). The `ui` feature, the `top-down` template, and the book's chapter with the opening line of the interface guide | `GAME-UI:WP4` |
-| WP28 | [The dev link](#the-dev-link) for a game played alone, on the Mac, in Chrome and with no window: committed reads, dev edits, input, time, pictures and the tick's profile; settings whole, which are local settings with their storage, a local setting on the panel and a shared setting's admitted edit, as WP28.1, which was WP4.2; [`thrum mcp`](#an-agents-connection) as its first client, with its offscreen session; and the book's chapter, with the link's messages | Its own WP23, for the tool a game's link reaches |
-| WP29 | [The tools page](#the-tools-page), opened by a key: its entities, profile and settings parts beside a game on the Mac and in Chrome, and the book's chapter | Its own WP28, and WP6 for the `top-down` template's crowd its proof tunes |
+| WP28 | [The dev link](#the-dev-link) for a game played alone, both its ends, proved on a game with no window: committed reads, dev edits, input, time and the tick's profile, with its profiling work counted; and settings whole, which are local settings with their storage, a local setting on the panel and a shared setting's admitted edit, as WP28.1, which was WP4.2 | Its own WP23, for the tool a game's link reaches |
+| WP29 | [The tools page](#the-tools-page), opened by a key: its entities, profile and settings parts beside a game on the Mac and in Chrome, with the link attached to the game in the Mac window and in the Chrome page through the tool's own server, the frame's profile over it, and the book's chapter | Its own WP28, and WP6 for the `top-down` template's crowd its proof tunes |
+| WP32 | [`thrum mcp`](#an-agents-connection), the link's second client: its tools, the session drawn offscreen, [a picture](#the-dev-link) with its two ticks and fraction, with no window, in the Mac window and in Chrome, and the book's chapter, with the link's messages | Its own WP29, so that the inspector the game's milestone needs waits for nothing of an agent's connection (O12) |
 | WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; the tool installed from a registry on this Mac and a game it makes built from that registry, with no patch and with no path and no git source among what it depends on, on the Mac and in Chrome, each as the template wrote it and with the one engine line alone; the pinned backend as an opt-in the running game's capability selection shows; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
-| WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick, a dev edit and a shared setting set over [the dev link](#the-dev-link) among them | Its own WP6, and WP28 for the dev edit |
+| WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick, a dev edit and a shared setting set over [the dev link](#the-dev-link) among them | Its own WP6, WP28 for the dev edit, and WP32 for the session with no window its proof records |
 | WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7` |
-| WP31 | [The dev link](#the-dev-link) in a match: the authority of the screen a link is attached to, each setting with its owner across machines, network conditions with the link's figures, `thrum mcp`'s network tool and [the tools page](#the-tools-page)'s network part | Its own WP5, for the match, WP13, for the match's recording, and WP29. [Ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8) for the conditioner |
+| WP31 | [The dev link](#the-dev-link) in a match: the authority of the screen a link is attached to, each setting with its owner across machines, network conditions with the link's figures, `thrum mcp`'s network tool and [the tools page](#the-tools-page)'s network part | Its own WP5, for the match, WP13, for the match's recording, WP29 and WP32. [Ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8) for the conditioner |
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. An exported game's sound is WP18's to prove | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
@@ -5551,7 +5588,7 @@ opening lines of the guides those chapters replace, which WP25 was to write.
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
-| WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP31 |
+| WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP32 |
 | WP19 | The owner's sitting: the owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong | Its own WP15, WP17 and WP18 |
 | WP9 | The showcase on the SDK, in the games repository | `GAME-SPLIT:WP4`, which follows the V1 exit |
 | WP10 | The old creator route removed | Its own WP9 |
@@ -5979,8 +6016,9 @@ first work package that has everything it uses, so no item waits on a later one.
 - **WP28:** WP4.2, moved here as WP28.1 with its statement and check as approved, which builds local
   settings with it. Then, with no window: a game built without `dev` whose closure holds none of the link's
   code and which, started with the link's address given as the tool gives it, never connects to it; a
-  client that reads a crowd's entities by prefab and one entity's components by field, equal to what a
-  `TestGame` reads at that tick, where one of those components is a cooldown that a rule writes and no frame
+  client that reads a crowd's entities by prefab, with a named component's fields beside each, and one
+  entity's components by field, equal to what a `TestGame` reads at that tick, where one of those components
+  is a cooldown that a rule writes and no frame
   function names, and no sprite or other look is drawn from it; that entity watched for ten ticks, each
   answer naming its committed tick and holding that tick's value; a read answered while the game is paused
   and commits nothing; the digest at every committed tick equal with the reads made and without; a dev edit
@@ -5993,7 +6031,27 @@ first work package that has everything it uses, so no item waits on a later one.
   through the link, which a rule reads as it reads a key; a pause, three ticks stepped and a resume, with
   the game's tick as [section 4](#4-scenes-phases-time-and-pause) says; the tick's profile naming every
   rule of the scene in its written order, asked for and then not, with the allocation count of a warmed
-  tick equal with the link idle and with `dev` off, and equal again once a watch has ended. Then `thrum mcp` driven by a script as an agent would
+  tick equal with the link idle and with `dev` off, and equal again once a watch has ended; and **the
+  profile's work counted**, each clock read made to time a rule and each count taken of a prefab's
+  entities: zero at every tick from startup to the first profile request, with a client attached and
+  reading entities, rising at each tick while a request stands, and standing still from the tick after
+  the last request ends. What needs a later work package is proved there: the link under a game in the
+  Mac window and in Chrome in WP29, a picture and the session drawn offscreen in WP32, a recording that
+  holds a dev edit in WP13, an export with none of the link's code in WP27, the simulator's game in WP7,
+  and everything of a match in WP31.
+- **WP29:** `F1` in a game run by `thrum run` opening the page, `Game::dev_key` changing and removing the
+  key, and `thrum tools` opening the same page; the page beside a game on the Mac and in Chrome, which is
+  the `top-down` template's game with its crowd set to 2,000 enemies of one prefab, whose health varies
+  across the crowd: one enemy planted with ten times the health the prefab gives and nothing else to
+  mark it, found as the first row of the enemies' table sorted by its health column; an entity picked in
+  that crowd and its place changed, with a committed read at the tick the page names giving exactly the
+  new place, and every T2 capture taken after it drawing the enemy where the capture's own fraction puts
+  it between the reads at its two ticks; a slow rule planted in the scene and found from the profile; a
+  setting dragged and the game following, with each setting shown with its owner. Its inspection is of
+  the page beside the running game, against Godot's remote scene tree and debugger and Chrome's own
+  tools, and its reviewer is told that one enemy's health is wrong and not which. The page beside the
+  simulator's game is WP7's proof, and its network part is WP31's.
+- **WP32:** `thrum mcp` driven by a script as an agent would
   drive it: the 2D starter started with no window, the ship found with its place and the committed tick, a
   picture taken, input sent, ticks stepped and the ship found moved; a second picture, whose reply names
   the committed tick of that second read as its newer tick with the fraction at one, and in which the ship
@@ -6009,16 +6067,9 @@ first work package that has everything it uses, so no item waits on a later one.
   against the Mac window and the Chrome page, where a frame may lie between two ticks: every step as
   above but the fraction, which need not be one, and the drawn place, which in every picture is the place
   the reply's fraction gives between the reads at the reply's two ticks, with one picture among them
-  taken while the ship moves on the game's own clock, whose fraction is under one.
-  What needs a later work package is proved there: a recording that holds a dev edit in WP13, an export
-  with none of the link's code in WP27, the simulator's game in WP7, and everything of a match in WP31.
-- **WP29:** `F1` in a game run by `thrum run` opening the page, `Game::dev_key` changing and removing the
-  key, and `thrum tools` opening the same page; the page beside a game on the Mac and in Chrome, which is
-  the `top-down` template's game with its crowd set to 2,000 enemies: an entity picked in that crowd and a
-  field changed, seen in the game; a slow rule planted in the scene and found from the profile; a setting
-  dragged and the game following, with each setting shown with its owner. Its inspection is of the page
-  beside the running game, against Godot's remote scene tree and debugger and Chrome's own tools. The page
-  beside the simulator's game is WP7's proof, and its network part is WP31's.
+  taken while the ship moves on the game's own clock, whose fraction is under one. Then the chapter's
+  list of the link's messages held to the messages the link takes, and each template's `AGENTS.md`
+  naming `thrum mcp`.
 - **WP31:** in a `TestMatch`, a dev edit and a shared setting sent by a guest refused and by the host
   admitted on every machine, and held by the match's recording, which replays to its digest; **each setting with its owner:** a local setting set over one peer's link,
   which changes that peer's screen in its next picture, is in that machine's storage, steps no tick, changes
@@ -6283,7 +6334,7 @@ in place of each prefab and a plain position in place of `Transform2d`.
     WP30's first reload. The fallback is the restart in the same scene, which WP23 already gives.
 27. **Docs written a chapter at a time do not make a book.** WP25 and WP8 read it whole, the second with
     fresh agents, and what they find is planned from their reports.
-28. **This module is one lane of thirty-one work packages.** The game is served in order, and a later
+28. **This module is one lane of thirty-two work packages.** The game is served in order, and a later
     requirement waits for the ones before it. If that proves too slow, the tool can become a module of its
     own with its own builder: it is a crate apart, and the seam is [the dev link](#the-dev-link) and the
     launch contract. That is the lead's and the owner's call, and is not planned.
@@ -6357,7 +6408,7 @@ keeps reading as what is true.
 - **How the tool learns the revision it was built from**, for the dependency line a template writes and for
   the comparison with a game's `thrum`. WP23's builder chooses, and says in the log what a maker sees when
   they differ.
-- **Which program builds the book's site, and which library speaks MCP.** WP25's and WP28's builders choose,
+- **Which program builds the book's site, and which library speaks MCP.** WP25's and WP32's builders choose,
   register what they add, and say why in the log.
 - **How an action set is packed into the input frame**: how many presses a button's count holds, above the
   three the design asks for, and how fine a stick is. WP2's builder chooses from what fits, and the reference
@@ -6471,19 +6522,36 @@ general way into a running game, with the game's side behind the `dev` feature, 
 whether WP23's telling moves onto it. Its CPU tests are in the tool's
 test target, `thrum-cli`'s `it`, which builds its fixture games with `dev` and without, so no test file
 sits behind a Cargo feature. WP28.1 is WP4.2 as approved and needs no `dev`: it builds local settings,
-their storage and the panel's side of a setting, in `thrum`'s own `it`. T2 capture supplies a picture
-with its record of the submission, as `thrum shot` uses it, and `CREATOR`'s profiler rows supply the
-frame's profile, read as built. Nothing here needs a match, and no code for one is built: the link's
-authority in a match and network conditions are WP31's, and `.multiplayer(..)` does not exist yet. A
-recording is WP13's, so WP28.3 proves a dev edit by a rewind. The session with no window needs the GPU
-and no screen. The chapter lists the link's messages with their version, and a test holds the list to the
-messages the link takes.
+their storage and the panel's side of a setting, in `thrum`'s own `it`. All four items are CPU tests on
+a game with no window, with ticks and pictures stepped by the test, and none needs the GPU. So WP28
+builds the link's two ends and every message the tools page uses, and stops there: `thrum mcp`, the
+link's picture, the session drawn offscreen and the chapter that lists the messages are WP32's, and the
+game in the Mac window and in the Chrome page is attached in WP29. The count of profiling work in
+WP28.4 is taken where the work is done, at the clock read and at the count of a prefab, and nowhere
+else. Nothing here needs a match, and no code for one is built: the link's authority in a match and
+network conditions are WP31's, and `.multiplayer(..)` does not exist yet. A recording is WP13's, so
+WP28.3 proves a dev edit by a rewind.
 
-**WP29.** The page is a client of WP28's link, served by the tool on loopback. Its proof runs beside the
-`top-down` template's game from WP6, made outside the checkout, with its crowd set to 2,000 enemies and two
-things planted: a rule that does needless work, and one enemy with ten times the health of the rest. The
-page has three parts until WP31 adds the fourth. A browser driven by a script works the page, and the
-game beside it is captured through T2, so the proof needs no person at the screen.
+**WP29.** The page is a client of WP28's link, served by the tool on loopback. WP28 proved the link on
+a game with no window. This work package attaches the game in the Mac window and, through the tool's
+own server, the game in the Chrome page, and `CREATOR`'s profiler rows supply the frame's profile, read
+as built. Its proof runs beside the `top-down` template's game from WP6, made outside the checkout,
+with its crowd set to 2,000 enemies of one prefab and two things planted: a rule that does needless
+work, and one enemy with ten times the health the prefab gives. The other enemies' health varies
+across the crowd, as a crowd's does once a fight has worn it down, and nothing but that one value marks the
+planted enemy, so it is found by sorting the table and by no other route. The page has three parts
+until WP31 adds the fourth. A browser driven by a script works the page, and the game beside it is
+captured through T2, whose record of each submission gives the two committed ticks and the fraction,
+so the proof needs no person at the screen and no picture from the link. An edited place is judged as
+[a picture](#the-dev-link) is: the committed read gives the new place exactly, and each capture is
+held to its own two ticks and fraction.
+
+**WP32.** WP28 built the link and WP29 attached it to the game in the Mac window and in the Chrome
+page. This work package adds the link's picture, the session with no window, which is the game drawn
+offscreen and needs the GPU and no screen, and `thrum mcp` over them. T2 capture supplies a picture
+with its record of the submission, as `thrum shot` uses it. Its items are WP28.5 to WP28.8 as approved,
+renumbered. The chapter lists the link's messages with their version, and a test holds the list to the
+messages the link takes.
 
 **WP4, while parked.** WP4.2 moved to WP28, as WP28.1, with its statement and check unchanged, and WP28
 builds local settings, their storage, the panel's side and the admitted edit. WP4's panel for a 3D scene

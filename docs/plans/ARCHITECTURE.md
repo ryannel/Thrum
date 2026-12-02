@@ -3257,7 +3257,7 @@ A module that already owns a thing answers for it. One module is new.
 | R4 | Multiplayer a game turns on, with the Mac, Chrome and the simulator in one match, invite codes and rejoining | `GAME-SDK` WP5, WP7 and WP26, over `SESSION` and `TRANSPORT` as built, and `MATCH-HOSTING` for the code |
 | R5 | An inspector, a profiler, live settings and network conditions inside a running game | `GAME-SDK` WP28 and WP29 for a game played alone, over `CREATOR`'s profiler rows, and WP31 in a match, over `TRANSPORT`'s conditioner |
 | R6 | Hosting: a headless host, a lobby that hands out invite codes, certificates for WebTransport | **`MATCH-HOSTING`, new**, with `thrum serve` and the Linux export in `GAME-SDK` WP5 and WP27 |
-| R7 | `llms.txt`, and MCP into a running game | `GAME-SDK` WP25 and WP28 |
+| R7 | `llms.txt`, and MCP into a running game | `GAME-SDK` WP25 and WP32 |
 | R8 | A gamepad and a touch stick | `GAME-SDK` WP15 and WP7, both in its approved design |
 | R9 | Adaptive music, and sounds cooked and reloaded | `AUDIO` WP5 for music in layers, and `GAME-SDK` WP18 |
 
@@ -3294,7 +3294,8 @@ path the engine's own workspace takes.
 | `GAME-SDK` WP27 | Its own WP7 and WP26, and `MATCH-HOSTING:WP2` | The Linux host runs under the recipe |
 | `GAME-SDK` WP18 | `AUDIO:WP4`, Done, and `AUDIO:WP5` | Music in layers is the mix's |
 | `GAME-SDK` WP28, WP29 | Its own WP23, and WP6 for WP29 | The dev link is the game's connection to the tool that started it, and the page's proof tunes the `top-down` template's crowd. A game played alone needs no match |
-| `GAME-SDK` WP31, WP30 | Its own WP5, with WP29 for WP31 and WP7 and WP28 for WP30 | Network conditions need a match, and a reload hands on the world image a joining machine is sent |
+| `GAME-SDK` WP32 | Its own WP29 | `thrum mcp` is a second client of the dev link. The inspector the game's milestone needs waits for nothing that only an agent's connection uses |
+| `GAME-SDK` WP31, WP30 | Its own WP5, with WP29 and WP32 for WP31 and WP7 and WP28 for WP30 | Network conditions need a match, and a reload hands on the world image a joining machine is sent |
 | `MATCH-HOSTING` WP1, WP2 | `SESSION:WP7` and `TRANSPORT:WP2`, both Done | They use the engine's proof host, so they start now, beside `GAME-SDK` |
 | `MATCH-HOSTING` WP3 | `GAME-SDK`'s WP26 and WP27 | An SDK game's exported host and website |
 | `MATCH-HOSTING` WP4 | The owner | A rented machine, a name and payment |
@@ -3313,7 +3314,8 @@ first three rows are what its next milestone needs, a working game for one playe
 |---|---|
 | `GAME-SDK` WP23 | Install `thrum`, make a game from a template in its own repository, cook its sheets, and run and check it on the Mac and in Chrome |
 | `GAME-SDK` WP6 | Show its status display, its menus and its upgrade cards through `thrum`, starting from the `top-down` template |
-| `GAME-SDK` WP28, then WP29 | Be inspected and driven by an agent, then tuned from the tools page beside it, with its entities, its profile and its settings |
+| `GAME-SDK` WP28, then WP29 | Be tuned from the tools page beside it, with its entities in a table that sorts by a value, its profile and its settings |
+| `GAME-SDK` WP32 | Be inspected and driven by an agent through `thrum mcp`, with pictures of it |
 | `GAME-SDK` WP24 | Name `thrum` by one line with a version and features, with no `[patch]` of its own to keep |
 | `GAME-SDK` WP13 | Save a run, keep each player's progress and replay a recorded run |
 | `GAME-SDK` WP5, then WP7 | Play co-op on one network, hosted with or without a window, then with the simulator and a touch stick |
@@ -3573,8 +3575,8 @@ For [track 8](#track-8-what-the-first-outside-game-asked-for), each recorded as 
     needs, and WP4 is parked until `RAY-TRACING` WP6 and `MESH-SHADING` WP3 are Done. The owner can ask for
     3D sooner. Later on 2 December the owner put a game played alone first, so after WP3 come the tool
     (WP23), the interface (WP6) and the dev link with its tools page (WP28, WP29), ahead of the match and
-    hosting. WP24 follows them, which is the planner's reading: the owner can ask for it straight after WP6.
-52. **One lane.** `GAME-SDK` now holds thirty-one work packages, built one at a time. The tool could be a module
+    hosting. `thrum mcp` (WP32) follows the page, so the inspector waits for nothing of it. WP24 follows them, which is the planner's reading: the owner can ask for it straight after WP6.
+52. **One lane.** `GAME-SDK` now holds thirty-two work packages, built one at a time. The tool could be a module
     with a builder of its own, at the price of two builders in `crates/thrum`. The plan keeps one module, as
     the lead's task for it asked: an existing module first, and a new one only where nothing owns the work.
 53. **The vision and scope document** does not carry the owner's words of 2 December. Adding them is the
@@ -4224,3 +4226,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-02 SHOWCASE design review: the exit scene gets a surface field of its own terrain for Ground weather, and a west-view fault that fails ATMOSPHERE WP18 returns to SHOWCASE ahead of WP18, not to WP10. [The west view](#ruling-on-the-exit-light)
 - 2026-12-02 Added [track 8](#track-8-what-the-first-outside-game-asked-for) from the nine requirements of the first game built outside the repository. One new module, `MATCH-HOSTING`, row 41. `GAME-SDK` gains WP23 to WP30 and is reordered for that game, with WP4 parked. `AUDIO` gains WP5. Seam rulings 10 to 17.
 - 2026-12-02 The owner put a game played alone first. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s order inside `GAME-SDK` changed: WP23, WP6, WP28 and WP29 come after WP3, ahead of WP24, the match and hosting. `GAME-SDK` gains WP31, the dev link in a match, which takes the conditioner of ruling 13 from WP28. Ruling 15's opening lines for the sprite-scenes and interface guides move from WP25 to WP23 and WP6. No interface and no other module's work package changed.
+- 2026-12-02 `GAME-SDK` design review of the new order: `thrum mcp` leaves WP28 for a new WP32, after the tools page (WP29), so nothing only an agent's connection needs holds up the inspector. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s waits table, what the game can use in order, R7's row and decisions 51 and 52 say so. No interface and no other module's work package changed.

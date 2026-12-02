@@ -1,12 +1,12 @@
 # GAME-SDK plan
 
-[Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
-[module list](../ARCHITECTURE.md#track-7-the-game-sdk)
+[Design](DESIGN.md), [items](DONE.json), [log](LOG.md),
+[modules](../ARCHITECTURE.md#track-7-the-game-sdk)
 
-Before any work package read [the game at a glance](DESIGN.md#the-game-at-a-glance), [the core](DESIGN.md#the-core),
-[the reference](DESIGN.md#the-reference), [the worked examples](DESIGN.md#worked-examples),
-[what a builder may change](DESIGN.md#what-a-builder-may-change)
-and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
+First read [the game at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
+[reference](DESIGN.md#the-reference), [worked examples](DESIGN.md#worked-examples),
+[what a builder may change](DESIGN.md#what-a-builder-may-change),
+[seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
 [what the first outside game asked for](DESIGN.md#what-the-first-outside-game-asked-for), and
 [what your work package starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
@@ -20,7 +20,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
 - Assumption: [round 4's smaller additions](DESIGN.md#what-round-4-found) are wanted.
 - Assumption: a save's kept entities return under their kept parents, and a relic on a player's back on the ground.
 - Assumption: a terrain is drawn and stood on from one source, and a level may place things drawn and not solid.
-- Assumption: in 3D, an edit to a mesh's or a terrain's shape waits for the next start, and one to its look is redrawn at once.
+- Assumption: in 3D, an edit to a mesh's or terrain's shape waits for the next start; one to its look is redrawn at once.
 - Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a player's screen. One the match service starts keeps no save.
 - Assumption: only a named function draws from `Random` or deals an offer, and a scene lists those that deal. A closure or pointer that does either is refused, as are two such functions sharing a name.
 - Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted.
@@ -31,10 +31,10 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
 - Assumption: at a game's crate root only the module is named `rules`.
 - Assumption: a separate rules library needs a crate name distinct from the game's other linked targets.
 - Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
-- Assumption: the 3D work packages follow the 2D and online ones the swarm game needs.
-- Assumption: WP24 follows the tools page; until then a game names `thrum` by a revision.
+- Assumption: 3D work packages follow the 2D and online ones the swarm game needs.
+- Assumption: `thrum mcp` (WP32), then WP24, follow the tools page; until WP24 a game names `thrum` by a revision.
 - Assumption: a guide stands alone by its guard, and fresh readers judge the book in WP25 and WP8.
-- Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because `thrum` on crates.io is someone else's. Publishing and the licence are yours.
+- Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because crates.io's `thrum` is someone else's. Publishing and the licence are yours.
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
 - Assumption: code hot reload is a rebuild and a restart that keeps the world, not patched code, and is refused in a match.
@@ -83,9 +83,11 @@ Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../
 
 ## WP6 A game shows a status display, a menu and a modal choice, worked by key, pointer and touch
 
-## WP28 An agent sees into a game running alone and drives it: entities, settings, input, time and pictures
+## WP28 A running game is read and changed from outside: entities, settings, input, time and profile
 
 ## WP29 A key press opens a running game's tools beside it: entities, profiles and settings
+
+## WP32 An agent sees into a running game and drives it through `thrum mcp`, with pictures
 
 ## WP24 `thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched
 
