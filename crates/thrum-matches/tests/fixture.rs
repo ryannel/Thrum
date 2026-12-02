@@ -1,7 +1,7 @@
 #[cfg(unix)]
 use std::{
     fs::File,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
 };
 
 use std::{
@@ -9,6 +9,7 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
     path::PathBuf,
+    process::Command,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -90,7 +91,7 @@ pub(super) fn config(folder: &Folder, ports: std::ops::RangeInclusive<u16>) -> C
     // Mac) from the short, intentional report/stop window exercised in a test.
     static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     LOADED.get_or_init(|| {
-        let probe = std::process::Command::new(env!("CARGO_BIN_EXE_match-stand-in"))
+        let probe = Command::new(env!("CARGO_BIN_EXE_match-stand-in"))
             .output()
             .expect("launch the stand-in");
         assert!(
