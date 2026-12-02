@@ -1341,3 +1341,8 @@
 
 - Scratch Cargo resolution now keeps the relative paths to sibling packages outside the workspace without updating the real lockfile. All four dispatches name the correct pin and install command with a stale or absent lock, and the workspace, rules package and build files remain byte-for-byte unchanged.
 - The live cooker watches even when a game starts with no sheets. Rebuilds wait for the required sheet products to be published, and each browser edition connects only when its catalog has sheets. The first sheet rendered and steering worked in the same tool session on Metal and Chrome WebGPU. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/review3-index.md)
+
+### WP23 fourth review repair
+
+- Native and web source reloads resolve the current SDK before refreshing the catalog. They use that graph for the isolated rules check, check it again before the build, and require the expected SDK in Cargo's build artifacts. The watcher follows the workspace lockfile and refreshes the selected local rules package after an accepted manifest edit.
+- Verified all seven WP23 items. Real alternate pins and lockfiles were refused on Metal and Chrome WebGPU before a replacement build. The last good edition still steered, and restoring the matching revision allowed the changed rule to appear. The repository check passed. [Evidence index](../../../.orchestrate/evidence/GAME-SDK/WP23/review4-index.md)
