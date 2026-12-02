@@ -705,7 +705,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round3-metal-proof.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/window-local-metal-proof.md",
           "verdict": "",
           "review": ""
         },
