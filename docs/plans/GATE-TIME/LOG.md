@@ -359,3 +359,7 @@
   the reader exclude a settings-only push. WP5.1 counts from WP25's enabling push, and WP5.2's verified guide
   at `16c167f35f50` is kept. Broad landings that reach the 691 GPU-named tests are not addressed.
   [Handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md) · [Post-WP22 record](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/record.md)
+- 2026-12-02 Design review at `f45d4bb4f671` asked for three changes. WP25.2 excludes an unbound push only
+  when it changes `ORCHESTRATE.md` alone. WP25.1 judges one qualification pair whose candidate no outside
+  package takes as a build input. WP24 rewrites every statement of the suite rule, held by the new WP24.3.
+  [Review](../../../.orchestrate/evidence/GATE-TIME/design-review.md) · [What changed](../../../.orchestrate/evidence/GATE-TIME/design-revision-f45d4bb4f671.md)

@@ -430,7 +430,8 @@ by package. `./dev check-all` runs everything, whatever changed, and a main-bran
   `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask`, and the test runner's own configuration
   (`.config/long-tests.txt` and `.config/nextest.toml`). The lockfile could be followed through its
   own graph, but the replay puts that at 36 s a landing, which does not pay for a reader that has to be right.
-- *Paths that reach no Rust test select none*: Markdown anywhere, `docs/` outside `docs/evidence`, the plans,
+- *Paths that reach no Rust test select none*: Markdown outside a shared input, `docs/evidence` and a declared
+  edge's path, `docs/` outside `docs/evidence`, the plans,
   `.agents/`, `.github/`, `scripts/`, and the data under `.config/` that only the guards read. No Rust test reads
   a script or that data: a search finds `scripts/` in test code only inside `#[ignore]` reasons and one bench. The
   guards that read them run on every merge, and the script suites that read them are selected as above.
@@ -1228,9 +1229,31 @@ of them. The external game rules suite keeps its own lane when it is selected.
 
 Before the change is switched on, replay the changed paths of the 14 frozen landings through the new
 selection and record, for each, the old and new Rust selection and the script suites that would run. This
-is the saving the owner asked to see before a selection is enabled. Update the Merge row of
-[the test tiers](../../../ORCHESTRATE.md#test-tiers) in the same landing, so the settings say what a merge
-runs. The contributor guide is WP5's.
+is the saving the owner asked to see before a selection is enabled.
+
+**The written policy changes in the same landing.** [The test tiers](../../../ORCHESTRATE.md#test-tiers) bind
+every builder, and they promise in three places that every script suite runs before a merge: the Merge row,
+*The merge tier is targeted* ("the script suites run whole on every merge") and *A shared input selects
+everything* ("the guards and suites that read them run on every merge"). Left standing, either sentence lets
+a contributor add a suite input outside `scripts/` and declare nothing. Rewrite the Merge row, those two
+bullets, *The risk the selection accepts* and the sentence that lists which work package each part binds from,
+so that the section gives one rule and says three things:
+
+- *What a merge runs.* The build, the lints, the repository guards and the exact-baseline guard, whole. The
+  script suites whose inputs the change touches, every suite when a shared input changes, and on every merge a
+  suite whose inputs are not established. The Rust tests of the packages the change can reach, where a file
+  under the root `tests/fixtures/` selects only the tests a declared edge names for it.
+- *When a contributor declares.* The landing that adds a Rust test reading another package's files or the root
+  `tests/fixtures/` declares its edge. The landing that adds a script suite reading a path outside `scripts/`
+  declares that input. The `scripts/` part of a suite's inputs is derived and needs no declaration.
+- *When main catches a missed edge.* The main-branch check `workspace-tests` runs `./dev check-all`, which runs
+  every fast test and every script suite. Nothing finds a missing declaration when its reader is added, so the
+  fault sits on main for up to that check's interval and one run, at the costs the bullet already lists.
+
+Mark the suite rule as the planner's reading of the owner's decision of 20 November until the owner answers,
+as [the plan](PLAN.md) lists it. The contributor guide repeats the old promise in the `./dev check` row of its
+tiers table and in the paragraph **What `./dev check` runs**. Correct those two statements in the same
+landing. The rest of the guide is WP5's.
 
 ### WP25 Keep the test build between checks and open the next window
 
@@ -1238,16 +1261,26 @@ runs. The contributor guide is WP5's.
 13.9 to 14.4 GB, so the cap evicted the test units after every check and the next one compiled them again:
 30 to 44 workspace packages each time, for a 207.5 s median test build. Size the retained cache to what one
 whole-workspace check builds, with room for a changed package's units to replace the old ones, and evict only
-what grows beyond that. Choose the smallest size at which a following check finds every unchanged test unit
-fresh. The 30 GB free-space floor and the build headroom stay as the disk guard, and a cache that cannot be
+what grows beyond that. Choose the smallest size at which a following check finds fresh every test unit whose
+inputs its change left alone. The 30 GB free-space floor and the build headroom stay as the disk guard, and a cache that cannot be
 admitted still falls back to the caller's checkout. This replaces WP15's starting cap and WP19's eviction of
 test units to meet it. Mechanism 4's workspace build and feature resolution stay.
 
-The measure is Cargo's own work, which load does not change. Run a whole-workspace check of one commit
-through the configured command, then a check of a candidate whose merge base is that commit and whose
-change selects a few packages. In the second check's log, the workspace packages on Cargo's `Compiling`
-lines before the first Nextest dispatch must all be packages its selection names. Record the second check's
-step times beside the frozen row it mirrors. Those times are a report, and the acceptance window judges time.
+The measure is Cargo's own work, which load does not change, on one qualification pair. Run a
+whole-workspace check of one commit through the configured command, then a check of a candidate whose merge
+base is that commit and whose change selects a few packages. Choose a candidate whose changed paths are a
+build input of no package outside its selection: no such package's build script declares them, and none
+includes them. In the second check's log, the workspace packages on Cargo's `Compiling` lines before the
+first Nextest dispatch must then all be packages its selection names. Record the second check's step times
+beside the frozen row it mirrors. Those times are a report, and the acceptance window judges time.
+
+The candidate is chosen that way because the claim is about retention, and some rebuilds outside a selection
+are Cargo's necessary work with every unit retained. `match-proof`'s build script hashes
+`examples/crowd-2d-run/src/lib.rs` into the rule-set identity its library embeds, and a change to that file
+selects only `crowd-2d-run`. `thrum-derive`'s build script copies `.config/sim2d-profile/clippy.toml`, which
+selects no test. A landing that changes such a file rebuilds the reader and what depends on it. That is no
+failure of the cache, WP25.1 does not judge it, and WP5's window counts the landing's whole time like any
+other.
 
 A checkout that predates WP25 carries the earlier launcher, and builders run their own checks from such
 checkouts for some hours after the landing. Such a check must not evict what the corrected cache retains, for
@@ -1258,11 +1291,18 @@ the lead reclaims whatever the earlier launcher leaves behind.
 from its own activation beside the two earlier windows, each still readable from its own marker through
 routine expiry. The reader also left three gaps in the post-WP22 window for pushes that changed one settings
 line and ran no check, because it recognises only two planner labels. A window cannot be judged with a gap,
-and the lead will push settings again. Exclude a push with no bound verification when its Git range changes
-only paths that have selected no Rust test since WP7 (Markdown anywhere, and `docs/` outside the tracked
-evidence folder) and leaves the configured command unchanged. Keep the range's diff as the proof. Any other
-unbound push still reserves its slot. Read again with that rule, the frozen post-WP22 window has no gap and
-keeps its 14 rows, its 578.4 s median and its 12 overruns.
+and the lead will push settings again. Exclude a push with no bound verification only when its Git range
+changes `ORCHESTRATE.md` and no other path outside the plans folder, and leaves the configured command
+unchanged. All three pushes were that, and it takes in the two planner labels. `ORCHESTRATE.md` reaches no
+Rust test under mechanism 4, being Markdown under no shared input and no declared edge. Keep the range's diff
+as the proof.
+
+A file's type does not make a push administrative. `tests/fixtures/game-ui/status-wide/README.md` selects
+`v1-game` through its declared edge, and `tools/xtask/README.md` selects the whole workspace as part of a
+shared input, so an unbound push of either could have been a Rust landing. Every unbound push outside the
+rule reserves its slot, whatever it changes, and no later landing takes its place among the 20. Read again
+with that rule, the frozen post-WP22 window has no gap and keeps its 14 rows, its 578.4 s median and its 12
+overruns.
 
 ## Interfaces
 
@@ -1326,7 +1366,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP21 | Test concurrency in the xtask runner, its fixtures and runner guidance | WP20 | Shares this Mac with main checks and builders; existing test groups and timeout verdicts still apply |
 | WP22 | Water test support and its existing test targets in `examples/water/tests/`, the configured merge launcher for caller cutover, the WP18 collector, window reader and their tests under `scripts/`, and qualification and cutover records in the working folder | WP21 | Water scene tests use the shared helper. RIVERS owns product preparation, keys and runtime store selection |
 | WP23 | First-pass supervision, exact serial retry handling and their tests under `tools/xtask/src/`, plus focused Mac records in the working folder | WP22 | The runner owns execution and verdicts. The water tests supply the incident cases |
-| WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; the Merge row of the test tiers in `ORCHESTRATE.md`; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner |
+| WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table and the paragraph **What `./dev check` runs**; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
 | WP25 | `scripts/merge_verify.py`, `scripts/merge_check_archive.py` and `scripts/verify_merge_window.py` with their suites, the cache's size and location, and the Mac records and `WP5/post-WP25/activation.json` in the working folder | WP24 | The retained cache grows from 8 GiB to about what one whole-workspace check builds, 14 GB in the frozen window, so the lead checks free disk first. Checkouts that predate the landing keep the earlier launcher until they rebase. The running collector must pin the new window at this landing's push |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP25 and `DEAD-TOOLS` WP2 | Collection starts at WP25's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
@@ -1410,8 +1450,11 @@ feature-line command construction in the merge check. Its one-time Mac qualifica
 renderer runs and one run of each other feature line against the inventories described in mechanism 16.
 After qualification, the scheduled `long-tests` check runs the device tests on main. WP24's selection is proved
 as WP7's was: by `./dev selection` on named paths, by scratch changes a reviewer predicts, and by the replay of
-the frozen window's landings. WP25's retention is proved by the packages Cargo compiles in a package-selected
-check that follows a whole-workspace check, and its reader by the frozen post-WP22 window read with no gap.
+the frozen window's landings, and its written policy by a reviewer who reads the test tiers as a contributor
+adding a suite input would. WP25's retention is proved by the packages Cargo compiles in a package-selected
+check that follows a whole-workspace check, for a candidate no package outside its selection takes as a build
+input. Its reader is proved by the frozen post-WP22 window read with no gap, and by fixtures of unbound pushes
+that keep their slots.
 WP5 uses the saved wall times in [the window that opens at WP25's push](#the-goal).
 
 One test binary a package is proved by the names of every test before and after, which a reviewer lists again; by
