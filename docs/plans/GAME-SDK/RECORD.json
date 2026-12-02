@@ -1722,7 +1722,7 @@
         {
           "verdict": "fail",
           "commit": "7396b65413d8f3a56ca257d3ec24ff6801284d38",
-          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review-4.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -1778,6 +1778,50 @@
             "turns": 1
           },
           "at": "2026-12-02T04:05:49Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "80c72062212ae6d13ba27c3e1b797ae189f9e7a9",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass",
+            "WP3.9": "pass",
+            "WP3.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "The following camera eases to a replacement character after respawn",
+              "repeat": false
+            },
+            {
+              "name": "A frame function misses Pose2d::cut when a later tick commits before the picture",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails two camera contracts outside the ten listed items. A replacement ship appeared 193 pixels from centre while its following camera eased back, and a frame function missed the cut flag when an ordinary movement tick followed a teleport before drawing. All ten items pass as written, including both targets\u2019 checkpoint cuts, and the four findings from the previous review are fixed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 149083,
+            "cached": 7698176,
+            "output": 19117,
+            "turns": 1
+          },
+          "at": "2026-12-02T11:46:31Z"
         }
       ],
       "authorised": {
