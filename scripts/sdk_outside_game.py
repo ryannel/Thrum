@@ -247,7 +247,7 @@ def ready_window(log, folder, player, activator, previous=None):
         pid = current_pid(pid_file)
         return pid if pid is not None and pid != previous else None
     pid = wait_for(ready, "native process", timeout=420)
-    run(log, [activator, str(pid), "--wait-active"], ROOT)
+    run(log, [activator, str(pid)], ROOT)
     return pid
 
 

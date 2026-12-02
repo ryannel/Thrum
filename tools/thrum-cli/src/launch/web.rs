@@ -184,6 +184,9 @@ impl Drop for Server {
 }
 
 fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io::Result<()> {
+    // Darwin can carry nonblocking mode from the listener to an accepted socket.
+    // Wasm does not fit in the send buffer, so it needs blocking writes.
+    socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(2)))?;
     socket.set_write_timeout(Some(Duration::from_secs(10)))?;
     let mut reader = BufReader::new(&mut socket);
