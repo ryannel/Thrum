@@ -1165,6 +1165,7 @@
 
 - A following camera now retains teleports through intervening commits and discarded pictures until a picture submits. Metal and Chrome submitted the cut after three commits with the newest tick's cut flag clear, then resumed damping. [Metal](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-metal-proof.md) · [Chrome](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-chrome-proof.md)
 - The browser reads the current context from the screen when a gesture arrives. A click in Skylark's menu before the first grab delivered both edges and made no lock request. The catalog CLI now points to the exact invalid frame-list entry, even when its spelling names a valid clip earlier in the file. [Pointer](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-pointer-proof.md) · [Catalog](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-catalog-proof.md)
+- The clean Chrome verifier found that a full damping step could miss the cut pose by one `f32` step. A cut now assigns the sampled centre directly. Chrome passed the unchanged exact check at both viewport sizes. Both targets submitted the camera cut after three commits and resumed damping on subsequent movement. [Metal](../../../.orchestrate/evidence/GAME-SDK/WP3/verifier-fix-metal-proof.md) · [Chrome](../../../.orchestrate/evidence/GAME-SDK/WP3/verifier-fix-chrome-proof.md)
 
 ### The first outside game's requirements (2 December 2026)
 
