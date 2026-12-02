@@ -154,8 +154,9 @@ uncommitted and untracked paths. The check runs the Rust tests of each package t
 every package that depends on it. A file under the root `tests/fixtures/` selects only the tests a declared edge
 names for it. If you add a Rust test reading that folder or another package's files, add its edge to
 `tools/xtask/src/selection.rs` in the same landing. Script suites run when their own files or any of their
-inputs change. The check derives inputs under `scripts/` from the scripts a suite reaches. If you add a suite
-that reads outside `scripts/`, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
+inputs change. The check derives inputs under `scripts/` from Python imports and spelled file names in the
+suite and the files it reaches. If you add a suite that reads outside `scripts/` or reaches a script another
+way, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
 A suite with inputs that are not established runs on every merge.
 
 A shared input selects every Rust test and script suite. Shared inputs include the root `Cargo.toml`, `Cargo.lock`,

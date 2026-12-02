@@ -247,8 +247,9 @@ before. The two rules for how a test is written need nothing built: they bind a 
   adds a Rust test reading that folder or another package's files declares the edge in
   `tools/xtask/src/selection.rs`. The check runs the script suites whose inputs the change touches, and runs a
   suite whose inputs are not established on every merge. The landing that adds a suite reading a path outside
-  `scripts/` declares that input in `tools/xtask/src/selection/suites.rs`. The check derives the inputs under
-  `scripts/`, including the suite itself and the scripts it reaches. The change is what differs from the
+  `scripts/` declares that input in `tools/xtask/src/selection/suites.rs`. The check derives inputs under `scripts/` from Python imports
+  and spelled file names in the suite and the files it reaches. Declare a script reached another way in the
+  same file in the landing that adds the reader. The change is what differs from the
   checkout's merge base with main. The build, lints, repository guards and exact-baseline guard run whole on
   every merge. *(The suite selection is the planner's reading of the owner's 20 November decision.)*
 - **A shared input selects everything.** A change to the root manifest, the lockfile, the toolchain file, the

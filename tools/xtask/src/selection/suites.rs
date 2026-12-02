@@ -73,6 +73,14 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     ),
 ];
 
+// Script-to-script reads whose filenames the source does not spell. These edges join the
+// same transitive closure as import and filename links (including for deleted inputs).
+const INDIRECT_SCRIPT_INPUTS: &[(&str, &[&str])] = &[(
+    "scripts/exact_baselines_native.py",
+    // The --matrix choices reach import_module by module name, without a filename.
+    &["scripts/apple_tile_m1.py", "scripts/apple_tile_m2.py"],
+)];
+
 struct Inputs {
     paths: &'static [&'static str],
     packages: &'static [&'static str],
@@ -202,17 +210,19 @@ fn script_dependencies(
         .iter()
         .map(|(name, _)| format!("scripts/{name}"))
         .collect();
-    read_dependencies(dir, &candidates, &roots)
+    read_dependencies(dir, &candidates, &roots, INDIRECT_SCRIPT_INPUTS)
 }
 
 fn read_dependencies(
     dir: &Path,
     candidates: &BTreeSet<String>,
     roots: &[String],
+    declared: &[(&str, &[&str])],
 ) -> Result<Dependencies, Box<dyn Error>> {
     // Python is already a toolchain requirement. Use its parser so package imports
-    // and aliases are syntax, and strings or comments cannot pose as imports.
-    let input = serde_json::to_vec(&(candidates, roots))?;
+    // are syntax. Separately scan literal filenames in source, including comments.
+    let declared: BTreeMap<_, _> = declared.iter().copied().collect();
+    let input = serde_json::to_vec(&(candidates, roots, declared))?;
     let mut child = Command::new(crate::python_executable())
         .args(["-c", include_str!("suites/script_inputs.py")])
         .current_dir(dir)
