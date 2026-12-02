@@ -223,51 +223,17 @@ def mesh():
     nx, nz = len(x_axis), len(z_axis)
     xs = [points[i][0] for i in range(nx)]
     zs = [points[j * nx][2] for j in range(nz)]
-    base_count = len(points)
+
+    def near(i, j):
+        return -90 <= xs[i] < -8 and zs[j + 1] < 59 and zs[j] > -48
 
     @lru_cache(maxsize=None)
     def active(i, j):
         if not (0 <= i < nx - 1 and 0 <= j < nz - 1):
             return False
+        unprotected = [not protected(x, z) for x in xs[i:i + 2] for z in zs[j:j + 2]]
         return (xs[i + 1] > -4800 and zs[j + 1] < 1900
-                and all(not protected(x, z) for x in xs[i:i + 2] for z in zs[j:j + 2]))
-
-    def corner_weight(i, j):
-        if not all(active(i + di, j + dj) for di in (-1, 0) for dj in (-1, 0)):
-            return 0.
-        x, z = xs[i], zs[j]
-        north_clearance = north_edge(z) - x
-        # A continuous fade ahead of the north-facing boundary stops the
-        # row-by-row transition from cutting steps into the protected shelf.
-        return lerp(smooth(4, 24, north_clearance), 1., smooth(0, 9, z))
-
-    def corners(i, j):
-        return tuple(corner_weight(k, l) for k, l in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
-
-    def delta(x, z, i, j, weights):
-        a, b, c, d = weights
-        u = (x - xs[i]) / (xs[i + 1] - xs[i])
-        v = (z - zs[j]) / (zs[j + 1] - zs[j])
-        weight = lerp(lerp(a, b, u), lerp(c, d, u), v)
-        return weight * (elevation(x, z) - valley.ground(x, z)) if weight else 0.
-
-    offsets = [0.] * base_count
-    # Corner copies at authored creases must stay coincident.
-    moves = {}
-    weights_by_cell = {}
-    for j in range(nz - 1):
-        for i in range(nx - 1):
-            if not active(i, j):
-                continue
-            weights = corners(i, j)
-            weights_by_cell[i, j] = weights
-            for weight, position in zip(weights, ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1))):
-                if weight and position not in moves:
-                    k, l = position
-                    x, z = xs[k], zs[l]
-                    moves[x, z] = weight * (elevation(x, z) - valley.ground(x, z))
-    for k, (x, _, z) in enumerate(points):
-        offsets[k] = moves.get((x, z), 0.)
+                and (any if near(i, j) else all)(unprotected))
 
     triangles = []
     face_cells = []
@@ -291,7 +257,6 @@ def mesh():
         points.append((x, y, z))
         uv.append(tuple(lerp(p, q, t) for p, q in zip(uv[a], uv[b])))
         base_normals.append(tuple(lerp(p, q, t) for p, q in zip(base_normals[a], base_normals[b])))
-        offsets.append(delta(x, z, i, j, weights_by_cell.get((i, j), (0.,) * 4)))
         return k
 
     for j in range(nz - 1):
@@ -299,7 +264,7 @@ def mesh():
             emitted = len(triangles)
             first = 2 * (j * (nx - 1) + i)
             on = active(i, j)
-            spacing = 1.1 if -90 <= xs[i] < -8 else 9 if -900 <= xs[i] < -90 else 65
+            spacing = 1.1 if -90 <= xs[i] < -8 else 9 if -900 <= xs[i] < -90 else 72
             count = max(1, math.ceil((xs[i + 1] - xs[i]) / spacing))
             for tri in original[first:first + 2]:
                 # Every source triangle has one constant-z edge. Strip
@@ -328,7 +293,7 @@ def mesh():
             face_cells.extend([(i, j)] * (len(triangles) - emitted))
 
     def refine(i, j):
-        return active(i, j) and -90 <= xs[i] < -8 and zs[j + 1] < 64 and zs[j] > -58
+        return active(i, j) and near(i, j)
 
     @lru_cache(maxsize=None)
     def midpoint(a, b, i, j):
@@ -342,8 +307,21 @@ def mesh():
     # Transport the original shading normals by the change in each face
     # gradient. Untouched rock keeps the original shading, including creases.
     base = [tuple(struct.unpack('<3f', struct.pack('<3f', *p))) for p in points]
+    # Freeze by the final triangles, not by entire coarse source cells.
+    # Otherwise the diagonal north-view boundary leaves a staircase of
+    # untouched shelf rows when viewed obliquely from the west.
+    frozen = {(base[k][0], base[k][2]) for tri in triangles
+              if any(protected(base[v][0], base[v][2]) for v in tri) for k in tri}
+    offsets = []
+    for x, _, z in base:
+        if (x, z) in frozen or not (-4800 < x < -8 and -1930 < z < 1900):
+            offsets.append(0.)
+            continue
+        north_clearance = north_edge(z) - x
+        fade = lerp(smooth(2, 26, north_clearance), 1., smooth(0, 9, z))
+        offsets.append(fade * (elevation(x, z) - valley.ground(x, z)))
     points = [struct.unpack('<3f', struct.pack('<3f', x, y + d, z))
-              for (x, y, z), d in zip(points, offsets)]
+              for (x, y, z), d in zip(base, offsets)]
     normals = [valley.unit(n) for n in base_normals]
     sums = [[0., 0., 0.] for _ in points]
     incident = [0] * len(points)

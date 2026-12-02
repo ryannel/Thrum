@@ -398,8 +398,8 @@ def verify_terrain_edges(terrain):
 
 
 def verify_protected_ground(terrain, valley):
-    # The generator never edits an original cell intersecting the protected
-    # north cone. A strip on a shared edge can only subdivide its source planes.
+    # An intersection with the protected half-planes has at least one
+    # protected vertex. Each such face may only subdivide its source plane.
     scene = json.loads((SOURCE / 'scene.json').read_text())
     eye = scene['camera']['position_m']
     assert eye[0] == 0 and eye[2] == 16
@@ -421,6 +421,8 @@ def verify_protected_ground(terrain, valley):
                 continue
             for tri in terrain.cell(i, j):
                 a, b, c = (terrain.positions[k] for k in tri)
+                if not any(exit_terrain.protected(px, z) for px, _, z in (a, b, c)):
+                    continue
                 # Compare vertices, edge midpoints and the interior against
                 # the source surface, including strips crossing the old crease.
                 for point in (a, b, c, *((tuple((u + v) / 2 for u, v in zip(p, q)))
