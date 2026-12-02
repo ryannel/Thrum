@@ -51,7 +51,7 @@ pub(crate) fn run(
     }
     let watch = cargo.assets.watch(false)?;
     let session = Session::new(output)?;
-    let mut changes = changes::Changes::new(cargo.directory)?;
+    let mut changes = changes::Changes::new(cargo)?;
     let mut generation = 0;
     let mut child = Running(native(
         cargo,

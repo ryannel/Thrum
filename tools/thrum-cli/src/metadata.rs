@@ -15,11 +15,14 @@ pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> 
         source::require_match(&document, package(&document, directory)?, legacy)?;
         return Ok(document);
     }
-    if legacy.is_some() || directory.join("Cargo.lock").exists() {
+    let diagnostic = String::from_utf8_lossy(&output.stderr);
+    let stale = diagnostic.contains("--locked")
+        && (diagnostic.contains("lock file") || diagnostic.contains("lockfile"));
+    if legacy.is_some() || (directory.join("Cargo.lock").exists() && !stale) {
         return parse(&output);
     }
-    // Cargo needs somewhere to write a first lockfile. Resolve the authored
-    // package in scratch space before granting it writes in the game folder.
+    // Let Cargo resolve a missing or stale lockfile outside the game first.
+    // A mismatched tool must never rewrite the game's lockfile.
     let scratch = Scratch::mirror(directory)?;
     let document = parse(&resolve(&scratch.0, false, false)?)?;
     source::require_match(&document, package(&document, &scratch.0)?, None)?;
@@ -78,10 +81,10 @@ impl Scratch {
         for entry in fs::read_dir(game)? {
             let entry = entry?;
             let name = entry.file_name();
-            if matches!(name.to_str(), Some("target" | ".git" | "Cargo.lock")) {
+            if matches!(name.to_str(), Some("target" | ".git")) {
                 continue;
             }
-            if name == "Cargo.toml" {
+            if name == "Cargo.toml" || name == "Cargo.lock" {
                 fs::copy(entry.path(), scratch.0.join(name))?;
             } else {
                 link(&entry.path(), &scratch.0.join(name))?;

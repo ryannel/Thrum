@@ -73,7 +73,11 @@ pub(crate) fn parse(
         }
     }
     while let Some(option) = input.next() {
-        match option.as_str() {
+        let (flag, attached) = option
+            .split_once('=')
+            .filter(|(flag, _)| *flag == "--message-format")
+            .map_or((option.as_str(), None), |(flag, value)| (flag, Some(value)));
+        match flag {
             "--help" | "-h" => return Ok(Action::Help),
             "--check" if legacy && !target_set => {
                 game.mode = Mode::Check;
@@ -94,7 +98,10 @@ pub(crate) fn parse(
                     .extend(["--thrum-shot".to_owned(), argument(&mut input, &option)?]);
             }
             "--message-format" if legacy || game.mode == Mode::Check => {
-                let format = argument(&mut input, &option)?;
+                let format = attached.map_or_else(
+                    || argument(&mut input, &option),
+                    |value| Ok(value.to_owned()),
+                )?;
                 if !matches!(format.as_str(), "text" | "json") {
                     return Err(format!("unknown message format {format}"));
                 }
@@ -116,10 +123,11 @@ pub(crate) fn parse(
             | "--shot-witness"
                 if game.mode != Mode::Check =>
             {
-                let flag = option
-                    .strip_prefix("--capture-")
-                    .or_else(|| option.strip_prefix("--"))
-                    .expect("known option");
+                let flag = match flag {
+                    "--capture-fixed" => "fixed",
+                    "--capture-realtime" => "realtime",
+                    _ => &flag[2..],
+                };
                 game.game_args
                     .extend([format!("--thrum-{flag}"), argument(&mut input, &option)?]);
             }

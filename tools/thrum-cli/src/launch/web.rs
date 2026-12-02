@@ -77,7 +77,7 @@ pub(super) fn serve(
         latest: None,
     };
     let server = Server::start(initial)?;
-    let mut changes = Changes::new(cargo.directory)?;
+    let mut changes = Changes::new(cargo)?;
     let mut generation = 1;
     loop {
         if server

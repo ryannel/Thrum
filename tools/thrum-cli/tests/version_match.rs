@@ -68,6 +68,37 @@ fn matching_identity_reaches_cook_then_build_for_each_dispatch() {
 }
 
 #[test]
+fn a_stale_lock_is_resolved_without_writing_the_game() {
+    if cfg!(windows) {
+        return;
+    }
+    let revision = "0000000000000000000000000000000000000000";
+    for args in COMMANDS {
+        let game = Scratch::new(VERSION, revision);
+        game.write("stale-lock", b"old manifest resolution");
+        let before = snapshot(&game.0);
+        let refused = game.dispatch(args);
+        assert!(!refused.status.success(), "{args:?}");
+        let message = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            message.contains(&format!("tool thrum {VERSION} at {REVISION}")),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("game thrum {VERSION} at {revision}")),
+            "{message}"
+        );
+        assert!(message.contains(&format!("cargo install --locked --git https://example.invalid/Thrum --rev {revision} thrum-cli")), "{message}");
+        assert_eq!(snapshot(&game.0), before);
+        fs::remove_file(game.0.join("stale-lock")).unwrap();
+        let refused = game.dispatch(args);
+        assert!(!refused.status.success());
+        assert_eq!(refused.stderr, message.as_bytes());
+        assert!(!game.0.join("started-build").exists());
+    }
+}
+
+#[test]
 fn older_store_is_discarded_before_cooking() {
     if cfg!(windows) {
         return;
@@ -138,6 +169,23 @@ impl Scratch {
             "resolve": {"nodes": [{"id": "game", "deps": [{"name": "thrum", "pkg": "engine"}]}]}
         });
         game.write("metadata.json", format!("{metadata}\n").as_bytes());
+        let relocated = metadata
+            .to_string()
+            .replace(&game.0.display().to_string(), "@@game@@");
+        let (prefix, rest) = relocated
+            .split_once("@@game@@")
+            .expect("game path in metadata");
+        // Only the package root must match the directory issuing the dry resolve.
+        assert!(prefix.ends_with("\"manifest_path\":\""));
+        game.write("metadata-prefix", format!("{prefix}\n").as_bytes());
+        game.write(
+            "metadata-suffix",
+            format!(
+                "{}\n",
+                rest.replace("@@game@@", &game.0.display().to_string())
+            )
+            .as_bytes(),
+        );
         game
     }
 

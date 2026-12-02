@@ -117,10 +117,9 @@ try {
       if (state.error) throw new Error(state.error);
       return state.ready && state.origin !== previous;
     }, 'rebuilt Chrome game', 300000);
-    await evaluate('window.thrumManual = true; window.thrum.visible(true, performance.now());');
+    await evaluate('window.thrumManualTime = 0; window.thrum.visible(true, 0);');
     const origin = await evaluate('performance.timeOrigin');
-    let time = await evaluate('performance.now()');
-    return { origin, time };
+    return { origin, sample: 0 };
   }
 
   let tab = await ready();
@@ -135,8 +134,8 @@ try {
 
   async function step(count, retainLast = false) {
     for (let i = 0; i < count; ++i) {
-      tab.time = Math.max(tab.time + 1000 / 60, await evaluate('performance.now()'));
-      await waitFor(() => evaluate(`window.thrum.frame(${tab.time})`), 'fixed Chrome submission');
+      const time = ++tab.sample * 1000 / 60;
+      await waitFor(() => evaluate(`window.thrumManualTime = ${time}; window.thrum.frame(${time})`), 'fixed Chrome submission');
       if (capturing && (!retainLast || i + 1 < count)) {
         await waitFor(() => evaluate('!!window.thrum.poll()'), 'discarded Chrome readback');
       }
@@ -169,6 +168,7 @@ try {
     }
     const result = {
       ...raw.meta, world: raw.world, file, magenta, origin: tab.origin,
+      mode: 'fixed', sample: tab.sample, sample_ms: tab.sample * 1000 / 60,
       rgba_sha256: createHash('sha256').update(rgba).digest('hex'),
     };
     witnesses.push(result);
@@ -197,11 +197,14 @@ try {
     const driven = await picture('steered');
     assert.ok(driven.world.pose[0] > started.world.pose[0] + 0.1);
     assert.equal(driven.magenta, 0);
+    const oldAssets = await evaluate('window.thrumAssetGeneration');
+    assert.ok(oldAssets);
     await replace(sheet, await fs.readFile(edited));
-    const hot = await waitFor(async () => {
-      const candidate = await picture('recooked');
-      return candidate.magenta > 10 && candidate;
-    }, 'an edited sprite without a reload');
+    await waitFor(() => evaluate(`window.thrumAssetGeneration !== ${JSON.stringify(oldAssets)}`),
+      'fetched cooked publication without advancing time');
+    await step(8);
+    const hot = await picture('recooked');
+    assert.ok(hot.magenta > 10);
     assert.equal(hot.origin, started.origin);
     assert.ok(hot.tick > driven.tick);
     await change('SHIP_START_Y: i32 = -6', 'SHIP_START_Y: i32 = -3');
@@ -214,11 +217,7 @@ try {
   } else {
     assert.equal(started.world.scene_references[0], 'rooftops');
     await key('KeyF', true);
-    await waitFor(async () => {
-      await step(1);
-      const state = await evaluate('JSON.parse(window.thrum.witness())');
-      return state.scene_type?.endsWith('::Reward');
-    }, 'played into Reward');
+    await step(6);
     await key('KeyF', false);
     await step(3);
     const before = await picture('before-restart');

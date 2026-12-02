@@ -54,34 +54,40 @@ pub(crate) fn compiler(explicit: Option<std::ffi::OsString>) -> std::ffi::OsStri
         .map_or_else(|| "rustc".into(), |path| path.trim().into())
 }
 
+impl Cargo<'_> {
+    pub(crate) fn rules_package(&self) -> Result<Option<(&Value, &Value)>> {
+        let marked = |package: &Value| package["metadata"]["thrum"]["rules"] == true;
+        let dependencies = self.metadata["resolve"]["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|node| node["id"] == self.game["id"])
+            .ok_or("missing game resolution")?;
+        let rule_deps: Vec<_> = dependencies["deps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|edge| {
+                self.metadata["packages"]
+                    .as_array()?
+                    .iter()
+                    .find(|package| package["id"] == edge["pkg"] && marked(package))
+                    .map(|package| (edge, package))
+            })
+            .collect();
+        if rule_deps.len() > 1 {
+            return Err("mark one direct dependency as the game's rules package".into());
+        }
+        Ok(rule_deps.first().copied())
+    }
+}
+
 pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     fs::create_dir_all(output)?;
     let target = target(cargo.game)?;
     let root = Path::new(text(target, "src_path")?);
     let source = fs::read_to_string(root)?;
-    let marked = |package: &Value| package["metadata"]["thrum"]["rules"] == true;
-    let dependencies = cargo.metadata["resolve"]["nodes"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|node| node["id"] == cargo.game["id"])
-        .ok_or("missing game resolution")?;
-    let rule_deps: Vec<_> = dependencies["deps"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|edge| {
-            cargo.metadata["packages"]
-                .as_array()?
-                .iter()
-                .find(|package| package["id"] == edge["pkg"] && marked(package))
-                .map(|package| (edge, package))
-        })
-        .collect();
-    if rule_deps.len() > 1 {
-        return Err("mark one direct dependency as the game's rules package".into());
-    }
-    let external = rule_deps.first();
+    let external = cargo.rules_package()?;
     let expected = external.map_or(Ok("crate::rules"), |(edge, _)| text(edge, "name"))?;
     let mut files = BTreeMap::new();
     let mut digest_files = BTreeMap::new();
@@ -108,6 +114,9 @@ pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     };
     let digest = digest(&digest_files);
     check_isolated(cargo, output, rules_root, files, external.is_none())?;
+    if external.is_none() {
+        probe::check_root_name(cargo, target, root)?;
+    }
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
     let probe = probe::build(cargo, target, &probe_dir)?;
@@ -262,6 +271,56 @@ impl RuleSyntax<'_> {
             name.ident
         ));
     }
+
+    // Syn deliberately treats macro bodies and arguments as opaque tokens.
+    // Inspect nested token groups before expansion can erase a build choice.
+    fn macro_tokens(&mut self, stream: proc_macro2::TokenStream) {
+        use proc_macro2::{Delimiter, TokenTree};
+        let mut tokens = stream.into_iter().peekable();
+        while let Some(token) = tokens.next() {
+            match token {
+                TokenTree::Ident(name)
+                    if matches!(tokens.peek(), Some(TokenTree::Punct(p)) if p.as_char() == '!')
+                        && forbidden_macro(&name.to_string()) =>
+                {
+                    self.deny(
+                        name.span(),
+                        &syn::Path::from(name),
+                        "outside source or environment access in rules",
+                    );
+                }
+                TokenTree::Punct(hash) if hash.as_char() == '#' => {
+                    if matches!(tokens.peek(), Some(TokenTree::Punct(p)) if p.as_char() == '!') {
+                        tokens.next();
+                    }
+                    if let Some(TokenTree::Group(group)) = tokens.peek()
+                        && group.delimiter() == Delimiter::Bracket
+                        && let Some(TokenTree::Ident(name)) = group.stream().into_iter().next()
+                        && forbidden_attribute(&name.to_string())
+                    {
+                        self.deny(
+                            name.span(),
+                            &syn::Path::from(name),
+                            "build choices and lint suppressions do not belong in rules",
+                        );
+                    }
+                }
+                TokenTree::Group(group) => self.macro_tokens(group.stream()),
+                _ => {}
+            }
+        }
+    }
+}
+
+fn forbidden_macro(name: &str) -> bool {
+    matches!(
+        name,
+        "cfg" | "include" | "include_str" | "include_bytes" | "env" | "option_env"
+    )
+}
+
+fn forbidden_attribute(name: &str) -> bool {
+    matches!(name, "cfg" | "cfg_attr" | "path" | "allow" | "expect")
 }
 
 impl<'ast> Visit<'ast> for RuleSyntax<'_> {
@@ -272,9 +331,9 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
         {
             return;
         }
-        if ["cfg", "cfg_attr", "path", "allow", "expect"]
-            .iter()
-            .any(|name| path.is_ident(name))
+        if path
+            .get_ident()
+            .is_some_and(|name| forbidden_attribute(&name.to_string()))
         {
             self.deny(
                 attribute.span(),
@@ -286,18 +345,19 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
     }
 
     fn visit_macro(&mut self, invocation: &'ast Macro) {
-        if invocation.path.segments.last().is_some_and(|part| {
-            matches!(
-                part.ident.to_string().as_str(),
-                "cfg" | "include" | "include_str" | "include_bytes" | "env" | "option_env"
-            )
-        }) {
+        if invocation
+            .path
+            .segments
+            .last()
+            .is_some_and(|part| forbidden_macro(&part.ident.to_string()))
+        {
             self.deny(
                 invocation.span(),
                 &invocation.path,
                 "outside source or environment access in rules",
             );
         }
+        self.macro_tokens(invocation.tokens.clone());
         syn::visit::visit_macro(self, invocation);
     }
 }

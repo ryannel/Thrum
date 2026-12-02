@@ -29,6 +29,14 @@ fn game_maker_commands_use_the_installed_parser() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(line.contains("Run thrum run to cook"), "{line}");
+    let checked = fs::read_to_string(root.join("crates/thrum/src/game/checked.rs"))
+        .expect("checked startup diagnostics");
+    let remedy = checked
+        .lines()
+        .find(|line| line.contains("Run thrum check, or "))
+        .expect("T0211 maker instructions");
+    assert_eq!(judge(remedy), Ok(2));
+    assert!(judge(&remedy.replace("thrum run", "thrum nonexistent")).is_err());
 }
 
 #[test]
@@ -70,18 +78,18 @@ fn judge(text: &str) -> Result<usize, String> {
         if fence.is_some_and(|language| !matches!(language, "sh" | "shell" | "bash")) {
             continue;
         }
-        let pieces = line.split('`');
+        let pieces = line.split('`').flat_map(|piece| piece.split(", or "));
         for snippet in pieces {
             let snippet = snippet.trim();
             let command = snippet
                 .strip_prefix("thrum ")
                 .or_else(|| snippet.trim_start_matches('"').strip_prefix("Run thrum "))
+                .or_else(|| snippet.strip_prefix("launch with thrum "))
                 .or_else(|| snippet.split_once("and run thrum ").map(|(_, rest)| rest));
             if let Some(command) = command {
                 let command = command
                     .split_once(" to cook")
                     .map_or(command, |(cmd, _)| cmd);
-                let command = command.split_once(", or ").map_or(command, |(cmd, _)| cmd);
                 let command = command.trim_end_matches(['"', ',', '.']);
                 if command.starts_with("= ") || command == "alone." {
                     continue;

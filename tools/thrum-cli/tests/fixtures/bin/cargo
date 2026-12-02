@@ -1,5 +1,14 @@
 #!/bin/sh
 if [ "$1" = metadata ]; then
+    if [ -f "$THRUM_FIXTURE/stale-lock" ]; then
+        case " $* " in
+            *' --locked '*) printf '%s\n' 'error: cannot update the lock file because --locked was passed' >&2; exit 31 ;;
+        esac
+        IFS= read -r prefix < "$THRUM_FIXTURE/metadata-prefix" || exit 30
+        IFS= read -r suffix < "$THRUM_FIXTURE/metadata-suffix" || exit 30
+        printf '%s%s%s\n' "$prefix" "$(pwd -P)" "$suffix"
+        exit 0
+    fi
     IFS= read -r metadata < "$THRUM_FIXTURE/metadata.json" || exit 30
     printf '%s\n' "$metadata"
 else

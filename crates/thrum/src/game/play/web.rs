@@ -49,6 +49,7 @@ pub(super) fn launch(game: Game) -> Result {
                     .await
                     .map_err(js)?
                     .ok_or_else(|| js("no cooked store publication"))?;
+                report_proof_assets(&window, first.head());
                 let feed = RemoteFeed::new(first);
                 poll_assets(&window, client, feed.clone())?;
                 Some(CookedSource::Remote(feed))
@@ -96,15 +97,19 @@ fn poll_assets(
     feed: RemoteFeed,
 ) -> std::result::Result<(), JsValue> {
     let client = Rc::new(RefCell::new(Some(client)));
+    let page = window.clone();
     let timer = Closure::<dyn FnMut()>::new(move || {
         let Some(mut active) = client.borrow_mut().take() else {
             return;
         };
         let client = Rc::clone(&client);
         let feed = feed.clone();
+        let page = page.clone();
         wasm_bindgen_futures::spawn_local(async move {
             if let Ok(Some(next)) = active.poll().await {
+                let head = next.head();
                 feed.publish(next);
+                report_proof_assets(&page, head);
             }
             client.replace(Some(active));
         });
@@ -115,6 +120,20 @@ fn poll_assets(
     )?;
     timer.forget();
     Ok(())
+}
+
+fn report_proof_assets(window: &web_sys::Window, head: thrum_asset::Head) {
+    if Reflect::get(window, &JsValue::from_str("thrumManual"))
+        .ok()
+        .and_then(|value| value.as_bool())
+        == Some(true)
+    {
+        set(
+            window,
+            "thrumAssetGeneration",
+            &JsValue::from_str(&head.generation.to_string()),
+        );
+    }
 }
 
 #[expect(

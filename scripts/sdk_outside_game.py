@@ -130,6 +130,69 @@ def make_default(folder, tool, log, env):
         run(log, [tool, "new", name, "--template", template], folder, env)
 
 
+def separate_ship_rules(game):
+    manifest = game / "Cargo.toml"
+    original = manifest.read_text()
+    dependency = tomllib.loads(original)["dependencies"]["thrum"]
+    member = game / "ship-rules"
+    (member / "src").mkdir(parents=True)
+    (member / "Cargo.toml").write_text(
+        '[package]\nname = "ship-rules"\nversion = "0.0.0"\nedition = "2024"\n'
+        '[package.metadata.thrum]\nrules = true\n[dependencies.thrum]\n'
+        + ''.join(f'{key} = {json.dumps(value)}\n' for key, value in dependency.items()
+                  if key in ("git", "rev", "version")) + 'default-features = false\n')
+    source = game / "src/rules.rs"
+    detached = member / "src/lib.rs"
+    detached.write_text(source.read_text().replace("use crate::art;\n", "")
+                        .replace("pub(crate)", "pub")
+                        .replace("art::ship::SHIP", '::thrum::SpriteAsset::new("ship/ship")'))
+    source.unlink()
+    manifest.write_text(original.replace("[dependencies]\n", '[dependencies]\nship-rules = { path = "ship-rules" }\n'))
+    entry = game / "src/lib.rs"
+    entry.write_text(entry.read_text().replace("mod rules;", "use ship_rules as rules;")
+                     .replace("rules_module!(crate::rules)", "rules_module!(ship_rules)"))
+    return detached
+
+
+def fixed_native(log, game, env, pid, output, label, live, key_name=None):
+    # Replay the live generation from its committed scene entry, not from the
+    # wall clock or from whatever was most recently built by Cargo.
+    tool_pid = subprocess.check_output(["ps", "-o", "ppid=", "-p", str(pid)], text=True).strip()
+    executable = Path(subprocess.check_output(["ps", "-o", "comm=", "-p", str(pid)],
+                                             text=True).strip())
+    assert executable.is_file() and executable.parent.name == f"play-{tool_pid}", executable
+    sdk = executable.parent.parent
+    output.mkdir(parents=True, exist_ok=True)
+    entry = output / "entry.json"
+    entry.write_bytes((executable.parent / "entry").read_bytes())
+    plan = output / "plan.json"
+    cues = {"1": [{"key": [key_name, True]}], "7": [{"key": [key_name, False]}]} if key_name else {}
+    plan.write_text(json.dumps({"frames": 12, "cues": cues}, indent=2) + "\n")
+    capture_env = dict(env, THRUM_SDK_STORE=str(sdk / "store"),
+                       THRUM_SDK_CATALOG_JSON=(sdk / "catalog.json").read_text())
+    run(log, [executable, "--thrum-fixed", output, "--thrum-capture-plan", plan,
+              "--thrum-entry-in", entry], game, capture_env)
+    record = read_json(output / "frames.json")
+    assert record["mode"] == "fixed" and "Apple M3 Max" in record["device"]
+    assert record["tap_omissions"] == 0 and len(record["pictures"]) == 12
+    sample = record["pictures"][-1]
+    assert sample["submission"] == 11 and sample["tick"] == record["world"][-1]["commit_tick"]
+    state = record["world"][-1]
+    assert state["scene_type"] == live["world"]["scene_type"], (state, live)
+    if key_name is None:
+        assert state["pose"][1] == live["world"]["pose"][1], (state, live)
+    else:
+        assert record["inputs"][0]["key"] == key_name and record["inputs"][0]["frame"] == 1
+        assert state["pose"][0] > record["world"][0]["pose"][0]
+    assert state["scene_references"] == live["world"]["scene_references"]
+    witness = {"label": label, "live_tick": live["tick"], "sample": sample,
+               "executable_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+               "entry_sha256": hashlib.sha256(entry.read_bytes()).hexdigest(),
+               "interval_ns": 16666667, "frame_count": 12}
+    (output / "checkpoint.json").write_text(json.dumps(witness, indent=2) + "\n")
+    return sample
+
+
 def prove_new(folder, log):
     tool, revision, env, _ = installed(folder, log)
     make_default(folder, tool, log, env)
@@ -304,6 +367,10 @@ def prove_mac(folder, log):
     run(log, ["ffmpeg", "-v", "error", "-i", ship, "-vf",
               "lutrgb=r=255:g=0:b=255", "-frames:v", "1", replacement], ROOT)
     for args, name in [(("--mac",), "explicit"), ((), "default")]:
+        if name == "default":
+            rules = separate_ship_rules(game)
+            run(log, [tool, "check"], game, env)
+            parent = (game / "src/lib.rs").read_bytes()
         captures = native / name
         captures.mkdir(exist_ok=True)
         for previous in captures.iterdir():
@@ -313,21 +380,27 @@ def prove_mac(folder, log):
             before, after = steering(captures, window, name, lambda frame: frame["rgba_cyan"] > 10)
             assert after["tick"] > before["tick"] and before["rgba_magenta"] == 0
             if name == "default":
+                fixed = EVIDENCE / "fixed-native" / "ship"
+                old = fixed_native(log, game, env, pid, fixed / "before-sheet", "before sheet", before, "D")
+                assert old["edited_pixels"] == 0
                 atomic_write(ship, replacement.read_bytes())
                 hot = wait_for(lambda: _magenta_capture(captures, window), "the recooked ship")
                 assert current_pid(captures / "pid.txt") == pid and hot["tick"] > after["tick"]
-                rules = game / "src/rules.rs"
+                assert fixed_native(log, game, env, pid, fixed / "after-sheet", "after sheet / before rule", hot)["edited_pixels"] > 10
                 edit(rules, "SHIP_START_Y: i32 = -6", "SHIP_START_Y: i32 = -3")
                 pid = ready_window(log, captures, window, activator, previous=pid)
                 after_rule = capture_matching(captures, window, "after-rule-edit",
                                               lambda frame: frame["rgba_magenta"] > 10)
                 assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
+                assert (game / "src/lib.rs").read_bytes() == parent
+                fixed_native(log, game, env, pid, fixed / "after-rule", "after rule / before refused rule", after_rule)
                 edit(rules, "at.position.x =", "let _forbidden = 2.0_f32 * 8.0;\n    at.position.x =")
                 wait_for(lambda: "float_arithmetic" in log.read_text(), "portable-rule refusal")
                 invalid = capture_matching(captures, window, "after-refused-rule",
                                            lambda frame: frame["rgba_magenta"] > 10)
                 assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
-                assert "src/rules.rs:" in log.read_text()
+                assert "ship-rules/src/lib.rs:" in log.read_text()
+                fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid)
                 edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
     image = native / "offscreen.png"
     witness = native / "offscreen.json"
@@ -393,15 +466,19 @@ def prove_restart(folder, log):
         previous.unlink()
     rules = game / "src/rules.rs"
     with mac_window(log, tool, env, game, captures) as window:
+        fixed = EVIDENCE / "fixed-native" / "restart"
         pid = ready_window(log, captures, window, activator)
         initial = capture(captures, "launch-default", window)
         assert initial["world"]["scene_references"] == ["rooftops", "foundry"]
+        fixed_native(log, game, env, pid, fixed / "launch", "original launch", initial)
         enter_reward(captures, window, "Reward")
         before = capture(captures, "before-constant", window)
+        fixed_native(log, game, env, pid, fixed / "before-constant", "original Reward entry", before)
         edit(rules, "RESTART_SPEED: i32 = 6", "RESTART_SPEED: i32 = 9")
         pid = ready_window(log, captures, window, activator, previous=pid)
         after = capture(captures, "after-constant", window)
         proof_fields(before, after)
+        fixed_native(log, game, env, pid, fixed / "after-constant", "restored Reward entry", after)
         def rename_record():
             (game / "assets/content/levels/rooftops.ron").rename(game / "assets/content/levels/newroofs.ron")
             edit(rules, '"rooftops"', '"newroofs"')
@@ -413,13 +490,15 @@ def prove_restart(folder, log):
             ("scene", lambda: edit(rules, "Reward", "Prize"), "its name is gone", "newroofs"),
         ]
         for change, save, issue, first in changes:
-            capture(captures, "before-" + change, window)
+            before = capture(captures, "before-" + change, window)
+            fixed_native(log, game, env, pid, fixed / ("before-" + change), "before " + change, before)
             old_log = len(log.read_bytes())
             save()
             pid = ready_window(log, captures, window, activator, previous=pid)
             returned, _ = steering(captures, window, "after-" + change)
             assert returned["world"]["scene_type"].endswith("::Level")
             assert returned["world"]["scene_references"] == [first, "foundry"], returned
+            fixed_native(log, game, env, pid, fixed / ("after-" + change), "fallback after " + change, returned, "D")
             errors = log.read_bytes()[old_log:].decode().splitlines()
             warnings = [line for line in errors if line.startswith("T0311:")]
             assert len(warnings) == 1 and issue in warnings[0] and "Reward" in warnings[0] and "Level" in warnings[0], errors
@@ -451,6 +530,9 @@ def prove_chrome(folder, log):
     assert snapshot(dependencies) == before
     assert bindgen is not None, "Mac Chrome target needs wasm-bindgen"
     (dependencies / "wasm-bindgen").symlink_to(bindgen)
+    detached = separate_ship_rules(first)
+    run(log, [tool, "check"], first, env)
+    parent = (first / "src/lib.rs").read_bytes()
     add_reward(second)
     run(log, [tool, "check"], second, env)
     sheet = first / "assets/ship/ship.png"
@@ -475,13 +557,72 @@ def prove_chrome(folder, log):
             run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
             run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
                       ROOT / "scripts" / "sdk_outside_chrome.mjs", url, captures,
-                      template, profile, game / "src/rules.rs", sheet, edited], ROOT)
+                      template, profile, detached if template == "2d" else game / "src/rules.rs",
+                      sheet, edited], ROOT)
+    assert (first / "src/lib.rs").read_bytes() == parent
 
+
+
+def prove_review_commands(folder, log):
+    tool, revision, env, _ = installed(folder, log)
+    run(log, [tool, "new", "review-ship", "--template", "2d"], folder, env)
+    game = folder / "review-ship"
+    root = game / "src/lib.rs"
+    rules = game / "src/rules.rs"
+    route = ["run", "--locked", "--offline", "--manifest-path", str(ROOT / "Cargo.toml"),
+             "--package", "xtask", "--", "play"]
+    alias = ["cargo", "--config", f"alias.play={json.dumps(route)}", "play"]
+    alias_env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"))
+    for command, command_env in [([tool, "check"], env), (alias + ["--check"], alias_env)]:
+        for spelling in [["--message-format=json"], ["--message-format", "json"]]:
+            output = run(log, command + spelling, game, command_env)
+            record = json.loads(next(line for line in output.splitlines() if line.startswith('{')))
+            assert record["success"] and record["reason"] == "rules-check" and len(record["digest"]) == 64
+        original = root.read_text()
+        added = '\nmacro_rules! conflicting { () => { fn rules() {} } }\nconflicting!();\n'
+        line = len(original.splitlines()) + 2
+        root.write_text(original + added)
+        refused = run(log, command, game, command_env, expect=1)
+        root.write_text(original)
+        assert f"src/lib.rs:{line}" in refused and "root item rules conflicts" in refused, refused
+        assert "Give it another name" in refused
+        original = rules.read_text()
+        line = len(original.splitlines()) + 2
+        rules.write_text(original + '\nmacro_rules! conditional { () => {{ cfg!(debug_assertions) }} }\n'
+                         'fn profile_flag() -> bool { conditional!() }\n')
+        refused = run(log, command, game, command_env, expect=1)
+        assert f"src/rules.rs:{line}: cfg:" in refused, refused
+        rules.write_text(original)
+    plan = folder / "capture.json"
+    plan.write_text(json.dumps({"frames": 12, "cues": {2: [{"key": ["D", True]}]}}))
+    evidence = EVIDENCE / "review-command-captures"
+    for command, command_env, mode, name in [
+        (alias, alias_env, "fixed", "alias-fixed"),
+        ([tool, "run"], env, "realtime", "installed-realtime"),
+    ]:
+        output = evidence / name
+        run(log, command + [f"--capture-{mode}", output, "--capture-plan", plan], game, command_env)
+        record = read_json(output / "frames.json")
+        assert record["mode"] == mode and record["pictures"]
+        assert record["inputs"] == [{"frame": 2, "key": "D", "down": True}]
+        assert record["world"][-1]["pose"][0] > record["world"][0]["pose"][0]
+    # With real Cargo, repin all three Git declarations without touching the old lock.
+    old_revision = subprocess.check_output(["git", "rev-parse", revision + "^"], cwd=ROOT, text=True).strip()
+    edit(game / "Cargo.toml", revision, old_revision)
+    for state in ["stale", "regenerated"]:
+        if state == "regenerated":
+            run(log, ["cargo", "generate-lockfile"], game, env)
+        before = snapshot(game)
+        for args in [["run"], ["run", "--web"], ["check"], ["shot", "frame.png"]]:
+            refused = run(log, [tool, *args], game, env, expect=1)
+            assert f"tool thrum 0.1.0 at {revision}" in refused and f"game thrum 0.1.0 at {old_revision}" in refused
+            assert f"--rev {old_revision} thrum-cli" in refused
+            assert snapshot(game) == before
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("proof", choices=["new", "mac-metal", "chrome-webgpu", "restart"])
+    parser.add_argument("proof", choices=["new", "mac-metal", "chrome-webgpu", "restart", "review"])
     args = parser.parse_args()
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     log = EVIDENCE / f"{args.proof}.log"
@@ -494,6 +635,8 @@ def main():
             prove_mac(folder, log)
         elif args.proof == "restart":
             prove_restart(folder, log)
+        elif args.proof == "review":
+            prove_review_commands(folder, log)
         else:
             prove_chrome(folder, log)
 

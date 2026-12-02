@@ -18,6 +18,8 @@ type Failure = Box<dyn std::error::Error>;
 struct CapturePlan {
     cues: std::collections::BTreeMap<u32, Vec<Cue>>,
     #[serde(default)]
+    frames: Option<u32>,
+    #[serde(default)]
     skipped_fixed_intervals: std::collections::BTreeMap<u32, u32>,
 }
 
@@ -103,8 +105,12 @@ pub(super) fn record(
     let mut discarded = Vec::new();
     let plan = plan.map(fs::read).transpose()?;
     let plan: Option<CapturePlan> = plan.as_deref().map(serde_json::from_slice).transpose()?;
+    let frames = plan.as_ref().and_then(|plan| plan.frames).unwrap_or(128);
+    if !(1..=128).contains(&frames) {
+        return Err("a capture plan must ask for 1 to 128 frames".into());
+    }
     let mut fixed_time = Duration::ZERO;
-    for frame in 0..128 {
+    for frame in 0..frames {
         let target = interval * (frame + 1);
         if realtime {
             std::thread::sleep(target.saturating_sub(start.elapsed()));

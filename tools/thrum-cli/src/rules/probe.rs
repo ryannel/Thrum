@@ -12,6 +12,68 @@ use super::{Cargo, Result, has_kind, text};
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
 const PROBE: &str = include_str!("../../support/rules-entry.rs.in");
 
+/// Inspect the compiler's root items, including private items emitted by macros.
+pub(super) fn check_root_name(cargo: &Cargo<'_>, target: &Value, root: &Path) -> Result<()> {
+    let package = text(cargo.game, "name")?;
+    let name = text(target, "name")?;
+    let mut command = cargo.command("rustdoc");
+    cargo.assets.apply(&mut command);
+    command
+        .env("RUSTC_BOOTSTRAP", name.replace('-', "_"))
+        .args(["--locked", "-p", package]);
+    if has_kind(target, "bin") {
+        command.args(["--bin", name]);
+    } else {
+        command.arg("--lib");
+    }
+    let output = command
+        .args([
+            "--",
+            "-Z",
+            "unstable-options",
+            "--output-format",
+            "json",
+            "--document-private-items",
+            "--document-hidden-items",
+        ])
+        .output()?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr)
+            .trim_end()
+            .to_owned()
+            .into());
+    }
+    let document = Path::new(text(cargo.metadata, "target_directory")?)
+        .join("doc")
+        .join(format!("{}.json", name.replace('-', "_")));
+    let document: Value = serde_json::from_slice(&std::fs::read(document)?)?;
+    let index = &document["index"];
+    let items = index[document["root"].to_string()]["inner"]["module"]["items"]
+        .as_array()
+        .ok_or("rustdoc did not report the game crate's root module")?;
+    for id in items {
+        let item = &index[id.to_string()];
+        if item["name"] == "rules"
+            && ["function", "constant", "static"]
+                .iter()
+                .any(|key| item["inner"].get(*key).is_some())
+        {
+            let span = &item["span"];
+            let location = match (span["filename"].as_str(), span["begin"][0].as_u64()) {
+                (Some(path), Some(line)) => {
+                    format!("{}:{line}", cargo.directory.join(path).display())
+                }
+                _ => root.display().to_string(),
+            };
+            return Err(format!(
+                "{location}: root item rules conflicts with the rules module. Give it another name."
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn build(cargo: &Cargo<'_>, target: &Value, work: &Path) -> Result<PathBuf> {
     let name = text(target, "name")?;
     let mut command = cargo.command("rustc");

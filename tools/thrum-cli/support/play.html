@@ -61,7 +61,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 for (const [name, down] of [["keydown", true], ["keyup", false]]) {
     addEventListener(name, (event) => {
-        if (window.thrum?.key(event.code, down, event.timeStamp)) event.preventDefault();
+        const now = window.thrumManual ? (window.thrumManualTime ?? 0) : event.timeStamp;
+        if (window.thrum?.key(event.code, down, now)) event.preventDefault();
     });
 }
 let acquiringButton;
@@ -95,7 +96,7 @@ canvas.addEventListener("mousemove", (event) => {
 });
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) releaseInput();
-    window.thrum?.visible(!document.hidden, performance.now());
+    if (!window.thrumManual) window.thrum?.visible(!document.hidden, performance.now());
 });
 </script>
 </html>
