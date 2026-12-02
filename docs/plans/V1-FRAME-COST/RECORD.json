@@ -904,7 +904,7 @@
         {
           "verdict": "fail",
           "commit": "afb5c78d3321ab6c1576d2757272ce4d65b00205",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review-1.md",
           "items": {
             "WP8.1": "pass",
             "WP8.2": "fail",
@@ -941,6 +941,36 @@
             "turns": 1
           },
           "at": "2026-12-02T06:44:11Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "3168c891b12bbd249bb411a44e91522894c51f04",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass",
+            "WP8.6": "pass"
+          },
+          "summary": "WP8 passes all six items. The Portable launch fix preserves graph identity after a day-to-night transition, and the corrected Metal account reproduces the effect of coincident timestamps on the exit tail. The Apple tile investigation stopped after two attempts with 0 ms of demonstrated recovery. All four WP4 shipping rows still exceed 8.33 ms at p95.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 122196,
+            "cached": 5415040,
+            "output": 15698,
+            "turns": 1
+          },
+          "at": "2026-12-02T09:48:18Z"
         }
       ],
       "authorised": {
@@ -974,6 +1004,13 @@
           "output": 56080,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3168c891b12bbd249bb411a44e91522894c51f04",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md",
+        "checked": "51dfd2acd049da52d864c88688a35bdf7a40db5f",
+        "at": "2026-12-02T09:48:18Z"
       }
     },
     "WP9": {
