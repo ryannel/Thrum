@@ -597,6 +597,35 @@
         "by": "plan",
         "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 4 Must Fix ",
         "at": "2026-12-02T03:31:23Z"
+      },
+      "ready_for_review": {
+        "commit": "fe2f88cedb9f8a89a6dfee0c751cbf4ea9214bb1",
+        "checked": "fe2f88cedb9f8a89a6dfee0c751cbf4ea9214bb1",
+        "at": "2026-12-02T16:42:54Z",
+        "reused": [
+          "WP11.7"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 424185,
+          "cached": 39100800,
+          "output": 34271,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 424185,
+          "cached": 39100800,
+          "output": 34271,
+          "turns": 2
+        }
       }
     }
   },
