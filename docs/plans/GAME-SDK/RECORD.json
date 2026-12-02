@@ -2821,7 +2821,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-26.md",
       "commit": "9eaf1825f0f6bcbaa8789c0d8a72b52058e0d66e",
       "hash": "eb8f6c98aee42a31b74bc71fcbf7d7cbd6fa04400ca545ce364a61392cde61be",
       "by": "review",
@@ -2841,6 +2841,30 @@
         "turns": 1
       },
       "at": "2026-12-02T05:05:44Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "commit": "d954d11e491fe521a9930da5b75bc986d7a5d624",
+      "hash": "4081fb974eea7e13c7bc4cb487b50031773275e6a254cc47393118d87c0f56e0",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 127772,
+        "cached": 2491008,
+        "output": 7369,
+        "turns": 1
+      },
+      "at": "2026-12-02T06:13:16Z",
+      "not_counted": "the plan changed while it ran: WP23.2 changed, the design document"
     }
   ]
 }
