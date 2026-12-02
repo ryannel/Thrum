@@ -2400,7 +2400,7 @@
         {
           "verdict": "fail",
           "commit": "5492224b3d51cde5a871df06cacf3145d7a7b91b",
-          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review-1.md",
           "items": {
             "WP24.1": "pass",
             "WP24.2": "fail",
@@ -2444,6 +2444,41 @@
             "turns": 1
           },
           "at": "2026-12-02T14:16:33Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "f029ae04045a84827383be69b03e6c281b509bc4",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "fail",
+            "WP24.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "A helper command returned by a function can hide a failing suite",
+              "item": "WP24.2",
+              "different": "The earlier dotted-import and fixture-string cases are fixed. This case loses a real subprocess script operand when a method returns the argument list to subprocess.run.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails on WP24.2. A helper-only change can skip the external game rules suite when its command-building method returns a checkout-relative script path. All four earlier findings are resolved, and the Rust fixture selection and contributor policy pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 134755,
+            "cached": 6502016,
+            "output": 18625,
+            "turns": 1
+          },
+          "at": "2026-12-02T19:07:22Z"
         }
       ],
       "authorised": {
