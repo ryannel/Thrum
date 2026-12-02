@@ -30,7 +30,7 @@ fn exit_ground_field() {
     };
     let exit = get_height(GameContent::Exit);
     let valley = get_height(GameContent::Grid);
-    assert!((exit - 205.511_11).abs() <= 0.01, "exit field: {exit}");
+    assert!((exit - 209.298_98).abs() <= 0.01, "exit field: {exit}");
     assert!((valley - 75.846_06).abs() <= 0.01, "valley field: {valley}");
     assert!((exit - valley).abs() > 1.0, "test node did not move");
 }

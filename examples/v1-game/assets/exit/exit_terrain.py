@@ -20,7 +20,7 @@ def elevation(x, z):
     # The edge retreats into the wash in two unequal cuts. Give the
     # exposed rock benches and short risers, not one continuous ramp.
     rim_window = smooth(-43, -15, z) * (1 - smooth(61, 110, z))
-    retreat = (30 + 9 * math.exp(-((z - 9) / 10)**2)
+    retreat = (32 + 11 * math.exp(-((z - 17) / 14)**2)
                - 15 * math.exp(-((z + 11) / 6)**2)
                - 11 * math.exp(-((z - 38) / 7)**2)
                + 5.0 * valley.noise(34, z, 8)
@@ -32,8 +32,11 @@ def elevation(x, z):
     joints = valley.noise(x + .47 * z, z, 5.3) + .36 * valley.noise(x, z, 2.2)
     seam = rim_x + .48 * z + 4.0 * valley.noise(110, z, 9.0)
     beds = sum(rise * (smooth(edge, edge + 1.8, seam) - smooth(edge + 6, edge + 13, seam))
-               for edge, rise in ((-86, 7.5), (-72, 10.0), (-59, 5.0), (-46, 3.5)))
-    rim = base + rim_window * (rim - base + scarp * (beds + joints * 4.5))
+               for edge, rise in ((-86, 5.0), (-72, 6.0), (-59, 3.5), (-46, 2.5)))
+    # Cut the beds into the face. Adding them on top of the shelf can
+    # produce a second foreground ridge that closes the view into the wash.
+    apron = math.exp(-((z - 19) / 16)**2) * math.exp(-((rim_x + 57) / 11)**2)
+    rim = base + rim_window * (rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7)
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
@@ -61,8 +64,8 @@ def elevation(x, z):
             # Fracture the cap and interrupt the talus with diagonal benches.
             rock_joint = abs(valley.noise(x + .64 * z, z, 19))
             bench = (smooth(.50, .58, r) - smooth(.71, .86, r))
-            profile = profile * (.96 + .09 * valley.noise(x + cx, z, 33))
-            profile += bench * (.15 * rock_joint - .06)
+            profile *= .97 + .05 * valley.noise(x + cx, z, 41)
+            profile += bench * (.12 * rock_joint - .04)
         else:
             profile = math.exp(-max(0., math.hypot(along, across) + rough)**1.75)
         land += rise * profile

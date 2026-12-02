@@ -1,7 +1,7 @@
 {
   "format": "thrum-v1-moving-route",
   "version": 1,
-  "cooked_root": "75818ac89d69ecd5fbe754f9c6b9f1ca2ed35b3c1d8380726a98513f10fdaa21",
+  "cooked_root": "049e414fccaa2854aab184130371e6e7a64e3e17dc5803a22ab234b4fad8113d",
   "cooked_generation": 1,
   "tick_hz": 60,
   "phase": [1, 2],
