@@ -12,6 +12,10 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
 def elevation(x, z):
     base = valley.ground(x, z)
     if x >= -8 or x <= -4800:
@@ -67,8 +71,8 @@ def elevation(x, z):
     # asymmetrically, and the higher, eroded mesas overlap behind them.
     land = 0.
     for cx, cz, rx, rz, rise, rock in (
-        (-160, 96, 91, 73, 84, True),
-        (-286, -132, 140, 88, 98, True),
+        (-160, 93, 88, 71, 79, True),
+        (-296, -130, 153, 99, 82, True),
         (-445, 247, 158, 118, 140, True),
         (-758, -248, 238, 127, 151, True),
         (-1053, 257, 227, 159, 153, True),
@@ -91,6 +95,18 @@ def elevation(x, z):
             bench = (smooth(.50, .58, r) - smooth(.71, .86, r))
             profile *= .97 + .05 * valley.noise(x + cx, z, 41)
             profile += bench * (.12 * rock_joint - .04)
+            if cx > -340:
+                # The close banks are not matching pedestals. On the south
+                # bank one portion of the cap is missing. The north bank
+                # exposes a longer, slanted face under a surviving ledge.
+                erosion = valley.noise(x + .22 * z + cx, z, 27)
+                notch = smooth(.04, .36, across + .43 * along + .19 * erosion)
+                talus = math.exp(-max(0., math.hypot(along, across) + rough)**1.55)
+                if cx > -200:
+                    profile = lerp(profile, talus, .24 + .38 * notch)
+                else:
+                    profile = lerp(profile, talus, .43 - .29 * notch)
+                profile *= .94 + .11 * erosion
         else:
             profile = math.exp(-max(0., math.hypot(along, across) + rough)**1.75)
         land += rise * profile
@@ -144,18 +160,23 @@ def mesh():
         return (xs[i + 1] > -4800 and zs[j + 1] < 1900
                 and all(not protected(x, z) for x in xs[i:i + 2] for z in zs[j:j + 2]))
 
-    def corners(i, j):
-        return tuple(float(all(active(k + di, l + dj) for di in (-1, 0) for dj in (-1, 0)))
-                     for k, l in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
+    def corner_weight(i, j):
+        if not all(active(i + di, j + dj) for di in (-1, 0) for dj in (-1, 0)):
+            return 0.
+        x, z = xs[i], zs[j]
+        north_clearance = -.90 * max(0., 16 - z) - 3 - x
+        # A continuous fade ahead of the north-facing boundary stops the
+        # row-by-row transition from cutting steps into the protected shelf.
+        return lerp(smooth(8, 34, north_clearance), 1., smooth(0, 9, z))
 
-    def mix(a, b, t):
-        return a + (b - a) * t
+    def corners(i, j):
+        return tuple(corner_weight(k, l) for k, l in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
 
     def delta(x, z, i, j, weights):
         a, b, c, d = weights
         u = (x - xs[i]) / (xs[i + 1] - xs[i])
         v = (z - zs[j]) / (zs[j + 1] - zs[j])
-        weight = mix(mix(a, b, u), mix(c, d, u), v)
+        weight = lerp(lerp(a, b, u), lerp(c, d, u), v)
         return weight * (elevation(x, z) - valley.ground(x, z)) if weight else 0.
 
     offsets = [0.] * base_count
@@ -172,7 +193,7 @@ def mesh():
                 if weight and position not in moves:
                     k, l = position
                     x, z = xs[k], zs[l]
-                    moves[x, z] = elevation(x, z) - valley.ground(x, z)
+                    moves[x, z] = weight * (elevation(x, z) - valley.ground(x, z))
     for k, (x, _, z) in enumerate(points):
         offsets[k] = moves.get((x, z), 0.)
 
@@ -192,11 +213,11 @@ def mesh():
         if key in cuts:
             return cuts[key]
         t = step / count
-        x, y, z = (mix(p, q, t) for p, q in zip(points[a], points[b]))
+        x, y, z = (lerp(p, q, t) for p, q in zip(points[a], points[b]))
         k = cuts[key] = len(points)
         points.append((x, y, z))
-        uv.append(tuple(mix(p, q, t) for p, q in zip(uv[a], uv[b])))
-        base_normals.append(tuple(mix(p, q, t) for p, q in zip(base_normals[a], base_normals[b])))
+        uv.append(tuple(lerp(p, q, t) for p, q in zip(uv[a], uv[b])))
+        base_normals.append(tuple(lerp(p, q, t) for p, q in zip(base_normals[a], base_normals[b])))
         offsets.append(delta(x, z, i, j, weights_by_cell.get((i, j), (0.,) * 4)))
         return k
 
