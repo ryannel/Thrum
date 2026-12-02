@@ -103,7 +103,19 @@ def rock_sections(x, z, height, north_clearance):
     # flanks. Keep the new work clear of the north-facing ground.
     southern_notch = exp(-((x + 23) / 11)**2 - ((z - 37) / 11)**2)
     northern_notch = exp(-((north_clearance - 7) / 4.6)**2 - ((z + 5.1) / 13)**2)
-    height -= 9.0 * southern_notch + 12. * northern_notch
+    # Two clefts retreat toward different joints in the safe wedge of
+    # rock beyond the frozen camera cone. The outer tread stays intact.
+    north_clefts = 0.
+    for centre, along, depth, shear in (
+        (-15.3, 5.5, 14., -.15), (-4.2, 4.4, 17., .30), (2.9, 3.1, 10., -.38),
+    ):
+        seam = north_clearance - 3.8 + shear * (z - centre)
+        north_clefts += depth * exp(-((z - centre) / along)**2 - (seam / 3.1)**2)
+    height -= 9.0 * southern_notch + 12. * northern_notch + north_clefts
     for rock in OUTCROPS:
         height = rock.above(x, z, height)
-    return height
+    # Part of the left bank has shed its upper bed into the wash. Its
+    # fracture crosses the face obliquely and dies out in the talus.
+    slit = z - 222. + .43 * (x + 394.)
+    fall = exp(-(slit / 10.5)**2 - ((x + 387.) / 31.)**2)
+    return height - 13.5 * fall

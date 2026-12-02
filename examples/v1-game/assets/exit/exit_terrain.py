@@ -206,7 +206,10 @@ def protected(x, z):
 
 
 def north_edge(z):
-    return -NORTH_CONE_SLOPE * max(0., 16 - z) - 2
+    # The worst authored horizontal cone already includes camera pitch
+    # and is strictly inside this bound. The frozen triangles themselves
+    # supply the geometric margin at the edge.
+    return -NORTH_CONE_SLOPE * max(0., 16 - z)
 
 
 def split_rim_faces(points, triangles, refine_edge, midpoint):
