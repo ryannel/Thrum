@@ -440,29 +440,47 @@ def verify_cliff(entities, loops, keys):
         radius = max(math.dist(center, point) for point in horizontal)
         minimum_path = min(minimum_path, path_distance(*center, keys) - radius)
     assert minimum_path > 10., minimum_path
-    low = tuple(min(p[i] for p in points) for i in range(3))
-    high = tuple(max(p[i] for p in points) for i in range(3))
-    clearance = math.inf
+    # Bound each rock separately, from the connected shipped triangles.
+    # Comparing a loop against one box around the whole valley would
+    # incorrectly impose the lookout's height in the lower wash.
+    neighbors = {}
+    for a, b in edges:
+        neighbors.setdefault(a, []).append(b)
+        neighbors.setdefault(b, []).append(a)
+    remaining = set(neighbors)
+    bounds = []
+    while remaining:
+        start = remaining.pop()
+        component, pending = [start], [start]
+        while pending:
+            for vertex in neighbors[pending.pop()]:
+                if vertex in remaining:
+                    remaining.remove(vertex)
+                    component.append(vertex)
+                    pending.append(vertex)
+        bounds.append(tuple((min(axis), max(axis)) for axis in zip(*component)))
 
-    def loop_clearance(center, extent, radius):
-        if any(center[i] + extent[i] + radius < low[i]
-               or center[i] - extent[i] - radius > high[i] for i in (0, 2)):
-            return math.inf
-        return center[1] - extent[1] - radius - high[1]
+    def loop_clearance(center, extent, radius, bounds):
+        result = math.inf
+        for box in bounds:
+            if any(center[i] + extent[i] + radius < box[i][0]
+                   or center[i] - extent[i] - radius > box[i][1] for i in (0, 2)):
+                continue
+            result = min(result, center[1] - extent[1] - radius - box[1][1])
+        return result
 
-    for entity, (center, extent, _, _) in zip(entities, loops):
-        clearance = min(clearance, loop_clearance(center, extent, 2 * entity[-1]))
+    clearance = min(loop_clearance(center, extent, 2 * entity[-1], bounds)
+                    for entity, (center, extent, _, _) in zip(entities, loops))
     assert clearance > 12., clearance
-    # An otherwise identical loop translated into the actual cliff bounds
-    # may not pass the continuous whole-footprint test.
+    # A loop that starts on a cliff triangle may not pass the bound.
     target = tuple(sum(axis) / 3 for axis in zip(*faces[0]))
     extent = (1., 1., 1.)
     start = loop_position((0., 0., 0.), extent, 100, 0, 0)
     center = tuple(position - delta for position, delta in zip(target, start))
     assert math.dist(target, loop_position(center, extent, 100, 0, 0)) < 1e-8
-    assert loop_clearance(center, extent, 2.) < 0.
-    print(f'Cliff mesh: {len(indices)} triangles; continuous path clearance {minimum_path:.2f} m; '
-          f'balloon clearance {clearance:.2f} m; intersecting loop refused')
+    assert loop_clearance(center, extent, 2., bounds) < 0.
+    print(f'Cliff mesh: {len(indices)} triangles in {len(bounds)} rocks; continuous path '
+          f'clearance {minimum_path:.2f} m; balloon clearance {clearance:.2f} m; intersecting loop refused')
     return faces
 
 
