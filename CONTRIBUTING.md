@@ -108,17 +108,17 @@ is how to work with them.
 
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
-| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, script suites, build and lints, and the fast tests of the packages the change can reach | Planned at about five minutes for a typical landing. The 30 merges before `14a4a7c83` (22 November 2026) had a median of 6.4 minutes; the four that ran tests from `b69c9812f` took 3.3 to 4.4 |
-| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast test of the workspace | Six to eight minutes |
+| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, build and lints, the selected script suites, and the fast tests of the packages the change can reach | Planned at about five minutes for a typical landing. The 30 merges before `14a4a7c83` (22 November 2026) had a median of 6.4 minutes; the four that ran tests from `b69c9812f` took 3.3 to 4.4 |
+| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast test and script suite | Six to eight minutes |
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
-**What `./dev check` runs.** In order: the selection, the 2D profile guard, the exact-baseline reference guard,
-the repository guards, the script suites, rustfmt, Clippy for the workspace, Clippy for the V1 game's Wasm
-build, and Clippy for the tests behind a Cargo feature, which are built and linted at every merge but run only
-on main. Then the selected Rust tests side by side through cargo-nextest, the doc tests, and the game's four
-draw-probe tests. Everything but the tests covers the whole workspace whatever changed, and an unchanged
-crate's build is reused.
+**What `./dev check` runs.** After selection, the guards and selected script suites can run alongside the
+workspace build and lints. The 2D profile, game SDK surface, exact-baseline and repository guards run on every
+merge. So do rustfmt and the Clippy checks for the workspace, the V1 game's Wasm build and the tests behind a
+Cargo feature. Those feature tests are built and linted before a merge and run on main. The check runs the
+selected Rust tests side by side with cargo-nextest, every doc test, and the game's draw-probe tests when
+`v1-game` is selected. An unchanged crate's build is reused.
 
 **Merge Cargo cache on macOS.** Orchestrate's configured command can check an equivalent committed candidate in
 one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge-cargo/checkout`. Cargo keeps its
@@ -149,16 +149,21 @@ WP5 review to protect the window's evidence. Run
 from the checkout. The reader uses the ledger's wall time, reports unresolved pushes and remaining observations,
 and counts each timed invocation once. A missing or ambiguous binding prevents the window from passing.
 
-**How it selects.** The change is every path that differs from the merge base with `origin/main`, uncommitted
-and untracked paths included. The check runs the tests of each workspace package that holds a changed path and
-of every package that depends on one, through Cargo's graph. A test that reads another package's files when it
-runs is a dependency the graph can't show, so it needs a declared edge in `tools/xtask/src/selection.rs`, added
-in the landing that adds the reader. A shared input selects the whole workspace: the root `Cargo.toml`,
-`Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask`,
-`.config/long-tests.txt` and `.config/nextest.toml`. Markdown, `docs/` outside `docs/evidence`, `.agents/`,
-`.github/`, `scripts/` and the rest of `.config/` select no tests. Any other path, a checkout with no merge base
-and a checkout that doesn't differ from main also select the whole workspace. The check prints what it selected
-and why, and `./dev selection` prints that without running anything.
+**How it selects.** The change is every path that differs from the merge base with `origin/main`, including
+uncommitted and untracked paths. The check runs the Rust tests of each package that holds a changed file and
+every package that depends on it. A file under the root `tests/fixtures/` selects only the tests a declared edge
+names for it. If you add a Rust test reading that folder or another package's files, add its edge to
+`tools/xtask/src/selection.rs` in the same landing. Script suites run when their own files or any of their
+inputs change. The check derives inputs under `scripts/` from the scripts a suite reaches. If you add a suite
+that reads outside `scripts/`, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
+A suite with inputs that are not established runs on every merge.
+
+A shared input selects every Rust test and script suite. Shared inputs include the root `Cargo.toml`, `Cargo.lock`,
+`rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask` and the test runner's configuration
+(`.config/long-tests.txt` and `.config/nextest.toml`). A path with no rule, a checkout with no merge base and a
+checkout that doesn't differ from main also select everything. The check reports its selection, and
+`./dev selection` prints it without running the tests. A fault missed because of an undeclared input can sit
+on main for up to an hour and one run of `workspace-tests`, which runs every fast test and script suite.
 
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with

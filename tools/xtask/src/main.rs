@@ -72,55 +72,52 @@ fn python_suite(name: &str) -> TaskResult {
     python(&["-m", "unittest", "discover", "-s", "scripts", "-p", name])
 }
 
-/// Runs the script suites that share the guards' lane.
-fn script_suites() -> TaskResult {
+/// The suites the check can dispatch, in filename order, including the dedicated game-rules lane.
+fn script_suite_names(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let mut suites = Vec::new();
-    for entry in std::fs::read_dir("scripts")? {
-        let name = entry?.file_name().to_string_lossy().into_owned();
+    for entry in std::fs::read_dir(root.join("scripts"))? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
         let extension = Path::new(&name).extension().and_then(|e| e.to_str());
-        if name.starts_with("test_") && matches!(extension, Some("py" | "mjs")) {
+        if name.starts_with("test_")
+            && matches!(extension, Some("py" | "mjs"))
+            && entry.path().is_file()
+        {
             suites.push(name);
         }
     }
     suites.sort();
-    let stem = |name: &str| {
-        Path::new(name)
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-    };
-    for (name, _) in EXCLUDED_SCRIPT_SUITES {
-        if !suites
-            .iter()
-            .any(|suite| stem(suite).as_deref() == Some(*name))
-        {
+    for (excluded, _) in EXCLUDED_SCRIPT_SUITES {
+        let Some(index) = suites.iter().position(|name| {
+            Path::new(name).file_stem().and_then(|stem| stem.to_str()) == Some(*excluded)
+        }) else {
             return Err(format!(
-                "excluded script suite {name} no longer exists; drop its exclusion"
+                "excluded script suite {excluded} no longer exists; drop its exclusion"
             )
             .into());
-        }
+        };
+        suites.remove(index);
     }
+    Ok(suites)
+}
+
+/// Runs the selected suites that share the guards' lane.
+fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
+    let suites = script_suite_names(Path::new("."))?;
     let node = Command::new("node")
         .arg("--version")
         .output()
         .is_ok_and(|output| output.status.success());
-    for name in &suites {
-        if name == GAME_RULES_SUITE {
-            continue;
-        }
-        if let Some((_, reason)) = EXCLUDED_SCRIPT_SUITES
-            .iter()
-            .find(|(excluded, _)| stem(name).as_deref() == Some(*excluded))
-        {
-            writeln!(
-                std::io::stdout().lock(),
-                "script suite {name} excluded: {reason}"
-            )?;
+    for name in suites {
+        if name == GAME_RULES_SUITE || !chosen.includes(&name) {
             continue;
         }
         let path = format!("scripts/{name}");
-        if Path::new(name).extension().and_then(|e| e.to_str()) == Some("py") {
-            python_suite(name)?;
+        if name.ends_with(".py") {
+            announce_suite(&name)?;
+            python_suite(&name)?;
         } else if node {
+            announce_suite(&name)?;
             run("node", &["--test", &path])?;
         } else {
             writeln!(
@@ -129,6 +126,11 @@ fn script_suites() -> TaskResult {
             )?;
         }
     }
+    Ok(())
+}
+
+fn announce_suite(name: &str) -> TaskResult {
+    writeln!(std::io::stdout().lock(), "==> script suite: {name}")?;
     Ok(())
 }
 
@@ -797,17 +799,16 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
     let mut chosen = None;
     let result = record
         .step("selection", |_| {
-            let (selection, lines) = if all {
-                let selection = selection::Selection::Whole(
-                    "`./dev check-all` runs every test binary, whatever changed".to_owned(),
-                );
-                let lines = selection::report(&selection, None);
-                (selection, lines)
+            let selection = if all {
+                selection::CheckSelection::whole(
+                    "`./dev check-all` runs every test binary and script suite, whatever changed"
+                        .to_owned(),
+                )
             } else {
-                selection::for_checkout(root)
+                selection::CheckSelection::for_checkout(root)
             };
             let mut out = std::io::stdout().lock();
-            for line in lines {
+            for line in &selection.lines {
                 writeln!(out, "{line}")?;
             }
             chosen = Some(selection);
@@ -815,7 +816,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         })
         .and_then(|()| {
             let chosen = chosen.as_ref().ok_or("the selection step chose nothing")?;
-            check_schedule::run(&mut record, game_selected(chosen), |step, record| {
+            check_schedule::run(&mut record, game_selected(&chosen.rust), |step, record| {
                 run_check_step(step, record, &store, chosen)
             })
         });
@@ -848,7 +849,7 @@ fn run_check_step(
     step: check_schedule::Step,
     record: &mut CheckRecord,
     store: &Path,
-    chosen: &selection::Selection,
+    chosen: &selection::CheckSelection,
 ) -> TaskResult {
     use check_schedule::Step;
 
@@ -863,8 +864,12 @@ fn run_check_step(
         }
         Step::ExactBaseline => python(&["scripts/exact_baselines.py", "guard"]),
         Step::RepoGuards => python(&["scripts/repo_check.py"]),
-        Step::ScriptSuites => script_suites(),
-        Step::GameRulesSuite => python_suite(GAME_RULES_SUITE),
+        Step::ScriptSuites => script_suites(&chosen.suites),
+        Step::GameRulesSuite if chosen.suites.includes(GAME_RULES_SUITE) => {
+            announce_suite(GAME_RULES_SUITE)?;
+            python_suite(GAME_RULES_SUITE)
+        }
+        Step::GameRulesSuite => Ok(()),
         Step::Format => cargo(&["fmt", "--all", "--", "--check"]),
         Step::ClippyWorkspace => cargo(&[
             "clippy",
@@ -883,7 +888,7 @@ fn run_check_step(
         Step::WorkspaceTests => workspace_tests(
             record,
             store,
-            selection::nextest_filter(chosen).as_deref(),
+            selection::nextest_filter(&chosen.rust).as_deref(),
             "--no-tests=pass",
         ),
         Step::DocTests => cargo(&["test", "--locked", "--offline", "--workspace", "--doc"]),
@@ -929,7 +934,7 @@ fn draw_probe_tests(record: &mut CheckRecord, store: &Path) -> TaskResult {
 /// `--paths`, for the paths on standard input, one to a line, against the checkout's graph.
 fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
     let lines = match flag {
-        None => selection::for_checkout(root).1,
+        None => selection::CheckSelection::for_checkout(root).lines,
         Some("--paths") => {
             let mut input = String::new();
             std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
@@ -939,12 +944,7 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
                 .filter(|line| !line.is_empty())
                 .map(str::to_owned)
                 .collect();
-            let graph = selection::Graph::read()?;
-            let chosen = selection::select(&graph, &paths);
-            selection::report(
-                &chosen,
-                Some((&graph, "were given on standard input", &paths)),
-            )
+            selection::CheckSelection::for_paths(root, &paths, "were given on standard input").lines
         }
         Some(other) => return Err(format!("unknown selection flag {other:?}").into()),
     };
@@ -964,7 +964,7 @@ const HELP: &[&str] = &[
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
     "  check-all              Everything check runs, with every test binary of the workspace whatever changed; stops the parallel attempts at 10 s and the serial reruns at 30 s, and reports reruns that pass above 10 s",
     "  check-all --replay <filterset>  Run just the workspace tests matching a nextest filterset, using check-all's normal timeout, serial rerun and verdict",
-    "  selection [--paths]    What check would select for this checkout's change, or for the paths on standard input, and why",
+    "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
     "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required; the main-branch check long-tests runs it",
     "  check-docs             Links, metadata, design hashes and crate policy",
     "  check-web              Lint/compile the V1 game and starter for wasm32-unknown-unknown",

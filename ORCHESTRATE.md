@@ -187,15 +187,16 @@ is in the merge check, under [What keeps the merge tier fast](#what-keeps-the-me
 [GATE-TIME](docs/plans/GATE-TIME/DESIGN.md#mechanisms) builds the tiers. Each part below binds from the work package
 that builds it: the long tests' move (WP1), the tests behind a Cargo feature (WP6), the side-by-side run and the
 limit on one test (WP8), the selection with the whole run on main (WP7), the guard rules (WP12), the ten-second
-bound (WP9, and WP3 for the water scene), the stop at ten seconds (WP13), and one test binary a package (WP11).
+bound (WP9, and WP3 for the water scene), the stop at ten seconds (WP13), one test binary a package (WP11),
+and selection by test data and script-suite inputs (WP24).
 Until its work package is Done, `./dev check` runs what it ran
 before. The two rules for how a test is written need nothing built: they bind a test written or changed from
 21 November 2026, and WP9 and WP3 apply them to the tests over ten seconds that exist.
 
 | Tier | When | What runs | Risk it accepts | How a fault gets back to its cause |
 |---|---|---|---|---|
-| **Merge** | Before every merge | `./dev check`: the build and the lints of the whole workspace, a compile of every test behind a Cargo feature, the repository guards and script suites, and the fast tests of the packages the change can reach, run side by side. Then the merging work package's item checks, which test what that work package changed | A fault that only a long run, a full-size world, an exact image or a test outside the selection shows reaches main | The merge is refused, so the cause is the branch |
-| **Main** | On main's tip after merges, by the `Main-branch check` lines under [Rules](#rules), each no more often than its `every` | Exact images; the long tests in a release build and the tests behind a Cargo feature; and every fast test in the workspace | The fault sits on main for up to the check's interval and one run, and later merges build on it. It costs the module that caused it; nothing ships from main | A failure is run again once, then traced through the commits since the last pass to the first that fails. Each step of the trace is one whole run of the check, so the commit is named some hours after its merge, not within the hour. The lead gives that commit's module the fix as its next task, or reverts the commit |
+| **Merge** | Before every merge | `./dev check`: the build and the lints of the whole workspace, a compile of every test behind a Cargo feature, the repository guards and exact-baseline guard, selected script suites, and the fast tests of the packages the change can reach, run side by side. Then the merging work package's item checks, which test what that work package changed | A fault that only a long run, a full-size world, an exact image or a test outside the selection shows reaches main | The merge is refused, so the cause is the branch |
+| **Main** | On main's tip after merges, by the `Main-branch check` lines under [Rules](#rules), each no more often than its `every` | Exact images; the long tests in a release build and the tests behind a Cargo feature; and every fast test and script suite in the workspace | The fault sits on main for up to the check's interval and one run, and later merges build on it. It costs the module that caused it; nothing ships from main | A failure is run again once, then traced through the commits since the last pass to the first that fails. Each step of the trace is one whole run of the check, so the commit is named some hours after its merge, not within the hour. The lead gives that commit's module the fix as its next task, or reverts the commit |
 | **Work package and release** | Once, when a work package claims Ready for Review; and at a release point, which is the V1 exit's closing record or anything published | A work package's captures, inspections, cost records and sittings, and the test command once more on main's tip, which there is the whole workspace's fast tests unless the merge's own pass is reused. At a release point, everything on the one commit: the whole-workspace check, every main-branch check, and the release's own items | A fault only an eye, a device or a quiet machine shows lasts until the work package that looks, or the release | The review names the item. At a release point the tier that fails names it, as above |
 
 - **A test in the merge tier is fast: about ten seconds or less**, run alone on this Mac in the build the check
@@ -240,24 +241,25 @@ before. The two rules for how a test is written need nothing built: they bind a 
   file is a target of its own, and joins `it` in the first landing that edits it after the item's work package is
   Done. Until WP11 a new test goes in a test file that exists. *(owner, 21 Nov 2026, approving the lead's
   proposal of fewer test binaries, from 265 towards one a package)*
-- **The merge tier is targeted.** `./dev check` runs the test binaries of the packages a change can reach: each
-  workspace package that holds a changed file, and every package that depends on one, directly or through others,
-  by Cargo's own graph. Where a test reads another package's files when it runs, which the graph cannot show, the
-  selection declares the edge: a change under that path selects the reader's package too. The change is what
-  differs from the checkout's merge base with main. What would stop
-  every builder is not selected: the build, the lints, the repository guards and the script suites run whole on
-  every merge. So do the fast proofs of faults that are silent and costly, which
-  [the bar above](#what-is-proved-and-how-hard) lists, for every package the change can reach.
-- **A shared input selects everything.** A change to the root manifest, the lockfile, the toolchain file, the lint
-  configuration, `./dev` itself, `tools/xtask` or the test runner's own configuration runs the whole workspace's
-  tests. So does a path the selection has no rule for, and a checkout whose change it cannot compute. Documents,
-  the plans, `scripts/` and the data under `.config/` reach no Rust test and select none; the guards and suites
-  that read them run on every merge.
-- **The risk the selection accepts.** A test whose result depends on something Cargo's graph does not show, such
-  as a file another package owns that it reads at run time, is not selected when only that thing changes, unless
-  the selection declares the edge. The one such test known is declared; nothing finds a new one when it is added.
-  The missed edge reaches main and sits there until the next whole-workspace run, the main-branch check
-  `workspace-tests`: up to its interval and one run, and some hours more to name the commit. Until that commit
+- **The merge tier is targeted.** `./dev check` runs the test binaries of each workspace package that holds
+  a changed file and every package that depends on one, directly or through others, by Cargo's graph. A file
+  under the root `tests/fixtures/` selects only the Rust tests a declared edge names for it. The landing that
+  adds a Rust test reading that folder or another package's files declares the edge in
+  `tools/xtask/src/selection.rs`. The check runs the script suites whose inputs the change touches, and runs a
+  suite whose inputs are not established on every merge. The landing that adds a suite reading a path outside
+  `scripts/` declares that input in `tools/xtask/src/selection/suites.rs`. The check derives the inputs under
+  `scripts/`, including the suite itself and the scripts it reaches. The change is what differs from the
+  checkout's merge base with main. The build, lints, repository guards and exact-baseline guard run whole on
+  every merge. *(The suite selection is the planner's reading of the owner's 20 November decision.)*
+- **A shared input selects everything.** A change to the root manifest, the lockfile, the toolchain file, the
+  lint configuration, `./dev` itself, `tools/xtask` or the test runner's configuration runs every workspace
+  test and script suite. So does a path the selection has no rule for, or a checkout whose change it cannot
+  compute. Documents, the plans, `scripts/` and guard data under `.config/` select no Rust tests except where
+  a shared input or declared edge covers them. Script suites that read them are selected by their inputs.
+- **The risk the selection accepts.** Nothing finds a new reader when its Rust test edge or script suite
+  input goes undeclared. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
+  test and every script suite. A fault missed by the merge selection can sit on main until that check, up to
+  its interval and one run and some hours more to name the commit. Until that commit
   is fixed or reverted the script still counts main as passing, and two things fail for a fault they did not
   cause. One is a later merge whose selection holds the failing test. The other is every work package's Ready for
   Review: after a builder merges, the script runs the test command once more on main's tip, where nothing

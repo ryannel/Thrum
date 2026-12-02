@@ -13,6 +13,8 @@ use std::{
     process::Command,
 };
 
+pub(crate) mod suites;
+
 /// The main branch a checkout's change is measured from: ORCHESTRATE.md's `Remote` and `Branch`.
 pub(crate) const MAIN_BRANCH: &str = "origin/main";
 
@@ -38,11 +40,17 @@ pub(crate) const TRACKED_EVIDENCE: &str = concat!("docs/", "evidence/");
 /// Paths that a rule below would place but that select the whole workspace.
 const WHOLE_FOLDERS: &[(&str, &str)] = &[(TRACKED_EVIDENCE, "the tracked evidence folder")];
 
-/// Folders no Rust test reads: the guards and script suites that read them run on every merge.
-/// Markdown anywhere is the same.
-const NO_TEST_FOLDERS: &[&str] = &["docs/", ".agents/", ".github/", "scripts/", ".config/"];
+/// Folders that select no Rust tests except through a declared edge.
+const NO_TEST_FOLDERS: &[&str] = &[
+    "docs/",
+    ".agents/",
+    ".github/",
+    "scripts/",
+    ".config/",
+    "tests/fixtures/",
+];
 
-/// A test that reads another package's files when it runs, which Cargo's graph cannot show: a
+/// A test that reads another package's files or root test data, which Cargo's graph cannot show: a
 /// change under `path` selects `package`'s own test binaries as well, and nothing that depends on
 /// it, because only the reader reads the path. A module that adds such a reader adds its edge here
 /// in the same landing.
@@ -61,17 +69,17 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
     Edge {
         path: "tests/fixtures/game-ui/font-source/",
         package: "thrum-cook",
-        reader: "font_cook and font_hostile read the original V1 font sources",
+        reader: "the font test support reads the original V1 font sources",
     },
     Edge {
         path: "tests/fixtures/game-ui/font-source/",
         package: "thrum-ui",
-        reader: "text_runs lays out the cooked V1 font sources",
+        reader: "the text and layout test support reads the V1 font sources",
     },
     Edge {
         path: "tests/fixtures/game-ui/font-source/",
         package: "v1-game",
-        reader: "interface_text_gpu reads the font sources",
+        reader: "the font, interface and status tests read the font sources",
     },
     Edge {
         path: "tests/fixtures/game-ui/status-wide/",
@@ -357,33 +365,58 @@ pub(crate) fn change(dir: &Path, main: &str) -> Result<(String, Vec<String>), St
     Ok((base, paths.into_iter().collect()))
 }
 
-/// The selection for the checkout in `dir`, with the lines that say what it selected and why.
-pub(crate) fn for_checkout(dir: &Path) -> (Selection, Vec<String>) {
-    let (base, paths) = match change(dir, MAIN_BRANCH) {
-        Ok(change) => change,
-        Err(why) => {
-            return (
-                Selection::Whole(why.clone()),
-                report(&Selection::Whole(why), None),
-            );
+/// The Rust test and script-suite selections, with the lines printed by both entry points.
+pub(crate) struct CheckSelection {
+    pub(crate) rust: Selection,
+    pub(crate) suites: suites::Selection,
+    pub(crate) lines: Vec<String>,
+}
+
+impl CheckSelection {
+    pub(crate) fn for_checkout(dir: &Path) -> Self {
+        let (base, paths) = match change(dir, MAIN_BRANCH) {
+            Ok(change) => change,
+            Err(why) => return Self::whole(why),
+        };
+        let whence = format!(
+            "differ from the merge base {} with {MAIN_BRANCH}",
+            base.get(..12).unwrap_or(&base)
+        );
+        Self::for_paths(dir, &paths, &whence)
+    }
+
+    pub(crate) fn for_paths(dir: &Path, paths: &[String], whence: &str) -> Self {
+        let graph = match Graph::read() {
+            Ok(graph) => graph,
+            Err(error) => {
+                return Self::whole(format!("the dependency graph cannot be read: {error}"));
+            }
+        };
+        let rust = select(&graph, paths);
+        let suites = match &rust {
+            Selection::Whole(why) => suites::Selection::All(why.clone()),
+            Selection::Packages(_) => suites::select(dir, &graph, paths),
+        };
+        let mut lines = report(&rust, Some((&graph, whence, paths)));
+        lines.push(suites.report());
+        Self {
+            rust,
+            suites,
+            lines,
         }
-    };
-    let graph = match Graph::read() {
-        Ok(graph) => graph,
-        Err(error) => {
-            let selection =
-                Selection::Whole(format!("the dependency graph cannot be read: {error}"));
-            let lines = report(&selection, None);
-            return (selection, lines);
+    }
+
+    pub(crate) fn whole(why: String) -> Self {
+        let suites = suites::Selection::All(why.clone());
+        let rust = Selection::Whole(why);
+        let mut lines = report(&rust, None);
+        lines.push(suites.report());
+        Self {
+            rust,
+            suites,
+            lines,
         }
-    };
-    let selection = select(&graph, &paths);
-    let whence = format!(
-        "differ from the merge base {} with {MAIN_BRANCH}",
-        base.get(..12).unwrap_or(&base)
-    );
-    let lines = report(&selection, Some((&graph, &whence, &paths)));
-    (selection, lines)
+    }
 }
 
 /// How many changed paths the report lists by name.
@@ -660,7 +693,6 @@ mod tests {
     fn selection_runs_the_whole_workspace_for_a_path_with_no_rule() {
         let record = format!("{TRACKED_EVIDENCE}WATER/M2/record.json");
         for path in [
-            "tests/fixtures/tripwires/cooked-edit.tsv",
             record.as_str(),
             "newfolder/thing.rs",
             ".gitignore",
@@ -673,6 +705,32 @@ mod tests {
         assert!(whole(&picked(&[&evidence("a.png")])).contains("tracked evidence"));
         // Markdown in the tracked evidence folder still selects everything.
         assert!(whole(&picked(&[&evidence("WATER/M2.md")])).contains("tracked evidence"));
+    }
+
+    #[test]
+    fn root_test_data_selects_only_its_declared_readers() {
+        assert_eq!(
+            names(&picked(&["tests/fixtures/game-ui/font-source/a.ttf"])),
+            ["thrum-cook", "thrum-ui", "v1-game"]
+        );
+        assert_eq!(
+            names(&picked(&["tests/fixtures/game-ui/status-wide/a.ttf"])),
+            ["v1-game"]
+        );
+        for path in [
+            "tests/fixtures/tripwires/cooked-edit.tsv",
+            "tests/fixtures/new-folder/data",
+            "tests/fixtures/game-ui/font-source-other/a.ttf",
+        ] {
+            assert!(names(&picked(&[path])).is_empty(), "{path}");
+        }
+        assert_eq!(
+            names(&picked(&[
+                "crates/thrum-rain-model/src/lib.rs",
+                "tests/fixtures/new-folder/data"
+            ])),
+            ["thrum-rain-model"]
+        );
     }
 
     #[test]
