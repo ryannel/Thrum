@@ -63,7 +63,7 @@ fn atmosphere_lighting(
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct
         // and diffuse light, and forward aerial perspective use one medium.
-        frame.with_aerosol(aerosol(100_000.0, 1.2))
+        frame.with_aerosol(aerosol(50_000.0, 1.2))
     } else {
         frame
     };
@@ -1223,7 +1223,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 // All views still meter the incident light from their own scene.
                 let (compensation, min_ev) = if self.content == GameContent::Exit {
                     let daylight = (sun.toward_sun[1] / 0.65).clamp(0.0, 1.0);
-                    (1.75 * daylight - 1.2, -5.1)
+                    (1.15 * daylight - 0.6, -5.1)
                 } else {
                     (0.0, -12.0)
                 };
