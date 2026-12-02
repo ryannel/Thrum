@@ -288,6 +288,9 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. The other course is publishing our patched wgpu copies. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: code hot reload is a rebuild and a restart that keeps the world, not code patched into a running game, and is refused in a match. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a code reload keeps the world only while scenes, phases and prefabs keep their order. Otherwise the game restarts in its scene. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: an agent's game with no window is drawn offscreen, so it needs the GPU and no screen. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a host with no window takes no dev edit. Its shared settings come from the lowest seat's machine. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the inspector, the profiles and the network panel open as a browser page beside the game, from a key. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: an invite code arrives by a link, a paste or a launch argument. Typing one waits for the text field. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a Mac app export is not signed, the Xcode project runs on the simulator only, and the book's site is built into a folder. Signing and putting the site on the web are yours. ([plan](GAME-SDK/PLAN.md))
@@ -364,6 +367,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Invite code (the planner chose "invite code" over "join code", and keeps "ticket" for the address and certificate hash it stands for)
 - A name in the glossary waits for your agreement: Launch contract (the planner chose the name)
 - A name in the glossary waits for your agreement: Layer (the planner chose "layer" over "stem", and "music layer" where a collision layer could be meant)
+- A name in the glossary waits for your agreement: Committed read (the planner chose the name)
 
 ### Now and next
 
