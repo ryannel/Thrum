@@ -91,6 +91,7 @@ pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     let expected = external.map_or(Ok("crate::rules"), |(edge, _)| text(edge, "name"))?;
     let mut files = BTreeMap::new();
     let mut digest_files = BTreeMap::new();
+    let mut expanded_root = false;
     let rules_root = if let Some((_, package)) = external {
         let target = self::target(package)?;
         let root = Path::new(text(target, "src_path")?);
@@ -109,12 +110,12 @@ pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
         digest_files.clone_from(&files);
         root
     } else {
-        read_local(root, &source, &mut files, &mut digest_files)?;
+        expanded_root = read_local(root, &source, &mut files, &mut digest_files)?;
         root
     };
     let digest = digest(&digest_files);
     check_isolated(cargo, output, rules_root, files, external.is_none())?;
-    if external.is_none() {
+    if expanded_root {
         probe::check_root_name(cargo, target, root)?;
     }
     let probe_dir = output.join("probe");
@@ -169,9 +170,10 @@ fn read_local(
     source: &str,
     files: &mut BTreeMap<String, String>,
     digest_files: &mut BTreeMap<String, String>,
-) -> Result<()> {
+) -> Result<bool> {
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     let parsed = syn::parse_file(source)?;
+    let expanded_root = parsed.items.iter().any(root_can_expand);
     let mut modules = parsed.items.iter().filter_map(|item| match item {
         Item::Mod(module) if module.ident == "rules" => Some(module),
         _ => None,
@@ -238,7 +240,29 @@ fn read_local(
         digest_files.clone_from(files);
         files.insert("lib.rs".to_owned(), "pub mod rules;\n".to_owned());
     }
-    Ok(())
+    Ok(expanded_root)
+}
+
+fn root_can_expand(item: &Item) -> bool {
+    let attrs = match item {
+        Item::Const(item) => &item.attrs,
+        Item::Enum(item) => &item.attrs,
+        Item::ExternCrate(item) => &item.attrs,
+        Item::Fn(item) => &item.attrs,
+        Item::ForeignMod(item) => &item.attrs,
+        Item::Impl(item) => &item.attrs,
+        Item::Mod(item) => &item.attrs,
+        Item::Static(item) => &item.attrs,
+        Item::Struct(item) => &item.attrs,
+        Item::Trait(item) => &item.attrs,
+        Item::TraitAlias(item) => &item.attrs,
+        Item::Type(item) => &item.attrs,
+        Item::Union(item) => &item.attrs,
+        Item::Use(item) => &item.attrs,
+        // An invocation, or syntax syn doesn't recognise, needs the compiler.
+        _ => return true,
+    };
+    attrs.iter().any(|attr| !attr.path().is_ident("doc"))
 }
 
 fn read_sources(root: &Path, folder: &Path, out: &mut BTreeMap<String, String>) -> Result<()> {

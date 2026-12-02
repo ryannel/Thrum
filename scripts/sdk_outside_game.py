@@ -171,10 +171,14 @@ def fixed_native(log, game, env, pid, output, label, live, key_name=None):
     capture_env = dict(env, THRUM_SDK_STORE=str(sdk / "store"),
                        THRUM_SDK_CATALOG_JSON=(sdk / "catalog.json").read_text())
     run(log, [executable, "--thrum-fixed", output, "--thrum-capture-plan", plan,
-              "--thrum-entry-in", entry], game, capture_env)
+              "--thrum-entry-in", entry, "--thrum-entry-out", output / "replay-entry.json"],
+        game, capture_env)
     record = read_json(output / "frames.json")
     assert record["mode"] == "fixed" and "Apple M3 Max" in record["device"]
     assert record["tap_omissions"] == 0 and len(record["pictures"]) == 12
+    for index, picture in enumerate(record["pictures"]):
+        assert picture["submission"] == index
+        assert abs(picture["observed_seconds"] - (index + 1) * 0.016666667) < 1e-8, picture
     sample = record["pictures"][-1]
     assert sample["submission"] == 11 and sample["tick"] == record["world"][-1]["commit_tick"]
     state = record["world"][-1]
@@ -185,9 +189,12 @@ def fixed_native(log, game, env, pid, output, label, live, key_name=None):
         assert record["inputs"][0]["key"] == key_name and record["inputs"][0]["frame"] == 1
         assert state["pose"][0] > record["world"][0]["pose"][0]
     assert state["scene_references"] == live["world"]["scene_references"]
+    if live["world"].get("restart_proof"):
+        assert state["restart_proof"]["value"] == live["world"]["restart_proof"]["value"]
     witness = {"label": label, "live_tick": live["tick"], "sample": sample,
                "executable_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
                "entry_sha256": hashlib.sha256(entry.read_bytes()).hexdigest(),
+               "store_head_sha256": hashlib.sha256((sdk / "store/HEAD").read_bytes()).hexdigest(),
                "interval_ns": 16666667, "frame_count": 12}
     (output / "checkpoint.json").write_text(json.dumps(witness, indent=2) + "\n")
     return sample
@@ -584,7 +591,8 @@ def prove_review_commands(folder, log):
         root.write_text(original + added)
         refused = run(log, command, game, command_env, expect=1)
         root.write_text(original)
-        assert f"src/lib.rs:{line}" in refused and "root item rules conflicts" in refused, refused
+        assert any(f"src/lib.rs:{at}:" in refused for at in (line, line + 1)), refused
+        assert "root item rules conflicts" in refused, refused
         assert "Give it another name" in refused
         original = rules.read_text()
         line = len(original.splitlines()) + 2
@@ -609,12 +617,16 @@ def prove_review_commands(folder, log):
     # With real Cargo, repin all three Git declarations without touching the old lock.
     old_revision = subprocess.check_output(["git", "rev-parse", revision + "^"], cwd=ROOT, text=True).strip()
     edit(game / "Cargo.toml", revision, old_revision)
+    build = game / "build-proof"
+    build.mkdir()
+    (build / "original").write_bytes(b"pre-existing build data")
+    refusal_env = dict(env, CARGO_TARGET_DIR=str(build))
     for state in ["stale", "regenerated"]:
         if state == "regenerated":
             run(log, ["cargo", "generate-lockfile"], game, env)
         before = snapshot(game)
         for args in [["run"], ["run", "--web"], ["check"], ["shot", "frame.png"]]:
-            refused = run(log, [tool, *args], game, env, expect=1)
+            refused = run(log, [tool, *args], game, refusal_env, expect=1)
             assert f"tool thrum 0.1.0 at {revision}" in refused and f"game thrum 0.1.0 at {old_revision}" in refused
             assert f"--rev {old_revision} thrum-cli" in refused
             assert snapshot(game) == before
