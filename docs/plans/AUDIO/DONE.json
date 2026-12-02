@@ -482,7 +482,7 @@
     {
       "id": "WP5",
       "name": "Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Layered music as Godot 4's AudioStreamSynchronized and FMOD's multi-track instruments give it: layers that never drift apart and levels that never step. Held as WP2 holds music: on the frames in the buffer and one digest on every output. No item here is judged by ear: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
       "items": [
         {
@@ -497,8 +497,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -512,8 +512,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.2.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.3",
@@ -525,10 +525,10 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.3.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.4",
@@ -542,8 +542,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.4.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.5",
@@ -557,8 +557,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.5.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.6",
@@ -573,8 +573,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.6.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.7",
@@ -583,8 +583,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/mac-layers.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.8",
@@ -594,8 +594,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/chrome-layers.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.9",
@@ -609,8 +609,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.9.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.10",
@@ -619,8 +619,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/costs.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
           "id": "WP5.11",
@@ -630,12 +630,27 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/chrome-reopen.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "A racing layer description save removes the last good track",
+          "item": "WP5.3",
+          "repeat": false
+        },
+        {
+          "name": "Full music tables allocate the rejected track",
+          "repeat": false
+        },
+        {
+          "name": "Layer gain validation bypasses the audio record",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

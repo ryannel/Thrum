@@ -916,7 +916,58 @@
     },
     "WP5": {
       "definitions": "8ba7a55abacf2cb2d9fb383a2bc84e1365fd0dcc80710a9d3219b4af2883784c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d455c691ed4d5dfc73df7ce598b8b33530fd9959",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "fail",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "pass",
+            "WP5.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "A racing layer description save removes the last good track",
+              "item": "WP5.3",
+              "repeat": false
+            },
+            {
+              "name": "Full music tables allocate the rejected track",
+              "repeat": false
+            },
+            {
+              "name": "Layer gain validation bypasses the audio record",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails because a save during cooking can remove a published music track from the manifest, including after the cooker rejects an empty layer list. Ten of eleven items pass, including synchronized rendering, the Mac and Chrome output taps, and Chrome continuity through a replacement. Two further defects affect full music tables and the handle\u2019s diagnostic counters.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 183031,
+            "cached": 7334912,
+            "output": 19930,
+            "turns": 1
+          },
+          "at": "2026-12-02T14:41:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",
