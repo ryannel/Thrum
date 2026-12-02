@@ -1488,3 +1488,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   SHOWCASE WP11 reshapes the exit's land west of the lookout, and WP18 now depends on it. WP18's items are
   unchanged. [Handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md) ·
   [SHOWCASE design](../SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11)
+- 2026-12-02 SHOWCASE design review, Must Fix 1. WP18's note no longer sends a land fault to SHOWCASE
+  WP10, which waits for WP18. SHOWCASE WP11.5 judges `sunset-sun` in this branch's light before WP11 closes,
+  and a form that still needs a change of land ends WP18 `BLOCKED needs_dependency` for a planner to place
+  ahead of it. WP18's items and the design are unchanged.

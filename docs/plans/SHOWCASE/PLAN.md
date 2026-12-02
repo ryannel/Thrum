@@ -46,9 +46,12 @@ first, then the [handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff
 [diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP18/diagnosis.md) and the
 [three rows' stills](../../../.orchestrate/evidence/ATMOSPHERE/WP18/stops/) it was judged on.
 
-Judge the whole frame before any part of it. If `./dev check` fails on a file that pins the old exit root,
-give that file the new pin and change nothing else in it. Log the new root and generation, the GPU time
-record, and anything in the west view that only the light can fix, for `ATMOSPHERE` WP18.
+Judge the whole frame before any part of it. Shape the drop and the dunes on `sunset-sun` frames taken in
+`ATMOSPHERE` WP18's candidate light, where the land is in the ridge's shadow, and keep the commit that
+combines the two on a local branch for WP11.5's reviewer. Merge only WP11's own work. WP11.6 selects its
+test by the name `exit_ground_field`. If `./dev check` fails on a file that pins the old exit root, give
+that file the new pin and change nothing else in it. Log the new root and generation, the combined commit,
+the GPU time record, and anything in the west view that only the light can fix, for `ATMOSPHERE` WP18.
 
 ## WP10 Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it
 

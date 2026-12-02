@@ -1261,7 +1261,12 @@ ATMOSPHERE WP18 judges the light on it and before WP10 places scatter on it. The
 every registered exact set and the six stop presets stay as they are.
 [SHOWCASE's design](SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11) has the mechanism. WP11 changes the
 exit root and pins the three exit routes to it. WP10 still owns the exit's calibration and culling receipts,
-on the root that ships.
+on the root that ships. By [ruling 5 for `CLOUDS`](#seam-rulings-for-clouds) the game makes the weather's
+surface field from its own terrain heights, so WP11 gives the exit scene a field of the exit's terrain and
+the game hands Ground weather that field when the exit is selected. The valley's field and the Ground
+presets stay byte for byte. WP11 judges the 17.9 h stop in WP18's candidate light before it closes. If
+WP18 still cannot pass without a change of land, its builder ends `BLOCKED needs_dependency` and a planner
+places that terrain work in SHOWCASE ahead of WP18, because WP10 waits for WP18.
 
 <a id="ruling-on-the-valley-fix"></a>
 
@@ -4003,3 +4008,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 
 - 2026-12-01 Placed the [exit light and content repairs](#ruling-on-the-exit-light) ahead of SHOWCASE WP8 after the six stops failed whole-look review on all three rows.
 - 2026-12-02 ATMOSPHERE WP18 stopped on the flat west view at sunset. Added SHOWCASE WP11, the exit's own terrain west of the lookout, ahead of it under [the same ruling](#ruling-on-the-exit-light). No registered exact set moves.
+- 2026-12-02 SHOWCASE design review: the exit scene gets a surface field of its own terrain for Ground weather, and a west-view fault that fails ATMOSPHERE WP18 returns to SHOWCASE ahead of WP18, not to WP10. [The west view](#ruling-on-the-exit-light)

@@ -91,5 +91,10 @@ own terrain west of the lookout: a broken rim, a visible drop and land at severa
 is Done. The exit root is new, so take the three rows' captures at the six stops and through sunset again
 on it, then judge the whole vista. The earlier stills are of the old cook. The air and camera settings
 were chosen on the flat view, so look again at the lighter-air choice on the new land. WP18.3's record
-stands while the covered source it names is unchanged; SHOWCASE's content moves no registered set. A form in
-the west view that needs a change of land, not light, goes to `SHOWCASE` WP10 in the log.
+stands while the covered source it names is unchanged; SHOWCASE's content moves no registered set.
+
+WP11 closed with the drop and the dunes read at `sunset-sun` in this branch's light at `48cfb3650`, on both
+Mac recipes (`SHOWCASE` WP11.5). If WP18.1 or WP18.2 still cannot pass because a form in the west view
+needs a change of land, not light, end `BLOCKED needs_dependency` and name the stop, the row and the form.
+A planner then places the terrain correction in `SHOWCASE` ahead of WP18. `SHOWCASE` WP10 waits for WP18,
+so only a change of land that WP18 does not need in order to pass goes to WP10 in the log.

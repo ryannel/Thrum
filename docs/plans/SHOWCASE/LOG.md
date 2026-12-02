@@ -267,3 +267,19 @@
 - 2026-12-02 WP7 is Done and its note left the plan file. It was built to `3714c8495` on `build/showcase`,
   stopped on the cooked root each row reports and on the three-row comparison, and resumed after the design
   answered both ([handoff](../../../.orchestrate/evidence/SHOWCASE/WP7-handoff.md)).
+- 2026-12-02 Design review, Must Fix 1. WP11.5 is new: the `sunset-sun` frame, taken on WP11's land in
+  `ATMOSPHERE` WP18's candidate light (`build/atmosphere-wp18` at `48cfb3650`) on both Mac recipes, must show
+  the drop and the dunes at player size. WP11.1 no longer passes a form lost at 17.9 h. The design says the
+  land is in the ridge's shadow at that stop, so it reads by outline, overlap and tone. A land fault that
+  still fails WP18 returns as `BLOCKED needs_dependency` to a SHOWCASE terrain work package ahead of WP18;
+  `ATMOSPHERE`'s plan file and the module list say the same.
+- 2026-12-02 Design review, Must Fix 2. The exit gets a surface field of its own terrain on the valley
+  field's grid, and the game gives Ground weather that field when the exit is selected. WP11.6 proves it in
+  game data and by sampling a changed west node, and pins the valley field's bytes.
+- 2026-12-02 Design review, Must Fix 3. WP11.7 holds the Sun's passage by sight line: nine lines to the
+  disk at every 0.01 h from 17.2 h to 17.9 h are blocked on the exit's land exactly when the valley's blocks
+  them, with a control raised into the 17.5 h line.
+- 2026-12-02 Design review, Must Fix 4. WP11.2's layout command now rebuilds the exit's terrain and compares
+  it with the file the cook source is assembled from, and its mesh-clearance question applies only if the
+  exit ships a landform mesh.
+- 2026-12-02 Took no suggestions; the review made none. WP11.3 and WP11.4 are unchanged.

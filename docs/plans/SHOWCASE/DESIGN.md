@@ -26,7 +26,10 @@ judges [each stop by what the route gives it to show](#what-each-stop-must-show)
 only with what it can see. The owner's 1 December decision keeps windowed 120 Hz in the exit and moves full-screen
 120 Hz after it. [Motion on the built-in display](#motion-on-the-built-in-display) Revised on 2 December 2026
 to unblock `ATMOSPHERE` WP18: [the west view from the lookout](#the-west-view-from-the-lookout-wp11) adds WP11,
-which gives the exit scene its own terrain west of the lookout.
+which gives the exit scene its own terrain west of the lookout. Revised that day for the design review of
+that revision: WP11 judges the 17.9 h stop in WP18's candidate light, the exit's Ground weather reads the
+exit's own heights, the Sun's passage to the ridge is checked by sight line, and the layout command proves
+the terrain the cook draws.
 
 ## The request
 
@@ -211,6 +214,14 @@ from captures of the two sunset stops.
 - **Relief on the floor.** Past 2 km the floor carries dunes or washes whose crests lie across the view, so a
   low Sun lights one face and shades the next.
 
+**The 17.9 h stop has no sunlit face.** The view failed at `sunset-sun`, and there the Sun stands 1.1° up,
+behind the west ridge: the handoff found the shelf and the floor both in the ridge's shadow. So at that stop
+the drop and the dunes are read without a lit side and a shaded side. They are read by what shadowed land
+still shows under a bright western sky: one outline in front of another, each farther form paler through the
+air, and a face turned up to the sky lighter than one turned away. The builder sizes and places the drop and
+the dune crests from captures of that stop in the light it will be judged in, and
+[WP11.5](#how-the-west-view-is-proved) holds them to it. Lit and shaded faces are what 12 h and 17.4 h show.
+
 **Terrain or mesh.** Dunes, washes and the rim's outline are height, in the generator's one function. A
 steep rock form may instead be a cooked mesh row placed as a still entity, as shipped games set rock on a
 heightfield, where the grid would stretch triangles down a cliff. Rows come from the 21 the bucket route
@@ -220,32 +231,78 @@ allows, five of which are in use. The builder chooses by form. The terrain mesh 
 
 **What stays, so nothing else moves.**
 
-- **The six presets**, and what [each stop must show](#what-each-stop-must-show). The Sun's disk from
-  17.2 h until the west ridge hides it stays clear of every new form, so it sets behind the ridge as it does now,
-  and the times `ATMOSPHERE` measured hold.
+- **The six presets**, and what [each stop must show](#what-each-stop-must-show).
+- **The Sun's passage to the ridge.** The disk from 17.2 h until the west ridge hides it stays clear of every
+  new form, so it sets behind the ridge as it does now, and the times `ATMOSPHERE` measured hold. Two stops
+  cannot show that: from 17.4 h to 17.5 h the Sun moves 1.1° along the skyline and stands 5.3° up, so a
+  narrow butte between the two stops' bearings could cover it and both stills would pass. It is held by
+  sight line (WP11.7). From the lookout's eye, at every 0.01 h from 17.2 h to 17.9 h, nine lines are drawn
+  to the disk, to its centre and to eight points round its limb, in the game's solar direction for that hour
+  and at the disk radius the atmosphere draws. Each line is blocked by the exit's terrain and landform
+  meshes exactly when the valley's terrain blocks it. The step moves the Sun 0.11° along the skyline, a fifth
+  of the disk's width.
 - **The ground other things stand on.** The exit's terrain differs from the valley's only along the shelf's
   west rim and in the land west of it. It keeps the valley's heights on the shelf's top inside the rim, under
   the flythrough and over the ground the four authored stops see. The sphere, the rock, the shadow proof's
-  balloon and other modules' data authored on the valley's heights, such as the rain patch and the ground
-  fog's surface field, rest on those.
+  balloon and the rain patch rest on those.
 - **The flythrough's keys.** Its path runs north, clear of the new forms.
 - **The valley.** `THRUM_SCENE=valley` draws the valley's terrain. No registered exact baseline moves, and the
   bare valley's check and baseline are untouched.
 
 **What moves with the exit's terrain.** The layout is regenerated on the terrain the exit draws: props rest
-on it, and no balloon's loop comes near it or a landform mesh. The three exit routes take the new root and
+on it, and no balloon's loop comes near it or a landform mesh.
+
+Ground weather moves with it too. The exit accepts `CLOUDS`' Ground selection, and the game gives the weather
+its [surface field](../ARCHITECTURE.md#seam-rulings-for-clouds), which mist pools against. That field is the
+valley's heights on 20 m nodes from 3 km west of the lookout to 3 km east, so it covers the land WP11
+reshapes: at x = −300 m, z = 0 it holds the floor's 76.70 m. The generator writes a second field for the
+exit, the height of the exit's terrain triangles at each node of the same grid. The game gives every Ground
+preset the exit's field when the exit scene is selected and the valley's field when it is not. The presets'
+fog rows and the valley's field stay byte for byte, so every Ground check on the valley reads what it read.
+The exit's default weather is off, so this is proved in game data and by sampling, with no frame drawn
+(WP11.6).
+
+The three exit routes take the new root and
 generation, and change in nothing else. The exit baseline keeps its old identity, so the exit comparisons
 refuse to run until WP10 calibrates them for the root that ships. WP10 also runs the two culling
 equality commands on that root, which holds this terrain, so WP11 runs neither. Until then the rows draw in
 Frustum, the exit configuration's mode, which reads no occluder. WP11 records the whole-frame GPU time at the
 `sunset-sun` stop before and after on both Mac recipes, with the load, as a tripwire.
 
+<a id="how-the-west-view-is-proved"></a>
+
 **How it is proved.** Shape is judged by eye on the Mac, in fixed captures of the exit: the two sunset stops,
-views 20° either side, and the west view at noon, where every form is lit and its outline is plain. The
-light at dusk is not judged here. `ATMOSPHERE` WP18 judges it next, on all three rows, and WP11's builder
-looks at both sunset stops once on that work package's candidate (`build/atmosphere-wp18`, checkpoint
-`48cfb3650`) before claiming, since that is the light the view will be judged in. Each row runs the six stops
-and the flythrough on the new root and reports it, by WP7's row command.
+views 20° either side, and the west view at noon, where every form is lit and its outline is plain (WP11.1).
+
+The stop that failed is judged in the light it failed in. `ATMOSPHERE` WP18's candidate is
+`build/atmosphere-wp18` at checkpoint `48cfb3650`, unmerged, and it changes light and no land. WP11's
+builder applies it to WP11's tree on a local branch that is never merged, names that commit in the log, and
+shapes the land until the `sunset-sun` frame from it shows the drop and the dunes at player size on both Mac
+recipes. The reviewer takes its own captures from that commit (WP11.5). The quality of the dusk, meaning its
+colour, exposure and haze, is not judged here. `ATMOSPHERE` WP18 judges it next, on all three rows. Chrome
+is first seen in that light there.
+
+One command, `run_v1_showcase.py layout`, proves the data, and says which part failed:
+
+- It builds the exit's terrain, the layout and the exit's surface field afresh from the generator and
+  compares each byte for byte with the checked-in one. The terrain it compares is the file the launcher's
+  assembly step puts in the exit's cook source, and the same file is sampled for footing and clearance.
+  Each row's run then cooks that source and refuses a root that differs from the routes' pin (WP11.3 and
+  WP11.4). A terrain edited by hand fails the first step even if its cook pin and a layout made on it agree.
+- It checks every still prop's footing and every balloon loop's clearance against that terrain, and against
+  each landform mesh if the exit ships one. With all relief in the terrain there is no mesh to clear.
+- It compares every node of the exit's surface field with the terrain's triangles, and the valley's field
+  with the valley's.
+- It runs the Sun's sight lines above on the triangles the exit draws, and on a control: a copy with one
+  vertex raised into the 17.5 h line, which must be refused.
+
+Each row runs the six stops and the flythrough on the new root and reports it, by WP7's row command.
+
+**If the land still falls short in WP18.** WP10 waits for WP18, so it cannot be where a fault that fails
+WP18 is mended. If WP18.1 or WP18.2 cannot pass because a form in the west view needs a change of land,
+WP18's builder ends `BLOCKED needs_dependency` and names the stop, the row and the form. A planner then
+places a terrain work package of this module ahead of WP18, on this section's mechanism. WP10 takes only a
+change of land that WP18 does not need in order to pass.
 
 ### Readable scatter and balloons (WP10)
 
