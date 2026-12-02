@@ -17,6 +17,8 @@ type Failure = Box<dyn std::error::Error>;
 #[derive(serde::Deserialize)]
 struct CapturePlan {
     cues: std::collections::BTreeMap<u32, Vec<Cue>>,
+    #[serde(default)]
+    skipped_fixed_intervals: std::collections::BTreeMap<u32, u32>,
 }
 
 #[derive(serde::Deserialize)]
@@ -101,12 +103,23 @@ pub(super) fn record(
     let mut discarded = Vec::new();
     let plan = plan.map(fs::read).transpose()?;
     let plan: Option<CapturePlan> = plan.as_deref().map(serde_json::from_slice).transpose()?;
+    let mut fixed_time = Duration::ZERO;
     for frame in 0..128 {
         let target = interval * (frame + 1);
         if realtime {
             std::thread::sleep(target.saturating_sub(start.elapsed()));
         }
-        let now = if realtime { start.elapsed() } else { target };
+        let now = if realtime {
+            start.elapsed()
+        } else {
+            let skipped = plan
+                .as_ref()
+                .and_then(|plan| plan.skipped_fixed_intervals.get(&frame))
+                .copied()
+                .unwrap_or_default();
+            fixed_time += interval * skipped + interval;
+            fixed_time
+        };
         let discard = plan
             .as_ref()
             .map(|plan| plan.apply(frame, &arm, &mut inputs))

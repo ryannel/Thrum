@@ -34,8 +34,12 @@ impl TestGame {
     }
 
     pub(super) fn capture_request(&self) -> Option<PointerCapture> {
+        self.screen.input.request(self.wants_pointer())
+    }
+
+    pub(super) fn wants_pointer(&self) -> bool {
         let scene = self.authority.state.scene;
-        self.screen.capture(
+        self.screen.wants_capture(
             &self.frames[scene],
             self.authority.state.input.capture_bindings(),
         )

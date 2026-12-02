@@ -212,7 +212,7 @@ impl Game for Hosted {
     type World = World;
     type Scene = Source;
     type Edits = ScreenEdits;
-    type Readback = Option<crate::PointerCapture>;
+    type Readback = bool;
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
@@ -308,21 +308,28 @@ impl Game for Hosted {
         Ok(())
     }
 
-    fn readback(host: &FrameHost<World, Source>) -> Option<crate::PointerCapture> {
+    fn readback(host: &FrameHost<World, Source>) -> bool {
         let latest = host.last_submission();
         let source = host.source();
         let mut game = source.game.lock().expect("SDK world");
         if latest != source.prior_submission && source.picture.is_some() {
             game.screen().__picture_submitted();
+            game.screen.pending_camera_cuts.clear();
         }
-        game.capture_request()
+        game.wants_pointer()
     }
 
-    fn observe(&mut self, capture: Option<crate::PointerCapture>) {
-        if let Some(capture) = capture {
-            self.capture = capture == crate::PointerCapture::Acquire;
-        }
+    fn observe(&mut self, capture: bool) {
+        self.capture = capture;
     }
+}
+
+fn step_for_picture(game: &mut TestGame) -> crate::Result {
+    game.step()?;
+    game.screen
+        .pending_camera_cuts
+        .extend(&game.authority.state.cuts);
+    Ok(())
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {
@@ -359,6 +366,14 @@ impl World {
             .and_then(|page| page.previous_id().map(|id| id.tick));
         let character = game.character(Player::FIRST).ok();
         let pose = character.and_then(|entity| game.get::<Transform2d>(entity).ok());
+        let previous_pose = character
+            .and_then(|entity| game.runtime.handle(entity.stable()))
+            .and_then(|handle| {
+                game.runtime
+                    .latest()?
+                    .previous_component::<Stored<Transform2d>>(handle)
+                    .map(|at| at.0)
+            });
         let active = character.and_then(|entity| {
             game.screen
                 .looks
@@ -387,11 +402,13 @@ impl World {
             .collect();
         serde_json::json!({
             "commit_tick": tick,
+            "timeline": game.runtime.timeline(),
             "previous_tick": previous,
             "game_tick": state.tick_number(tick),
             "paused": state.paused(),
             "cut": character.is_some_and(|entity| state.cuts.contains(&entity)),
             "pose": pose.map(|at| [at.position.x.float(), at.position.y.float()]),
+            "previous_pose": previous_pose.map(|at| [at.position.x.float(), at.position.y.float()]),
             "clip": active.map(|playing| playing.clip.label.unwrap_or("clip")),
             "camera": camera.centre,
             "damping": camera.damping.num().float(),
@@ -452,6 +469,12 @@ impl FrameWorld for World {
                 DeviceEvent::Rewind(ticks) => {
                     game.rewind(ticks)
                         .map_err(|error| FrameError::World(error.to_string()))?;
+                    // This endpoint may itself contain a teleport on the restored timeline.
+                    let game = &mut *game;
+                    game.screen.pending_camera_cuts.clear();
+                    game.screen
+                        .pending_camera_cuts
+                        .extend(&game.authority.state.cuts);
                 }
             }
         }
@@ -463,14 +486,13 @@ impl FrameWorld for World {
         let mut completed = 0;
         let mut queued = 0;
         if !self.host_paused && (request || (paused && !game.inputs.roster.is_empty())) {
-            game.step()
-                .map_err(|error| FrameError::World(error.to_string()))?;
+            step_for_picture(&mut game).map_err(|error| FrameError::World(error.to_string()))?;
             completed = 1;
             sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
         } else if !paused {
             let report = self
                 .clock
-                .advance(now, u32::MAX, || game.step())
+                .advance(now, u32::MAX, || step_for_picture(&mut game))
                 .map_err(|error| FrameError::World(error.to_string()))?;
             if let Some(error) = report.step_error {
                 return Err(FrameError::World(error.to_string()));
@@ -686,7 +708,10 @@ impl Source {
             let cut = game.authority.state.cuts.contains(&target);
             let p = crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, entering);
             let damping = camera.damping.num().float();
-            let follow = if entering || damping <= 0.0 || cut {
+            let follow = if entering
+                || damping <= 0.0
+                || game.screen.pending_camera_cuts.contains(&target)
+            {
                 1.0
             } else {
                 1.0 - (-dt / damping).exp()

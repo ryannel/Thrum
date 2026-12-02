@@ -668,6 +668,8 @@ pub(crate) struct ScreenState {
     pub(crate) since_tick: f32,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) observed: std::time::Duration,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) pending_camera_cuts: std::collections::HashSet<crate::Entity>,
 }
 
 impl ScreenState {
@@ -689,19 +691,18 @@ impl ScreenState {
         slot.downcast_ref::<T>().copied()
     }
 
-    pub(crate) fn capture(
+    pub(crate) fn wants_capture(
         &self,
         callbacks: &[FrameCallback],
         shared: impl Iterator<Item = (Option<InputContext>, bool)>,
-    ) -> Option<PointerCapture> {
-        let wants = self.input.needs_capture(
+    ) -> bool {
+        self.input.needs_capture(
             shared.chain(
                 callbacks
                     .iter()
                     .flat_map(|callback| callback.capture.iter().copied()),
             ),
-        );
-        self.input.request(wants)
+        )
     }
 
     pub(crate) fn draw(

@@ -154,6 +154,10 @@ try {
     await run('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, x: 320, y: 180 });
     await run('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: 320, y: 180 });
   };
+  let fixedTime = frameTime;
+  const interval = 1000 / 60;
+  const catchUp = (row) => row.world.previous_pose[0]
+    + row.alpha * (row.world.pose[0] - row.world.previous_pose[0]);
   for (let step = 0; step < 56; step += 1) {
     if (step === 15 && sheet) {
       const staging = sheet + '.editing';
@@ -164,20 +168,45 @@ try {
     }
     if (step === 2) await key('KeyD', true, step);
     if (game === 'skylark') {
+      if (step === 0 || step === 3) await toggle('Tab', step);
+      if (step === 1) {
+        await evaluate(`(() => {
+          const canvas = document.querySelector('#game');
+          const request = canvas.requestPointerLock.bind(canvas);
+          const pointer = window.thrum.pointer;
+          window.menuClick = { wanted: window.thrum.wantsPointer(), requests: 0, buttons: [] };
+          canvas.requestPointerLock = (...args) => { window.menuClick.requests++; return request(...args); };
+          window.thrum.pointer = (...args) => {
+            if (args[0] === 3) window.menuClick.buttons.push(args.slice(1));
+            return pointer(...args);
+          };
+          canvas.addEventListener('mousedown', (event) => {
+            window.menuClick.prevented = event.defaultPrevented;
+            canvas.requestPointerLock = request;
+          }, { once: true });
+        })()`);
+        await click();
+        const menuClick = await evaluate('window.menuClick');
+        assert.deepEqual(menuClick, { wanted: false, requests: 0, buttons: [[0, 1], [0, 0]], prevented: false });
+        input.push({ step, menuClick });
+      }
       if (step === 5) await click();
       if (step === 10) await toggle('Space', step);
       if (step === 20 || step === 28) await toggle('Escape', step);
       if (step === 34 || step === 40) await toggle('Tab', step);
       if (step === 43) await click();
       if (step === 46) await toggle('KeyR', step);
+      if (step === 47) await key('KeyD', false, step);
       if (step === 48) await toggle('KeyT', step);
+      if (step === 49) await key('KeyD', true, step);
       if (step === 53) await evaluate('window.thrum.rewind(12)');
       if (step === 50) await toggle('KeyM', step);
     } else if (step === 30) {
       await key('KeyD', false, step);
       await key('KeyA', true, step);
     }
-    await waitFor(() => evaluate(`window.thrum.frame(${frameTime + (step + 1) * (1000 / 60)})`), "frame submission at step " + step);
+    fixedTime += game === 'skylark' && step === 48 ? 3 * interval : interval;
+    await waitFor(() => evaluate(`window.thrum.frame(${fixedTime})`), "frame submission at step " + step);
     await image('fixed');
     if (game === 'skylark' && [8, 38, 45].includes(step)) {
       input.push({ step, locked: await evaluate('document.pointerLockElement === document.querySelector("canvas")') });
@@ -195,9 +224,16 @@ try {
     }
     assert.ok(images.slice(46, 53).some((row) => row.world.tile_sheets.includes('dusk')));
     assert.ok(images.slice(54).some((row) => row.world.tile_sheets.includes('roofs')));
+    const [before, cut] = images.slice(47, 49);
+    assert.equal(cut.tick - before.tick, 3, 'three commits before the checkpoint picture');
+    assert.equal(cut.world.cut, false, 'the latest tick did not teleport');
+    assert.ok(Math.abs(cut.world.pose[0] - before.world.pose[0]) > 0.25, 'the hero returned to the checkpoint');
+    assert.ok(Math.abs(cut.world.camera[0] - catchUp(cut)) < 0.0001, 'the first camera picture cuts as well');
+    const moving = images[52];
+    assert.ok(Math.abs(moving.world.camera[0] - catchUp(moving)) > 0.01, 'ordinary movement still damps');
   }
   const realtimeStart = performance.now();
-  let timestamp = frameTime + 56 * (1000 / 60);
+  let timestamp = fixedTime;
   for (let frame = 0; frame < 30; frame += 1) {
     if (frame === 0) await key('KeyD', true, frame + 56);
     if (frame === 4 && game === 'skylark') await toggle('Space', frame + 56);
@@ -208,7 +244,7 @@ try {
     if (frame === 28) await key('KeyA', false, frame + 56);
     const offset = performance.now();
     // Monotonic timestamps at each proof opportunity, with the page clock running.
-    timestamp = frameTime + 56 * (1000 / 60) + offset - realtimeStart + 1;
+    timestamp = fixedTime + offset - realtimeStart + 1;
     await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), 'realtime frame submission');
     await image('realtime');
     await pause(Math.max(0, 16.667 - (performance.now() - offset)));

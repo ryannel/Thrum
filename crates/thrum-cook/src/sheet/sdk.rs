@@ -50,6 +50,20 @@ struct Sheet {
     tiles: BTreeMap<String, Tile>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename = "Sheet")]
+struct SheetSpans<'a> {
+    #[serde(borrow)]
+    clips: BTreeMap<String, ClipSpans<'a>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "Clip")]
+struct ClipSpans<'a> {
+    #[serde(borrow)]
+    frames: Vec<&'a ron::value::RawValue>,
+}
+
 fn read_unit<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Option<f32>, D::Error> {
     f32::deserialize(decoder).map(Some)
 }
@@ -171,16 +185,16 @@ fn load(path: &Path, text: &str) -> Result<Sheet, Diagnostic> {
                 None,
             ));
         }
-        for frame in &clip.frames {
+        for (index, frame) in clip.frames.iter().enumerate() {
             if !names.contains(frame) {
                 let fix = names
                     .iter()
                     .min_by_key(|name| distance(frame, name))
                     .cloned();
-                return Err(at(
+                return Err(at_offset(
                     path,
                     text,
-                    frame,
+                    clip_frame_offset(text, name, index).unwrap_or(0),
                     format!("clip {name:?} names missing frame {frame:?}"),
                     fix,
                 ));
@@ -198,7 +212,31 @@ fn at(
     suggested_fix: Option<String>,
 ) -> Diagnostic {
     let needle = format!("\"{token}\"");
-    let prefix = &text[..text.find(&needle).unwrap_or(0)];
+    at_offset(
+        path,
+        text,
+        text.find(&needle).unwrap_or(0),
+        message,
+        suggested_fix,
+    )
+}
+
+fn clip_frame_offset(text: &str, clip: &str, index: usize) -> Option<usize> {
+    // On the error path, keep the parser's exact borrowed spelling of the
+    // entry. The decoded name may also occur in a comment, key or other list.
+    let spans: SheetSpans<'_> = ron::from_str(text).ok()?;
+    let entry = spans.clips.get(clip)?.frames.get(index)?.trim().get_ron();
+    entry.as_ptr().addr().checked_sub(text.as_ptr().addr())
+}
+
+fn at_offset(
+    path: &Path,
+    text: &str,
+    offset: usize,
+    message: String,
+    suggested_fix: Option<String>,
+) -> Diagnostic {
+    let prefix = &text[..offset];
     Diagnostic {
         code: "T0611",
         file: path.display().to_string(),

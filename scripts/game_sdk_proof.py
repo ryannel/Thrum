@@ -216,11 +216,16 @@ pub fn place(mut things: Entities<'_>) { things.spawn(HERO.at(0, 0)); }
         art.write_text(generated)
         sheet = assets / "hero" / "hero.sheet.ron"
         valid = sheet.read_text()
-        sheet.write_text(valid.replace('"stride", "cross", "stretch", "cross"', '"strdie", "cross", "stretch", "cross"'))
+        invalid = valid.replace('"stand": Clip', '"strides": Clip').replace(
+            '"stride", "cross", "stretch", "cross"', '"strides", "cross", "stretch", "cross"')
+        sheet.write_text(invalid)
         result = command(log, ["cargo", "play", "--check", "--message-format=json"], fixture,
                          "T0611", refused=True)
         row = next(json.loads(line) for line in result.splitlines() if line.startswith("{"))
-        assert row["suggested_fix"] == "stride" and row["line"] > 1 and row["file"].endswith("hero.sheet.ron")
+        line = next(i for i, text in enumerate(invalid.splitlines(), 1) if '"run": Clip' in text)
+        column = invalid.splitlines()[line - 1].index('"strides"') + 1
+        assert row["suggested_fix"] == "stride" and row["file"].endswith("hero.sheet.ron")
+        assert (row["line"], row["column"]) == (line, column), row
         sheet.write_text(valid)
         content.write_text('Feel(speed: "invalid")\n')
         command(log, ["cargo", "play", "--check"], fixture, "T0601", "speed", refused=True)
@@ -589,7 +594,12 @@ def metal_take(log, name, game, mode, scratch):
                 cues[16].append("discard")
                 cues[24] = [{"edit": {"original": str(sheet), "replacement": str(edited),
                                       "asset": "roofs/roofs.png"}}]
-            plan.write_text(json.dumps({"cues": cues}))
+            capture = {"cues": cues}
+            if name == "skylark" and mode == "fixed":
+                cues[96] = [{"key": ["D", False]}]
+                cues[100] = [{"key": ["D", True]}]
+                capture["skipped_fixed_intervals"] = {99: 2}
+            plan.write_text(json.dumps(capture))
             if command(log, args, game, env=environment, transient=transient) is None:
                 continue
             data = json.loads((staging / "frames.json").read_text())
@@ -609,9 +619,27 @@ def metal_take(log, name, game, mode, scratch):
                 assert dropped["commit_tick"] not in {row["tick"] for row in pictures}
                 assert data["world"][34]["pose"] == data["world"][45]["pose"]
                 assert data["world"][49]["game_tick"] > data["world"][45]["game_tick"]
+                before, cut = data["world"][98:100]
+                assert cut["commit_tick"] - before["commit_tick"] == 3 and not cut["cut"]
+                assert abs(cut["pose"][0] - before["pose"][0]) > 0.25
+                assert camera_target_error(cut, pictures, axis=0) < 0.0001, cut
+                moving = data["world"][103]
+                assert camera_target_error(moving, pictures, axis=0) > 0.01, moving
+                with log.open("a") as stream:
+                    stream.write(f"Camera cut across ticks {before['commit_tick']}–{cut['commit_tick']}: "
+                                 f"hero {before['pose']} to {cut['pose']}; camera {cut['camera']}; "
+                                 f"ordinary damping resumed at tick {moving['commit_tick']}.\n")
             shutil.copytree(staging, output, dirs_exist_ok=True)
             return
     raise RuntimeError(f"No {name} {mode} take submitted {minimum} pictures. See {log}")
+
+
+def camera_target_error(world, pictures, axis):
+    picture = next(row for row in pictures
+                   if row["tick"] == world["commit_tick"] and row["timeline"] == world["timeline"])
+    start = world["previous_pose"][axis]
+    target = start + picture["alpha"] * (world["pose"][axis] - start)
+    return abs(world["camera"][axis] - target)
 
 
 def metal_pause_rewind(log, game, scratch):
