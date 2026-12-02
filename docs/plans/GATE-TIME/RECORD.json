@@ -2395,21 +2395,21 @@
       }
     },
     "WP24": {
-      "definitions": "3298811f491bc926323fb3e0cb0c010ab6ce86d1a52bff4b2fc033ac0d7bb0fc",
+      "definitions": "95435a73b9ff86dd8fa350d71aeff76c6a86d35e67945c96c4aa132be9d02695",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 ru",
-        "at": "2026-12-02T07:48:58Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
+        "at": "2026-12-02T08:13:02Z"
       }
     },
     "WP25": {
-      "definitions": "4d2037f6e0961c8686e381f7f279989ae9c23bcfe50097116942e66397bad4f6",
+      "definitions": "8af740416925e54029b2febfd0552834701edb7ff20de7eb711988e37ffed0e7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 ru",
-        "at": "2026-12-02T07:48:58Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
+        "at": "2026-12-02T08:13:02Z"
       }
     }
   },
@@ -2525,11 +2525,15 @@
     {
       "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 runs over 300 s). Read .orchestrate/evidence/GATE-TIME/WP5-handoff.md. Plan the corrective change that cuts ./dev check time (the handoff names Rust tests as the largest step and unclassified fixture paths forcing workspace-wide runs), then a fresh acceptance window that starts only after it ships. Keep WP5.2's verified work. Owner bar: no invented gates; proof proportional to risk.",
       "at": "2026-12-02T07:48:58Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-12-02T08:13:02Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T07:48:58Z"
+    "at": "2026-12-02T08:13:02Z"
   },
   "design_history": [
     {
