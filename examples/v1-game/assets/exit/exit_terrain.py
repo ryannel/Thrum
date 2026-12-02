@@ -21,25 +21,26 @@ def lerp(a, b, t):
 def lookout_rock(x, z, base):
     """Eroded back edge of the original cap, not a translated ramp."""
     end = smooth(-60, -35, z) * (1 - smooth(61, 108, z))
-    recede = (15. + 6. * math.exp(-((z - 17.) / 10.)**2)
-              + 3.2 * math.exp(-((z - 44.) / 8.)**2)
-              - 3.6 * math.exp(-((z - 31.) / 5.)**2)
-              + 2.6 * valley.noise(18, z, 11))
+    opening = smooth(-5., 8., z) * (1 - smooth(23., 38., z))
+    recede = (17. - 10. * opening
+              + 3.5 * math.exp(-((z - 38.) / 6.)**2)
+              - 3.6 * math.exp(-((z - 46.) / 4.5)**2)
+              + 2.4 * valley.noise(18, z, 11))
     joint = valley.noise(x + .38 * z, z, 5.7)
     d = -x - recede
     # Scarps at unequal setbacks. Each lies on a short bench; their
     # offsets vary separately so the edge does not turn into parallel ribs.
-    cap = 10. * smooth(-1., 2.8, d + 1.8 * valley.noise(70, z, 6.5))
+    cap = (10. + 13. * opening) * smooth(-1., 2.8, d + 2.5 * valley.noise(70, z, 6.5))
     cap += 11. * smooth(6.7, 10.5, d + 3.4 * valley.noise(110, z, 8.))
     bench = 28. * smooth(16., 21.8, d + 5.2 * valley.noise(150, z, 14.))
     shoulder = 38. * smooth(28., 39., d + 5.4 * valley.noise(190, z, 20.))
     apron = 76. * smooth(41., 87., d + 6.2 * valley.noise(230, z, 28.))
-    rough = (smooth(0., 4., d) * (1 - smooth(33., 66., d))
-             * (1.55 * joint + .42 * valley.noise(x, z, 2.7)))
+    rough = (smooth(-3., 2., d) * (1 - smooth(33., 66., d))
+             * (2.65 * joint + .54 * valley.noise(x, z, 2.7)))
     cut = 240. - (cap + bench + shoulder + apron) + rough
     # Retain low ground below the cap and blend back to the untouched floor.
     # The cone taper is applied separately to the final triangle vertices.
-    fade = smooth(-145., -95., x) * (1 - smooth(-13., -8., x))
+    fade = smooth(-145., -95., x) * (1 - smooth(-12., -8., x))
     return lerp(base, min(base + 1.8, cut), end * fade)
 
 
@@ -50,7 +51,7 @@ def cut_bank(r, along, across, grain, *, south):
         strike, phase = .21, -.19
         troughs = ((-.30, .30, .13, .15), (.48, -.51, .12, .18))
     else:
-        tiers = ((.42, .07, .23), (.56, .10, .31), (.83, .17, .24))
+        tiers = ((.35, .08, .20), (.54, .12, .29), (.83, .10, .27))
         strike, phase = -.17, .23
         troughs = ((-.46, .10, .12, .13), (.21, -.39, .16, .19))
     rise = 0.
@@ -117,6 +118,7 @@ def elevation(x, z):
                 else:
                     profile = lerp(profile, talus, .43 - .29 * notch)
                 profile *= .93 + .23 * grain - cut
+                profile = lerp(profile, cut_bank(r, along, across, grain, south=cx > -200), .58)
             elif cx in (-445, -758):
                 grain = valley.noise(x + cz, z - cx, 57)
                 profile = cut_bank(r, along, across, grain, south=cx == -445)
