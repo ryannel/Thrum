@@ -402,6 +402,7 @@ impl Game {
             hosted: false,
             screen: crate::frame::ScreenState::default(),
         };
+        game.record_pose_cuts();
         game.sync_input_state();
         Ok(game)
     }
@@ -912,6 +913,7 @@ impl TestGame {
     }
 
     fn collect_step_events(&mut self) {
+        self.record_pose_cuts();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
@@ -922,6 +924,21 @@ impl TestGame {
             self.candidate.events.clear();
         } else {
             self.authority.events.collect(&mut self.candidate.events);
+        }
+    }
+
+    fn record_pose_cuts(&mut self) {
+        let cuts = &self.authority.state.cuts;
+        if !cuts.is_empty() {
+            let pending = &mut self.screen.pending_pose_cuts;
+            // If no picture runs for a long time, retired entities must not
+            // accumulate in the screen's pending set.
+            pending.retain(|entity| self.runtime.handle(entity.stable()).is_some());
+            pending.extend(
+                cuts.iter()
+                    .copied()
+                    .filter(|entity| self.runtime.handle(entity.stable()).is_some()),
+            );
         }
     }
 
@@ -1007,6 +1024,8 @@ impl TestGame {
         self.history
             .rewind(&mut self.runtime, &mut self.authority, ticks)
             .map_err(history_error)?;
+        self.screen.reset_pose_cuts();
+        self.record_pose_cuts();
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {
             let tick = self.runtime.tick();
@@ -1354,6 +1373,7 @@ impl TestGame {
         }
         self.authority.events.collect(&mut self.candidate.events);
         if changed {
+            self.record_pose_cuts();
             self.history = RuntimeHistory::new(&self.runtime, &self.authority, self.history_ticks);
             self.sync_input_state();
         }

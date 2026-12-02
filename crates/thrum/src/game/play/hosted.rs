@@ -312,9 +312,12 @@ impl Game for Hosted {
         let latest = host.last_submission();
         let source = host.source();
         let mut game = source.game.lock().expect("SDK world");
-        if latest != source.prior_submission && source.picture.is_some() {
+        if latest != source.prior_submission
+            && let Some(picture) = &source.picture
+        {
             game.screen().__picture_submitted();
             game.screen.pending_camera_cuts.clear();
+            game.screen.submitted_camera_character = picture.followed_character;
         }
         game.wants_pointer()
     }
@@ -322,14 +325,6 @@ impl Game for Hosted {
     fn observe(&mut self, capture: bool) {
         self.capture = capture;
     }
-}
-
-fn step_for_picture(game: &mut TestGame) -> crate::Result {
-    game.step()?;
-    game.screen
-        .pending_camera_cuts
-        .extend(&game.authority.state.cuts);
-    Ok(())
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {
@@ -474,12 +469,6 @@ impl FrameWorld for World {
                 DeviceEvent::Rewind(ticks) => {
                     game.rewind(ticks)
                         .map_err(|error| FrameError::World(error.to_string()))?;
-                    // This endpoint may itself contain a teleport on the restored timeline.
-                    let game = &mut *game;
-                    game.screen.pending_camera_cuts.clear();
-                    game.screen
-                        .pending_camera_cuts
-                        .extend(&game.authority.state.cuts);
                 }
             }
         }
@@ -491,13 +480,14 @@ impl FrameWorld for World {
         let mut completed = 0;
         let mut queued = 0;
         if !self.host_paused && (request || (paused && !game.inputs.roster.is_empty())) {
-            step_for_picture(&mut game).map_err(|error| FrameError::World(error.to_string()))?;
+            game.step()
+                .map_err(|error| FrameError::World(error.to_string()))?;
             completed = 1;
             sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
         } else if !paused {
             let report = self
                 .clock
-                .advance(now, u32::MAX, || step_for_picture(&mut game))
+                .advance(now, u32::MAX, || game.step())
                 .map_err(|error| FrameError::World(error.to_string()))?;
             if let Some(error) = report.step_error {
                 return Err(FrameError::World(error.to_string()));
@@ -594,6 +584,7 @@ struct Picture {
     view: SpriteView,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
+    followed_character: Option<Entity>,
 }
 
 impl SceneSource<Arc<PublicationPage>> for Source {
@@ -692,6 +683,10 @@ impl Source {
         let dt = now
             .saturating_sub(std::mem::replace(&mut self.clock, now))
             .as_secs_f32();
+        // Frame functions consume a cut on draw. The built-in rig keeps it
+        // through a dropped picture until a submission actually shows it.
+        let screen = &mut game.screen;
+        screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
         game.draw_sample(dt, Some(alpha))
             .map_err(|error| error.to_string())?;
         let mut camera = game.screen.value::<Camera2d>().unwrap_or_default();
@@ -705,17 +700,23 @@ impl Source {
                 .and_then(|entry| entry.character),
             Target::Entity(entity) => Some(entity),
         };
+        let mut followed_character = None;
         if let Some(target) = target
             && let Some(handle) = game.runtime.handle(target.stable())
             && let Some(at) = page.component::<Stored<Transform2d>>(handle)
         {
             let previous = page.previous_component::<Stored<Transform2d>>(handle);
             let cut = game.authority.state.cuts.contains(&target);
-            let p = crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, entering);
+            let p = crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, false);
+            if matches!(camera.target, Target::Character) {
+                followed_character = Some(target);
+            }
+            let replacement = followed_character.is_some()
+                && game.screen.submitted_camera_character != followed_character;
             camera.follow_position(
                 p.position,
                 dt,
-                entering || game.screen.pending_camera_cuts.contains(&target),
+                entering || replacement || game.screen.pending_camera_cuts.contains(&target),
             );
         }
         game.screen.set_value(camera);
@@ -803,6 +804,7 @@ impl Source {
             },
             rows,
             changes,
+            followed_character,
         })
     }
 }

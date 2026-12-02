@@ -1131,7 +1131,7 @@ impl ReadProjection for &Pose2d {
             before.map(|previous| previous.0),
             context.alpha,
             context.world.cuts.contains(&entity),
-            context.first_for_page,
+            context.pose_cuts.contains(&entity),
         ))
     }
 }

@@ -282,6 +282,107 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     )?;
     println!("{expired_witness}");
     prove_sparse_extraction(&device, &queue, &capabilities, module)?;
+    prove_replacement_camera(&device, &queue, &capabilities, module, &output)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn replace_character(
+    tick: Tick,
+    mut actors: Query<'_, (Entity, &mut Transform2d), With<Player>>,
+    mut entities: Entities<'_>,
+    mut players: PlayersMut<'_>,
+) {
+    let tick = tick.number();
+    for (entity, at) in &mut actors {
+        if tick == Tick::test(2).number() {
+            at.teleport(vec2(2.5, 0));
+        } else if tick == Tick::test(4).number() {
+            entities.despawn(entity);
+        } else if tick >= Tick::test(7).number() {
+            at.position.x += num(1.0);
+        }
+    }
+    if tick == Tick::test(6).number() {
+        players.respawn(Player::FIRST);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn prove_replacement_camera(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    capabilities: &thrum_render::capabilities::DeviceCapabilities,
+    module: crate::RulesModule,
+    output: &Path,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let game = Game::new("Follow a replacement character")
+        .max_entities(4)
+        .tick_rate(10)
+        .scene(|scene: &mut Scene| {
+            scene.background(Color::NIGHT);
+            scene.camera(
+                Camera2d::exactly(8.0, 4.0)
+                    .following_my_character()
+                    .damping(seconds(0.5)),
+            );
+            scene
+                .players()
+                .spawn(|| (Transform2d::ORIGIN, Shape2d::circle(0.8).color(Color::GREY)));
+            scene.rules(replace_character);
+        })
+        .test()?;
+    let original = game.character(Player::FIRST)?;
+    let mut host = Offscreen::new(
+        Hosted::new(game, Assets::load(module)?, None),
+        device,
+        capabilities,
+        queue,
+        [320, 160],
+    )?;
+    host.enable_capture(1)?;
+    for millis in [0, 100, 200, 300, 400, 500, 600, 750] {
+        assert!(host.step_at(Duration::from_millis(millis))?.submitted);
+        let image = readback(&mut host)?;
+        let tick = image.sample.tick;
+        assert_eq!(tick, millis / 100);
+        if (2..=7).contains(&tick) {
+            let game = host.host().source().game.lock().expect("proof game");
+            let actor = game.players().character(Player::FIRST);
+            let centre = game.screen.value::<Camera2d>().unwrap().centre;
+            match tick {
+                2 | 3 => assert_eq!((actor, centre), (Some(original), [2.5, 0.0])),
+                4 | 5 => assert_eq!((actor, centre), (None, [2.5, 0.0])),
+                6 => {
+                    assert!(actor.is_some_and(|entity| entity != original));
+                    assert_eq!(centre, [0.0, 0.0]);
+                    let pixels = image.rgba.as_chunks::<4>().0;
+                    let xs = pixels
+                        .iter()
+                        .enumerate()
+                        .filter(|&(_, pixel)| *pixel != pixels[0])
+                        .map(|(index, _)| index % 320);
+                    assert_eq!(xs.clone().min().unwrap() + xs.max().unwrap(), 319);
+                    image::save_buffer(
+                        output.join("replacement-centred.png"),
+                        &image.rgba,
+                        320,
+                        160,
+                        image::ColorType::Rgba8,
+                    )?;
+                }
+                7 => assert!(
+                    (0.0..image.sample.presentation_alpha).contains(&centre[0]) && centre[0] > 0.0
+                ),
+                _ => unreachable!(),
+            }
+            println!(
+                "replacement camera: tick={tick} actor={actor:?} centre={centre:?} alpha={:.6} submission={}",
+                image.sample.presentation_alpha, image.sample.submission_order
+            );
+        }
+        host.recycle(image);
+    }
     Ok(())
 }
 

@@ -306,7 +306,7 @@ pub(crate) struct FrameContext<'a> {
     pub(crate) committed_tick: u64,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
     pub(crate) alpha: f32,
-    pub(crate) first_for_page: bool,
+    pub(crate) pose_cuts: &'a std::collections::HashSet<crate::Entity>,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
     input: &'a input::ScreenInput,
@@ -666,13 +666,22 @@ pub(crate) struct ScreenState {
     pub(crate) seconds: f32,
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
+    pub(crate) pending_pose_cuts: std::collections::HashSet<crate::Entity>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) observed: std::time::Duration,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) pending_camera_cuts: std::collections::HashSet<crate::Entity>,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) submitted_camera_character: Option<crate::Entity>,
 }
 
 impl ScreenState {
+    pub(crate) fn reset_pose_cuts(&mut self) {
+        self.pending_pose_cuts.clear();
+        #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+        self.pending_camera_cuts.clear();
+    }
+
     pub(crate) fn set_value<T: Send + 'static>(&mut self, value: T) {
         let kind = std::any::TypeId::of::<T>();
         if let Some(slot) = self.values.get_mut(&kind) {
@@ -716,7 +725,6 @@ impl ScreenState {
         alpha: f32,
     ) -> Result {
         let endpoint = (page.id(), page.timeline());
-        let first_for_page = self.last_page != Some(endpoint);
         self.last_page = Some(endpoint);
         self.looks.get_mut().begin(frame.seconds());
         let (kind, initialize) = input::context_value();
@@ -732,7 +740,7 @@ impl ScreenState {
                 committed_tick: tick,
                 page,
                 alpha,
-                first_for_page,
+                pose_cuts: &self.pending_pose_cuts,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,
                 input: &self.input,
@@ -746,6 +754,7 @@ impl ScreenState {
         self.input
             .context(*value.downcast_ref::<InputContext>().expect("typed context"));
         self.input.finish_frame();
+        self.pending_pose_cuts.clear();
         Ok(())
     }
 }

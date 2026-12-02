@@ -2,6 +2,60 @@ use std::sync::{Arc, Mutex};
 
 use thrum::prelude::*;
 
+#[test]
+fn frame_pose_reports_a_cut_once_without_discarding_interpolation() -> Result {
+    for (gap, expected_x) in [(1, 12.0), (2, 12.25)] {
+        let samples = Arc::new(Mutex::new(Vec::new()));
+        let first = Arc::clone(&samples);
+        let second = Arc::clone(&samples);
+        let mut game = Game::new("Published cuts")
+            .tick_rate(4)
+            .scene(move |scene: &mut Scene| {
+                scene.players().spawn(|| (Transform2d::ORIGIN,));
+                scene.rules(|tick: Tick, at: Single<'_, &mut Transform2d>| {
+                    let at = at.into_inner();
+                    if tick.number() == Tick::test(2).number() {
+                        at.teleport(vec2(12, 4));
+                    } else {
+                        at.position.x += num(1.0);
+                    }
+                });
+                for (index, log) in [(0, first), (1, second)] {
+                    scene.each_frame(move |poses: Query<'_, &Pose2d>| {
+                        let pose = poses.of_player(Player::FIRST).expect("published character");
+                        log.lock().unwrap().push((index, pose.position, pose.cut));
+                    });
+                }
+            })
+            .test()?;
+        game.step()?;
+        game.screen().advance(seconds(0.0625))?;
+        game.step_ticks(gap)?;
+        game.screen().advance(seconds(0.0625))?;
+        game.screen().advance(seconds(0.0625))?;
+        {
+            let log = samples.lock().unwrap();
+            assert_eq!(log[2], (0, [expected_x, 4.0], true));
+            assert_eq!(log[3], (1, [expected_x, 4.0], true));
+            assert!(!log[4].2 && !log[5].2);
+            assert_eq!(log[4].1[0], if gap == 1 { 12.0 } else { 12.5 });
+        }
+
+        game.rewind(usize::try_from(gap).unwrap())?;
+        assert!(game.replay_next()?);
+        game.rewind(1)?;
+        game.screen().advance(seconds(0.0625))?;
+        assert!(!samples.lock().unwrap().last().unwrap().2);
+        assert!(game.replay_next()?);
+        game.screen().advance(seconds(0.0625))?;
+        assert_eq!(
+            *samples.lock().unwrap().last().unwrap(),
+            (1, [12.0, 4.0], true)
+        );
+    }
+    Ok(())
+}
+
 #[derive(Resource)]
 struct Wait {
     timer: Timer,

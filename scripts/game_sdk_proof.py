@@ -393,7 +393,8 @@ def sprite_appearance():
     command(log, ["cargo", "test", "--locked", "--offline", "-p", "thrum", "--lib",
                   "retained_sprite_appearance", "--", "--ignored", "--nocapture"], ROOT,
             "device=Apple M3 Max", "discarded at screen_seconds=", "flash-at-0.10.png",
-            "flash-at-0.31.png", env={"THRUM_SPRITE_PROOF_OUTPUT": str(EVIDENCE)})
+            "flash-at-0.31.png", "replacement camera: tick=6", "replacement camera: tick=7",
+            env={"THRUM_SPRITE_PROOF_OUTPUT": str(EVIDENCE)})
     print(log.relative_to(ROOT))
 
 

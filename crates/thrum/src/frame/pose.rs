@@ -38,15 +38,15 @@ impl Pose2d {
         at: Transform2d,
         previous: Option<Transform2d>,
         alpha: f32,
+        endpoint_cut: bool,
         cut: bool,
-        first_for_page: bool,
     ) -> Self {
         let position = |at: Transform2d| [at.position.x.float(), at.position.y.float()];
         let radians = |at: Transform2d| {
             let direction = at.turn.direction();
             direction.y.float().atan2(direction.x.float())
         };
-        let previous = previous.filter(|_| !cut).unwrap_or(at);
+        let previous = previous.filter(|_| !endpoint_cut).unwrap_or(at);
         let from = position(previous);
         let to = position(at);
         let from_turn = radians(previous);
@@ -57,7 +57,7 @@ impl Pose2d {
             position: std::array::from_fn(|axis| from[axis] + alpha * (to[axis] - from[axis])),
             turn: from_turn + alpha * shortest,
             scale: previous.scale.float() + alpha * (at.scale.float() - previous.scale.float()),
-            cut: cut && first_for_page,
+            cut,
         }
     }
 }
