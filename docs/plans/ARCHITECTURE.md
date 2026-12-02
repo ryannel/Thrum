@@ -3273,7 +3273,7 @@ could be a module of its own; it stays `GAME-SDK`'s because that module owns the
 
 | Module | Owns (state and code) | Expected code home |
 |---|---|---|
-| `MATCH-HOSTING` | The match service: which matches are running, each one's invite code, ticket and host process, and the bounds on what a stranger can ask. The launcher that starts a host, the contract a host keeps with it, the recipe that runs both on a Linux machine, and the operator's guide. It holds no match state: a match stays `SESSION`'s, inside its host | A new crate with a binary, registered when its first work package lands; the recipe's files; `docs/MATCH-HOSTING.md` |
+| `MATCH-HOSTING` | The match service: which matches are running, each one's invite code, ticket and host process, and the bounds on what a stranger can ask. The launcher that starts a host, the contract a host keeps with it, the operator's package and the recipe that runs both on a Linux machine from it, and the operator's guide. It holds no match state and no seat count: a match and its seats stay `SESSION`'s and the game's, inside its host | A new crate with a binary, registered when its first work package lands; the recipe's files; `docs/MATCH-HOSTING.md` |
 | `GAME-SDK`, added | The tool, `thrum`, as an installed program with its templates; the published form of `thrum` and of the crates it is built from, their versions and changelog; the book and its site; the dev link, the tools page and the MCP server; the game's side of hosted play | A new crate for the tool; `docs/sdk/`; additions in `crates/thrum` |
 | `AUDIO`, added | Music in layers and a replaced track, in the mix, the cooked form and the cook | `thrum-audio`, `thrum-audio-format` and the cooker's music arm |
 
@@ -3347,8 +3347,13 @@ exact. Once built, each belongs to its owner.
     it. `./dev new` is not built. `./dev starter` and `./dev scene` are untouched until WP10.
 13. **The link and the proof host** (`TRANSPORT`'s `thrum-transport`; `SESSION`'s proof host in
     `examples/match-proof`). Additions only. In `MATCH-HOSTING` WP1: a ticket re-addressed to the address
-    players reach, with its hash kept and in the exact text form a host prints; and a proof host that ends
-    itself after standing empty for a time it is given. In `GAME-SDK` WP28: the conditioner put round a real
+    players reach, with its hash kept and in the exact text form a host prints; one more way to start the
+    proof host, which keeps [the launch contract](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) whole: it
+    binds the address and port it is given, starts its match with no control file, ends itself when it has
+    stood empty or run for the times it is given, and ends its match with `SESSION`'s stopped reason when
+    its standard input closes; and a way for the proof's Chrome page to take an invite code and a match
+    service's address from its own address and resolve the code itself. The ways the proof host and its
+    page are started today, and what they print, do not change. In `GAME-SDK` WP28: the conditioner put round a real
     link, behaving as the conditioned in-memory link does, compiled only into a game built with the SDK's
     `dev` feature. The wire, the ticket's form, what a client checks and A0's profile do not change.
 14. **The clipboard in Chrome** (`GAME-UI`'s clipboard request and the browser shell). Built in `GAME-SDK`
@@ -3361,8 +3366,12 @@ exact. Once built, each belongs to its owner.
     for the rest: one opening paragraph in each, which says the page describes the engine beneath the SDK and
     sends a game maker to the book. The rest of each page stays its owner's.
 16. **The rules profile on Linux** (`SIM-2D`'s and `SIM-3D`'s conformance scripts and retained values).
-    `MATCH-HOSTING` WP2 runs them as built in a Linux container. No retained value changes. A difference is
-    a fault in the profile: the builder writes it in `SIM-2D`'s log and a planner settles it here.
+    `MATCH-HOSTING` WP2 runs them in a Linux container. One addition: both scripts take a fourth target
+    name, `linux-host`, which builds and runs the native runner where the script runs, as the Mac's name
+    does, and labels its record with that name and the platform and architecture it ran on. No retained
+    value, comparison or other target's path changes. What is compared is what is retained: every fold and
+    checkpoint, the vectors and the walk. A difference is a fault in the profile: the builder writes it in
+    `SIM-2D`'s log and a planner settles it here.
 17. **The iPhone shell in a project** (`GAME-UI`'s one shell). `GAME-SDK` WP27 writes an Xcode project
     around the shell as built, and changes nothing of it.
 
@@ -3371,7 +3380,8 @@ exact. Once built, each belongs to its owner.
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | **The match service's requests**: create, resolve and health, with their refusals | `MATCH-HOSTING` → `GAME-SDK`'s lobby | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#1-the-match-service) |
-| **The launch contract**: how a host is started, what it reports and when it ends itself | `MATCH-HOSTING` → `GAME-SDK`'s `thrum serve` and `thrum export --server`; `SESSION`'s proof host | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) |
+| **The launch contract**: the address a host binds and the times it is given, what it reports, when it ends itself and how it is stopped | `MATCH-HOSTING` → `GAME-SDK`'s `thrum serve` and `thrum export --server`; `SESSION`'s proof host | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) |
+| **The operator's package**: the folder a recipe runs from, with the place a game's exported host takes | `MATCH-HOSTING` → `GAME-SDK`'s `thrum export --server` | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#6-the-recipe-the-operators-package-and-a-host-on-linux) |
 | **Music in layers and a replaced track** | `AUDIO` → `GAME-SDK` | [AUDIO](AUDIO/DESIGN.md#13-music-in-layers) |
 | **The tool**, `thrum`, which is the game commands of track 7 as one installed program | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#the-tool) |
 | **The dev link's messages** | `GAME-SDK` → its tools page, `thrum mcp`, a maker's own tools | [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
@@ -3381,6 +3391,8 @@ exact. Once built, each belongs to its owner.
 
 `MATCH-HOSTING` WP3 is planned when `GAME-SDK` WP26 and WP27 have their items: it is one SDK game, exported,
 run end to end under the recipe. WP4 is planned from the owner's choice of a provider, and is theirs to run.
+It opens with the conformance runs of ruling 16 on the rented machine's architecture, which WP2 proves only
+for the containers this Mac runs.
 WP5, a launcher for a provider's machines near the players, follows that choice. `GAME-SDK`'s planner gives
 WP13 its items next, while WP23 and WP24 are built, so the module does not wait for planning after WP6.
 

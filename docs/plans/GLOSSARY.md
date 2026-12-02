@@ -521,9 +521,22 @@ Proposed: the planner chose "invite code" over "join code", and keeps "ticket" f
 
 ### Launch contract
 
-What a host with no window owes the program that starts it: the port and the empty time it is given, the one
-line it reports its ticket and rule-set identity in, and ending itself when its match ends or it has stood
-empty. Defined in [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract).
+What a host with no window owes the program that starts it: binding the address and port it is given, the
+one line it reports its ticket and rule-set identity in, ending itself when its match ends, when it has stood
+empty or when it has run for the longest time it is given, and ending its match when its standard input
+closes. It carries no seat count: a game's seats are built into its host. A host is empty when no player is
+connected and no seat is kept for one who is away. Defined in
+[MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract).
+
+Proposed: the planner chose the name.
+
+### Operator's package
+
+The one folder a person who hosts a game is given, and the folder the hosting recipe runs from: the match
+service built for Linux with the files that make and run its container image, and a folder `host/` that holds
+the game's host as `thrum export --server` writes it. Nothing in it reaches the engine's checkout or the
+game's folder. Defined in
+[MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#6-the-recipe-the-operators-package-and-a-host-on-linux).
 
 Proposed: the planner chose the name.
 

@@ -52,13 +52,14 @@ returning player's for the match's grace period (`SESSION`). No program that sta
 a ticket, no build of a host for Linux that has been run, and no recipe to run any of it on another machine.
 
 **Commissioned.** The six mechanisms below: the match service, the launch contract, the invite code, the
-re-addressed ticket, the limits, and the recipe, with a host proved on Linux.
+re-addressed ticket, the limits, and the recipe with the operator's package, with a host proved on Linux.
 
 **Not built.** Matching strangers by skill or by region: a code names one match and that is all. Accounts,
 friends lists, presence and chat. A relay for players who cannot reach a host directly: a host has a public
 address. Host migration: a match still ends with its host
 ([the SDK's entry](../GAME-SDK/DESIGN.md#smaller-entries)). Anti-cheat. Persistence: the service keeps nothing
-on disk, and a restart forgets its matches. Voice. A dashboard. Typing a code into the game, which waits for
+on disk, and its matches end with it. A choice of seats for one match: a game's seats are its own line, built
+into its host. Voice. A dashboard. Typing a code into the game, which waits for
 the interface's text field ([the SDK's entry](../GAME-SDK/DESIGN.md#text-fields-lists-and-more-controls)).
 
 **Limits carried from the vision and scope document.** Spending, publishing and deploying are the owner's
@@ -75,11 +76,11 @@ Each behaviour has its range, and the wrong substitute that would look right.
 | **H1 A match for the asking.** A request starts a host and returns an invite code and a ticket | Several matches at once on one machine, each with its own host, port and certificate; a request while the machine is full | One long-lived host that every code points at. Rejected by two matches whose players never meet and whose digests differ |
 | **H2 Join by code.** A code gives its match's ticket, and only that match's | Codes for live, ended and never-issued matches; a code in another letter case or with a mistyped look-alike character; a game built from other rules | A code that is the ticket shortened by an encoding, which still carries an address. Rejected because a code must work after the service moves a host's address behind another. A code checked only by lookup in a list a client could enumerate. Rejected by the limit on wrong guesses |
 | **H3 The right host or none.** A player who joins by code is connected to the host that code's match started, checked by its certificate's hash | A host reached at another address than the one it bound; a second host on the same machine; a stranger's host answering on the port | Trust in the address alone. Rejected by a ticket whose hash is another host's, which every client must refuse |
-| **H4 Back after a drop.** A player whose link drops, or whose page reloads, returns to their seat within the match's grace period | A drop of a few seconds; a page reload in Chrome; the same code used again while the match lives | A new seat for the returning player. Rejected by the seat's number and its score before and after. Rejoining is `SESSION`'s token, which this module must not get in the way of: resolving a live code again always gives the same ticket |
-| **H5 It cleans up.** A host that ends frees its code and its port, and a host nobody is in ends | A match that ends; a host that crashes; a host nobody ever joins; the service stopped with matches running; the service killed | Ports and processes that pile up until the machine is full. Rejected by counting processes and ports after each case |
-| **H6 A stranger cannot spend the machine.** Whatever is asked of the service, it runs no more than its configured matches and answers no more than its configured rate | Requests to start matches without end; guesses at codes; a request body of any size; a slow request | No bound, or a bound on one of the three. Rejected by a named refusal at each bound, and by a reviewer's account of what each bound covers |
-| **H7 The same game on Linux.** A host built for Linux steps the world its Mac, Chrome and simulator players step | The rules profile's conformance vectors; the reference crowd of 10,000 for the retained digest trace; a match of a Linux host with a Mac and a Chrome player | Digests compared between a client and the host it joined, on one architecture. Rejected by the retained Mac digests, which the Linux run must give |
-| **H8 One recipe.** An operator brings the service and its hosts up on a Linux machine from one file, and reads how in one guide | The recipe run in a container on this Mac, standing in for a rented machine | A guide that names commands from the engine's own checkout. Rejected by running the recipe from a folder that holds only what `thrum export --server` and this module's release give an operator |
+| **H4 Back after a drop.** A player whose link drops, or whose page reloads, returns to their seat within the match's grace period | A drop of a few seconds; a reload of the page's tab in Chrome; a drop by the only player connected, with an empty time shorter than the grace; the same code used again while the match lives | A new seat for the returning player. Rejected by the seat's number before and after, and by the client's own row that says the token it kept was used and matched. A host that counts itself empty while a seat is still kept for someone away. Rejected by the lone player's return. Rejoining is `SESSION`'s token, which this module must not get in the way of: resolving a live code again always gives the same ticket |
+| **H5 It cleans up.** A host that ends frees its code and its port, a host nobody is in ends, and no host outlives its service | A match that ends; a host that crashes; a host nobody ever joins; the service stopped with matches running; the service killed with a match occupied; a service started again while an old host still holds a port | Ports and processes that pile up until the machine is full. Rejected by counting processes and ports after each case. A new service that counts from zero beside hosts an old one left. Rejected by the port it finds held |
+| **H6 A stranger cannot spend the machine.** Whatever is asked of the service, it runs no more than its configured matches and answers no more than its configured rate | Requests to start matches without end, two at once for the last place included; guesses at codes; a request body of any size; a slow request, and as many slow requests at once as one address can open; a request that names another address as its own | No bound, or a bound on one of them. Rejected by a named refusal at each bound, and by a reviewer's account of what each bound covers. A count kept against an address the asker chose. Rejected by the header ignored from any connection but the operator's proxy |
+| **H7 The same game on Linux.** A host built for Linux steps the world its Mac, Chrome and simulator players step | The rules profile's conformance vectors; every fold and checkpoint `SIM-2D` retains, the reference crowd of 10,000 over its 36,000 ticks among them; `SIM-3D`'s vectors and walk; a match of a Linux host with a Mac and a Chrome player | Digests compared between a client and the host it joined, on one architecture. Rejected by the retained Mac values, which the Linux run must give |
+| **H8 One recipe.** An operator brings the service and its hosts up on a Linux machine from one file, and reads how in one guide | The recipe run in a container on this Mac, standing in for a rented machine, from [the operator's package](#6-the-recipe-the-operators-package-and-a-host-on-linux) copied to a folder outside the engine's checkout | A recipe that builds from the engine's checkout, or a guide that names commands from it. Rejected by running the recipe from a folder that holds only the package: this module's part, and a host in the place a game's exported host takes |
 
 ## Mechanisms
 
@@ -90,14 +91,27 @@ requests, each a JSON body and a JSON answer:
 
 | Request | Takes | Gives |
 |---|---|---|
-| **Create** | The game's rule-set identity, and how many seats | An invite code and the match's ticket, once its host has reported one. Or a refusal with its reason: full, too many requests, the host did not start |
-| **Resolve** | An invite code, and the asker's rule-set identity | The match's ticket. Or one of two refusals: no such match, or a match of another build of the game, with nothing that tells an ended code from one never issued |
-| **Health** | Nothing | How many matches are running and how many may |
+| **Create** | The game's rule-set identity, and nothing else | An invite code and the match's ticket, once its host has reported one. Or one of four refusals: full, too many requests, the host did not start, or the host is another build of the game |
+| **Resolve** | An invite code, and the asker's rule-set identity | The match's ticket. Or one of three refusals: no such match, with nothing that tells an ended code from one never issued; a match of another build of the game; or too many requests, which a right code gets too while its address is over the limit on wrong ones |
+| **Health** | Nothing | How many matches are in use and how many may be |
+
+Any request can also be refused for its form or for the service's load, each with its own reason: too large,
+too slow to arrive, not understood, and busy ([mechanism 5](#5-what-a-stranger-can-ask)). Every refusal is a
+JSON answer that names its reason by one fixed word, which the operator's guide lists, so a lobby chooses its
+words from the reason and never from a status number.
+
+**The service knows nothing of seats.** How many seats a match has is the game's own line,
+`Multiplayer::players`, built into its host program, and the host is the one that admits a player or refuses
+one as full ([the SDK's seats](../GAME-SDK/DESIGN.md#hosted-play-and-invite-codes)). So a create carries no
+seat count, the service gives a host none, and "full" from the service means only that the machine has no
+place for another match. A lobby learns a match is full from the host it tried to join, as it does with no
+service.
 
 The service holds its matches in memory: for each, the code, the ticket, the rule-set identity the creator
 gave, the host's process and port, and when it started. It keeps nothing on disk, and holds no player's name,
-address or token. It never touches a match's traffic: players talk to the host directly, so the service being
-slow, restarted or gone affects only starting and finding matches. A match that is running goes on.
+address or token. It never touches a match's traffic: players talk to the host directly, so a slow or busy
+service slows only starting and finding matches. A service that stops takes its matches with it, and tells
+their players so ([mechanism 2](#when-the-service-stops-and-when-it-dies)).
 
 It is a crate of its own with a binary, registered in `.config/architecture.toml` when WP1 lands, and it links
 no renderer, no window and no part of a game. Its HTTP stack is the builder's choice among what the workspace
@@ -109,25 +123,75 @@ answers the browser's cross-origin preflight for the origins the operator config
 
 ### 2. The launch contract
 
-How the service starts a host, and what a host owes it. `GAME-SDK`'s `thrum serve` and `thrum export --server`
-produce programs that keep this contract, and the engine's own proof host keeps it for this module's proofs.
+How the service starts a host, and what a host owes it. It is one contract with two keepers: `GAME-SDK`'s
+`thrum serve`, which `thrum export --server` exports, and the engine's own proof host, which keeps it for this
+module's proofs. A stand-in program is used only where a proof needs a host that fails.
 
-- **The service starts a host as a child process**, giving it a port from the configured range, the seats, and
-  how long it may stand empty. Through a **launcher**: the one built here runs the host on the service's own
-  machine. A launcher that asks a provider for a machine near the players is
-  [a later work package](#the-work-packages), and plugs in here without changing a request.
-- **The host reports once it can be joined**, as one line of JSON on its standard output: its ticket as text
-  and its rule-set identity. This is the `host` event `SESSION`'s proof host already writes
+**What the service gives.** It starts a host as a child process through a **launcher**. The one built here
+runs the host's command on the service's own machine: a program and any fixed arguments, which the operator
+configures. A launcher that asks a provider for a machine near the players is
+[a later work package](#the-work-packages), and plugs in here without changing a request. The launcher sets
+three values in the host's environment, and their presence is what tells a host it was started under the
+contract:
+
+| Name | What it is |
+|---|---|
+| `THRUM_HOST_BIND` | The address and UDP port the host must bind, such as `0.0.0.0:47012`. The port is one of the configured range and is the port players reach, so the ticket the service hands out names a socket the host really holds. The address is the operator's setting: loopback beside the service on one machine, every address inside the recipe's container |
+| `THRUM_HOST_EMPTY_SECONDS` | How long the host may stand empty before it ends itself |
+| `THRUM_HOST_LONGEST_SECONDS` | How long the match may run at all before the host ends it |
+
+It also holds the host's standard input open and writes nothing to it, and reads the host's standard output
+and standard error to their end.
+
+**What a host owes.**
+
+- **It binds what it was given, or fails.** A host that cannot bind `THRUM_HOST_BIND` exits with an error and
+  reports nothing. It never picks another port.
+- **It reports once it can be joined**, as the first line of its standard output: one line of JSON with its
+  ticket as text and its rule-set identity. This is the `host` event `SESSION`'s proof host already writes
   ([the session guide](../../SESSION.md)). The service waits a configured time for it, and a host that has not
   reported by then is stopped and the create is refused.
-- **The service checks the identity** the host reports against the one the creator gave, and refuses the create
-  on a difference, so a host from an older export is found when a match is asked for and not when a friend
-  fails to join.
-- **A host ends itself**: when its match ends, and when it has stood with no player for the time it was given.
-  So a host whose service has died does not stand for ever. The service notices a child's exit at once, frees
-  its code and its port, and stops a host that outlives a configured longest match.
-- **Stopping the service stops its hosts**, each told to end its match, so players see the match closed with
-  a reason and not a link that went quiet.
+- **It starts its match by itself.** Nothing else is sent to a host to set it going: no control file and no
+  second message. A host with a lobby stands in it, on the match's clock.
+- **It may write whatever it likes afterwards.** The service reads both streams for the host's whole life, so a
+  host that logs every tick is never held up by a full pipe. The report line is used and never logged, since a
+  ticket lets its holder join. Each later line goes to the service's own log under the host's port, or
+  nowhere when the operator turns host logs off.
+- **It ends itself** when its match ends, when it has stood empty for the time it was given, and when the
+  match has run for the longest time. **Empty means no seat is held**: no player is connected, and no seat is
+  still kept for a player who is away inside the match's grace period. The empty time is counted from the
+  report, for a host nobody has joined, and after that from the tick the last held seat was given up. So the
+  last player's drop never ends a match inside their grace: with a grace of thirty seconds and an empty time
+  of ten, a host whose players have all dropped stands for forty, and a host nobody ever joins stands for ten.
+- **It stops when its standard input closes.** That is the one stop. The host ends its match with
+  `SESSION`'s stopped reason, so every player is told the match was stopped, and exits within five seconds.
+
+**What the service does with it.**
+
+- **It checks the identity** the host reports against the one the creator gave, stops the host and refuses
+  the create on a difference, so a host from an older export is found when a match is asked for and not when
+  a friend fails to join.
+- **It notices a child's exit at once** and frees its code and its port.
+- **It stops a host that outlives the longest time**, in case the host does not: it closes the host's input,
+  and kills a host still there when the stop wait has passed.
+
+#### When the service stops, and when it dies
+
+On the one-machine form built here, **a host does not outlive its service**, however the service ends. One
+rule covers both ways, because closing a pipe is what the operating system does for a process that dies.
+
+| The service | What happens | What players and codes see |
+|---|---|---|
+| Is told to stop | It refuses new creates, closes every host's input, waits the stop wait, kills any host still there, and exits. The stop wait is longer than the five seconds a host is allowed and shorter than the ten a container is given to stop | Every match ends with the stopped reason. No host and no bound port of the range is left |
+| Is killed, or crashes, on a bare machine | The operating system closes each host's input, and each host stops itself as above | The same: every match ends with the stopped reason, within five seconds |
+| Is killed, or crashes, in the recipe's container | The container ends with its main process and takes every host at once, with no time to say why | Every match ends. Players' links close with no reason given, as when a host crashes |
+| Starts, after either | It holds no match and no code. A port of its range that another process still holds, such as a host in its last seconds or one that hung, is never given out and counts as a match in use until it is free | An old code finds no match, which is true: that match ended. Nobody returns to a seat in it |
+
+A host that hangs and ignores the stop is killed by a living service. If its service was killed too, the
+container ends it with everything else. On a bare machine it stays until the operator ends it, and its port
+keeps it counted. Matches that carry on while their service
+restarts come with the provider's launcher of [WP5](#the-work-packages), where the provider keeps the record
+of what is running. They are not built here.
 
 ### 3. The invite code
 
@@ -151,8 +215,8 @@ service can move where a host is reached and a code stays good. A code lives exa
 
 A host binds an address inside its machine or its container and makes its ticket from it. Players reach it at
 another: the machine's public address, or a port the container publishes. So the service **re-addresses** the
-ticket: it keeps the certificate's hash the host reported and writes the public address and the port it gave.
-The hash is what a client trusts ([TRANSPORT](../TRANSPORT/DESIGN.md#3-the-hosts-identity-and-the-join-ticket)),
+ticket: it keeps the certificate's hash the host reported and writes the public address, which the operator
+configures, and the port it gave the host to bind. The hash is what a client trusts ([TRANSPORT](../TRANSPORT/DESIGN.md#3-the-hosts-identity-and-the-join-ticket)),
 so a ticket with a new address and the same hash names the same host and no other.
 
 - **This is the whole of certificate handling.** A host's certificate is made in memory when it starts, lives
@@ -172,35 +236,78 @@ default, and refuses with its own reason:
 
 | Bound | What it covers |
 |---|---|
-| Matches running at once | Processes, memory and ports. A create beyond it is refused as full |
+| Matches in use at once | Processes, memory and ports. The count is every host this service started that has not exited, one that has not yet reported included, and every port of the range that another process holds. A create beyond it is refused as full, and two creates that arrive together for the last place get one match and one refusal |
 | Creates from one address in a minute | One client asking for match after match |
-| Wrong codes from one address in a minute, ten by default | Guessing at codes. Past it, every resolve from that address is refused for the rest of the minute, a right code included |
-| The size of a request, and how long one may take to arrive | A body or a slow sender holding a connection |
-| How long a host may stand empty, and how long any match may run | A match nobody joins, and one nobody ends |
-| The seats a create may ask for | One to four, as `SESSION` holds |
+| Wrong codes from one address in a minute, ten by default | Guessing at codes. Past it, every resolve from that address is refused as too many requests for the rest of the minute, a right code included |
+| The size of a request, and how long one may take to arrive | A body or a slow sender holding one connection |
+| Requests unfinished at once, in all and from one connecting address | Many slow senders together. Past either, a new request is refused as busy at once, before any of it is read, so what is pending never grows past the total. The limit for one address is below the total, so one address that fills its own leaves the service answering others |
+| How long a host may stand empty, and how long any match may run | A match nobody joins, and one nobody ends. Both are given to the host, which keeps them ([mechanism 2](#2-the-launch-contract)) |
 
-The address counted is the one the proxy in front reports, taken from the header the operator names, and from
-the connection when none is named. A host's own bounds on what a peer may send are `TRANSPORT`'s and
-`SESSION`'s, as built. What the service writes to its log names codes only by their first two characters.
+**Whose address is counted** is one rule, set by how the operator says the service is reached:
 
-### 6. The recipe, and a host on Linux
+- **Direct**, the default. The address is the connection's. An address header is ignored whatever it says.
+- **Behind a proxy.** The operator names the proxy's addresses, as addresses or ranges, and the header the
+  proxy writes. The header is read only on a connection from one of those addresses, and the address taken is
+  the last one in it: the one the proxy wrote, whatever the client put before it. A connection from any other
+  address is counted by its own address, header or no header. A header named with no proxy address is refused
+  when the service starts, with the reason.
+- **Unfinished requests behind a proxy.** The proxy's own connections are held to the total alone, since every
+  request arrives from it. The slow senders behind it are the proxy's to bound, and the guide says what the
+  recipe needs of a proxy: that it writes the header itself, and that it limits how long a request may take
+  to arrive.
+
+So no client chooses the address it is counted against in either form. What stays uncovered is said plainly:
+strangers at many addresses, each inside every limit, can still fill the machine's matches. Accounts are the
+answer to that, and are not planned.
+
+A host's own bounds on what a peer may send are `TRANSPORT`'s and `SESSION`'s, as built. What the service
+writes to its log names codes only by their first two characters.
+
+### 6. The recipe, the operator's package and a host on Linux
 
 **One recipe brings the service up on a Linux machine**: a container image that holds the service and a
 game's host program and nothing they were built with, and one file that runs it with the UDP port range
-published and the service's configuration given as environment. Hosts run as processes inside that container,
-through mechanism 2's launcher. The service runs as a user that is not root.
+published port for port and the service's configuration given as environment. Hosts run as processes inside
+that container, through mechanism 2's launcher, bound to every address there. The service is the container's
+main process and runs as a user that is not root.
+
+**The operator's package is the one folder the recipe runs from**, and everything an operator is given. It
+has two parts, built for one Linux architecture, which the package names:
+
+| Part | From | Holds |
+|---|---|---|
+| The service's part | This module, made by one command in the engine's checkout until the engine is published, which is the owner's step | The match service built for Linux, the file that makes the image, the one file that runs it, and a sample of the configuration |
+| The folder `host/` | The game: it is what `thrum export --server` writes | The game's host program at `host/host`, and beside it whatever the host reads. No path in it leaves the folder |
+
+The image is made from the package alone: nothing is compiled as it is made, and nothing outside the folder
+is read. The recipe's default host command is `host/host` with no arguments, so an exported host needs no
+setting. WP2 proves the package with the engine's proof host for Linux in `host/`, from a copy outside the
+checkout. WP3 puts a real export there.
 
 **A host on Linux is a fourth place the rules run.** The rules profile promises one result from one input on
 the Mac, in Chrome and on the simulator, by its exactly rounded operations
-([SIM-2D](../SIM-2D/DESIGN.md)). Nothing has run it on Linux. Before any match is hosted there, the profile's
-conformance vectors and the reference crowd's retained digest trace are run in the Linux container and must
-give the Mac's retained values. A difference stops this module and goes to `SIM-2D`'s log as a fault in the
-profile, since a host that steps another world repairs its players for ever.
+([SIM-2D](../SIM-2D/DESIGN.md)). Nothing has run it on Linux. Before any match is hosted there, `SIM-2D`'s and
+`SIM-3D`'s conformance runs pass in the Linux container against the Mac's retained values, unchanged:
 
-**The guide** for an operator is one page, `docs/MATCH-HOSTING.md`: running the service beside a host on one
-machine, the recipe, the three requests with their refusals, every bound with its default, the ports to open,
-and what players see when a host or the service stops. It links to nothing under `docs/plans` or
-`docs/design`.
+- **What is compared is what is retained.** For the crowd and the mixed trace at each of the three sizes, the
+  fold of the whole timeline and every retained checkpoint. For the reference crowd of 10,000 that is one
+  fold over its 36,000 ticks and 300 checkpoints, one every 120 ticks. No digest of each of those ticks was
+  ever kept, and none is asked for: the fold changes if any tick's digest does. With them, the profile's
+  vectors, `SIM-3D`'s vectors, and every retained digest of its walk.
+- **The scripts gain one target name, `linux-host`**, under
+  [ruling 16](../ARCHITECTURE.md#seam-rulings-for-track-8). It takes the path the Mac's name takes, building
+  the native runner and running it where the script runs, and its record carries that name with the platform
+  and architecture it ran on. No retained value, comparison or other target's path changes.
+
+A difference stops this module and goes to `SIM-2D`'s log as a fault in the profile, since a host that steps
+another world repairs its players for ever. WP2 proves the architecture of the container this Mac runs. A
+rented machine of another architecture runs the same two commands first, as the opening step of WP4.
+
+**The guide** for an operator is one page, `docs/MATCH-HOSTING.md`: what the package holds and where a game's
+host goes, running the service beside a host on one machine, the recipe, the three requests with their
+refusals, every bound with its default, the launch contract, the two ways the service is reached with what a
+proxy must do, the ports to open, and what players see when a host ends and when the service stops or dies.
+It links to nothing under `docs/plans` or `docs/design`.
 
 ## The system as it runs
 
@@ -210,23 +317,29 @@ and what players see when a host or the service stops. It links to nothing under
 |---|---|---|
 | The match, its roster, its tokens and grace period | `SESSION`, inside each host | None. It starts the process and reads one line from it |
 | The host's key and certificate, the ticket's form and what a client checks | `TRANSPORT` | Re-addresses a ticket, through the addition of mechanism 4 |
-| Which matches are running: code, ticket, identity, process, port, start time | **The match service**, in memory | The one authority. Lost on a restart, with nothing else lost |
+| Which matches are running: code, ticket, identity, process, port, start time | **The match service**, in memory | The one authority. Gone when the service ends, as its matches are |
+| How many seats a match has, and who is admitted to one | `GAME-SDK`, in the game's host, over `SESSION`'s slots | None. The service is told no seat count and passes none |
+| Whether a host is empty | The host, from `SESSION`'s roster: no player connected and none away inside the grace | Gives the empty time and the longest time, and reads the host's exit |
 | The counts behind each bound | The match service, in memory | Reset on a restart |
 | The lobby a player sees, the link, the code on screen, the game's choice of service | `GAME-SDK` | None |
-| A game's host program and its image | `GAME-SDK`'s `thrum export --server` | States the launch contract it must keep |
+| A game's host program, as the package's `host/` folder | `GAME-SDK`'s `thrum export --server` | States the launch contract it must keep and where the folder goes. The image and the file that makes it are this module's |
 
 ### A match, walked
 
-1. A player presses *Host*. Their game sends a create with its rule-set identity.
-2. The service checks its bounds, draws a code, picks a free port and starts a host.
-3. The host makes its certificate, binds, and prints its ticket and identity. The service checks the identity,
-   re-addresses the ticket and answers with the code and the ticket.
+1. A player presses *Host*. Their game sends a create with its rule-set identity, and nothing else.
+2. The service checks its bounds, counts the place as taken, draws a code, picks a free port and starts a
+   host with that port to bind.
+3. The host makes its certificate, binds the port, starts its match and prints its ticket and identity. The
+   service checks the identity, re-addresses the ticket and answers with the code and the ticket.
 4. The player's game joins by the ticket, takes the lowest seat, and shows the code and a link.
 5. A friend's game resolves the code and joins by the ticket it gets. Their client refuses any host whose
-   certificate does not have the ticket's hash.
+   certificate does not have the ticket's hash. If the game's seats are all held, the host refuses them as
+   full.
 6. A link drops. The player's game still holds its ticket and token and returns within the grace period. A
-   reloaded page resolves the code again, gets the same ticket, and returns with the token it kept.
-7. The match ends, or everyone leaves. The host ends. The service frees the code and the port.
+   reloaded page resolves the code again, gets the same ticket, and returns with the token it kept. If that
+   player was the last one connected, the host waits out their grace before it counts itself empty.
+7. The match ends, or everyone leaves and the empty time passes. The host ends. The service frees the code
+   and the port.
 
 ## Interfaces
 
@@ -235,17 +348,26 @@ and what players see when a host or the service stops. It links to nothing under
 | Interface | To | What it is |
 |---|---|---|
 | **The match service's requests**: create, resolve and health, as JSON over HTTPS, with their refusals | `GAME-SDK`'s lobby; an operator's own tools | [Mechanism 1](#1-the-match-service) and [5](#5-what-a-stranger-can-ask) |
-| **The launch contract**: how a host is started, what it reports and when it ends itself | `GAME-SDK`'s `thrum serve` and `thrum export --server` | [Mechanism 2](#2-the-launch-contract) |
-| **The recipe and the operator's guide** | A person who hosts a game | [Mechanism 6](#6-the-recipe-and-a-host-on-linux) |
+| **The launch contract**: the three values a host is started with, what it reports, when it ends itself and how it is stopped | `GAME-SDK`'s `thrum serve` and `thrum export --server` | [Mechanism 2](#2-the-launch-contract) |
+| **The operator's package**: where a game's exported host goes, and what it must hold | `GAME-SDK`'s `thrum export --server` | [Mechanism 6](#6-the-recipe-the-operators-package-and-a-host-on-linux) |
+| **The recipe and the operator's guide** | A person who hosts a game | [Mechanism 6](#6-the-recipe-the-operators-package-and-a-host-on-linux) |
 
 **Asked of other modules.**
 
 1. **A re-addressed ticket** (`TRANSPORT`): the addition of mechanism 4, built here under the seam ruling.
-2. **A host with no window that keeps the launch contract** (`SESSION`, `GAME-SDK`): `SESSION`'s proof host
-   already reports its ticket and identity as mechanism 2 says. Ending itself when empty is asked of
-   `GAME-SDK`'s `thrum serve`, in [its entry](../GAME-SDK/DESIGN.md#hosted-play-and-invite-codes). For WP1 and
-   WP2 the proof host is given that as an addition, under the same ruling.
-3. **The profile's conformance run on Linux** (`SIM-2D`): its script and retained values, used as built.
+2. **A host with no window that keeps the launch contract** (`SESSION`, `GAME-SDK`). The whole contract is
+   asked of `GAME-SDK`'s `thrum serve`, in
+   [its entry](../GAME-SDK/DESIGN.md#hosted-play-and-invite-codes). `SESSION`'s proof host already reports its
+   ticket and identity as mechanism 2 says, but as built it binds a loopback port of its own choosing, waits
+   for a control file before it starts, and ends at a tick it was given. So for WP1 and WP2 it gains one more
+   way to be started, which keeps the contract whole, under
+   [ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8). Its proof page gains a way to take an invite code
+   and a service's address from its own address and resolve the code itself. The ways it is started today, and
+   what they print, do not change.
+3. **The conformance runs on Linux** (`SIM-2D`, `SIM-3D`): their scripts and retained values, with the one
+   target name of mechanism 6 added under ruling 16.
+4. **The game's seats, and its host in the package** (`GAME-SDK`): the host admits by the game's own seat
+   count, and `thrum export --server` writes the package's `host/` folder.
 
 ## Cost
 
@@ -264,10 +386,12 @@ an operator can size a machine from. Nothing here is a budget.
 1. **The profile does not hold on Linux.** Then no host can run there until `SIM-2D` fixes it. WP2 runs the
    conformance first, before any other Linux work, so the answer comes early.
 2. **Chrome will not connect to a host in a container on this Mac.** WebTransport by certificate hash to a
-   published UDP port is what a rented machine needs too. If Docker's networking on a Mac stands in the way and
-   a rented machine's would not, WP2's builder says so in the log with the trace, proves the Chrome join with
-   the Linux host run under the same contract outside the container, and the deployed proof is the owner's
-   work package.
+   published UDP port is what a rented machine needs too. One rule holds for builder and reviewer: WP2.2
+   passes only with the Chrome page joined to the host inside the container through the published port, and
+   seeing its match end when the container stops. A host run outside the container proves neither, and earns
+   nothing. If Docker's networking on this Mac stands in the way, the builder writes the trace in the log and
+   ends `BLOCKED`, and a planner moves the Chrome part of the item, whole, to the work package that will
+   prove it, which is WP4's rented machine. Until then it stays due and is recorded nowhere as proved.
 3. **An open service is abused.** The bounds of mechanism 5 cap the damage at the operator's configured
    matches, and the reviewer's question in WP1 asks what each bound leaves uncovered. Accounts are the answer
    if the bounds prove too coarse, and are not planned.
@@ -276,11 +400,15 @@ an operator can size a machine from. Nothing here is a budget.
 
 ## Proof
 
-- **Correctness**, where a fault is silent and costly: the service's requests, refusals and bounds, and the
-  launch contract, in CPU tests with a stand-in host program; a ticket's hash through re-addressing.
-- **The real thing**: two matches at once from the engine's proof host, joined by a Mac program and a Chrome
-  page by code, with every player's digests equal to its own host's and the two matches never meeting.
-- **Linux**: the profile's retained values, then a match of a Linux host with Mac and Chrome players.
+- **Correctness**, where a fault is silent and costly: the service's requests, refusals and bounds, whose
+  address is counted, and what the service does when a host fails, hangs or outlives it, in CPU tests with a
+  stand-in host program; a ticket's hash through re-addressing, with a real connection and a real refusal.
+- **The real thing**: the engine's proof host started under the launch contract, bound where the launcher
+  said: two matches at once, joined by a Mac program and a Chrome page by code, with every player's digests
+  equal to its own host's and the two matches never meeting; a reloaded page and a lone dropped player back
+  in their seats; a host nobody joined gone after its empty time; and a stopped service's players told so.
+- **Linux**: the retained values, then a match of a Linux host with Mac and Chrome players, run from the
+  operator's package in a folder outside the checkout.
 - **The stranger**: a reviewer's question on what each bound covers, in WP1.
 - **Cost**: tripwire records.
 
@@ -291,11 +419,11 @@ items of the first two.
 
 | Work package | Builds | Waits for |
 |---|---|---|
-| WP1 | Mechanisms 1 to 5 on this Mac: the service, the launcher that runs hosts beside it, codes, the re-addressed ticket and the bounds, with the engine's proof host as the host | `SESSION:WP7` and `TRANSPORT:WP2`, both Done |
-| WP2 | Mechanism 6: the profile proved on Linux, the image and the recipe, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
+| WP1 | Mechanisms 1 to 5 on this Mac: the service, the launcher that runs hosts beside it, codes, the re-addressed ticket and the bounds, with the engine's proof host started under the launch contract | `SESSION:WP7` and `TRANSPORT:WP2`, both Done |
+| WP2 | Mechanism 6: the profile proved on Linux, the operator's package with the proof host in the game's place, the image and the recipe run from a copy of it, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
 | WP3 | An SDK game end to end under the recipe: its exported host started by the service, and its exported website joined by an invite link | `GAME-SDK`'s hosted-play and export work packages |
-| WP4 | The recipe on a rented machine, with friends on other networks in one match. **The owner's step**: it needs the owner's choice of provider, an account, payment and a name | WP3, and the owner |
-| WP5 | A launcher that asks a provider for a host near the players | WP4, and the provider the owner chose |
+| WP4 | The recipe on a rented machine, behind the proxy that serves HTTPS for it, with friends on other networks in one match. It opens with the conformance runs on that machine's architecture. **The owner's step**: it needs the owner's choice of provider, an account, payment and a name | WP3, and the owner |
+| WP5 | A launcher that asks a provider for a host near the players, with matches that carry on while the service restarts | WP4, and the provider the owner chose |
 
 ## Open questions
 

@@ -3557,7 +3557,7 @@ inside it, and holds no path into the game's folder or an engine checkout, so it
 | `--mac` | An app bundle with the game and its cooked store inside. It is not signed: signing and notarising need the maker's own Apple developer identity | Double-click and play, on this Mac |
 | `--web` | A folder any static host serves: the page, the wasm, the cooked store and, from WP18, when the game has sound, the sound mix's module. Its addresses are relative, so it works under any path. A page needs HTTPS or `localhost` for WebGPU and for a match | Godot's web export: copy the folder to a host and send the link |
 | `--ios` | An Xcode project around [GAME-UI](../GAME-UI/DESIGN.md)'s one shell, with the game and its store, which builds and runs on the simulator from `xcodebuild`. A device and the App Store are the maker's own, in Xcode | Opens in Xcode and runs with no edit |
-| `--server` | The game's host with no window, built for Linux, with the file that makes its container image. It keeps [`MATCH-HOSTING`'s launch contract](../MATCH-HOSTING/DESIGN.md#2-the-launch-contract), so the match service starts it | Runs under `MATCH-HOSTING`'s recipe with no edit |
+| `--server` | The game's host with no window, built for Linux, as the `host/` folder of [`MATCH-HOSTING`'s operator's package](../MATCH-HOSTING/DESIGN.md#6-the-recipe-the-operators-package-and-a-host-on-linux): the program at `host/host` and beside it whatever it reads, with no path that leaves the folder. It keeps [the launch contract](../MATCH-HOSTING/DESIGN.md#2-the-launch-contract), so the match service starts it. The image and the file that makes it are the package's, not the export's | Put in the package, it runs under `MATCH-HOSTING`'s recipe with no edit and no setting |
 
 The book's playable examples are the kit games' `--web` exports.
 
@@ -3604,11 +3604,22 @@ hosts:
 
 - **One line of the game.** `Multiplayer::players(2..=4).service(url)`. It is not part of the rule-set
   identity: it says where matches are found, and no rule can see it.
-- **Host.** The standard lobby's *Host* asks the service for a match, giving the game's rule-set identity.
-  The service starts a host with no window and answers with an **invite code** and the host's ticket. The
-  player's game joins by the ticket and is the lowest seat, which is who works a windowless host's lobby
-  ([section 11](#11-multiplayer-an-opt-in-over-input-only-networking)). The lobby shows the code and a link
-  that carries it, with a button that copies the link.
+- **Host.** The standard lobby's *Host* asks the service for a match, giving the game's rule-set identity
+  and nothing else. The service starts a host with no window and answers with an **invite code** and the
+  host's ticket. The player's game joins by the ticket and is the lowest seat, which is who works a
+  windowless host's lobby ([section 11](#11-multiplayer-an-opt-in-over-input-only-networking)). The lobby
+  shows the code and a link that carries it, with a button that copies the link.
+- **The seats are the game's, and the host keeps them.** How many seats a match uses is
+  `Multiplayer::players`, built into the game's host as into every machine of the match, so a hosted match
+  of a two-seat game has two seats. The service is told no seat count and gives a host none. The host admits
+  a player or refuses one as full, as [seats](#5-players-actions-and-control) says, and the lobby learns a
+  match is full from the host it tried to join, exactly as it does with no service.
+- **What the service refuses, and what the lobby says.** A create is refused as full, which here means the
+  operator's machine has no place for another match, as too many requests, because the host did not start,
+  or because the host is another build of the game. A resolve is refused as no such match, as another build,
+  or as too many requests. Either can be refused as busy. Each refusal names its reason by a fixed word, and
+  the standard lobby has a line for each: for too many requests and busy, to try again shortly; for a host
+  that did not start, that the service could not start a match.
 - **Join.** A code reaches the join screen as a ticket does: by a link that opened the game, a launch
   argument or a paste, through [GAME-UI's text drop](../GAME-UI/DESIGN.md#9-text-drops-and-the-clipboard).
   The game asks the service for the code's ticket and joins by it. A code for a match of another build of
@@ -3622,9 +3633,15 @@ hosts:
   machine keeps the ticket and the token of its stay in the target's storage as well as in memory, so a
   reloaded page or a restarted game returns to its seat within the grace, by resolving the same code. After
   the grace it joins as a new stay, as [section 5](#5-players-actions-and-control) says.
-- **`thrum serve` keeps [the launch contract](../MATCH-HOSTING/DESIGN.md#2-the-launch-contract)**: it takes
-  its port and how long it may stand empty, reports its ticket and identity as one line when asked to, and
-  ends itself when its match ends or it has stood empty that long.
+- **`thrum serve` keeps [the launch contract](../MATCH-HOSTING/DESIGN.md#2-the-launch-contract)**, whole.
+  Started with the contract's three values in its environment, it binds the address and port it is given
+  and fails if it cannot, starts its match in the lobby by itself, and reports its ticket and identity as
+  the first line it prints. It ends itself when its match ends, when it has stood empty for the time it was
+  given, and when the match has run for the longest time. It is empty when no seat is held: nobody is
+  connected, and no seat is kept for a player away inside the grace. So the last player's drop never ends a
+  match before their grace does. When its standard input closes it ends the match with `SESSION`'s stopped
+  reason, so every player is told, and exits. It takes no seat count from the service. Run by hand with no
+  such values it is the command of [the tool's table](#the-tool), and watches no input.
 - **Proved mixed.** One match with a player on the Mac, one in Chrome and one on the simulator, joined by
   code through a match service on this Mac, under `TRANSPORT`'s relay at A0's delay, jitter and loss, with
   a drop and a return.
@@ -5245,8 +5262,9 @@ order and C13's authority are what the core stands on.
    From 2 December 2026, also [music in layers and a replaced track](../AUDIO/DESIGN.md#13-music-in-layers),
    from `AUDIO` WP5.
 9. **The match service** ([`MATCH-HOSTING`](../MATCH-HOSTING/DESIGN.md), a new module). Its create and
-   resolve requests are used as built, and `thrum serve` and `thrum export --server` keep its launch
-   contract.
+   resolve requests are used as built, with their refusals. `thrum serve` and `thrum export --server` keep
+   its launch contract, and the export writes the `host/` folder of its operator's package. The seat count
+   stays this module's: the service carries none.
 10. **The pinned backend as an opt-in** (`APPLE-PRESENTATION`'s capability code in `thrum-render`) and
     **ranges in published manifests** (`REPO-RULES`' registry):
     [rulings 10 and 11](../ARCHITECTURE.md#seam-rulings-for-track-8).
@@ -5688,9 +5706,14 @@ first work package that has everything it uses, so no item waits on a later one.
 - **WP26:** a `TestMatch` given a match service that runs inside the test: *Host* from one peer gives a code,
   and two more join by it; a code for another rule-set identity is refused before a link is opened, with the
   lobby's words; a peer whose machine is restarted inside the grace returns to its seat with its score, by the
-  code alone, and one restarted after the grace joins as a new stay; a game with no service named hosts and
-  joins by ticket as WP5 proved; `thrum serve` given a port and an empty time, which reports one line with its
-  ticket and identity and ends itself when it has stood empty that long. Then the real thing: `MATCH-HOSTING`'s
+  code alone, and one restarted after the grace joins as a new stay; a game of two seats hosted through the
+  service, which seats two and refuses a third as full with the lobby's words, where the same test with a
+  game of four seats seats the third; each refusal of the service shown with its own line of the lobby; a
+  game with no service named hosts and joins by ticket as WP5 proved; `thrum serve` started with the launch
+  contract's three values, which holds the port it was given, reports one line with its ticket and identity,
+  ends itself when nobody has joined for the empty time, stays up while its only player is away for longer
+  than the empty time and less than the grace and seats them again, and ends its match with the stopped
+  reason when its standard input closes. Then the real thing: `MATCH-HOSTING`'s
   service on this Mac, one match joined by a Mac window, a Chrome page from an invite link and the simulator
   from an address it is opened with, through `TRANSPORT`'s relay at A0's conditions for ten minutes, with the
   Chrome page reloaded once and back in its seat, every machine's digests equal, and the copy button putting
@@ -5700,8 +5723,9 @@ first work package that has everything it uses, so no item waits on a later one.
 - **WP27:** each export run in a folder that holds only the export, with the game's folder and the engine's
   checkout out of reach: the app bundle opened and steered; the web folder served by a plain static server
   under a path that is not the root, opened in Chrome and steered; the Xcode project built by
-  `xcodebuild` and run on the simulator; the Linux host built and started by `MATCH-HOSTING`'s service under
-  its recipe, joined from the web folder's page by an invite link. An export refused for a failing check and
+  `xcodebuild` and run on the simulator; the Linux host written as a `host/` folder, put in `MATCH-HOSTING`'s
+  operator's package with no edit and started by its service under its recipe, joined from the web folder's
+  page by an invite link. An export refused for a failing check and
   for a stale catalog, each with the step to take. The size of each, recorded. Sound from the web folder
   is WP18's proof and an export with none of the dev link's code is WP28's, because WP27 comes before both.
 - **WP25:** the site built from `docs/sdk/` into a folder, with every chapter's code compiled and every
