@@ -905,8 +905,9 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
                 self.assertIn('live FIFO ticket acknowledged', Path(tip['attempts'][1]['stdout']).read_text())
                 self.assertEqual((tip['bisect'], tip['culprit']['commit']), ('done', req))
                 self.assertIn('fresh-image', tip['culprit']['files'])
-                bisected = next(row for row in rows if row['kind'] == 'bisect')
-                self.assertEqual((bisected['commit'], bisected['result']), (midpoint, 'pass'))
+                # The last known good revision can also have a bisect record.
+                self.assertIn('pass', [row['result'] for row in rows
+                                       if row['kind'] == 'bisect' and row['commit'] == midpoint], rows)
                 self.assertTrue(any(row['revision'] == midpoint and row['route'] == 'legacy'
                                     for row in event_rows()))
             print(json.dumps({'requested': req, 'advanced_main': advances, 'attempts': [
