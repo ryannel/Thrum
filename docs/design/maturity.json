@@ -3788,6 +3788,13 @@
         "listening": "The owner judges experienced sound quality once in GAME-SDK WP19.",
         "evidence": "../../.orchestrate/evidence/AUDIO/WP4/README.md"
       },
+      "layered_music": {
+        "implementation": "AUDIO WP5 cooks up to four named, synchronized music layers to one track. The shared mix supports independent layer gains, ordered transfer and replacement at the same track identity. Chrome restores versioned streams and their remaining fades after an orderly reopen.",
+        "correctness": "Mac buffer and cooker guards cover loops, independent gain changes, malformed products and pieces, incremental saves and producer-side retirement. The previous single-layer reference prefix is bit-identical. The expanded reference gives digest 348499a9c1faca35 natively, under Node and in the headed Chrome worklet.",
+        "visuals": "No visual or listening judgement is claimed. Listening remains for GAME-SDK WP19.",
+        "device": "The Mac silenced output tap matched the buffer sample for sample. Headed Chrome confirmed synchronized playback through a partial transfer and distinct recordings and unfinished fades across close/reopen, at 48 kHz. A 60-second full-pool tripwire with twelve music layers rendered faster than real time natively and under Node on the M3 Max, under shared load. WP5 did not rerun the simulator.",
+        "evidence": "../../.orchestrate/evidence/AUDIO/WP5/README.md"
+      },
       "scope": "selectable",
       "design": "modules/AUDIO-UI.md",
       "decision": "recommended",

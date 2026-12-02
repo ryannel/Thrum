@@ -482,7 +482,7 @@
     {
       "id": "WP5",
       "name": "Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Layered music as Godot 4's AudioStreamSynchronized and FMOD's multi-track instruments give it: layers that never drift apart and levels that never step. Held as WP2 holds music: on the frames in the buffer and one digest on every output. No item here is judged by ear: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
       "items": [
         {
@@ -495,8 +495,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.1.log",
           "verdict": "",
           "review": ""
         },
@@ -510,8 +510,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.2.log",
           "verdict": "",
           "review": ""
         },
@@ -525,8 +525,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.3.log",
           "verdict": "",
           "review": ""
         },
@@ -540,8 +540,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.4.log",
           "verdict": "",
           "review": ""
         },
@@ -555,8 +555,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.5.log",
           "verdict": "",
           "review": ""
         },
@@ -571,8 +571,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.6.log",
           "verdict": "",
           "review": ""
         },
@@ -581,8 +581,8 @@
           "statement": "Through the Mac's silenced output, the handle says a four-layer track, moves two of its layers and replaces the track with other data, and the output tap holds the frames the buffer run gives for the same commands. The engine's guide to sound shows a layered track and a replaced track with code that compiles, and the listening room plays a two-layer track whose second layer a key brings in. Record: the tap's digest beside the buffer's, and the guide's compiled blocks.",
           "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py mac-layers",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/mac-layers.json",
           "verdict": "",
           "review": ""
         },
@@ -592,8 +592,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py chrome-layers",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/chrome-layers.json",
           "verdict": "",
           "review": ""
         },
@@ -607,8 +607,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.9.log",
           "verdict": "",
           "review": ""
         },
@@ -617,8 +617,8 @@
           "statement": "The cost of the fullest layered pull is recorded, with the machine's load at the time: the time to render one minute with the pool full and three four-layer tracks sounding, which is twelve decoders, two streams fading out and one fading in while layer gains move, natively and in the mix module under Node, each as a share of real time and each beside the same run with three tracks of one layer. The check fails only on a missing measurement, or where a render takes longer than the sound it renders. Record: tripwire rows taken under load, kept in the working folder.",
           "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py costs",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/costs.json",
           "verdict": "",
           "review": ""
         },
@@ -628,8 +628,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py chrome-reopen",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP5/chrome-reopen.json",
           "verdict": "",
           "review": ""
         }

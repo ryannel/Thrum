@@ -151,3 +151,13 @@
 - 2026-12-02 WP5's second design review asked for changes, with one Must Fix finding; this was the last round, so the design as left here is the one built from. [review](../../../.orchestrate/evidence/AUDIO/design-review.md)
 - 2026-12-02 Must Fix 1, WP5.4(4) refused the prompt release of a recording no stream held: mechanism 13 and the interface row now say data no stream holds may be released inside the replace call, and data a stream is decoding is kept through every pull that uses it and released in a later call on the handle, never in a pull. WP5.4(4) keeps the 1,000-pull hold for the playing case of (2) only, and for the idle case of (1) asks for a release inside a call on the handle, the replace call or a later one.
 - 2026-12-02 Suggestions, both taken. WP5.4(2) says its layers are settled and leaves a replacement during a layer's move to WP5.11, so the two items do not overlap. WP5.1(2) and the proof table say `GAME-SDK` WP18 shows the literal minute in the buffer, as its design says, and not with a game running.
+- 2026-12-02 WP5 implemented synchronized layers, independent gain moves and one-second replacement at the
+  same track identity. The cooker tracks every named recording as an input. An outgoing stream pins the
+  old compressed bytes until it ends, and the game side releases them. Chrome checkpoints the data
+  version, position and fade state of every live stream. The glossary records the proposed term “Layer (music)”.
+- 2026-12-02 WP5 changed the full reference digest deliberately from `7c8d60131770561f` to
+  `348499a9c1faca35` by appending the layered section. The 8,193 earlier frames keep the old digest,
+  and the cooker retains the prior single-layer stereo PCM digest `7837daa77243627f` for the
+  generated legacy WAV. Mac buffer, cooker, allocator and output tap, Node and headed Chrome proofs
+  passed. The full-pool tripwire stayed faster than real time under shared load. No simulator rerun
+  or judgement by ear. [WP5 records](../../../.orchestrate/evidence/AUDIO/WP5/README.md)
