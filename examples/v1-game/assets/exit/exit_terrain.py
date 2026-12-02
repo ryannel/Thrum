@@ -56,15 +56,15 @@ def elevation(x, z):
                                  - ((x - setback) / reach)**2)
                 for centre, width, setback, reach, depth in (
                     (8.5, 2.6, -16, 5, 3.3), (14.4, 1.7, -13, 5, 2.3),
-                    (20.6, 3.5, -17, 7, 4.5), (28.2, 2.8, -20, 7, 2.5)))
+                    (20.6, 3.5, -17, 7, 4.5), (28.2, 3.9, -20, 7, 1.5)))
     # The low lip is not one seam. Two weathered slabs project from
     # the edge with different grain, tilt and setback, leaving the wash
     # mouth open between their ends.
     slabs = 0.
     for cx, cz, width, reach, height, grain in (
         (-15.5, 9.0, 3.6, 6.0, 2.45, .45),
-        (-18.0, 27.1, 4.9, 7.3, 3.20, -.32),
-        (-21.0, 33.6, 5.2, 4.6, 1.65, .26),
+        (-18.0, 27.1, 5.7, 6.3, 1.40, -.32),
+        (-25.0, 35.6, 6.9, 4.9, 2.75, .26),
     ):
         across = (z - cz) / width
         along = (x - cx + grain * (z - cz)) / reach
@@ -104,17 +104,27 @@ def elevation(x, z):
     # unequal setbacks. These narrow cuts break the long sunlit bevels.
     channels = 0.
     for cx, cz, across, reach, depth, shear in (
-        (-15., 26.4, 2.8, 8.5, 2.9, -.42),
-        (-17., 35.6, 3.9, 9.0, 3.7, .54),
-        (-24., 41.0, 3.0, 8.3, 5.2, -.37),
+        (-17., 25.4, 4.1, 6.5, 1.8, -.42),
+        (-20., 33.6, 4.5, 8.5, 2.5, .54),
+        (-29., 39.0, 5.3, 8.3, 4.2, -.37),
         (-27., 49.0, 4.7, 9.0, 4.2, .28),
     ):
         u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
         face = math.hypot(u, v) + .27 * valley.noise(x + 83, z, 3.8)
         channels += depth * (1 - smooth(.17, 1.06, face))
+    # Short seams cross the slope below the broken cap. Keep them out
+    # of the unbroken tread, and stagger the shallow shelves along strike.
+    weathered_face = 0.
+    face_extent = (smooth(20, 27, z) * (1 - smooth(47, 57, z))
+                   * smooth(-53, -42, x) * (1 - smooth(-13, -8, x)))
+    for level, dip, turn, height in ((222, .21, .08, 1.8), (230, -.11, .13, 1.5),
+                                     (236, .07, -.15, 1.1)):
+        seam = rim - level + (z - 36) * dip + (x + 25) * turn
+        seam += 1.9 * valley.noise(x + level, z, 5.9)
+        weathered_face += height * (1 - smooth(.15, 1.65, abs(seam)))
     rim = base + rim_window * (
         rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs + spurs - channels)
+        + rubble * grain - ribs + spurs - channels - face_extent * weathered_face)
 
 
     # Leave an open wash through the notch. The lower shoulders frame it
@@ -202,6 +212,8 @@ def elevation(x, z):
     # original skyline. This broad relief uses the original coarse cells.
     flank = 0.
     for depth, centre, span, rise, length, angle in (
+        (1910, 2030, 360, 56, 220, .28),
+        (2440, 3010, 425, 76, 268, .38),
         (3300, 2330, 480, 122, 330, -.31),
         (4400, 3240, 620, 143, 385, .29),
         (5070, 1330, 550, 108, 410, -.25),
