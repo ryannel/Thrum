@@ -601,22 +601,32 @@ impl Scene<'_> {
                 .expect("frame")
                 .submitted
         );
+        let submitted = self
+            .host
+            .last_submitted_clock()
+            .expect("submitted proof clock");
+        let pending = thrum_test_support::progress::Pending::new(
+            "mesh-stage submitted colour and proof frame",
+            format_args!(
+                "frame {}, tick {}, observation {:?}",
+                submitted.submission_order, submitted.tick, submitted.observation
+            ),
+        );
         let temporal = read(
             self.gpu,
             self.host
                 .submitted_temporal_witness()
                 .expect("frame contract witness"),
         );
-        let (sample, image) = thrum_test_support::progress::Pending::new(
-            "mesh-stage submitted colour and proof frame",
-            format_args!("observation {:?}", self.clock),
-        )
-        .pair(
-            &mut self.host,
-            FrameHost::poll_completed,
-            FrameHost::try_submitted_image,
-        )
-        .expect("retire and capture proof frame");
+        let (sample, image) = pending
+            .pair(
+                &mut self.host,
+                FrameHost::poll_completed,
+                FrameHost::try_submitted_image,
+            )
+            .expect("retire and capture proof frame");
+        assert_eq!(sample.submission_order, submitted.submission_order);
+        assert_eq!(sample.tick, submitted.tick);
         assert_eq!(sample.submission_order, image.sample.submission_order);
         let colour = image.rgba.clone();
         self.host.recycle_submitted_image(image);

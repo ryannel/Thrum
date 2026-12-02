@@ -138,7 +138,7 @@ mod ray_tracing {
         let first = Snapshot::capture(&mut game, &metal, &queries);
         report(&first.record("initial residency", &stats));
         for _ in 0..4 {
-            assert_eq!(game.capture_pixels().expect("steady frame"), initial);
+            assert_eq!(proof::capture_endpoint(&mut game, "steady frame"), initial);
             assert_eq!(stats.lock().expect("stats").submitted_ray_builds, 2);
             assert!(probe.take_recorded().is_empty());
         }
@@ -204,7 +204,7 @@ mod ray_tracing {
         for offset in [17, 34, 51] {
             game.advance_without_rendering(Duration::from_millis(1_000 + offset))
                 .expect("play the next tick");
-            drop(game.capture_pixels().expect("moving frame"));
+            drop(proof::capture_endpoint(&mut game, "moving frame"));
             assert!(rebuilt_arena.take_recorded().is_empty());
             assert_eq!(stats.lock().expect("stats").submitted_ray_builds, 2);
         }

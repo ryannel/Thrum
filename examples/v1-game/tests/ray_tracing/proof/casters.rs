@@ -53,8 +53,7 @@ pub(crate) fn prove_casters() {
         for (look, turned) in [([0.0, 0.0, -1.0], false), ([0.5, 0.0, -1.0], true)] {
             let view = view(look);
             host.continuous_source_mut().0 = view;
-            host.capture_pixels()
-                .expect("record membership and caster volumes");
+            capture_endpoint(&mut host, "record membership and caster volumes");
             let list = host.ray_structure_instances().expect("scene structure");
             // The scene descriptor and placement recipe own the oracle. Slot 1
             // is deliberately inactive. Neither draw counts nor ray IDs choose it.

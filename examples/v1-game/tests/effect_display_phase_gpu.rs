@@ -3,20 +3,24 @@ use crate::support;
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
-use thrum_render::runtime::{FrameConfig, FrameSample};
+use thrum_render::runtime::{FrameConfig, FrameHost, FrameSample, FrameWorld, SceneSource};
 use v1_game::{GameHost, GameSetup, effect::DiagnosticEffect};
 
 #[cfg(target_os = "macos")]
-fn complete(
-    mut poll: impl FnMut() -> Result<Option<FrameSample>, thrum_render::runtime::FrameError>,
-    observation: Duration,
-) -> FrameSample {
-    thrum_test_support::progress::Pending::new(
+fn complete<W: FrameWorld, V: SceneSource<W::Page>>(host: &mut FrameHost<W, V>) -> FrameSample {
+    let submitted = host.last_submitted_clock().expect("submitted effect clock");
+    let sample = thrum_test_support::progress::Pending::new(
         "submitted effect frame",
-        format_args!("observation {observation:?}"),
+        format_args!(
+            "frame {}, tick {}, observation {:?}",
+            submitted.submission_order, submitted.tick, submitted.observation
+        ),
     )
-    .wait(|_| poll())
-    .expect("effect frame completion")
+    .wait(|_| host.poll_completed())
+    .expect("effect frame completion");
+    assert_eq!(sample.submission_order, submitted.submission_order);
+    assert_eq!(sample.tick, submitted.tick);
+    sample
 }
 
 #[cfg(target_os = "macos")]
@@ -108,7 +112,7 @@ fn delayed_observation_still_describes_the_consumed_target() {
             )
             .expect("delayed render owner");
         assert!(report.submitted, "delayed frame: {report:?}");
-        let sample = complete(|| host.poll_completed(), observation);
+        let sample = complete(&mut host);
         assert!(
             sample.clock_interpolating,
             "the counterexample needs an active clock"
@@ -191,7 +195,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
                     host.set_presentation_lead(lead);
                     host.drive(observation, Some(&surface))
                         .expect("scripted frame");
-                    let sample = complete(|| host.poll_completed(), observation);
+                    let sample = complete(&mut host);
                     assert_eq!(sample.observation, observation);
                     assert_eq!(sample.presentation_lead, lead);
                     identity(&sample);
@@ -233,7 +237,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
             host.world_mut().pause().expect("pause inline world");
             host.drive(Duration::from_secs(1), Some(&surface))
                 .expect("paused");
-            let paused = complete(|| host.poll_completed(), Duration::from_secs(1));
+            let paused = complete(&mut host);
             identity(&paused);
             assert!(!paused.clock_interpolating);
             let texture = handle.lock().expect("effect").textures[2][0].clone();
@@ -256,15 +260,16 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
                 handle.lock().expect("effect").state.committed(),
                 Some(committed)
             );
-            while host
-                .try_finish_capture(&mut pending)
-                .expect("readback")
-                .is_none()
-            {
-                device
-                    .poll(wgpu::PollType::wait_indefinitely())
-                    .expect("Metal");
-            }
+            thrum_test_support::progress::Pending::new(
+                "submitted effect endpoint capture",
+                format_args!(
+                    "device generation {}, tick {}",
+                    pending.generation(),
+                    pending.tick()
+                ),
+            )
+            .wait(|_| host.try_finish_capture(&mut pending))
+            .expect("readback");
         }
         // The autonomous world is genuinely on its own lane. Observation is the
         // actual world-origin timestamp, while targets follow the runner's schedule.
@@ -317,7 +322,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
                     );
                     std::thread::sleep(Duration::from_millis(1));
                 };
-                let sample = complete(|| host.poll_completed(), observation);
+                let sample = complete(&mut host);
                 identity(&sample);
                 let time = handle.lock().expect("effect").time.expect("delivered time");
                 assert_eq!(sample.observation, observation);

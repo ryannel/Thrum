@@ -142,8 +142,8 @@ fn clear_pixels() {
     for host in [&mut placed, &mut absent] {
         host.set_time_of_day(0.5).expect("matched noon");
     }
-    let actual = placed.capture_pixels().expect("placed image");
-    let control = absent.capture_pixels().expect("cloud-free image");
+    let actual = frames.capture(&mut placed, "placed image");
+    let control = frames.capture(&mut absent, "cloud-free image");
     frames.retire(&mut placed);
     frames.retire(&mut absent);
 

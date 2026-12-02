@@ -26,6 +26,20 @@ fn gpu_progress_under_controlled_delay_child() {
             }
         }
     });
+    if scenario == "silent" {
+        // A publication can remain pending even though intervening frames finish.
+        for frame in [40, 41] {
+            guard.observe(format_args!("intermediate frame {frame}, tick 6"));
+            let (retired, image) = guard
+                .pair_within(
+                    &mut (),
+                    |()| Ok::<_, std::convert::Infallible>(Some(frame)),
+                    |()| Ok(Some([12, 34, 56, 255])),
+                )
+                .expect("intermediate frame");
+            assert_eq!((retired, image), (frame, [12, 34, 56, 255]));
+        }
+    }
     guard.observe(IDENTITY);
     let (producer, images) = mpsc::channel::<Result<(u64, [u8; 4]), &'static str>>();
     let mut first = true;
@@ -101,6 +115,11 @@ fn gpu_progress_under_controlled_delay() {
         .expect("child proof");
         assert!(stderr.contains(&format!("thrum-test-pending: {OPERATION}: {IDENTITY}")));
         if scenario == "silent" {
+            for frame in [40, 41] {
+                assert!(stderr.contains(&format!(
+                    "thrum-test-pending: {OPERATION}: intermediate frame {frame}, tick 6"
+                )));
+            }
             assert_eq!(output.status.code(), Some(1));
             assert!(stderr.contains(&format!("thrum-test-hang: {OPERATION}: {IDENTITY}")));
         } else {

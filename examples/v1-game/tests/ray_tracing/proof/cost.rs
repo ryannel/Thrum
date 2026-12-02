@@ -29,7 +29,7 @@ pub(crate) fn measure_valley() {
     let first = rendered_builds(&mut game, &metal, &stats, generation, &probe, "initial");
     assert_eq!(first, 3, "three cooked meshes built during staged loading");
     assert_eq!(stats.lock().expect("stats").submitted_ray_builds, 3);
-    drop(game.capture_pixels().expect("steady rendered valley"));
+    drop(capture_endpoint(&mut game, "steady rendered valley"));
     assert!(probe.take_recorded().is_empty());
 
     // Preserve the terrain's topology and change the product's world-space height.

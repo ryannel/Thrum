@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use thrum_render::runtime::{FrameHost, FrameWorld, SceneSource, SubmittedImage, SurfaceOutput};
-use thrum_test_support::{Opened, Profile, Restriction};
+use thrum_test_support::{Opened, Profile, Restriction, progress::Pending};
+use thrum_ui::PaintStamp;
 
 pub(crate) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 
@@ -45,6 +46,7 @@ pub(crate) fn submit<W: FrameWorld, V: SceneSource<W::Page>>(
     drawable: &wgpu::TextureView,
     extent: [u32; 2],
     clock: Duration,
+    publication: Option<(&Pending, PaintStamp)>,
 ) -> SubmittedImage {
     let report = host
         .advance(clock)
@@ -57,16 +59,33 @@ pub(crate) fn submit<W: FrameWorld, V: SceneSource<W::Page>>(
         }))
         .expect("submit");
     assert!(report.submitted);
-    let (sample, image) = thrum_test_support::progress::Pending::new(
-        "read submitted status display",
-        format_args!("tick {}", report.tick),
-    )
-    .pair(
-        host,
-        FrameHost::poll_completed,
-        FrameHost::try_submitted_image,
-    )
+    let submitted = host.last_submitted_clock().expect("submitted status clock");
+    let (sample, image) = if let Some((pending, expected)) = publication {
+        pending.observe(format_args!(
+            "expected publication {expected:?}, frame {}, tick {}",
+            submitted.submission_order, submitted.tick
+        ));
+        pending.pair_within(
+            host,
+            FrameHost::poll_completed,
+            FrameHost::try_submitted_image,
+        )
+    } else {
+        Pending::new(
+            "read submitted status display",
+            format_args!(
+                "frame {}, tick {}",
+                submitted.submission_order, submitted.tick
+            ),
+        )
+        .pair(
+            host,
+            FrameHost::poll_completed,
+            FrameHost::try_submitted_image,
+        )
+    }
     .expect("completed status display");
+    assert_eq!(sample.submission_order, submitted.submission_order);
     assert_eq!(sample.submission_order, image.sample.submission_order);
     image
 }

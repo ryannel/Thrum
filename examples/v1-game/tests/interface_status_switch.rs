@@ -12,7 +12,7 @@ use std::time::Duration;
 use thrum_asset::{FontProduct, Head, SheetProduct};
 use thrum_cook::Cooker;
 use thrum_render::runtime::{FrameConfig, SubmittedImage};
-use thrum_test_support::{Opened, Scratch};
+use thrum_test_support::{Opened, Scratch, progress::Pending};
 use thrum_ui::{Font, Image, PaintInputs, PaintStamp, Viewport};
 use v1_game::{GameHost, GameScene, GameSetup, GameWorld, InterfaceText};
 
@@ -57,9 +57,15 @@ impl Rig {
         }
     }
 
-    fn draw(&mut self) -> SubmittedImage {
+    fn draw(&mut self, pending: &Pending, expected: PaintStamp) -> SubmittedImage {
         self.clock = Duration::from_secs_f64(self.runtime.route_step_ms(0.5) / 1000.0);
-        metal::submit(&mut self.runtime, &self.drawable, EXTENT, self.clock)
+        metal::submit(
+            &mut self.runtime,
+            &self.drawable,
+            EXTENT,
+            self.clock,
+            Some((pending, expected)),
+        )
     }
 }
 
@@ -145,6 +151,14 @@ fn check_transition(
     after: &Publication,
     prior: SubmittedImage,
 ) -> SubmittedImage {
+    let expected = after.stamp();
+    let pending = Pending::new(
+        "status display publication switch",
+        format_args!(
+            "expected publication {expected:?}, last frame {}, tick {}",
+            prior.sample.submission_order, prior.sample.tick
+        ),
+    );
     let mut frame = prior;
     let first_tick = frame.sample.tick;
     let mut switched = false;
@@ -160,7 +174,7 @@ fn check_transition(
             assert!(new_diff.is_some(), "new reference must differ");
             old_frames += 1;
         } else {
-            assert_eq!(applied, after.stamp());
+            assert_eq!(applied, expected);
             assert_eq!(new_diff, None, "new layout on tick {}", frame.sample.tick);
             assert!(old_diff.is_some(), "old reference must differ");
             switched = true;
@@ -178,7 +192,7 @@ fn check_transition(
                 return frame;
             }
         }
-        let next = rig.draw();
+        let next = rig.draw(&pending, expected);
         assert_eq!(
             next.sample.submission_order,
             frame.sample.submission_order + 1,
@@ -197,7 +211,7 @@ fn check_transition(
         }
         frame = next;
     }
-    panic!("publication did not switch");
+    panic!("publication did not switch to {expected:?}");
 }
 
 fn caption_height(publication: &Publication) -> f64 {
@@ -253,13 +267,14 @@ fn font_art_and_scale_switch_only_with_their_fresh_status_layout() {
     let gpu = metal::open();
     let mut rig = Rig::new(&gpu, &cooker, 1);
     let before = Publication::from(&cooker, 1);
-    let frame = thrum_test_support::progress::Pending::new(
+    let expected = before.stamp();
+    let frame = Pending::new(
         "resident first status display",
-        format_args!("publication {:?}", before.stamp()),
+        format_args!("expected publication {expected:?}"),
     )
-    .until(|_| {
-        let frame = rig.draw();
-        (stamp(&frame) == Some(before.stamp())).then_some(frame)
+    .until(|pending| {
+        let frame = rig.draw(pending, expected);
+        (stamp(&frame) == Some(expected)).then_some(frame)
     });
     let edited = store::fixture()
         .with_file_name("status-wide")

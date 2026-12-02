@@ -251,6 +251,25 @@ where
         .expect("endpoint frame completes");
 }
 
+/// Read a committed endpoint using the original submission's readback token.
+pub(super) fn capture_endpoint<W, V>(game: &mut FrameHost<W, V>, operation: &'static str) -> Vec<u8>
+where
+    W: thrum_render::runtime::FrameWorld,
+    V: thrum_render::runtime::SceneSource<W::Page>,
+{
+    let mut capture = game.begin_capture().expect("submit ray-tracing endpoint");
+    Pending::new(
+        operation,
+        format_args!(
+            "device generation {}, tick {}",
+            capture.generation(),
+            capture.tick()
+        ),
+    )
+    .wait(|_| game.try_finish_capture(&mut capture))
+    .expect("ray-tracing endpoint pixels")
+}
+
 /// Draw until `generation` is drawn, then read that frame back. One frame comes first: a
 /// published device reaches the contribution only in a frame, so the drawn generation read
 /// before it may belong to the old device.
@@ -262,17 +281,7 @@ where
     render_frame(game);
     await_drawn(game, stats, Drawn::Generation(generation))
         .unwrap_or_else(|error| panic!("generation {generation} never drew: {error}"));
-    let mut capture = game.begin_capture().expect("submit settling frame");
-    let pixels = Pending::new(
-        "settling frame readback",
-        format_args!(
-            "asset generation {generation}, device generation {}, tick {}",
-            capture.generation(),
-            capture.tick()
-        ),
-    )
-    .wait(|_| game.try_finish_capture(&mut capture))
-    .expect("settling frame");
+    let pixels = capture_endpoint(game, "settling frame readback");
     let stats = stats.lock().expect("stats");
     assert!(stats.errors.is_empty(), "{:?}", stats.errors);
     assert_eq!(stats.drawn, Some(generation));
@@ -460,7 +469,7 @@ impl std::fmt::Debug for Snapshot {
 
 impl Snapshot {
     pub(super) fn capture(game: &mut Host, metal: &Metal, rays: &[Ray]) -> Self {
-        let pixels = game.capture_pixels().expect("raster readback");
+        let pixels = capture_endpoint(game, "ray snapshot raster readback");
         // The query is ordered after precisely that submission. No scene frame
         // records between the raster readback and this read of its structure.
         let hits = cast(metal, |layout| game.ray_structure_probe_group(layout), rays);

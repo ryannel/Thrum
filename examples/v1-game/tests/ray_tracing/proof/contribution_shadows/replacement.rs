@@ -68,9 +68,7 @@ fn prove_phase(metal: &Metal, replacement: &Metal, fixture: &mut Fixture, phase:
             1.0,
         ))
         .expect("replacement host");
-        let bare = host
-            .capture_pixels()
-            .expect("baseline without contribution");
+        let bare = capture_endpoint(&mut host, "baseline without contribution");
 
         let mut config = CookedConfig::new(
             fixture.cook.store.clone(),

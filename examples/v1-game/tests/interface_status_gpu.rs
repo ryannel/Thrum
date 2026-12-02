@@ -220,7 +220,7 @@ fn snapped_paint_matches_nine_slice_fill_image_and_bar_at_each_scale() {
     let mut now = Duration::ZERO;
     let mut draw = |host: &mut _| {
         now += Duration::from_millis(16);
-        metal::submit(host, &drawable, EXTENT, now)
+        metal::submit(host, &drawable, EXTENT, now, None)
     };
     let plain = draw(&mut host);
     for scale in 1..=3 {

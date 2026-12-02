@@ -6,7 +6,7 @@ use thrum_cloud_model::{
 };
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, encode_volume};
 use thrum_render::runtime::{FrameConfig, FrameHost, SurfaceOutput};
-use thrum_test_support::{Opened, Scratch};
+use thrum_test_support::{Opened, Scratch, progress::Pending};
 use v1_game::{CloudSelection, GameHost, GameScene, GameSetup, GameWorld, PlacedSky};
 
 pub(super) type Host = FrameHost<GameWorld, GameScene>;
@@ -238,6 +238,21 @@ impl<'a> Frames<'a> {
         assert!(report.submitted, "placed game frame: {report:?}");
         self.instant += Duration::from_millis(17);
         self.retire(host);
+    }
+
+    // Keep the read-only endpoint submission for the whole readback.
+    pub(super) fn capture(&self, host: &mut Host, operation: &'static str) -> Vec<u8> {
+        let mut capture = host.begin_capture().expect("submit placed endpoint");
+        Pending::new(
+            operation,
+            format_args!(
+                "device generation {}, tick {}",
+                capture.generation(),
+                capture.tick()
+            ),
+        )
+        .wait(|_| host.try_finish_capture(&mut capture))
+        .expect("placed endpoint pixels")
     }
 
     pub(super) fn retire(&self, host: &mut Host) {

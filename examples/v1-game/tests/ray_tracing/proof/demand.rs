@@ -20,7 +20,7 @@ pub(crate) fn prove_demand() {
     assert!(plain.ray_structure_instances().is_none());
     assert!(traced.ray_structure_instances().is_some());
     assert_eq!(
-        plain.capture_pixels().expect("still independent"),
+        capture_endpoint(&mut plain, "still independent"),
         plain_raster
     );
     let ordinary = plain_stats.lock().expect("ordinary stats");

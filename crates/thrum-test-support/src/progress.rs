@@ -94,12 +94,16 @@ impl Pending {
     ///
     /// # Errors
     /// Returns the first error reported by the producer or progress callback.
-    pub fn wait<T, E>(
-        self,
+    pub fn wait<T, E>(self, attempt: impl FnMut(&Self) -> Result<Option<T>, E>) -> Result<T, E> {
+        self.wait_within(attempt)
+    }
+
+    fn wait_within<T, E>(
+        &self,
         mut attempt: impl FnMut(&Self) -> Result<Option<T>, E>,
     ) -> Result<T, E> {
         loop {
-            if let Some(result) = attempt(&self)? {
+            if let Some(result) = attempt(self)? {
                 return Ok(result);
             }
             thread::sleep(super::wait::INTERVAL);
@@ -145,11 +149,30 @@ impl Pending {
     pub fn pair<S, A, B, E>(
         self,
         state: &mut S,
+        first: impl FnMut(&mut S) -> Result<Option<A>, E>,
+        second: impl FnMut(&mut S) -> Result<Option<B>, E>,
+    ) -> Result<(A, B), E> {
+        self.pair_within(state, first, second)
+    }
+
+    /// Collect a pair without disarming the enclosing operation or renewing its allowance.
+    ///
+    /// The caller retains the guard across intermediate pairs, updating the last
+    /// known identity while waiting for the same final result.
+    ///
+    /// # Errors
+    /// Returns the first error from either producer.
+    ///
+    /// # Panics
+    /// Panics if the first producer returns more than one result.
+    pub fn pair_within<S, A, B, E>(
+        &self,
+        state: &mut S,
         mut first: impl FnMut(&mut S) -> Result<Option<A>, E>,
         mut second: impl FnMut(&mut S) -> Result<Option<B>, E>,
     ) -> Result<(A, B), E> {
         let (mut a, mut b) = (None, None);
-        self.wait(|_| {
+        self.wait_within(|_| {
             if let Some(result) = first(state)? {
                 assert!(
                     a.replace(result).is_none(),
