@@ -1,6 +1,28 @@
 {
   "module": "MATCH-HOSTING",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
+    "commit": "154cfdb1c19db62be6fca2f4a6c95a1fcc279e2f",
+    "hash": "c32a76ac106d5cebd94242fca367fe8411d51ed6161ad0925111011850e688b1",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 95609,
+      "cached": 1755264,
+      "output": 8511,
+      "turns": 1
+    },
+    "at": "2026-12-02T07:12:09Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "0a7935f474402115a58811a36dce6928b5dfc31e5d6b4d3697e029ae7d0e379e",
