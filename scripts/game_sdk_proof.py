@@ -11,10 +11,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import uuid
 
 from game_ui_status import wake_window_display
 from play_catalog import asset_cooker, cargo_environment
+from repo_check import check_sdk_headless_closure
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -402,10 +404,12 @@ def frame_guards():
     log = start_log("frame-compiler.log")
     game = ROOT / "examples/skylark"
     command(log, ["cargo", "check", "--locked", "--offline", "--no-default-features"], game)
-    tree = command(log, ["cargo", "tree", "--locked", "--offline", "--no-default-features",
-                         "--edges", "normal", "--prefix", "none"], game)
-    closure = {line.split()[0] for line in tree.splitlines() if line.strip()}
-    assert closure.isdisjoint({"thrum-render", "thrum-app", "thrum-network", "wgpu", "winit"})
+    channel = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
+    errors = check_sdk_headless_closure(ROOT, channel)
+    with log.open("a") as stream:
+        stream.write("\n".join(errors or ["Skylark headless dependency guard passed on all targets."]) + "\n")
+    if errors:
+        raise RuntimeError(f"Skylark headless dependency guard failed, see {log}")
     scratch = ROOT / "tmp" / "game-sdk-wp3"
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frame-compiler-", dir=scratch) as directory:

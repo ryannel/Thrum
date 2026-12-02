@@ -31,6 +31,10 @@ SHIPPING_RUNTIME_TARGETS = (
     ("v1-game-ios", "aarch64-apple-ios"),
     ("v1-game-ios", "aarch64-apple-ios-sim"),
 )
+SDK_HEADLESS_FORBIDDEN_PACKAGES = {
+    "metal", "raw-window-handle", "thrum-app", "thrum-asset-gpu", "thrum-matches",
+    "thrum-network", "thrum-render", "thrum-transport", "wgpu", "wgpu-core", "wgpu-hal", "winit",
+}
 
 
 def prose(text):
@@ -207,14 +211,16 @@ def check_manifest_inventory(root, metadata):
     return errors
 
 
-def normal_runtime_packages(root, channel, package, target):
-    """Read the normal dependency closure of a package for one target."""
+def normal_runtime_packages(root, channel, package, target, *, default_features=True):
+    """Read the normal dependency closure of a package for the requested target scope."""
     label = f"{package} on {target}"
     command = [
         "rustup", "run", channel, "cargo", "tree", "--package", package,
         "--target", target, "--edges", "normal", "--prefix", "none",
         "--color", "never", "--locked", "--offline",
     ]
+    if not default_features:
+        command.append("--no-default-features")
     result = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
     if result.returncode:
         raise ValueError(f"{label} runtime dependency tree failed: {result.stderr.strip()}")
@@ -238,6 +244,16 @@ def check_shipping_runtime_closures(root, channel):
             for name in sorted(present & RUNTIME_FORBIDDEN_AUTHORING_PACKAGES)
         )
     return errors
+
+
+def check_sdk_headless_closure(root, channel):
+    """Resolve the real headless game alone, including target-specific normal edges."""
+    try:
+        present = normal_runtime_packages(root, channel, "skylark", "all", default_features=False)
+    except ValueError as error:
+        return [str(error)]
+    return [f"skylark with default features off includes headless-forbidden package: {name}"
+            for name in sorted(present & SDK_HEADLESS_FORBIDDEN_PACKAGES)]
 
 
 def check_skills(root):
@@ -831,6 +847,7 @@ def main():
     metadata = json.loads(output)
     errors += check_packages(ROOT, metadata, policy)
     errors += check_shipping_runtime_closures(ROOT, channel)
+    errors += check_sdk_headless_closure(ROOT, channel)
     errors += check_unused_direct_dependencies(metadata, policy)
     errors += check_manifest_inventory(ROOT, metadata)
     main_tier = (ROOT / LONG_TESTS).read_text(encoding="utf-8")

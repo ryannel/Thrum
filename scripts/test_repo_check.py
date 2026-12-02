@@ -387,6 +387,25 @@ class RepositoryChecks(unittest.TestCase):
               for name in ("libsqlite3-sys", "rusqlite", "thrum-source")),
         ])
 
+    def test_sdk_headless_closure_uses_only_skylarks_normal_dependencies_without_defaults(self):
+        with patch.object(repo_check.subprocess, "run") as run:
+            run.return_value = repo_check.subprocess.CompletedProcess(
+                [], 0, stdout="skylark v0.1.0\nthrum v0.1.0\nthrum-sim2d v0.1.0\n"
+            )
+            check = repo_check.check_sdk_headless_closure
+            self.assertEqual(check(Path("."), "stable"), [])
+            command = run.call_args.args[0]
+            self.assertEqual(command[command.index("--package") + 1], "skylark")
+            self.assertEqual(command[command.index("--target") + 1], "all")
+            self.assertEqual(command[command.index("--edges") + 1], "normal")
+            self.assertIn("--no-default-features", command)
+
+            run.return_value.stdout += "thrum-app v0.1.0\nthrum-network v0.1.0\nwgpu v30.0.1\n"
+            self.assertEqual(check(Path("."), "stable"), [
+                f"skylark with default features off includes headless-forbidden package: {name}"
+                for name in ("thrum-app", "thrum-network", "wgpu")
+            ])
+
     def test_unused_direct_dependency_requires_a_source_use_or_reasoned_macro_record(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
