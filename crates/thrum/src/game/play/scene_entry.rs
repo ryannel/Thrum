@@ -80,12 +80,12 @@ pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInpu
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn witness_path(folder: &std::path::Path) -> Option<std::path::PathBuf> {
+pub(super) fn witness_path(folder: &std::path::Path, tick: u64) -> Option<std::path::PathBuf> {
     let name = std::fs::read_to_string(folder.join("capture.request")).ok()?;
     (!name.is_empty()
         && name.len() <= 80
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')))
-    .then(|| folder.join(format!("{name}.world.json")))
+    .then(|| folder.join(format!("{name}.world-{tick}.json")))
 }

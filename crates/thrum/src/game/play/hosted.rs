@@ -551,7 +551,7 @@ impl FrameWorld for World {
         drop(game);
         #[cfg(target_os = "macos")]
         if let Some(folder) = &self.proof_input
-            && let Some(path) = super::scene_entry::witness_path(folder)
+            && let Some(path) = super::scene_entry::witness_path(folder, tick)
         {
             super::scene_entry::write(&path, &self.witness().to_string());
         }

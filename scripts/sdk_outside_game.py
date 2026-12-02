@@ -118,7 +118,9 @@ def installed(folder, log):
         sink.write(f"Python absent from PATH={env['PATH']}\n")
         sink.write(f"No engine checkout path in installed binary, SHA-256={hashlib.sha256(payload).hexdigest()}\n")
     env.pop("CARGO_ENCODED_RUSTFLAGS", None)
-    env["CARGO_TARGET_DIR"] = str(ROOT / "target" / "sdk-outside-games")
+    outside_builds = ROOT / "target" / "sdk-outside-games"
+    env["CARGO_TARGET_DIR"] = str(outside_builds / log.stem)
+    env["CARGO_BUILD_BUILD_DIR"] = str(outside_builds / "intermediates")
     wasm_bindgen = shutil.which("wasm-bindgen")
     return tool, revision, env, wasm_bindgen
 
@@ -138,8 +140,9 @@ def prove_new(folder, log):
         (EVIDENCE / f"{name}-manifest.toml").write_text(manifest)
         run(log, [tool, "check"], game, env)
         run(log, ["cargo", "test"], game, env)
-        data = json.loads(run(log, ["cargo", "metadata", "--locked", "--format-version", "1"],
-                              game, env))
+        metadata = run(log, ["cargo", "metadata", "--locked", "--format-version", "1"],
+                       game, env)
+        data = json.loads(next(line for line in metadata.splitlines() if line.startswith('{"packages":')))
         upstream = {
             package["name"]: package["source"]
             for package in data["packages"]
@@ -199,8 +202,10 @@ def capture(folder, label, player):
                         else (_ for _ in ()).throw(RuntimeError(f"window exited {player.returncode}")),
                         f"submitted {label}", timeout=40)
     pixels = (folder / f"{label}.rgba").read_bytes()
-    world = wait_for(lambda: read_json(folder / f"{label}.world.json"), f"world {label}", timeout=3)
-    assert abs(world["commit_tick"] - document["tick"]) <= 2, (world, document)
+    world = read_json(folder / f"{label}.world-{document['tick']}.json")
+    assert world and world["commit_tick"] == document["tick"], (world, document)
+    for temporary in folder.glob(f"{label}.world-*.json"):
+        temporary.unlink()
     assert "Apple M3 Max" in document["adapter"], document
     width, height = document["capture_extent"]
     assert len(pixels) == width * height * 4

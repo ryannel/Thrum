@@ -56,7 +56,8 @@ pub struct WindowExtentCapture {
     /// Optional second window size, requested after the first image reaches the capture.
     pub resize: Option<[u32; 2]>,
     /// Keep the window running and capture one submission for each `capture.request` file.
-    /// The file's contents name the output pair. This mode does not request a resize.
+    /// The file names the output pair. A caller supplies `<name>.world-<tick>.json`
+    /// for the observed world before that tick's image is retained. No resize is requested.
     pub scripted: bool,
 }
 
@@ -199,10 +200,15 @@ impl ExtentCapture {
                             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
                 });
 
+            let witness = requested.as_ref().is_some_and(|name| {
+                self.output
+                    .join(format!("{name}.world-{}.json", image.sample.tick))
+                    .is_file()
+            });
             if let Some((frame, drawable)) = frame
                 && image.sample.surface_presented
                 && eligible
-                && (!self.scripted || requested.is_some())
+                && (!self.scripted || witness)
                 && (!self.status || paint.is_some())
             {
                 if image.extent != frame.destination || drawable != frame.destination {
