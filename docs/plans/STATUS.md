@@ -342,6 +342,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Voice (the planner chose it for AUDIO)
 - A name in the glossary waits for your agreement: Emitter (the planner chose it for AUDIO)
 - A name in the glossary waits for your agreement: Listener (the planner chose it for AUDIO)
+- A name in the glossary waits for your agreement: Layer (music) (used for AUDIO's music track recordings)
 - A name in the glossary waits for your agreement: Sound output (the planner chose the name)
 - A name in the glossary waits for your agreement: Output epoch (the planner chose it for AUDIO)
 - A name in the glossary waits for your agreement: Outcome (the planner chose the name)
@@ -387,15 +388,15 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands (BASELINE-GUARD WP6): Not Started · [plan](BASELINE-GUARD/PLAN.md)
-- Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): Not Started · [plan](CONTENT-LOOP/PLAN.md)
-- SHOWCASE WP11 From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge: Blocked: Needs Dependency: The checked merge retry needs the BASELINE-GUARD WP6 fixture fix to clear the repository gate. A planner adds it to the module that owns it
+- Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): In Progress · [plan](CONTENT-LOOP/PLAN.md)
+- From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge (SHOWCASE WP11): In Progress · [plan](SHOWCASE/PLAN.md)
 - Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera (WATERS WP33): Not Started · [plan](WATERS/PLAN.md)
 - The fair valley updates its weather and cloud shadows within the cloud budget (CLOUDS WP28): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP28-review.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7): In Progress · [plan](TEST-SUPPORT/PLAN.md) · [latest review](../../.orchestrate/evidence/TEST-SUPPORT/WP7-review.md)
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24): In Progress · [plan](GATE-TIME/PLAN.md)
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
-- Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5): Not Started · [plan](AUDIO/PLAN.md)
+- Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5): In Progress · [plan](AUDIO/PLAN.md)
 - Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code (MATCH-HOSTING WP1): Not Started · [plan](MATCH-HOSTING/PLAN.md)
 
 ### Recently done
@@ -508,8 +509,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The water scene's tests compile for Linux and Windows again (WATERS WP22), 25 Nov
 - The native Metal step runs any provider through one interface, and the copy/select witness is the first (APPLE-TILE WP13), 25 Nov · review `.orchestrate/evidence/APPLE-TILE/WP13-review.md` (cleared)
 - A game's question to an effect is answered every tick from the state the last drawn frame left, even when that tick's frame is skipped, on the Mac and in Chrome (EFFECT-GRAPH WP6), 25 Nov · review `.orchestrate/evidence/EFFECT-GRAPH/WP6-review.md` (cleared)
-- Props and terrain are grounded: sky light is dimmed in creases and where things stand close together (RAY-TRACING WP5), 25 Nov · review `.orchestrate/evidence/RAY-TRACING/WP5-review.md` (cleared)
-- The long tests pass again, and running out of GPU timers is a named error, not a lost device (APPLE-PRESENTATION WP16), 25 Nov
 
 ## All modules
 
@@ -526,8 +525,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | WP6 of 6 · Not Started |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Waiting: On Dependency, TEST-SUPPORT:WP7 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
-| 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | WP7 of 7 · Not Started |
-| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close | WP11 of 7 · Blocked: Needs Dependency |
+| 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | WP7 of 7 · In Progress |
+| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close | WP11 of 7 · In Progress |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP33 of 33 · Not Started |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
@@ -552,6 +551,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | WP3 of 32 · In Progress |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP5 of 5 · Not Started |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP5 of 5 · In Progress |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Not Started |
