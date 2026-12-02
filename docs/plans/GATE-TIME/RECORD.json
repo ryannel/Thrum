@@ -2518,7 +2518,7 @@
         {
           "verdict": "fail",
           "commit": "7c36f3ba40e7b36c45f5e8339f47776358830c91",
-          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review-4.md",
           "items": {
             "WP24.1": "pass",
             "WP24.2": "fail",
@@ -2549,6 +2549,33 @@
             "turns": 1
           },
           "at": "2026-12-02T22:20:01Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f24e470f644b30e16bb296ae2d5d5ec100a6eccf",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "pass",
+            "WP24.3": "pass"
+          },
+          "summary": "All three WP24 items pass. On the M3 Max, the selector included the merge-verification suite when I deleted a script its collector copies, and all five frozen landings previously broadened by a root fixture selected exactly the packages reached by their other files. The two scoped check logs and the full check log each launched exactly the predicted suites and exited successfully.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 121128,
+            "cached": 2985728,
+            "output": 11455,
+            "turns": 1
+          },
+          "at": "2026-12-02T23:54:29Z"
         }
       ],
       "authorised": {
@@ -2584,6 +2611,13 @@
           "output": 64976,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f24e470f644b30e16bb296ae2d5d5ec100a6eccf",
+        "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+        "checked": "a8b621db889c4d1103254c672990406559581a4f",
+        "at": "2026-12-02T23:54:29Z"
       }
     },
     "WP25": {

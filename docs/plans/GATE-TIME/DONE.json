@@ -1138,7 +1138,7 @@
     {
       "id": "WP24",
       "name": "A change to test data or a script runs only the Rust tests and script suites that read it",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP24.1",
@@ -1148,8 +1148,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP24/by-name/WP24.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md"
         },
         {
           "id": "WP24.2",
@@ -1159,8 +1159,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP24/by-name/WP24.2.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md"
         },
         {
           "id": "WP24.3",
@@ -1174,8 +1174,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP24/by-name/WP24.3.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md"
         }
       ],
       "failed_reviews": 0,
