@@ -297,7 +297,7 @@
     {
       "id": "WP6",
       "name": "The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its `gap` outlasts the deadlines the test sets while it holds the runner.",
       "items": [
         {
@@ -318,19 +318,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite-final.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Scheduled exact test assumes the first bisect record is the midpoint",
-          "item": "WP6.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

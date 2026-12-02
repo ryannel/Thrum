@@ -616,7 +616,7 @@
         {
           "verdict": "fail",
           "commit": "9b6626699cfda0819ba7560ca8086e2d088e1f3e",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review-1.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "fail"
@@ -645,6 +645,32 @@
             "turns": 1
           },
           "at": "2026-12-02T16:04:39Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a63db4654d9b54dd32c91243fb2666d548898d65",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass"
+          },
+          "summary": "WP6 passes. The quiet-window fixture demonstrated both orders of contention with a real hourly runner on orchestrate 3.6.1 and 3.5.1. All 28 tests passed on the supplied 3.6.1, including the bisect case that failed the previous review.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 100781,
+            "cached": 2536832,
+            "output": 6913,
+            "turns": 1
+          },
+          "at": "2026-12-02T16:51:29Z"
         }
       ],
       "authorised": {
@@ -678,6 +704,13 @@
           "output": 20814,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a63db4654d9b54dd32c91243fb2666d548898d65",
+        "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md",
+        "checked": "9e2e2375096d93429e1118fc027ccbfdce7e63ef",
+        "at": "2026-12-02T16:51:29Z"
       }
     }
   },
