@@ -79,7 +79,7 @@ subprocess.run(["python", "scripts/ignored.py"], cwd=scratch)
 }
 
 #[test]
-fn game_rules_selects_when_the_isolated_clippy_profile_changes() {
+fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
     let (_, inputs) = DECLARED_INPUTS
         .iter()
         .find(|(suite, _)| *suite == crate::GAME_RULES_SUITE)
@@ -94,6 +94,8 @@ fn game_rules_selects_when_the_isolated_clippy_profile_changes() {
     };
     assert!(inputs.touched(&graph, &[".config/sim2d-profile/clippy.toml".into()]));
     assert!(!inputs.touched(&graph, &[".config/sim2d-profile/other.toml".into()]));
+    assert!(inputs.touched(&graph, &["tools/thrum-cli/support/rules-rustc.rs".into()]));
+    assert!(!inputs.touched(&graph, &["tools/thrum-cli/support/other.rs".into()]));
 }
 
 #[test]

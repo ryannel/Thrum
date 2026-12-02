@@ -376,3 +376,6 @@
   plan text as dependencies. Check again prints the standing exclusions with their reasons.
   Verified the four counterexamples on the Mac and replayed all 14 frozen landings.
   [WP24.2 requalification](../../../.orchestrate/evidence/GATE-TIME/WP24/revision/WP24.2.md)
+- 2026-12-02 WP24 follows the external game rules wrapper moved by GAME-SDK WP23. A wrapper-only
+  change now selects the suite through its declared input outside `scripts/`.
+  [Mac selector checks](../../../.orchestrate/evidence/GATE-TIME/WP24/revision/wrapper-selection-after.log)
