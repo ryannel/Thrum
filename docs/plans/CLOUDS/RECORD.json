@@ -3478,6 +3478,32 @@
         "by": "plan",
         "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's ",
         "at": "2026-12-01T11:48:13Z"
+      },
+      "ready_for_review": {
+        "commit": "905d4f59aeae2dba94ce9bce0d38867a45c2f122",
+        "checked": "4dcb291e7c07038fc01e0c343ba1f31affb83a32",
+        "at": "2026-12-02T06:45:17Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 181812,
+          "cached": 22342528,
+          "output": 18322,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 181812,
+          "cached": 22342528,
+          "output": 18322,
+          "turns": 1
+        }
       }
     },
     "WP29": {

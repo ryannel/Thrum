@@ -2123,7 +2123,7 @@
     {
       "id": "WP28",
       "name": "The fair valley updates its weather and cloud shadows within the cloud budget",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "The WP26 seed-39 valley retains its cloud field and the shadows it casts. The 1 December merged-fair release bracket is the timing reference. The three WP17.7 allocations guide the split of the 1.00 ms cloud budget.",
       "items": [
