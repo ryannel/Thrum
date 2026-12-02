@@ -5,6 +5,7 @@ from functools import lru_cache
 import struct
 
 import generate as valley
+from rock_sections import rock_sections
 
 NORTH_CONE_SLOPE = .81
 
@@ -354,7 +355,14 @@ def mesh():
         north_clearance = north_edge(z) - x
         cone_width = lerp(26., 15., smooth(-30., -6., z) * (1 - smooth(2., 11., z)))
         fade = lerp(smooth(2, cone_width, north_clearance), 1., smooth(0, 9, z))
-        offsets.append(fade * (elevation(x, z) - valley.ground(x, z)))
+        original_y = valley.ground(x, z)
+        shaped = lerp(original_y, elevation(x, z), fade)
+        # Cross-section blocks have their own bounded falloff at the
+        # preserved cone. No vertex of a protected triangle is moved.
+        detailed = rock_sections(x, z, shaped, north_clearance)
+        shaped = lerp(shaped, detailed, smooth(.6, 4.1, north_clearance)
+                      * (1 - smooth(-11., -8., x)))
+        offsets.append(shaped - original_y)
     points = [struct.unpack('<3f', struct.pack('<3f', x, y + d, z))
               for (x, y, z), d in zip(base, offsets)]
     normals = [valley.unit(n) for n in base_normals]

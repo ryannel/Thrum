@@ -1,0 +1,109 @@
+"""Section drawings for the rock at the exit lookout and above its wash.
+
+The contours are projected into the heightfield, not shipped as separate
+instances. Their broken crowns, detached shoulders and talus share the same
+surface as footing, Ground weather and the Sun sight lines.
+"""
+
+from math import exp
+
+
+class Outcrop:
+    def __init__(self, x, z, outline, beds):
+        rings = [
+            [(x + dx * width + shift_x, height + dx * dip_x + dz * dip_z,
+              z + dz * width + shift_z) for dx, dz in outline]
+            for width, shift_x, shift_z, height, dip_x, dip_z in beds
+        ]
+        crown = rings[0]
+        self.faces = [(crown[0], crown[i], crown[i + 1]) for i in range(1, len(crown) - 1)]
+        for inner, outer in zip(rings, rings[1:]):
+            for i in range(len(outline)):
+                j = (i + 1) % len(outline)
+                self.faces.extend(((inner[i], outer[i], outer[j]), (inner[i], outer[j], inner[j])))
+        self.x0 = min(p[0] for ring in rings for p in ring)
+        self.x1 = max(p[0] for ring in rings for p in ring)
+        self.z0 = min(p[2] for ring in rings for p in ring)
+        self.z1 = max(p[2] for ring in rings for p in ring)
+
+    def above(self, x, z, height):
+        if not (self.x0 <= x <= self.x1 and self.z0 <= z <= self.z1):
+            return height
+        # The top of each section is a set of independently sloping
+        # panels. Keep the highest panel over this point if two overlap.
+        for (ax, ay, az), (bx, by, bz), (cx, cy, cz) in self.faces:
+            det = (bx - ax) * (cz - az) - (bz - az) * (cx - ax)
+            if abs(det) < 1e-8:
+                continue
+            u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / det
+            v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / det
+            if min(u, v, 1. - u - v) >= -1e-9:
+                height = max(height, ay + u * (by - ay) + v * (cy - ay))
+        return height
+
+
+# For each outcrop, the ordered outline defines its horizontal joints in
+# metres from the anchor. A bed gives width, X/Z drift, altitude and dip.
+OUTCROPS = (
+    Outcrop(-18.5, 33.5,
+            ((-6.1, -1.5), (-3.7, -4.5), (1.3, -3.4), (5.8, -1.4),
+             (4.4, 3.2), (-.8, 4.7), (-5.1, 2.8)),
+            ((.57, .6, -.4, 239.4, -.07, .19), (.71, -.7, .5, 235.7, .21, -.18),
+             (.88, -.5, .2, 233.6, .29, -.17), (1.25, -2.7, .9, 223.1, -.21, .29),
+             (1.55, -2.2, 1.1, 189., 0., 0.))),
+    Outcrop(-27.6, 40.3,
+            ((-7.3, -1.1), (-5.8, -5.0), (.0, -4.1), (6.6, -2.6), (7.5, 2.1),
+             (2.1, 5.2), (-2.4, 4.7)),
+            ((.51, 1.4, .4, 236.2, .15, -.31), (.82, -.4, -.9, 230.1, -.10, .17),
+             (.93, -.8, -.3, 224.7, -.52, .33), (1.27, -2.4, -.8, 219.3, .11, -.16),
+             (1.52, -2.3, .2, 181., 0., 0.))),
+    Outcrop(-38.4, 47.4,
+            ((-9.3, -3.7), (-.3, -5.3), (6.9, -2.9), (8.2, 1.7), (4.1, 5.2),
+             (-4.2, 5.5), (-7.0, 3.0)),
+            ((.52, .5, -.8, 224.8, -.08, -.34), (.77, -1.7, -.6, 216.2, -.22, .43),
+             (1.04, -2.4, -.3, 209.7, .14, .14), (1.38, -1.8, .8, 165., 0., 0.))),
+    Outcrop(-20.1, 1.0,
+            ((-5.8, -1.2), (-2.1, -4.0), (3.4, -2.6), (4.3, .3), (2.3, 2.7),
+             (-.5, 4.2), (-5.5, 1.6)),
+            ((.51, .0, .1, 238.65, -.19, .23), (.66, -.9, -.4, 235.1, .24, -.09),
+             (.94, -1.6, -.3, 230.7, .36, .12), (1.26, -1.2, .5, 214.1, -.36, .32),
+             (1.61, -2.1, .5, 189., 0., 0.))),
+    Outcrop(-29.5, -8.0,
+            ((-7.9, -.3), (-4.1, -4.8), (.2, -4.9), (5.7, -2.3), (6.4, 1.05),
+             (2.8, 4.4), (-3.4, 3.8)),
+            ((.56, 1.1, -.9, 235.8, -.04, .38), (.83, -.6, .2, 230.8, -.32, -.16),
+             (1.01, -1.9, .4, 225., .45, -.21), (1.32, -1.3, .5, 201.4, .11, 0.),
+             (1.62, -1.7, .9, 178., 0., 0.))),
+    Outcrop(-38.9, -15.7,
+            ((-10.4, -1.4), (-5.4, -4.8), (1.7, -5.7), (7.4, -2.4), (6.9, 1.3),
+             (1.4, 4.9), (-6.7, 3.4)),
+            ((.61, .8, -.2, 231.5, .15, -.09), (.85, -.3, 1.7, 219.8, -.05, .32),
+             (1.11, -1.1, 1.2, 213.1, .32, .16), (1.65, -2.9, .0, 171., 0., 0.))),
+    Outcrop(-386., 206.,
+            ((-42., -9.), (-15., -29.), (27., -26.), (54., -1.), (31., 20.), (-12., 27.),
+             (-38., 12.)),
+            ((.55, 1., -2., 187., -.14, .18), (.70, 5., -4., 176., .23, -.28),
+             (.90, 8., -3., 164., -.08, .15), (1.42, 3., 4., 111., .19, -.19),
+             (1.68, 6., 8., 69., 0., 0.))),
+    Outcrop(-425., 163.,
+            ((-46., -7.), (-13., -24.), (30., -20.), (55., 11.), (27., 25.),
+             (-24., 26.), (-40., 11.)),
+            ((.45, -2., 5., 168., .09, .27), (.71, 2., .0, 156., .22, -.04),
+             (.93, 5., -4., 142., .18, .32), (1.38, 6., 3., 75., 0., 0.))),
+    Outcrop(-602., -191.,
+            ((-44., -3.), (-31., -21.), (6., -28.), (53., -8.), (44., 13.),
+             (10., 28.), (-38., 18.)),
+            ((.51, .0, 2., 169., .01, -.29), (.75, 4., 1., 156., -.14, .11),
+             (.96, 7., 4., 146., -.18, .32), (1.55, 16., 1., 76., 0., 0.))),
+)
+
+
+def rock_sections(x, z, height, north_clearance):
+    # Recess the connecting apron so protruding blocks have visible
+    # flanks. Keep the new work clear of the north-facing ground.
+    southern_notch = exp(-((x + 23) / 11)**2 - ((z - 37) / 11)**2)
+    northern_notch = exp(-((north_clearance - 7) / 4.6)**2 - ((z + 5.1) / 13)**2)
+    height -= 9.0 * southern_notch + 12. * northern_notch
+    for rock in OUTCROPS:
+        height = rock.above(x, z, height)
+    return height
