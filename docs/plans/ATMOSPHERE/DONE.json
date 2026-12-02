@@ -1164,7 +1164,7 @@
     {
       "id": "WP18",
       "name": "The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "SHOWCASE:WP7",
         "SHOWCASE:WP11"
@@ -1204,16 +1204,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "SHOWCASE needs to make the west lookout\u2019s drop and the dune relief visible at the sunset stop.",
-        "work": {
-          "commit": "23d86ebbd1e697b9375a1483c51832a4b975772c",
-          "branch": "main"
-        },
-        "handoff": ".orchestrate/evidence/ATMOSPHERE/WP18-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

@@ -1820,12 +1820,12 @@
       }
     },
     "WP18": {
-      "definitions": "4e12fa1ded51fb1a7e8327394c81951c8a1dec6056472ceb306be3bea6a96719",
+      "definitions": "44c26c9ee4d967863ee9383b750602ac581b464ab165b7c17e54df69d59486ff",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must ",
-        "at": "2026-12-01T20:25:33Z"
+        "task": "ATMOSPHERE WP18 is Blocked: Needs Dependency: SHOWCASE needs to make the west lookout's drop and the dune relief visible",
+        "at": "2026-12-02T03:15:02Z"
       },
       "ends_stretch": true
     }
@@ -1998,11 +1998,15 @@
     {
       "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must place the look fixes (`ATMOSPHERE` sky, haze and terrain edge, the portable Sun, and this module's scatter and balloon content) and main must pass its check, then WP8's captures and its attended sitting (needs_access: built-in display awake for WP8.6, WP8.7 and WP8.14) can run. Its work is on branch build/showcase at 97e0be2b93c2, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP8: builder: <where the plan provides it>`.",
       "at": "2026-12-01T20:25:33Z"
+    },
+    {
+      "task": "ATMOSPHERE WP18 is Blocked: Needs Dependency: SHOWCASE needs to make the west lookout's drop and the dune relief visible at the sunset stop. The builder's handoff is .orchestrate/evidence/ATMOSPHERE/WP18-handoff.md: the hard horizontal edge at the sunset stop is a depth discontinuity between the near shelf (55 m) and the distant floor (1,958 m), not lighting. Place the terrain relief or an approved west-stop composition in SHOWCASE (likely beside WP10's scatter and balloons), and requeue ATMOSPHERE WP18 behind it. Owner's bar: gorgeous sunsets, shipped-game look.",
+      "at": "2026-12-02T03:15:02Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-01T20:25:33Z"
+    "host": "claude",
+    "at": "2026-12-02T03:15:02Z"
   },
   "design_history": [
     {
