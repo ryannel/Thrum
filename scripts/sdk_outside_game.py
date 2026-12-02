@@ -190,9 +190,8 @@ def read_json(path):
         return None
 
 
-def magenta(pixels):
-    return sum(1 for r, g, b in zip(pixels[::4], pixels[1::4], pixels[2::4])
-               if r > 165 and g < 95 and b > 165)
+def pixel_count(pixels, included):
+    return sum(included(r, g, b) for r, g, b in zip(pixels[::4], pixels[1::4], pixels[2::4]))
 
 
 def capture(folder, label, player):
@@ -215,7 +214,9 @@ def capture(folder, label, player):
                    input=pixels, check=True)
     (folder / f"{label}.rgba").unlink()
     document.update(world=world, rgba_sha256=hashlib.sha256(pixels).hexdigest(),
-                    rgba_magenta=magenta(pixels), picture=png.name)
+                    rgba_magenta=pixel_count(pixels, lambda r, g, b: r > 165 and g < 95 and b > 165),
+                    rgba_cyan=pixel_count(pixels, lambda r, g, b: r < 115 and g > 170 and b > 130),
+                    picture=png.name)
     (folder / f"{label}.json").write_text(json.dumps(document, indent=2) + "\n")
     return document
 
@@ -251,8 +252,21 @@ def ready_window(log, folder, player, activator, previous=None):
     return pid
 
 
-def steering(folder, player, label):
-    before = capture(folder, label + "-before", player)
+def capture_matching(folder, player, label, suitable):
+    serial = 0
+
+    def next_picture():
+        nonlocal serial
+        name = f"{label}-{serial}" if serial else label
+        serial += 1
+        frame = capture(folder, name, player)
+        return frame if suitable(frame) else None
+
+    return wait_for(next_picture, label, timeout=15)
+
+
+def steering(folder, player, label, suitable=lambda _: True):
+    before = capture_matching(folder, player, label + "-before", suitable)
     key(folder, "down D")
     walked = wait_for(
         lambda: _steering_capture(folder, player, label, before["world"]["pose"][0]),
@@ -296,7 +310,7 @@ def prove_mac(folder, log):
             previous.unlink()
         with mac_window(log, tool, env, game, captures, *args) as window:
             pid = ready_window(log, captures, window, activator)
-            before, after = steering(captures, window, name)
+            before, after = steering(captures, window, name, lambda frame: frame["rgba_cyan"] > 10)
             assert after["tick"] > before["tick"] and before["rgba_magenta"] == 0
             if name == "default":
                 atomic_write(ship, replacement.read_bytes())
@@ -305,11 +319,13 @@ def prove_mac(folder, log):
                 rules = game / "src/rules.rs"
                 edit(rules, "SHIP_START_Y: i32 = -6", "SHIP_START_Y: i32 = -3")
                 pid = ready_window(log, captures, window, activator, previous=pid)
-                after_rule = capture(captures, "after-rule-edit", window)
+                after_rule = capture_matching(captures, window, "after-rule-edit",
+                                              lambda frame: frame["rgba_magenta"] > 10)
                 assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
                 edit(rules, "at.position.x =", "let _forbidden = 2.0_f32 * 8.0;\n    at.position.x =")
                 wait_for(lambda: "float_arithmetic" in log.read_text(), "portable-rule refusal")
-                invalid = capture(captures, "after-refused-rule", window)
+                invalid = capture_matching(captures, window, "after-refused-rule",
+                                           lambda frame: frame["rgba_magenta"] > 10)
                 assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
                 assert "src/rules.rs:" in log.read_text()
                 edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")

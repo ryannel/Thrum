@@ -1288,3 +1288,8 @@
 ### WP3 headless dependency guard review follow-up
 
 - WP3.4 now resolves Skylark alone with default features disabled and checks the target-specific normal dependency graph in the repository guard that runs on every `./dev check`. The standalone frame proof uses the same assertion, and still builds the real headless game and checks the compiler refusals. [Mac build, frame tests and manifest control](../../../.orchestrate/evidence/GAME-SDK/WP3/review6-frame-proof.md)
+
+## WP23 standalone authoring and scene restart
+
+- 2026-12-02 The installed Rust tool and the checkout alias share the cooker, catalog and checked-game pipeline. The outside templates build and test at the pinned Git revision with no Python on the path. All seven item commands passed, including live sheet edits on Mac Metal and Chrome WebGPU, restored scene values, and the four typed Mac fallbacks. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/README.md)
+- The Mac rebuild starts another native process and window after a successful build. It restores the scene, but this is not the same-window behavior stated in the design. The work is unmerged while that requirement is resolved. [Handoff](../../../.orchestrate/evidence/GAME-SDK/WP23-handoff.md)

@@ -207,7 +207,7 @@ fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io
     });
     let headers = read_headers(&mut reader, address)?;
     if method == Some("POST") && path == "/entry" {
-        return receive_entry(reader, edition, headers, generation);
+        return receive_entry(reader, edition, &headers, generation);
     }
     drop(reader);
     let edition = edition.lock().expect("game server edition");
@@ -266,7 +266,7 @@ fn read_headers(reader: &mut BufReader<&mut TcpStream>, address: &str) -> io::Re
 fn receive_entry(
     mut reader: BufReader<&mut TcpStream>,
     edition: &Mutex<Edition>,
-    headers: Headers,
+    headers: &Headers,
     generation: Option<u64>,
 ) -> io::Result<()> {
     let Some(length) = headers.length.filter(|_| headers.local_origin) else {
