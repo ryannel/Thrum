@@ -1161,6 +1161,11 @@
 
 - WP3.7 now drives Skylark's scripted Tab taps from acknowledged cursor transitions inside the Mac window. The verifier needs only window activation. The configured Metal check recorded both games presenting, Skylark acquiring, releasing and reacquiring the real pointer, and both T2 capture modes passing. [Mac proof](../../../.orchestrate/evidence/GAME-SDK/WP3/window-local-metal-proof.md)
 
+### WP3 checkpoint, pointer gesture and catalog review follow-up
+
+- A following camera now retains teleports through intervening commits and discarded pictures until a picture submits. Metal and Chrome submitted the cut after three commits with the newest tick's cut flag clear, then resumed damping. [Metal](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-metal-proof.md) · [Chrome](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-chrome-proof.md)
+- The browser reads the current context from the screen when a gesture arrives. A click in Skylark's menu before the first grab delivered both edges and made no lock request. The catalog CLI now points to the exact invalid frame-list entry, even when its spelling names a valid clip earlier in the file. [Pointer](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-pointer-proof.md) · [Catalog](../../../.orchestrate/evidence/GAME-SDK/WP3/review4-catalog-proof.md)
+
 ### The first outside game's requirements (2 December 2026)
 
 - 2026-12-02 User, as the swarm-survival game's session relayed it: "when we miss something we'd expect a mature trend leading game engine to provide then we give that as a requirement to thrum to support. We're going to build out and harden thrum through this work. It's a dog fooding exercise." And: "We want thrum to have an amazing developer experience for people building games. how should thrum be packaged for them in 2026 if we look towards trend modern leading game engines as examples." And, of co-op: "let's get this hosted". They are decisions O9 to O11.
