@@ -261,10 +261,11 @@ def repin_fixture(folder, log, game, env, revision, rules):
     files = ("Cargo.toml", "ship-rules/Cargo.toml", "Cargo.lock")
     for relative in files[:-1]:
         manifest = alternate / relative
-        edit(manifest, revision, old_revision)
+        edit(manifest, f'rev = "{revision}"', f'rev = "{old_revision}"')
     run(log, ["cargo", "generate-lockfile"], alternate, env)
     repair = f"cargo install --locked --git {env['THRUM_SOURCE_URL']} --rev {old_revision} thrum-cli"
-    resolved = json.loads(run(log, ["cargo", "metadata", "--locked", "--format-version=1"], alternate, env))
+    metadata = run(log, ["cargo", "metadata", "--locked", "--format-version=1"], alternate, env)
+    resolved = json.loads(next(line for line in metadata.splitlines() if line.startswith('{"packages":')))
     sdk = [p for p in resolved["packages"] if p["name"] == "thrum"]
     assert len(sdk) == 1 and sdk[0]["source"].endswith("#" + old_revision)
     target = Path(env["CARGO_TARGET_DIR"])
@@ -787,7 +788,7 @@ def prove_review_commands(folder, log):
         assert record["world"][-1]["pose"][0] > record["world"][0]["pose"][0]
     # With real Cargo, repin all three Git declarations without touching the old lock.
     old_revision = subprocess.check_output(["git", "rev-parse", revision + "^"], cwd=ROOT, text=True).strip()
-    edit(game / "Cargo.toml", revision, old_revision)
+    edit(game / "Cargo.toml", f'rev = "{revision}"', f'rev = "{old_revision}"')
     build = game / "build-proof"
     build.mkdir()
     (build / "original").write_bytes(b"pre-existing build data")
