@@ -401,7 +401,7 @@
     {
       "id": "WP7",
       "name": "The game\u2019s GPU tests wait for submitted work and advance the world on demand",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The same submitted pixels, frame identities and committed ticks decide the GPU correctness cases on a busy Mac. Genuine device errors, overload and hangs remain observable.",
       "items": [
         {
@@ -411,8 +411,8 @@
           "lock": "gpu",
           "ask": "Trace the inner capture wait and the surrounding generation and refusal loops. Can pending capture cause a second submission, lose a retirement or expire on elapsed time? Check the named sprite result and the affected sibling fixture runs under ordinary builder load.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/WP7.1.log",
           "verdict": "",
           "review": ""
         },
@@ -423,8 +423,8 @@
           "lock": "gpu",
           "ask": "Trace both the resident worker and render observation across pause, device replacement and resume. Does the frame correspond to the acknowledged tick? Verify the original GPU and per-case assertions, including the deliberate elapsed interval while paused in the lifecycle test, on the shared fixtures.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/WP7.2.log",
           "verdict": "",
           "review": ""
         },
@@ -434,8 +434,8 @@
           "check": "cargo nextest run --locked --offline -p v1-game --lib --no-tests=fail -E 'test(=host::world::tests::inline_overload_reports_once_and_drains_over_display_drives)' && cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(gpu_progress_under_controlled_delay)'",
           "ask": "Does gpu_progress_under_controlled_delay confirm the original submission on delayed success and the producer error on failure? In a child running as plain cargo test would, with normal output capture and no runner watchdog, does a connected silent producer trigger the kit\u2019s own nonzero exit and visible operation and frame, tick or generation? Check the child result against an independent outer bound and verify that a delivered result disarms the guard. Does the clock regression hold time fixed before one tick, and does the overload control use the production queue and service limits? Trace the fixture table to the shared support, including the autonomous-world integration case on native proving builds.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/WP7.3.log",
           "verdict": "",
           "review": ""
         },
@@ -446,8 +446,8 @@
           "lock": "gpu",
           "ask": "Does the recorded pass use the saved observation after the worker acknowledges tick 2 or later? Trace the controlled clock and completion wait to the submitted frame, and compare the identity and precision assertions with the original case.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/WP7.4.log",
           "verdict": "",
           "review": ""
         },
@@ -458,8 +458,8 @@
           "lock": "gpu",
           "ask": "Trace the copy, map callback, retirement and source capture to the guarded waits for the original submission. Do the comparisons still use the presented pixels and matching sample for each format on the recorded run?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/WP7.5.log",
           "verdict": "",
           "review": ""
         }
