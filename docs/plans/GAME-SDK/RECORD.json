@@ -2247,7 +2247,7 @@
         {
           "verdict": "fail",
           "commit": "33151eebdb95fbad9d7c7f8d5f2a5ff812927432",
-          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review-3.md",
           "items": {
             "WP23.1": "pass",
             "WP23.2": "pass",
@@ -2286,6 +2286,43 @@
             "turns": 1
           },
           "at": "2026-12-02T22:10:43Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "439d20ef8debb9fed6df66776250f087126fda1e",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass",
+            "WP23.3": "pass",
+            "WP23.4": "pass",
+            "WP23.5": "pass",
+            "WP23.6": "pass",
+            "WP23.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "A running tool rebuilds a game against a different SDK revision",
+              "repeat": false
+            }
+          ],
+          "summary": "WP23 fails on one design requirement outside its seven items. An already-running tool rebuilt and launched a game after its manifest and lockfile moved to a different SDK revision, while a fresh command on the same files refused the mismatch. All seven items pass, and both Must Fix findings from the previous review are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 136847,
+            "cached": 5113856,
+            "output": 18320,
+            "turns": 1
+          },
+          "at": "2026-12-02T23:08:35Z"
         }
       ],
       "authorised": {
