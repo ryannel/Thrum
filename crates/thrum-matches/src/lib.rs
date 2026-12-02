@@ -243,7 +243,7 @@ impl Service {
         request: &mut Request,
         origin: Option<&str>,
     ) -> Result<Reply, Refusal> {
-        let length = head.length(self.config.request_bytes)?;
+        let length = head.length()?;
         if head.method == "OPTIONS" {
             return if origin.is_some()
                 && length == 0

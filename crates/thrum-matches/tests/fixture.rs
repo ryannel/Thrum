@@ -322,12 +322,16 @@ pub(super) fn read_answer(socket: TcpStream) -> Answer {
         .expect("status code")
         .parse()
         .expect("numeric status");
-    let len = head
-        .lines()
-        .find_map(|line| line.strip_prefix("Content-Length: "))
-        .expect("framing")
-        .parse()
-        .expect("body length");
+    let len = if status == 204 {
+        assert!(!head.contains("Content-Length:"));
+        0
+    } else {
+        head.lines()
+            .find_map(|line| line.strip_prefix("Content-Length: "))
+            .expect("framing")
+            .parse()
+            .expect("body length")
+    };
     let mut bytes = vec![0; len];
     reader.read_exact(&mut bytes).expect("whole response body");
     let body = if len == 0 {

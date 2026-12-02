@@ -158,6 +158,8 @@ fn direct_pending_total_form_and_deadline() {
     let api = service.api;
     api.send(false, &Api::headers("/resolve", 513, ""))
         .refusal("too_large");
+    api.send(false, &Api::headers("/resolve", 450, ""))
+        .refusal("too_large");
 
     let mut socket = api.socket(false).expect("one request connection");
     socket

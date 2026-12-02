@@ -80,7 +80,7 @@ pub struct Config {
     pub creates_per_minute: usize,
     /// Wrong-code answers allowed per client per minute.
     pub misses_per_minute: usize,
-    /// Maximum bytes of the request head or body, independently.
+    /// Maximum combined bytes of the request head and body.
     pub request_bytes: usize,
     /// How long the whole request may take to arrive.
     pub request_wait: Duration,

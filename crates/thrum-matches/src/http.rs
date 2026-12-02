@@ -83,10 +83,16 @@ impl Reply {
         let mut bytes = Vec::new();
         write!(
             bytes,
-            "HTTP/1.1 {}\r\nConnection: close\r\nCache-Control: no-store\r\nVary: Origin\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
+            "HTTP/1.1 {}\r\nConnection: close\r\nCache-Control: no-store\r\nVary: Origin\r\n",
             self.status,
-            self.body.len()
         )?;
+        if self.status != "204 No Content" {
+            write!(
+                bytes,
+                "Content-Type: application/json\r\nContent-Length: {}\r\n",
+                self.body.len()
+            )?;
+        }
         self.cors(origin, &mut bytes)?;
         write!(bytes, "\r\n{}", self.body)?;
         socket.write_all(&bytes)?;
@@ -97,7 +103,8 @@ impl Reply {
 pub(crate) struct Head {
     pub(crate) method: String,
     pub(crate) path: String,
-    pub(crate) fields: Vec<(String, String)>,
+    bytes_left: usize,
+    fields: Vec<(String, String)>,
 }
 
 pub(crate) fn field_name(value: &str) -> bool {
@@ -116,7 +123,7 @@ impl Head {
             .map(|(_, value)| value.as_str())
     }
 
-    pub(crate) fn length(&self, limit: usize) -> Result<usize, Refusal> {
+    pub(crate) fn length(&self) -> Result<usize, Refusal> {
         if self.field("transfer-encoding").is_some() || self.field("expect").is_some() {
             return Err(Refusal::NotUnderstood);
         }
@@ -134,7 +141,7 @@ impl Head {
             return Err(Refusal::NotUnderstood);
         }
         let size = value.parse::<usize>().map_err(|_| Refusal::TooLarge)?;
-        if size > limit {
+        if size > self.bytes_left {
             return Err(Refusal::TooLarge);
         }
         Ok(size)
@@ -224,6 +231,7 @@ impl Request {
         Ok(Head {
             method: method.into(),
             path: path.into(),
+            bytes_left: left,
             fields,
         })
     }
