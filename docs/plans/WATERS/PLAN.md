@@ -123,6 +123,14 @@ Use the retained [dawn hold and craft crossing](../../../.orchestrate/evidence/W
 [cut](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/cut.mp4) with its
 [history receipt](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/cut.json) for WP14.6.
 
+## WP33 Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera
+
+Main's `workspace-tests` fails on this now and then, so it goes first. Start from the
+[design](DESIGN.md#held-frames-repeat-wp33) and the [planner's probes](../../../.orchestrate/evidence/WATERS/WP33/diagnosis.md):
+they say what the fault is not, and that the next step is to read back what the surface's vertex stage reads
+on a differing frame and a commonest frame of one hold. Write the held tests first and see them fail at the
+cost route's yard camera 7.
+
 ## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
 
 Start with the [research spike and isolated prototype](DESIGN.md#gale-crests-and-whitewater-wp30).

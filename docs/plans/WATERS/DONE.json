@@ -2498,6 +2498,26 @@
       ]
     },
     {
+      "id": "WP33",
+      "name": "Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera",
+      "status": "not_started",
+      "quality_bar": "A held frame is one image, as a paused frame is in a shipped game. In motion the gale looks as it did: the same waves, the same mesh, the same draws.",
+      "items": [
+        {
+          "id": "WP33.1",
+          "statement": "On portable Metal, with the wind at Gale and the water drawn, the island submits identical pixels on every frame of each hold in the design's table of held views: 120 frames at each of the eight views of the yard arm that `wet_provider_gpu` builds with no provider, 60 frames at yard cameras 0, 6 and 7 of the yard's cost route, and 120 frames at the plain island's `LAKE_HIGH`, each at 384\u00d7216 with temporal sampling off, at the held times the table gives, after one history reset. No pixel of any frame of a hold differs from that hold's first frame. `wet_provider_gpu`'s gale case passes as it is written today. Guard: the holds run as long tests in water-scene's `it` binary on main. Record: one passing run of the holds and of the gale case on the repair; each product that differed between two frames of one hold, with its values on a differing frame and a commonest frame before the repair and on two frames after; and one run of the holds on the repair's parent commit.",
+          "check": "bash -o pipefail -c 'THRUM_REQUIRE_GPU=1 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true rustup run stable cargo test --locked --offline --release -p water-scene --test it -- --ignored held_frames_gpu::gale_ | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\" && THRUM_REQUIRE_GPU=1 rustup run stable cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test wet_provider_gpu -- --exact dry_wetness_provider_is_pixel_exact_in_gale | tee /dev/stderr | grep -F \"test result: ok. 1 passed; 0 failed;\"'",
+          "ask": "1. Does the record name each product that differed between two frames of a single hold before the repair, show its values on both frames, and show it equal on two frames after? 2. Is each change made at that product's producer, with the wave profiles, the surface mesh and each draw's coverage as they were, and with no tolerance, vote, retry or shortened hold added to any test and `wet_provider_gpu` unchanged? 3. Run on the repair's parent commit, do the holds fail at the cost route's yard camera 7? 4. Do the held tests build the three scenes, views, times and frame counts of the design's table, and compare every frame of a hold with its first?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP30",
       "name": "In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close",
       "status": "in_progress",

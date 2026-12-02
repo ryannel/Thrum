@@ -2641,3 +2641,12 @@
   allowance. The existing full-frame sequences at 1x playback supply the proof. WP32 takes the
   right-slope staircase seen late in the crossing at 67% render scale. The two holds measured 3.33
   and 3.23 output pixels of travel. [Review and captures](../../../.orchestrate/evidence/WATERS/WP14-review.md).
+
+- 2026-12-02 WP33 planned ahead of WP30. Main's `workspace-tests` fails now and then on
+  `wet_provider_gpu`'s gale case, and its bisect named WP14's `3de63bb2c9d4`. That commit is not the cause:
+  the same assertion, pixel and colours failed on 27, 28, 29 and 30 November, before any mirror commit, and
+  the yard routes have no mirror. At a held time and camera the gale island's frames differ at random where
+  two surface draws overlap, only at the gale's full horizontal displacement. Which product differs is WP33's
+  to find. `water-scene::controls field_overlay_restores_the_same_submitted_water_when_disabled` also failed
+  in 7 of 112 loaded main runs since 30 November and did not reproduce on a quiet Mac; it is left out of WP33.
+  [Planner's probes](../../../.orchestrate/evidence/WATERS/WP33/diagnosis.md).
