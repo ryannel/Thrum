@@ -533,7 +533,7 @@ Proposed: the planner chose "invite link" to go with "invite code", and "page" f
 What a host with no window owes the program that starts it: binding the address and port it is given, the
 one line it reports its ticket and rule-set identity in, ending itself when its match ends, when it has stood
 empty or when it has run for the longest time it is given, and ending its match when its standard input
-closes. It carries no seat count: a game's seats are built into its host. A host is empty when no player is
+closes, whether or not its output is still read. It carries no seat count: a game's seats are built into its host. A host is empty when no player is
 connected and no seat is kept for one who is away. A host started under it reads no save an earlier host
 wrote and leaves none for a later one. Defined in
 [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract).

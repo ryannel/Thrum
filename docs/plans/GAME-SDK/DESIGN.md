@@ -3722,6 +3722,16 @@ hosts:
   For a host that did not start it says the service could not start a match. For too large and not
   understood, which no choice of a player's causes, it says the game could not ask the service, with the
   word.
+- **A request with no readable answer is a tenth outcome, with a line of its own.** A request to the
+  service can fail with nothing the game can read: the service cannot be reached, the request times out,
+  or what comes back is not the service's JSON with one of the nine words. The standard lobby has one line
+  for all of these, the same on every target, which says the match service could not be reached and to
+  try again shortly, and *Host* or *Join* pressed again asks again. In Chrome this is also what a busy
+  service looks like, as [the service's design](../MATCH-HOSTING/DESIGN.md#1-the-match-service) agrees:
+  the service refuses a busy connection before it has read which page asks, so the browser gives the page
+  a failed request and no word, and a refused preflight does the same before the request is ever sent. So
+  the Chrome build's lobby is never promised the busy word, and shows this line where a Mac or the
+  simulator, which read every refusal's word, show the line for busy. Both say to try again shortly.
 - **Join.** A code reaches the join screen as a ticket does: by a link that opened the game, a launch
   argument or a paste, through [GAME-UI's text drop](../GAME-UI/DESIGN.md#9-text-drops-and-the-clipboard).
   The game asks the service for the code's ticket and joins by it. A code for a match of another build of
@@ -3742,7 +3752,9 @@ hosts:
   given, and when the match has run for the longest time. It is empty when no seat is held: nobody is
   connected, and no seat is kept for a player away inside the grace. So the last player's drop never ends a
   match before their grace does. When its standard input closes it ends the match with `SESSION`'s stopped
-  reason, so every player is told, and exits. It takes no seat count from the service. Run by hand with no
+  reason, so every player is told, and exits. It does so whether or not anything still reads what it
+  prints: a service that was killed leaves nobody to read it, and a line the host cannot write is dropped
+  and ends nothing. It takes no seat count from the service. Run by hand with no
   such values it is the command of [the tool's table](#the-tool), and watches no input.
 - **The longest time is the host's own to keep.** When the match has run for it, the host ends the match
   with `SESSION`'s stopped reason, whoever is seated and with its standard input still open, and exits
@@ -5476,7 +5488,7 @@ work packages of other modules that have not started.
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick | Its own WP6 |
 | WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, and a 3D match rehearsed with no window | `SESSION:WP7` |
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome | `GAME-UI:WP6` |
-| WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
+| WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux. An exported game's sound is WP18's to prove, and an export free of the dev link's code is WP28's | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, the guard that keeps it clear of the engine's internals, the opening line of the other modules' guides, and `llms.txt` | Its own WP27, for the playable examples |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; local settings, which `Mix` is the first of, with `Screen<T>` for one and its value kept on this machine; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
@@ -5847,6 +5859,8 @@ first work package that has everything it uses, so no item waits on a later one.
   code alone, and one restarted after the grace joins as a new stay; a game of two seats hosted through the
   service, which seats two and refuses a third as full with the lobby's words, where the same test with a
   game of four seats seats the third; each refusal of the service shown with its own line of the lobby; a
+  service that cannot be reached, and one whose answer is not its JSON, each shown with the lobby's line
+  for no readable answer, after which the same press asks again and succeeds once the service answers; a
   game with no service named hosts and joins by ticket as WP5 proved; a game that names a service and a
   page, whose `invite.link()` is the page's address, path included, with the code as its fragment, and one
   that names a service and no page, whose link is `None` and whose button copies the code; `thrum serve`
@@ -5854,7 +5868,8 @@ first work package that has everything it uses, so no item waits on a later one.
   contract's three values, which holds the port it was given, reports one line with its ticket and identity,
   ends itself when nobody has joined for the empty time, stays up while its only player is away for longer
   than the empty time and less than the grace and seats them again, and ends its match with the stopped
-  reason when its standard input closes. **The longest time, kept by the host:** `thrum serve` started with
+  reason when its standard input closes, also when its standard output was closed first, with the seated
+  peer told the stopped reason and the process gone within five seconds. **The longest time, kept by the host:** `thrum serve` started with
   a longest time the test outlasts and an empty time it never reaches, with one peer seated and connected
   throughout and the test holding the host's standard input open to the end: the peer is told the match
   ended with the stopped reason no earlier than the longest time, and the process exits by itself within
@@ -5872,7 +5887,11 @@ first work package that has everything it uses, so no item waits on a later one.
   game's page and joins that same match, with one roster and one code on both screens; the simulator
   joined from an address it is opened with; all three through `TRANSPORT`'s relay at A0's conditions for
   ten minutes, with the Chrome page reloaded once and back in its seat and every machine's digests equal;
-  and the copy button in Chrome putting the same link on the clipboard. Its inspection is of the lobby:
+  and the copy button in Chrome putting the same link on the clipboard; and, with that service's total of
+  unfinished requests held by slow senders, the invite link opened in Chrome shows the lobby's line for
+  no readable answer and never the busy line, where a Mac window that joins by the code then shows the
+  busy line, and the Chrome lobby's *Join* pressed again once the service has room joins the match. Its
+  inspection is of the lobby:
   the code large enough to read aloud, and what a player is told while a match is found, when the builds
   differ and when the match is full.
 - **WP27:** each export run in a folder that holds only the export, with the game's folder and the engine's

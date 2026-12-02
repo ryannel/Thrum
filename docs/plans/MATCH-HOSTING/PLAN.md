@@ -14,6 +14,8 @@ Read [Mechanisms](DESIGN.md#mechanisms), [Interfaces](DESIGN.md#interfaces) and
 - Assumption: nothing is deployed, rented or registered by an agent. WP1 and WP2 run on this Mac, with a Linux container standing in for a rented machine, and WP4 is your step.
 - Assumption: a friend joins by a link that carries the code, or by pasting the code. Typing a code into the game waits for the interface's text field.
 - Assumption: on one machine a match ends with its host, and every match ends when the service that started it stops or crashes. Players are told the match was stopped, except when the whole container is killed, and a restarted service starts empty. Matches that carry on while the service restarts come with WP5.
+- Assumption: a web build that asks the match service while it is too busy to take the request is told only that the service could not be reached and to try again shortly. A browser will not let a page read that refusal. The Mac and simulator builds are told the service is busy.
+- Assumption: behind your HTTPS proxy, the service keeps one player's pending requests from crowding out another's, as long as the proxy passes each request on whole, as nginx, Caddy and HAProxy do. Tests stand in for the proxy until WP4, which tries it with the real one on the rented machine.
 - Assumption: a game's seat count is the game's own line and is the same for every match of it. A player who hosts cannot ask for a smaller match.
 - Assumption: a match the service starts begins with no saved run and keeps none after it ends, so two groups never see each other's saves. Friends who want to continue a saved run host it by hand. Continuing a hosted run in a later match would need accounts, and is not planned.
 - Assumption: a game says its own website address, on the line where it names the match service. The invite link is that address with the code. The service is not told it.
@@ -36,9 +38,19 @@ service's log, which is where the record driver reads the digests. The page keep
 `sessionStorage`, so the return is a reload of that tab, not a new one. `Host::roster` already says who is
 connected and who is away. Keep the record driver in the working folder.
 
+WP1.6 kills the service while the proof host is writing a row a tick. `socket-host`'s loop returns on the
+first row it cannot write, and after `stop()` it sends the last state only by going round again, so a host
+that reused it would exit with its player told nothing. The new way to be started drops a row it cannot
+write and keeps serving its links until the stopped reason is sent
+([the contract](DESIGN.md#2-the-launch-contract)). WP1.7's page reads no word from a busy service, by
+[the design's rule](DESIGN.md#1-the-match-service): its row for that resolve says only that no answer could
+be read.
+
 WP1.4's test file is behind `thrum-transport`'s `native` feature, so add the package with that feature to
 the main-tier list, as [the settings](../../../ORCHESTRATE.md) ask of a test behind a Cargo feature. For
-tests that need two connecting addresses, this Mac has `127.0.0.1` and `::1` with no setup.
+tests that need two connecting addresses, this Mac has `127.0.0.1` and `::1` with no setup. For WP1.2's
+proxy cases the test is the proxy: it connects from the address configured as the proxy's and writes the
+header.
 
 ## WP2 The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it
 

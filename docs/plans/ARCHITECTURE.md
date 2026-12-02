@@ -3351,7 +3351,7 @@ exact. Once built, each belongs to its owner.
     proof host, which keeps [the launch contract](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) whole: it
     binds the address and port it is given, starts its match with no control file, ends itself when it has
     stood empty or run for the times it is given, and ends its match with `SESSION`'s stopped reason when
-    its standard input closes; and a way for the proof's Chrome page to take an invite code and a match
+    its standard input closes, dropping a row it can no longer write; and a way for the proof's Chrome page to take an invite code and a match
     service's address from its own address and resolve the code itself. The ways the proof host and its
     page are started today, and what they print, do not change. In `GAME-SDK` WP28: the conditioner put round a real
     link, behaving as the conditioned in-memory link does, compiled only into a game built with the SDK's
