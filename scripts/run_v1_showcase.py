@@ -361,8 +361,9 @@ def mac_exit_controls(run, store, row, stops, *, edit_source=None):
 
 
 def chrome_exit_stops(run, source, row, *, lock=True):
+    # Retire each stop's device before unloading it so Chrome does not drain six devices at shutdown.
     command = ['node', str(CHECKER), '--case', 'exit-stops', '--cook', str(COOK), '--web-root', str(WEB),
-               '--assets-source', str(source), '--output', str(run)]
+               '--assets-source', str(source), '--output', str(run), '--verify-owned-shutdown']
     env = dict(os.environ, THRUM_SHOWCASE_EXIT_QUERY=urllib.parse.urlencode(row['select']))
     log_path = run.with_suffix('.log')
     with log_path.open('w') as log:

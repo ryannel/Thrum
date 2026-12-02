@@ -297,3 +297,6 @@
 - The merge gate exposed an old absolute height in the rain model test. The regenerated layout raises boulder row
   3801 by 3.2 cm. The test locates the same face 37 in plan view, reads its current position from the shipped layout,
   and still checks the canopy transition and the original CPU–Metal tolerances. No rain runtime or data changed.
+- The merged WP11.4 check passed all six browser stops, then Chrome's teardown watchdog stopped the row before
+  the flythrough. The exit-stop runner now uses the browser checker's existing owned-shutdown path to retire
+  each stop's WebGPU device before unloading the page and verify that Chrome exits cleanly.
