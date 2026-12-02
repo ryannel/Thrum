@@ -2111,6 +2111,32 @@
         "by": "plan",
         "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm",
         "at": "2026-12-02T11:44:20Z"
+      },
+      "ready_for_review": {
+        "commit": "7dae12b8b07edd747b710c9f6e2b73d665cb5c27",
+        "checked": "7dae12b8b07edd747b710c9f6e2b73d665cb5c27",
+        "at": "2026-12-02T20:01:29Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 730880,
+          "cached": 65571584,
+          "output": 176329,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 730880,
+          "cached": 65571584,
+          "output": 176329,
+          "turns": 4
+        }
       }
     },
     "WP24": {
