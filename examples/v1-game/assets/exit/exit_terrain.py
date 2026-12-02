@@ -63,21 +63,28 @@ def elevation(x, z):
             profile = math.exp(-max(0., math.hypot(along, across) + rough)**1.75)
         land += rise * profile
 
-    # Curved dunes cross the opening at increasingly high sight angles.
-    # Their short lee faces turn toward the lookout. In ridge shadow the
-    # bright shoulder, dark face, and hazier silhouette still separate.
+    # Separate barchans, with visible gaps between the crescents. Their
+    # compact, convex backs turn away from the lookout; the steeper lee
+    # faces and tapered horns face the wash.
     dunes = 0.
-    for depth, centre, span, rise, bend, turn in (
-        (1130, 88, 470, 55, 190, -.24),
-        (1690, -89, 625, 89, -225, .20),
-        (2260, 225, 900, 119, 310, -.15),
-        (2950, -173, 1010, 139, -320, .12),
-        (3690, 267, 1150, 146, 340, -.16),
+    for depth, centre, span, rise, length, angle in (
+        (790, 106, 113, 69, 108, -.35),
+        (1130, -75, 186, 98, 170, .27),
+        (1515, 245, 245, 120, 194, -.22),
+        (1950, -245, 311, 135, 250, .25),
+        (2500, 40, 390, 142, 290, -.15),
+        (3230, 405, 380, 133, 304, -.26),
+        (3710, -435, 400, 139, 336, .30),
     ):
-        side = (z - centre) / span
-        crest = depth + bend * (1 - math.exp(-3.2 * side**2)) + turn * (z - centre)
-        offset = -x - crest + 39 * valley.noise(depth, z, 250)
-        dunes += rise * math.exp(-.88 * side**2 - (offset / (92 if offset < 0 else 244))**2)
+        along = -x - depth
+        across = z - centre
+        side = (across - angle * along) / span
+        if abs(side) >= 1:
+            continue
+        crest = along + .88 * length * side**2 + angle * across
+        width = length * (.41 if crest < 0 else 1.24) * (1 - .50 * side**2)
+        profile = (1 - smooth(0, width, abs(crest))) * (1 - side**2)**1.17
+        dunes += rise * profile
 
     basin = smooth(-4800, -4000, x) * (1 - smooth(-200, -92, x))
     basin *= smooth(-1930, -1020, z) * (1 - smooth(1080, 1900, z))
