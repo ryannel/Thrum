@@ -92,7 +92,10 @@ class Consumer:
 "#,
         ),
         ("scripts/nested/__init__.py", ""),
-        ("scripts/nested/paths.py", "from .roots import ROOT as PROJECT"),
+        (
+            "scripts/nested/paths.py",
+            "from .roots import ROOT as PROJECT",
+        ),
         (
             "scripts/nested/roots.py",
             "from pathlib import Path\nROOT = Path(__file__).resolve().parents[2]",
