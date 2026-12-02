@@ -379,3 +379,8 @@
 - 2026-12-02 WP24 follows the external game rules wrapper moved by GAME-SDK WP23. A wrapper-only
   change now selects the suite through its declared input outside `scripts/`.
   [Mac selector checks](../../../.orchestrate/evidence/GATE-TIME/WP24/revision/wrapper-selection-after.log)
+- 2026-12-02 WP24 review repair. The selector follows checked-in subprocess operands assembled in
+  a command helper. On the Mac, a scratch edit to the real checker selected the game rules suite
+  even when its command factory returned a checkout-relative path. The earlier scratch filename
+  exclusions held and all 14 frozen landings replayed.
+  [WP24.2 evidence](../../../.orchestrate/evidence/GATE-TIME/WP24/review-fix-2/WP24.2.md)
