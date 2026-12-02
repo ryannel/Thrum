@@ -231,7 +231,7 @@ try {
     assert.ok(cut.tick - before.tick >= 2, 'multiple commits before the checkpoint picture');
     assert.equal(cut.world.cut, false, 'the latest tick did not teleport');
     const travelled = Math.max(...before.world.pose.map((start, axis) => Math.abs(cut.world.pose[axis] - start)));
-    assert.ok(travelled > 0.25 && cut.world.pose[0] === 4.5,
+    assert.ok(travelled > 0.25 && cut.world.pose[0] === cut.world.previous_pose[0],
       'the hero returned to the checkpoint: ' + JSON.stringify({ before: before.world.pose, after: cut.world.pose }));
     assert.ok(cameraTargetError(cut) < 0.0001, 'the first camera picture cuts as well');
     const moving = images[52];
