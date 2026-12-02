@@ -297,7 +297,7 @@
     {
       "id": "WP6",
       "name": "The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its `gap` outlasts the deadlines the test sets while it holds the runner.",
       "items": [
         {
@@ -306,8 +306,8 @@
           "inspect": "On the checkout under review, in your own shell and not through the script's `check` command, set `ORCHESTRATE_SCRIPT` to the installed orchestrate script your prompt names, which must be 3.5.1 or later, and run `PYTHONPATH=scripts python3 -m unittest -v test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict`. 1. Does the test report `ok`, not a skip, and the run end `OK`?",
           "ask": "Read `test_quiet_dispatch_and_verdict`. 1. Is the hourly runner started, observed, held and released only through the fixture's `Main-branch check` settings line, the `main-check` command and the result it prints, with no call into or patch of orchestrate's main-check functions, no run record or flight file the test writes or reads itself, and no change to `ORCHESTRATE_ITEM_CHECK` in the environment of the commands it runs? 2. Does each wait the test makes while it holds the runner have a deadline that fails the test, and is the fixture's `gap` longer than those deadlines together? 3. Does the test still assert both checks-only orders, the admitted pass and the eight verdict cases?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP6/quiet-dispatch.log",
           "verdict": "",
           "review": ""
         },
@@ -316,8 +316,8 @@
           "statement": "With the installed orchestrate script, 3.5.1 or later, every test in `scripts/test_exact_baselines.py` passes outside an item check, as the test command's script suites run the file. This is the file in which main's `workspace-tests` check failed.",
           "inspect": "On the checkout under review, in your own shell and not through the script's `check` command, set `ORCHESTRATE_SCRIPT` to the installed orchestrate script your prompt names, which must be 3.5.1 or later, and run `python3 -m unittest discover -v -s scripts -p test_exact_baselines.py`. 1. Does the run end `OK`, with no failure, error or skip?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite.log",
           "verdict": "",
           "review": ""
         }

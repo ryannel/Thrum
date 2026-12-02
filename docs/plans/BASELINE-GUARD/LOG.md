@@ -378,3 +378,11 @@
   merge's `./dev check` runs the file unmarked. Suggestion taken: the `gap` outlasts the test's deadlines.
   [What changed](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/design-review-fixes.md) ·
   [Trial under the mark](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/item-marker.log)
+
+- 2026-12-02 WP6 built. The hourly fixture starts and lists `workspace-tests` through `main-check`.
+  A one-hour gap holds the scheduled runner beyond the fixture's deadlines. The fixture releases the
+  listed PID and verifies that the admitted batch refused the reverse launch and left the latest check result
+  unchanged. The two checks-only orders, admitted pass and eight motion verdict cases remain covered.
+  Verified on the M3 Max with orchestrate 3.5.1 outside item checks.
+  [WP6.1 focused test](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/quiet-dispatch.log) ·
+  [WP6.2 full suite, 28 tests](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite.log)
