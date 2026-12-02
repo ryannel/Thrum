@@ -1498,7 +1498,10 @@ fn overlay_source(
             "    let motion = cascade_motion(input.rest, row.current, row.track, water.carriage.w, water.carriage.y);\n"
         };
         format!(
-            "fn overlay_variance(input: VertexOut) -> f32 {{\n{}
+            "fn overlay_variance(input: VertexOut) -> f32 {{\n
+            // The overlay shades the original raster triangle, like the ordinary sheet.
+            let project_footprint = true;
+            {}
             let row = surface_pixel(input.rest, input.body);
             {motion}{}
             return max(0.0, covariance.x + covariance.z);\n}}",
