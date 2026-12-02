@@ -1822,7 +1822,7 @@
         {
           "verdict": "fail",
           "commit": "14c7bb300bbacaa2d82dc6547f28a10a7a12adb9",
-          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review-6.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -1860,6 +1860,40 @@
             "turns": 1
           },
           "at": "2026-12-02T15:11:38Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "594a2a6282a6620ce8a2feedd4a4727d560bdefb",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass",
+            "WP3.9": "pass",
+            "WP3.10": "pass"
+          },
+          "summary": "All ten items pass. Skylark builds and runs its game tests with the SDK\u2019s default features off, and the regular repository check now rejects a target-specific dependency that would pull networking into that build. On Mac Metal and Chrome WebGPU, Rockfall\u2019s ship stays readable among the falling rocks, and Skylark\u2019s poses, roof edges and following camera make takeoff, landing and checkpoint cuts easy to follow.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 148737,
+            "cached": 5966592,
+            "output": 16908,
+            "turns": 1
+          },
+          "at": "2026-12-02T16:57:31Z"
         }
       ],
       "authorised": {
@@ -1892,6 +1926,13 @@
           "output": 59616,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "594a2a6282a6620ce8a2feedd4a4727d560bdefb",
+        "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+        "checked": "fe2f88cedb9f8a89a6dfee0c751cbf4ea9214bb1",
+        "at": "2026-12-02T16:57:31Z"
       }
     },
     "WP20": {

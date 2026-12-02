@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -674,7 +674,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/review6-frame-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -744,15 +744,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The headless game dependency check does not run in ./dev check",
-          "item": "WP3.4",
-          "different": "Earlier WP3.4 failures concerned frame queries and retained screen dressing. Those behaviours pass. The missing regular check concerns the feature-disabled game dependency graph.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP23",
