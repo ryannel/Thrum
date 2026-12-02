@@ -3020,7 +3020,8 @@ the owner approves it by reading game code. So it is one module, with [a design]
 **Reconciled with the modules it overlaps.**
 
 - **`CREATOR`** (Done) keeps the typed controls model and its views, parameter files, the profile window and
-  the profiler rows, which the SDK's settings use as they are. Its sky kit, its starter and its creator docs
+  the profiler rows, which the SDK's settings use as they are, but for
+  [ruling 18](#seam-rulings-for-track-8)'s addition for a reload. Its sky kit, its starter and its creator docs
   were the public way to make a scene. They stay as built until `GAME-SDK` WP10. `GAME-SDK` WP4 writes the
   starter, stones and the lighthouse on the SDK as new kit games beside them, and WP10 removes the old ones
   and the kit where nothing else uses it, and points the creator guide at the SDK's. G6 stays reached: it was
@@ -3384,6 +3385,18 @@ exact. Once built, each belongs to its owner.
     `SIM-2D`'s log and a planner settles it here.
 17. **The iPhone shell in a project** (`GAME-UI`'s one shell). `GAME-SDK` WP27 writes an Xcode project
     around the shell as built, and changes nothing of it.
+18. **A reload inside the Mac's process** (the frame runtime in `thrum-render`, which is `HOST`'s and the
+    platform modules'; `thrum-controls` and its AppKit panel, which are `CREATOR`'s; the Mac shell in
+    `thrum-app`). Built in `GAME-SDK` WP30. Two additions, and a third thing only where a builder finds
+    the shell must pass one of them through. The frame host takes a scene prepared whole on the device it
+    already has, between two frames, in place of the scene it was drawing, by the path it takes a scene
+    prepared for a replacement device; the device, the surface and the window are not made again
+    ([GAME-SDK](GAME-SDK/DESIGN.md#code-that-reloads)). And the controls model takes a new set of
+    declarations in place of the one it has, whole, with the AppKit panel building its controls again
+    inside the panel it has ([CREATOR](CREATOR/DESIGN.md#declarations-replaced-whole)). A host that is
+    never handed a second scene, and an app that never replaces its declarations, behave as today. Under
+    [track 7's shared-files rule](#off-the-v1-path-track-7) the frame runtime's part lands when no V1 work
+    package that holds it is open.
 
 ### Interfaces (track 8)
 

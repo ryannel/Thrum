@@ -3536,13 +3536,83 @@ the Chrome tab, and on the Mac the process that holds the window, both outlive i
     hosts one game, the SDK's own, through the game contract, and the SDK changes the maker's game
     beneath it. So the rebuilt game's frame functions publish to the renderer that was running, which
     presents to the surface it had, in the window it had. No window, surface or device is made at a
-    reload. The shell needs no change for this, since it never sees the maker's game.
+    reload. The shell never sees the maker's game. What the frame host and the controls panel gain
+    for a reload is in the points on the scene and on the panel below, and is built under
+    [ruling 18](../ARCHITECTURE.md#seam-rulings-for-track-8).
   - **It is steered by that window's events.** The shell goes on handing the SDK the keys, the pointer
     and the window's changes as it did before, and they fill the rebuilt game's action map from its
     first tick.
-  - **The maker sees one window throughout.** It keeps its AppKit window number, its place, its size and
-    its full-screen state, and is not brought to the front. Its picture stands still for the length of
-    the handoff.
+  - **Each build's declarations are its own.** A `prefabs!` or an `ids!` block
+    [registers itself](#2-the-world-entities-components-resources-and-prefabs) from a constructor that
+    runs when its library is loaded, into a list the engine keeps, and the engine is loaded once. So
+    the rebuilt library's blocks register beside the old library's, which stays loaded. Read as one
+    list, that would have the rebuilt game's startup find its one enemy prefab declared twice and
+    refuse it with T0211, hold a renamed record's old `ids!` line against the new content, and read an
+    image's `Prefab<()>` as the old library's declaration of it. So the engine keeps what constructors
+    register **by the library that registered it**. The loader opens a set before it loads a game's
+    library, at the start and at each reload, and closes it when the load returns. macOS runs a
+    library's constructors inside that load, on the thread that asked for it, so every declaration
+    made between the two is that library's, and none made at another time is. Each of the three
+    readers of the list then takes one set, that of the game it serves:
+    - *Registration* adds a declaration to the set that is open while its library loads. A closed set
+      takes nothing more, and the old library's constructors do not run again.
+    - *Startup* is given the set of the library whose `game()` it runs. It compiles that game's prefab
+      catalog and checks that game's content IDs from that set alone. So an enemy each build declares
+      is one prefab in each, and an ID only the old build declares is never asked of the new build's
+      content.
+    - *Decoding.* A reader of an image, a recording, a save or a scene's value is made by the game that
+      reads, and carries that game's set. A `Prefab<N>` is looked up there and nowhere else, so one the
+      rebuilt game declares asking something else of its spawn is refused as the points below say,
+      though the old library still declares it as it was.
+
+    The old game keeps its own set until it is let go, so everything it reads and writes before the
+    handoff, the image it hands over included, is as it would be alone. A game that is one program has
+    one set, the program's, filled as it starts, as today. Prefabs and content IDs are the two kinds a
+    game registers this way, and a later kind is kept the same way.
+  - **The scene is prepared again for the rebuilt game, on the device and surface the process has.**
+    The first preparation took from the game everything that sizes and fills a prepared scene: the
+    world's capacity, which sizes the SDK's retained rows and the renderer's world slots for shapes,
+    sprites and tiles, and the sheets, frames and tiles its assets bring. A rebuilt game may ask
+    otherwise of each, and a slot the old scene never made drops what is written to it: with
+    `max_entities(128)` made `256`, the shape of an entity in slot 128 or above would be missing from
+    the picture while every read of the world was right. So at every handoff, whether the image is
+    installed or the scene entered afresh, the SDK prepares a scene whole from the rebuilt game, as
+    the first preparation does. Nothing of the old game's rows or slots is kept or resized. The frame
+    host takes the new scene between two frames in place of the old one, by the path it takes a scene
+    prepared for a replacement device today, here on the device it already has: the device, its
+    queue, the surface with its configuration and the window are not made again. The old scene is
+    drawn until the new one is taken, and the first frame after it draws each entity at the rebuilt
+    game's first committed pose, with no earlier pose to stand between. That the host takes a scene
+    prepared on the device it has is an addition to the frame runtime.
+  - **The controls panel shows the rebuilt game's settings.** The shell builds the panel's controls
+    once, from the declarations the first game gave, and after that brings only their values up to
+    date. A rebuilt game may declare otherwise with its shape standing: a slider's label or range
+    changed with its field and type as they were, or a control added or taken away. So at every
+    handoff the SDK replaces the declarations of the controls model it lends the shell, whole, with
+    the rebuilt game's, and declares the profiler's group again with its toggle as it stood. The
+    model says its declarations changed, and the panel, where it already brings values up to date,
+    builds its controls again from the model **inside the panel it has**: the same AppKit panel, at
+    its place, shown or hidden as it was. So the maker drags the revised slider through its new range
+    in the session they were in. A model whose declarations are replaced whole, and a panel that
+    follows it, are additions to `thrum-controls`, which
+    [CREATOR's design](../CREATOR/DESIGN.md#declarations-replaced-whole) defines. In Chrome the page
+    reloads and on the simulator the app relaunches, so each builds its view from the new declarations
+    as at any start. [The tools page](#the-tools-page) stays open and lists the controls the rebuilt
+    game answers with.
+  - **A control shows its owner's value after the handoff, and the handoff sets one value only.**
+    [A shared setting's value](#10-content-assets-saves-and-settings) is the world's, so it is what
+    the installed image holds, or what the scene entered afresh gives it. A local setting's is this
+    machine's, as stored. The one value a handoff sets is a value that lies outside the range its
+    control now declares. It is brought to the nearer end of that range and enters as a person's edit
+    to that end would: a shared setting's as a command admitted at the rebuilt game's first tick,
+    which the recording that starts at the reload holds, and a local setting's at once and into this
+    machine's storage. The tool's line names the setting, the value it had and the value it has. So
+    the world, the panel and the tools page never hold a value the control cannot show.
+  - **The maker sees one game window throughout.** It keeps its AppKit window number, its place, its
+    size and its full-screen state, and is not brought to the front. Its picture stands still for the
+    length of the handoff. The controls panel is a second window of the same process, as at any Mac
+    launch, with a window number of its own, and it is kept as well. So the process has the same
+    windows after a reload as before it, and one of them presents the game.
   - **No code is patched and none is unloaded.** The two games share the engine and the image and
     nothing else, so a type's layout may change as at any reload. The old library stays in the process
     until the game is closed, with nothing calling it: after the handoff the SDK holds no rule, function
@@ -3971,7 +4041,9 @@ client of it.
   marks no `teleport`. So an entity edited from x = 0 to x = 100 is rightly drawn at x = 50 in a frame
   half-way through the tick that admitted the edit, while a committed read at that tick gives exactly
   100. A proof holds the read to the new place and each picture to its own two ticks and fraction,
-  whether the picture is the link's or a T2 capture taken beside the game. **A frame of [a session with no
+  whether the picture is the link's or a T2 capture taken beside the game. A picture the system takes
+  of a window carries neither the ticks nor the fraction, so a proof holds one only to a pose at rest,
+  which every frame between two ticks that agree draws alike. **A frame of [a session with no
   window](#an-agents-connection) is drawn at its
   newer tick**, with the fraction at one, whenever that session is not running freely: it has no clock to
   stand between two ticks by, so after a step or an edit the picture shows exactly what a committed read
@@ -5638,7 +5710,7 @@ each capture by its own two ticks and fraction.
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. An exported game's sound is WP18's to prove | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac, in the window the game already had, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac, in the window the game already had, drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
@@ -6139,17 +6211,33 @@ first work package that has everything it uses, so no item waits on a later one.
   [the tools page](#the-tools-page)'s network part, with a delay set and the figures rising. Its inspection
   is of that part of the page beside the match.
 - **WP30:** with a game running alone on the Mac and in Chrome: a rule's constant changed and saved, in a
-  scene whose level is two maps listed by one record and with a game resource that holds a record's ID
-  and a prefab, after which play goes on from the same tick with the new value, every entity where it
+  game that declares a prefab in a `prefabs!` block and a record's ID in an `ids!` block, in a
+  scene whose level is two maps listed by one record and with a game resource that holds that ID
+  and that prefab, after which the rebuilt game's startup refuses nothing, with the prefab and the ID
+  declared by both builds, and play goes on from the same tick with the new value, every entity where it
   was, both maps' walls where they were and the resource as it was; **the Mac's window through that
   reload:** the system's window list, read before the save and again once play has gone on, gives the
-  game's window the same window number, the same owning process and the same frame, and gives that
-  process no second window; the game that answers over the dev link is that process, before and after;
-  a picture the system takes of the window by that number after the handoff shows the entities where
-  the rebuilt game's committed reads put them, moved on from where the system's picture before the save
-  showed them; and a key of one of the game's actions, delivered to that window by the system and not
+  window that presents the game the same window number, the same owning process and the same frame,
+  and lists for that process after the handoff the windows it listed before, number for number, with
+  none new: the game's window and the controls panel, which has a number of its own and is no second
+  game window; the game that answers over the dev link is that process, before and after;
+  a picture the system takes of the game's window by that number after the handoff, taken with the
+  entities at rest, so that committed reads of the rebuilt game a second apart give them the same
+  places, shows them at exactly those places, which are not the places the system's picture before
+  the save showed them at, that picture taken at rest likewise; no picture the system takes of an
+  entity in motion is held to a committed place, since it carries neither its two ticks nor its
+  fraction; and a key of one of the game's actions, delivered to that window by the system and not
   sent over the dev link, is answered by a rule that uses the new constant; a frame function changed,
-  likewise;
+  likewise; **a setting's control changed:** with a shared setting whose slider is declared
+  `4.0..=14.0` with the label "Run speed" and stands at 9, the declaration made `4.0..=20.0` with the
+  label "Sprint speed" and saved, its field and type as they were: the image is installed and the
+  world's value reads 9; on the Mac the controls panel is the window it was, by its number, its
+  control reads the new label and the two ends of the new range, and that control, dragged to its far
+  end by the system's pointer and not set over the dev link, gives the world 20 at a committed tick,
+  which a rule reads; the tools page lists the control with the new label and range; and in Chrome
+  the page's control reads the same after its reload. Then, with the world's value at 20, the
+  declaration made `4.0..=12.0` and saved: the tool's line names the setting with 20 and 12, and the
+  world, the panel and the tools page each read 12;
   a component given a field, after which the game starts again in its scene and the tool
   names the component, on the Mac in the window of the same number and process; **a reload that cannot
   keep the window**, on the Mac: a feature of `thrum` turned on in the game's manifest and a rule's
@@ -6181,9 +6269,11 @@ first work package that has everything it uses, so no item waits on a later one.
   first scene, and the game stands in its first scene with its `Default` value; **a record the world
   names, taken away:** with a game resource holding the ID of a content record that the running
   scene's value does not name, and a rule that reads that record through the resource each tick, the
-  record's file renamed with every line of the game that names it, and no type, scene, phase or prefab
-  changed: no image is installed, the tool's line names the record that is gone and the resource and
-  field that held its ID, the game starts again in its scene by an ordinary entry, the resource reads
+  record's file renamed with every line of the game that names it, the `ids!` line that declares its
+  ID among them, and no type, scene, phase or prefab
+  changed: the rebuilt game's startup refuses nothing, though the old build's `ids!` line for the old
+  name is still loaded on the Mac; no image is installed, the tool's line names the record that is gone
+  and the resource and field that held its ID, the game starts again in its scene by an ordinary entry, the resource reads
   the value the rebuilt game gives it and never the old ID, and play goes on for a hundred ticks with
   the rule reading the renamed record; **a map the level names, taken away:** with a level record that
   lists three maps, a scene that loads every map its record lists as it is entered, and the hero
@@ -6196,12 +6286,18 @@ first work package that has everything it uses, so no item waits on a later one.
   holds a prefab, that prefab changed in its `prefabs!` block to ask its spawns for a component the
   game already registers, with every line changed that the build then needs and the resource's type
   left as it was, and no component, resource, scene, phase or prefab's name changed: no image is
-  installed, the tool's line names the prefab, what it now asks, and the resource and field that held
-  it, the game starts again in its scene by an ordinary entry, the resource reads the value the rebuilt
+  installed, on the Mac as in Chrome, though the old build's declaration of that prefab, asking
+  nothing, is still loaded there; the tool's line names the prefab, what it now asks, and the resource
+  and field that held it, the game starts again in its scene by an ordinary entry, the resource reads the value the rebuilt
   game gives it, and play goes on for a hundred ticks; **the world's capacity changed:** the game's
-  `max_entities(128)` made `256` and saved, with no type, scene, phase, prefab, record or map changed:
+  `max_entities(128)` made `256` and the number of entities its scene's enter function spawns made 200
+  from 100, each drawn as a shape and nothing else at a place of its own, and saved, with no type,
+  scene, phase, prefab, record or map changed:
   no image is installed, the tool's line names the capacity with both numbers, the game starts again in
-  its scene by an ordinary entry, and play goes on for a hundred ticks; **queued hands across a
+  its scene by an ordinary entry, and play goes on for a hundred ticks; on the Mac that entry is in
+  the window of the same number, and the system's picture of that window, taken at rest, shows a shape
+  at each of the 200 places a committed read gives, those of the entities beyond the first 128 among
+  them; **queued hands across a
   reload:** with three offers of one type of choice opened to one player in one tick by a phase's enter
   function, which runs once on entry and at no later tick, the first two with
   `.choices_with(weapon_hand)` and the third with `.choices_with(shield_hand)`, two named functions the

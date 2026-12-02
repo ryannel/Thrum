@@ -292,3 +292,5 @@
   The CPU queue guards and both compact cases passed on the first attempt. Direct took 1.963 seconds and
   indirect took 1.360 seconds under concurrent builder load. Each case checks the accepted name and the pixels
   of the submission that reports promotion. [Timing and assertion evidence](../../../.orchestrate/evidence/CREATOR/WP5/README.md).
+
+- 2026-12-02 From a design review of `GAME-SDK` (Must Fix 3, [the review](../../../.orchestrate/evidence/GAME-SDK/design-review.md)), design only. The AppKit panel builds its widgets once, so a game reloaded inside the Mac's process would run beside its old sliders. The design gains [declarations replaced whole](DESIGN.md#declarations-replaced-whole): the model takes a new set of declarations in place of the one it has, and the panel builds its controls again inside the same AppKit panel. `GAME-SDK` WP30 builds it under [ruling 18](../ARCHITECTURE.md#seam-rulings-for-track-8). No work package or item of this module changed.

@@ -1,7 +1,8 @@
 # Creator experience: closing G6
 
 10 November 2026, revised 11 November after
-[the design review](../../../.orchestrate/evidence/CREATOR/design-review.md) and 17 November for WP3's proofs ([log](LOG.md)). Design for the `CREATOR` module in [the module list](../ARCHITECTURE.md).
+[the design review](../../../.orchestrate/evidence/CREATOR/design-review.md), 17 November for WP3's proofs and 2 December
+for [declarations replaced whole](#declarations-replaced-whole) ([log](LOG.md)). Design for the `CREATOR` module in [the module list](../ARCHITECTURE.md).
 [Plan](PLAN.md) · [Done when](DONE.json) ·
 [G6 decision](../../design/decisions/G6-CREATOR-EXPERIENCE.md) · [Creator guide](../../design/ENGINE-EXPERIENCE.md) ·
 [C11](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) ·
@@ -254,7 +255,7 @@ each original regression in the disposition record.
 
 | State | Owner |
 |---|---|
-| Control declarations, values, revisions and refusals | `thrum-controls` (this module) |
+| Control declarations, values, revisions and refusals | `thrum-controls` (this module). An app may [replace its declarations whole](#declarations-replaced-whole) |
 | Parameter and material files and their reload | `thrum-app` (this module) |
 | The scene shell on Mac (`app`) and web (`web`), and the kit's runners and page | `thrum-app`; the shell's frame, clock and loss policy stay as the platform plans define them |
 | Cooked products and the dev server | `CONTENT-LOOP` |
@@ -312,10 +313,51 @@ This module owns `crates/thrum-controls`, the kit, runners, page, profile window
 `docs/design/ENGINE-EXPERIENCE.md`, `examples/starter/README.md`). It uses the web shell's frame, clock and loss
 policy unchanged.
 
+`GAME-SDK` WP30 adds [declarations replaced whole](#declarations-replaced-whole) to `thrum-controls` under
+ruling 18 of the module list.
+
 It reads frame samples from `thrum-render`. In WP2 only, under
 [the seam ruling](../ARCHITECTURE.md#interfaces), its builder adds the timing-demand switch and the "not requested"
 reason to the frame runtime, and one call in `examples/v1-game` that declares the profiler group. Any other change
 to the frame runtime, the shells' policy or the V1 game goes in the log as a proposal for the module list.
+
+## Declarations replaced whole
+
+Added 2 December 2026, from [a design review of `GAME-SDK`](../../../.orchestrate/evidence/GAME-SDK/design-review.md).
+This module plans no work package for it. `GAME-SDK` WP30's builder builds it in `thrum-controls` under
+[ruling 18](../ARCHITECTURE.md#seam-rulings-for-track-8), and once built it belongs here.
+
+**Why.** An app declares its controls once, before its first frame, and the AppKit panel builds one widget
+for each declaration when the shell opens it. After that the panel only brings values up to date. From
+`GAME-SDK` WP30 a rebuilt game [is loaded into the running Mac process](../GAME-SDK/DESIGN.md#code-that-reloads),
+and it may give a slider another label or range, or declare a control more or fewer. The panel would go on
+showing the old label and offering the old range beside rules that read the new setting.
+
+**Mechanism.** The model stays the one authority for what is declared (U2), and the views follow it.
+
+- **The model takes a new set of declarations in place of the one it has, whole.** The app declares the
+  new set as it declared the first, each control with its default, and the model's declarations are
+  those from then on. No control is edited in place, and no merge is made by key. The model counts its
+  replacements, and a view reads that count where it reads the revision of values.
+- **Values are the app's to put back.** A replaced model holds each control's default. The app that
+  replaced the set sets the values it keeps, through the same checked path as any edit from code, so a
+  value outside a control's new range is refused there as it is today.
+- **A handle is of one set.** A handle given before a replacement names nothing after it, and the app
+  keeps the handles its new declarations return. An edit a person made in a view that the app had not
+  yet taken when the set was replaced is dropped, and is never applied to the control that took its
+  place. A parameter file is applied by key, as today, against the set that stands.
+- **The AppKit panel builds its controls again inside the panel it has.** Where it brings values up to
+  date, it sees that the declarations were replaced and builds its rows, groups and widgets from the
+  model as it did when it was opened. The panel is the same AppKit window: its window number, its place
+  and whether it is shown do not change, and it takes the size its new rows need.
+- **The DOM view is not changed.** Nothing replaces a model's declarations in a page that lives on: a
+  rebuilt game in Chrome reloads its page, which builds the view from the new model as at any start.
+
+An app that never replaces its declarations, which is every app before `GAME-SDK` WP30, sees no change:
+the count stays where it started and the panel never builds its controls again.
+
+**Proof.** `GAME-SDK` WP30 carries it, in the "a setting's control changed" case of
+[its work-package list](../GAME-SDK/DESIGN.md#the-work-packages).
 
 ## A burst of material edits draws the newest hook regardless of compiler scheduling (WP5)
 
