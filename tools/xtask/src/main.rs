@@ -35,11 +35,12 @@ fn cargo(args: &[&str]) -> TaskResult {
     run(env!("CARGO"), args)
 }
 
+fn python_executable() -> String {
+    env::var("THRUM_PYTHON").unwrap_or_else(|_| "python3".into())
+}
+
 fn python(args: &[&str]) -> TaskResult {
-    run(
-        &env::var("THRUM_PYTHON").unwrap_or_else(|_| "python3".into()),
-        args,
-    )
+    run(&python_executable(), args)
 }
 
 /// Script suites that `./dev check` leaves out, each with the reason. Every other
@@ -73,42 +74,65 @@ fn python_suite(name: &str) -> TaskResult {
 }
 
 /// The suites the check can dispatch, in filename order, including the dedicated game-rules lane.
-fn script_suite_names(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut suites = Vec::new();
-    for entry in std::fs::read_dir(root.join("scripts"))? {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let extension = Path::new(&name).extension().and_then(|e| e.to_str());
-        if name.starts_with("test_")
-            && matches!(extension, Some("py" | "mjs"))
-            && entry.path().is_file()
-        {
-            suites.push(name);
+struct ScriptSuites {
+    runnable: Vec<String>,
+    excluded: Vec<(String, &'static str)>,
+}
+
+impl ScriptSuites {
+    fn discover(root: &Path) -> Result<Self, Box<dyn Error>> {
+        let mut suites = Vec::new();
+        for entry in std::fs::read_dir(root.join("scripts"))? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let extension = Path::new(&name).extension().and_then(|e| e.to_str());
+            if name.starts_with("test_")
+                && matches!(extension, Some("py" | "mjs"))
+                && entry.path().is_file()
+            {
+                suites.push(name);
+            }
         }
+        Self::classify(suites)
     }
-    suites.sort();
-    for (excluded, _) in EXCLUDED_SCRIPT_SUITES {
-        let Some(index) = suites.iter().position(|name| {
-            Path::new(name).file_stem().and_then(|stem| stem.to_str()) == Some(*excluded)
-        }) else {
-            return Err(format!(
-                "excluded script suite {excluded} no longer exists; drop its exclusion"
-            )
-            .into());
-        };
-        suites.remove(index);
+
+    fn classify(mut suites: Vec<String>) -> Result<Self, Box<dyn Error>> {
+        suites.sort();
+        let mut excluded = Vec::new();
+        for (stem, reason) in EXCLUDED_SCRIPT_SUITES {
+            let Some(index) = suites.iter().position(|name| {
+                Path::new(name).file_stem().and_then(|name| name.to_str()) == Some(*stem)
+            }) else {
+                return Err(format!(
+                    "excluded script suite {stem} no longer exists; drop its exclusion"
+                )
+                .into());
+            };
+            excluded.push((suites.remove(index), *reason));
+        }
+        Ok(Self {
+            runnable: suites,
+            excluded,
+        })
     }
-    Ok(suites)
+
+    fn report_exclusions(&self, out: &mut impl Write) -> std::io::Result<()> {
+        for (name, reason) in &self.excluded {
+            writeln!(out, "script suite {name} excluded: {reason}")?;
+        }
+        Ok(())
+    }
 }
 
 /// Runs the selected suites that share the guards' lane.
 fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
-    let suites = script_suite_names(Path::new("."))?;
+    let suites = ScriptSuites::discover(Path::new("."))?;
+    suites.report_exclusions(&mut std::io::stdout().lock())?;
     let node = Command::new("node")
         .arg("--version")
         .output()
         .is_ok_and(|output| output.status.success());
-    for name in suites {
+    for name in suites.runnable {
         if name == GAME_RULES_SUITE || !chosen.includes(&name) {
             continue;
         }
@@ -1103,6 +1127,29 @@ fn main() -> TaskResult {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn excluded_script_suites_are_reported_once_and_not_dispatched() {
+        let mut files: Vec<_> = super::EXCLUDED_SCRIPT_SUITES
+            .iter()
+            .map(|(stem, _)| format!("{stem}.py"))
+            .collect();
+        files.push(super::GAME_RULES_SUITE.into());
+        files.push("test_eligible.mjs".into());
+        let inventory = super::ScriptSuites::classify(files).unwrap();
+        assert_eq!(
+            inventory.runnable,
+            ["test_eligible.mjs", super::GAME_RULES_SUITE]
+        );
+        let mut output = Vec::new();
+        inventory.report_exclusions(&mut output).unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert_eq!(output.lines().count(), super::EXCLUDED_SCRIPT_SUITES.len());
+        for (stem, reason) in super::EXCLUDED_SCRIPT_SUITES {
+            let expected = format!("script suite {stem}.py excluded: {reason}");
+            assert_eq!(output.lines().filter(|line| *line == expected).count(), 1);
+        }
+    }
+
     use super::{
         NEXTEST_STORE, RerunLimit, TestTime, feature_test_command, junit_times, main_tier_list,
         nextest_version, passes_after_reruns, rerun_filter, rerun_lines, reruns, summed_times,

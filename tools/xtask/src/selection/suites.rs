@@ -2,7 +2,10 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    error::Error,
+    io::Write,
     path::Path,
+    process::{Command, Stdio},
 };
 
 use super::{Graph, git, matches, nul_paths};
@@ -32,7 +35,10 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
         "test_game_rules.py",
         Inputs {
-            paths: &[".config/architecture.toml"],
+            paths: &[
+                ".config/architecture.toml",
+                ".config/sim2d-profile/clippy.toml",
+            ],
             packages: &["thrum"],
         },
     ),
@@ -128,13 +134,54 @@ impl Selection {
 }
 
 pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
-    let available = match crate::script_suite_names(dir) {
-        Ok(names) => names,
+    let available = match crate::ScriptSuites::discover(dir) {
+        Ok(suites) => suites.runnable,
         Err(error) => {
             return Selection::All(format!("the script suites cannot be listed: {error}"));
         }
     };
-    let files = match git(
+    let changed: BTreeSet<_> = paths
+        .iter()
+        .filter(|path| path.starts_with("scripts/"))
+        .map(String::as_str)
+        .collect();
+    let dependencies = if changed.is_empty() {
+        BTreeMap::new()
+    } else {
+        match script_dependencies(dir, &changed) {
+            Ok(dependencies) => dependencies,
+            Err(error) => {
+                return Selection::All(format!("script inputs cannot be read: {error}"));
+            }
+        }
+    };
+    Selection::Suites(
+        available
+            .into_iter()
+            .filter(|suite| {
+                let inputs = DECLARED_INPUTS.iter().find(|(name, _)| *name == suite);
+                inputs.is_none_or(|(_, inputs)| {
+                    inputs.touched(graph, paths)
+                        || (!changed.is_empty()
+                            && dependencies
+                                .get(&format!("scripts/{suite}"))
+                                .and_then(Option::as_ref)
+                                .is_none_or(|paths| {
+                                    paths.iter().any(|path| changed.contains(path.as_str()))
+                                }))
+                })
+            })
+            .collect(),
+    )
+}
+
+type Dependencies = BTreeMap<String, Option<Vec<String>>>;
+
+fn script_dependencies(
+    dir: &Path,
+    changed: &BTreeSet<&str>,
+) -> Result<Dependencies, Box<dyn Error>> {
+    let files = git(
         dir,
         &[
             "ls-files",
@@ -145,111 +192,49 @@ pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
             "--",
             "scripts/",
         ],
-    ) {
-        Ok(files) => files,
-        Err(error) => return Selection::All(format!("script inputs cannot be listed: {error}")),
-    };
+    )?;
     let candidates: BTreeSet<_> = nul_paths(&files)
         // Keep deleted/renamed helpers (and paths supplied explicitly to selection --paths).
-        .chain(
-            paths
-                .iter()
-                .filter(|path| path.starts_with("scripts/"))
-                .cloned(),
-        )
+        .chain(changed.iter().copied().map(str::to_owned))
         .collect();
-    let by_name = script_names(&candidates);
-    let mut dependencies = BTreeMap::new();
-    let mut chosen = BTreeSet::new();
-    let changed: BTreeSet<_> = paths.iter().map(String::as_str).collect();
-    for suite in available {
-        let inputs = DECLARED_INPUTS.iter().find(|(name, _)| *name == suite);
-        let path = format!("scripts/{suite}");
-        if inputs.is_none_or(|(_, inputs)| inputs.touched(graph, paths))
-            || reaches_change(&path, &changed, &mut dependencies, |path| {
-                script_references(dir, path, &by_name)
-            })
-        {
-            chosen.insert(suite);
-        }
-    }
-    Selection::Suites(chosen)
+    let roots: Vec<_> = DECLARED_INPUTS
+        .iter()
+        .map(|(name, _)| format!("scripts/{name}"))
+        .collect();
+    read_dependencies(dir, &candidates, &roots)
 }
 
-/// Index literal file names and Python module names in the local script inventory.
-fn script_names(paths: &BTreeSet<String>) -> BTreeMap<&str, Vec<&str>> {
-    let mut names: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for path in paths {
-        let file = Path::new(path);
-        if let Some(name) = file.file_name().and_then(|name| name.to_str()) {
-            names.entry(name).or_default().push(path);
-        }
-        if file.extension().is_some_and(|ext| ext == "py")
-            && let Some(stem) = file.file_stem().and_then(|stem| stem.to_str())
-        {
-            names.entry(stem).or_default().push(path);
-        }
-    }
-    names
-}
-
-fn script_references<'a>(
+fn read_dependencies(
     dir: &Path,
-    path: &str,
-    names: &BTreeMap<&str, Vec<&'a str>>,
-) -> Option<BTreeSet<&'a str>> {
-    // Leaf data files can be inputs themselves but cannot supply source references.
-    if !Path::new(path)
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| matches!(ext, "py" | "mjs" | "js" | "sh" | "rs" | "swift" | "c"))
-    {
-        return Some(BTreeSet::new());
+    candidates: &BTreeSet<String>,
+    roots: &[String],
+) -> Result<Dependencies, Box<dyn Error>> {
+    // Python is already a toolchain requirement. Use its parser so package imports
+    // and aliases are syntax, and strings or comments cannot pose as imports.
+    let input = serde_json::to_vec(&(candidates, roots))?;
+    let mut child = Command::new(crate::python_executable())
+        .args(["-c", include_str!("suites/script_inputs.py")])
+        .current_dir(dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let sent = child
+        .stdin
+        .take()
+        .ok_or("script input reader has no stdin")?
+        .write_all(&input);
+    let output = child.wait_with_output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "Python exited {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
     }
-    Some(references(
-        &std::fs::read_to_string(dir.join(path)).ok()?,
-        names,
-    ))
-}
-
-fn references<'a>(source: &str, names: &BTreeMap<&str, Vec<&'a str>>) -> BTreeSet<&'a str> {
-    // Retain names even in strings: subprocess arguments, dynamic imports and embedded
-    // fixture programs use the same local names as imports. Ambiguous basenames choose both.
-    source
-        .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')))
-        .filter_map(|token| {
-            let token = token.trim_matches('.');
-            names
-                .get(token)
-                .or_else(|| names.get(token.strip_prefix("scripts.")?))
-        })
-        .flatten()
-        .copied()
-        .collect()
-}
-
-fn reaches_change<'a>(
-    root: &str,
-    changed: &BTreeSet<&str>,
-    dependencies: &mut BTreeMap<String, Option<BTreeSet<&'a str>>>,
-    read: impl Fn(&str) -> Option<BTreeSet<&'a str>>,
-) -> bool {
-    let mut pending = vec![root];
-    let mut visited = BTreeSet::new();
-    while let Some(path) = pending.pop() {
-        if !visited.insert(path) {
-            continue;
-        }
-        if changed.contains(path) {
-            return true;
-        }
-        let inputs = dependencies
-            .entry(path.to_owned())
-            .or_insert_with(|| read(path));
-        let Some(inputs) = inputs else { return true };
-        pending.extend(inputs.iter().copied());
-    }
-    false
+    sent?;
+    Ok(serde_json::from_slice(&output.stdout)?)
 }
 
 #[cfg(test)]

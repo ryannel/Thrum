@@ -2,59 +2,98 @@ use super::*;
 use crate::selection::Package;
 
 #[test]
-fn suite_reaches_transitive_imports_and_invoked_scripts_but_not_unrelated_names() {
-    let candidates = [
-        "scripts/helper.py",
-        "scripts/runner.py",
-        "scripts/nested/tool.mjs",
-        "scripts/nested/shared.mjs",
-        "scripts/tool_extra.py",
-    ]
-    .map(str::to_owned)
-    .into();
-    let names = script_names(&candidates);
-    let source = BTreeMap::from([
-        ("scripts/test_suite.py", "from scripts.helper import method"),
+fn suite_inputs_follow_imports_and_checkout_paths_not_fixture_mentions() {
+    // Use this test binary's own scratch directory, with no Python startup hooks/fixtures.
+    let dir = std::env::temp_dir().join(format!("xtask-script-inputs-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let result = script_input_fixture(&dir);
+    std::fs::remove_dir_all(&dir).unwrap();
+    let dependencies = result.unwrap();
+    let root = "scripts/test_suite.py";
+    let paths = dependencies[root].as_ref().unwrap();
+    assert_eq!(
+        paths.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "scripts/data.toml",
+            "scripts/deleted.py",
+            "scripts/nested/__init__.py",
+            "scripts/nested/reader.py",
+            "scripts/nested/relative.py",
+            "scripts/nested/shared.mjs",
+            "scripts/nested/tool.mjs",
+            "scripts/runner.py",
+            root,
+        ]
+    );
+    assert_eq!(dependencies["scripts/broken.py"], None);
+}
+
+fn script_input_fixture(dir: &Path) -> Result<Dependencies, Box<dyn Error>> {
+    let source = [
         (
-            "scripts/helper.py",
-            "import runner; ignore = 'not-tool_extra.py'",
+            "scripts/test_suite.py",
+            r#"from pathlib import Path
+import nested.reader as entry
+from scripts import runner
+import deleted
+# import unrelated
+scratch.write("scripts/ignored.py", "import unrelated")
+assert "python3 scripts/ignored.py" in plan
+root = Path(temporary)
+(root / "scripts/ignored.py").read_text()
+Path(__file__).with_name("data.toml").read_text()
+"#,
         ),
+        ("scripts/nested/__init__.py", ""),
+        ("scripts/nested/reader.py", "from . import relative"),
+        ("scripts/nested/relative.py", "from .. import runner"),
+        ("scripts/ignored.py", ""),
+        ("scripts/unrelated.py", ""),
         (
             "scripts/runner.py",
-            "import helper\n cmd = ['node', 'scripts/nested/tool.mjs']",
+            r#"import subprocess
+from pathlib import Path
+import nested.reader
+ROOT = Path(__file__).resolve().parents[1]
+subprocess.run(["node", str(ROOT / "scripts/nested/tool.mjs")], check=True)
+subprocess.run(["python", "scripts/ignored.py"], cwd=scratch)
+"#,
         ),
-        (
-            "scripts/nested/tool.mjs",
-            "import {value} from './shared.mjs'",
-        ),
+        ("scripts/nested/tool.mjs", "export {x} from './shared.mjs';"),
         ("scripts/nested/shared.mjs", ""),
-    ]);
-    let mut cache = BTreeMap::new();
-    for (changed, expected) in [
-        ("scripts/test_suite.py", true),
-        ("scripts/helper.py", true),
-        ("scripts/nested/shared.mjs", true),
-        ("scripts/tool_extra.py", false),
-        ("tests/fixtures/new/example", false),
-    ] {
-        assert_eq!(
-            reaches_change(
-                "scripts/test_suite.py",
-                &BTreeSet::from([changed]),
-                &mut cache,
-                |path| { source.get(path).map(|src| references(src, &names)) }
-            ),
-            expected,
-            "{changed}"
-        );
+        ("scripts/data.toml", ""),
+        ("scripts/broken.py", "import ("),
+    ];
+    let mut candidates = BTreeSet::from(["scripts/deleted.py".to_owned()]);
+    for (path, contents) in source {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap())?;
+        std::fs::write(file, contents)?;
+        candidates.insert(path.to_owned());
     }
-    // A deleted helper stays in the inventory from the changed paths and counts as touched.
-    assert!(reaches_change(
-        "scripts/test_suite.py",
-        &BTreeSet::from(["scripts/helper.py"]),
-        &mut BTreeMap::new(),
-        |path| (path == "scripts/test_suite.py").then(|| references(source[path], &names)),
-    ));
+    read_dependencies(
+        dir,
+        &candidates,
+        &["scripts/test_suite.py".into(), "scripts/broken.py".into()],
+    )
+}
+
+#[test]
+fn game_rules_selects_when_the_isolated_clippy_profile_changes() {
+    let (_, inputs) = DECLARED_INPUTS
+        .iter()
+        .find(|(suite, _)| *suite == crate::GAME_RULES_SUITE)
+        .unwrap();
+    // The test only needs the declaration, not Cargo metadata or a checkout.
+    let graph = Graph {
+        packages: vec![Package {
+            name: "thrum".into(),
+            folder: "crates/thrum".into(),
+            dependencies: Vec::new(),
+        }],
+    };
+    assert!(inputs.touched(&graph, &[".config/sim2d-profile/clippy.toml".into()]));
+    assert!(!inputs.touched(&graph, &[".config/sim2d-profile/other.toml".into()]));
 }
 
 #[test]
