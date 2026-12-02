@@ -1,7 +1,12 @@
 use std::{
     io, mem,
     process::{Child, ExitStatus},
+    thread,
+    time::Duration,
 };
+
+const EXIT_RECHECK: Duration = Duration::from_millis(2);
+const EXIT_RECHECKS: usize = 25;
 
 pub(crate) struct ChildGroup {
     child: Child,
@@ -55,19 +60,33 @@ impl ChildGroup {
     fn stop_with(
         &mut self,
         case: &str,
-        signal: impl FnOnce(libc::pid_t) -> io::Result<()>,
+        mut signal: impl FnMut(libc::pid_t) -> io::Result<()>,
     ) -> io::Result<ExitStatus> {
-        if let Err(error) = signal(self.group) {
-            // Darwin can return EPERM when the leader exited between waitid and killpg.
-            // Accept it only with a waitable leader and no other process in the group.
-            let stopped = match error.raw_os_error() {
-                Some(libc::ESRCH) => self.exited(),
-                Some(libc::EPERM) => self.exited().map(|exited| exited && self.only_leader()),
-                _ => Ok(false),
+        for attempt in 0..=EXIT_RECHECKS {
+            let Err(error) = signal(self.group) else {
+                break;
             };
-            if !stopped.map_err(|error| case_error(case, "waitid after killpg", &error))? {
-                return Err(case_error(case, "killpg(SIGKILL)", &error));
+            let observe = || {
+                self.exited()
+                    .map_err(|error| case_error(case, "waitid after killpg", &error))
+            };
+            match error.raw_os_error() {
+                Some(libc::ESRCH) if observe()? => break,
+                Some(libc::EPERM) => {
+                    // While Darwin finishes exiting a group member, killpg can deny the
+                    // signal before libproc gives us a lone waitable leader. Keep the PID
+                    // reserved and retry briefly, but never accept a group with work left.
+                    if observe()? && self.only_leader() {
+                        break;
+                    }
+                    if attempt < EXIT_RECHECKS {
+                        thread::sleep(EXIT_RECHECK);
+                        continue;
+                    }
+                }
+                _ => {}
             }
+            return Err(case_error(case, "killpg(SIGKILL)", &error));
         }
         self.child
             .wait()

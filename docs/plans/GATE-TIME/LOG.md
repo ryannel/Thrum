@@ -347,3 +347,7 @@
   execution clock. In the paired Mac replay both cases passed with a real peer still running, while
   the reviewed runner timed out on standing film. Admission added wall time.
   [Native contention proof](../../../.orchestrate/evidence/GATE-TIME/WP23/review-repair/WP23.2.md)
+- 2026-12-02 WP23 merge follow-up. The workspace gate found the same Darwin group-signal error
+  after a passing river case. The supervisor now rechecks a denied group signal briefly before
+  failing. It preserves the child status after successful cleanup and still fails a persistent denial.
+  [Mac case and fixture record](../../../.orchestrate/evidence/GATE-TIME/WP23/WP23.1.md)

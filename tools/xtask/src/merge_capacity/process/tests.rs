@@ -25,6 +25,30 @@ fn merge_test_capacity_recovers_real_darwin_zombie_group_permission_error() {
 }
 
 #[test]
+fn merge_test_capacity_retries_permission_error_before_concluding_the_group_stopped() {
+    let child = Command::new("/bin/sh")
+        .args(["-c", "/bin/sleep 30 &"])
+        .process_group(0)
+        .spawn()
+        .expect("spawn descendant");
+    let mut child = ChildGroup::new(child).expect("group");
+    assert!(child.observe_exit(0).expect("wait for exit"));
+    let mut attempts = 0;
+    let status = child
+        .stop_with("exiting-group", |group| {
+            attempts += 1;
+            if attempts == 1 {
+                Err(io::Error::from_raw_os_error(libc::EPERM))
+            } else {
+                signal_group(group)
+            }
+        })
+        .expect("a successful cleanup retry preserves the child's status");
+    assert_eq!(attempts, 2);
+    assert!(status.success());
+}
+
+#[test]
 fn merge_test_capacity_does_not_mask_permission_denied_while_work_is_live() {
     let child = Command::new("/bin/sleep")
         .arg("30")
