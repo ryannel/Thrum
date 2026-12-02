@@ -298,13 +298,13 @@
       "id": "WP6",
       "name": "The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands",
       "status": "not_started",
-      "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its hold has no timing window.",
+      "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its `gap` outlasts the deadlines the test sets while it holds the runner.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "With the installed orchestrate script, 3.5.1 or later, a `workspace-tests` runner that `main-check workspace-tests --start` started, and that `main-check workspace-tests` lists in flight as `scheduled`, makes the motion batch defer with the reason that the check has a runner, and no motion run starts. In the reverse order, `main-check workspace-tests --start` issued during an admitted batch answers `ALREADY_RUNNING`, and the check has gained no run when the batch publishes. The test's two checks-only orders, its admitted pass and its eight verdict cases hold as before.",
-          "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
-          "ask": "Read the hourly-runner part of `test_quiet_dispatch_and_verdict`. Is that runner started, observed, held and released only through the fixture's `Main-branch check` settings line, the `main-check` command and the result it prints, with no call into or patch of orchestrate's main-check functions and no run record or flight file the test writes or reads itself? Does the hold last until the test releases it, whatever the machine's load?",
+          "statement": "With the installed orchestrate script, 3.5.1 or later, `test_quiet_dispatch_and_verdict` passes outside an item check. In it, a `workspace-tests` runner that `main-check workspace-tests --start` started, and that `main-check workspace-tests` lists in flight as `scheduled`, makes the motion batch defer with the reason that the check has a runner, and no motion run starts. In the reverse order, `main-check workspace-tests --start` issued during an admitted batch answers `ALREADY_RUNNING`, and the check has gained no run when the batch publishes. The test keeps its two checks-only orders, its admitted pass and its eight verdict cases.",
+          "inspect": "On the checkout under review, in your own shell and not through the script's `check` command, set `ORCHESTRATE_SCRIPT` to the installed orchestrate script your prompt names, which must be 3.5.1 or later, and run `PYTHONPATH=scripts python3 -m unittest -v test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict`. 1. Does the test report `ok`, not a skip, and the run end `OK`?",
+          "ask": "Read `test_quiet_dispatch_and_verdict`. 1. Is the hourly runner started, observed, held and released only through the fixture's `Main-branch check` settings line, the `main-check` command and the result it prints, with no call into or patch of orchestrate's main-check functions, no run record or flight file the test writes or reads itself, and no change to `ORCHESTRATE_ITEM_CHECK` in the environment of the commands it runs? 2. Does each wait the test makes while it holds the runner have a deadline that fails the test, and is the fixture's `gap` longer than those deadlines together? 3. Does the test still assert both checks-only orders, the admitted pass and the eight verdict cases?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -313,11 +313,13 @@
         },
         {
           "id": "WP6.2",
-          "statement": "With the installed orchestrate script, 3.5.1 or later, every test in `scripts/test_exact_baselines.py` passes. This is the file in which main's `workspace-tests` check failed.",
-          "check": "test -f \"$ORCHESTRATE_SCRIPT\" && python3 -m unittest discover -s scripts -p test_exact_baselines.py",
+          "statement": "With the installed orchestrate script, 3.5.1 or later, every test in `scripts/test_exact_baselines.py` passes outside an item check, as the test command's script suites run the file. This is the file in which main's `workspace-tests` check failed.",
+          "inspect": "On the checkout under review, in your own shell and not through the script's `check` command, set `ORCHESTRATE_SCRIPT` to the installed orchestrate script your prompt names, which must be 3.5.1 or later, and run `python3 -m unittest discover -v -s scripts -p test_exact_baselines.py`. 1. Does the run end `OK`, with no failure, error or skip?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

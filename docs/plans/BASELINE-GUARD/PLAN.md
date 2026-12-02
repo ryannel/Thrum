@@ -43,12 +43,17 @@ Main's `workspace-tests` check fails until this merges, so keep it small: change
 says and leave its other assertions alone. The scheduler needs no change. The test file is not a comparison
 file, so no pin moves.
 
+No item has a `check`, because orchestrate refuses `main-check <name>` inside an item check, for a fixture
+repository too. Run the test and the whole file in your own shell with `ORCHESTRATE_SCRIPT` set to the
+installed script, and keep the file's verbose output as the design says. The merge's `./dev check` runs the
+file again on the merged work.
+
 A [trial](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/public_trial.py) on a scratch repository
 shows the route on 3.5.0 and 3.5.1 in about nine seconds: a `gap 1h` line holds the second `--start` at
 `scheduled`, SIGTERM to the listed PID frees the check within about a second, and `--start` answers
-`ALREADY_RUNNING` while another process holds the check. Use what serves the items. The command reads the
-fixture repository's own settings file, where the test today changes the loaded settings in the process
-(local merge, no setup command, the check's command).
+`ALREADY_RUNNING` while another process holds the check. The hour counts from the first run's start. Use
+what serves the items. The command reads the fixture repository's own settings file, where the test today
+changes the loaded settings in the process (local merge, no setup command, the check's command).
 
 Adding the configured command to the seeded record makes today's test pass on 3.5.1, and with it all 28
 tests pass ([log](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/suite-3.5.1-with-seed.log)).

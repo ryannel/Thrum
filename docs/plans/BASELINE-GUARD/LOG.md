@@ -372,3 +372,9 @@
   tests pass on 3.5.1. WP6 moves the hourly-runner fixture to the `main-check` command and its result line.
   [Trial](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/public_trial.py)
   The plan file's builder notes for WP3, WP4 and WP5, all done, were removed; they are in Git at `4de19e901`.
+
+- 2026-12-02 WP6 design review, Must Fix 1. Orchestrate 3.5.1 refuses `main-check <name>` inside an item
+  check, so both `check`s are removed. The reviewer's own run and WP6.1's `ask` judge the items, and the
+  merge's `./dev check` runs the file unmarked. Suggestion taken: the `gap` outlasts the test's deadlines.
+  [What changed](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/design-review-fixes.md) ·
+  [Trial under the mark](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/item-marker.log)

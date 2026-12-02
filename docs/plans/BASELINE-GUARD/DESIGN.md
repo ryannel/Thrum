@@ -226,9 +226,12 @@ command matches the configured one, the seeded record had no command, and the ru
 The test proves the rule on a real runner through what orchestrate documents for a project: the
 `Main-branch check` settings line, the `main-check` command and the result line it prints.
 
-- The fixture's settings declare the check with a `gap` far longer than the test. A first
-  `main-check <name> --start` runs and passes. A second then stays `scheduled` until the test stops it,
-  so the hold has no timing window and a loaded Mac cannot let the runner through.
+- The fixture's settings declare the check with a `gap`. A first `main-check <name> --start` runs and
+  passes. A second then stays `scheduled` until the test stops it.
+- Orchestrate counts the gap from the first run's start and starts the runner when it ends, whether or not
+  the test has released it. So each wait the test makes while it holds the runner has a deadline that fails
+  the test, and the gap is longer than those deadlines together. The runner then cannot leave `scheduled`
+  on its own while the test still judges it, on a loaded Mac too. The trial held with one hour against seconds.
 - The test reads the runner's state and PID from the `in_flight` field `main-check <name>` prints, and the
   refusal from the `ALREADY_RUNNING` result of `--start`.
 - For that runner the test calls and patches no function of the script, and writes or reads no run record
@@ -236,6 +239,21 @@ The test proves the rule on a real runner through what orchestrate documents for
 
 The rest of the test still reaches orchestrate the way the scheduler does, through the functions
 `native_motion_schedule.py` calls. That coupling belongs to the scheduler and stays as it is in WP6.
+
+Orchestrate marks every item check it runs with `ORCHESTRATE_ITEM_CHECK` and refuses `main-check <name>`
+asked under that mark, for a fixture repository as for the project's own
+([marked and unmarked trial](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/item-marker.log)).
+[The settings](../../../ORCHESTRATE.md) rule that an item check does not call `main-check`. So no WP6 item
+has a `check`, and the test leaves the mark alone in the environment of the commands it runs. The test is
+proved where no mark is set:
+
+- The test command, `./dev check`, runs every test in `scripts/test_exact_baselines.py` in its script
+  suites, against the script that runs the merge, on the merged work. A failing test refuses the merge.
+- The builder runs the whole file on its candidate with the installed script and keeps the verbose output,
+  with the commit and the script's version, in `.orchestrate/evidence/BASELINE-GUARD/WP6/` as both items'
+  evidence.
+- The reviewer runs the test and the file in its own shell on the checkout under review, and reads the
+  hourly-runner part of the test.
 
 ### The Wasm a Chrome capture runs
 
@@ -430,6 +448,10 @@ guard in `./dev check`, a tree read and two reads of the registry. The times are
    [later work](#later-work) narrows it.
 4. **Under the former 30-minute schedule,** a claim could exceed its 55-minute wait for a run and retry.
    The scheduled main check now gates no work package.
+5. **An item's check that runs `scripts/test_exact_baselines.py` whole, as `./dev check` does, fails** once
+   WP6 lands, because the quiet-window test asks `main-check` and orchestrate refuses that inside an item
+   check. No open item's check ran the file or `./dev check` on 2 December 2026. The test command covers
+   the file at every merge, so no item needs to.
 
 ## Later work
 
