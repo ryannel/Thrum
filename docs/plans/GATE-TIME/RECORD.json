@@ -2298,7 +2298,7 @@
         {
           "verdict": "fail",
           "commit": "6abe3c084c202b515f9663a022876721a91eba1e",
-          "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP23-review-1.md",
           "items": {
             "WP23.1": "pass",
             "WP23.2": "fail"
@@ -2327,6 +2327,32 @@
             "turns": 1
           },
           "at": "2026-12-01T14:13:58Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "4dcb291e7c07038fc01e0c343ba1f31affb83a32",
+          "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass"
+          },
+          "summary": "WP23 passes both items. On the M3 Max, the supervisor distinguished a completed child from one that printed success and crossed its deadline. In my production replay, all three incident cases timed out on the first attempt and passed their single exact retry while other Nextest workers were executing.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 135275,
+            "cached": 9134464,
+            "output": 22422,
+            "turns": 1
+          },
+          "at": "2026-12-02T07:10:33Z"
         }
       ],
       "authorised": {
@@ -2359,6 +2385,13 @@
           "output": 32960,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4dcb291e7c07038fc01e0c343ba1f31affb83a32",
+        "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md",
+        "checked": "905d4f59aeae2dba94ce9bce0d38867a45c2f122",
+        "at": "2026-12-02T07:10:33Z"
       }
     }
   },
