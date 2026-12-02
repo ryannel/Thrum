@@ -3292,11 +3292,11 @@
         "record": "../../.orchestrate/evidence/CLOUDS/WP24/README.md"
       },
       "weather_update_repair_evidence": {
-        "implementation": "CLOUDS WP28 skips the unused heaped chord sum for native local volumes, retains proven-clear Sun columns and batches high-Sun rows within their age bounds. Both view and shade retain the same published weather keys.",
-        "correctness": "Metal controls covered column depth, weather keys and aprons, Sun path continuity, a caster cleared on the live renderer and identical placed shade with Sky enabled and in shade-only mode.",
+        "implementation": "CLOUDS WP28 skips the unused heaped chord sum for native local volumes, retains proven-clear Sun columns and batches high-Sun rows within their age bounds. Unchanged map payloads are retained and queued lattice axes are tracked independently from submitted windows. Both view and shade retain the same published weather keys.",
+        "correctness": "Metal controls covered column depth, weather keys and aprons, Sun path continuity, a caster cleared on the live renderer, identical placed shade with Sky enabled and in shade-only mode, and byte-identical map textures after discarding a window recenter.",
         "visuals": "Matched 2 m fair-valley views retain the shapes of the crowns, gaps and cast shadows, and the held sunset retains the backlit edges and sheltered bases.",
-        "device": "Apple M3 Max Metal, 67% AppleTile TAAU. The warmed weather and shade group averaged 0.699 and 0.723 ms on two release runs, against 3.380 ms landed. Integrated cloud frame cost remains assigned to WP29.",
-        "record": "../../.orchestrate/evidence/CLOUDS/WP28/README.md"
+        "device": "Apple M3 Max Metal, 67% AppleTile TAAU. The warmed weather and shade group averaged 0.781 and 0.773 ms across the fresh shared-load release bracket, against 3.799 ms landed. Integrated cloud frame cost remains assigned to WP29.",
+        "record": "../../.orchestrate/evidence/CLOUDS/WP28/fix-round/README.md"
       },
       "weather_shade_evidence": {
         "implementation": "CLOUDS M1/M13 CPU model and M2 Weather/Shade contribution",

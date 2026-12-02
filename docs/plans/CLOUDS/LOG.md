@@ -1635,3 +1635,15 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - The five historical V1 graph comparisons passed on Metal after projecting out the clear-column
   buffer owned by each live Sun-path pass. The original snapshots still check pass order, attachment
   storage and transient lifetimes. [Metal graph comparisons](../../../.orchestrate/evidence/CLOUDS/WP28/resume-graph-metal-final.log)
+
+
+### WP28 review fixes
+
+- 2026-12-02. Queue uploads now track the weather map’s axes independently of the submitted window.
+  The discarded recenter test matches three complete Metal textures with zero differences. The scheduled
+  seed-39 strip retains 97 of 128 columns and stores all 31 changed payloads. Sky cost rows inventory
+  all three Sun clear-column buffers once and reject duplicates without rewriting pre-cache records.
+- In the refreshed 2 m Metal bracket the six updates averaged 0.781 and 0.773 ms versus 3.799 ms
+  landed. The deterministic trace controls match ray and density work, weather keys, phase, opacity
+  and exits. Noon local bank lighting does no work. The compose attachment residual remains for WP29.
+  [Review-fix receipts](../../../.orchestrate/evidence/CLOUDS/WP28/fix-round/README.md)

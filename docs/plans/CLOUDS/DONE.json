@@ -2132,8 +2132,8 @@
           "statement": "Matched controls on the landed renderer establish which parts of trace, resolve and compose the production repair must remove.",
           "inspect": "Compare the 2 m production arm with fixed-output compose at matched coverage, draws and attachment traffic, and with just local bank lighting bypassed at matched ray, step and density counts. Do the arms use the verified 67% workload from merged-fair? Do the branch counts, refresh strata, pass intervals and whole-frame deltas distinguish a shading saving from time still spent in the pass? Where a residual dominates, does the targeted resolve or attachment control identify the next work to remove?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP28/fix-round/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP28-review.md"
         },
@@ -2142,8 +2142,8 @@
           "statement": "The production weather-map and Sun-path updates leave measured room for view rendering in the 1.00 ms cycle at 2 m and keep the shared weather and shade coherent.",
           "inspect": "In the warmed 2 m valley, does the map plus all Sun-path levels, including cache maintenance, ground shade and far transmittance, average less than 1.00 ms together over complete refresh cycles? Compare observed update counts, changed columns, peak frames and group means with the landed arm and the 0.35 ms other-work allocation. On a bank and a neighbouring clearing, do the view and shadow follow the published weather as a key advances, a window moves and a caster clears? Run the affected existing map, Sun-path and placed-shadow controls including the column recipe. Does the same placed caster still shade the ground with Sky enabled and in shade-only mode?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP28/fix-round/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP28-review.md"
         }
