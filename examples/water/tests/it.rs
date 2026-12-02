@@ -13,3 +13,5 @@ mod scene_gpu;
 mod wake_scene_gpu;
 
 mod surf_cut;
+
+mod held_frames_gpu;

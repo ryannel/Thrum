@@ -122,10 +122,33 @@ impl Fixture {
     pub(crate) fn from_game(
         gpu: &thrum_test_support::Gpu,
         extent: [u32; 2],
+        game: SkyGame,
+        report: water_scene::SharedReport,
+    ) -> Self {
+        Self::prepare(device(&gpu.fresh_adapter()), extent, game, report)
+    }
+
+    pub(crate) fn portable_from_game(
+        gpu: &thrum_test_support::Gpu,
+        extent: [u32; 2],
+        game: SkyGame,
+        report: water_scene::SharedReport,
+    ) -> Self {
+        let adapter = gpu.fresh_adapter();
+        let (device, queue) = adapter.device(
+            thrum_test_support::Profile::Portable,
+            &thrum_test_support::Restriction::default(),
+        );
+        let caps = DeviceCapabilities::capture(&adapter.adapter, &device, 1);
+        Self::prepare((device, queue, caps), extent, game, report)
+    }
+
+    fn prepare(
+        (device, queue, caps): (wgpu::Device, wgpu::Queue, DeviceCapabilities),
+        extent: [u32; 2],
         mut game: SkyGame,
         report: water_scene::SharedReport,
     ) -> Self {
-        let (device, queue, caps) = device(&gpu.fresh_adapter());
         let host = pollster::block_on(game.prepare(
             Gpu {
                 device: &device,
