@@ -1,10 +1,52 @@
 //! Submitted V1 effect times, independently checked against consumed targets.
 use crate::support;
+#[cfg(all(target_os = "macos", feature = "proving"))]
+use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
 use thrum_render::runtime::{FrameConfig, FrameHost, FrameSample, FrameWorld, SceneSource};
+#[cfg(all(target_os = "macos", feature = "proving"))]
+use thrum_render::{
+    contribution::{
+        ContributionFrame, ContributionPasses, EffectTime, SceneContribution, SceneDrawStage,
+        SceneSurface, SpriteContributionSurface,
+    },
+    runtime::FrameError,
+};
 use v1_game::{GameHost, GameSetup, effect::DiagnosticEffect};
+
+/// Read the same effect-time input as the full diagnostic without preparing its
+/// pipelines or touching effect history. The cadence case below still tests those.
+#[cfg(all(target_os = "macos", feature = "proving"))]
+struct EffectClock(Arc<Mutex<Option<EffectTime>>>);
+
+#[cfg(all(target_os = "macos", feature = "proving"))]
+impl SceneContribution for EffectClock {
+    fn passes(&self) -> ContributionPasses {
+        ContributionPasses {
+            upload: true,
+            compute: false,
+        }
+    }
+
+    fn draw_stages(&self) -> Vec<SceneDrawStage> {
+        Vec::new()
+    }
+
+    fn rebuild(&mut self, _: &SceneSurface<'_>) -> Result<(), FrameError> {
+        Ok(())
+    }
+
+    fn rebuild_2d(&mut self, _: &SpriteContributionSurface<'_>) -> Result<(), FrameError> {
+        Ok(())
+    }
+
+    fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+        let previous = self.0.lock().expect("effect time").replace(frame.time);
+        assert!(previous.is_none(), "only one frame is observed");
+    }
+}
 
 #[cfg(target_os = "macos")]
 fn complete<W: FrameWorld, V: SceneSource<W::Page>>(host: &mut FrameHost<W, V>) -> FrameSample {
@@ -52,7 +94,7 @@ fn identity(sample: &FrameSample) {
 }
 
 #[test]
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "proving"))]
 fn delayed_observation_still_describes_the_consumed_target() {
     let Some(test_gpu) = thrum_test_support::gpu(
         "delayed_observation_still_describes_the_consumed_target",
@@ -63,7 +105,14 @@ fn delayed_observation_still_describes_the_consumed_target() {
     pollster::block_on(async {
         let (_, device, queue, _) = support::device(&test_gpu, "portable", false);
         let (view, profile) = support::presentation(&device, [96, 54]);
-        let mut host = GameSetup::default()
+        // The small sprite field uses the same resident clock and frame host
+        // without preparing the grid's 3D lighting and exposure shaders.
+        let setup = GameSetup {
+            sprite_scale: Some(1),
+            sprite_rows: Some(4),
+            ..GameSetup::default()
+        };
+        let mut host = setup
             .prepare_on(
                 &device,
                 &queue,
@@ -74,8 +123,8 @@ fn delayed_observation_still_describes_the_consumed_target() {
             )
             .await
             .expect("V1 game");
-        let (effect, handle) = DiagnosticEffect::new();
-        host.set_game_contribution(Box::new(effect))
+        let effect_time = Arc::new(Mutex::new(None));
+        host.set_game_contribution(Box::new(EffectClock(Arc::clone(&effect_time))))
             .expect("public effect seam");
         let clock = thrum_test_support::clock::ResidentClock::new(Duration::ZERO);
         let (mut host, controls) = host
@@ -114,11 +163,16 @@ fn delayed_observation_still_describes_the_consumed_target() {
         assert!(report.submitted, "delayed frame: {report:?}");
         let sample = complete(&mut host);
         assert!(
+            sample.surface_presented,
+            "delayed frame reached the drawable"
+        );
+        assert!(
             sample.clock_interpolating,
             "the counterexample needs an active clock"
         );
         identity(&sample);
-        let time = handle.lock().expect("effect").time.expect("delivered time");
+        let time = effect_time.lock().expect("effect").expect("delivered time");
+        assert!(!time.capture);
         assert_eq!(time.tick, sample.tick);
         assert_eq!(time.display_phase, sample.display_phase);
         assert_eq!(time.alpha, sample.presentation_alpha);

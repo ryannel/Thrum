@@ -447,7 +447,7 @@
           "ask": "Does the recorded pass use the saved observation after the worker acknowledges tick 2 or later? Trace the controlled clock and completion wait to the submitted frame, and compare the identity and precision assertions with the original case.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/review-fix/WP7.4.md",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/timeout-fix/WP7.4.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
