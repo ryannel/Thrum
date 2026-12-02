@@ -1,14 +1,14 @@
 # GAME-SDK plan
 
-A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate.
-[Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
+[Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk)
 
 Before any work package read [the game at a glance](DESIGN.md#the-game-at-a-glance), [the core](DESIGN.md#the-core),
 [the reference](DESIGN.md#the-reference), [the worked examples](DESIGN.md#worked-examples),
 [what a builder may change](DESIGN.md#what-a-builder-may-change)
-and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), and from WP23
-[what the first outside game asked for](DESIGN.md#what-the-first-outside-game-asked-for).
+and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
+[what the first outside game asked for](DESIGN.md#what-the-first-outside-game-asked-for), and
+[what your work package starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## Open for the user
 
@@ -32,6 +32,8 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), and from W
 - Assumption: a separate rules library needs a crate name distinct from the game's other linked targets.
 - Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
 - Assumption: the 3D work packages follow the 2D and online ones the swarm game needs.
+- Assumption: WP24 follows the tools page; until then a game names `thrum` by a revision.
+- Assumption: a guide stands alone by its guard, and fresh readers judge the book in WP25 and WP8.
 - Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because `thrum` on crates.io is someone else's. Publishing and the licence are yours.
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
@@ -76,23 +78,22 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), and from W
 ## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
 
 Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md).
-Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## WP23 A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout
 
-Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
-
-## WP24 `thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched
-
-Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from). Publish nothing.
-
 ## WP6 A game shows a status display, a menu and a modal choice, worked by key, pointer and touch
 
-Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
+## WP28 An agent sees into a game running alone and drives it: entities, settings, input, time and pictures
+
+## WP29 A key press opens a running game's tools beside it: entities, profiles and settings
+
+## WP24 `thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched
 
 ## WP13 A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test
 
 ## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed
+
+## WP31 A game's tools work in a match, and set its network conditions
 
 ## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb
 
@@ -104,17 +105,11 @@ Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight
 
-## WP28 An agent sees into a running game and drives it: entities, settings, input, time, pictures and network conditions
-
-## WP29 A key press opens a running game's tools beside it: entities, profiles, settings and network conditions
-
 ## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
 
 ## WP15 A game is played with a gamepad on the Mac and in Chrome
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
-
-Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## WP14 A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once
 
