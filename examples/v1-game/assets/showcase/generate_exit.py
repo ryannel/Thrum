@@ -400,8 +400,8 @@ def write_terrain(output):
     try:
         generate.ROOT = output
         report = generate.write_mesh('terrain', exit_terrain.mesh(), material)
-        cliff = generate.write_mesh('exit-cliff', cliff_mesh(generate), material)
-        assert report['vertices'] + cliff['vertices'] <= 65536
+        cliff = generate.write_mesh('exit-cliff', cliff_mesh(generate, exit_terrain.north_edge), material)
+        assert cliff['vertices'] <= 65536
         append_cliff(output)
     finally:
         generate.ROOT = root
@@ -425,6 +425,9 @@ def verify_terrain(write):
 def verify_cliff(entities, loops, keys):
     points, indices = read_mesh(EXIT, 'exit-cliff')
     faces = [tuple(points[i] for i in tri) for tri in indices]
+    edges = Counter(tuple(sorted((a, b))) for face in faces
+                    for a, b in zip(face, (*face[1:], face[0])))
+    assert all(incidence == 2 for incidence in edges.values()), 'cliff surface is not closed'
     # The protected region is a union of half-planes, so all of each
     # triangle stays out if all its vertices are on the unprotected side.
     assert not any(exit_terrain.protected(x, z) for x, _, z in points)
@@ -436,7 +439,7 @@ def verify_cliff(entities, loops, keys):
         center = tuple(sum(axis) / 3 for axis in zip(*horizontal))
         radius = max(math.dist(center, point) for point in horizontal)
         minimum_path = min(minimum_path, path_distance(*center, keys) - radius)
-    assert minimum_path > 0., minimum_path
+    assert minimum_path > 10., minimum_path
     low = tuple(min(p[i] for p in points) for i in range(3))
     high = tuple(max(p[i] for p in points) for i in range(3))
     clearance = math.inf

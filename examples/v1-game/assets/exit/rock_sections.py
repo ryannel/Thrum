@@ -123,28 +123,64 @@ def rock_sections(x, z, height, north_clearance):
     return height - 13.5 * fall
 
 
-def cliff_mesh(valley):
-    """The exposed side of each off-angle bed remains solid below its crown."""
-    points, normals, uv, indices = [], [], [], []
-    vertices = {}
+def cliff_mesh(valley, north_edge):
+    """Sculpt each exposed bedding plane before assigning its normals."""
+    points, uv, indices = [], [], []
+    subdivisions = 3
+
+    def sculpt(x, y, z):
+        # The medium variation breaks the continuous panels. A smaller
+        # component rounds and chips their corners, coherent across seams.
+        fault = valley.noise(x + .37 * y, z - .29 * y, 3.8)
+        erosion = valley.noise(x - .21 * z, y + .42 * z, 2.45)
+        fines = valley.noise(z + .19 * y, x + .24 * y, 1.1)
+        sx = x + .82 * fault + .19 * fines
+        sz = z + .53 * erosion + .16 * fines
+        sy = y + .95 * fault + .51 * erosion + .25 * fines
+        return min(sx, -8.3, north_edge(sz) - .22), sy, sz
+
     for rock in OUTCROPS[:6]:
         toe = rock.rings[-1]
         assert all(point[1] == toe[0][1] for point in toe)
-        # The authored rings run counter-clockwise in X/Z, which faces
-        # down in the world's Y-up coordinates. Flip every shell face.
+        # X/Z rings are counter-clockwise. Reverse the upper shell in Y-up.
         faces = [(a, c, b) for a, b, c in rock.faces]
         faces.extend((toe[0], toe[i], toe[i + 1]) for i in range(1, len(toe) - 1))
+        vertices = {}
+
+        def vertex(a, b, c, i, j):
+            weights = subdivisions - i - j, i, j
+            # Welding the unsculpted surface keeps the joints manifold.
+            position = tuple(round(sum(value * weight for value, weight in zip(v, weights))
+                                   / subdivisions, 8) for v in zip(a, b, c))
+            k = vertices.get(position)
+            if k is None:
+                x, y, z = sculpt(*position)
+                k = vertices[position] = len(points)
+                points.append((x, y, z))
+                uv.append(valley.ground_uv(x + .72 * (y - 232.), z + .37 * (y - 232.)))
+            return k
+
         for a, b, c in faces:
-            normal = valley.unit(valley.cross(valley.sub(b, a), valley.sub(c, a)))
-            tri = []
-            for point in (a, b, c):
-                x, y, z = point
-                key = point, normal
-                if key not in vertices:
-                    vertices[key] = len(points)
-                    points.append(point)
-                    normals.append(normal)
-                    uv.append(valley.ground_uv(x + .72 * (y - 232.), z + .37 * (y - 232.)))
-                tri.append(vertices[key])
-            indices.append(tuple(tri))
+            grid = {(i, j): vertex(a, b, c, i, j) for i in range(subdivisions + 1)
+                    for j in range(subdivisions - i + 1)}
+            for i in range(subdivisions):
+                for j in range(subdivisions - i):
+                    indices.append((grid[i, j], grid[i + 1, j], grid[i, j + 1]))
+                    if i + j < subdivisions - 1:
+                        indices.append((grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]))
+
+    # Weathered transitions shade smoothly. Retain the bedding breaks
+    # where that smoothed vector does not point out of the triangle.
+    normals = valley.normals_from_faces(points, indices)
+    for i, triangle in enumerate(indices):
+        a, b, c = (points[k] for k in triangle)
+        normal = valley.unit(valley.cross(valley.sub(b, a), valley.sub(c, a)))
+        average = tuple(sum(normals[k][axis] for k in triangle) for axis in range(3))
+        if valley.dot(normal, valley.unit(average)) > .26:
+            continue
+        indices[i] = tuple(range(len(points), len(points) + 3))
+        for k in triangle:
+            points.append(points[k])
+            uv.append(uv[k])
+            normals.append(normal)
     return points, normals, uv, indices
