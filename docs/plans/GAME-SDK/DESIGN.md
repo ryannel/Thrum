@@ -612,11 +612,14 @@ Each invariant here is a mechanism a builder builds as written
 - **An entity is a handle, valid until the entity is despawned.** Entities belong to the scene they were
   spawned in and leave with it. The world holds a fixed number, `Game::max_entities(n)`, because the engine
   reserves its storage once, and a spawn past it is refused with a message.
-- **A world gives each handle once.** Handles count up through a run and none is given a second time, so a
-  handle kept after its entity is gone names nothing from then on. A scene's value may hold one from the
-  scene before it, such as the enemy that was beaten: that entity left with its scene, so the handle names
-  nothing for as long as the new scene runs, whatever the scene spawns. A world started in that scene's
-  place [keeps it so](#the-tool).
+- **A world gives each name it counts out once.** Four of the names above are made by counting: an
+  `Entity`, a `LevelPiece`, an `OfferId`, and a `Player`, which is
+  [one stay in a seat](#5-players-actions-and-control). Each count goes up through a run and is never set
+  back, at a scene's exit least of all, so a name kept after its thing is gone names nothing from then on.
+  A scene's value may hold one from the scene before it, such as the enemy that was beaten, the gate that
+  was raised or the bot that was sent off: that thing is gone, so the name finds nothing for as long as
+  the new scene runs, whatever the scene spawns, adds to its level or seats. A world started in that
+  scene's place [keeps it so](#the-tool).
 - **`spawn` returns the entity's handle at once.** The entity itself appears when the rule finishes
   ([section 3](#3-rules-and-the-tick)), so until then the handle can be stored in a component, attached under
   a parent and given to a later spawn as its parent, and nothing else.
@@ -1052,6 +1055,8 @@ in [R3](#r3-what-a-rule-may-take); `Pause` and `Request` in [R4](#r4-what-a-fram
   `Entity` is a slot and a generation. A value kept after its player left, such as a shot's `pilot`, never
   names whoever sits there next: `players.status(p)` is `Gone`, `PerPlayer::get(p)` is `None` and
   `Query::of_player(p)` finds nothing. `player.index()` is the seat, for a place in a line or a colour.
+  A seat's count of joins is the world's and only goes up, in
+  [a world started in a scene's place](#the-tool) too.
 - `PlayerJoined` is sent once for a player, at the tick they enter the game, to whichever scene is running. A
   later scene finds who is here with `Players`. `PlayerLeft` carries the player and their name, so a rule can
   keep what should outlive them. `PlayerAway` and `PlayerBack` come at the tick of each.
@@ -1287,7 +1292,10 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   tick. The recipe holds a fixed number of added maps and shapes, 256 unless `scene.level_shapes(n)` says otherwise.
 - **What a rule adds, it can take away.** `add_rect`, `add_segment` and `add_tiles` each return a
   `LevelPiece`: a name for that piece of the recipe, plain data a resource or a component keeps.
-  `remove(piece)` takes the piece out and returns whether this call did, as `despawn` does. The recipe is the
+  `remove(piece)` takes the piece out and returns whether this call did, as `despawn` does. A piece's name
+  is given once in a run, as [an entity's handle](#2-the-world-entities-components-resources-and-prefabs)
+  is. Pieces leave with their scene, so a `LevelPiece` kept from an earlier scene removes nothing in a
+  later one, whatever that scene adds. The recipe is the
   pieces that stand, in the order they were added, and the number it holds is of those. Everything built from
   the recipe follows, after a rewind and for a late joiner too: the collision, the tile layer, and paths
   where [navigation](#navigation-and-path-queries) is built. So a gate that drops and rises is one piece
@@ -1988,10 +1996,11 @@ panel, the Chrome page and parameter files work as they do today, and the profil
   [a code reload](#code-that-reloads) that installed the world image starts from that image, which it
   holds in place of the seed, the scene and those values. One begun at a reload that refused the image is
   a recording from the start, of the scene the rebuilt game entered. **A recording from the start also
-  holds the two counts its world started from**, entity handles given and scenes entered, which are
-  nothing in a game started by hand and are [the counts a restart handed over](#the-tool) in one a
-  restart started. A replay starts its world from them, so every handle the run gave is the handle the
-  replay gives. Every game that runs has checked rules
+  holds the counts its world started from**: entity handles given, scenes entered, level pieces given and
+  the joins each seat has seen. They are nothing in a game started by hand and are
+  [the counts a restart handed over](#the-tool) in one a restart started. A replay starts its world from
+  them and seats its player as that run did, so every name the run gave is the name the replay gives.
+  Every game that runs has checked rules
   ([section 1](#1-a-game-one-crate-one-package-one-value)), so every recording has them behind it, the
   one-file starter's included, and a recording made on one device replays on another (D1).
 - **A recording holds each input at the committed tick that admitted it**
@@ -3348,10 +3357,11 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
   can return to it, in the same window on the Mac, by
   a reload of the page in Chrome and, from WP7, by a relaunch of the app on the simulator.
 - **How the tool knows that scene.** A game the tool started tells it, each time a scene is entered, four
-  things: the scene's name, the layout of its fields, the value it was entered with, and the two counts
-  the world names things by from one scene to the next, as they stood at that entry: how many entity
-  handles the run had given, and how many scenes it had entered, which is what
-  [an `OfferId`](#6-commands-offers-and-requests) holds. **A type's
+  things: the scene's name, the layout of its fields, the value it was entered with, and the counts
+  [the world gives names from](#2-the-world-entities-components-resources-and-prefabs), as they stood at
+  that entry: how many entity handles the run had given, how many pieces it had added to its levels, how
+  many scenes it had entered, which is what [an `OfferId`](#6-commands-offers-and-requests) holds, and
+  how many joins each seat had seen. **A type's
   layout is its declaration with the layout of every type its fields hold, to the bottom.** It is the
   schema identity every `Data` type already has
   ([section 2](#2-the-world-entities-components-resources-and-prefabs)), so a scene whose field holds an
@@ -3369,31 +3379,46 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
   that phase's clock are whatever that entry leaves, which is the phase a `PhaseMut::resume` in an enter
   function names where one is called. Nothing else of the old run is kept. A game started any other way
   tells nobody.
-- **A handle the value carries stays dead.** The rebuilt game's world is new, and a new world counts its
-  handles from nothing. Left so, the first entity the returned scene spawned could be given the number a
-  carried handle holds, and a result page's `beaten: Entity` would name a stranger. So the rebuilt game
-  starts its world's two counts from the ones it was handed, whichever scene it then enters: that scene
-  is entered with exactly as many handles given, and as many scenes entered, as when the old run entered
-  the scene it was in. Every `Entity` the value can hold was given before that entry and its entity
+- **A name the value carries for something gone stays dead.** The rebuilt game's world is new, and a new
+  world counts from nothing. Left so, the first entity the returned scene spawned could be given the
+  number a carried handle holds, and a result page's `beaten: Entity` would name a stranger. A platform
+  the scene added could be given the number of a gate from the level before, and `remove(old_gate)`
+  would take the platform out. A bot the scene added could be given the seat and the stay of a bot that
+  had left, and `status` of the one that left would read `Bot`. So the rebuilt game starts its world's
+  counts from the ones it was handed, whichever scene it then enters: that scene is entered with exactly
+  as many entity handles given, level pieces given, scenes entered and joins seen by each seat as when
+  the old run entered the scene it was in. Every `Entity` and `LevelPiece` the value can hold was given
+  before that entry, and its entity or its piece
   [left before it](#2-the-world-entities-components-resources-and-prefabs), so in the rebuilt game it
-  names nothing, and no spawn there is ever given its number. An `OfferId` the value holds is of an
-  earlier entry in the same way, and no offer the rebuilt game opens is it. A game started with no counts
-  handed to it starts both from nothing, as it always has.
+  names nothing, and nothing spawned or added there is ever given its number. An `OfferId` the value
+  holds is of an earlier entry in the same way, and no offer the rebuilt game opens is it.
+- **A `Player` is the one such name whose player may still be here.** A game that starts with a player
+  of its own, the person at this machine, seats them in the first seat, and they held that seat from the
+  old run's first tick. Handed the counts, the rebuilt game seats them there as the stay the first
+  seat's count already names, and not as a new one. So a `Player` the value holds for the person playing
+  is `Here` in the rebuilt game, as it was. Nobody else is seated: every other seat starts empty with its
+  count kept. A `Player` the value holds for a bot or a guest, one that had left or one the old run
+  still seated, is `Gone` in the rebuilt game, and a bot or a guest that takes that seat there is a later
+  stay under another `Player`. A game started with no counts handed to it starts them all from nothing
+  and seats its player as the first seat's first stay, as it always has.
 - **Where the rebuilt game cannot return to that scene, it starts in its starting scene and the tool says
   why.** An edit can rename or remove the scene play was in, change its fields or a type they hold, or
   take away a content record or a prefab its value names, and still build. The rebuilt game enters the
   scene it was handed only where three things hold, asked in this order. It has a scene of that name.
   That scene's fields have the layout that came with the value, and where they do not it reads nothing
   of the value. And the value reads whole, with every name in it still naming something: the scene's
-  reader takes it to its last field, which it does not where a `Prefab<N>` in it names a prefab the game
-  no longer declares, and every content ID it holds names a record the game has, which is what startup
-  asks of [an ID written in Rust](#10-content-assets-saves-and-settings). Those two are the names a value
-  holds that an edit can take away: a `Mark`, a `Part` and a `Layer` are read as plain names and match
+  reader takes it to its last field, and every content ID it holds names a record the game has, which is
+  what startup asks of [an ID written in Rust](#10-content-assets-saves-and-settings). A `Prefab<N>`
+  names a prefab together with what a spawn of it must bring, so the reader stops at one the game no
+  longer declares, and at one it declares under that name asking something else of its spawn. A record's
+  ID and a prefab are the two names a value holds that an edit can take away: a `Mark`, a `Part` and a
+  `Layer` are read as plain names and match
   nothing where nothing has them. Where one of the three does not hold, the game enters the scene it
   declares first, with its `Default` value, as a game started with no `--scene` does
   ([section 4](#4-scenes-phases-time-and-pause)), and the tool prints one line with a code: the scene it
   could not return to; which of the three stood in the way, the scene's name gone, its fields changed,
-  or a record or a prefab gone, with the field that names it; and the scene it started in instead. A
+  or a record or a prefab gone, a prefab that asks something else counted with those, with the field
+  that names it; and the scene it started in instead. A
   value the reader refuses is never an error the game stops on. So no edit that builds leaves the restart
   with a value it misreads or a scene it cannot enter. The old game is not kept running, because the
   build is good and the maker's edit is in it.
@@ -3422,24 +3447,49 @@ that hands the new program the old program's world.
   only as a number the SDK gave it at startup, in the order the numbers were given: the scenes, each
   scene's phases, and the prefabs with their variants. The image carries its shape, and the new program
   compares it with its own.
-- **The image must also name only what the new program has.** The shape covers what the image holds as
-  numbers. The image holds one more kind of name that an edit can take away while the shape stands: a
-  content record's ID, in a component, a resource, the running scene's value or the SDK's own state. A
-  level's file renamed, with the lines that name it, changes no registered type, scene, phase or prefab,
-  and a rule that read the old ID from an installed resource would ask `Content` for a record that is not
-  there. So before it installs an image the new program visits every content ID the image holds, as
-  startup visits [a game's starting data](#10-content-assets-saves-and-settings), and each must name a
-  record it has. One that does not refuses the whole image, exactly as a changed shape does, and the
-  tool's line names the record that is gone and the component, resource or scene field that held its ID.
-  Nothing is installed in part. No other name in an image can fail it: a `Mark`, a `Part` and a `Layer`
-  are plain names that match nothing where nothing has them, and an asset's name that matches nothing
-  draws the placeholder and is reported once, as [section 10](#10-content-assets-saves-and-settings) says
-  of any such name.
-- **Where the shape changed, or a record the image names is gone**, the image cannot be installed. A
-  component gained a field, a resource was removed, a phase was written in before another, so that the
-  number the image holds for its phase would name a different one, or a record was renamed. The tool says
-  which type, scene, phase, prefab or record stood in the way, and the game starts again
-  [as a restart does](#the-tool), by that restart's own checks: in the scene it was in, entered with the
+- **The image must also be one the new program can rebuild.** The shape covers what the image holds as
+  numbers. The image holds three more kinds of name that an edit can take away while the shape stands.
+  So before it installs anything, the new program reads the image whole with its own readers and builds
+  from it what it would build in play, and each of the three must come through:
+  - **A content record's ID**, in a component, a resource, the running scene's value or the SDK's own
+    state. A level's file renamed, with the lines that name it, changes no registered type, scene, phase
+    or prefab, and a rule that read the old ID from an installed resource would ask `Content` for a
+    record that is not there. The new program visits every content ID the image holds, as startup
+    visits [a game's starting data](#10-content-assets-saves-and-settings), and each must name a record
+    it has.
+  - **A map in the level's recipe.** The recipe names each map a rule loaded by
+    [the map's own identity](#7-space-and-the-level): its record and the path of fields to it, its place
+    in a list included. A level record that lists three maps and loses the last still exists, with every
+    type as it was, and the recipe would name a map the new program's content does not hold. The new
+    program builds the level from the image's recipe as a joining machine does, its collision, its tile
+    layer and its paths where navigation is built, and every map the recipe names must be one its
+    content has.
+  - **A `Prefab<N>`**, in a component, a resource or the running scene's value. It names a prefab
+    together with what a spawn of it must bring, which is `N`. A game may go on declaring the prefab
+    under its name, in its place in the order, and come to ask its spawns for a component it had
+    already registered. A resource of type `Option<Prefab<()>>` keeps its layout through that edit, and
+    the value it held is no longer a `Prefab<()>` the game has. The new program reads every prefab the
+    image holds with the reader of the type that holds it, and each must be a prefab it declares asking
+    exactly that.
+
+  One that does not come through refuses the whole image, exactly as a changed shape does. The tool's
+  line names what is gone, which is the record, the map by its record and field, or the prefab with
+  what it now asks, and names the component, resource, scene field or level recipe that held the name.
+  Nothing is installed in part, and an image that comes through whole is installed. Admission asks that
+  each name still finds a thing of its kind, and not that the thing is unchanged: a record or a map
+  edited in place is read as the new program has it. No other name in an image can fail it.
+  [The names a world counts out](#2-the-world-entities-components-resources-and-prefabs), an `Entity`, a
+  `LevelPiece`, an `OfferId` and a `Player`, are the image's own, and the counts they came from are
+  installed with it. A `Mark`, a `Part` and a `Layer` are plain names that match nothing where nothing
+  has them, and an asset's name that matches nothing draws the placeholder and is reported once, as
+  [section 10](#10-content-assets-saves-and-settings) says of any such name.
+- **Where the shape changed, or the image names something the new program cannot rebuild**, the image
+  cannot be installed. A component gained a field, a resource was removed, a phase was written in before
+  another, so that the number the image holds for its phase would name a different one, a record was
+  renamed, a map was taken out of its level's list, or a prefab came to ask something else of its spawn.
+  The tool says which type, scene, phase, prefab, record or map stood in the way, and the game starts
+  again [as a restart does](#the-tool), by that restart's own checks: in the scene it was in, entered
+  with the
   value it was entered with and with the world's counts as they stood at that entry, or in its starting
   scene where it cannot return to that one, with that restart's line saying why. **That entry is an
   ordinary scene entry, and [section 4](#4-scenes-phases-time-and-pause) alone says what it does.** The
@@ -3473,15 +3523,18 @@ that hands the new program the old program's world.
     [a recording from the start](#13-tests-without-a-window-recordings-and-pictures) holds. Its replay
     installs that image as the reload did and then repeats the input from the image's tick, so it replays
     on its own under the rebuilt rules, through whatever was spawned and damaged before the reload. A
-    program whose shape differs from the image's refuses the recording with what stood in the way.
-  - **The image was refused**, because the shape changed or a record it names is gone. The rebuilt game
+    program whose shape differs from the image's, or that cannot rebuild something the image names,
+    refuses the recording with what stood in the way.
+  - **The image was refused**, because the shape changed or it names something the rebuilt game cannot
+    rebuild. The rebuilt game
     kept nothing of the image, so the new recording holds none of it. It is a recording from the start:
     the rebuilt game's seed, the scene it entered with the value it was entered with, which is the
     starting scene where the edit took the old one away, each saved resource's starting value, and
-    [the world's two counts](#the-tool) the game was started with. It replays as any recording from the
+    [the world's counts](#the-tool) the game was started with. It replays as any recording from the
     start does, under the rebuilt rules, from that scene's entry through every input after the restart.
-    Its replay starts its world from those counts, so a handle the scene's value carries names nothing
-    in the replay as in the run, whatever the scene spawns.
+    Its replay starts its world from those counts and seats its player as the rebuilt game did, so an
+    `Entity`, a `LevelPiece` or a departed `Player` the scene's value carries names nothing in the
+    replay as in the run, whatever the scene spawns, adds to its level or seats.
 
   No recording spans two sets of rules.
 - **On all three targets.** The Mac's process, the Chrome page and the simulator's app each hand over and
@@ -5280,7 +5333,7 @@ work packages of other modules that have not started.
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; local settings, which `Mix` is the first of, with `Screen<T>` for one and its value kept on this machine; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
 | WP28 | [The dev link](#the-dev-link), with committed reads, the rest of settings over WP18's local settings, dev edits, the tick's profile and network conditions, and [`thrum mcp`](#an-agents-connection) as its first client, with its offscreen session | Its own WP5, for a match to put conditions on, and WP18, for local settings |
 | WP29 | [The tools page](#the-tools-page), opened by a key | Its own WP28 |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed or a content record it names is gone, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed or it names a record, a map or a prefab the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the local settings WP18 builds and the admitted edits WP28 builds. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
@@ -5703,9 +5756,11 @@ first work package that has everything it uses, so no item waits on a later one.
   2,000 and a field changed, seen in the game; a slow rule planted in a scene and found from the profile; a
   setting dragged and the game following; in a match, a delay set and the figures rising. Its inspection is
   of the page beside the running game, against Godot's remote scene tree and debugger and Chrome's own tools.
-- **WP30:** with a game running alone on the Mac and in Chrome: a rule's constant changed and saved, after
-  which play goes on from the same tick with the new value, every entity where it was; a frame function
-  changed, likewise; a component given a field, after which the game starts again in its scene and the tool
+- **WP30:** with a game running alone on the Mac and in Chrome: a rule's constant changed and saved, in a
+  scene whose level is two maps listed by one record and with a game resource that holds a record's ID
+  and a prefab, after which play goes on from the same tick with the new value, every entity where it
+  was, both maps' walls where they were and the resource as it was; a frame function changed, likewise;
+  a component given a field, after which the game starts again in its scene and the tool
   names the component; **the phase at the handoff:** in a scene of three phases that starts in its first,
   with play standing in the second, part-way through its clock, and the scene's phase, that phase's
   clock and the game's tick watched over the link: a rule's body changed inside that phase, after which
@@ -5735,7 +5790,20 @@ first work package that has everything it uses, so no item waits on a later one.
   changed: no image is installed, the tool's line names the record that is gone and the resource and
   field that held its ID, the game starts again in its scene by an ordinary entry, the resource reads
   the value the rebuilt game gives it and never the old ID, and play goes on for a hundred ticks with
-  the rule reading the renamed record; a save that breaks the
+  the rule reading the renamed record; **a map the level names, taken away:** with a level record that
+  lists three maps, a scene that loads every map its record lists as it is entered, and the hero
+  standing on the first map's ground, the last map taken out of the record's list and a rule's constant
+  changed, and no type, scene, phase or prefab changed: no image is installed, the tool's line names
+  the record and the field of the map that is gone and says the level's recipe held it, the game starts
+  again in its scene by an ordinary entry that loads the two maps left, and play goes on for a hundred
+  ticks with the hero held up by the first map's ground and a level query stopped by the second map's
+  wall; **a prefab that came to ask more:** with a game resource of type `Option<Prefab<()>>` that
+  holds a prefab, that prefab changed in its `prefabs!` block to ask its spawns for a component the
+  game already registers, with every line changed that the build then needs and the resource's type
+  left as it was, and no component, resource, scene, phase or prefab's name changed: no image is
+  installed, the tool's line names the prefab, what it now asks, and the resource and field that held
+  it, the game starts again in its scene by an ordinary entry, the resource reads the value the rebuilt
+  game gives it, and play goes on for a hundred ticks; a save that breaks the
   check, after which the old game runs on and the finding is printed; **the two recordings of a
   reload**, made with enemies already spawned and damaged when a rule's
   constant is saved: the first ends at the reload, says so, and replays under the rules it was made with to
@@ -5744,15 +5812,21 @@ first work package that has everything it uses, so no item waits on a later one.
   the run's digest at every committed tick, with each enemy's place and damage read back equal at its first
   tick; and the second refused, with what stood in the way, by a program whose shape differs; **the two
   recordings of a reload that could not keep the world**, made the same way when a component is given a
-  field, in a scene whose value carries the handle of the first entity the run spawned, which left with
-  the scene before, and one of whose enter functions spawns an entity: the first ends at the reload and
+  field, in a scene whose value carries three names of things gone before it was entered, which are the
+  `Entity` of the first entity the run spawned and the `LevelPiece` of the first thing the run added to
+  its level, both of which left with the scene before, and the `Player` of the first bot the run added,
+  which a rule removed in the scene before, and which by the end of its first tick has spawned an
+  entity, added a rectangle to its level and added a bot: the first ends at the reload and
   replays under the rules it was made with; the second holds no image, starts from the entry of the
-  scene the rebuilt game entered, with that scene's value and the world's two counts, takes an input
+  scene the rebuilt game entered, with that scene's value and the world's counts, takes an input
   after the restart that a rule answers, and replays on its own in a test, under the rebuilt rules,
   from that entry through that input to the run's digest at every committed tick; in the rebuilt game
-  and again in that replay, after the scene's entry has spawned its entity, the carried handle names no
-  entity and is not the handle of any entity alive; and the recording made after the record was taken
-  away above, which is of this second kind and replays the same way; a reload
+  and again in that replay, after the scene's first tick, the carried handle names no entity and is not
+  the handle of any entity alive, `remove` given the carried piece returns `false` and the rectangle
+  still stops a level query, `players.status` of the carried player is `Gone` while the bot the scene
+  added reads `Bot` under a `Player` that is not the carried one, and the person playing is the
+  `Player` they were before the reload and reads `Here`; and the recordings made after the record, the
+  map and the prefab were taken away above, each of this second kind and replaying the same way; a reload
   asked for in a match, refused with the reason. On the simulator, function alone: the constant saved, and
   play going on from the same tick with the new value. The time from the save to play going on, for the 2D
   starter and the crowd of 10,000, recorded.
@@ -6037,11 +6111,14 @@ instead, and WP23.5 keeps them so. The `platformer` template carries two levels,
 `thrum run --scene` starts by name. The restart of WP23.7 and WP23.3 needs more than a level: a scene that
 play reaches, that the command did not launch, and whose value no `--scene` argument can write. The proof
 adds that scene to the game it made from the template. A rule enters it from the first level with the
-level's ID, an enum the game derives as `Data`, the handle of the first entity the run spawned and a
-prefab the game declares, and one of its enter functions spawns an entity. The proof's edits are made
-to that scene, that enum, that level's record and that prefab's name. The handle is the first the run
-gave because a world that counted from nothing would give that number again to the first thing the
-returned scene spawned. WP23.2 keeps the plain restart of the `2d` game.
+level's ID, an enum the game derives as `Data`, a prefab the game declares, and three names of things
+gone by then: the `Entity` of the first entity the run spawned, the `LevelPiece` of the first thing the
+run added to its level, and the `Player` of the first bot the run added, which a rule of the first level
+removed. By the end of its first tick the scene has spawned an entity, added a rectangle to its level
+and added a bot. The proof's edits are made to that scene, that enum, that level's record and that
+prefab's name. Each carried name is the first of its kind the run gave because a world that counted
+from nothing would give that number again to the first thing the returned scene spawned, added or
+seated. WP23.2 keeps the plain restart of the `2d` game.
 WP23.4 is proved where each command is dispatched, in a game folder the test
 makes, and not on the comparison function alone.
 

@@ -15,35 +15,36 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: SDK work packages never take a builder V1 is waiting for.
 - Assumption: your yes to 3D collision queries brings [camera pitch and a boom that avoids the level](DESIGN.md#camera-pitch-and-rigs).
 - Assumption: your yeses need two engine modules, `SIM-3D` and `AUDIO`.
-- Assumption: a pad works on the Mac and in Chrome. The phone stays touch alone.
-- Assumption: you judge how a pad feels and how a game sounds once, in WP19.
+- Assumption: a pad works on the Mac and in Chrome. The phone stays touch-only.
+- Assumption: you judge a pad's feel and a game's sound once, in WP19.
 - Assumption: [round 4's smaller additions](DESIGN.md#what-round-4-found) are wanted.
-- Assumption: a save's kept entities come back under their kept parents, and a relic on a player's back comes back on the ground.
-- Assumption: a terrain is drawn and stood on from one source, and a level may place things that are drawn and not solid.
-- Assumption: in 3D, an edit to a mesh's or a terrain's shape waits for the next start, and an edit to its look is redrawn at once.
-- Assumption: a host with no window continues a saved run only through the standard lobby, reads its save once as it starts, and takes no save or restore from a player's screen.
-- Assumption: only a named function draws from `Random`. A closure or a function pointer that asks is refused.
-- Assumption: two functions that take `Random` may not share a name. The game is refused when it starts.
-- Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, and are not counted.
-- Assumption: a draw is the same in every build by one version of the compiler, and may differ under another.
+- Assumption: a save's kept entities return under their kept parents, and a relic on a player's back on the ground.
+- Assumption: a terrain is drawn and stood on from one source, and a level may place things drawn and not solid.
+- Assumption: in 3D, an edit to a mesh's or a terrain's shape waits for the next start, and one to its look is redrawn at once.
+- Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a player's screen.
+- Assumption: only a named function draws from `Random`. A closure or function pointer that asks is refused.
+- Assumption: two functions that take `Random` may not share a name. The game is refused at startup.
+- Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted.
+- Assumption: a draw is the same in every build by one compiler version, and may differ under another.
 - Assumption: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
-- Assumption: a phase's length is fixed before its enter functions run, so `lasts` cannot read what they set up.
-- Assumption: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` starts again.
+- Assumption: a phase's length is fixed before its enter functions run, so `lasts` cannot read their setup.
+- Assumption: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` restarts.
 - Assumption: at a game's crate root only the module is named `rules`.
 - Assumption: a separate rules library needs a crate name distinct from the game's other linked targets.
 - Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
-- Assumption: the 3D work packages come after the 2D and online ones the swarm game needs.
-- Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in a game's code, because `thrum` on crates.io is someone else's. Publishing and the licence are yours.
-- Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. The other course is publishing our patched wgpu copies.
+- Assumption: the 3D work packages follow the 2D and online ones the swarm game needs.
+- Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because `thrum` on crates.io is someone else's. Publishing and the licence are yours.
+- Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
-- Assumption: code hot reload is a rebuild and a restart that keeps the world, not code patched into a running game, and is refused in a match.
-- Assumption: a code reload keeps the world only while scenes, phases and prefabs keep their order, scenes keep their fields and every content record the world names still exists. Otherwise the game restarts in its scene, saying why.
-- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why.
-- Assumption: an agent's game with no window is drawn offscreen, so it needs the GPU and no screen.
-- Assumption: a host with no window takes no dev edit. Its shared settings come from the lowest seat's machine.
-- Assumption: the inspector, the profiles and the network panel open as a browser page beside the game, from a key.
+- Assumption: code hot reload is a rebuild and a restart that keeps the world, not patched code, and is refused in a match.
+- Assumption: a code reload keeps the world only while scenes, phases and prefabs keep their order, scenes keep their fields, and every record, level map and prefab the world names stands as named. Otherwise the game restarts in its scene, saying why.
+- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab that asks its spawn for something else counts as gone.
+- Assumption: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`.
+- Assumption: an agent's windowless game is drawn offscreen, so it needs the GPU and no screen.
+- Assumption: a windowless host takes no dev edit. Its shared settings come from the lowest seat's machine.
+- Assumption: the inspector, profiles and network panel open as a browser page beside the game, from a key.
 - Assumption: an invite code arrives by a link, a paste or a launch argument. Typing one waits for the text field.
-- Assumption: a Mac app export is not signed, the Xcode project runs on the simulator only, and the book's site is built into a folder. Signing and putting the site on the web are yours.
+- Assumption: a Mac app export is unsigned, the Xcode project runs on the simulator only, and the book's site builds into a folder. Signing and hosting are yours.
 
 ## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window: done
 
