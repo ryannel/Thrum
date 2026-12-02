@@ -618,7 +618,17 @@
         "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",
         "at": "2026-12-02T10:42:41Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "d2268649b84a1f6cbf43c7362209afb5fd55c60e",
+        "checked": "d2268649b84a1f6cbf43c7362209afb5fd55c60e",
+        "at": "2026-12-02T15:57:42Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {},
+        "cli": "codex-cli 0.171.0-alpha.13.2"
+      }
     }
   },
   "tasks": [
