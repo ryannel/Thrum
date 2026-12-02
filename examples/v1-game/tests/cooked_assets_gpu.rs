@@ -1190,7 +1190,9 @@ fn a_fetched_generation_draws_like_the_mapped_store_case(
             wait_for(&mut host, &device, &stats, 1, &mut clock);
             // Step both worlds to the same observation time. After the upload, only
             // the common tail needs to render to establish the compared frame history.
-            let warm_from = END - WARM_TAIL;
+            let warm_from = END
+                .checked_sub(WARM_TAIL)
+                .expect("warm tail fits the comparison window");
             assert!(clock <= warm_from, "upload missed the comparison window");
             while clock < warm_from {
                 clock += STEP;
