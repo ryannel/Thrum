@@ -74,7 +74,7 @@ fn music_layers_racing_saves_keep_the_last_good_binding_in_each_generation() {
     assert_eq!((still_old, point), (old, Some(0)));
     assert_ne!(new_effect, effect);
     let changed = cooker.cook_all().unwrap();
-    assert!(changed.failed.is_empty());
+    assert_eq!(changed.failed, []);
     let changed = changed.published.unwrap();
     assert_eq!(changed.generation, during_save.generation + 1);
     let (new, point, _) = binding(&cooker, changed);

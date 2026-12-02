@@ -164,3 +164,9 @@
 - 2026-12-02 The merge gate caught a legacy music error-order regression. Check the product's
   declared length before comparing it with the QOA file header, so an inconsistent frame count
   still reports `Length`. The merge failure came from the existing single-layer hostile-product guard.
+- 2026-12-02 WP5 review repair. A raced music description retains the last published binding while
+  other assets can publish. The Mac cooker guard checked every generation through a valid edit, an
+  empty-layer refusal and deletion. The music handle now refuses a full table before reading or
+  allocating the offered track, counts each clamped gain and drops a nonfinite request after one
+  bad-value count. The Mac allocator and debug assertion guards passed.
+  [Review repair receipts](../../../.orchestrate/evidence/AUDIO/WP5/README.md#review-repair)
