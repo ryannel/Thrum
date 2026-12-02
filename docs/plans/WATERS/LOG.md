@@ -2679,3 +2679,9 @@
   original triangle. The unchanged Metal checks found zero colour differences on the ordinary chart and
   zero basin shoreline coverage changes.
   [Mixed-map proof](../../../.orchestrate/evidence/WATERS/WP33/river-compatibility-final.log).
+
+- 2026-12-02 WP33 overlay integration. The mixed-map change left the overlay variance shader without the
+  footprint selection supplied by the other fragment entries. An isolated replay identified its shader
+  validation error before the timestamp refusal seen by the merge gate. The overlay now selects the
+  footprint for the original raster triangle. The unchanged exact overlay test passed on portable Metal.
+  [Isolation and repair proofs](../../../.orchestrate/evidence/WATERS/WP33/README.md#overlay-shader-integration).
