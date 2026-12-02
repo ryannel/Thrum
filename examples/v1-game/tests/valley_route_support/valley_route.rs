@@ -15,32 +15,26 @@ use v1_game::{CameraRoute, GameHost, GameScene, GameWorld, RouteOverlay, SceneCa
 
 type Host = FrameHost<GameWorld, GameScene>;
 
-fn complete(host: &mut Host, device: &wgpu::Device) -> FrameSample {
-    loop {
-        if let Some(sample) = host.poll_completed().expect("poll") {
-            return sample;
-        }
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: Some(Duration::from_secs(30)),
-            })
-            .expect("wait");
-    }
+fn complete(host: &mut Host, tick: u64) -> FrameSample {
+    thrum_test_support::progress::Pending::new("valley route frame", format_args!("tick {tick}"))
+        .wait(|_| host.poll_completed())
+        .expect("valley frame completion")
 }
 
-fn submitted_image(host: &mut Host, device: &wgpu::Device) -> SubmittedImage {
-    loop {
-        if let Some(image) = host.try_submitted_image().expect("tap") {
-            return image;
-        }
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: Some(Duration::from_secs(30)),
-            })
-            .expect("image wait");
-    }
+fn submitted_image(host: &mut Host, device: &wgpu::Device, sample: &FrameSample) -> SubmittedImage {
+    let image = thrum_test_support::progress::Pending::new(
+        "valley route submitted image",
+        format_args!(
+            "submission {}, tick {}",
+            sample.submission_order, sample.tick
+        ),
+    )
+    .until(|_| {
+        device.poll(wgpu::PollType::Poll).expect("GPU progress");
+        host.try_submitted_image().expect("tap")
+    });
+    assert_eq!(image.sample.submission_order, sample.submission_order);
+    image
 }
 
 pub(crate) fn run(test: &str) {
@@ -69,8 +63,8 @@ fn recapture_failure(
             let frame = host
                 .drive(times[index], Some(surface))
                 .expect("repeat frame");
-            let sample = complete(host, device);
-            let image = submitted_image(host, device);
+            let sample = complete(host, frame.tick);
+            let image = submitted_image(host, device, &sample);
             let file = format!(
                 "failure-{tick}-repeat-{repeat}-{index}-{:?}.raw",
                 modes[index]
@@ -312,13 +306,13 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
             let frame = host.drive(now, Some(&surface)).expect("route frame");
             assert_eq!(frame.tick, tick);
             assert!(frame.surface_presented && !frame.dropped_view && frame.completed_ticks == 1);
-            let sample = complete(host, &device);
+            let sample = complete(host, frame.tick);
             if tick < route.origin_tick {
                 continue;
             }
             let mut capture_identity = None;
             if !timing {
-                let image = submitted_image(host, &device);
+                let image = submitted_image(host, &device, &sample);
                 assert_eq!(image.source.tick, tick);
                 assert_eq!(image.sample.submission_order, sample.submission_order);
                 capture_identity = Some(

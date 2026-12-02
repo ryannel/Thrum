@@ -7,20 +7,16 @@ use thrum_render::runtime::{FrameConfig, FrameSample};
 use v1_game::{GameHost, GameSetup, effect::DiagnosticEffect};
 
 #[cfg(target_os = "macos")]
-fn complete(mut poll: impl FnMut() -> Option<FrameSample>, device: &wgpu::Device) -> FrameSample {
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        if let Some(sample) = poll() {
-            return sample;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "submitted frame did not complete"
-        );
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("Metal");
-    }
+fn complete(
+    mut poll: impl FnMut() -> Result<Option<FrameSample>, thrum_render::runtime::FrameError>,
+    observation: Duration,
+) -> FrameSample {
+    thrum_test_support::progress::Pending::new(
+        "submitted effect frame",
+        format_args!("observation {observation:?}"),
+    )
+    .wait(|_| poll())
+    .expect("effect frame completion")
 }
 
 #[cfg(target_os = "macos")]
@@ -77,16 +73,30 @@ fn delayed_observation_still_describes_the_consumed_target() {
         let (effect, handle) = DiagnosticEffect::new();
         host.set_game_contribution(Box::new(effect))
             .expect("public effect seam");
-        let origin = Instant::now();
-        let (mut host, controls) = host.into_threaded(origin, || {}).expect("world lane");
-        let observation = origin.elapsed();
-        // Model preemption between reading the observation and polling the lane.
-        std::thread::sleep(Duration::from_millis(40));
-        let progress_deadline = Instant::now() + Duration::from_secs(3);
-        while controls.check_health().expect("running world") < 2 {
-            assert!(Instant::now() < progress_deadline);
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        let clock = thrum_test_support::clock::ResidentClock::new(Duration::ZERO);
+        let (mut host, controls) = host
+            .into_threaded_with_clock(clock.reader(), || {})
+            .expect("world lane");
+        clock.advance(Duration::from_millis(8));
+        let observation = clock.now();
+        assert_eq!(
+            controls
+                .check_health()
+                .expect("healthy world before first due time"),
+            0
+        );
+        // Keep the original display observation while the actual world lane commits two ticks.
+        let first = clock
+            .step(Duration::from_nanos(8_666_667), 0, || {
+                controls.check_health()
+            })
+            .expect("first committed tick");
+        let authority_tick = clock
+            .step(Duration::from_nanos(16_666_667), first, || {
+                controls.check_health()
+            })
+            .expect("second committed tick");
+        assert!(authority_tick >= 2);
         host.set_presentation_lead(Duration::ZERO);
         let report = host
             .drive(
@@ -98,7 +108,7 @@ fn delayed_observation_still_describes_the_consumed_target() {
             )
             .expect("delayed render owner");
         assert!(report.submitted, "delayed frame: {report:?}");
-        let sample = complete(|| host.poll_completed().expect("completion"), &device);
+        let sample = complete(|| host.poll_completed(), observation);
         assert!(
             sample.clock_interpolating,
             "the counterexample needs an active clock"
@@ -112,16 +122,25 @@ fn delayed_observation_still_describes_the_consumed_target() {
             time.tick, 0,
             "the observation preceded the first tick's due time"
         );
-        let authority_tick = controls
-            .check_health()
-            .expect("authority continues independently");
-        assert!(authority_tick >= 2);
+        assert_eq!(
+            controls
+                .check_health()
+                .expect("authority continues independently"),
+            authority_tick
+        );
+        assert_eq!(sample.observation, observation);
+        assert_eq!(sample.presentation_lead, Duration::ZERO);
+        eprintln!(
+            "delayed observation: authority_tick={authority_tick}, effect_tick={}, completed_frame_tick={}, due={:?}, observation={observation:?}, phase={}, alpha={}",
+            time.tick, sample.tick, sample.tick_due_time, time.display_phase, time.alpha,
+        );
         let output =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/effect-graph-m4");
         std::fs::create_dir_all(&output).expect("output");
         std::fs::write(output.join("delayed-observation-fixed.json"),
             serde_json::to_vec_pretty(&serde_json::json!({"observation_ns":observation.as_nanos(),
-                "lead_ns":sample.presentation_lead.as_nanos(),"frame_tick":time.tick,"authority_tick":authority_tick,
+                "lead_ns":sample.presentation_lead.as_nanos(),"frame_tick":sample.tick,"effect_tick":time.tick,"authority_tick":authority_tick,
+                "tick_due_ns":sample.tick_due_time.map(|due| due.as_nanos()),
                 "phase":time.display_phase,"alpha":time.alpha,"interpolating":sample.clock_interpolating,
                 "precision_ns":2000})).expect("JSON")).expect("record");
     });
@@ -172,7 +191,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
                     host.set_presentation_lead(lead);
                     host.drive(observation, Some(&surface))
                         .expect("scripted frame");
-                    let sample = complete(|| host.poll_completed().expect("completion"), &device);
+                    let sample = complete(|| host.poll_completed(), observation);
                     assert_eq!(sample.observation, observation);
                     assert_eq!(sample.presentation_lead, lead);
                     identity(&sample);
@@ -214,7 +233,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
             host.world_mut().pause().expect("pause inline world");
             host.drive(Duration::from_secs(1), Some(&surface))
                 .expect("paused");
-            let paused = complete(|| host.poll_completed().expect("completion"), &device);
+            let paused = complete(|| host.poll_completed(), Duration::from_secs(1));
             identity(&paused);
             assert!(!paused.clock_interpolating);
             let texture = handle.lock().expect("effect").textures[2][0].clone();
@@ -298,7 +317,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
                     );
                     std::thread::sleep(Duration::from_millis(1));
                 };
-                let sample = complete(|| host.poll_completed().expect("completion"), &device);
+                let sample = complete(|| host.poll_completed(), observation);
                 identity(&sample);
                 let time = handle.lock().expect("effect").time.expect("delivered time");
                 assert_eq!(sample.observation, observation);

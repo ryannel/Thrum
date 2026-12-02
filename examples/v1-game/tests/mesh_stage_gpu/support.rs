@@ -2,7 +2,7 @@ use std::{
     io::Write as _,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
 use thrum_asset::Profile;
 use thrum_asset_gpu::{
@@ -434,13 +434,23 @@ impl Gpu {
             rejections,
             initially_prepared_mesh_pipelines,
         };
-        let timeout = Instant::now() + Duration::from_secs(25);
-        while scene.stats.lock().expect("stats").drawn.is_none() {
+        thrum_test_support::progress::Pending::new(
+            "mesh-stage cooked residency",
+            "initial generation",
+        )
+        .until(|pending| {
+            let staged = {
+                let stats = scene.stats.lock().expect("stats");
+                assert!(stats.errors.is_empty(), "{:?}", stats.errors);
+                if stats.drawn.is_some() {
+                    return Some(());
+                }
+                stats.staged
+            };
+            pending.observe(format_args!("initial generation, staged {staged:?}"));
             scene.frame();
-            let stats = scene.stats.lock().expect("stats");
-            assert!(stats.errors.is_empty(), "{:?}", stats.errors);
-            assert!(Instant::now() < timeout, "cooked residency timed out");
-        }
+            None
+        });
         scene
     }
 }
@@ -597,29 +607,19 @@ impl Scene<'_> {
                 .submitted_temporal_witness()
                 .expect("frame contract witness"),
         );
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let mut sample = None;
-        let image = loop {
-            if let Some(image) = self.host.try_submitted_image().expect("colour tap") {
-                break image;
-            }
-            sample = self.host.poll_completed().expect("poll frame").or(sample);
-            assert!(
-                Instant::now() < deadline,
-                "timed out waiting for submitted colour, omissions {}",
-                self.host.submitted_capture_omissions()
-            );
-            std::thread::yield_now();
-        };
+        let (sample, image) = thrum_test_support::progress::Pending::new(
+            "mesh-stage submitted colour and proof frame",
+            format_args!("observation {:?}", self.clock),
+        )
+        .pair(
+            &mut self.host,
+            |host| host.poll_completed(),
+            |host| host.try_submitted_image(),
+        )
+        .expect("retire and capture proof frame");
+        assert_eq!(sample.submission_order, image.sample.submission_order);
         let colour = image.rgba.clone();
         self.host.recycle_submitted_image(image);
-        let sample = loop {
-            if let Some(sample) = sample {
-                break sample;
-            }
-            sample = self.host.poll_completed().expect("poll frame");
-            assert!(Instant::now() < deadline, "timed out retiring proof frame");
-        };
         assert_eq!(sample.observation, self.clock);
         Image {
             colour,
@@ -714,16 +714,11 @@ pub(super) fn read_buffer(
         send.send(result).expect("map");
     });
     let submission = gpu.queue.submit([encoder.finish()]);
-    gpu.device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
-            timeout: Some(Duration::from_secs(15)),
-        })
-        .expect("Metal completion");
-    receive
-        .recv_timeout(Duration::from_secs(5))
-        .expect("read callback")
-        .expect("read map");
+    thrum_test_support::progress::Pending::new(
+        "mesh-stage submitted copy",
+        format_args!("copy {submission:?}"),
+    )
+    .mapped(&gpu.device, receive);
     let bytes = buffer.get_mapped_range(..).expect("proof bytes").to_vec();
     buffer.unmap();
     bytes

@@ -243,21 +243,20 @@ fn first_image(
     metal: &Metal,
     submission_order: u64,
 ) -> Vec<u8> {
-    let deadline = Instant::now() + Duration::from_secs(20);
-    loop {
-        if let Some(image) = host
-            .try_submitted_image()
+    let image = Pending::new(
+        "replacement submitted image",
+        format_args!("submission {submission_order}"),
+    )
+    .until(|_| {
+        metal
+            .device
+            .poll(wgpu::PollType::Poll)
+            .expect("progress Metal image");
+        host.try_submitted_image()
             .expect("submitted image readback")
-        {
-            assert_eq!(image.sample.submission_order, submission_order);
-            return image.rgba;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "first submission was not captured"
-        );
-        wait(&metal.device);
-    }
+    });
+    assert_eq!(image.sample.submission_order, submission_order);
+    image.rgba
 }
 
 fn settled_pixels(
@@ -304,17 +303,12 @@ fn first_frame(
             .expect("draw replacement")
             .submitted
     );
-    let deadline = Instant::now() + Duration::from_secs(20);
-    loop {
-        if let Some(sample) = host.poll_completed().expect("replacement report") {
-            return sample;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "replacement frame never completed"
-        );
-        std::thread::yield_now();
-    }
+    Pending::new(
+        "ray-tracing replacement retirement",
+        format_args!("tick {}", host.world().tick()),
+    )
+    .wait(|_| host.poll_completed())
+    .expect("replacement report")
 }
 
 struct Fault {

@@ -3,7 +3,7 @@ use std::{
     io::Write as _,
     path::PathBuf,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 #[cfg(target_os = "macos")]
@@ -122,14 +122,18 @@ impl<'a> Valley<'a> {
             stats,
             shadow_counts: counts,
         };
-        let deadline = Instant::now() + Duration::from_secs(60);
         let mut warm = 0;
-        while warm < 4 {
+        thrum_test_support::progress::Pending::new(
+            "valley mesh residency",
+            "initial cooked generation",
+        )
+        .until(|pending| {
             valley.frame(Duration::ZERO, Witness::None);
             let stats = valley.stats.lock().expect("cooked observations");
             assert!(stats.errors.is_empty(), "{:?}", stats.errors);
-            if stats.drawn.is_some() {
+            if let Some(generation) = stats.drawn {
                 warm += 1;
+                pending.observe(format_args!("generation {generation}, warm frame {warm}"));
                 assert_eq!(stats.draw_path, Some(path), "{stats:?}");
                 assert_eq!(
                     stats.recipe,
@@ -140,8 +144,8 @@ impl<'a> Valley<'a> {
                     assert_eq!(stats.indexed_indirect_draws, 0, "{stats:?}");
                 }
             }
-            assert!(Instant::now() < deadline, "valley mesh residency deadline");
-        }
+            (warm == 4).then_some(())
+        });
         valley
     }
 
@@ -215,34 +219,31 @@ impl<'a> Valley<'a> {
     }
 
     fn complete(&mut self) -> FrameSample {
-        let deadline = Instant::now() + Duration::from_secs(25);
-        loop {
-            self.gpu
-                .device
-                .poll(wgpu::PollType::Poll)
-                .expect("Metal poll");
-            if let Some(sample) = self.host.poll_completed().expect("frame completed") {
-                break sample;
-            }
-            assert!(Instant::now() < deadline, "GPU timing deadline");
-            std::thread::yield_now();
-        }
+        thrum_test_support::progress::Pending::new(
+            "mesh-stage valley frame completion",
+            format_args!("tick {}", self.host.world().tick()),
+        )
+        .wait(|_| self.host.poll_completed())
+        .expect("frame completed")
     }
 
     fn image(&mut self, sample: &FrameSample) -> SubmittedImage {
-        let deadline = Instant::now() + Duration::from_secs(25);
-        loop {
+        let image = thrum_test_support::progress::Pending::new(
+            "mesh-stage valley submitted image",
+            format_args!(
+                "submission {}, tick {}",
+                sample.submission_order, sample.tick
+            ),
+        )
+        .until(|_| {
             self.gpu
                 .device
                 .poll(wgpu::PollType::Poll)
                 .expect("Metal poll");
-            if let Some(image) = self.host.try_submitted_image().expect("T2 submitted image") {
-                assert_eq!(image.sample.submission_order, sample.submission_order);
-                return image;
-            }
-            assert!(Instant::now() < deadline, "submitted image deadline");
-            std::thread::yield_now();
-        }
+            self.host.try_submitted_image().expect("T2 submitted image")
+        });
+        assert_eq!(image.sample.submission_order, sample.submission_order);
+        image
     }
 
     fn save_stop(&mut self, sample: &FrameSample, name: &str) -> serde_json::Value {

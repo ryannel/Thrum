@@ -1063,7 +1063,7 @@ pub trait GameHost {
     /// # Errors
     /// Returns world-lane startup or initial-publication failure.
     #[doc(hidden)]
-    #[cfg(all(target_os = "macos", feature = "proving"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "proving"))]
     fn into_threaded_with_clock(
         self,
         now: impl Fn() -> Duration + Send + 'static,
@@ -1211,7 +1211,7 @@ impl GameHost for Runtime {
         thread_world(self, |driver| WorldClient::start(driver, origin, wake))
     }
 
-    #[cfg(all(target_os = "macos", feature = "proving"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "proving"))]
     fn into_threaded_with_clock(
         self,
         now: impl Fn() -> Duration + Send + 'static,

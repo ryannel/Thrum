@@ -203,13 +203,10 @@ impl Rig {
             }))
             .expect("submit");
         assert!(report.submitted);
-        Some(thrum_test_support::wait::until(
+        Some(submitted(
+            &mut self.host,
             "submitted sprite image",
-            Duration::from_secs(8),
-            || {
-                while self.host.poll_completed().expect("poll frame").is_some() {}
-                self.host.try_submitted_image().expect("capture")
-            },
+            report.tick,
         ))
     }
 
@@ -218,7 +215,11 @@ impl Rig {
     }
 
     pub(super) fn ready(&mut self, generation: u64) -> SubmittedImage {
-        thrum_test_support::wait::until("sheet became drawable", Duration::from_secs(10), || {
+        thrum_test_support::progress::Pending::new(
+            "sheet became drawable",
+            format_args!("generation {generation}"),
+        )
+        .until(|_| {
             let image = self.draw();
             let used = image.sample.sprites.expect("sprite stats").sheet_generation;
             (used == Some(generation)).then_some(image)
@@ -273,6 +274,25 @@ impl Rig {
         self.opened.queue = queue;
         self.drawable = drawable(&self.opened.device);
     }
+}
+
+// A fixture submits one frame before calling this. Neither arriving result can
+// stand in for the other, and no new frame can be submitted while this owns the host.
+pub(super) fn submitted<W: FrameWorld, S: SceneSource<W::Page>>(
+    host: &mut FrameHost<W, S>,
+    operation: &'static str,
+    tick: u64,
+) -> SubmittedImage {
+    let (sample, image) =
+        thrum_test_support::progress::Pending::new(operation, format_args!("tick {tick}"))
+            .pair(
+                host,
+                FrameHost::poll_completed,
+                FrameHost::try_submitted_image,
+            )
+            .expect("retire and capture original submission");
+    assert_eq!(sample.submission_order, image.sample.submission_order);
+    image
 }
 
 fn profile() -> SurfaceProfile {

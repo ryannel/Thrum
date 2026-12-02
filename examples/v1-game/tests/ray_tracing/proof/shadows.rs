@@ -75,24 +75,17 @@ fn surface(device: &wgpu::Device, extent: [u32; 2]) -> wgpu::TextureView {
 
 fn frame(
     host: &mut Host,
-    metal: &Metal,
     now: Duration,
     surface: &SurfaceOutput<'_>,
 ) -> thrum_render::runtime::FrameSample {
-    assert!(
-        host.drive(now, Some(surface))
-            .expect("submit valley")
-            .submitted
-    );
-    wait(&metal.device);
-    let deadline = Instant::now() + Duration::from_secs(20);
-    loop {
-        if let Some(sample) = host.poll_completed().expect("complete valley") {
-            return sample;
-        }
-        assert!(Instant::now() < deadline, "valley frame did not complete");
-        std::thread::yield_now();
-    }
+    let report = host.drive(now, Some(surface)).expect("submit valley");
+    assert!(report.submitted);
+    Pending::new(
+        "ray-tracing valley frame",
+        format_args!("tick {}", report.tick),
+    )
+    .wait(|_| host.poll_completed())
+    .expect("complete valley")
 }
 
 pub(crate) fn prove_sun_out() {
@@ -123,19 +116,22 @@ pub(crate) fn prove_sun_out() {
             CaptureSource::SceneLinear,
         )
         .expect("linear T2 tap");
-        let sample = frame(&mut host, &metal, Duration::ZERO, &surface);
+        let sample = frame(&mut host, Duration::ZERO, &surface);
         assert_eq!(sample.shadow_selection.sun, method);
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let image = loop {
-            if let Some(image) = host.try_submitted_image().expect("T2 readback") {
-                break image;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "scene-linear bytes did not complete"
-            );
-            wait(&metal.device);
-        };
+        let image = Pending::new(
+            "scene-linear ray-tracing capture",
+            format_args!(
+                "submission {}, tick {}",
+                sample.submission_order, sample.tick
+            ),
+        )
+        .until(|_| {
+            metal
+                .device
+                .poll(wgpu::PollType::Poll)
+                .expect("progress Metal capture");
+            host.try_submitted_image().expect("T2 readback")
+        });
         assert_eq!(image.sample.submission_order, sample.submission_order);
         if let Some(reference) = &reference {
             assert!(
@@ -266,15 +262,17 @@ pub(crate) fn measure_shadows() {
                     "dipping":counts[1],"excluded":counts[2],"background_or_invalid":counts[3],"depth_alignment_queries":aligned,
                     "target":"mac-metal"}),
                 );
-                wait(&metal.device);
-                drop(thrum_test_support::wait::until(
-                    "complete dive measurement",
-                    Duration::from_secs(20),
-                    || host.poll_completed().expect("complete dive measurement"),
-                ));
+                drop(
+                    Pending::new(
+                        "complete dive measurement",
+                        format_args!("route tick {tick}"),
+                    )
+                    .wait(|_| host.poll_completed())
+                    .expect("complete dive measurement"),
+                );
                 continue;
             }
-            let sample = frame(&mut host, &metal, now, &surface);
+            let sample = frame(&mut host, now, &surface);
             assert_eq!(sample.tick, route.origin_tick + tick);
             assert_eq!(sample.shadow_selection.sun, method);
             assert_eq!(sample.shadow_selection.lamps, lamps);

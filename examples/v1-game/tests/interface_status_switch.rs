@@ -253,14 +253,14 @@ fn font_art_and_scale_switch_only_with_their_fresh_status_layout() {
     let gpu = metal::open();
     let mut rig = Rig::new(&gpu, &cooker, 1);
     let before = Publication::from(&cooker, 1);
-    let frame = thrum_test_support::wait::until(
+    let frame = thrum_test_support::progress::Pending::new(
         "resident first status display",
-        Duration::from_secs(8),
-        || {
-            let frame = rig.draw();
-            (stamp(&frame) == Some(before.stamp())).then_some(frame)
-        },
-    );
+        format_args!("publication {:?}", before.stamp()),
+    )
+    .until(|_| {
+        let frame = rig.draw();
+        (stamp(&frame) == Some(before.stamp())).then_some(frame)
+    });
     let edited = store::fixture()
         .with_file_name("status-wide")
         .join("Roboto-StatusWide.ttf");

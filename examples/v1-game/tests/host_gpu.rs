@@ -1,7 +1,8 @@
 //! Fixed-clock simulation-to-GPU coverage, including an automatic Metal regression.
 #![cfg(not(target_arch = "wasm32"))]
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use thrum_test_support::{clock::ResidentClock, progress::Pending};
 
 use thrum_render::runtime::{FrameConfig, FrameSample, SurfaceOutput};
 use thrum_render::{capabilities::DeviceCapabilities, present::SurfaceProfile};
@@ -9,20 +10,10 @@ use v1_game::{GameHost, GameScene, GameSetup, GameWorld};
 
 type Host = thrum_render::runtime::FrameHost<GameWorld, GameScene>;
 
-fn await_sample(host: &mut Host, device: &wgpu::Device) -> FrameSample {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        if let Some(sample) = host.poll_completed().expect("GPU progress") {
-            return sample;
-        }
-        assert!(Instant::now() < deadline, "GPU completion timed out");
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: Some(Duration::from_secs(10)),
-            })
-            .expect("GPU wait");
-    }
+fn await_sample(host: &mut Host, tick: u64) -> FrameSample {
+    Pending::new("host fixture frame retirement", format_args!("tick {tick}"))
+        .wait(|_| host.poll_completed())
+        .expect("GPU progress")
 }
 
 fn write_ppm(path: impl AsRef<std::path::Path>, rgba: &[[u8; 4]], extent: [u32; 2]) {
@@ -249,12 +240,12 @@ fn repeated_display_target_reuses_world_columns_but_advances_interpolation() {
             .drive(Duration::from_nanos(16_666_667), Some(&output))
             .expect("first tick and display target");
         assert!(first.submitted);
-        let first = await_sample(&mut host, &device);
+        let first = await_sample(&mut host, first.tick);
         let second = host
             .drive(Duration::from_millis(25), Some(&output))
             .expect("same world tick at later display target");
         assert!(second.submitted);
-        let second = await_sample(&mut host, &device);
+        let second = await_sample(&mut host, second.tick);
         assert_eq!((first.tick, second.tick), (1, 1));
         assert_eq!(second.completed_ticks, 0);
         assert_eq!(second.uploaded_rows, 0);
@@ -278,28 +269,44 @@ fn autonomous_world_page_drives_the_existing_gpu_scene() {
             .await
             .expect("prepared scene");
         let initial = host.world().controlled_position().expect("seeded player");
-        let origin = Instant::now();
+        let clock = ResidentClock::new(Duration::ZERO);
         let (mut render, controls) = host
-            .into_threaded(origin, || {})
+            .into_threaded_with_clock(clock.reader(), || {})
             .expect("one autonomous world");
         controls
             .set_controls([1.0, 0.0, 0.0])
             .expect("validated input");
-        std::thread::sleep(Duration::from_millis(85));
-        let world_deadline = Instant::now() + Duration::from_secs(2);
-        let report = loop {
-            let report = render
-                .drive(origin.elapsed(), None)
-                .expect("render latest world page");
-            if report.submitted {
-                break report;
-            }
-            assert!(
-                Instant::now() < world_deadline,
-                "world page did not reach GPU"
+
+        // A lifecycle round trip gives the real owner time to run while the
+        // render host is idle and the resident clock has not advanced.
+        for transition in [
+            thrum_core::sim::WorldLifecycle::Pause,
+            thrum_core::sim::WorldLifecycle::Resume,
+        ] {
+            let pending = Pending::new(
+                "fixed-time world acknowledgement",
+                format_args!("{transition:?}, tick 0"),
             );
-            std::thread::sleep(Duration::from_millis(5));
-        };
+            controls
+                .request_lifecycle(transition)
+                .expect("fixture lifecycle");
+            let reply = pending
+                .wait(|_| controls.poll_lifecycle_reply())
+                .expect("authority reply");
+            assert_eq!(reply.id.tick, 0, "fixed time commits no extra tick");
+        }
+        let interval = Duration::from_nanos(16_666_667);
+        let committed = clock
+            .step(interval, 0, || controls.check_health())
+            .expect("first committed tick without rendering");
+        let report = Pending::new("world page reaches GPU", format_args!("tick {committed}"))
+            .until(|_| {
+                let report = render
+                    .drive(clock.now(), None)
+                    .expect("render latest world page");
+                report.submitted.then_some(report)
+            });
+        assert_eq!(report.tick, committed);
         assert!(report.tick >= 1, "world advanced while GPU host was idle");
         let moved = render
             .world()
@@ -309,24 +316,23 @@ fn autonomous_world_page_drives_the_existing_gpu_scene() {
             moved[0] > initial[0],
             "the admitted axis moved the committed actor"
         );
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let sample = loop {
-            if let Some(sample) = render.poll_completed().expect("GPU progress") {
-                break sample;
-            }
-            assert!(Instant::now() < deadline, "GPU completion timed out");
-            device
-                .poll(wgpu::PollType::Wait {
-                    submission_index: None,
-                    timeout: Some(Duration::from_secs(10)),
-                })
-                .expect("GPU wait");
-        };
+        let sample = await_sample(&mut render, committed);
         assert_eq!(sample.tick, report.tick);
         assert_eq!(sample.uploaded_rows, 1_501);
-        let next = render
-            .drive(origin.elapsed(), None)
-            .expect("next independent world observation");
+        let second = clock
+            .step(interval, committed, || controls.check_health())
+            .expect("second committed tick");
+        let next =
+            Pending::new("observe next resident tick", format_args!("tick {second}")).until(|_| {
+                let report = render
+                    .drive(clock.now(), None)
+                    .expect("next independent world observation");
+                (report.tick == second).then_some(report)
+            });
+        eprintln!(
+            "resident clock: fixed=0, first committed={committed}, first retired={}, next committed={second}",
+            sample.tick
+        );
         assert_eq!(
             u64::from(next.completed_ticks),
             next.tick - report.tick,
@@ -379,20 +385,8 @@ fn committed_ticks_drive_latest_gpu_frame_and_overload_is_explicit() {
         );
         assert_eq!(host.world().tick(), 3);
         assert_eq!(catch_up.projection_lost_ticks, 0);
-        let deadline = Instant::now() + Duration::from_secs(10);
         for expected_tick in [1, 3] {
-            let sample = loop {
-                if let Some(sample) = host.poll_completed().expect("GPU progress") {
-                    break sample;
-                }
-                assert!(Instant::now() < deadline, "GPU completion timed out");
-                device
-                    .poll(wgpu::PollType::Wait {
-                        submission_index: None,
-                        timeout: Some(Duration::from_secs(10)),
-                    })
-                    .expect("GPU wait");
-            };
+            let sample = await_sample(&mut host, expected_tick);
             assert_eq!(sample.tick, expected_tick);
             // Each new world tick uploads mover endpoints once; alpha zero
             // selects the previous endpoint on the GPU without another upload.
@@ -437,19 +431,7 @@ fn committed_ticks_drive_latest_gpu_frame_and_overload_is_explicit() {
                 .expect("plain first tick")
                 .submitted
         );
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let plain_sample = loop {
-            if let Some(sample) = plain.poll_completed().expect("plain GPU progress") {
-                break sample;
-            }
-            assert!(Instant::now() < deadline, "plain GPU completion timed out");
-            plain_device
-                .poll(wgpu::PollType::Wait {
-                    submission_index: None,
-                    timeout: Some(Duration::from_secs(10)),
-                })
-                .expect("plain GPU wait");
-        };
+        let plain_sample = await_sample(&mut plain, 1);
         assert_eq!(plain_sample.tick, 1);
         assert_eq!(plain_sample.gpu_pass_ns, None);
         assert!(!plain_sample.timing_fault);

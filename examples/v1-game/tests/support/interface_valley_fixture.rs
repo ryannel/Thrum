@@ -117,18 +117,12 @@ pub(crate) fn frame(
         .drive(time, Some(surface))
         .expect("submit valley scene");
     assert!(report.submitted && report.surface_presented);
-    let mut sample = None;
-    let image =
-        thrum_test_support::wait::until("valley interface tap", Duration::from_secs(5), || {
-            if let Some(completed) = host.poll_completed().expect("complete valley frame") {
-                sample = Some(completed);
-            }
-            host.try_submitted_image().expect("read valley output")
-        });
-    let sample = sample.unwrap_or_else(|| {
-        thrum_test_support::wait::until("valley interface sample", Duration::from_secs(5), || {
-            host.poll_completed().expect("complete valley frame")
-        })
-    });
+    let (sample, image) = thrum_test_support::progress::Pending::new(
+        "valley interface submission",
+        format_args!("tick {}", report.tick),
+    )
+    .pair(host, Host::poll_completed, Host::try_submitted_image)
+    .expect("retire and capture valley frame");
+    assert_eq!(sample.submission_order, image.sample.submission_order);
     (sample, image)
 }

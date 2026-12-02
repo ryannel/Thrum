@@ -201,8 +201,8 @@ fn copy_colour(metal: &Metal, texture: &wgpu::Texture) -> Vec<u8> {
         },
         texture.size(),
     );
-    metal.queue.submit([encoder.finish()]);
-    read(&metal.device, &buffer)
+    let submitted = metal.queue.submit([encoder.finish()]);
+    read(&metal.device, &buffer, &submitted)
 }
 
 struct ObserveView {

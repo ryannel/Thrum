@@ -226,24 +226,38 @@ impl<'a> Frames<'a> {
     }
 
     pub(super) fn submit(&mut self, host: &mut Host) {
-        host.drive(
-            self.instant,
-            Some(&SurfaceOutput {
-                view: &self.view,
-                extent: EXTENT,
-            }),
-        )
-        .expect("submit game frame");
+        let report = host
+            .drive(
+                self.instant,
+                Some(&SurfaceOutput {
+                    view: &self.view,
+                    extent: EXTENT,
+                }),
+            )
+            .expect("submit game frame");
+        assert!(report.submitted, "placed game frame: {report:?}");
         self.instant += Duration::from_millis(17);
         self.retire(host);
     }
 
     pub(super) fn retire(&self, host: &mut Host) {
+        let retirement = thrum_test_support::progress::Pending::new(
+            "placed game frame retirement",
+            format_args!(
+                "tick {}, {} pending",
+                host.world().tick(),
+                host.pending_frames()
+            ),
+        );
+        // Retire any direct endpoint work too, which has no FrameSample.
         self.gpu
             .device
             .poll(wgpu::PollType::wait_indefinitely())
-            .expect("Metal completion");
-        while host.poll_completed().expect("poll completed").is_some() {}
+            .expect("placed game GPU completion");
+        retirement.until(|_| {
+            while host.poll_completed().expect("poll completed").is_some() {}
+            (host.pending_frames() == 0).then_some(())
+        });
     }
 
     pub(super) fn placed_submitted(
@@ -251,7 +265,12 @@ impl<'a> Frames<'a> {
         host: &mut Host,
         predicate: impl Fn(thrum_clouds::ShapesReport) -> bool,
     ) -> thrum_clouds::ShapesReport {
-        thrum_test_support::wait::until("placed game submission", Duration::from_secs(4), || {
+        thrum_test_support::progress::Pending::new(
+            "placed game submission",
+            format_args!("starting at tick {}", host.world().tick()),
+        )
+        .until(|pending| {
+            pending.observe(format_args!("last observed tick {}", host.world().tick()));
             self.submit(host);
             report(host).filter(|value| predicate(*value))
         })

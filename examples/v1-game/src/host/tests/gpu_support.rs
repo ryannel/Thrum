@@ -1,12 +1,27 @@
 //! Shared helpers read pixels from the actual submitted presentation target.
 
-use super::super::super::WorldControls;
-use thrum_render::runtime::{FrameSample, SurfaceOutput};
+use std::time::Duration;
 
-type ThreadedFrameHost = super::super::Runtime;
-use std::time::{Duration, Instant};
 use thrum_core::sim::{WorldLifecycle, WorldLifecycleReply};
-use thrum_render::capabilities::{DeviceProfile, DeviceRecipe, DeviceRestriction, OpenedDevice};
+use thrum_render::{
+    capabilities::{DeviceProfile, DeviceRecipe, DeviceRestriction, OpenedDevice},
+    runtime::{FrameSample, SurfaceOutput},
+};
+use thrum_test_support::{clock::ResidentClock, progress::Pending};
+
+use super::super::{Runtime as ThreadedFrameHost, WorldClient, WorldControls, thread_world};
+
+pub(super) const TICK: Duration = Duration::from_nanos(16_666_667);
+
+pub(super) fn resident(
+    host: ThreadedFrameHost,
+    clock: &ResidentClock,
+) -> (ThreadedFrameHost, WorldControls) {
+    thread_world(host, |driver| {
+        WorldClient::start_with_clock(driver, clock.reader(), || {})
+    })
+    .expect("resident world")
+}
 
 pub(super) async fn device(gpu: &thrum_test_support::Gpu, timing: bool) -> OpenedDevice {
     let restriction = DeviceRestriction {
@@ -26,33 +41,32 @@ pub(super) async fn device(gpu: &thrum_test_support::Gpu, timing: bool) -> Opene
 pub(super) fn transition(
     host: &mut ThreadedFrameHost,
     controls: &WorldControls,
-    device: &wgpu::Device,
     request: WorldLifecycle,
 ) -> WorldLifecycleReply {
+    let pending = Pending::new(
+        "world lifecycle acknowledgement",
+        format_args!("{request:?}, last observed tick {}", host.world().tick()),
+    );
     controls
         .request_lifecycle(request)
         .expect("accept lifecycle");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
+    let reply = pending.until(|_| {
         // GPU completion and world acknowledgement are independent services.
         while host
             .poll_completed()
             .expect("retire submitted GPU work")
             .is_some()
         {}
-        if let Some(reply) = controls.poll_lifecycle_reply().expect("healthy world") {
-            assert_eq!(reply.request, request);
-            return reply;
-        }
-        assert!(Instant::now() < deadline, "world did not acknowledge");
-        device.poll(wgpu::PollType::Poll).expect("GPU progress");
-        std::thread::sleep(Duration::from_millis(1));
-    }
+        controls.poll_lifecycle_reply().expect("healthy world")
+    });
+    assert_eq!(reply.request, request);
+    reply
 }
 
 pub(super) fn draw(
     host: &mut ThreadedFrameHost,
-    origin: Instant,
+    observation: Duration,
+    tick: u64,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     target: &wgpu::Texture,
@@ -62,36 +76,43 @@ pub(super) fn draw(
         view: &view,
         extent: [640, 360],
     };
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut attempts = 0_u32;
-    loop {
-        device.poll(wgpu::PollType::Poll).expect("GPU progress");
+    let identity = format!("tick {tick}");
+    Pending::new("submit current world", &identity).until(|_| {
         while host
             .poll_completed()
             .expect("drain prior reports")
             .is_some()
         {}
-        if host.pending_frames() == 0 {
-            attempts += 1;
-            let report = host
-                .drive(origin.elapsed(), Some(&output))
-                .expect("draw current world");
-            assert!(report.overload.is_none(), "clock refusal: {report:?}");
-            if report.submitted {
-                assert!(
-                    report.surface_presented,
-                    "submitted without surface: {report:?}"
-                );
-                break;
+        if host.pending_frames() != 0 {
+            return None;
+        }
+        // A lane poll may see a busy publication lock. Observe the acknowledged
+        // tick before permitting any submission of the expected world.
+        if host.world().tick() != tick {
+            let observation = host
+                .advance_without_rendering(observation)
+                .expect("observe resident publication");
+            assert!(
+                observation.overload.is_none(),
+                "clock refusal: {observation:?}"
+            );
+            if observation.tick != tick {
+                return None;
             }
-            eprintln!("optional view not submitted on attempt {attempts}: {report:?}");
+        }
+        let report = host
+            .drive(observation, Some(&output))
+            .expect("draw current world");
+        assert!(report.overload.is_none(), "clock refusal: {report:?}");
+        if !report.submitted {
+            return None;
         }
         assert!(
-            Instant::now() < deadline,
-            "view not submitted after {attempts} attempts"
+            report.surface_presented,
+            "submitted without surface: {report:?}"
         );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+        Some(())
+    });
     // Copy the actual submitted blit target, not a separate diagnostic render.
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("submitted pause frame"),
@@ -117,27 +138,15 @@ pub(super) fn draw(
         send.send(result).expect("readback receiver alive");
     });
     let submission = queue.submit([encoder.finish()]);
-    device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
-            timeout: Some(Duration::from_secs(10)),
-        })
-        .expect("submitted pixels complete");
-    receive
-        .recv()
-        .expect("mapping callback")
-        .expect("pixels mapped");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let sample = loop {
-        if let Some(sample) = host.poll_completed().expect("retire frame") {
-            break sample;
-        }
-        assert!(Instant::now() < deadline, "submitted sample did not retire");
-        device
-            .poll(wgpu::PollType::Poll)
-            .expect("completion callback");
-        std::thread::yield_now();
-    };
+    Pending::new(
+        "copy submitted pause frame",
+        format_args!("tick {tick}, copy {submission:?}"),
+    )
+    .mapped(device, receive);
+    let sample = Pending::new("retire pause frame", identity)
+        .wait(|_| host.poll_completed())
+        .expect("retire original pause frame");
+    assert_eq!(sample.tick, tick);
     assert_eq!(host.pending_frames(), 0);
     let mapped = readback
         .slice(..)

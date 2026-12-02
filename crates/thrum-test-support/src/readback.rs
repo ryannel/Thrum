@@ -235,6 +235,32 @@ impl Readback {
             })
             .expect("readback map callback after its submission completed");
         mapped.expect("readback staging buffer mapped");
+        self.packed_bytes()
+    }
+
+    /// Drive callbacks for this staging buffer's own copy, guarded by its submission identity.
+    ///
+    /// # Panics
+    /// Panics on device polling or mapping failure, or if the producer disconnects.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[must_use]
+    pub fn wait_pending(
+        self,
+        device: &wgpu::Device,
+        submission: &wgpu::SubmissionIndex,
+        operation: &'static str,
+    ) -> Vec<u8> {
+        let pending = super::progress::Pending::new(operation, format_args!("copy {submission:?}"));
+        let (send, receive) = std::sync::mpsc::channel();
+        self.staging
+            .map_async(wgpu::MapMode::Read, .., move |result| {
+                drop(send.send(result));
+            });
+        pending.mapped(device, receive);
+        self.packed_bytes()
+    }
+
+    fn packed_bytes(self) -> Vec<u8> {
         let view = self
             .staging
             .get_mapped_range(..)

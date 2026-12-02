@@ -1,11 +1,12 @@
 //! The real game keeps rendering/camera control while its resident world pauses.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use thrum_test_support::clock::ResidentClock;
 
 use thrum_core::sim::WorldLifecycle;
 
 use super::super::{FrameConfig, GameHost, GameSetup};
-use super::gpu_support::{draw, retain, transition};
+use super::gpu_support::{TICK, draw, resident, retain, transition};
 use thrum_render::present::SurfaceProfile;
 
 #[test]
@@ -54,14 +55,32 @@ fn threaded_pause_keeps_pixels_still_camera_live_and_resume_advances_the_same_wo
             )
             .await
             .expect("10k game scene");
-        let origin = Instant::now();
-        let (mut host, controls) = host.into_threaded(origin, || {}).expect("resident world");
-        let paused = transition(&mut host, &controls, &device, WorldLifecycle::Pause);
-        let (before, sample) = draw(&mut host, origin, &device, &queue, &target);
+        let clock = ResidentClock::new(Duration::ZERO);
+        let (mut host, controls) = resident(host, &clock);
+        let paused = transition(&mut host, &controls, WorldLifecycle::Pause);
+        let (before, sample) = draw(
+            &mut host,
+            clock.now(),
+            paused.id.tick,
+            &device,
+            &queue,
+            &target,
+        );
         assert_eq!(sample.tick, paused.id.tick);
         assert_eq!(sample.presentation_alpha, 1.0);
-        std::thread::sleep(Duration::from_millis(40));
-        let (still, sample) = draw(&mut host, origin, &device, &queue, &target);
+        clock.advance(Duration::from_millis(40));
+        assert_eq!(
+            controls.check_health().expect("paused world"),
+            paused.id.tick
+        );
+        let (still, sample) = draw(
+            &mut host,
+            clock.now(),
+            paused.id.tick,
+            &device,
+            &queue,
+            &target,
+        );
         assert_eq!(sample.tick, paused.id.tick);
         assert_eq!(sample.completed_ticks, 0);
         assert_eq!(sample.presentation_alpha, 1.0);
@@ -70,7 +89,14 @@ fn threaded_pause_keeps_pixels_still_camera_live_and_resume_advances_the_same_wo
             "paused world is stable across submitted frames"
         );
         for _ in 0..31 {
-            let (consecutive, sample) = draw(&mut host, origin, &device, &queue, &target);
+            let (consecutive, sample) = draw(
+                &mut host,
+                clock.now(),
+                paused.id.tick,
+                &device,
+                &queue,
+                &target,
+            );
             assert_eq!(sample.tick, paused.id.tick);
             assert_eq!(sample.completed_ticks, 0);
             assert_eq!(
@@ -79,7 +105,14 @@ fn threaded_pause_keeps_pixels_still_camera_live_and_resume_advances_the_same_wo
             );
         }
         host.set_camera_yaw(0.1).expect("camera while paused");
-        let (camera, sample) = draw(&mut host, origin, &device, &queue, &target);
+        let (camera, sample) = draw(
+            &mut host,
+            clock.now(),
+            paused.id.tick,
+            &device,
+            &queue,
+            &target,
+        );
         assert_eq!(sample.tick, paused.id.tick);
         assert_eq!(sample.presentation_alpha, 1.0);
         assert_ne!(camera, still, "presentation remains interactive");
@@ -87,19 +120,18 @@ fn threaded_pause_keeps_pixels_still_camera_live_and_resume_advances_the_same_wo
         controls
             .set_controls([1.0, 0.0, 0.0])
             .expect("held input while paused");
-        let resumed = transition(&mut host, &controls, &device, WorldLifecycle::Resume);
+        let resumed = transition(&mut host, &controls, WorldLifecycle::Resume);
         assert_eq!(resumed.id, paused.id, "resume excludes the hidden interval");
         assert_eq!(resumed.timeline, paused.timeline);
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while controls.check_health().expect("world progresses") == paused.id.tick {
-            assert!(Instant::now() < deadline, "resumed world did not advance");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        let next = transition(&mut host, &controls, &device, WorldLifecycle::Pause);
+        let committed = clock
+            .step(TICK, resumed.id.tick, || controls.check_health())
+            .expect("resumed commit");
+        let next = transition(&mut host, &controls, WorldLifecycle::Pause);
         assert_eq!(next.id.epoch, paused.id.epoch);
         assert_eq!(next.timeline, paused.timeline);
         assert!(next.id.tick > paused.id.tick);
-        let (after, sample) = draw(&mut host, origin, &device, &queue, &target);
+        assert_eq!(next.id.tick, committed);
+        let (after, sample) = draw(&mut host, clock.now(), committed, &device, &queue, &target);
         assert_eq!(sample.tick, next.id.tick);
         assert_ne!(after, before, "the same game resumes its moving entities");
         retain("paused", &before);

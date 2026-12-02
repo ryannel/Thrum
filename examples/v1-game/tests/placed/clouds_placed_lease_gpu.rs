@@ -32,15 +32,15 @@ fn run() {
     assert!(host.cloud_sky_products().expect("layer").history_valid);
     let stats = fixture.sky.residency().expect("residency");
     let generation = fixture.replace_stack();
-    thrum_test_support::wait::until(
+    thrum_test_support::progress::Pending::new(
         "new stack staged",
-        std::time::Duration::from_secs(4),
-        || {
-            host.capture_pixels().expect("readonly upload submission");
-            frames.retire(&mut host);
-            (stats.lock().expect("stats").drawn == Some(generation)).then_some(())
-        },
-    );
+        format_args!("generation {generation}"),
+    )
+    .until(|_| {
+        host.capture_pixels().expect("readonly upload submission");
+        frames.retire(&mut host);
+        (stats.lock().expect("stats").drawn == Some(generation)).then_some(())
+    });
     host.capture_pixels()
         .expect("readonly use of changed stack");
     frames.retire(&mut host);
@@ -135,15 +135,15 @@ fn no_lease() {
     let expected = field.query(point, &state).optical_depth;
     assert!((expected - f64::from(column.1)).abs() < 0.001);
     assert_eq!(fixture.publish_stacks(2), 1);
-    let resident = thrum_test_support::wait::until(
+    let resident = thrum_test_support::progress::Pending::new(
         "paused map uses the new lease",
-        std::time::Duration::from_secs(4),
-        || {
-            host.capture_pixels().expect("draw with pending lease");
-            frames.retire(&mut host);
-            fixture::report(&host).filter(|row| row.volume_instances == 1)
-        },
-    );
+        format_args!("paused tick {}", host.world().tick()),
+    )
+    .until(|_| {
+        host.capture_pixels().expect("draw with pending lease");
+        frames.retire(&mut host);
+        fixture::report(&host).filter(|row| row.volume_instances == 1)
+    });
     assert_eq!(resident.placement_upload_bytes, 80);
     assert!(resident.placed_map_updated && resident.history_invalid);
     assert_eq!(resident.invalidations, 0);

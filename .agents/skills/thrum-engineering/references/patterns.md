@@ -221,8 +221,12 @@ comment. A plan item that adds a GPU test says what only the device shows.
 needs the world to advance passes the times it wants: `TickClock::new(config, Duration::ZERO)` then
 `clock.advance(Duration::from_millis(300), budget, step)`, or `ClockedWorld::advance(now)`, or a fixed number of
 ticks or frames. It never sleeps or reads `Instant::now()` to make time pass. A wait on the device or another
-thread is not simulated time: a readback waits through `readback::buffer` or `readback::texture`, and anything
-else through `wait::until(what, limit, attempt)`, which fails at its deadline.
+thread is not simulated time. For a resident world, start a `clock::ResidentClock` at the prepared time, pass
+`clock.reader()` to the worker and `clock.now()` to the frame host, and acknowledge each due tick before drawing.
+Use `progress::Pending::new(operation, identity).wait(...)` to retire the original submission or wait for its
+capture without using elapsed time as progress. The kit's independent watchdog reports a hung operation.
+Use `readback::buffer` or `readback::texture` for standalone copies and `wait::until(what, limit, attempt)`
+when a deadline is part of the proof.
 
 <a id="an-existing-test-binary"></a>
 

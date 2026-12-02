@@ -3,8 +3,6 @@
 mod sprite_sheet_fixture;
 use sprite_sheet_fixture as fixture;
 
-use std::time::Duration;
-
 use fixture::{ACTOR, BLUE, GREEN, RED, Rig, WHITE, art, open, reference, row, save};
 use image::{Rgba, RgbaImage};
 use thrum_asset_gpu::{CookedAssets, CookedConfig, MeshPlacement};
@@ -17,16 +15,16 @@ fn last_copy_must_submit_and_world_frames_anchor_through_trim() {
     };
     let mut rig = Rig::new(opened);
     let absent = reference(None, false);
-    thrum_test_support::wait::until(
+    thrum_test_support::progress::Pending::new(
         "record last copy without submitting it",
-        Duration::from_secs(10),
-        || {
-            rig.record(true);
-            assert!(rig.lease.offered().is_none());
-            assert!(rig.stats.lock().expect("stats").drawn.is_none());
-            (rig.stats.lock().expect("stats").recorded_last_copy == Some(1)).then_some(())
-        },
-    );
+        "generation 1",
+    )
+    .until(|_| {
+        rig.record(true);
+        assert!(rig.lease.offered().is_none());
+        assert!(rig.stats.lock().expect("stats").drawn.is_none());
+        (rig.stats.lock().expect("stats").recorded_last_copy == Some(1)).then_some(())
+    });
     let copy_frame = rig.draw();
     assert_eq!(copy_frame.rgba, absent);
     assert_eq!(
@@ -125,14 +123,11 @@ fn one_submitted_frame_switches_pixels_and_packing_without_recreating_the_graph(
         old_rectangle, new_rectangle,
         "edit repacks the sampled frame"
     );
-    thrum_test_support::wait::until(
-        "old pixels until copy submits",
-        Duration::from_secs(10),
-        || {
+    thrum_test_support::progress::Pending::new("old pixels until copy submits", "generation 2")
+        .until(|_| {
             assert_eq!(rig.draw().rgba, old);
             (rig.lease.offered().expect("offer").generation == 2).then_some(())
-        },
-    );
+        });
     rig.record(true);
     assert_eq!(rig.stats.lock().expect("stats").drawn, Some(1));
     assert_eq!(rig.draw().rgba, new);
@@ -341,21 +336,27 @@ fn missing_source_keeps_the_last_good_sheet() {
 
 fn residency_refusal(rig: &mut Rig, previous: &[u8], reason: &str) {
     assert_eq!(rig.publish(), 2);
-    thrum_test_support::wait::until(
+    thrum_test_support::progress::Pending::new(
         "residency refuses the publication",
-        Duration::from_secs(10),
-        || {
-            assert_eq!(rig.draw().rgba, previous);
-            rig.stats
-                .lock()
-                .expect("stats")
-                .errors
-                .iter()
-                .any(|error| error.contains(reason))
-                .then_some(())
-        },
-    );
+        format_args!("generation 2; retaining generation 1; {reason}"),
+    )
+    .until(|_| {
+        let frame = rig.draw();
+        assert_eq!(frame.rgba, previous);
+        assert_eq!(
+            frame.sample.sprites.expect("sprite stats").sheet_generation,
+            Some(1)
+        );
+        rig.stats
+            .lock()
+            .expect("stats")
+            .errors
+            .iter()
+            .any(|error| error.contains(reason))
+            .then_some(())
+    });
     assert_eq!(rig.stats.lock().expect("stats").drawn, Some(1));
+    eprintln!("retained drawn generation 1 and its submitted pixels; named refusal: {reason}");
 }
 
 #[test]

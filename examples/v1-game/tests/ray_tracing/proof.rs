@@ -19,7 +19,7 @@ use thrum_render::{
     capabilities::{DeviceCapabilities, HardwareRequest},
     synthetic::{CullMode, DisplayOverlay, RayBuildProbe, RayStructureInstance},
 };
-use thrum_test_support::{Gpu, Restriction};
+use thrum_test_support::{Gpu, Restriction, progress::Pending};
 use v1_game::{GameHost, GameScene, GameSetup, GameWorld};
 
 type Host = FrameHost<GameWorld, GameScene>;
@@ -238,11 +238,15 @@ where
     V: thrum_render::runtime::SceneSource<W::Page>,
 {
     let submitted = host.render_once().expect("endpoint frame");
+    let _pending = Pending::new(
+        "ray-tracing endpoint frame",
+        format_args!("submission {submitted:?}"),
+    );
     host.device_capabilities()
         .site()
         .poll(wgpu::PollType::Wait {
             submission_index: Some(submitted),
-            timeout: Some(Duration::from_secs(10)),
+            timeout: None,
         })
         .expect("endpoint frame completes");
 }
@@ -258,7 +262,17 @@ where
     render_frame(game);
     await_drawn(game, stats, Drawn::Generation(generation))
         .unwrap_or_else(|error| panic!("generation {generation} never drew: {error}"));
-    let pixels = game.capture_pixels().expect("settling frame");
+    let mut capture = game.begin_capture().expect("submit settling frame");
+    let pixels = Pending::new(
+        "settling frame readback",
+        format_args!(
+            "asset generation {generation}, device generation {}, tick {}",
+            capture.generation(),
+            capture.tick()
+        ),
+    )
+    .wait(|_| game.try_finish_capture(&mut capture))
+    .expect("settling frame");
     let stats = stats.lock().expect("stats");
     assert!(stats.errors.is_empty(), "{:?}", stats.errors);
     assert_eq!(stats.drawn, Some(generation));
@@ -385,8 +399,8 @@ pub(super) fn cast(
         );
     }
     encoder.copy_buffer_to_buffer(&answers, 0, &readback, 0, Some(output_bytes));
-    queue.submit([encoder.finish()]);
-    read(device, &readback)
+    let submission = queue.submit([encoder.finish()]);
+    read(device, &readback, &submission)
         .as_chunks::<4>()
         .0
         .iter()
@@ -403,15 +417,22 @@ fn wait(device: &wgpu::Device) {
         .expect("Metal completed");
 }
 
-fn read(device: &wgpu::Device, buffer: &wgpu::Buffer) -> Vec<u8> {
+fn read(
+    device: &wgpu::Device,
+    buffer: &wgpu::Buffer,
+    submission: &wgpu::SubmissionIndex,
+) -> Vec<u8> {
+    let pending = Pending::new(
+        "ray-tracing result copy",
+        format_args!("copy {submission:?}"),
+    );
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     buffer
         .slice(..)
         .map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).expect("mapping channel");
         });
-    wait(device);
-    rx.recv().expect("map callback").expect("readback mapped");
+    pending.mapped(device, rx);
     let bytes = buffer
         .slice(..)
         .get_mapped_range()

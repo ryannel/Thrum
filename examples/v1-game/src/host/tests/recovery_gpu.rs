@@ -1,6 +1,7 @@
 //! The public game host replaces its GPU while keeping one resident world.
 
 use std::time::{Duration, Instant};
+use thrum_test_support::clock::ResidentClock;
 
 use thrum_core::sim::WorldLifecycle;
 use thrum_render::{
@@ -9,7 +10,7 @@ use thrum_render::{
 
 use super::{
     super::{FrameConfig, GameHost, GameSetup, Runtime as ThreadedFrameHost},
-    gpu_support::{draw, retain, transition},
+    gpu_support::{TICK, draw, resident, retain, transition},
 };
 
 struct Gpu {
@@ -122,10 +123,17 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
         let orientation = host.camera_orientation();
         assert!((orientation[0] - (-0.1_f32).atan2(2.0)).abs() < 1e-6);
         assert_eq!(orientation[1], 0.0);
-        let origin = Instant::now();
-        let (mut host, controls) = host.into_threaded(origin, || {}).expect("resident world");
-        let paused = transition(&mut host, &controls, &old.device, WorldLifecycle::Pause);
-        let (before, _) = draw(&mut host, origin, &old.device, &old.queue, &old.target);
+        let clock = ResidentClock::new(Duration::ZERO);
+        let (mut host, controls) = resident(host, &clock);
+        let paused = transition(&mut host, &controls, WorldLifecycle::Pause);
+        let (before, _) = draw(
+            &mut host,
+            clock.now(),
+            paused.id.tick,
+            &old.device,
+            &old.queue,
+            &old.target,
+        );
         let inputs = host.device_prepare_inputs().expect("retained CPU inputs");
         let replacement = Gpu::new(&test_gpu.fresh_adapter(), 2).await;
         let mut candidate = inputs
@@ -142,7 +150,14 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
         host.set_time_of_day(phase)
             .expect("solar edit during preparation");
         crate::host::set_display_overlay(&mut host, overlay);
-        let (expected, prior) = draw(&mut host, origin, &old.device, &old.queue, &old.target);
+        let (expected, prior) = draw(
+            &mut host,
+            clock.now(),
+            paused.id.tick,
+            &old.device,
+            &old.queue,
+            &old.target,
+        );
         assert_ne!(before, expected);
         if overlay == DisplayOverlay::ExposureZones {
             // Zones are 13 undithered palette codes, so a zoned frame has few colours.
@@ -178,7 +193,7 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
             .create_view(&wgpu::TextureViewDescriptor::default());
         assert!(
             host.drive(
-                origin.elapsed(),
+                clock.now(),
                 Some(&thrum_render::runtime::SurfaceOutput {
                     view: &view,
                     extent: [640, 360],
@@ -206,7 +221,8 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
         );
         let (restored, sample) = draw(
             &mut host,
-            origin,
+            clock.now(),
+            paused.id.tick,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
@@ -221,7 +237,8 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
         );
         let (consecutive, stable_sample) = draw(
             &mut host,
-            origin,
+            clock.now(),
+            paused.id.tick,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
@@ -253,35 +270,26 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
             sample.uploaded_rows,
             host.dropped_reports() - dropped
         );
-        let resumed = transition(
-            &mut host,
-            &controls,
-            &replacement.device,
-            WorldLifecycle::Resume,
-        );
+        let resumed = transition(&mut host, &controls, WorldLifecycle::Resume);
         assert_eq!(resumed.id, paused.id);
         assert_eq!(resumed.timeline, paused.timeline);
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while controls.check_health().expect("resumed owner") == paused.id.tick {
-            assert!(Instant::now() < deadline, "world did not resume");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        let next = transition(
-            &mut host,
-            &controls,
-            &replacement.device,
-            WorldLifecycle::Pause,
-        );
+        let committed = clock
+            .step(TICK, resumed.id.tick, || controls.check_health())
+            .expect("resumed commit");
+        let next = transition(&mut host, &controls, WorldLifecycle::Pause);
         assert_eq!(next.id.epoch, paused.id.epoch);
         assert_eq!(next.timeline, paused.timeline);
         assert!(next.id.tick > paused.id.tick);
-        let (moved, _) = draw(
+        assert_eq!(next.id.tick, committed);
+        let (moved, resumed_sample) = draw(
             &mut host,
-            origin,
+            clock.now(),
+            committed,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
         );
+        assert_eq!(resumed_sample.tick, committed);
         assert_ne!(moved, restored, "moving entities resume in the same world");
         assert!(
             controlled_x(&mut host) > before_x,
@@ -317,8 +325,8 @@ fn running_world_advances_while_its_destroyed_gpu_is_replaced() {
             .expect("platform generation is not fixed at one");
         let origin = Instant::now();
         let (mut host, controls) = host.into_threaded(origin, || {}).expect("resident world");
-        let baseline = transition(&mut host, &controls, &old.device, WorldLifecycle::Pause);
-        transition(&mut host, &controls, &old.device, WorldLifecycle::Resume);
+        let baseline = transition(&mut host, &controls, WorldLifecycle::Pause);
+        transition(&mut host, &controls, WorldLifecycle::Resume);
         let inputs = host.device_prepare_inputs().expect("CPU recovery inputs");
         old.device.destroy();
         controls
@@ -340,18 +348,14 @@ fn running_world_advances_while_its_destroyed_gpu_is_replaced() {
             .expect("prepare successor after destruction");
         host.publish_device(&mut candidate)
             .expect("retain running owner");
-        let paused = transition(
-            &mut host,
-            &controls,
-            &replacement.device,
-            WorldLifecycle::Pause,
-        );
+        let paused = transition(&mut host, &controls, WorldLifecycle::Pause);
         assert_eq!(paused.id.epoch, baseline.id.epoch);
         assert_eq!(paused.timeline, baseline.timeline);
         assert!(paused.id.tick > baseline.id.tick);
         let (pixels, sample) = draw(
             &mut host,
-            origin,
+            origin.elapsed(),
+            paused.id.tick,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
@@ -414,13 +418,18 @@ fn mixed_mesh_field_keeps_its_meshes_through_gpu_replacement() {
         host.world_mut()
             .pause()
             .expect("pause at the prepared tick");
-        let origin = Instant::now()
-            .checked_sub(tick_time(30))
-            .expect("flythrough clock origin");
-        let (mut host, controls) = host.into_threaded(origin, || {}).expect("resident world");
-        let paused = transition(&mut host, &controls, &old.device, WorldLifecycle::Pause);
+        let clock = ResidentClock::new(tick_time(30));
+        let (mut host, controls) = resident(host, &clock);
+        let paused = transition(&mut host, &controls, WorldLifecycle::Pause);
         assert_eq!(paused.id.tick, 30);
-        let (before, _) = draw(&mut host, origin, &old.device, &old.queue, &old.target);
+        let (before, _) = draw(
+            &mut host,
+            clock.now(),
+            paused.id.tick,
+            &old.device,
+            &old.queue,
+            &old.target,
+        );
         let inputs = host.device_prepare_inputs().expect("retained CPU inputs");
         old.device.destroy();
         let replacement = Gpu::new(&test_gpu.fresh_adapter(), 22).await;
@@ -436,7 +445,8 @@ fn mixed_mesh_field_keeps_its_meshes_through_gpu_replacement() {
             .expect("replace only GPU resources");
         let (restored, sample) = draw(
             &mut host,
-            origin,
+            clock.now(),
+            paused.id.tick,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
@@ -463,25 +473,32 @@ fn mixed_mesh_field_keeps_its_meshes_through_gpu_replacement() {
             peak <= 1,
             "the replacement redraws the same meshes: {peak} codes over {differing} px"
         );
-        transition(
+        let resumed = transition(&mut host, &controls, WorldLifecycle::Resume);
+        assert_eq!(resumed.id, paused.id);
+        assert_eq!(resumed.timeline, paused.timeline);
+        let committed = clock
+            .step(TICK, resumed.id.tick, || controls.check_health())
+            .expect("resumed commit");
+        // A tick's due instant shows the previous mover endpoint. Sample between
+        // due ticks so the submitted pixels also witness the resumed motion.
+        clock.advance(TICK / 2);
+        let (moved, resumed_sample) = draw(
             &mut host,
-            &controls,
-            &replacement.device,
-            WorldLifecycle::Resume,
-        );
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while controls.check_health().expect("resumed owner") == paused.id.tick {
-            assert!(Instant::now() < deadline, "world did not resume");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        let (moved, _) = draw(
-            &mut host,
-            origin,
+            clock.now(),
+            committed,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
         );
-        assert_ne!(moved, restored, "the flythrough resumes on the replacement");
+        assert_eq!(resumed_sample.tick, committed);
+        assert!(
+            moved != restored,
+            "the flythrough resumes on the replacement"
+        );
+        eprintln!(
+            "mixed field resumed: authority_tick={committed}, frame_tick={}, replacement_generation=22",
+            resumed_sample.tick
+        );
         retain("mixed-field-recovery-before", &before);
         retain("mixed-field-recovery-after", &restored);
         retain("mixed-field-recovery-resumed", &moved);

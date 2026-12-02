@@ -212,10 +212,12 @@ impl Rig {
     }
 
     pub(super) fn ready(&mut self) {
-        thrum_test_support::wait::until("first font submitted", Duration::from_secs(8), || {
-            let image = self.draw();
-            image.sample.interface?.stamp.map(|_| ())
-        });
+        thrum_test_support::progress::Pending::new("first font submitted", "generation 1").until(
+            |_| {
+                let image = self.draw();
+                image.sample.interface?.stamp.map(|_| ())
+            },
+        );
     }
 
     pub(super) fn draw(&mut self) -> SubmittedImage {
@@ -248,13 +250,10 @@ impl Rig {
             }))
             .expect("submit");
         assert!(report.submitted);
-        let image = thrum_test_support::wait::until(
+        let image = super::sprite_sheet_fixture::submitted(
+            &mut self.host,
             "read submitted font image",
-            Duration::from_secs(8),
-            || {
-                while self.host.poll_completed().expect("poll").is_some() {}
-                self.host.try_submitted_image().expect("capture")
-            },
+            report.tick,
         );
         let stats = image.sample.interface.expect("interface sample");
         assert!(!stats.stamp_mismatch);

@@ -147,8 +147,8 @@ fn report_build(
         .device
         .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     let buffer = sample.resolve(&metal.device, &mut encoder);
-    metal.queue.submit([encoder.finish()]);
-    let ticks = read(&metal.device, &buffer);
+    let submitted = metal.queue.submit([encoder.finish()]);
+    let ticks = read(&metal.device, &buffer, &submitted);
     let tick = |index: usize| u64::from_le_bytes(ticks.as_chunks::<8>().0[index]);
     let bracket = |end: usize| {
         tick(end)

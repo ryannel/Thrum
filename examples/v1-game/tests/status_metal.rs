@@ -57,12 +57,16 @@ pub(crate) fn submit<W: FrameWorld, V: SceneSource<W::Page>>(
         }))
         .expect("submit");
     assert!(report.submitted);
-    thrum_test_support::wait::until(
+    let (sample, image) = thrum_test_support::progress::Pending::new(
         "read submitted status display",
-        Duration::from_secs(8),
-        || {
-            while host.poll_completed().expect("poll").is_some() {}
-            host.try_submitted_image().expect("status image")
-        },
+        format_args!("tick {}", report.tick),
     )
+    .pair(
+        host,
+        FrameHost::poll_completed,
+        FrameHost::try_submitted_image,
+    )
+    .expect("completed status display");
+    assert_eq!(sample.submission_order, image.sample.submission_order);
+    image
 }

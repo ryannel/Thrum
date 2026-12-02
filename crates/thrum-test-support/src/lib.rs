@@ -4,9 +4,13 @@
 use std::io::Write as _;
 
 pub mod allocations;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod clock;
 #[cfg(feature = "creation-trace")]
 pub mod creation_trace;
 pub mod ppm;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod progress;
 pub mod readback;
 mod scratch;
 pub mod target;

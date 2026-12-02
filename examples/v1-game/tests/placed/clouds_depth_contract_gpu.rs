@@ -58,10 +58,12 @@ fn submitted_linear(
     host: &mut fixture::Host,
     device: &wgpu::Device,
 ) -> thrum_render::runtime::SubmittedImage {
-    thrum_test_support::wait::until("submitted pre-tone image", Duration::from_secs(5), || {
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("Metal complete");
+    thrum_test_support::progress::Pending::new(
+        "submitted pre-tone image",
+        format_args!("tick {}", host.world().tick()),
+    )
+    .until(|_| {
+        device.poll(wgpu::PollType::Poll).expect("Metal complete");
         host.try_submitted_image().expect("pre-tone readback")
     })
 }
@@ -78,10 +80,12 @@ fn composed_channel(
 }
 
 fn wait_for_retirement(host: &mut fixture::Host, device: &wgpu::Device) {
-    thrum_test_support::wait::until("retire submitted frames", Duration::from_secs(5), || {
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("Metal idle");
+    thrum_test_support::progress::Pending::new(
+        "retire submitted frames",
+        format_args!("tick {}", host.world().tick()),
+    )
+    .until(|_| {
+        device.poll(wgpu::PollType::Poll).expect("Metal idle");
         host.poll_completed().expect("retire timing");
         (host.pending_frames() == 0).then_some(())
     });
@@ -177,9 +181,7 @@ fn prove_surface_stops(worker: bool) {
                 .expect("drive V1")
                 .submitted
             );
-            device
-                .poll(wgpu::PollType::wait_indefinitely())
-                .expect("Metal complete");
+            device.poll(wgpu::PollType::Poll).expect("Metal complete");
             while host.poll_completed().expect("retire V1 frame").is_some() {}
             host.cloud_sky_products().expect("submitted cloud layer")
         };

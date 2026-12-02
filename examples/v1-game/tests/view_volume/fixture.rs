@@ -220,22 +220,24 @@ pub(crate) fn render(
         });
     let submission = gpu.queue.submit([encoder.finish()]);
     prepared.commit_frame();
-    gpu.device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission.clone()),
-            timeout: Some(std::time::Duration::from_secs(10)),
-        })
-        .expect("submit on Metal");
-    let image = image
-        .try_collect(generation)
-        .expect("completed map")
-        .expect("image");
+    let image = thrum_test_support::progress::Pending::new(
+        "view-volume submitted image",
+        format_args!("generation {generation}, copy {submission:?}"),
+    )
+    .until(|_| {
+        gpu.device
+            .poll(wgpu::PollType::Poll)
+            .expect("progress on Metal");
+        image.try_collect(generation).expect("completed map")
+    });
     let (grid, [scatter, transmission]) = volume.map_or_else(
         || ([0, 0, 0], [Vec::new(), Vec::new()]),
         |(grid, reads)| {
             (
                 grid,
-                reads.map(|read| read.wait(&gpu.device, submission.clone())),
+                reads.map(|read| {
+                    read.wait_pending(&gpu.device, &submission, "view-volume submitted grid")
+                }),
             )
         },
     );

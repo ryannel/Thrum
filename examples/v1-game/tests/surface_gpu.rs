@@ -2,10 +2,9 @@
 //! acquired-format texture. A real window/swapchain is exercised separately.
 #![cfg(not(target_arch = "wasm32"))]
 
-use std::{
-    sync::mpsc,
-    time::{Duration, Instant},
-};
+use std::{sync::mpsc, time::Duration};
+
+use thrum_test_support::progress::Pending;
 
 use thrum_render::present::SurfaceProfile;
 use thrum_render::runtime::SurfaceOutput;
@@ -153,56 +152,46 @@ async fn render_surface(
         let _ = send.send(result);
     });
     let submitted = queue.submit([encoder.finish()]);
-    device
-        .poll(wgpu::PollType::Wait {
-            submission_index: Some(submitted),
-            timeout: Some(Duration::from_secs(10)),
-        })
-        .expect("surface copy completion");
-    receive
-        .recv_timeout(Duration::from_secs(10))
-        .expect("map callback")
-        .expect("map result");
+    Pending::new(
+        "surface copy and map",
+        format_args!("{format:?}, tick {}, copy {submitted:?}", report.tick),
+    )
+    .mapped(device, receive);
     let bytes = buffer
         .slice(..)
         .get_mapped_range()
         .expect("mapped surface bytes")
         .to_vec();
     buffer.unmap();
-    let completed = loop {
-        if let Some(sample) = host.poll_completed().expect("timing progress") {
-            break sample;
-        }
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: Some(Duration::from_secs(10)),
-            })
-            .expect("timestamp completion");
-    };
+    let (completed, image) = Pending::new(
+        "retire and capture presented surface",
+        format_args!("{format:?}, tick {}", report.tick),
+    )
+    .pair(
+        &mut host,
+        |host| host.poll_completed(),
+        |host| host.try_submitted_image(),
+    )
+    .expect("one submitted surface and source capture");
     assert!(completed.surface_presented);
     if device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
         assert!(completed.gpu_pass_ns.is_some());
         assert!(completed.gpu_present_ns.is_some());
     }
     assert!(!completed.timing_fault);
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let source = loop {
-        if let Some(image) = host
-            .try_submitted_image()
-            .expect("submitted source progress")
-        {
-            assert_eq!(image.sample.submission_order, completed.submission_order);
-            assert!(image.sample.surface_presented);
-            let pixels = image.rgba.clone();
-            host.recycle_submitted_image(image);
-            break pixels;
-        }
-        assert!(Instant::now() < deadline, "submitted source readback");
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("source copy completion");
-    };
+    assert_eq!(image.sample.submission_order, completed.submission_order);
+    assert!(image.sample.surface_presented);
+    eprintln!(
+        "surface {format:?}: tick={}, copy={submitted:?}, completed_order={}, capture_order={}, gpu_pass_timing={}, gpu_present_ns={:?}, timing_fault={}",
+        completed.tick,
+        completed.submission_order,
+        image.sample.submission_order,
+        completed.gpu_pass_ns.is_some(),
+        completed.gpu_present_ns,
+        completed.timing_fault,
+    );
+    let source = image.rgba.clone();
+    host.recycle_submitted_image(image);
     assert_eq!(source.len(), 640 * 360 * 4);
     (bytes, source)
 }

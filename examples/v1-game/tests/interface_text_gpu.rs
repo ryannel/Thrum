@@ -10,8 +10,6 @@ use font_gpu_fixture as rig;
 mod sprite_sheet_fixture;
 
 mod metal {
-    use std::time::Duration;
-
     use thrum_render::sprite::SpriteRow;
     use thrum_test_support::Scratch;
     use thrum_ui::TextRun;
@@ -171,18 +169,18 @@ mod metal {
             assert!(host.scale.set(new));
             let old_index = (old - 1) as usize;
             let new_index = (new - 1) as usize;
-            thrum_test_support::wait::until(
+            thrum_test_support::progress::Pending::new(
                 "last scale copy is recorded and discarded",
-                Duration::from_secs(8),
-                || {
-                    let image = host.record_when(|stats| stats.recorded_last_copy.is_some());
-                    assert_eq!(host.drawn_scale(), old);
-                    image.map_or(Some(()), |image| {
-                        assert_eq!(image.rgba, references[old_index].rgba);
-                        None
-                    })
-                },
-            );
+                format_args!("scale {old} -> {new}"),
+            )
+            .until(|_| {
+                let image = host.record_when(|stats| stats.recorded_last_copy.is_some());
+                assert_eq!(host.drawn_scale(), old);
+                image.map_or(Some(()), |image| {
+                    assert_eq!(image.rgba, references[old_index].rgba);
+                    None
+                })
+            });
             let last_copy = host.draw();
             assert_eq!(last_copy.rgba, references[old_index].rgba);
             assert_eq!(host.drawn_scale(), old);
@@ -222,10 +220,8 @@ mod metal {
         assert_eq!(live.cook_all().expect("saved font").failed, []);
         let mut value = 0usize;
         let mut before = 0;
-        thrum_test_support::wait::until(
-            "new font input is offered",
-            Duration::from_secs(8),
-            || {
+        thrum_test_support::progress::Pending::new("new font input is offered", "generation 2")
+            .until(|_| {
                 host.host.source_mut().value = value;
                 let image = host.draw();
                 assert_eq!(image.rgba, references[0][value]);
@@ -233,8 +229,7 @@ mod metal {
                 before += 1;
                 value ^= 1;
                 (host.lease.sheet_publication().expect("offer").generation == 2).then_some(())
-            },
-        );
+            });
         host.record(true);
         assert_eq!(host.stats.lock().expect("stats").drawn, Some(1));
         assert!(host.lease.font_candidate().is_some());
@@ -262,7 +257,7 @@ mod metal {
                 .published
                 .is_some()
         );
-        thrum_test_support::wait::until("named refusal", Duration::from_secs(8), || {
+        thrum_test_support::progress::Pending::new("named refusal", "generation 3").until(|_| {
             host.host.source_mut().value = value;
             assert_eq!(host.draw().rgba, references[1][value]);
             value ^= 1;
@@ -286,18 +281,20 @@ mod metal {
                 .published
                 .is_some()
         );
-        thrum_test_support::wait::until("named scale refusal", Duration::from_secs(8), || {
-            host.host.source_mut().value = value;
-            assert_eq!(host.draw().rgba, references[1][value]);
-            value ^= 1;
-            host.stats
-                .lock()
-                .expect("stats")
-                .errors
-                .iter()
-                .any(|reason| reason.contains("font scale 1"))
-                .then_some(())
-        });
+        thrum_test_support::progress::Pending::new("named scale refusal", "generation 4").until(
+            |_| {
+                host.host.source_mut().value = value;
+                assert_eq!(host.draw().rgba, references[1][value]);
+                value ^= 1;
+                host.stats
+                    .lock()
+                    .expect("stats")
+                    .errors
+                    .iter()
+                    .any(|reason| reason.contains("font scale 1"))
+                    .then_some(())
+            },
+        );
         assert!(host.lease.font_candidate().is_none());
         println!(
             "{before} submissions before edit, two after, one discarded switch, and named source, size and scale refusals"
@@ -323,10 +320,8 @@ mod metal {
         let stripped = original.replace("{\"points\": 12},", "");
         std::fs::write(&description, stripped).expect("remove hidden run's size");
         assert!(cooker.cook_all().expect("cook edit").published.is_some());
-        thrum_test_support::wait::until(
-            "candidate sheets are ready",
-            Duration::from_secs(8),
-            || {
+        thrum_test_support::progress::Pending::new("candidate sheets are ready", "generation 2")
+            .until(|_| {
                 host.draw();
                 assert_eq!(host.stats.lock().expect("stats").drawn, Some(1));
                 (host
@@ -336,8 +331,7 @@ mod metal {
                     .generation
                     == 2)
                     .then_some(())
-            },
-        );
+            });
         assert!(host.host.source().next.is_some());
 
         host.host.source_mut().drawing = true;
