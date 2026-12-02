@@ -37,11 +37,11 @@ fn run() {
         format_args!("generation {generation}"),
     )
     .until(|_| {
-        frames.capture(&mut host, "readonly upload submission");
+        fixture::capture(&mut host, "readonly upload submission");
         frames.retire(&mut host);
         (stats.lock().expect("stats").drawn == Some(generation)).then_some(())
     });
-    frames.capture(&mut host, "readonly use of changed stack");
+    fixture::capture(&mut host, "readonly use of changed stack");
     frames.retire(&mut host);
     let pending = fixture::report(&host).expect("submitted placement report");
     assert!(pending.history_invalid);
@@ -139,7 +139,7 @@ fn no_lease() {
         format_args!("paused tick {}", host.world().tick()),
     )
     .until(|_| {
-        frames.capture(&mut host, "draw with pending lease");
+        fixture::capture(&mut host, "draw with pending lease");
         frames.retire(&mut host);
         fixture::report(&host).filter(|row| row.volume_instances == 1)
     });
@@ -230,7 +230,7 @@ fn placement_upload() {
     host.world_mut().pause().expect("pause the inline weather");
     frames.submit(&mut host);
     let paused_map = read();
-    frames.capture(&mut host, "first paused draw");
+    fixture::capture(&mut host, "first paused draw");
     frames.retire(&mut host);
     assert_eq!(report().placement_upload_bytes, 0);
     assert!(!report().placed_map_updated);

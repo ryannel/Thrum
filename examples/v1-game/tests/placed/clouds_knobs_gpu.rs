@@ -35,11 +35,11 @@ thrum_test_support::macos_gpu_test! {
         frames.submit(&mut host);
         let input = host.cloud_placed_input().expect("cloud input").clone();
 
-        let baseline = frames.capture(&mut host, "ordinary sky");
+        let baseline = fixture::capture(&mut host, "ordinary sky");
         input.set_field_overlay(FieldOverlay::PlacedSlots).expect("enable placed slots");
-        let diagnostic = frames.capture(&mut host, "placed slots overlay");
+        let diagnostic = fixture::capture(&mut host, "placed slots overlay");
         input.set_field_overlay(FieldOverlay::Off).expect("restore ordinary sky");
-        let restored = frames.capture(&mut host, "restored sky");
+        let restored = fixture::capture(&mut host, "restored sky");
 
         assert!(baseline != diagnostic, "the diagnostic must change the image");
         assert!(baseline == restored, "turning off the overlay must restore every byte");

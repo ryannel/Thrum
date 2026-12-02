@@ -240,21 +240,6 @@ impl<'a> Frames<'a> {
         self.retire(host);
     }
 
-    // Keep the read-only endpoint submission for the whole readback.
-    pub(super) fn capture(&self, host: &mut Host, operation: &'static str) -> Vec<u8> {
-        let mut capture = host.begin_capture().expect("submit placed endpoint");
-        Pending::new(
-            operation,
-            format_args!(
-                "device generation {}, tick {}",
-                capture.generation(),
-                capture.tick()
-            ),
-        )
-        .wait(|_| host.try_finish_capture(&mut capture))
-        .expect("placed endpoint pixels")
-    }
-
     pub(super) fn retire(&self, host: &mut Host) {
         let retirement = thrum_test_support::progress::Pending::new(
             "placed game frame retirement",
@@ -291,6 +276,22 @@ impl<'a> Frames<'a> {
         })
     }
 }
+
+// Keep the read-only endpoint submission for the whole readback.
+pub(super) fn capture(host: &mut Host, operation: &'static str) -> Vec<u8> {
+    let mut capture = host.begin_capture().expect("submit placed endpoint");
+    Pending::new(
+        operation,
+        format_args!(
+            "device generation {}, tick {}",
+            capture.generation(),
+            capture.tick()
+        ),
+    )
+    .wait(|_| host.try_finish_capture(&mut capture))
+    .expect("placed endpoint pixels")
+}
+
 
 pub(super) fn report(host: &Host) -> Option<thrum_clouds::ShapesReport> {
     host.cloud_placed_input()?.shapes_report()
