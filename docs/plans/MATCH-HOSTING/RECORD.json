@@ -19,7 +19,7 @@
         {
           "verdict": "fail",
           "commit": "2788657d25969a62dd4064a2fda1c43482f02c70",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review-1.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -61,6 +61,47 @@
             "turns": 1
           },
           "at": "2026-12-02T14:50:10Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "48c7dd97dfd84c43427e74ea2e81ad151fa05194",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "Enabled host logging silently loses completed rows",
+              "repeat": true
+            },
+            {
+              "name": "A stalled log reader leaves host output unbounded in service memory",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on two host-logging defects outside the seven items. An enabled log still loses completed rows, and its replacement queue can retain host output in service memory across successive matches without a limit. All seven items pass, including the repaired report deadline, live Mac and Chrome joins, seat recovery and both forms of service shutdown.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 124482,
+            "cached": 2782336,
+            "output": 12732,
+            "turns": 1
+          },
+          "at": "2026-12-02T18:52:28Z"
         }
       ],
       "authorised": {
