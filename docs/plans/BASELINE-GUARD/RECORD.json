@@ -21,7 +21,10 @@
       "output": 3632,
       "turns": 1
     },
-    "at": "2026-12-01T16:58:22Z"
+    "at": "2026-12-01T16:58:22Z",
+    "items_owed": [
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -609,6 +612,16 @@
         "checked": "193b333be87154514fd945a6868446895e58777d",
         "at": "2026-12-02T02:27:53Z"
       }
+    },
+    "WP6": {
+      "definitions": "fd10e9a13f460cca438a07ec55108850d8ae0b36ed55b319df965da7c32bf8e5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main's workspace-tests check fails on 4de19e901 at scripts/test_exact_baselines.py:1038 (CaptureTiers.test_quiet_dispatc",
+        "at": "2026-12-02T10:29:22Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -675,11 +688,15 @@
     {
       "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-01T16:55:02Z"
+    },
+    {
+      "task": "Main's workspace-tests check fails on 4de19e901 at scripts/test_exact_baselines.py:1038 (CaptureTiers.test_quiet_dispatch_and_verdict: the 'hourly-scheduled' marker never appears). The only code change since the last pass (f873906de) is V1-FRAME-COST WP8 in crates/thrum-render, which the test doesn't touch. What changed is orchestrate itself: 3.5.1 was installed at 09:31 and the test drives the installed script's internals (main_check_runner, write_atomic, a current.json 'scheduled' state), which 3.5.1 reworked (main checks now retry before bisecting). Plan the Baseline-guard fix so the test proves the native-motion quiet rule against 3.5.1, and preferably against orchestrate's public commands or result files rather than its private functions, so the next orchestrate release doesn't break main again. Small and fast: this blocks merges.",
+      "at": "2026-12-02T10:29:22Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-01T16:55:02Z"
+    "host": "claude",
+    "at": "2026-12-02T10:29:22Z"
   },
   "design_history": [
     {
