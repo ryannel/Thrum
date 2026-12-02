@@ -434,8 +434,8 @@
           "check": "cargo nextest run --locked --offline -p v1-game --lib --no-tests=fail -E 'test(=host::world::tests::inline_overload_reports_once_and_drains_over_display_drives)' && cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(gpu_progress_under_controlled_delay)'",
           "ask": "Does gpu_progress_under_controlled_delay confirm the original submission on delayed success and the producer error on failure? In a child running as plain cargo test would, with normal output capture and no runner watchdog, does a connected silent producer trigger the kit\u2019s own nonzero exit and visible operation and frame, tick or generation? Check the child result against an independent outer bound and verify that a delivered result disarms the guard. Does the clock regression hold time fixed before one tick, and does the overload control use the production queue and service limits? Trace the fixture table to the shared support, including the autonomous-world integration case on native proving builds.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/review-fix/WP7.3.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
@@ -447,7 +447,7 @@
           "ask": "Does the recorded pass use the saved observation after the worker acknowledges tick 2 or later? Trace the controlled clock and completion wait to the submitted frame, and compare the identity and precision assertions with the original case.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/rebased/WP7.4.log",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/review-fix/WP7.4.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
