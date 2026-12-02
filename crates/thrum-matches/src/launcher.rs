@@ -20,7 +20,6 @@ const REPORT_BYTES: usize = 4096;
 const TICKET_PREFIX: &[u8] = b"thrum1@";
 
 #[cfg(test)]
-#[path = "launcher/tests.rs"]
 mod tests;
 
 #[derive(Deserialize)]
