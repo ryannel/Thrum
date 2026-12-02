@@ -15,6 +15,8 @@ what was measured before the design was written. Its code was thrown away on pur
 - Assumption: music is kept in a light compressed form, QOA, at about 2.3 MB a minute in stereo, because its small decoder runs the same way on every target. It is lossy. If you hear hiss or grit in music at that sitting, the codec is changed inside this module and no game changes.
 - Assumption: the targets are the Mac, Chrome and the iPhone simulator, which proves function only. A physical iPhone, Safari, Firefox, Windows and Linux are designed for and not run.
 - Assumption: in Chrome a game is silent until the player's first key press or click, because browsers start sound that way. Showing a player that is the game SDK's.
+- Assumption: "layered music" means up to four recordings of one piece, cut to one length, that play in step while the game turns each up and down. Moving from one section of a piece to another on a beat is not built.
+- Assumption: a saved music file is heard in the running game from its start, with a one-second cross-fade, and not from where the old one had reached.
 - Assumption: "streamed music" means a track is played from its compressed form and never held decoded. In Chrome the game still downloads the whole compressed track before it can start, about 2.3 MB for each minute of stereo, so a track's first play waits for that download. Music that starts while it is still downloading is left out.
 
 ## WP1 A program plays sounds into a buffer with no device, placed, pitched, looped and limited, and a test reads exactly what would be heard
@@ -75,3 +77,14 @@ outcomes. Measure the port first so the transfer run uses bounds established on 
 The [planning probe](../../../.orchestrate/evidence/AUDIO/planning-probe.md) gives the headless latency
 and the frame trace through a stalled page. Keep the device record drivers in the working folder so
 the checks can run from a clean worktree after the tracked proof tools are cleaned up.
+
+## WP5 Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed
+
+WP2 left the music stream, the cook's music arm and the reference script. [Mechanism 13](DESIGN.md#13-music-in-layers)
+keeps one stream for a track and gives it layers, so the three stream slots, the cross-fade and the loop
+point stay as they are. The reference script gains a layered section after its existing ones, so the digest
+of what was there before can still be read from the section boundaries; the kept digest changes on purpose,
+and the log says so. Make layer fixtures by arithmetic or keep them to a second or less, and list each in
+`docs/provenance/AUDIO.md`. WP3's and WP4's record drivers in the working folder show how the Mac's tap and
+Chrome's worklet are read; keep WP5's there too. The SDK's spelling of a layered `Music(..)` file and its
+catalog entries are `GAME-SDK` WP18's.

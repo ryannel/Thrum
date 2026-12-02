@@ -450,3 +450,89 @@ adds, which two realtime takes of a moving route cannot show, because they do no
 Defined in [ATMOSPHERE](ATMOSPHERE/DESIGN.md#what-occlusion-adds).
 
 Proposed: the planner chose the name.
+
+### Tool
+
+The one program a game maker installs and runs to make, run, check, export and host a game written on the
+game SDK: `thrum`, with commands such as `thrum new`, `thrum run` and `thrum export`. It needs no engine
+checkout. `cargo play` was its first form, inside the engine's checkout, and stays an alias for it there.
+Defined in [the game SDK's design](GAME-SDK/DESIGN.md#the-tool).
+
+- **Source** — the field's term (a command-line tool, as Bevy's and Flutter's).
+
+Proposed: the planner chose `thrum` for the program and `thrum-cli` for its package, in place of `cargo play`.
+
+### Dev link
+
+The connection from a running game to the tool that started it, in a game built with the SDK's `dev` feature
+and in no other. The tools page, the MCP server and a code reload all reach the game through it. It reads what
+a frame function could read, and what it changes in the world enters as input at a tick. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#the-dev-link).
+
+- **Source** — coined for the game SDK; the field has a debugger connection (Godot) and a remote protocol (Bevy).
+
+Proposed: the planner chose the name.
+
+### Dev edit
+
+A change to the world asked for through the dev link: a component or a resource set, a prefab spawned, an
+entity taken out. It is a kind of admitted input, so a recording holds it and every machine of a match admits
+the same. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#the-dev-link).
+
+Proposed: the planner chose the name.
+
+### Tools page
+
+The page a key press opens beside a game run by the tool: its entities, the tick's and the frame's profile,
+its settings and its network conditions. It is served by the tool and is a client of the dev link. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#the-tools-page).
+
+Proposed: the planner chose the name.
+
+### Export
+
+What the tool makes for a player or an operator from a game: a Mac app, a folder for a static website, an
+Xcode project, or a host for a Linux machine. Defined in [the game SDK's design](GAME-SDK/DESIGN.md#export).
+
+- **Source** — the field's term (Godot's export).
+
+Proposed: the planner chose it over "build" and "bundle".
+
+### Match service
+
+The program an operator runs so that friends can find a match: it starts a host for each match it is asked
+for and gives the match's ticket to a game that has its invite code. It carries none of a match's traffic.
+It is not the lobby, which is the scene players wait in. Owned by
+[MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#1-the-match-service).
+
+- **Source** — coined; the field says "directory", "matchmaker" or "allocator" for parts of it.
+
+Proposed: the planner chose the name, to keep "lobby" for the scene and "host" for the process that runs a match.
+
+### Invite code
+
+Eight characters that name one running match. A player gets one when they host through a match service, and
+a friend's game exchanges it for the match's ticket. It holds no address. Defined in
+[MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#3-the-invite-code).
+
+- **Source** — the owner's word, 2 December 2026; the field also says "join code" and "room code".
+
+Proposed: the planner chose "invite code" over "join code", and keeps "ticket" for the address and certificate hash it stands for.
+
+### Launch contract
+
+What a host with no window owes the program that starts it: the port and the empty time it is given, the one
+line it reports its ticket and rule-set identity in, and ending itself when its match ends or it has stood
+empty. Defined in [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract).
+
+Proposed: the planner chose the name.
+
+### Layer
+
+In music, one of up to four recordings of a single piece, cut to one length, that a track plays in step while
+a game turns each up and down. Elsewhere in Thrum "layer" keeps its other meanings: a collision layer in the
+game SDK, and a tile layer. Defined in [AUDIO](AUDIO/DESIGN.md#13-music-in-layers).
+
+- **Source** — the field's term (vertical layering; stems).
+
+Proposed: the planner chose "layer" over "stem", and "music layer" where a collision layer could be meant.

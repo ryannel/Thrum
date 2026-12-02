@@ -37,13 +37,14 @@
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
+| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 measures the V1 frame. Its WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. Its WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -3012,7 +3013,7 @@ the owner approves it by reading game code. So it is one module, with [a design]
 
 | Module | Owns (state and code) | Expected code home |
 |---|---|---|
-| `GAME-SDK` | The crate a game depends on, `thrum`: the game structure (game, scene, entity, component, resource, rule, frame function), actions, commands and players, the look components and their extraction, the maths a game writes in, settings, the interface description, the multiplayer opt-in, the test harness and the errors a game maker sees. The game commands (`cargo play`, `./dev new`), the templates, the kit games (Rockfall, the crowd on the SDK, the starter), the SDK guides and the one-file reference. It holds no world state, no device and no clock: each stays with [its owner](GAME-SDK/DESIGN.md#state-and-owners) | A new crate `crates/thrum`, with a derive crate beside it; `examples/crowd-sdk`, `examples/rockfall` and the rewritten starter; `templates/`; `docs/sdk/` |
+| `GAME-SDK` | The crate a game depends on, `thrum`: the game structure (game, scene, entity, component, resource, rule, frame function), actions, commands and players, the look components and their extraction, the maths a game writes in, settings, the interface description, the multiplayer opt-in, the test harness and the errors a game maker sees. The game commands, which from 2 December 2026 are one installed tool, `thrum` ([track 8](#track-8-what-the-first-outside-game-asked-for)), the templates, the kit games (Rockfall, the crowd on the SDK, the starter), the SDK guides and the one-file reference. It holds no world state, no device and no clock: each stays with [its owner](GAME-SDK/DESIGN.md#state-and-owners) | A new crate `crates/thrum`, with a derive crate beside it; `examples/crowd-sdk`, `examples/rockfall` and the rewritten starter; `templates/`; `docs/sdk/` |
 | `SIM-3D` | 3D collision queries, as `SIM-2D` owns the 2D ones: a deterministic index of spheres, capsules and cuboids on layers; fixed collision built from triangle meshes, a heightfield and boxes; exact overlap, ray and swept-shape tests against both; and a kinematic move that slides, climbs a step, holds to a slope and reports its contacts. All in the rules profile's numbers, with conformance vectors on the three targets. No rigid bodies, and no world state: positions stay `thrum-core`'s | A new crate beside `thrum-sim2d`, registered when its first work package lands |
 | `AUDIO` | Sound output: the mix and its voices, each target's device output (the Mac, Chrome, the iPhone simulator), decoding, the cooked form of a sound and of streamed music, and the mix rendered to a buffer with no device for a test. It holds no world state and runs off the frame and off the tick | A new crate, registered when its first work package lands; the cooker's sound products |
 
@@ -3181,7 +3182,7 @@ baseline stays exact. Once built, each belongs to its owner.
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | **The `thrum` crate**: what a game is written against. With its default features off, everything a game writes builds with no renderer, window, GPU, network or platform crate | `GAME-SDK` → the showcase after WP9, every game, the kit games and templates | [GAME-SDK](GAME-SDK/DESIGN.md#the-core) |
-| **The game commands**: `cargo play` for the Mac, Chrome and the iPhone simulator, a picture with no screen, a recorded run, the rules check; `./dev new` | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#14-running-a-game-documentation-and-templates) |
+| **The game commands**: `cargo play` for the Mac, Chrome and the iPhone simulator, a picture with no screen, a recorded run, the rules check. From `GAME-SDK` WP23 they are the commands of one installed tool, `thrum`, with `thrum new` ([track 8](#interfaces-track-8)) | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#14-running-a-game-documentation-and-templates) |
 | **The SDK guides and the one-file reference** | `GAME-SDK` → game makers and their agents | [GAME-SDK](GAME-SDK/DESIGN.md#14-running-a-game-documentation-and-templates) |
 | The game contract, the typed controls, the interface tree, the session, sprite rows, cooked rows, the rules profile | Their owners → `GAME-SDK`, which is now the consumer a game was | As their rows above define them, including [sprite appearance in RENDER-2D WP7](RENDER-2D/DESIGN.md#3-sprite-rows) |
 | **3D collision queries**: an index of spheres, capsules and cuboids on layers that answers overlaps, rays and swept shapes, nearest first or earliest contact first; fixed collision built from triangle meshes, a heightfield and boxes, which answers the same and the height of the ground; and a kinematic move against both that slides, climbs a step, holds to a slope and reports each contact with its normal, where the mover stood and the motion it had left. In the rules profile's numbers, equal on the Mac, in Chrome and on the iPhone simulator. No rigid bodies | `SIM-3D` → `GAME-SDK` | [What the SDK asks](GAME-SDK/DESIGN.md#interfaces), until `SIM-3D`'s design defines it |
@@ -3226,6 +3227,162 @@ rendered to a buffer, and how it sounds is judged by the owner in `GAME-SDK` WP1
 
 **Skeletal animation** stays out of the first release by the owner's answer, and is the first engine module
 planned after it. It has no row yet.
+
+## Track 8: what the first outside game asked for
+
+Added 2 December 2026. The swarm-survival game is built in its own repository, as an outside user of the game
+SDK (the vision and scope document, 1 December 2026). Its session read the engine at `6231b5423` and sent back
+nine requirements, R1 to R9, in its `ENGINE-FEEDBACK.md` at its commit `78d7bf6`. The owner, 2 December 2026,
+as that session relayed it: "when we miss something we'd expect a mature trend leading game engine to provide
+then we give that as a requirement to thrum to support. We're going to build out and harden thrum through
+this work. It's a dog fooding exercise." And: "We want thrum to have an amazing developer experience for
+people building games. how should thrum be packaged for them in 2026 if we look towards trend modern leading
+game engines as examples." And, of co-op: "let's get this hosted".
+
+[GAME-SDK's design](GAME-SDK/DESIGN.md#what-the-first-outside-game-asked-for) carries the nine in the game's
+words. This section says which module answers each, what is new between modules, and the order.
+
+### Where each requirement goes
+
+A module that already owns a thing answers for it. One module is new.
+
+| | The requirement | Answered by |
+|---|---|---|
+| R1 | One `thrum` crate on crates.io with versions and features, with multiplayer, menus and sound through it | `GAME-SDK`: WP24 makes the crate ready to publish, and WP6, WP5 and WP18 are the menus, the match and the sound it already planned. Publishing is [the owner's](#owner-decisions) |
+| R2 | One command-line tool: new, run, export, serve and check, with cooking and hot reload | `GAME-SDK`, which owns the game commands: WP23, WP27 and WP30, with `thrum serve` in WP5 |
+| R3 | User documentation that stands on its own | `GAME-SDK`, which owns the guides: a chapter with each work package from WP23, then WP25 and WP8 |
+| R4 | Multiplayer a game turns on, with the Mac, Chrome and the simulator in one match, invite codes and rejoining | `GAME-SDK` WP5, WP7 and WP26, over `SESSION` and `TRANSPORT` as built, and `MATCH-HOSTING` for the code |
+| R5 | An inspector, a profiler, live settings and network conditions inside a running game | `GAME-SDK` WP28 and WP29, over `CREATOR`'s profiler rows and `TRANSPORT`'s conditioner |
+| R6 | Hosting: a headless host, a lobby that hands out invite codes, certificates for WebTransport | **`MATCH-HOSTING`, new**, with `thrum serve` and the Linux export in `GAME-SDK` WP5 and WP27 |
+| R7 | `llms.txt`, and MCP into a running game | `GAME-SDK` WP25 and WP28 |
+| R8 | A gamepad and a touch stick | `GAME-SDK` WP15 and WP7, both in its approved design |
+| R9 | Adaptive music, and sounds cooked and reloaded | `AUDIO` WP5 for music in layers, and `GAME-SDK` WP18 |
+
+### Why one new module
+
+`TRANSPORT` moves bytes and made the join ticket, `SESSION` runs a match and can host one with no window, and
+`GAME-SDK` gives a game its lobby and its commands. None owns a program that outlives a match: one that takes
+a request, starts a host and tells a friend's game where it is. `TRANSPORT`'s plan names the gap: "A short
+code a player could type needs a directory service, which is not built." So the match service, its recipe
+for a rented machine and the proof of a host on Linux are [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md), row 41.
+Everything else in R1 to R9 has an owner already and is planned there. The tool is a crate of its own and
+could be a module of its own; it stays `GAME-SDK`'s because that module owns the game commands, and
+[decision 52](#owner-decisions) says what that costs.
+
+### Modules and what each owns (track 8)
+
+| Module | Owns (state and code) | Expected code home |
+|---|---|---|
+| `MATCH-HOSTING` | The match service: which matches are running, each one's invite code, ticket and host process, and the bounds on what a stranger can ask. The launcher that starts a host, the contract a host keeps with it, the recipe that runs both on a Linux machine, and the operator's guide. It holds no match state: a match stays `SESSION`'s, inside its host | A new crate with a binary, registered when its first work package lands; the recipe's files; `docs/MATCH-HOSTING.md` |
+| `GAME-SDK`, added | The tool, `thrum`, as an installed program with its templates; the published form of `thrum` and of the crates it is built from, their versions and changelog; the book and its site; the dev link, the tools page and the MCP server; the game's side of hosted play | A new crate for the tool; `docs/sdk/`; additions in `crates/thrum` |
+| `AUDIO`, added | Music in layers and a replaced track, in the mix, the cooked form and the cook | `thrum-audio`, `thrum-audio-format` and the cooker's music arm |
+
+### Off the V1 path (track 8)
+
+No work package on the road to the exit waits on any of this. A `MATCH-HOSTING` work package, `AUDIO` WP5 and
+every `GAME-SDK` work package take a builder only when no V1 work package is waiting for one, as track 7's do.
+`GAME-SDK` WP24 gates code in `thrum-render` that `APPLE-PRESENTATION` owns, under ruling 10, and changes no
+path the engine's own workspace takes.
+
+| Work package | Waits for | Because |
+|---|---|---|
+| `GAME-SDK` WP23, WP24 | Its own WP3 | The tool is WP3's commands, made a program a game outside the checkout can run |
+| `GAME-SDK` WP26 | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` | A code is resolved by the match service, and the mixed match includes the simulator |
+| `GAME-SDK` WP27 | Its own WP7 and WP26, and `MATCH-HOSTING:WP2` | The Linux host runs under the recipe |
+| `GAME-SDK` WP18 | `AUDIO:WP4`, Done, and `AUDIO:WP5` | Music in layers is the mix's |
+| `GAME-SDK` WP28 to WP30 | Its own WP5 | Network conditions need a match, and a reload hands on the world image a joining machine is sent |
+| `MATCH-HOSTING` WP1, WP2 | `SESSION:WP7` and `TRANSPORT:WP2`, both Done | They use the engine's proof host, so they start now, beside `GAME-SDK` |
+| `MATCH-HOSTING` WP3 | `GAME-SDK`'s WP26 and WP27 | An SDK game's exported host and website |
+| `MATCH-HOSTING` WP4 | The owner | A rented machine, a name and payment |
+| `AUDIO` WP5 | Nothing | It extends what `AUDIO` built |
+
+`GAME-SDK`'s 3D work packages (WP4, WP14, WP16 and WP17) now follow its 2D and online ones. WP4 keeps its
+items and is parked: it waits for `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, which have not started, and a
+module's work packages run in order, so unparked it would hold everything the game needs.
+
+### What the game can use, in order
+
+The game pins a revision of the engine and moves the pin forward. Each row is a point where it can.
+
+| When this is Done | The game can |
+|---|---|
+| `GAME-SDK` WP23 | Install `thrum`, make a game from a template in its own repository, cook its sheets, and run and check it on the Mac and in Chrome |
+| `GAME-SDK` WP24 | Name `thrum` by one line with a version and features, with no `[patch]` of its own to keep |
+| `GAME-SDK` WP6 | Show its status display, its menus and its upgrade cards through `thrum`, starting from the `top-down` template |
+| `GAME-SDK` WP13 | Save a run, keep each player's progress and replay a recorded run |
+| `GAME-SDK` WP5, then WP7 | Play co-op on one network, hosted with or without a window, then with the simulator and a touch stick |
+| `MATCH-HOSTING` WP1 and `GAME-SDK` WP26 | Play co-op by invite code, with the three targets in one match and a seat kept through a drop |
+| `GAME-SDK` WP27, `MATCH-HOSTING` WP2 and WP3 | Export its app, its website and its Linux host, and run them under the recipe. `MATCH-HOSTING` WP4, the owner's, puts it on the internet |
+| `GAME-SDK` WP25 | Read one book, and point its agents at `llms.txt` |
+| `AUDIO` WP5 and `GAME-SDK` WP18 | Play sounds and layered music that follows the fight |
+| `GAME-SDK` WP28 to WP30 | Be inspected and driven by an agent, tuned from the tools page, and reloaded with its world kept |
+| `GAME-SDK` WP15 | Be played with a pad |
+
+### Seam rulings for track 8
+
+They continue [track 7's](#seam-rulings-for-game-sdk), so a ruling's number names one ruling. Each change is
+built by the named work package inside state another module owns, on what that module has landed. No item,
+test assertion or retained reference of the owning module changes, and every registered exact baseline stays
+exact. Once built, each belongs to its owner.
+
+10. **The pinned backend as an opt-in** (`thrum-render`'s capability code and the copies of two wgpu crates
+    under `vendor/`, which are `APPLE-PRESENTATION`'s). Built in `GAME-SDK` WP24. Gating only. With the
+    pinned backend, which is the engine's own workspace and any game that carries the feature and the two
+    patch lines, the engine compiles the code it compiles today and selects the paths it selects today, and
+    the pin check passes. Without it the Mac build compiles against the released crates and the capability
+    registry leaves out the two paths that need a patched call: a cooked Metal library through passthrough,
+    and the pipeline archive. No patch file changes. Sending the patches upstream stays the owner's.
+11. **Published manifests** (`REPO-RULES`' `scripts/repo_check.py` and `.config/architecture.toml`; the
+    workspace's manifests). Built in `GAME-SDK` WP24. An outside dependency of a published crate is written
+    as a range whose floor is the version the lockfile holds, and the registry keeps the exact version the
+    engine is tested with, so the rule "each outside dependency at an exact version" becomes a rule about the
+    lockfile for those crates. The wgpu crates stay exact, listed with their reason. Each published crate
+    gains what Cargo asks of a package, and `publish` stays off. `boundary`'s rule that a game names no
+    engine crate but `thrum` reads the package's name from its one setting.
+12. **The tool takes over the game commands** (`tools/xtask`'s `play`, `scripts/play_game.py` and `./dev`,
+    which ruling 3 gave them to; `thrum-cook`, the watcher and the dev server, which are `CONTENT-LOOP`'s;
+    `T2-CAPTURE`'s offscreen capture). Built in `GAME-SDK` WP23. A new crate holds the tool and links the
+    cooker. It uses the watcher, the dev server and the capture as built. `cargo play` and `./dev` run the
+    same code, and the script goes when nothing runs it. The tool is authoring, so no shipping package links
+    it. `./dev new` is not built. `./dev starter` and `./dev scene` are untouched until WP10.
+13. **The link and the proof host** (`TRANSPORT`'s `thrum-transport`; `SESSION`'s proof host in
+    `examples/match-proof`). Additions only. In `MATCH-HOSTING` WP1: a ticket re-addressed to the address
+    players reach, with its hash kept and in the exact text form a host prints; and a proof host that ends
+    itself after standing empty for a time it is given. In `GAME-SDK` WP28: the conditioner put round a real
+    link, behaving as the conditioned in-memory link does, compiled only into a game built with the SDK's
+    `dev` feature. The wire, the ticket's form, what a client checks and A0's profile do not change.
+14. **The clipboard in Chrome** (`GAME-UI`'s clipboard request and the browser shell). Built in `GAME-SDK`
+    WP26. `GAME-UI` put a string on the clipboard on the Mac, "the only target that hosts". With a match
+    service a page hosts too, so the same request is answered in Chrome, from the press that asks for it.
+    The interface tree does not change.
+15. **The other modules' guides** (`docs/SESSION.md`, `docs/TRANSPORT.md`, `docs/GAME-INTERFACE.md`,
+    `docs/SOUND.md`, `docs/SPRITE-SCENES.md`, `docs/SPRITE-SHEETS.md`, `docs/SIM2D-RULES.md`,
+    `docs/SIM3D.md`, and the README's path for a game maker). `GAME-SDK` WP23 for the sheets guide and WP25
+    for the rest: one opening paragraph in each, which says the page describes the engine beneath the SDK and
+    sends a game maker to the book. The rest of each page stays its owner's.
+16. **The rules profile on Linux** (`SIM-2D`'s and `SIM-3D`'s conformance scripts and retained values).
+    `MATCH-HOSTING` WP2 runs them as built in a Linux container. No retained value changes. A difference is
+    a fault in the profile: the builder writes it in `SIM-2D`'s log and a planner settles it here.
+17. **The iPhone shell in a project** (`GAME-UI`'s one shell). `GAME-SDK` WP27 writes an Xcode project
+    around the shell as built, and changes nothing of it.
+
+### Interfaces (track 8)
+
+| Interface | Provider → consumers | Defined in |
+|---|---|---|
+| **The match service's requests**: create, resolve and health, with their refusals | `MATCH-HOSTING` → `GAME-SDK`'s lobby | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#1-the-match-service) |
+| **The launch contract**: how a host is started, what it reports and when it ends itself | `MATCH-HOSTING` → `GAME-SDK`'s `thrum serve` and `thrum export --server`; `SESSION`'s proof host | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) |
+| **Music in layers and a replaced track** | `AUDIO` → `GAME-SDK` | [AUDIO](AUDIO/DESIGN.md#13-music-in-layers) |
+| **The tool**, `thrum`, which is the game commands of track 7 as one installed program | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#the-tool) |
+| **The dev link's messages** | `GAME-SDK` → its tools page, `thrum mcp`, a maker's own tools | [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
+| **A re-addressed ticket**, and **the conditioner round a real link** | `TRANSPORT`, built under ruling 13 → `MATCH-HOSTING`, `GAME-SDK` | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#4-a-ticket-for-the-address-players-reach), [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
+
+### Module planning input (track 8)
+
+`MATCH-HOSTING` WP3 is planned when `GAME-SDK` WP26 and WP27 have their items: it is one SDK game, exported,
+run end to end under the recipe. WP4 is planned from the owner's choice of a provider, and is theirs to run.
+WP5, a launcher for a provider's machines near the players, follows that choice. `GAME-SDK`'s planner gives
+WP13 its items next, while WP23 and WP24 are built, so the module does not wait for planning after WP6.
 
 ## Owner decisions
 
@@ -3370,13 +3527,46 @@ For [track 7](#track-7-the-game-sdk), each recorded as an assumption in
     planned after the release; a text field and scrolling lists; and levels from an editor's file, which
     come after the first release.
 
+For [track 8](#track-8-what-the-first-outside-game-asked-for), each recorded as an assumption in
+[GAME-SDK's plan](GAME-SDK/PLAN.md#open-for-the-user) or [MATCH-HOSTING's](MATCH-HOSTING/PLAN.md#open-for-the-user):
+
+45. **Publishing `thrum`.** `GAME-SDK` WP24 stops at crates that package and build from their packaged form.
+    Three things are the owner's before anything is uploaded: the act itself; a licence, since the repository
+    has none and crates.io asks for one; and the package's name, since `thrum` on crates.io is another
+    project's crate. The plan works from `thrum-engine` for the package, with the library still `thrum` in a
+    game's code, and `thrum-cli` for the tool.
+46. **The Mac's native paths for a published game.** The engine builds against patched copies of two wgpu
+    crates, through a `[patch]` no dependency can pass on. The plan makes a published `thrum` run on the
+    released crates and makes the pinned backend an opt-in that every template writes. The other course is
+    to publish the patched copies of three wgpu crates under names of Thrum's own. Sending the patches
+    upstream would end the question, and is the owner's to do.
+47. **Putting matches on the internet.** `MATCH-HOSTING` WP4: a provider, an account, payment and a name. The
+    plan assumes one rented Linux machine in one region first, and a provider's machines near the players
+    after the owner chooses a provider.
+48. **Who may start a match.** Anyone who has the game, bounded by limits the operator sets. Accounts are not
+    planned.
+49. **The book's site.** It is built into a folder, with the kit games playable in it. Putting it on the web
+    is the owner's.
+50. **Signing.** An exported Mac app is not signed, and the Xcode project is run on the simulator. Signing,
+    and a phone, need the owner's Apple developer identity.
+51. **The order inside `GAME-SDK`.** Its 3D work packages now follow the 2D and online ones the swarm game
+    needs, and WP4 is parked until `RAY-TRACING` WP6 and `MESH-SHADING` WP3 are Done. The owner can ask for
+    3D sooner.
+52. **One lane.** `GAME-SDK` now holds thirty work packages, built one at a time. The tool could be a module
+    with a builder of its own, at the price of two builders in `crates/thrum`. The plan keeps one module, as
+    the lead's task for it asked: an existing module first, and a new one only where nothing owns the work.
+53. **The vision and scope document** does not carry the owner's words of 2 December. Adding them is the
+    owner's page.
+
 For [track 3](#track-3-2d-and-online-play):
 
 7. **When track 3 starts.** The owner put the engine modules beside V1 on 14 November 2026.
    On 15 November the owner gave transport the [last free builder slot](#transports-timing).
 10. **A public host.** Play across the internet needs a machine others can reach, a domain and a certificate,
     which is spending and deploying. Until the owner asks for one, "online" is proved between separate processes
-    on this Mac over real QUIC and WebTransport under the A0 conditioner.
+    on this Mac over real QUIC and WebTransport under the A0 conditioner. On 2 December 2026 the owner said of
+    the swarm game's co-op: "let's get this hosted", as that game's session relayed it. `MATCH-HOSTING` plans
+    it up to what runs on this Mac, and decision 47 is what is left for the owner.
 11. **Sockets and Chrome under the Codex sandbox.** Decided on 14 November 2026: the project settings give
     Codex `danger-full-access`.
 13. **The purpose line.** The vision and scope document still says "3D engine" and requirement E08 of the engine requirements
@@ -3397,6 +3587,7 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - The `SCENE-VIEWS` assumptions have moved to [its plan](SCENE-VIEWS/PLAN.md#open-for-the-human).
 - The track 3 assumptions on 2D engine support are in the [renderer](RENDER-2D/PLAN.md),
   [simulation](SIM-2D/PLAN.md) and [interface](GAME-UI/PLAN.md) plans.
+- The `MATCH-HOSTING` assumptions are in [its plan](MATCH-HOSTING/PLAN.md#open-for-the-user).
 - `SIM-3D`: its shapes are spheres, capsules and cuboids, and its fixed collision is triangle meshes, a
   heightfield and boxes, which is what [the SDK's 3D space](GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character)
   names. It is a crate of its own beside `thrum-sim2d`, and the simulator proves function, never speed.
@@ -4009,3 +4200,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-01 Placed the [exit light and content repairs](#ruling-on-the-exit-light) ahead of SHOWCASE WP8 after the six stops failed whole-look review on all three rows.
 - 2026-12-02 ATMOSPHERE WP18 stopped on the flat west view at sunset. Added SHOWCASE WP11, the exit's own terrain west of the lookout, ahead of it under [the same ruling](#ruling-on-the-exit-light). No registered exact set moves.
 - 2026-12-02 SHOWCASE design review: the exit scene gets a surface field of its own terrain for Ground weather, and a west-view fault that fails ATMOSPHERE WP18 returns to SHOWCASE ahead of WP18, not to WP10. [The west view](#ruling-on-the-exit-light)
+- 2026-12-02 Added [track 8](#track-8-what-the-first-outside-game-asked-for) from the nine requirements of the first game built outside the repository. One new module, `MATCH-HOSTING`, row 41. `GAME-SDK` gains WP23 to WP30 and is reordered for that game, with WP4 parked. `AUDIO` gains WP5. Seam rulings 10 to 17.

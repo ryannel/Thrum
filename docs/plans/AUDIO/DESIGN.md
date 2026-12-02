@@ -1,7 +1,8 @@
 # AUDIO: a game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator
 
 27 November 2026, revised 28 November 2026 after [design review 1](../../../.orchestrate/evidence/AUDIO/design-review-1.md),
-[design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) and the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) and the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review.md).
+On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track were added, as WP5, from the first outside game's request. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md).
 [C11 in CONTRACTS](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) governs, and
 [the Game SDK's audio entry](../GAME-SDK/DESIGN.md#audio) is what the first consumer expects.
@@ -19,6 +20,15 @@ the first release?", with the planner's recommendation: yes, in the small form, 
 
 The lead's task for this plan adds: "No agent can hear, so items that judge sound wait for the owner's ear;
 keep those few and clearly marked."
+
+**2 December 2026.** The first game built on Thrum from outside the repository asked, as its ninth requirement
+(`ENGINE-FEEDBACK.md` at `78d7bf6` in the swarm game's repository): "layered music (calm, hunt, horde, boss)
+that the game crossfades by intensity from its rules, and audio assets cooked and hot reloaded like sprite
+sheets." The owner's rule for such requests, that day: "when we miss something we'd expect a mature trend
+leading game engine to provide then we give that as a requirement to thrum to support." Cross-fading between
+four separate tracks does not answer it: each track would start from its first frame, so the layers of one
+piece of music would never be in step. [Mechanism 13](#13-music-in-layers) is the answer, built in WP5, and
+`GAME-SDK` WP18 waits for it.
 
 **When it is built.** After V1's work: an `AUDIO` work package takes a builder only when no V1 work package is
 waiting for one ([the module list](../ARCHITECTURE.md#off-the-v1-path-track-7)). It waits for no other module.
@@ -43,7 +53,7 @@ API may use it the same way. Nothing else uses it.
 **What exists.** No sound code. `thrum-asset` and `thrum-cook` hold five product kinds and none is a sound.
 The shells in `thrum-app` open no audio device.
 
-**Commissioned.** The twelve mechanisms below, for the behaviours in the next section.
+**Commissioned.** The thirteen mechanisms below, for the behaviours in the next section.
 
 **Not built.** Effects of any kind: reverb, filters, occlusion, doppler. A mixing graph, or any volume beyond
 the three. Ducking. Surround or binaural output: the mix is stereo. More than one listener. A sound scheduled
@@ -75,6 +85,7 @@ Each behaviour has its range, and the wrong substitute that would look right to 
 | **B10 Loud is safe** | Every voice sounding at full volume at once | A hard clamp at the device, or none. Rejected by a bound on every output sample and by sums below the knee passing unchanged |
 | **B11 Nothing when unused** | A game that plays no sound | A feature inside an existing crate. Rejected by the dependency closure of a package that does not name the audio crate |
 | **B12 A record of what it did** | Every count in [the record](#11-the-record), on every output | Counters on the Mac only. The record marks what an output cannot know as absent |
+| **B13 Music in layers** stays in step, and each layer is brought in and out without a click | A track of one to four layers, of minutes; a layer silent from the start and brought in after a minute; every layer changed at once; across the loop point; while the track cross-fades to another | Four tracks cross-faded, each starting at its first frame when it is brought in. Rejected by a layer brought in late, which must sound from the frame the others have reached. Layers decoded by separate streams that are started together. Rejected by frames compared across three passes of the loop and across a stream that ran out of data |
 
 ## Mechanisms
 
@@ -504,6 +515,49 @@ Both are silent, so a check makes no noise on the owner's Mac, and a reviewer ju
 The digest changes only when the mix's arithmetic or the script is changed on purpose, such as a curve tuned
 after the owner has listened. The log says so each time.
 
+### 13. Music in layers
+
+A music track may hold several **layers**: recordings of one piece of music, cut to the same length, that are
+meant to sound together. A game turns each up and down as play changes, and the piece never loses its place.
+This is what Godot's `AudioStreamSynchronized` and the multi-track instruments of FMOD and Wwise give, without
+their transitions on a beat, which stay [not built](#purpose-and-scope).
+
+- **One stream, one position, every layer.** A stream of [mechanism 8](#8-music) decodes all of its track's
+  layers in step from one position. A layer is never a stream of its own, so layers cannot drift, and they
+  pass the loop point together. A track of one layer is a track as built: it plays to the same frames, and
+  the reference script's section for single tracks keeps its digest.
+- **Up to four layers a track**, which with three stream slots is at most twelve decoders in a pull. The
+  number is a capacity of the mix's configuration with that default, and a pull's work stays linear in it.
+- **Each layer has a gain from 0 to 1, and the handle says them with the track.** "Say the music" takes a
+  track or none, a fade time, and a gain for each of the track's layers, all 1 when none is said. Saying the
+  current track again with other gains restarts nothing: each layer's gain moves to its new target in equal
+  steps over the fade time given, counted in frames, and never in one step. A fade time shorter than one ramp
+  of [mechanism 7](#7-glides-ramps-and-the-clip) is run over one ramp.
+- **A silent layer keeps its place.** A layer at gain 0 is still decoded in step, so one brought in after a
+  minute sounds from the minute's frame. The frame a stream gives is the sum of each layer's frame times its
+  gain, and that sum is what the stream's cross-fade gain and the music volume then scale.
+- **A change of track carries the layers with it.** When a layered track becomes outgoing, its layers hold
+  the gains they had reached and the stream falls by mechanism 8's rule, so the squares of the stream gains
+  sum as that mechanism says whatever the layers are doing. The new track's layers start at the gains said
+  with it.
+- **The cooked form holds the layers side by side in time.** A layered track is one product: its layers'
+  codec frames are laid out in the order they are played, every layer's for one stretch of time before any
+  layer's for the next. So what has arrived of a track in Chrome holds every layer up to one frame, and a
+  stream that runs out of data falls silent in every layer at once and goes on in step when more arrives.
+- **The cook takes one small file that names the layers' sources**, and refuses, naming the files and the
+  cause: layers that differ in length after resampling by even one frame, layers that differ in their number
+  of channels, more layers than four, and no layer. The loop point is the track's and is said once. A layered
+  track costs its layers' size: four layers of stereo are about 9.2 MB a minute, which a game in Chrome
+  downloads before the track can start.
+- **Replacing a track.** "Replace" takes a music track as it takes a sound. Replacing a track that is not
+  sounding changes what the next "say" of it plays. Replacing the track that is current is a change to the new
+  data: the new data starts from its first frame and cross-fades in over one second, with the layers at the
+  gains last said, as a change to another track would. The old data is released on the game side after the
+  mix has let go of it. This is what lets a saved music file be heard in a running game.
+
+The layer gains are the game's to choose. Mapping one number, such as how hard a fight is, onto four gains is
+a few lines of a game's frame function, and the SDK shows it in its guide.
+
 ## What AUDIO provides
 
 To `GAME-SDK`, and to any game on the engine's own API. This section is the definition
@@ -515,18 +569,19 @@ builder's; the calls and their meaning are fixed here.
 | Make a mix, from a configuration | Fixed capacities. Gives the handle |
 | Add a sound, add a music track, from a cooked product | Validates. A typed error if it does not, or if the table is full. Gives an identity |
 | Replace or remove a sound | Voices already sounding finish on the data they started with. New plays use the new data. The old data is released on the game side, after the mix has let go of it |
+| Replace a music track | [Mechanism 13](#13-music-in-layers): the next say plays the new data, and a current track changes to it |
 | Play a sound | Volume 0 to 1, pitch 0.5 to 2, a place or none, a limit or none, an event identity, and a tick or none. One voice, [B1](#what-a-game-must-be-able-to-hear) and [B2](#what-a-game-must-be-able-to-hear). Gives the play's number at once. No result to wait for: its fate comes later, as an outcome under that number |
 | Read the outcomes | Drains the outcomes gathered since the last read: for each play its play number, event identity, tick, epoch and fate, in no promised order ([mechanism 2](#2-the-game-side-says-what-should-be-heard)) |
 | Start an emitter | A sound, volume, pitch, a place or none. Gives an identity |
 | Set an emitter's volume or pitch; move it; hold it or let it go; end it | [Mechanism 5](#5-emitters) |
 | Set the listener | Position, right, `near` |
-| Say the music | A track or none, and a fade time in seconds |
+| Say the music | A track or none, a fade time in seconds, and a gain for each of the track's layers, all 1 when none is said. The same track said again with other gains moves the layers and restarts nothing ([mechanism 13](#13-music-in-layers)) |
 | Set the volumes | Master, music, effects. Each is a linear gain from 0 to 1. How a slider maps to it is the SDK's |
 | Update, once a frame | Settles which emitters hold a voice and sends the frame's commands |
 | Read the record | The latest the mix published |
 | Open an output for a mix, audible or silenced; suspend; resume; read its state and its epoch; read a silenced output's tap | [Mechanism 10](#10-sound-outputs). In Chrome, opening takes the mix module's bytes |
 | Pull frames into a buffer; say that pulling stopped or started | For a mix with no output. Interleaved stereo float. Stopping and starting are the calls an output uses, and advance the epoch the same way |
-| Cook a source | In `thrum-cook`: source bytes and "sound" or "music with this loop point" give product bytes or a named refusal |
+| Cook a source | In `thrum-cook`: source bytes and "sound" or "music with this loop point" give product bytes or a named refusal. Music may be given one to four layers' sources, of one length |
 
 What stays the consumer's: which events make a sound, the event identity and tick each play is given, and
 that a predicted event is heard once, since AUDIO plays what it is told and never chooses between plays;
@@ -751,14 +806,15 @@ These hold in every work package.
 
 ## The work packages
 
-Four, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds its items.
+Five, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds its items.
 
 | Work package | Builds | Waits for |
 |---|---|---|
 | WP1 | Mechanisms 1 to 7 and 11 with no device, with outcomes and the output epoch driven in the buffer, the reference script, and the mix module built and run under Node | Nothing |
 | WP2 | Mechanisms 8 and 9: the two product kinds, the cook, the codec, and music in the buffer | Nothing |
 | WP3 | The Apple output, on the Mac and in the simulator, with the silenced opening, the output tap, the output epoch across a suspend, and the handle run on both | Nothing |
-| WP4 | The Chrome output with its bounded port, the handle run in Chrome, the build command for the mix module, the engine's guide to sound with the listening room as its example, and the maturity entry. **This is the work package `GAME-SDK` WP18 waits for**, and it is the module's last | Nothing |
+| WP4 | The Chrome output with its bounded port, the handle run in Chrome, the build command for the mix module, the engine's guide to sound with the listening room as its example, and the maturity entry. `GAME-SDK` WP18 waits for it | Nothing |
+| WP5 | Mechanism 13: music in layers and a replaced track, in the buffer, in the cook, in the reference script on the Mac's output and in Chrome's worklet, with the guide's page for both. The simulator's output is the Mac's code and was proved in WP3, so it is not run again. **`GAME-SDK` WP18 waits for this too**, and it is the module's last | Nothing |
 
 The owner's judgement of how it sounds is not a work package here. It is `GAME-SDK` WP19's
 ([what only an ear can judge](#what-only-an-ear-can-judge)).

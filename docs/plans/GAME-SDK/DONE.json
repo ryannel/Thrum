@@ -773,28 +773,16 @@
       ]
     },
     {
-      "id": "WP4",
-      "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
+      "id": "WP23",
+      "name": "A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout",
       "status": "not_started",
-      "depends_on": [
-        "APPLE-PRESENTATION:WP8",
-        "APPLE-PRESENTATION:WP9",
-        "APPLE-PRESENTATION:WP10",
-        "APPLE-PRESENTATION:WP11",
-        "APPLE-PRESENTATION:WP12",
-        "RAY-TRACING:WP6",
-        "MESH-SHADING:WP3",
-        "CONTENT-LOOP:WP2",
-        "COOKED-DRAW:WP1",
-        "ATMOSPHERE:WP5",
-        "CREATOR:WP2"
-      ],
-      "quality_bar": "Worked example B sets the authoring API, the steerable ball and the two ways to turn the granite rock. The existing starter, stone circle at dawn and lighthouse set the subjects, materials and controls. The showcase sets the finished look with the engine defaults. Judge daylight and the low Sun by the coherent sky, directional light and cast shadows of Red Dead Redemption 2.",
+      "quality_bar": "Bevy's CLI (`bevy new`, `bevy run web`) and Flutter's `flutter create` and `flutter run`: from an empty folder to a game on screen in two commands, a save that shows without a restart, and a message for every missing piece that names its next step. Godot's one download, for needing nothing else of the engine on the machine. The look of the template's game is WP3's and is not judged again.",
       "items": [
         {
-          "id": "WP4.1",
-          "statement": "An orbiting Camera3d follows the player's character. A frame function changes the distance through Screen<Camera3d> and the next change of yaw still orbits at the new distance. After players.face, a later rule in that tick reads the requested heading. A frame sampled before the turn contributes only the intervening mouse delta. The rig cuts to the corrected heading on the picture that first shows that tick. Guard: one character, known headings and explicit samples of rule and camera poses.",
-          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^orbit_camera::/)' --no-tests=fail",
+          "id": "WP23.1",
+          "statement": "The `thrum` tool is installed from this commit by `cargo install` into an empty folder. In a scratch folder outside the engine's checkout, with no Python on the path, `thrum new first --template 2d` and `thrum new second --template platformer` each write a game. Cargo's metadata for each gives `thrum` and every other engine package a git source at this commit and none a path, and the game's own manifest names no engine package but `thrum`. In each game `thrum check` passes and `cargo test` passes. `thrum new first` run again refuses and changes no file, and an unknown template's refusal lists the templates. The installed tool holds no path of the checkout it was built from. Record: the commands with their output, both manifests, Cargo's resolved sources and the time of the first build.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py new",
+          "ask": "Follow `cargo play --check` in the engine's checkout and `thrum check` in the outside game down to the code that runs the rules check, the cook and the catalog writer. Is it one implementation? Does the installed tool run any Python, or read any file of an engine checkout, at any step of `new`, `run`, `check` or `shot`?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -802,49 +790,161 @@
           "review": ""
         },
         {
-          "id": "WP4.2",
-          "statement": "A local Sun setting starts at its declared default. A panel edit and a frame function's edit through Screen<Sun> each reach the other view immediately and persist when reopened with the same machine's settings. The world digest stays equal. A shared panel edit leaves Res<T> at its old value until admission. A rule reads the new value at the admitting tick, including a marked rule under pause. Rewind and readmit the edit to reproduce both the value and the committed digest. A local setting may hold an f32. The compiler refuses a rule taking Screen<Sun> and a shared setting holding an f32. Guard: typed controls, the focused compiler diagnostics, isolated settings storage and explicitly stepped ticks and pictures.",
-          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
+          "id": "WP23.2",
+          "statement": "From the outside `2d` game's folder `thrum run` cooks the template's sheet, writes the catalog, opens the Mac window, and the ship answers steering. With the game running, a saved edit to the sheet's image is on screen with no restart. A saved change to a rule's constant rebuilds, and the game starts again in its scene with the new value read back. A saved rule that does float arithmetic leaves the running game up and prints the check's finding with its code and line. `thrum shot` writes the frame the engine submitted with no window opened. In the outside `platformer` game `thrum run --scene` starts the named level. Record: T2 fixed captures before and after each edit with their submitted ticks, the tool's output, and the picture beside its submission's identity.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py mac-metal",
           "target": "mac-metal",
+          "lock": "gpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         },
         {
-          "id": "WP4.3",
-          "statement": "At spawn, two entities can select different cooked meshes by name. Their Models use entity rows, while scene.place draws the same textured Model through the cooked placement path without creating an entity. Changed rows carry both ticks' poses within the existing instance-row size. The identity-turn, unit-scale, untextured row retains its existing placement and shading. Guard: extract a standing placement and two entities with different named meshes. Change one entity's transform and read its mesh, material and adjacent poses from the changed rows. The stationary placement still has no entity. Record: compare the row layout and legacy defaults with the pre-change revision.",
-          "check": "cargo nextest run --locked --offline -p thrum --test it -E 'test(/^model_rows::/)' --no-tests=fail",
-          "ask": "Follow the entity from the catalog and mesh arena to the main pass (positions and normals), shadow caster, camera and shadow culls, motion vectors and enabled ray instances. At a fraction strictly between endpoints, how do these consumers agree on a shorter-way turn across angle wrap and linear position and scale? Check how a rotated, enlarged rock intersecting the edge of the view or shadow volume survives culling. What supplies motion history after a dropped submission? Identify the legacy path and compare the packed row sizes. Where does the stationary placement get its mesh and material?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.4",
-          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Mac panel, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
-          "inspect": "Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.5",
-          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play --web runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Chrome page, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
-          "inspect": "Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
+          "id": "WP23.3",
+          "statement": "From the outside `2d` game's folder `thrum run --web` builds the same `main` for wasm, serves the page and the store on loopback and prints the address, and the ship answers steering in Chrome. A saved edit to the sheet's image is on screen with no reload. A saved change to a rule's constant rebuilds, and the page reloads into its scene with the new value read back. With the wasm binding tool taken off the path, the command names what is missing and the command that provides it, and installs nothing. Record: T2 fixed captures before and after each edit with their submitted ticks, and the tool's output.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py chrome-webgpu",
           "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP23.4",
+          "statement": "`thrum run`, `thrum check` and `thrum shot` refuse, before anything is cooked or built, a game whose resolved `thrum` is another version than the tool's, and a game whose `thrum` comes from another revision of this repository than the tool was built from. Each refusal names both and gives one command that installs the tool the game needs. A game on the tool's own version and revision is not refused. A store cooked under another version of the cooked form is cooked again and never read. Guard: CPU tests of the comparison on Cargo metadata the test supplies, and of the store's version.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^version_match::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "tools/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP23.5",
+          "statement": "Every command line that starts `thrum` or `cargo play` in the SDK's messages, in the templates' files, in the pages of `docs/sdk/` and in `docs/SPRITE-SHEETS.md` is accepted by the tool's own argument parser, and a planted line the tool does not accept fails. No message of the SDK names a command the installed tool lacks. Guard: a test that gathers the lines from those four places and parses each.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^named_commands::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "tools/",
+            "docs/sdk/",
+            "docs/SPRITE-SHEETS.md",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP23.6",
+          "statement": "The book's first chapters are in `docs/sdk/`: installing the tool, a new game, a first sprite from a sheet, a first rule, and running on the Mac and in Chrome. Every command in them is the tool's, every code block compiles, and none of them links into `docs/plans/` or `docs/design/`. `docs/SPRITE-SHEETS.md` opens by sending a game maker to them. Guard: the docs check's compile of the blocks, and a script suite that fails a planted link into either folder.",
+          "check": "python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "reads": [
+            "docs/",
+            "scripts/",
+            "crates/thrum/"
+          ],
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      ]
+    },
+    {
+      "id": "WP24",
+      "name": "`thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched",
+      "status": "not_started",
+      "quality_bar": "Bevy on crates.io: one line and a list of features, a reference on docs.rs, and a first build from the registry that needs nothing else. Held to what Cargo itself checks when it packages a crate. The look of the game is WP3's and is not judged again.",
+      "items": [
+        {
+          "id": "WP24.1",
+          "statement": "Every workspace crate that `thrum` with all its features, or the tool, is built from is packaged by Cargo and builds from its packaged file. The packaged set is exactly that closure: it holds no test-support, fixture, example or model crate from outside it. Each packaged file is under 10 MB. No packaged manifest holds a path or a git source, each names the other engine crates at exactly the workspace's one version, and each engine crate other than `thrum` and the tool opens its front page by saying it is a part of `thrum`. The tracked manifests still refuse `cargo publish`. Record: the packaged list with sizes, and Cargo's output.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py package",
+          "ask": "For each crate in the packaged list, what in `thrum` or the tool needs it? Does any packaged crate read a file from outside its own package when it is built or run? Does any hold code or data that its module's provenance record says may not be passed on, or that has no licence the owner could publish under?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.2",
+          "statement": "A game whose manifest holds one engine line, the package by its version, resolves it from a registry on this Mac that holds the packaged files, with no path, no git source and no `[patch]`. `thrum check` passes, `cargo test` passes with the default features off, and `thrum run` opens the Mac window on the released wgpu crates, where the ship answers steering and `thrum check` says which backend the build resolved. The same game with the `pinned-metal` feature and the two patch lines runs on the pinned backend, and `thrum check` says so. The feature without the patch lines is refused with the two lines to add. Record: both manifests, Cargo's resolved sources, a T2 fixed capture of each run and the tool's output.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py mac-metal",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.3",
+          "statement": "From the same game, resolved from the same registry, `thrum run --web` serves the page and the ship answers steering in Chrome. Record: Cargo's resolved sources, a T2 fixed capture and the tool's output.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py chrome-webgpu",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.4",
+          "statement": "In the engine's own workspace, which builds with the pinned backend, the copies of the two wgpu crates are still exactly their releases with the kept patches applied. Guard: the pin check.",
+          "check": "python3 scripts/apple_presentation.py wgpu-pin",
+          "target": "mac-metal",
+          "reads": [
+            "vendor/",
+            "scripts/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".config/architecture.toml"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.5",
+          "statement": "The repository guard holds the published crates' manifests. An outside dependency of a published crate written as an exact version fails, unless the registry lists it with its reason, as it lists the wgpu crates. A published crate that names another engine crate at any version but the workspace's fails. A workspace version with no entry in `thrum`'s changelog fails. Each of the three has a planted control. Guard: the repository guard's own tests, in a class named for the published manifests.",
+          "check": "python3 scripts/test_repo_check.py PublishedManifests",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/",
+            ".config/",
+            "Cargo.toml",
+            "crates/"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.6",
+          "statement": "`thrum`'s reference builds as docs.rs builds it, for the Mac and for wasm, with no warning: every link resolves, and every item behind a feature is marked with it. The crate's front page shows the dependency line, the tool's install line and a first game whose code compiles as a doc test. Record: the build's output for both targets.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py docs",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP6",
@@ -939,6 +1039,91 @@
           "id": "WP6.9",
           "statement": "Rockfall carries its live score to Game over. Enter activates the initially focused Play again button and starts a run with score zero. Skylark shows the level clock and resumes or restarts from its pause menu. A small game using example E's keyed cards offers a modal choice and awards the selected card once. Exercise key, pointer and touch events through the Chrome game canvas, including releasing mouse capture for a modal opened over a Heading context and reacquiring it on return to play. Record: T2 fixed submitted views of the score, result, menu and focused cards, plus a short realtime selection with frame times and the resulting game value.",
           "inspect": "At ordinary play size and speed, work the menu and card choice over the running game. 1. Can you read the score over moving hazards and tell which choice activation will take, as in the references? 2. After dodging at least one rock, does Game over show the last score? With no pointer selection or focus movement, does pressing Enter on that page return to play with Dodged 0? 3. Does Skylark's clock stand while its menu responds, then resume or restart with the level? 4. Is focus visible as it moves, and does the chosen label match the award without moving the character underneath? 5. Does a touch on a card through the browser's touch input select it once?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.10",
+          "statement": "With `thrum`'s `ui` feature off, a game that describes an interface still builds, its `TestScreen` tests pass and its closure holds no interface crate. With the default features the interface is drawn. `thrum new --template top-down` writes a game with a hero among a crowd and a status display, whose check and tests pass as written. The book has its chapter on a status display and a menu, with every command the tool's and every code block compiled. Guard: the closure test, the tool's test of its templates, and the guides' script suite.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^feature_closure::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
+      "status": "parked",
+      "park_reason": "It waits for RAY-TRACING WP6 and MESH-SHADING WP3, which no builder has started, and work packages run in order, so it would hold the 2D and online work the first outside game needs. Reopen it when both are Done, or when the 3D kit games are next to build.",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP8",
+        "APPLE-PRESENTATION:WP9",
+        "APPLE-PRESENTATION:WP10",
+        "APPLE-PRESENTATION:WP11",
+        "APPLE-PRESENTATION:WP12",
+        "RAY-TRACING:WP6",
+        "MESH-SHADING:WP3",
+        "CONTENT-LOOP:WP2",
+        "COOKED-DRAW:WP1",
+        "ATMOSPHERE:WP5",
+        "CREATOR:WP2"
+      ],
+      "quality_bar": "Worked example B sets the authoring API, the steerable ball and the two ways to turn the granite rock. The existing starter, stone circle at dawn and lighthouse set the subjects, materials and controls. The showcase sets the finished look with the engine defaults. Judge daylight and the low Sun by the coherent sky, directional light and cast shadows of Red Dead Redemption 2.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "An orbiting Camera3d follows the player's character. A frame function changes the distance through Screen<Camera3d> and the next change of yaw still orbits at the new distance. After players.face, a later rule in that tick reads the requested heading. A frame sampled before the turn contributes only the intervening mouse delta. The rig cuts to the corrected heading on the picture that first shows that tick. Guard: one character, known headings and explicit samples of rule and camera poses.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^orbit_camera::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "A local Sun setting starts at its declared default. A panel edit and a frame function's edit through Screen<Sun> each reach the other view immediately and persist when reopened with the same machine's settings. The world digest stays equal. A shared panel edit leaves Res<T> at its old value until admission. A rule reads the new value at the admitting tick, including a marked rule under pause. Rewind and readmit the edit to reproduce both the value and the committed digest. A local setting may hold an f32. The compiler refuses a rule taking Screen<Sun> and a shared setting holding an f32. Guard: typed controls, the focused compiler diagnostics, isolated settings storage and explicitly stepped ticks and pictures.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "At spawn, two entities can select different cooked meshes by name. Their Models use entity rows, while scene.place draws the same textured Model through the cooked placement path without creating an entity. Changed rows carry both ticks' poses within the existing instance-row size. The identity-turn, unit-scale, untextured row retains its existing placement and shading. Guard: extract a standing placement and two entities with different named meshes. Change one entity's transform and read its mesh, material and adjacent poses from the changed rows. The stationary placement still has no entity. Record: compare the row layout and legacy defaults with the pre-change revision.",
+          "check": "cargo nextest run --locked --offline -p thrum --test it -E 'test(/^model_rows::/)' --no-tests=fail",
+          "ask": "Follow the entity from the catalog and mesh arena to the main pass (positions and normals), shadow caster, camera and shadow culls, motion vectors and enabled ray instances. At a fraction strictly between endpoints, how do these consumers agree on a shorter-way turn across angle wrap and linear position and scale? Check how a rotated, enlarged rock intersecting the edge of the view or shadow volume survives culling. What supplies motion history after a dropped submission? Identify the legacy path and compare the packed row sizes. Where does the stationary placement get its mesh and material?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Mac panel, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
+          "inspect": "Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play --web runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Chrome page, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
+          "inspect": "Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",

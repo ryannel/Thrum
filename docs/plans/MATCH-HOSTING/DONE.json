@@ -1,0 +1,123 @@
+{
+  "module": "MATCH-HOSTING",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code",
+      "status": "not_started",
+      "depends_on": [
+        "SESSION:WP7",
+        "TRANSPORT:WP2"
+      ],
+      "quality_bar": "Join codes as Unity Relay and Steam invites give them: a friend with a short code or a link is in the same match with nothing else to set up. A host that ends frees what it held, as a Fly Machine or an Agones game server does. No reference game is named for a look, because nothing here is drawn.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "With a stand-in host program that reports a ticket: a create returns an invite code of eight characters from the design's thirty-two and a ticket. A thousand codes drawn against a set of running matches hold no repeat and no character outside the alphabet. A resolve of the code returns that match's ticket, and the same code in lower case with a hyphen in the middle returns the same ticket. A code never issued, the code of an ended match and a code typed with 0, O, 1 or I each get the same no-such-match refusal. A resolve that gives another rule-set identity gets the other-build refusal and no ticket. A create whose host reports another identity than the creator gave is refused and leaves no process. Health gives the matches running and the matches allowed. Guard: CPU tests of the service's requests with a stand-in host.",
+          "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^service::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Each bound of the design's table refuses with its own reason and leaves the service answering: a create past the configured matches; creates from one address past its rate, while another address still creates; an eleventh wrong code in a minute from one address, after which a right code from that address is refused until the minute ends and another address resolves it; a body over the size limit; a request that arrives too slowly; a create that asks for five seats or for none. The address counted is the one in the configured header when a header is configured, and the connection's when none is. A cross-origin preflight is answered for a configured origin and refused for any other. Guard: CPU tests on a clock the test moves.",
+          "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^bounds::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "Through the launcher, with a stand-in host: two hosts get different ports from the configured range, and a port is given again after its host exits. A host that reports nothing within the configured wait is stopped and its create refused with that reason. When a host exits, a resolve of its code finds no match within a second. A host given an empty time ends itself when nobody joins, with the service running and with the service killed. A match past the longest time is stopped. Stopping the service ends every host and leaves no child process and no bound port from the range. Guard: tests that start child processes of a small stand-in program built with the package.",
+          "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^launcher::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "A ticket re-addressed to another address and port parses, prints in the exact text form a host prints, and keeps its hash. On loopback a native client connects with it to the host that made the original ticket, reached at the new address, and refuses a second host that answers at that address with another certificate. Guard: thrum-transport tests on loopback.",
+          "check": "cargo nextest run --locked --offline -p thrum-transport --test it -E 'test(/^ticket_address::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "The service on loopback starts the engine's proof host twice, from two creates. A Mac program and a Chrome page join the first match by its code, and a second Mac program joins the second. For 600 ticks every player's digests equal its own host's, and the two matches' digests differ. The Chrome page is closed and opened again inside the grace period, resolves the same code and returns to the seat it had. Ending the first match leaves the second stepping, and the first's code then finds no match. Record: both codes, the hash in each ticket, each player's seat before and after the return, the digest rows of both matches and the process list when the run ends.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP1/check.py two-matches",
+          "ask": "What can someone who knows only the service's address make it do, and which bound of the design's table stops each thing? Name anything no bound covers. Does any answer or log line let a third party join a match without its code, or tell the code of an ended match from one never issued?",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it",
+      "status": "not_started",
+      "quality_bar": "A host on Linux is held as SIM-2D holds the other three targets: the retained digests, tick for tick. The recipe is as plain to run as a Fly.io or Docker Compose quick start: one file, one command, and a guide that names every setting. No reference game is named for a look, because nothing here is drawn.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Built from this commit inside a Linux container, the rules profile's conformance vectors pass, SIM-3D's with them, and the reference crowd's digest trace equals the Mac's retained trace tick for tick. Record: the container's platform and architecture, the count of vectors run and the digest rows compared.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP2/check.py linux-conformance",
+          "target": "stand_in:linux-host",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "One command on the recipe's one file brings up a container that runs the service as a user that is not root and publishes the configured UDP range. Two creates start two proof hosts inside it. A Mac program and a Chrome page on this Mac join the first by its code, with tickets re-addressed to the published address, and a Mac program joins the second. For 600 ticks every player's digests equal its Linux host's. Stopping the container ends both matches: each player sees its match closed with a reason, and the container exits with no host left. Record: the image's size and a listing of what it holds, the digest rows, each player's close reason, and one host's memory and processor use for the reference crowd, taken under load.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP2/check.py container-match",
+          "ask": "Read the recipe and the image's listing. What runs as root? Which ports are published? What does the image hold beyond the two programs and what they link? Is any secret or any value of this Mac built into it?",
+          "target": "stand_in:linux-host",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "docs/MATCH-HOSTING.md tells an operator how to run the service beside a host on one machine and how to run the recipe, and gives the three requests with every refusal, every bound with its default, the ports to open and what players see when a host or the service stops. It links to nothing under docs/plans or docs/design. Every bound and default it gives is the service's own. Guard: a test that reads the guide's table of bounds against the service's defaults and its links against those two folders.",
+          "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^guide::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "docs/MATCH-HOSTING.md",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

@@ -478,6 +478,110 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP5",
+      "name": "Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed",
+      "status": "not_started",
+      "quality_bar": "Layered music as Godot 4's AudioStreamSynchronized and FMOD's multi-track instruments give it: layers that never drift apart and levels that never step. Held as WP2 holds music: on the frames in the buffer and one digest on every output. No item here is judged by ear: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "Layers in the buffer, from a cooked track of four layers the test can tell apart in the output. (1) With gains said, each frame of the music equals the sum of the four layers rendered alone at those gains, to within 1/32768, over at least three passes of a loop point that falls inside a codec frame, and whatever sizes the pull is split into. (2) A layer said at gain 0 from the start and brought to 1 after 90,000 frames sounds from frame 90,000 of its own recording, not from its first. (3) A track of one layer renders the frames it rendered before this work package, bit for bit. (4) A stream given only the first half of a layered track's bytes plays every layer to the same frame, renders silence in all of them, counts it, and goes on in step when the rest arrives. Guard: CPU tests on the mix rendered to a buffer.",
+          "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^layers::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "Layer gains and changes of track in the buffer, each gain read at every frame and compared to within 0.01. (1) Saying the current track again with other gains and a fade of one second moves each layer to its target in equal steps over 48,000 frames, no layer's gain changes by more than one step between frames, and the track's position goes on. (2) A fade time of zero is run over one ramp. (3) All four layers changed at once reach their targets together. (4) A layered track changed to another track with a fade of one second: its layers hold the gains they had reached, and the stream gains of the two tracks are `sqrt(1 - t)` and `sqrt(t)` at `t` of 0, 1/4, 1/2, 3/4 and 1. (5) Three layered tracks sounding at once, twelve layers, render with no frame above 1 in size. Guard: CPU tests on the mix rendered to a buffer.",
+          "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^layer_gains::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "The cook makes one music product from a file that names two, three or four layer sources and one loop point, and the product's bytes hold each stretch of time for every layer before the next stretch for any. It refuses, naming the files and the cause, and the store keeps the last good product: two layers that differ in length by one frame after resampling; a mono layer beside a stereo one; five layers; no layer. A music source with no layers file cooks to a product that decodes to the frames it decoded to before this work package. Guard: CPU tests of the cook.",
+          "check": "cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^music_layers::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.4",
+          "statement": "Replacing a track, in the buffer. A track replaced while it is not sounding plays its new data when it is next said. A track replaced while it is current changes to the new data: the new data starts from its first frame, the two stream gains are `sqrt(1 - t)` and `sqrt(t)` across one second, and the layers keep the gains last said. In both, the old data is released on the game's side only after the mix has let go of it, which the test watches by owning the storage. Guard: CPU tests on the mix rendered to a buffer.",
+          "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^music_replace::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.5",
+          "statement": "A pull with three four-layer tracks sounding allocates nothing and frees nothing, and adding a four-layer track of one minute allocates no more than adding the same bytes as a track of one layer does. Guard: the counting allocator's tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^allocations::layer/)' --no-tests=fail",
+          "target": "mac-metal",
+          "reads": [
+            "crates/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.6",
+          "statement": "The reference script has a section that says a four-layer track, moves its layers and replaces it. The native build and the mix module run under Node give one digest for the whole script, and it is the kept digest. A native test renders the script's earlier sections alone to the frames they rendered before this work package. Guard: the module's digest run, and that test.",
+          "check": "python3 scripts/audio.py module && cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^layers::reference/)' --no-tests=fail",
+          "target": "stand_in:chrome-webgpu",
+          "reads": [
+            "crates/",
+            "scripts/audio.py",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.7",
+          "statement": "Through the Mac's silenced output, the handle says a four-layer track, moves two of its layers and replaces the track with other data, and the output tap holds the frames the buffer run gives for the same commands. The engine's guide to sound shows a layered track and a replaced track with code that compiles, and the listening room plays a two-layer track whose second layer a key brings in. Record: the tap's digest beside the buffer's, and the guide's compiled blocks.",
+          "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py mac-layers",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.8",
+          "statement": "In a normally configured Chrome tab the worklet renders the whole reference script to the kept digest. A four-layer track sent to the worklet in pieces plays every layer from what has arrived, in step, and counts the silence while it waits. Record: the worklet's digest, the pieces' sizes and arrival frames, and the silence counted.",
+          "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py chrome-layers",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

@@ -136,3 +136,5 @@
   numbered play and started its retained emitter and music on show. The two replacement runs
   checked original and replacement samples in both channels. The native stereo guard matched
   an ordinary stop/start across the rebuild and ramp. [Review repair evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md#second-review-repair)
+- 2026-12-02 User, as the swarm-survival game's session relayed it: "when we miss something we'd expect a mature trend leading game engine to provide then we give that as a requirement to thrum to support."
+- 2026-12-02 Planned WP5 from the game's ninth requirement, layered music and sound assets that are cooked and heard changed when saved. Planner's decisions: layers are one stream's, decoded in step from one position, up to four; the handle says each layer's gain with the track; a replaced track is a change to its new data. Cross-fading separate tracks was ruled out because each would start from its first frame. `GAME-SDK` WP18 now waits for WP5 as well as WP4.
