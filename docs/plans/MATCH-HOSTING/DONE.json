@@ -89,7 +89,7 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP1/check.py service-killed",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/service-killed/20261202T091006.465797Z-1bc2ba67f1/receipt.json",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/service-killed/20261202T092529.529210Z-ae2f2c8479/receipt.json",
           "verdict": "",
           "review": ""
         },
@@ -100,7 +100,7 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/page-busy/20261202T091132.914152Z-1bc2ba67f1/receipt.json",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/page-busy/20261202T092540.314671Z-ae2f2c8479/receipt.json",
           "verdict": "",
           "review": ""
         }
