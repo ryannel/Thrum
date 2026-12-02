@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -672,9 +672,9 @@
           "statement": "A frame function reads the published pair used for the picture. Tick gives the newer tick's timer and cooldown values observed by a rule. frame.fraction(&cooldown) advances between those ticks and holds through pause. Dressing a sprite with Shown changes this screen, preserves its world component and digest, and requesting the same clip in successive pictures lets it advance. A frame function taking PlayersMut fails compilation. The same game's scenes, looks, cameras and frame functions build with thrum's default features off and no renderer, device, window or network in the dependency closure. Guard: publication, screen state, compiler and headless dependency checks.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_state::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/review5-frame-proof.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -743,15 +743,13 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         }
       ],
-      "failed_reviews": 2,
+      "failed_reviews": 3,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "The following camera eases to a replacement character after respawn",
-          "repeat": false
-        },
-        {
-          "name": "A frame function misses Pose2d::cut when a later tick commits before the picture",
+          "name": "The headless game dependency check does not run in ./dev check",
+          "item": "WP3.4",
+          "different": "Earlier WP3.4 failures concerned frame queries and retained screen dressing. Those behaviours pass. The missing regular check concerns the feature-disabled game dependency graph.",
           "repeat": false
         }
       ]

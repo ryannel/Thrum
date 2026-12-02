@@ -1778,7 +1778,7 @@
         {
           "verdict": "fail",
           "commit": "80c72062212ae6d13ba27c3e1b797ae189f9e7a9",
-          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review-5.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -1818,6 +1818,48 @@
             "turns": 1
           },
           "at": "2026-12-02T11:46:31Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "14c7bb300bbacaa2d82dc6547f28a10a7a12adb9",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "fail",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass",
+            "WP3.9": "pass",
+            "WP3.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "The headless game dependency check does not run in ./dev check",
+              "item": "WP3.4",
+              "different": "Earlier WP3.4 failures concerned frame queries and retained screen dressing. Those behaviours pass. The missing regular check concerns the feature-disabled game dependency graph.",
+              "repeat": false
+            }
+          ],
+          "summary": "Nine items pass. Rockfall and Skylark meet the gameplay inspection on Metal and Chrome, and both camera defects from the last review are fixed. WP3.4 still lacks its required regression guard for Skylark\u2019s headless dependency graph.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 178277,
+            "cached": 10216960,
+            "output": 25376,
+            "turns": 1
+          },
+          "at": "2026-12-02T15:11:38Z"
         }
       ],
       "authorised": {
