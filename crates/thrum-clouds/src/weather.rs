@@ -7,7 +7,7 @@ use thrum_render::{
 
 pub(crate) const PASS: &str = "cloud weather map";
 const OPTICAL_SECTIONS: u32 = 3;
-const COLUMN_BYTES: u64 = 80;
+const COLUMN_BYTES: usize = size_of::<[[u32; 4]; 5]>();
 
 /// The retained heaped reconstruction read from the weather map past the volume.
 pub const fn far_form() -> &'static str {
@@ -113,6 +113,94 @@ fn weather_shader(form: HeapedForm, depth: ColumnOpticalDepth, cache: bool) -> S
         );
     }
     source + include_str!("weather/plume_column.wgsl")
+}
+
+fn column_caches(
+    device: &DeviceSite,
+    limits: &wgpu::Limits,
+    size: u32,
+    layers: u32,
+) -> Vec<wgpu::Buffer> {
+    let bytes = u64::from(size).pow(2) * COLUMN_BYTES as u64;
+    if bytes > limits.max_storage_buffer_binding_size
+        || bytes > limits.max_buffer_size
+        || limits.max_storage_buffers_per_shader_stage < 3
+    {
+        return Vec::new();
+    }
+    let usage = if cfg!(test) {
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC
+    } else {
+        wgpu::BufferUsages::STORAGE
+    };
+    (0..layers)
+        .map(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("weather map column cache"),
+                size: bytes,
+                usage,
+                mapped_at_creation: false,
+            })
+        })
+        .collect()
+}
+
+fn level_groups(
+    device: &DeviceSite,
+    pipeline: &wgpu::ComputePipeline,
+    views: &[wgpu::TextureView],
+    uniforms: &[wgpu::Buffer],
+    axes: &[wgpu::Buffer],
+    puff_sources: &[wgpu::Buffer],
+    column_cache: &[wgpu::Buffer],
+) -> Vec<wgpu::BindGroup> {
+    let layout = pipeline.get_bind_group_layout(0);
+    uniforms
+        .iter()
+        .zip(axes)
+        .zip(puff_sources)
+        .enumerate()
+        .map(|(level, ((uniform, axes), sources))| {
+            let entries = [
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&views[0]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&views[1]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&views[2]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: axes.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: sources.as_entire_binding(),
+                },
+            ];
+            let entries: Vec<_> = entries
+                .into_iter()
+                .chain(column_cache.get(level).map(|cache| wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: cache.as_entire_binding(),
+                }))
+                .collect();
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("weather level"),
+                layout: &layout,
+                entries: &entries,
+            })
+        })
+        .collect()
 }
 
 impl WeatherMap {
@@ -275,28 +363,12 @@ impl WeatherMap {
                 view_formats: &[],
             })
         });
-        let cache_bytes = u64::from(profile.size).pow(2) * COLUMN_BYTES;
-        let cache = cache_bytes <= limits.max_storage_buffer_binding_size
-            && cache_bytes <= limits.max_buffer_size
-            && limits.max_storage_buffers_per_shader_stage >= 3;
-        let column_cache: Vec<_> = (0..if cache { layers } else { 0 })
-            .map(|_| {
-                device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("weather map column cache"),
-                    size: cache_bytes,
-                    usage: wgpu::BufferUsages::STORAGE
-                        | if cfg!(test) {
-                            wgpu::BufferUsages::COPY_SRC
-                        } else {
-                            wgpu::BufferUsages::empty()
-                        },
-                    mapped_at_creation: false,
-                })
-            })
-            .collect();
+        let column_cache = column_caches(device, &limits, profile.size, layers);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("weather field"),
-            source: wgpu::ShaderSource::Wgsl(weather_shader(form, depth, cache).into()),
+            source: wgpu::ShaderSource::Wgsl(
+                weather_shader(form, depth, !column_cache.is_empty()).into(),
+            ),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(PASS),
@@ -351,53 +423,15 @@ impl WeatherMap {
                 })
             })
             .collect();
-        let layout = pipeline.get_bind_group_layout(0);
-        let groups = uniforms
-            .iter()
-            .zip(&axes)
-            .zip(&puff_sources)
-            .enumerate()
-            .map(|(level, ((uniform, axes), sources))| {
-                let entries = [
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: uniform.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&views[0]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&views[1]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&views[2]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: axes.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: sources.as_entire_binding(),
-                    },
-                ];
-                let entries: Vec<_> = entries
-                    .into_iter()
-                    .chain(column_cache.get(level).map(|cache| wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: cache.as_entire_binding(),
-                    }))
-                    .collect();
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("weather level"),
-                    layout: &layout,
-                    entries: &entries,
-                })
-            })
-            .collect();
+        let groups = level_groups(
+            device,
+            &pipeline,
+            &views,
+            &uniforms,
+            &axes,
+            &puff_sources,
+            &column_cache,
+        );
         let levels = profile.texels.len();
         let stamps = || {
             (0..levels)
@@ -442,8 +476,9 @@ impl WeatherMap {
         self.volume.rebuild(generation, epoch);
     }
 
-    /// Select and upload a tentative update. Equal ticks and read-only captures
-    /// write no texture; only `submitted` publishes row ages and anchors.
+    /// Select and upload a tentative update. A held tick only updates a moved
+    /// local-volume window. Read-only captures write no map texture.
+    /// Only `submitted` publishes row ages and anchors.
     /// # Errors
     /// Rejects positions or times beyond the integer addressing envelope.
     pub fn upload(
@@ -524,8 +559,8 @@ impl WeatherMap {
             uniform.generation[2] = u32::from(step == EffectStep::Reset);
             #[cfg(test)]
             {
-                uniform.generation[3] = u32::try_from(time.tick & u64::from(u32::MAX))
-                    .expect("low word of the submitted tick");
+                let [a, b, c, d, ..] = time.tick.to_le_bytes();
+                uniform.generation[3] = u32::from_le_bytes([a, b, c, d]);
             }
             self.geometry.clear();
             let first = count.min(self.profile.size - start);

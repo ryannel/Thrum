@@ -109,18 +109,34 @@ fn coherent_global_ramp_does_not_leave_half_second_old_rows() {
 #[test]
 fn shader_validates_and_uniform_offsets_match_rust() {
     use wgpu::naga;
+    for cache in [false, true] {
+        let source = weather_shader(
+            HeapedForm::Plumes,
+            super::ColumnOpticalDepth::Complete,
+            cache,
+        );
+        let module = naga::front::wgsl::parse_str(&source).expect("weather WGSL");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("valid weather compute");
+        let (_, payload) = module
+            .types
+            .iter()
+            .find(|(_, ty)| ty.name.as_deref() == Some("ColumnPayload"))
+            .expect("weather column payload");
+        let naga::TypeInner::Struct { span, .. } = payload.inner else {
+            panic!("column payload must be a struct");
+        };
+        assert_eq!(span as usize, super::COLUMN_BYTES);
+    }
     let source = weather_shader(
         HeapedForm::Plumes,
         super::ColumnOpticalDepth::Complete,
         true,
     );
-    let module = naga::front::wgsl::parse_str(&source).expect("weather WGSL");
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&module)
-    .expect("valid weather compute");
     thrum_test_support::records::named(
         "weather shader",
         &source,
@@ -383,8 +399,10 @@ fn metal_column_retention(check_discard: bool) {
         map.upload(&gpu.queue, time(tick), state, [x, 16.0])
             .expect("weather upload");
         assert!(map.runs(), "the recording selects column updates");
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        map.encode(&mut encoder.begin_compute_pass(&Default::default()));
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        map.encode(&mut encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default()));
         if submit {
             gpu.queue.submit([encoder.finish()]);
             map.submitted();
@@ -448,7 +466,7 @@ fn metal_column_retention(check_discard: bool) {
                 let bytes = buffer(&gpu.device, &gpu.queue, cache, ..);
                 let (start, count) = map.pending.ranges[lev];
                 visits += size * count;
-                for (column, entry) in bytes.chunks_exact(COLUMN_BYTES as usize).enumerate() {
+                for (column, entry) in bytes.as_chunks::<COLUMN_BYTES>().0.iter().enumerate() {
                     let at = lev * plane + column;
                     let differs = |field: usize, index: usize| {
                         prior[field][16 * index..16 * (index + 1)]
@@ -482,8 +500,10 @@ fn metal_column_retention(check_discard: bool) {
             .iter()
             .zip(&interrupted)
             .map(|(a, b)| {
-                a.chunks_exact(16)
-                    .zip(b.chunks_exact(16))
+                a.as_chunks::<16>()
+                    .0
+                    .iter()
+                    .zip(b.as_chunks::<16>().0)
                     .filter(|(x, y)| x != y)
                     .count()
             })
