@@ -667,7 +667,36 @@
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 M",
         "at": "2026-12-01T15:12:14Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "ec667593c61830334f870602a26dcdb79c8b390c",
+        "checked": "ec667593c61830334f870602a26dcdb79c8b390c",
+        "at": "2026-12-02T14:09:42Z",
+        "reused": [
+          "WP7.1"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 695726,
+          "cached": 168113408,
+          "output": 89803,
+          "turns": 7
+        },
+        "session_usage": {
+          "input": 695726,
+          "cached": 168113408,
+          "output": 89803,
+          "turns": 7
+        }
+      }
     }
   },
   "tasks": [
