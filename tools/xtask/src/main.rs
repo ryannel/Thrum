@@ -113,7 +113,7 @@ fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
             continue;
         }
         let path = format!("scripts/{name}");
-        if name.ends_with(".py") {
+        if Path::new(&name).extension().is_some_and(|ext| ext == "py") {
             announce_suite(&name)?;
             python_suite(&name)?;
         } else if node {

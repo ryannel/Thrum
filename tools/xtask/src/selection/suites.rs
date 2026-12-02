@@ -7,6 +7,12 @@ use std::{
 
 use super::{Graph, git, matches, nul_paths};
 
+// The repo-check suite's load_tests hook also executes the entire shape-rules suite.
+const SHAPE_RULE_INPUTS: &[&str] = &[
+    "docs/plans/",
+    ".agents/skills/thrum-engineering/references/patterns.md",
+];
+
 /// Inputs outside scripts/ of suites whose repository reads are established. A folder ends in '/'.
 /// Workspace packages name their folders and their transitive workspace dependencies. Other
 /// suites run on every merge. See the input audit in the GATE-TIME WP24 evidence.
@@ -47,17 +53,14 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
         "test_repo_check.py",
         Inputs {
-            paths: &["dev"],
+            paths: SHAPE_RULE_INPUTS, // Its dev launcher input is already shared.
             packages: &[],
         },
     ),
     (
         "test_shape_rules.py",
         Inputs {
-            paths: &[
-                "docs/plans/",
-                ".agents/skills/thrum-engineering/references/patterns.md",
-            ],
+            paths: SHAPE_RULE_INPUTS,
             packages: &[],
         },
     ),
