@@ -30,7 +30,7 @@ fn exit_ground_field() {
     };
     let exit = get_height(GameContent::Exit);
     let valley = get_height(GameContent::Grid);
-    assert!((exit - 129.682_305).abs() <= 0.01, "exit field: {exit}");
+    assert!((exit - 104.659_382).abs() <= 0.01, "exit field: {exit}");
     assert!(
         (valley - 76.701_796).abs() <= 0.01,
         "valley field: {valley}"

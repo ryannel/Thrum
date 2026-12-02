@@ -16,57 +16,68 @@ def elevation(x, z):
     if x >= -8 or x <= -4800:
         return base
 
-    # A recessed notch between two rocky shoulders reveals the apron's upper
-    # slope. Fade the cut out before the north and south sides of the shelf.
-    rim_window = smooth(-48, -24, z) * (1 - smooth(58, 110, z))
-    retreat = (18 + 19 * math.exp(-((z - 11) / 17)**2)
-               + 5 * valley.noise(x * .08, z, 11)
-               + 3 * valley.noise(11, z, 4))
-    shift = retreat * rim_window * smooth(-186, -91, x) * (1 - smooth(-19, -8, x))
+    # Fractured shelves step around the opening rather than tracing one
+    # smooth arc. One blunt tongue overhangs the low apron on each side.
+    rim_window = smooth(-47, -24, z) * (1 - smooth(61, 110, z))
+    retreat = (33 + 10 * math.exp(-((z - 15) / 8)**2)
+               - 17 * math.exp(-((z - 6) / 3.5)**2)
+               - 7 * math.exp(-((z + 2) / 2.5)**2)
+               - 12 * math.exp(-((z + 11) / 5)**2)
+               - 14 * math.exp(-((z - 36) / 8)**2)
+               + 5.5 * valley.noise(34, z, 8)
+               + 2.8 * valley.noise(11, z, 3.8))
+    shift = retreat * rim_window * smooth(-140, -76, x) * (1 - smooth(-19, -8, x))
     rim = valley.ground(x - shift, z) if shift else base
-    rim += rim_window * smooth(-70, -51, x) * (1 - smooth(-15, -8, x)) * (
-        2.2 * valley.noise(x, z, 12) + .75 * valley.noise(x, z, 3.8))
+    rim_fraction = (x - shift + 55) / 9
+    # Break the lip height as well as its setback. Neither the relief nor
+    # the abrupt steps run back onto the shelf where the camera travels.
+    rim += rim_window * math.exp(-rim_fraction**2) * (
+        3.4 * valley.noise(x + 70, z, 7.5) + 2.0 * valley.noise(x - 9, z, 3.1)
+        + 2.5 * valley.noise(x, z, 17))
 
-    # Off-axis benches and steep-sided mesas overlap at distinct depths. The
-    # lower west faces stay below the lookout's solar sight lines.
+    # Leave an open wash through the notch. The lower shoulders frame it
+    # asymmetrically, and the higher, eroded mesas overlap behind them.
     land = 0.
-    for cx, cz, rx, rz, rise, form in (
-        (-178, 126, 106, 107, 118, 1.6),
-        (-265, -126, 114, 105, 131, 2.2),
-        (-470, 292, 153, 170, 143, 3.1),
-        (-690, -194, 139, 175, 139, 3.4),
-        (-1050, 204, 211, 251, 151, 3.8),
-        (-1560, -690, 201, 309, 141, 2.8),
-        (-1820, 754, 321, 365, 131, 2.6),
+    for cx, cz, rx, rz, rise, rock in (
+        (-166, 112, 82, 91, 109, False),
+        (-291, -118, 127, 92, 123, False),
+        (-445, 247, 158, 118, 140, True),
+        (-758, -248, 238, 127, 151, True),
+        (-1053, 257, 227, 159, 153, True),
+        (-1340, 407, 80, 99, 123, True),
+        (-1640, -684, 194, 273, 141, True),
+        (-1830, 750, 321, 386, 132, False),
     ):
         dx, dz = x - cx, z - cz
-        rough = .14 * valley.noise(x, z, 76)
-        radius = math.hypot((dx + .20 * dz) / rx, dz / rz)
-        r = max(0., radius + rough)
-        if form >= 3:
-            # Eroded caprock, then a short bench above a broader talus apron.
-            profile = (.21 * (1 - smooth(.48, .70, r))
-                       + .40 * (1 - smooth(.63, 1.06, r))
-                       + .39 * (1 - smooth(.88, 1.55, r)))
-            profile *= .95 + .05 * valley.noise(x + cx, z, 63)
+        rough = .22 * valley.noise(x, z, 67) + .09 * valley.noise(x, z, 26)
+        along, across = (dx + .34 * dz) / rx, dz / rz
+        if rock:
+            # Angular, partly collapsed caps with a bench and talus below.
+            r = max(0., .45 * max(abs(along), abs(across))
+                    + .55 * math.hypot(along, across) + rough)
+            profile = (.31 * (1 - smooth(.48, .68, r))
+                       + .30 * (1 - smooth(.61, .97, r))
+                       + .39 * (1 - smooth(.85, 1.40, r)))
+            profile *= .94 + .06 * valley.noise(x + cx, z, 63)
         else:
-            profile = math.exp(-r**form)
+            profile = math.exp(-max(0., math.hypot(along, across) + rough)**1.75)
         land += rise * profile
 
-    # Stagger the dune arms and bend their crests across the view. A narrow
-    # slip face and a long upwind shoulder give coherent bands at low Sun.
+    # Curved dunes cross the opening at increasingly high sight angles.
+    # Their short lee faces turn toward the lookout. In ridge shadow the
+    # bright shoulder, dark face, and hazier silhouette still separate.
     dunes = 0.
-    for depth, centre, span, rise, bend in (
-        (1610, 258, 660, 45, 154),
-        (2090, -203, 890, 78, -231),
-        (2580, 440, 1040, 101, 273),
-        (3160, -501, 1120, 110, -265),
-        (3810, 497, 1190, 104, 332),
+    for depth, centre, span, rise, bend, turn in (
+        (1130, 88, 470, 55, 190, -.24),
+        (1690, -89, 625, 89, -225, .20),
+        (2260, 225, 900, 119, 310, -.15),
+        (2950, -173, 1010, 139, -320, .12),
+        (3690, 267, 1150, 146, 340, -.16),
     ):
         side = (z - centre) / span
-        crest = depth + bend * (1 - math.exp(-2.2 * side**2)) + .10 * (z - centre)
-        offset = -x - crest + 55 * valley.noise(depth, z, 380)
-        dunes += rise * math.exp(-1.6 * side**2 - (offset / (240 if offset < 0 else 108))**2)
+        crest = depth + bend * (1 - math.exp(-3.2 * side**2)) + turn * (z - centre)
+        offset = -x - crest + 39 * valley.noise(depth, z, 250)
+        dunes += rise * math.exp(-.88 * side**2 - (offset / (92 if offset < 0 else 244))**2)
 
     basin = smooth(-4800, -4000, x) * (1 - smooth(-200, -92, x))
     basin *= smooth(-1930, -1020, z) * (1 - smooth(1080, 1900, z))
