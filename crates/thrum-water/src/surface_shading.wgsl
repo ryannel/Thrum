@@ -1,7 +1,27 @@
-    let departure_dx = dpdx(motion.departure);
-    let departure_dy = dpdy(motion.departure);
-    let second_dx = dpdx(motion.second);
-    let second_dy = dpdy(motion.second);
+    var departure_dx: vec2<f32>;
+    var departure_dy: vec2<f32>;
+    var second_dx: vec2<f32>;
+    var second_dy: vec2<f32>;
+    if PROJECTED_WATER_FOOTPRINT {
+        if row.track.w == 0.0 && all(row.current == vec2(0.0)) {
+            departure_dx = dx;
+            departure_dy = dy;
+            second_dx = dx;
+            second_dy = dy;
+        } else {
+            let mx = water_departure(input, dx, motion);
+            let my = water_departure(input, dy, motion);
+            departure_dx = mx.departure - motion.departure;
+            departure_dy = my.departure - motion.departure;
+            second_dx = mx.second - motion.second;
+            second_dy = my.second - motion.second;
+        }
+    } else {
+        departure_dx = dpdx(motion.departure);
+        departure_dy = dpdy(motion.departure);
+        second_dx = dpdx(motion.second);
+        second_dy = dpdy(motion.second);
+    }
     if !row.owned { discard; }
     let surf_normal = input.surf_normal_variance.xyz;
     let use_sheet_normal = SURF_CACHE_ENABLED && input.surf_weight >= 0.999

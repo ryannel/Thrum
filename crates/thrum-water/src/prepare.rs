@@ -1314,6 +1314,18 @@ fn surface_pipelines(
     } else {
         ShaderOptics::Disabled
     };
+    // A folded wind sheet on Metal can get a different neighbour's fragment
+    // values in its derivative quad. Only select the local projected footprint
+    // where the vertex field below describes the ordinary, untransformed sheet.
+    let projected_footprint = surface.device.adapter_info().backend == wgpu::Backend::Metal
+        && !matches!(waves, SurfaceWaves::Still)
+        && !has_rivers
+        && cache.is_none();
+    writeln!(
+        &mut suffix,
+        "\nconst PROJECTED_WATER_FOOTPRINT: bool = {projected_footprint};"
+    )
+    .expect("write footprint variant");
     let source = assemble(optics, true) + &suffix;
     let module = |source: String| {
         surface
@@ -1576,7 +1588,7 @@ fn shader_source(
                 include_str!("sampling.wgsl")
             )
         },
-        include_str!("field.wgsl"),
+        concat!(include_str!("field.wgsl"), include_str!("surface/footprint.wgsl")),
         Interaction::sample_source(3, 7, 8, wake) + Interaction::history_source(wake && track_history),
         crate::flow::carriage_source(flow).into_owned()
             + include_str!("surface/field_math.wgsl")

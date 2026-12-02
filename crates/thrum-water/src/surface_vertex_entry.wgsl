@@ -6,6 +6,8 @@
     @location(9) crest_map:vec3<f32>,
     @location(10) crest_slope:vec2<f32>,
     @location(11) before_lens:vec3<f32>,
+    @location(12) rest_tangent_x:vec3<f32>,
+    @location(13) rest_tangent_z:vec3<f32>,
 }
 
 fn sea_surf_normal(index:u32, local:vec2<f32>, spacing:f32)->vec3<f32> {

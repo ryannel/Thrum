@@ -9,6 +9,8 @@
     output.current = current;
     output.previous = previous;
     output.body = slot;
+    output.rest_tangent_x = vec3(1.0, 0.0, 0.0);
+    output.rest_tangent_z = vec3(0.0, 0.0, 1.0);
     return output;
 }
 

@@ -45,10 +45,11 @@
     f.velocity.y+=wake.w;
     var world=vec3(rest.x+f.displacement.x,row.level+f.displacement.y,rest.y+f.displacement.z);
     // Infinite final edge: clamp reverse-Z to the far plane, preserving the horizon.
-    if sea && max(abs(vertex.x),abs(vertex.y))>=524288.0 {world=vec3(anchor.x+vertex.x*100.0,row.level,anchor.y+vertex.y*100.0);}
+    let horizon = sea && max(abs(vertex.x), abs(vertex.y)) >= 524288.0;
+    if horizon {world=vec3(anchor.x+vertex.x*100.0,row.level,anchor.y+vertex.y*100.0);}
     if has_history { before.y += accepted_wake_height(rest); }
     var old_world = vec3(rest.x, row.previous_level, rest.y) + before;
-    if sea && max(abs(vertex.x), abs(vertex.y)) >= 524288.0 {
+    if horizon {
         old_world = vec3(world.x, row.previous_level, world.z);
     }
     var crest_map = vec3(1.0,0.0,1.0);
@@ -69,3 +70,15 @@
     // A coarsely drawn crest still carries its breaking-face cue over the
     // foam-window blend. Fade it once the mesh also loses the crest itself.
     let resolved_face = 1.0 - smoothstep(2.0, 16.0, vertex.z);
+    var tangent_x = vec3(1.0, 0.0, 0.0);
+    var tangent_z = vec3(0.0, 0.0, 1.0);
+    if PROJECTED_WATER_FOOTPRINT && !horizon {
+        // The current field, wake and crest provide a local tangent of the
+        // displaced sheet without changing the vertex or its history.
+        let map_xz = mat2x2(crest_map.xy, crest_map.yz);
+        let xz_x = map_xz * vec2(1.0 + f.slope.z, f.slope.w);
+        let xz_z = map_xz * vec2(f.slope.w, 1.0 + f.velocity.w);
+        let up = f.slope.xy + wake.yz + crest_slope;
+        tangent_x = vec3(xz_x.x, up.x, xz_x.y);
+        tangent_z = vec3(xz_z.x, up.y, xz_z.y);
+    }
