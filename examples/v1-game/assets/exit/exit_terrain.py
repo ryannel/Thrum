@@ -33,7 +33,7 @@ def elevation(x, z):
                + 8.0 * math.exp(-((z + 3) / 12)**2))
     down_face = setback - x
     shear = .44 * valley.noise(x + .8 * z, z, 11)
-    first = smooth(-3, 10 + 3 * shear, down_face)
+    first = smooth(-5, 13 + 8 * shear, down_face)
     second = smooth(10, 32 + 7 * shear, down_face)
     talus = smooth(28, 73, down_face)
     width = smooth(-143, -108, x)
@@ -48,7 +48,20 @@ def elevation(x, z):
     rock = joint * (4.8 * bottom + 2.5 * cap)
     rock += 4.2 * math.exp(-((z - 28) / 5.9)**2 - ((down_face - 11) / 9)**2)
     rock -= 5.2 * math.exp(-((z - 6) / 4.4)**2 - ((down_face - 8) / 8)**2)
-    rim = base + rim_window * width * (rock - amplitude * strata)
+    # Residual caps above the cut break up the bare shelf plane on both
+    # sides. Their front edges are oblique and end at different depths.
+    caps = 0.
+    for cx, cz, across, reach, height, shear in (
+        (-26., 9., 7.1, 11., 6.8, .45),
+        (-24., 28., 6.5, 9.2, 8.2, -.51),
+        (-45., -8., 7.9, 14., 11.6, .69),
+        (-60., -20., 8.1, 16., 9.8, -.41),
+    ):
+        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
+        crown = .56 * max(abs(u), abs(v)) + .44 * math.hypot(u, v)
+        crown += .28 * valley.noise(x - cz, z, 4.7)
+        caps += height * (1 - smooth(.19, 1.1, crown)) * (1 + .26 * v)
+    rim = base + rim_window * width * (rock + caps - amplitude * strata)
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
@@ -154,7 +167,7 @@ def mesh():
         north_clearance = north_edge(z) - x
         # A continuous fade ahead of the north-facing boundary stops the
         # row-by-row transition from cutting steps into the protected shelf.
-        return lerp(smooth(4, 24, north_clearance), 1., smooth(0, 9, z))
+        return lerp(smooth(4, 56, north_clearance), 1., smooth(-5, 25, z))
 
     def corners(i, j):
         return tuple(corner_weight(k, l) for k, l in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
