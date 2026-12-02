@@ -1,7 +1,7 @@
 use std::{
     fs,
     io::{self, BufRead, BufReader, Read, Write},
-    net::{TcpListener, TcpStream},
+    net::{Shutdown, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::Command,
     sync::{
@@ -149,7 +149,14 @@ impl Server {
                 while !stopping.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((socket, _)) => {
-                            let _served = respond(socket, &current, &address);
+                            if let Err(error) = respond(socket, &current, &address)
+                                && !matches!(
+                                    error.kind(),
+                                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                                )
+                            {
+                                let _reported = writeln!(io::stderr().lock(), "game HTTP: {error}");
+                            }
                         }
                         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                             thread::sleep(Duration::from_millis(15));
@@ -195,9 +202,11 @@ fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io
             )
         })
     });
+    let headers = read_headers(&mut reader, address)?;
     if method == Some("POST") && path == "/entry" {
-        return receive_entry(reader, edition, address, generation);
+        return receive_entry(reader, edition, headers, generation);
     }
+    drop(reader);
     let edition = edition.lock().expect("game server edition");
     let (mime, body) = match (method, path) {
         (Some("GET"), "/" | "/index.html") => ("text/html", edition.page.as_bytes().to_vec()),
@@ -217,25 +226,27 @@ fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io
     response(&mut socket, "200 OK", mime, &body)
 }
 
-fn receive_entry(
-    mut reader: BufReader<&mut TcpStream>,
-    edition: &Mutex<Edition>,
-    address: &str,
-    generation: Option<u64>,
-) -> io::Result<()> {
-    let mut allowed = false;
-    let mut length = None;
-    let mut header = String::new();
+struct Headers {
+    local_origin: bool,
+    length: Option<usize>,
+}
+
+fn read_headers(reader: &mut BufReader<&mut TcpStream>, address: &str) -> io::Result<Headers> {
+    let mut headers = Headers {
+        local_origin: false,
+        length: None,
+    };
+    let mut line = String::new();
     for _ in 0..96 {
-        header.clear();
-        if (&mut reader).take(8192).read_line(&mut header)? == 0 || header == "\r\n" {
-            break;
+        line.clear();
+        if (&mut *reader).take(8192).read_line(&mut line)? == 0 || line == "\r\n" {
+            return Ok(headers);
         }
-        if let Some((name, value)) = header.split_once(':') {
+        if let Some((name, value)) = line.split_once(':') {
             if name.eq_ignore_ascii_case("origin") {
-                allowed = value.trim() == address;
+                headers.local_origin = value.trim() == address;
             } else if name.eq_ignore_ascii_case("content-length") {
-                length = value
+                headers.length = value
                     .trim()
                     .parse::<usize>()
                     .ok()
@@ -243,7 +254,19 @@ fn receive_entry(
             }
         }
     }
-    let Some(length) = length.filter(|_| allowed) else {
+    Err(io::Error::new(
+        io::ErrorKind::InvalidData,
+        "too many HTTP request headers",
+    ))
+}
+
+fn receive_entry(
+    mut reader: BufReader<&mut TcpStream>,
+    edition: &Mutex<Edition>,
+    headers: Headers,
+    generation: Option<u64>,
+) -> io::Result<()> {
+    let Some(length) = headers.length.filter(|_| headers.local_origin) else {
         return response(
             reader.get_mut(),
             "400 Bad Request",
@@ -276,5 +299,6 @@ fn response(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) -> io
         "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nContent-Length: {}\r\n\r\n",
         body.len()
     )?;
-    socket.write_all(body)
+    socket.write_all(body)?;
+    socket.shutdown(Shutdown::Write)
 }
