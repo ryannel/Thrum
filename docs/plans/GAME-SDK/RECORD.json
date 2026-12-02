@@ -1,27 +1,16 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "2bf2ee5f0814b292c08362259fcf9e6c8a45c04e",
-    "hash": "24b5dae3e98dc72b5ee544924a008963ee0b2bcb31a0afb73bf9dcc3c60c8e87",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 89377,
-      "cached": 1970560,
-      "output": 8299,
-      "turns": 1
-    },
-    "at": "2026-12-02T06:43:22Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "cad226eaac7e2af8234ac0ab405867e5da6eeba64987d6c5cc6a9b1728c6e33e",
+    "after": [
+      ".orchestrate/evidence/GAME-SDK/design-review-28.md",
+      ".orchestrate/evidence/GAME-SDK/design-review.md"
+    ],
+    "at": "2026-12-02T07:02:58Z",
+    "unreviewed_revision": "a4a0c4eb374cdf8a12b4db2d6910e2f4abc8de0b",
+    "reason": "approved by the round limit without another design review"
   },
   "work_packages": {
     "WP1": {
@@ -1978,12 +1967,12 @@
       }
     },
     "WP23": {
-      "definitions": "ddd74535ffa01272ced6526245ca96a9e86221ce90b1d9dddb511041a79a9265",
+      "definitions": "a94a1d251db555ed860404b000953b622447cf3a1ff2b4747122f8829559bd2f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix ",
-        "at": "2026-12-02T06:34:22Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-02T07:02:58Z"
       }
     },
     "WP24": {
@@ -2148,11 +2137,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix findings.",
       "at": "2026-12-02T06:34:22Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-12-02T07:02:58Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T06:34:22Z"
+    "at": "2026-12-02T07:02:58Z"
   },
   "design_history": [
     {
@@ -2915,6 +2908,29 @@
         "turns": 1
       },
       "at": "2026-12-02T06:22:14Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "commit": "2bf2ee5f0814b292c08362259fcf9e6c8a45c04e",
+      "hash": "24b5dae3e98dc72b5ee544924a008963ee0b2bcb31a0afb73bf9dcc3c60c8e87",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 89377,
+        "cached": 1970560,
+        "output": 8299,
+        "turns": 1
+      },
+      "at": "2026-12-02T06:43:22Z"
     }
   ]
 }
