@@ -404,8 +404,8 @@
           "statement": "Following the order diagnosis, the tail account reports native command-buffer commit, GPU start and end for matched tail submissions, identifies missing joins, and investigates the first-order exit\u2019s 12 occupied-slot and 506 encode/submit misses. It identifies observed causes and the limits of the joins available for that order.",
           "ask": "Trace the scene, MetalFX and trailing buffer identities from commit through GPU execution. Which waits or gaps distinguish the tail, and which remain inside clock uncertainty or lack a matching event? For exit slot misses, can the reviewer follow completion, retirement and next admission to the affected deadline? For encode/submit misses, which worker phases and present times are observed at that deadline? Does any attribution rely on a different take? For an early stop, what do the retained joins establish and which required clocks or matching cohorts are missing?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/buffers.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         },

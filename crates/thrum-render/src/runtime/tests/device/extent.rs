@@ -1,4 +1,5 @@
 use super::*;
+use crate::error::{FrameGpuError, RenderError};
 
 fn retire(host: &mut Host) {
     // Each poll gets what is left of the one deadline, as before the conversion.
@@ -97,6 +98,66 @@ fn portable_launch_graph_survives_endpoint_warmup_and_retired_first_target() {
                 .expect("first live submission")
                 .submitted
         );
+    });
+}
+
+#[test]
+fn portable_launch_graph_rejects_stale_variants_after_live_capture() {
+    pollster::block_on(async {
+        let Some(test_gpu) = thrum_test_support::gpu(
+            "portable_launch_graph_rejects_stale_variants_after_live_capture",
+            Some(wgpu::Backend::Metal),
+        ) else {
+            return;
+        };
+        let (capabilities, queue) = gpu(&test_gpu, 7).await;
+        let mut host = culled_host(
+            &capabilities,
+            &queue,
+            Policy {
+                atmosphere: true,
+                night_stars: Some(false),
+                ..Policy::default()
+            },
+            CullMode::Direct,
+            false,
+        )
+        .await;
+        for stars in [false, true] {
+            host.source.night_stars = Some(stars);
+            assert!(
+                host.advance(Duration::ZERO)
+                    .expect("display request")
+                    .encode_scene()
+                    .expect("prepared view")
+                    .submit(None)
+                    .expect("ordinary submission")
+                    .submitted
+            );
+            for capture in [false, true] {
+                let graph = host.scene_graph_variant(capture).expect("live graph");
+                assert_eq!(
+                    graph.pass_names().any(|name| name == "atmosphere stars"),
+                    stars
+                );
+            }
+        }
+        let submission = host.last_submission();
+        assert_eq!(submission, Some(1));
+        host.capture_pixels().expect("detached endpoint readback");
+        assert_eq!(host.last_submission(), submission);
+        for capture in [false, true] {
+            assert!(
+                matches!(
+                    host.scene_graph_variant(capture),
+                    Err(FrameError::Gpu {
+                        operation: "graph inspection",
+                        error: FrameGpuError::Render(RenderError::StaleTarget),
+                    })
+                ),
+                "a stale slot must not report its graph as the last submitted variant"
+            );
+        }
     });
 }
 

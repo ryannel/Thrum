@@ -14,6 +14,7 @@ struct Policy {
     exposure: Option<f32>,
     camera: f32,
     atmosphere: bool,
+    night_stars: Option<bool>,
     reconstruction: bool,
     empty: bool,
     last_override: Cell<bool>,
@@ -65,7 +66,12 @@ impl SceneSource<SourceTick> for Policy {
         )?;
         let lighting = lighting.unwrap_or_else(|| {
             if self.atmosphere {
-                let toward_sun = self.chart_sun_step.map_or([0.0, 1.0, 0.0], |step| {
+                let zenith = if self.night_stars == Some(true) {
+                    [0.0, -1.0, 0.0]
+                } else {
+                    [0.0, 1.0, 0.0]
+                };
+                let toward_sun = self.chart_sun_step.map_or(zenith, |step| {
                     let (y, x) = (30.0 + f32::from(step) * 0.02).to_radians().sin_cos();
                     [x, y, 0.0]
                 });
@@ -77,6 +83,11 @@ impl SceneSource<SourceTick> for Policy {
                 FrameLighting::Diagnostic(SyntheticLight::default())
             }
         });
+        let view = if self.night_stars == Some(true) {
+            view.with_celestial_basis(glam::Mat3::IDENTITY.to_cols_array_2d())?
+        } else {
+            view
+        };
         let history_epoch = u64::from(self.camera_cut_tick.is_some_and(|cut| source.tick >= cut));
         let view = view
             .with_reconstruction(self.reconstruction)
@@ -293,6 +304,9 @@ async fn culled_host(
     };
     let mut scene = SyntheticScene::grid(1).expect("scene");
     scene.view = scene.view.with_native_witness(policy.native);
+    if policy.night_stars.is_some() {
+        scene.star_catalogue = Some(&[[0.0, 0.0, -1.0, 9.6e-6]]);
+    }
     scene.sun_shadows = sun_shadows;
     scene.camera_culling = camera_culling;
     FrameHost::new(
