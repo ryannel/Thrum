@@ -1978,21 +1978,21 @@
       }
     },
     "WP23": {
-      "definitions": "110b82473d39c341b8f649e1aa489d35568b6f017e9194edad9d386620caefdd",
+      "definitions": "ddd74535ffa01272ced6526245ca96a9e86221ce90b1d9dddb511041a79a9265",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes after the R1-R9 SDK r",
-        "at": "2026-12-02T06:05:38Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix ",
+        "at": "2026-12-02T06:34:22Z"
       }
     },
     "WP24": {
-      "definitions": "80ef5ce23234741d1db91f982812b9465cfc7b951e026923605431f8859cf150",
+      "definitions": "456330dfc9f889f825134832d7585c5aff76b722078f6d940a8513e7c823cdd4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 6 Must Fix ",
-        "at": "2026-12-02T05:12:59Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix ",
+        "at": "2026-12-02T06:34:22Z"
       }
     }
   },
@@ -2144,11 +2144,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes after the R1-R9 SDK requirements were placed (GAME-SDK WP23-WP30, AUDIO WP5, new MATCH-HOSTING). Revise GAME-SDK, and AUDIO and MATCH-HOSTING where findings call for it, until their design reviews pass. GAME-SDK WP3 waits on this approval.",
       "at": "2026-12-02T06:05:38Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix findings.",
+      "at": "2026-12-02T06:34:22Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T06:05:38Z"
+    "at": "2026-12-02T06:34:22Z"
   },
   "design_history": [
     {
