@@ -5,6 +5,8 @@ mod hosted;
 mod hosted_assets;
 #[cfg(target_os = "macos")]
 mod mac;
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+mod scene_entry;
 
 #[cfg(target_arch = "wasm32")]
 mod web;

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Check maker-facing navigation and optionally compile the book's Rust blocks."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import tomllib
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOK = ROOT / "docs" / "sdk"
+LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
+BLOCK = re.compile(r"^```(\w+)\n(.*?)^```", re.M | re.S)
+CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md"]
+
+
+def internal_links(page, text):
+    return [link for link in LINK.findall(text) if _internal_link(page, link)]
+
+
+def _internal_link(page, link):
+    link = link.partition("#")[0]
+    if not link or "://" in link:
+        return bool(re.search(r"/docs/(?:plans|design)(?:/|$)", link))
+    path = (page.parent / link).resolve()
+    return any(path.is_relative_to(ROOT / "docs" / folder) for folder in ("plans", "design"))
+
+
+class Book(unittest.TestCase):
+    def test_book_links(self):
+        for page in BOOK.rglob("*.md"):
+            self.assertEqual(internal_links(page, page.read_text()), [], page)
+        index = (BOOK / "README.md").read_text()
+        self.assertEqual(
+            [link for link in LINK.findall(index) if link in CHAPTERS], CHAPTERS
+        )
+
+    def test_planted_links_are_refused(self):
+        page = BOOK / "control.md"
+        for link in ("../plans/GAME-SDK/PLAN.md", "../design/CONTRACTS.md"):
+            self.assertEqual(internal_links(page, f"[planted]({link}#anchor)"), [f"{link}#anchor"])
+
+    def test_entry_points(self):
+        line = "Making your own game? Start with [Make a game with Thrum]"
+        self.assertIn(f"{line}(docs/sdk/README.md).", (ROOT / "README.md").read_text())
+        for name in ("SPRITE-SHEETS.md", "SPRITE-SCENES.md"):
+            self.assertEqual(
+                (ROOT / "docs" / name).read_text().split("\n\n")[1],
+                f"{line}(sdk/README.md).",
+            )
+
+
+def compile_blocks():
+    modules = []
+    for page in sorted(BOOK.rglob("*.md")):
+        for index, (language, source) in enumerate(BLOCK.findall(page.read_text())):
+            if language == "rust":
+                modules.append(f"// {page.name}\nmod {page.stem}_{index} {{\n{source}\n}}\n")
+            elif language == "toml":
+                tomllib.loads(source)
+    scratch = ROOT / "tmp" / "sdk-guides"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as work:
+        work = Path(work)
+        manifest = (
+            '[workspace]\n[package]\nname="thrum-sdk-guide-tests"\nversion="0.0.0"\nedition="2024"\n'
+            f'[dependencies]\nthrum={{ path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
+        )
+        (work / "Cargo.toml").write_text(manifest)
+        (work / "src").mkdir()
+        (work / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + "\n".join(modules))
+        subprocess.run(["cargo", "check", "--offline", "--target-dir", ROOT / "target",
+                        "--manifest-path", work / "Cargo.toml"], cwd=ROOT, check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compile", action="store_true")
+    args = parser.parse_args()
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(Book)
+    if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+        raise SystemExit(1)
+    if args.compile:
+        compile_blocks()

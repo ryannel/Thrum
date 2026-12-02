@@ -1,5 +1,7 @@
 # Build a 2D sprite scene
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 The Crowd view is a runnable example. It maps the reference simulation's published bodies to sprite rows and follows
 the first player when you select the close view. From the workspace root on a Mac, open it with the native shell.
 

@@ -14,6 +14,7 @@ use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, tim
 
 pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
+    fn schema(&self) -> u128;
     fn name(&self) -> &'static str;
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
@@ -28,6 +29,9 @@ pub(crate) trait Value: Send + Sync {
 impl<T: Data> Value for T {
     fn id(&self) -> TypeId {
         TypeId::of::<T>()
+    }
+    fn schema(&self) -> u128 {
+        T::SCHEMA_ID
     }
     fn name(&self) -> &'static str {
         type_name::<T>()
@@ -408,6 +412,7 @@ pub(crate) struct PauseState {
 
 #[derive(Default, PartialEq)]
 pub(crate) struct State {
+    pub(crate) entry_counts: Option<crate::game::restart::EntryCounts>,
     pub(crate) resources: Resources,
     pub(crate) scene_value: Option<SceneValue>,
     pub(crate) scene: usize,
@@ -446,6 +451,7 @@ impl Clone for State {
         self.level.clone_from(&source.level);
         self.level_built.clone_from(&source.level_built);
         self.scene_entered = source.scene_entered;
+        self.entry_counts = source.entry_counts;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
         self.presentation = source.presentation;

@@ -174,7 +174,7 @@ fn missing_store() -> Error {
         "T0613",
         "cooked asset store",
         "there is no cooked store for this game",
-        "Run cargo play to cook the authored assets and write the catalog.",
+        "Run thrum run to cook the authored assets and write the catalog.",
     )
 }
 
@@ -186,7 +186,7 @@ fn missing(owner: &str, asset: SpriteAsset) -> Error {
             "missing sprite asset {}",
             asset.label.unwrap_or("(unnamed)")
         ),
-        "Use the generated asset catalog or correct the sheet and run cargo play.",
+        "Use the generated asset catalog or correct the sheet and run thrum run.",
     )
 }
 
@@ -195,7 +195,7 @@ fn missing_clip(owner: &str, asset: ClipAsset) -> Error {
         "T0614",
         owner,
         format!("missing clip asset {}", asset.label.unwrap_or("(unnamed)")),
-        "Use the generated asset catalog or correct the sheet and run cargo play.",
+        "Use the generated asset catalog or correct the sheet and run thrum run.",
     )
 }
 

@@ -32,6 +32,7 @@ mod checked;
 mod input;
 #[cfg(feature = "play")]
 mod play;
+pub(crate) mod restart;
 mod rules_module;
 mod screen;
 pub use input::{Steering, TestPlayer};
@@ -206,6 +207,16 @@ impl Game {
     }
 
     fn start(self, value: ValueRef, seed: u64, history_ticks: NonZeroUsize) -> Result<TestGame> {
+        self.start_with_entry(value, seed, history_ticks, None)
+    }
+
+    fn start_with_entry(
+        self,
+        mut value: ValueRef,
+        seed: u64,
+        history_ticks: NonZeroUsize,
+        entry: Option<Option<restart::Restart>>,
+    ) -> Result<TestGame> {
         let Description {
             name,
             scenes,
@@ -227,32 +238,17 @@ impl Game {
                 "Use a positive tick rate of at most one billion ticks per second.",
             ));
         }
-        let (names, mut scenes): (Vec<_>, Vec<_>) = scenes
-            .into_iter()
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .unzip();
-        let index = names
-            .iter()
-            .position(|known| known.id == value.id())
-            .ok_or_else(|| {
-                Error::refused(
-                    "T0305",
-                    value.name(),
-                    "the requested initial scene was never registered",
-                    "Add its description with Game::scene(..).",
-                )
-            })?;
+        let scenes = scenes.into_iter().collect::<Result<Vec<_>>>()?;
         settings.into_iter().collect::<Result<()>>()?;
-        for scene in &scenes {
+        for (_, scene) in &scenes {
             scene.tiles.validate()?;
         }
         let prefabs = Catalog::compile(prefabs)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
                 .iter()
-                .chain(scenes.iter().flat_map(|scene| &scene.resources))
-                .chain(names.iter().flat_map(|scene| &scene.phase_values))
+                .chain(scenes.iter().flat_map(|(_, scene)| &scene.resources))
+                .chain(scenes.iter().flat_map(|(scene, _)| &scene.phase_values))
                 .map(Arc::as_ref),
         );
         let embedded = rules_module
@@ -266,8 +262,27 @@ impl Game {
             embedded.as_ref(),
             initial_values,
             &prefabs,
-            |glyph| scenes.iter().any(|scene| scene.tiles.names(glyph)),
+            |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
         )?;
+        let mut restart_warning = None;
+        if let Some(Some(restart)) = &entry {
+            match restart.resolve(&scenes, &content) {
+                Ok(resumed) => value = resumed,
+                Err(issue) => restart_warning = Some(restart.warning(&issue, value.name())),
+            }
+        }
+        let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
+        let index = names
+            .iter()
+            .position(|known| known.id == value.id())
+            .ok_or_else(|| {
+                Error::refused(
+                    "T0305",
+                    value.name(),
+                    "the requested initial scene was never registered",
+                    "Add its description with Game::scene(..).",
+                )
+            })?;
         let global: Vec<TypeId> = resources.iter().map(|value| value.id()).collect();
         let views: Vec<_> = scenes
             .iter()
@@ -361,6 +376,13 @@ impl Game {
             input: program.input.clone(),
             ..State::default()
         };
+        if let Some(restart) = entry {
+            if let Some(restart) = restart {
+                restart.counts().restore(&mut state);
+            } else {
+                state.entry_counts = Some(restart::EntryCounts::default());
+            }
+        }
         for resource in resources {
             crate::runtime::check_value(resource.as_ref())?;
             state.resources.install(resource.as_ref(), false);
@@ -386,6 +408,7 @@ impl Game {
         let history = RuntimeHistory::new(&runtime, &authority, history_ticks);
         let sampler = input::Sampler::new(authority.program.input.clone());
         let mut game = TestGame {
+            restart_warning,
             runtime,
             authority,
             candidate,
@@ -590,6 +613,7 @@ impl TestSetup {
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
+    pub(crate) restart_warning: Option<String>,
     runtime: GameRuntime<Authority>,
     authority: Authority,
     candidate: Candidate,

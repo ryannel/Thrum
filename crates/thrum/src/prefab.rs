@@ -69,7 +69,7 @@ impl<N: Data> Data for Prefab<N> {
             .iter()
             .copied()
             .find(|item| item.key == key && item.requirement == N::SCHEMA_ID)
-            .ok_or(InvalidData)?;
+            .ok_or_else(|| reader.missing("prefab"))?;
         Ok(Self {
             declaration,
             need: PhantomData,

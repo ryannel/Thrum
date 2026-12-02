@@ -1,0 +1,27 @@
+[package]
+name = "thrum-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Authoring commands for games built on Thrum"
+autotests = false
+
+[[bin]]
+name = "thrum"
+path = "src/main.rs"
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[dependencies]
+proc-macro2 = { version = "=1.0.107", features = ["span-locations"] }
+syn = { version = "=2.0.119", features = ["full", "visit"] }
+sha2 = "=0.10.9"
+serde_json = "=1.0.154"
+thrum-asset = { path = "../../crates/thrum-asset" }
+thrum-cook = { path = "../../crates/thrum-cook" }
+
+[lints]
+workspace = true

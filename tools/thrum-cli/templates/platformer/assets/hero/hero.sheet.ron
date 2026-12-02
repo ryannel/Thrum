@@ -1,0 +1,11 @@
+Sheet(
+    grid: (16, 24),
+    unit: 17.0,
+    origin: Center,
+    frames: ["idle", "stride", "cross", "stretch", "jump"],
+    clips: {
+        "stand": Clip(frames: ["idle"], fps: 1.0),
+        "run": Clip(frames: ["stride", "cross", "stretch", "cross"], fps: 11.0),
+        "air": Clip(frames: ["jump"], fps: 1.0),
+    },
+)

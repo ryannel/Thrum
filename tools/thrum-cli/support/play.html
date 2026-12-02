@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thrum</title>
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #080c16; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; }
+output { color: white; position: absolute; top: 1rem; left: 1rem; }
+</style>
+<canvas id="game" __THRUM_SCENE__ aria-label="Game"></canvas><output id="error"></output>
+<script type="module">
+import init from "./game.js";
+window.thrumStore = __THRUM_ASSET_ORIGIN__;
+const generation = __THRUM_GENERATION__;
+const restartPath = "./entry?generation=" + generation;
+const response = await fetch("./resume?generation=" + generation, {cache: "no-store"});
+window.thrumRestartRecord = response.ok ? await response.text() : null;
+let entryQueue = Promise.resolve();
+window.thrumReportEntry = (record, warning) => {
+    entryQueue = entryQueue.catch(() => {}).then(() => fetch(restartPath, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({record, warning})
+    }));
+};
+setInterval(async () => {
+    try {
+        const response = await fetch("./generation", {cache: "no-store"});
+        if (response.ok && Number(await response.text()) !== generation) {
+            await entryQueue;
+            location.reload();
+        }
+    } catch {}
+}, 250);
+const canvas = document.querySelector("#game");
+const fail = (error) => { document.querySelector("#error").textContent = String(error); };
+const size = () => {
+    const width = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * devicePixelRatio));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+};
+size();
+try {
+    const wasm = await init();
+    window.thrumExports = Object.keys(wasm);
+    if (typeof wasm.main === "function") wasm.main();
+} catch (error) { fail(error); }
+function frame(now) {
+    try {
+        size();
+        if (window.thrumError) throw window.thrumError;
+        if (!window.thrumManual) window.thrum?.frame(now);
+        if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {
+            document.exitPointerLock();
+        }
+        requestAnimationFrame(frame);
+    } catch (error) { fail(error); }
+}
+requestAnimationFrame(frame);
+for (const [name, down] of [["keydown", true], ["keyup", false]]) {
+    addEventListener(name, (event) => {
+        if (window.thrum?.key(event.code, down, event.timeStamp)) event.preventDefault();
+    });
+}
+let acquiringButton;
+function releaseInput() {
+    acquiringButton = undefined;
+    window.thrum?.focusLost();
+}
+addEventListener("blur", releaseInput);
+canvas.addEventListener("mousedown", (event) => {
+    if (window.thrum?.wantsPointer() && document.pointerLockElement !== canvas) {
+        acquiringButton = event.button;
+        canvas.requestPointerLock()?.catch(fail);
+        event.preventDefault();
+        return;
+    }
+    window.thrum?.pointer(3, event.button, 1);
+});
+addEventListener("mouseup", (event) => {
+    if (event.button === acquiringButton) {
+        acquiringButton = undefined;
+        event.preventDefault();
+        return;
+    }
+    window.thrum?.pointer(3, event.button, 0);
+});
+document.addEventListener("pointerlockchange", () =>
+    window.thrum?.pointer(2, document.pointerLockElement === canvas ? 1 : 0, 0));
+canvas.addEventListener("mousemove", (event) => {
+    window.thrum?.pointer(0, event.offsetX * devicePixelRatio, event.offsetY * devicePixelRatio);
+    if (document.pointerLockElement === canvas) window.thrum?.pointer(1, event.movementX, event.movementY);
+});
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseInput();
+    window.thrum?.visible(!document.hidden, performance.now());
+});
+</script>
+</html>

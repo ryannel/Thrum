@@ -1,0 +1,129 @@
+use std::path::PathBuf;
+
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>";
+
+#[derive(Debug)]
+pub(crate) enum Action {
+    Help,
+    Version,
+    New { folder: PathBuf, template: String },
+    Game(GameCommand),
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) enum Mode {
+    #[default]
+    Mac,
+    Web,
+    Check,
+    Shot,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct GameCommand {
+    pub(crate) mode: Mode,
+    pub(crate) json: bool,
+    pub(crate) game_args: Vec<String>,
+    pub(crate) scene: Option<String>,
+}
+
+fn argument(input: &mut impl Iterator<Item = String>, option: &str) -> Result<String, String> {
+    input
+        .next()
+        .filter(|value| !value.starts_with("--"))
+        .ok_or_else(|| format!("{option} needs a value"))
+}
+
+pub(crate) fn parse(
+    input: impl IntoIterator<Item = String>,
+    legacy: bool,
+) -> Result<Action, String> {
+    let mut input = input.into_iter();
+    let mut game = GameCommand::default();
+    let mut target_set = false;
+    if !legacy {
+        match input.next().as_deref() {
+            None | Some("--help" | "-h" | "help") => return Ok(Action::Help),
+            Some("--version" | "-V") => return Ok(Action::Version),
+            Some("new") => {
+                let folder = argument(&mut input, "new")?.into();
+                let template = match input.next().as_deref() {
+                    None => "2d".to_owned(),
+                    Some("--template") => argument(&mut input, "--template")?,
+                    Some(other) => return Err(format!("unknown new argument {other}")),
+                };
+                if let Some(other) = input.next() {
+                    return Err(format!("unexpected argument {other}"));
+                }
+                if !matches!(template.as_str(), "2d" | "platformer") {
+                    return Err(format!(
+                        "unknown template {template}. Templates: 2d, platformer"
+                    ));
+                }
+                return Ok(Action::New { folder, template });
+            }
+            Some("run") => (),
+            Some("check") => game.mode = Mode::Check,
+            Some("shot") => {
+                game.mode = Mode::Shot;
+                game.game_args
+                    .extend(["--thrum-shot".to_owned(), argument(&mut input, "shot")?]);
+            }
+            Some(other) => return Err(format!("unknown command {other}")),
+        }
+    }
+    while let Some(option) = input.next() {
+        match option.as_str() {
+            "--help" | "-h" => return Ok(Action::Help),
+            "--check" if legacy && !target_set => {
+                game.mode = Mode::Check;
+                target_set = true;
+            }
+            "--mac" | "--web" if !target_set && game.mode == Mode::Mac => {
+                game.mode = if option == "--web" {
+                    Mode::Web
+                } else {
+                    Mode::Mac
+                };
+                target_set = true;
+            }
+            "--shot" if legacy && !target_set => {
+                game.mode = Mode::Shot;
+                target_set = true;
+                game.game_args
+                    .extend(["--thrum-shot".to_owned(), argument(&mut input, &option)?]);
+            }
+            "--message-format" if legacy || game.mode == Mode::Check => {
+                let format = argument(&mut input, &option)?;
+                if !matches!(format.as_str(), "text" | "json") {
+                    return Err(format!("unknown message format {format}"));
+                }
+                game.json = format == "json";
+            }
+            "--scene" if game.mode != Mode::Check => {
+                let scene = argument(&mut input, &option)?;
+                game.game_args
+                    .extend(["--thrum-scene".to_owned(), scene.clone()]);
+                game.scene = Some(scene);
+            }
+            "--capture-fixed"
+            | "--capture-realtime"
+            | "--capture-plan"
+            | "--window-witness"
+            | "--window-pointer-proof"
+            | "--shot-size"
+            | "--shot-witness"
+                if game.mode != Mode::Check =>
+            {
+                let flag = option
+                    .strip_prefix("--capture-")
+                    .or_else(|| option.strip_prefix("--"))
+                    .expect("known option");
+                game.game_args
+                    .extend([format!("--thrum-{flag}"), argument(&mut input, &option)?]);
+            }
+            _ => return Err(format!("unexpected argument {option}")),
+        }
+    }
+    Ok(Action::Game(game))
+}

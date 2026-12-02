@@ -41,7 +41,11 @@ pub(crate) struct SceneNames {
     pub(crate) id: TypeId,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) authored: fn(&str) -> Result<ValueRef>,
+    pub(crate) schema: u128,
+    pub(crate) portable: PortableScene,
 }
+
+type PortableScene = fn(&[u8], &crate::content::Catalog) -> std::result::Result<ValueRef, String>;
 
 impl Names {
     pub(crate) fn scene<S: SceneType>(&self) -> Option<usize> {
@@ -358,6 +362,8 @@ impl<S: SceneType> Scene<S> {
         }
         let names = SceneNames {
             id: TypeId::of::<S>(),
+            schema: S::SCHEMA_ID,
+            portable: crate::game::restart::decode::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),
             authored: |text| S::__authored(text).map(|value| -> ValueRef { Arc::new(value) }),
         };

@@ -343,6 +343,21 @@ impl Default for Roster {
 }
 
 impl Roster {
+    pub(crate) fn identity_counts(&self) -> [u32; SEAT_COUNT] {
+        self.stays
+    }
+
+    pub(crate) fn restarting(stays: [u32; SEAT_COUNT]) -> Self {
+        let mut roster = Self {
+            stays,
+            seats: [None; SEAT_COUNT],
+            announce_first: true,
+        };
+        roster.stays[0] = roster.stays[0].saturating_sub(1);
+        roster.enter(0, false);
+        roster
+    }
+
     pub(crate) fn get(&self, player: Player) -> Option<&Occupant> {
         self.seats
             .get(player.seat())?

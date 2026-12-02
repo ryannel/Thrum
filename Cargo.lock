@@ -3472,6 +3472,18 @@ name = "thrum-audio-format"
 version = "0.1.0"
 
 [[package]]
+name = "thrum-cli"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "serde_json",
+ "sha2",
+ "syn 2.0.119",
+ "thrum-asset",
+ "thrum-cook",
+]
+
+[[package]]
 name = "thrum-cloud-model"
 version = "0.1.0"
 
@@ -4814,6 +4826,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "serde_json",
+ "thrum-cli",
 ]
 
 [[package]]

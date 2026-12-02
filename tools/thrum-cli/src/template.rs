@@ -1,0 +1,125 @@
+use std::{
+    fs,
+    path::{Component, Path},
+};
+
+use crate::source::{REVISION, URL};
+
+type TemplateFile = (&'static str, &'static [u8]);
+
+macro_rules! file {
+    ($template:literal, $source:literal, $target:literal) => {
+        (
+            $target,
+            include_bytes!(concat!("../templates/", $template, "/", $source)),
+        )
+    };
+}
+
+const TWO_D: &[TemplateFile] = &[
+    file!("2d", "lib.rs.in", "src/lib.rs"),
+    file!("2d", "rules.rs.in", "src/rules.rs"),
+    file!("2d", "art.rs.in", "src/art.rs"),
+    file!(
+        "2d",
+        "assets/ship/ship.sheet.ron",
+        "assets/ship/ship.sheet.ron"
+    ),
+    file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
+];
+
+const PLATFORMER: &[TemplateFile] = &[
+    file!("platformer", "lib.rs.in", "src/lib.rs"),
+    file!("platformer", "rules.rs.in", "src/rules.rs"),
+    file!("platformer", "screen.rs.in", "src/screen.rs"),
+    file!("platformer", "art.rs.in", "src/art.rs"),
+    file!(
+        "platformer",
+        "assets/content/levels/foundry.ron",
+        "assets/content/levels/foundry.ron"
+    ),
+    file!(
+        "platformer",
+        "assets/content/levels/rooftops.ron",
+        "assets/content/levels/rooftops.ron"
+    ),
+    file!("platformer", "assets/dusk/dusk.png", "assets/dusk/dusk.png"),
+    file!(
+        "platformer",
+        "assets/dusk/dusk.sheet.ron",
+        "assets/dusk/dusk.sheet.ron"
+    ),
+    file!("platformer", "assets/hero/hero.png", "assets/hero/hero.png"),
+    file!(
+        "platformer",
+        "assets/hero/hero.sheet.ron",
+        "assets/hero/hero.sheet.ron"
+    ),
+    file!(
+        "platformer",
+        "assets/roofs/roofs.png",
+        "assets/roofs/roofs.png"
+    ),
+    file!(
+        "platformer",
+        "assets/roofs/roofs.sheet.ron",
+        "assets/roofs/roofs.sheet.ron"
+    ),
+];
+
+pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
+    let Some(Component::Normal(name)) = folder.components().next_back() else {
+        return Err("give the new game folder a Cargo package name".to_owned());
+    };
+    let name = name
+        .to_str()
+        .filter(|name| {
+            name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        })
+        .ok_or("give the new game folder a Cargo package name")?;
+    let crate_name = name.replace('-', "_");
+    let source = format!("git = {URL:?}, rev = {REVISION:?}");
+    let manifest = format!(
+        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[dependencies]\nthrum = {{ {source} }}\n\n[patch.crates-io]\nwgpu-core = {{ {source} }}\nwgpu-hal = {{ {source} }}\n"
+    );
+    let entry = format!("fn main() -> thrum::Result {{\n    {crate_name}::game().run()\n}}\n");
+    let test = format!(
+        "#[test]\nfn game_starts() {{\n    assert!({crate_name}::game().test().is_ok());\n}}\n"
+    );
+    fs::create_dir(folder)
+        .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
+    let result = (|| {
+        let template_files = if template == "platformer" {
+            PLATFORMER
+        } else {
+            TWO_D
+        };
+        for &(name, data) in template_files {
+            put(folder, name, data)?;
+        }
+        put(folder, "Cargo.toml", manifest.as_bytes())?;
+        put(folder, "src/main.rs", entry.as_bytes())?;
+        put(folder, "tests/game.rs", test.as_bytes())?;
+        put(folder, ".gitignore", b"/target/\n")?;
+        put(
+            folder,
+            "AGENTS.md",
+            include_bytes!("../templates/AGENTS.md"),
+        )?;
+        Ok::<(), std::io::Error>(())
+    })();
+    if let Err(error) = result {
+        let _cleanup = fs::remove_dir_all(folder);
+        return Err(format!("cannot write {}: {error}", folder.display()));
+    }
+    Ok(())
+}
+
+fn put(folder: &Path, name: &str, data: &[u8]) -> std::io::Result<()> {
+    let path = folder.join(name);
+    fs::create_dir_all(path.parent().expect("template file has a parent"))?;
+    fs::write(path, data)
+}

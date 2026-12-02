@@ -73,14 +73,29 @@ pub(super) fn launch(game: Game) -> Result {
     let assets =
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
     let options = LaunchOptions::read()?;
-    let game = if let Some(scene) = options.scene {
+    let output = std::env::var_os("THRUM_SCENE_OUT").map(std::path::PathBuf::from);
+    let game = if output.is_some() {
+        let resume =
+            std::env::var_os("THRUM_SCENE_IN").and_then(|path| super::scene_entry::read(&path));
+        game.start_for_tool(options.scene.as_deref(), resume)?
+    } else if let Some(scene) = options.scene {
         game.start_authored(&scene)?
     } else {
         game.test()?
     };
     assets.verify(&game)?;
+    let warning = game.restart_warning.as_deref();
+    if let Some(warning) = warning {
+        use std::io::Write as _;
+        let _reported = writeln!(std::io::stderr().lock(), "{warning}");
+    }
     let source = assets.store.clone().map(Into::into);
     let mut hosted = Hosted::new(game, assets, source);
+    if let Some(output) = output {
+        hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
+            super::scene_entry::write(&output, record)
+        })));
+    }
     if let Some(output) = options.capture {
         return capture::record(
             hosted,

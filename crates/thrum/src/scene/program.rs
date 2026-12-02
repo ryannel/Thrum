@@ -949,6 +949,9 @@ impl Program {
                 candidate.state.away = self.scenes[*index].away;
                 candidate.state.entry_characters.clear();
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
+                if let Some(counts) = candidate.state.entry_counts {
+                    candidate.state.entry_counts = Some(counts.at_entry(&candidate.state));
+                }
                 candidate.state.scene_entered = candidate.state.tick_number(call.tick);
                 if let Some(pause) = &mut candidate.state.pause {
                     pause.by = None;

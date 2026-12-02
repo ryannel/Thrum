@@ -2,10 +2,10 @@
 
 Skylark is a windowless platformer that uses the same SDK as an application.
 Its [rules](../../examples/skylark/src/rules.rs) read a [RON level](../../examples/skylark/assets/content/levels/rooftops.ron)
-through a typed `Id<LevelDef>`. Run its rules with:
+through a typed `Id<LevelDef>`. From the platformer template, check the rules with:
 
 ```sh
-cargo nextest run --locked --offline -p skylark --no-default-features --test it
+thrum check
 ```
 
 Put each record in `assets/content/<folder>/<id>.ron` at the game's working directory.

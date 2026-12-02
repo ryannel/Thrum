@@ -1,0 +1,12 @@
+# Make a game with Thrum
+
+You need Rust and the Thrum tool. You do not need a checkout of the engine.
+
+1. [Install the tool](install.md)
+2. [Make a game from a template](new.md)
+3. [Pin the SDK in your game](manifest.md)
+4. [Add your first sprite](sprites.md)
+5. [Write your first rule](rules.md)
+6. [Run on the Mac and in Chrome](run.md)
+
+For a platformer's maps, see [Levels and character moves in 2D](levels.md).

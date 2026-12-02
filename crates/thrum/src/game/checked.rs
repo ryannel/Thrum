@@ -34,8 +34,7 @@ impl Game {
         Err(missing_pass(&self.description.name))
     }
 
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
-    pub(super) fn start_authored(self, text: &str) -> Result<super::TestGame> {
+    pub(super) fn authored_value(&self, text: &str) -> Result<crate::runtime::ValueRef> {
         let label = text.split_once('(').map_or(text, |(label, _)| label).trim();
         let (index, names) = self
             .description
@@ -48,11 +47,16 @@ impl Game {
                 (name == label).then_some((index, names))
             })
             .ok_or_else(|| Error::invalid(label, "no scene with this name is registered"))?;
-        let value = if index == 0 && !text.contains('(') {
-            (self.first)()
+        if index == 0 && !text.contains('(') {
+            Ok((self.first)())
         } else {
-            (names.authored)(text)?
-        };
+            (names.authored)(text)
+        }
+    }
+
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn start_authored(self, text: &str) -> Result<super::TestGame> {
+        let value = self.authored_value(text)?;
         self.start(value, 0, super::DEFAULT_HISTORY)
     }
 
@@ -91,7 +95,7 @@ fn missing_pass(game: &str) -> Error {
         "T0211",
         game,
         "there is no passing rules check for the rules compiled into this program",
-        "Run cargo play --check, or launch with cargo play.",
+        "Run thrum check, or launch with thrum run.",
     )
 }
 

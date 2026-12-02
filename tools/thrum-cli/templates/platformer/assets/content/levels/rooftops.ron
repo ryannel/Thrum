@@ -1,0 +1,12 @@
+LevelDef(
+    name: "Rooftops",
+    par: 42.5,
+    next: Some("foundry"),
+    tiles: [
+        " @  F                           ",
+        "                                ",
+        "######                          ",
+        "         o     ^^    F        o ",
+        "      ##########################",
+    ],
+)

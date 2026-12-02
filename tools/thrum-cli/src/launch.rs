@@ -1,0 +1,218 @@
+mod changes;
+pub(crate) mod web;
+
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    process::{Child, Command},
+    thread,
+    time::Duration,
+};
+
+use crate::{
+    Result,
+    args::{GameCommand, Mode},
+    catalog,
+    rules::{Cargo, has_kind, probe::messages, text},
+};
+
+pub(crate) fn run(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    output: &Path,
+    digest: &str,
+) -> Result<()> {
+    if command.mode == Mode::Web {
+        let wasm = build(cargo, digest, true)?;
+        let watch = cargo.assets.watch(true)?;
+        let origin = watch.as_ref().and_then(catalog::AssetWatch::origin);
+        return web::serve(cargo, command, output, &wasm, origin.as_deref());
+    }
+    let executable = build(cargo, digest, false)?;
+    if command.mode == Mode::Shot
+        || command
+            .game_args
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
+    {
+        let result = native(cargo, command, &executable, None)?.wait()?;
+        return if result.success() {
+            Ok(())
+        } else {
+            Err(format!("game exited with {result}").into())
+        };
+    }
+    let watch = cargo.assets.watch(false)?;
+    let session = Session::new(output)?;
+    let mut changes = changes::Changes::new(cargo.directory)?;
+    let mut generation = 0;
+    let mut child = Running(native(
+        cargo,
+        command,
+        &copy_executable(&executable, &session, generation)?,
+        Some((&session.0.join("entry"), None)),
+    )?);
+    loop {
+        if let Some(status) = child.0.try_wait()? {
+            drop(watch);
+            return if status.success() {
+                Ok(())
+            } else {
+                Err(format!("game exited with {status}").into())
+            };
+        }
+        if changes.ready()? {
+            let edition = reload(cargo, output, false)
+                .and_then(|path| copy_executable(&path, &session, generation + 1));
+            match edition {
+                Ok(executable) => {
+                    let entry = session.0.join("entry");
+                    let resume = session.0.join("resume");
+                    let resume = if fs::copy(&entry, &resume).is_ok() {
+                        Some(resume.as_path())
+                    } else {
+                        None
+                    };
+                    child.0.kill()?;
+                    child.0.wait()?;
+                    child = Running(native(cargo, command, &executable, Some((&entry, resume)))?);
+                    generation += 1;
+                    let _removed = fs::remove_file(session.0.join(format!(
+                        "game-{}{}",
+                        generation - 1,
+                        std::env::consts::EXE_SUFFIX
+                    )));
+                }
+                Err(error) => {
+                    let _reported = writeln!(io::stderr().lock(), "{error}");
+                }
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _stopped = self.0.kill();
+        let _waited = self.0.wait();
+    }
+}
+
+pub(super) struct Session(PathBuf);
+
+impl Session {
+    pub(super) fn new(output: &Path) -> Result<Self> {
+        let folder = output.join(format!("play-{}", std::process::id()));
+        fs::create_dir(&folder)?;
+        Ok(Self(folder))
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _removed = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn copy_executable(path: &Path, session: &Session, generation: u64) -> Result<PathBuf> {
+    let copy = session
+        .0
+        .join(format!("game-{generation}{}", std::env::consts::EXE_SUFFIX));
+    fs::copy(path, &copy)?;
+    Ok(copy)
+}
+
+fn native(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    path: &Path,
+    entry: Option<(&Path, Option<&Path>)>,
+) -> Result<Child> {
+    let mut launch = Command::new(path);
+    launch.args(&command.game_args).current_dir(cargo.directory);
+    cargo.assets.apply(&mut launch);
+    if let Some((output, resume)) = entry {
+        launch.env("THRUM_SCENE_OUT", output);
+        if let Some(resume) = resume {
+            launch.env("THRUM_SCENE_IN", resume);
+        }
+    }
+    Ok(launch.spawn()?)
+}
+
+pub(super) fn reload(cargo: &Cargo<'_>, output: &Path, wasm: bool) -> Result<PathBuf> {
+    let digest = crate::rules::check(cargo, output)?;
+    build(cargo, &digest, wasm)
+}
+
+pub(super) fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool) -> Result<PathBuf> {
+    let targets: Vec<_> = cargo.game["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|target| has_kind(target, "bin"))
+        .collect();
+    let target = match targets.as_slice() {
+        [one] => *one,
+        _ => targets
+            .into_iter()
+            .find(|target| target["name"] == cargo.game["default_run"])
+            .ok_or("the game must declare one binary or set default-run")?,
+    };
+    let name = text(target, "name")?;
+    let mut build = cargo.command("build");
+    cargo.assets.apply(&mut build);
+    build
+        .args([
+            "--locked",
+            "-p",
+            text(cargo.game, "name")?,
+            "--bin",
+            name,
+            "--message-format=json",
+        ])
+        .env("THRUM_CHECKED_RULES_DIGEST", digest);
+    if wasm {
+        build.args(["--target", "wasm32-unknown-unknown"]);
+        let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
+            .into_iter()
+            .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+            .map(|path| -> Result<_> {
+                let relative = path
+                    .strip_prefix(cargo.directory)?
+                    .to_str()
+                    .ok_or("non-UTF-8 content path")?
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                Ok((relative, fs::read_to_string(path)?))
+            })
+            .collect::<Result<_>>()?;
+        build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
+    }
+    let artifacts = messages(&mut build)?;
+    let artifact = artifacts
+        .iter()
+        .find(|artifact| {
+            artifact["reason"] == "compiler-artifact"
+                && artifact["package_id"] == cargo.game["id"]
+                && artifact["target"]["name"] == name
+                && has_kind(&artifact["target"], "bin")
+        })
+        .ok_or("Cargo did not emit the game executable")?;
+    let path = if wasm {
+        artifact["filenames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .find(|path| Path::new(path).extension().is_some_and(|ext| ext == "wasm"))
+    } else {
+        artifact["executable"].as_str()
+    };
+    path.map(PathBuf::from)
+        .ok_or_else(|| "Cargo did not report the game executable's path".into())
+}

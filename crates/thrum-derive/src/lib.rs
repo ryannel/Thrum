@@ -310,7 +310,8 @@ fn expand_data_with(
                 &members,
                 types
                     .iter()
-                    .map(|ty| quote!(<#ty as ::thrum::Data>::read(reader)?)),
+                    .zip(&members)
+                    .map(|(ty, member)| quote!(reader.field::<#ty>(stringify!(#member))?)),
             );
             let variants = vec![(quote!(Self), fields)];
             (
@@ -344,7 +345,8 @@ fn expand_data_with(
                     &members,
                     types
                         .iter()
-                        .map(|ty| quote!(<#ty as ::thrum::Data>::read(reader)?)),
+                        .zip(&members)
+                        .map(|(ty, member)| quote!(reader.field::<#ty>(stringify!(#member))?)),
                 );
                 write.extend(quote!(#pattern => {
                     ::thrum::Data::write(&#tag, writer);

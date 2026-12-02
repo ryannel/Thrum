@@ -123,6 +123,14 @@ impl Recipe {
         self.pieces.len()
     }
 
+    pub(crate) fn identity_count(&self) -> u64 {
+        self.next
+    }
+
+    pub(crate) fn restore_identity_count(&mut self, next: u64) {
+        self.next = next;
+    }
+
     pub(crate) fn used(&self) -> bool {
         self.next != 0
     }

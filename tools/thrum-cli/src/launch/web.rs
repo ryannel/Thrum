@@ -1,0 +1,280 @@
+use std::{
+    fs,
+    io::{self, BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::Duration,
+};
+
+use serde_json::Value;
+
+use super::{Session, changes::Changes};
+use crate::{Result, args::GameCommand, rules::Cargo};
+
+const PAGE: &str = include_str!("../../support/play.html");
+const ENTRY_LIMIT: usize = 512 * 1024;
+
+pub(crate) fn prerequisites(compiler: &std::ffi::OsStr) -> Result<()> {
+    let target = Command::new(compiler)
+        .args([
+            "--print",
+            "target-libdir",
+            "--target",
+            "wasm32-unknown-unknown",
+        ])
+        .output()?;
+    let library = String::from_utf8_lossy(&target.stdout);
+    if !target.status.success() || !Path::new(library.trim()).is_dir() {
+        return Err("missing the wasm32-unknown-unknown Rust target. Install it with rustup target add wasm32-unknown-unknown".into());
+    }
+    let bindgen = Command::new("wasm-bindgen").arg("--version").output();
+    if !bindgen.is_ok_and(|output| output.status.success()) {
+        return Err("missing wasm-bindgen. Install it with cargo install wasm-bindgen-cli --version 0.2.129 --locked".into());
+    }
+    Ok(())
+}
+
+struct Edition {
+    generation: u64,
+    root: PathBuf,
+    page: String,
+    resume: Option<String>,
+    latest: Option<String>,
+}
+
+pub(super) fn serve(
+    cargo: &Cargo<'_>,
+    options: &GameCommand,
+    output: &Path,
+    wasm: &Path,
+    origin: Option<&str>,
+) -> Result<()> {
+    let session = Session::new(output)?;
+    let root = session.0.join("1");
+    bind(wasm, &root)?;
+    let scene = options.scene.as_ref().map_or_else(String::new, |scene| {
+        let scene = scene
+            .replace('&', "&amp;")
+            .replace('"', "&quot;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        format!("data-scene=\"{scene}\"")
+    });
+    let template = PAGE
+        .replace("__THRUM_ASSET_ORIGIN__", &serde_json::to_string(&origin)?)
+        .replace("__THRUM_SCENE__", &scene);
+    let initial = Edition {
+        generation: 1,
+        root,
+        page: template.replace("__THRUM_GENERATION__", "1"),
+        resume: None,
+        latest: None,
+    };
+    let server = Server::start(initial)?;
+    let mut changes = Changes::new(cargo.directory)?;
+    let mut generation = 1;
+    loop {
+        if server
+            .thread
+            .as_ref()
+            .is_some_and(thread::JoinHandle::is_finished)
+        {
+            return Err("the game server stopped unexpectedly".into());
+        }
+        if changes.ready()? {
+            let next = generation + 1;
+            let root = session.0.join(next.to_string());
+            let rebuilt = super::reload(cargo, output, true).and_then(|wasm| bind(&wasm, &root));
+            match rebuilt {
+                Ok(()) => {
+                    let mut edition = server.edition.lock().expect("game server edition");
+                    let resume = edition.latest.take().or_else(|| edition.resume.take());
+                    *edition = Edition {
+                        generation: next,
+                        root,
+                        page: template.replace("__THRUM_GENERATION__", &next.to_string()),
+                        resume,
+                        latest: None,
+                    };
+                    let _removed = fs::remove_dir_all(session.0.join(generation.to_string()));
+                    generation = next;
+                }
+                Err(error) => {
+                    let _reported = writeln!(io::stderr().lock(), "{error}");
+                }
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn bind(wasm: &Path, root: &Path) -> Result<()> {
+    fs::create_dir_all(root)?;
+    let status = Command::new("wasm-bindgen")
+        .args(["--target", "web", "--out-name", "game", "--out-dir"])
+        .arg(root)
+        .arg(wasm)
+        .status()?;
+    if !status.success() {
+        return Err("wasm-bindgen refused the game. Install the matching tool with cargo install wasm-bindgen-cli --version 0.2.129 --locked".into());
+    }
+    Ok(())
+}
+
+struct Server {
+    edition: Arc<Mutex<Edition>>,
+    stop: Arc<AtomicBool>,
+    thread: Option<thread::JoinHandle<io::Result<()>>>,
+}
+
+impl Server {
+    fn start(edition: Edition) -> Result<Self> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        listener.set_nonblocking(true)?;
+        let address = format!("http://{}", listener.local_addr()?);
+        writeln!(io::stdout().lock(), "THRUM_GAME_URL={address}/")?;
+        let edition = Arc::new(Mutex::new(edition));
+        let current = Arc::clone(&edition);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = Arc::clone(&stop);
+        let thread = thread::Builder::new()
+            .name("game web server".into())
+            .spawn(move || {
+                while !stopping.load(Ordering::Relaxed) {
+                    match listener.accept() {
+                        Ok((socket, _)) => {
+                            let _served = respond(socket, &current, &address);
+                        }
+                        Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(15))
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
+                Ok(())
+            })?;
+        Ok(Self {
+            edition,
+            stop,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(worker) = self.thread.take() {
+            let _joined = worker.join();
+        }
+    }
+}
+
+fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io::Result<()> {
+    socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+    socket.set_write_timeout(Some(Duration::from_secs(10)))?;
+    let mut reader = BufReader::new(&mut socket);
+    let mut request = String::new();
+    (&mut reader).take(8192).read_line(&mut request)?;
+    let mut parts = request.split_ascii_whitespace();
+    let method = parts.next();
+    let url = parts.next();
+    let (path, generation) = url.map_or(("", None), |url| {
+        url.split_once('?').map_or((url, None), |(path, query)| {
+            (
+                path,
+                query
+                    .strip_prefix("generation=")
+                    .and_then(|value| value.parse::<u64>().ok()),
+            )
+        })
+    });
+    if method == Some("POST") && path == "/entry" {
+        return receive_entry(reader, edition, address, generation);
+    }
+    let edition = edition.lock().expect("game server edition");
+    let (mime, body) = match (method, path) {
+        (Some("GET"), "/" | "/index.html") => ("text/html", edition.page.as_bytes().to_vec()),
+        (Some("GET"), "/generation") => ("text/plain", edition.generation.to_string().into_bytes()),
+        (Some("GET"), "/resume") if generation == Some(edition.generation) => (
+            "text/plain",
+            edition.resume.as_deref().unwrap_or("").as_bytes().to_vec(),
+        ),
+        (Some("GET"), "/game.js") => ("text/javascript", fs::read(edition.root.join("game.js"))?),
+        (Some("GET"), "/game_bg.wasm") => (
+            "application/wasm",
+            fs::read(edition.root.join("game_bg.wasm"))?,
+        ),
+        _ => return response(&mut socket, "404 Not Found", "text/plain", b"Not found"),
+    };
+    drop(edition);
+    response(&mut socket, "200 OK", mime, &body)
+}
+
+fn receive_entry(
+    mut reader: BufReader<&mut TcpStream>,
+    edition: &Mutex<Edition>,
+    address: &str,
+    generation: Option<u64>,
+) -> io::Result<()> {
+    let mut allowed = false;
+    let mut length = None;
+    let mut header = String::new();
+    for _ in 0..96 {
+        header.clear();
+        if (&mut reader).take(8192).read_line(&mut header)? == 0 || header == "\r\n" {
+            break;
+        }
+        if let Some((name, value)) = header.split_once(':') {
+            if name.eq_ignore_ascii_case("origin") {
+                allowed = value.trim() == address;
+            } else if name.eq_ignore_ascii_case("content-length") {
+                length = value
+                    .trim()
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|len| *len <= ENTRY_LIMIT);
+            }
+        }
+    }
+    let Some(length) = length.filter(|_| allowed) else {
+        return response(
+            reader.get_mut(),
+            "400 Bad Request",
+            "text/plain",
+            b"Invalid scene entry",
+        );
+    };
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body)?;
+    if let Ok(value) = serde_json::from_slice::<Value>(&body)
+        && let Some(record) = value["record"].as_str()
+    {
+        let mut edition = edition.lock().expect("game server edition");
+        if generation == Some(edition.generation) {
+            edition.latest = Some(record.to_owned());
+            if let Some(warning) = value["warning"]
+                .as_str()
+                .filter(|text| !text.contains(['\n', '\r']))
+            {
+                let _reported = writeln!(io::stderr().lock(), "{warning}");
+            }
+        }
+    }
+    response(reader.get_mut(), "204 No Content", "text/plain", b"")
+}
+
+fn response(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) -> io::Result<()> {
+    write!(
+        socket,
+        "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    )?;
+    socket.write_all(body)
+}

@@ -267,7 +267,92 @@ impl<'a, 'storage> DataWriter<'a, 'storage> {
 ///     u32::read(reader)
 /// }
 /// ```
-pub struct DataReader<'a, 'storage>(pub(crate) &'a mut StateReader<'storage>);
+pub struct DataReader<'a, 'storage>(
+    pub(crate) &'a mut StateReader<'storage>,
+    Option<FieldTrace<'a>>,
+);
+
+struct FieldTrace<'a> {
+    content: &'a crate::content::Catalog,
+    fields: Vec<&'static str>,
+    issue: Option<String>,
+}
+
+impl<'a, 'storage> DataReader<'a, 'storage> {
+    pub(crate) fn new(reader: &'a mut StateReader<'storage>) -> Self {
+        Self(reader, None)
+    }
+
+    pub(crate) fn checking(
+        reader: &'a mut StateReader<'storage>,
+        content: &'a crate::content::Catalog,
+    ) -> Self {
+        Self(
+            reader,
+            Some(FieldTrace {
+                content,
+                fields: Vec::new(),
+                issue: None,
+            }),
+        )
+    }
+
+    /// Read a named field and retain its path when resolving a saved scene.
+    ///
+    /// ```
+    /// use thrum::__derive::{DataReader, InvalidData};
+    /// fn read_count(reader: &mut DataReader<'_, '_>) -> Result<u32, InvalidData> {
+    ///     reader.field("count")
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    /// The field could not be decoded.
+    #[doc(hidden)]
+    pub fn field<T: Data>(&mut self, name: &'static str) -> Result<T, InvalidData> {
+        if let Some(trace) = &mut self.1 {
+            trace.fields.push(name);
+            let result = T::read(self);
+            self.1
+                .as_mut()
+                .expect("checking retains trace")
+                .fields
+                .pop();
+            result
+        } else {
+            T::read(self)
+        }
+    }
+
+    pub(crate) fn issue(&self) -> Option<&str> {
+        self.1.as_ref().and_then(|trace| trace.issue.as_deref())
+    }
+
+    pub(crate) fn missing(&mut self, kind: &str) -> InvalidData {
+        if let Some(trace) = &mut self.1 {
+            let field = if trace.fields.is_empty() {
+                "value".to_owned()
+            } else {
+                trace.fields.join(".")
+            };
+            trace
+                .issue
+                .get_or_insert_with(|| format!("a {kind} named by field {field} is gone"));
+        }
+        InvalidData
+    }
+
+    pub(crate) fn record(&mut self, kind: std::any::TypeId, key: u128) -> Result<(), InvalidData> {
+        if self
+            .1
+            .as_ref()
+            .is_some_and(|trace| !trace.content.has_record(kind, key))
+        {
+            return Err(self.missing("record"));
+        }
+        Ok(())
+    }
+}
 
 /// A malformed value encountered by a game-data derive.
 /// ```
@@ -434,7 +519,7 @@ impl<T: Data> StateEncode for Stored<T> {
 
 impl<T: Data> StateDecode for Stored<T> {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
-        T::read(&mut DataReader(reader))
+        T::read(&mut DataReader::new(reader))
             .map(Self)
             .map_err(|_| StateDecodeError::Invalid)
     }

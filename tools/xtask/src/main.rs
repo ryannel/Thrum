@@ -1001,12 +1001,14 @@ fn main() -> TaskResult {
     if let [command, rest @ ..] = args.as_slice()
         && command == "play"
     {
-        // An external game's Cargo alias invokes this tool with its own
-        // working directory and the engine checkout's manifest.
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/play_game.py");
-        let mut arguments = vec![script.to_str().ok_or("non-UTF-8 play tool path")?];
-        arguments.extend(rest.iter().map(String::as_str));
-        return python(&arguments);
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()?;
+        return if thrum_cli::entry(rest.to_vec(), Some(&root)) == std::process::ExitCode::SUCCESS {
+            Ok(())
+        } else {
+            Err("game command failed".into())
+        };
     }
     // Locate the checkout at runtime; no build-machine path is embedded in the tool.
     let root = env::current_dir()?;
@@ -1035,7 +1037,10 @@ fn main() -> TaskResult {
     }
     match args.first().map_or("help", String::as_str) {
         "help" | "--help" | "-h" => println!("{}", HELP.join("\n")),
-        "check-docs" => python(&["scripts/repo_check.py"])?,
+        "check-docs" => {
+            python(&["scripts/repo_check.py"])?;
+            python(&["scripts/test_sdk_guides.py", "--compile"])?;
+        }
         "long-tests" => long_tests()?,
         "refresh-design-hashes" => python(&["scripts/design_hashes.py", "--write"])?,
         "fmt" => cargo(&["fmt", "--all"])?,

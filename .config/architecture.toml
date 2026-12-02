@@ -226,9 +226,13 @@ allowed_workspace_dependencies = ["thrum-test-support"]
 manifest = "examples/link-proof/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-transport"]
 
+[packages.thrum-cli]
+manifest = "tools/thrum-cli/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-asset", "thrum-cook"]
+
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"
-allowed_workspace_dependencies = []
+allowed_workspace_dependencies = ["thrum-cli"]
 
 [packages.v1-game]
 manifest = "examples/v1-game/Cargo.toml"

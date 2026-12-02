@@ -141,7 +141,7 @@ impl<'a> Cursor<'a> {
         let bytes = &self.frame.action[self.action..][..size];
         self.action += size;
         let mut reader = StateReader::new(bytes, ACTION_BYTES).expect("checked action layout");
-        T::read(&mut crate::__derive::DataReader(&mut reader)).unwrap_or_default()
+        T::read(&mut crate::__derive::DataReader::new(&mut reader)).unwrap_or_default()
     }
 }
 

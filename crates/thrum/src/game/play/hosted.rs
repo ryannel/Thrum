@@ -52,6 +52,7 @@ pub(super) struct Hosted {
     controls: Controls,
     capture: bool,
     queue_pointer: bool,
+    scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
     window_witness: Option<WindowWitness>,
 }
@@ -87,9 +88,14 @@ impl Hosted {
             controls: Controls::new(),
             capture: false,
             queue_pointer: true,
+            scene_entry: None,
             #[cfg(target_os = "macos")]
             window_witness: None,
         }
+    }
+
+    pub(super) fn report_entries(&mut self, entry: super::scene_entry::Report) {
+        self.scene_entry = Some(entry);
     }
 
     #[cfg(target_os = "macos")]
@@ -117,13 +123,17 @@ impl Hosted {
             max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
         };
         let game = Arc::new(Mutex::new(game));
-        let world = World {
+        let mut world = World {
+            scene_entry: self.scene_entry.take(),
             game: Arc::clone(&game),
             input: Arc::clone(&self.input),
             clock: TickClock::new(settings, Duration::ZERO).map_err(rejected)?,
             host_paused: false,
             overload: None,
         };
+        if let Some(entry) = &mut world.scene_entry {
+            entry.publish(&game.lock().expect("SDK world"));
+        }
         // A game can put a shape and a cooked sprite on the same entity.
         // Keep their renderer slots distinct without growing shape-only hosts.
         let sprite_capacity = if self.assets.frames.is_empty() {
@@ -343,6 +353,7 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
 }
 
 pub(super) struct World {
+    scene_entry: Option<super::scene_entry::Report>,
     game: Arc<Mutex<TestGame>>,
     input: SharedInput,
     clock: TickClock,
@@ -497,6 +508,9 @@ impl FrameWorld for World {
             if report.state == ClockState::Overloaded {
                 self.overload.get_or_insert(report.refused_on_overload);
             }
+        }
+        if let Some(entry) = &mut self.scene_entry {
+            entry.publish(&game);
         }
         let recovered_publication =
             !game.runtime.has_current_publication() && game.publish_screen_page();

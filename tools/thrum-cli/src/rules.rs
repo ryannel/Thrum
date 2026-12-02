@@ -1,0 +1,463 @@
+pub(crate) mod probe;
+
+use std::{collections::BTreeMap, fs, path::Path, process::Command};
+
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use syn::{Attribute, Item, Macro, spanned::Spanned, visit::Visit};
+
+use crate::{
+    Result,
+    catalog::{self, Assets},
+};
+
+const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
+const LINTS: [&str; 3] = ["float_arithmetic", "disallowed_methods", "disallowed_types"];
+
+pub(crate) struct Cargo<'a> {
+    pub(crate) directory: &'a Path,
+    pub(crate) game: &'a Value,
+    pub(crate) metadata: &'a Value,
+    pub(crate) assets: &'a Assets,
+    pub(crate) offline: bool,
+    pub(crate) compiler: std::ffi::OsString,
+}
+
+impl Cargo<'_> {
+    pub(crate) fn command(&self, subcommand: &str) -> Command {
+        let mut command = Command::new("cargo");
+        command
+            .current_dir(self.directory)
+            .arg(subcommand)
+            .env("RUSTC", &self.compiler);
+        if let Some(folder) = Path::new(&self.compiler)
+            .parent()
+            .filter(|path| path.is_absolute())
+            && let Ok(path) = std::env::join_paths(
+                std::iter::once(folder.to_owned()).chain(
+                    std::env::var_os("PATH")
+                        .iter()
+                        .flat_map(std::env::split_paths),
+                ),
+            )
+        {
+            command.env("PATH", path);
+        }
+        if self.offline {
+            command.arg("--offline");
+        }
+        command
+    }
+}
+
+pub(crate) fn compiler() -> std::ffi::OsString {
+    if let Some(compiler) = std::env::var_os("RUSTC") {
+        return compiler;
+    }
+    Command::new("rustup")
+        .args(["which", "--toolchain", "stable", "rustc"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map_or_else(|| "rustc".into(), |path| path.trim().into())
+}
+
+pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
+    fs::create_dir_all(output)?;
+    let target = target(cargo.game)?;
+    let root = Path::new(text(target, "src_path")?);
+    let source = fs::read_to_string(root)?;
+    let marked = |package: &Value| package["metadata"]["thrum"]["rules"] == true;
+    let dependencies = cargo.metadata["resolve"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|node| node["id"] == cargo.game["id"])
+        .ok_or("missing game resolution")?;
+    let rule_deps: Vec<_> = dependencies["deps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|edge| {
+            cargo.metadata["packages"]
+                .as_array()?
+                .iter()
+                .find(|package| package["id"] == edge["pkg"] && marked(package))
+                .map(|package| (edge, package))
+        })
+        .collect();
+    if rule_deps.len() > 1 {
+        return Err("mark one direct dependency as the game's rules package".into());
+    }
+    let external = rule_deps.first();
+    let expected = external.map_or(Ok("crate::rules"), |(edge, _)| text(edge, "name"))?;
+    let mut files = BTreeMap::new();
+    let mut digest_files = BTreeMap::new();
+    let rules_root = if let Some((_, package)) = external {
+        let target = self::target(package)?;
+        let root = Path::new(text(target, "src_path")?);
+        validate_package(package)?;
+        read_sources(
+            root.parent().ok_or("rules target has no folder")?,
+            root.parent().ok_or("rules target has no folder")?,
+            &mut files,
+        )?;
+        if let Some(name) = root.file_name().and_then(std::ffi::OsStr::to_str)
+            && name != "lib.rs"
+            && let Some(value) = files.remove(name)
+        {
+            files.insert("lib.rs".to_owned(), value);
+        }
+        digest_files.clone_from(&files);
+        root
+    } else {
+        read_local(root, &source, &mut files, &mut digest_files)?;
+        root
+    };
+    let digest = digest(&digest_files);
+    check_isolated(cargo, output, rules_root, files, external.is_none())?;
+    let probe_dir = output.join("probe");
+    fs::create_dir_all(&probe_dir)?;
+    let probe = probe::build(cargo, target, &probe_dir)?;
+    let result = probe::run(cargo, &probe, false)?;
+    let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
+    if declared != expected {
+        return Err(format!("{}: checked rules need a matching rules module declaration. Add .add(rules_module!({expected})).", root.display()).into());
+    }
+    if digest != compiled {
+        return Err(
+            "checked rules do not match the compiled digest. Run thrum check again.".into(),
+        );
+    }
+    probe::run(cargo, &probe, true)?;
+    let receipt_dir = Path::new(text(cargo.metadata, "target_directory")?).join("checked-rules");
+    fs::create_dir_all(&receipt_dir)?;
+    let temporary = receipt_dir.join(format!(".{}-{}", digest, std::process::id()));
+    fs::write(&temporary, format!("{digest}\n"))?;
+    fs::rename(temporary, receipt_dir.join(&digest))?;
+    Ok(digest)
+}
+
+fn validate_package(package: &Value) -> Result<()> {
+    if package["features"]
+        .as_object()
+        .is_some_and(|features| !features.is_empty())
+    {
+        return Err("a rules package cannot declare features".into());
+    }
+    if package["dependencies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|dep| {
+            dep["name"] != "thrum"
+                || !dep["kind"].is_null()
+                || dep["uses_default_features"] == true
+                || dep["features"]
+                    .as_array()
+                    .is_some_and(|features| !features.is_empty())
+        })
+    {
+        return Err("the rules package depends on thrum alone, with default features off".into());
+    }
+    Ok(())
+}
+
+fn read_local(
+    root: &Path,
+    source: &str,
+    files: &mut BTreeMap<String, String>,
+    digest_files: &mut BTreeMap<String, String>,
+) -> Result<()> {
+    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+    let parsed = syn::parse_file(source)?;
+    let mut modules = parsed.items.iter().filter_map(|item| match item {
+        Item::Mod(module) if module.ident == "rules" => Some(module),
+        _ => None,
+    });
+    let module = modules.next().ok_or_else(|| {
+        format!(
+            "{}: define mod rules in the game and add .add(rules_module!(crate::rules)).",
+            root.display()
+        )
+    })?;
+    if modules.next().is_some() {
+        return Err(format!("{}: declare one rules module", root.display()).into());
+    }
+    if module.attrs.iter().any(|attr| {
+        !["doc", "deprecated", "warn", "deny", "forbid"]
+            .iter()
+            .any(|name| attr.path().is_ident(name))
+    }) {
+        return Err(format!(
+            "{}:{}: attributes cannot change the rules declaration",
+            root.display(),
+            module.span().start().line
+        )
+        .into());
+    }
+    for item in &parsed.items {
+        let name = match item {
+            Item::Fn(item) => &item.sig.ident,
+            Item::Const(item) => &item.ident,
+            Item::Static(item) => &item.ident,
+            _ => continue,
+        };
+        if name == "rules" {
+            return Err(format!(
+                "{}:{}: root item rules conflicts with the rules module. Give it another name.",
+                root.display(),
+                name.span().start().line
+            )
+            .into());
+        }
+    }
+    if let Some((brace, _)) = &module.content {
+        let start = brace.span.open().byte_range().end;
+        let end = brace.span.close().byte_range().start;
+        let line = brace.span.open().end().line;
+        let body = &source[start..end];
+        digest_files.insert("lib.rs".to_owned(), body.to_owned());
+        files.insert(
+            "lib.rs".to_owned(),
+            format!("pub mod rules {{{}{body}}}", "\n".repeat(line - 1)),
+        );
+    } else {
+        let directory = root.parent().ok_or("game source has no folder")?;
+        read_sources(directory, &directory.join("rules"), files)?;
+        if let Ok(bytes) = fs::read_to_string(directory.join("rules.rs")) {
+            files.insert("rules.rs".to_owned(), bytes);
+        } else if !files.contains_key("rules/mod.rs") {
+            return Err(format!(
+                "{}: define mod rules in rules.rs or rules/mod.rs",
+                root.display()
+            )
+            .into());
+        }
+        digest_files.clone_from(files);
+        files.insert("lib.rs".to_owned(), "pub mod rules;\n".to_owned());
+    }
+    Ok(())
+}
+
+fn read_sources(root: &Path, folder: &Path, out: &mut BTreeMap<String, String>) -> Result<()> {
+    for path in catalog::files(folder)?
+        .iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+    {
+        let relative = path
+            .strip_prefix(root)?
+            .to_str()
+            .ok_or("non-UTF-8 rules file")?
+            .replace(std::path::MAIN_SEPARATOR, "/");
+        out.insert(relative, fs::read_to_string(path)?);
+    }
+    Ok(())
+}
+
+struct RuleSyntax<'a> {
+    path: &'a Path,
+    failures: Vec<String>,
+}
+
+impl RuleSyntax<'_> {
+    fn deny(&mut self, location: proc_macro2::Span, name: &syn::Path, detail: &str) {
+        let name = name.segments.last().expect("a path has a segment");
+        self.failures.push(format!(
+            "{}:{}: {}: {detail}",
+            self.path.display(),
+            location.start().line,
+            name.ident
+        ));
+    }
+}
+
+impl<'ast> Visit<'ast> for RuleSyntax<'_> {
+    fn visit_attribute(&mut self, attribute: &'ast Attribute) {
+        let path = attribute.path();
+        if path.is_ident("expect")
+            && matches!(&attribute.meta, syn::Meta::List(list) if list.tokens.to_string().starts_with("clippy :: needless_pass_by_value , reason = "))
+        {
+            return;
+        }
+        if ["cfg", "cfg_attr", "path", "allow", "expect"]
+            .iter()
+            .any(|name| path.is_ident(name))
+        {
+            self.deny(
+                attribute.span(),
+                path,
+                "build choices and lint suppressions do not belong in rules",
+            );
+        }
+        syn::visit::visit_attribute(self, attribute);
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        if invocation.path.segments.last().is_some_and(|part| {
+            matches!(
+                part.ident.to_string().as_str(),
+                "cfg" | "include" | "include_str" | "include_bytes" | "env" | "option_env"
+            )
+        }) {
+            self.deny(
+                invocation.span(),
+                &invocation.path,
+                "outside source or environment access in rules",
+            );
+        }
+        syn::visit::visit_macro(self, invocation);
+    }
+}
+
+fn digest(files: &BTreeMap<String, String>) -> String {
+    fn field(hash: &mut Sha256, bytes: &[u8]) {
+        hash.update((bytes.len() as u64).to_le_bytes());
+        hash.update(bytes);
+    }
+    let mut hash = Sha256::new();
+    hash.update(b"thrum-rule-sources-v1\0float_arithmetic,disallowed_methods,disallowed_types\0");
+    field(&mut hash, PROFILE);
+    for (name, source) in files {
+        field(&mut hash, name.as_bytes());
+        field(&mut hash, source.as_bytes());
+    }
+    format!("{:x}", hash.finalize())
+}
+
+fn check_isolated(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    root: &Path,
+    mut files: BTreeMap<String, String>,
+    local: bool,
+) -> Result<()> {
+    for (name, source) in &files {
+        let path = source_path(root, name);
+        let mut syntax = RuleSyntax {
+            path: &path,
+            failures: Vec::new(),
+        };
+        syntax.visit_file(&syn::parse_file(source)?);
+        if !syntax.failures.is_empty() {
+            return Err(syntax.failures.join("\n").into());
+        }
+    }
+    let project = output.join("rules");
+    let source_dir = project.join("src");
+    if source_dir.is_dir() {
+        fs::remove_dir_all(&source_dir)?;
+    }
+    fs::create_dir_all(&source_dir)?;
+    if local && let Ok(art) = fs::read_to_string(cargo.directory.join("src/art.rs")) {
+        files.insert("art.rs".to_owned(), art);
+        files
+            .get_mut("lib.rs")
+            .ok_or("missing lifted rules root")?
+            .push_str("\n#[doc(hidden)] pub mod art;\n");
+    }
+    for (name, source) in files {
+        let path = source_dir.join(name);
+        fs::create_dir_all(path.parent().ok_or("no directory for rules source")?)?;
+        fs::write(path, source)?;
+    }
+    fs::write(project.join("Cargo.toml"), rules_manifest(cargo)?)?;
+    fs::write(project.join("clippy.toml"), PROFILE)?;
+    let mut command = cargo.command("clippy");
+    command
+        .current_dir(&project)
+        .env("CLIPPY_CONF_DIR", &project)
+        .env(
+            "CARGO_TARGET_DIR",
+            Path::new(text(cargo.metadata, "target_directory")?).join("rules-check"),
+        )
+        .args(["--target", "host-tuple", "--all-targets", "--no-deps", "--"]);
+    for lint in LINTS {
+        command.arg("-F").arg(format!("clippy::{lint}"));
+    }
+    let clippy = command.output()?;
+    if !clippy.status.success() {
+        let mut report = String::from_utf8_lossy(&clippy.stderr)
+            .replace("src/lib.rs", &root.display().to_string());
+        if let Some(parent) = root.parent() {
+            report = report.replace("--> src/", &format!("--> {}/", parent.display()));
+        }
+        return Err(report.trim_end().to_owned().into());
+    }
+    Ok(())
+}
+
+fn source_path(root: &Path, name: &str) -> std::path::PathBuf {
+    if name == "lib.rs" {
+        root.to_owned()
+    } else {
+        root.with_file_name(name)
+    }
+}
+
+fn rules_manifest(cargo: &Cargo<'_>) -> Result<String> {
+    let sdk = cargo.metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|package| package["name"] == "thrum")
+        .ok_or("thrum missing from resolved packages")?;
+    let (dependency, patches) = if let Some(source) = sdk["source"].as_str() {
+        let (git, rev) = source
+            .strip_prefix("git+")
+            .and_then(|source| source.rsplit_once('#'))
+            .ok_or("unsupported thrum source")?;
+        let url = git.split_once('?').map_or(git, |(url, _)| url);
+        let git = format!("git = {url:?}, rev = {rev:?}");
+        (
+            git.clone(),
+            format!("[patch.crates-io]\nwgpu-core = {{ {git} }}\nwgpu-hal = {{ {git} }}\n"),
+        )
+    } else {
+        let folder = Path::new(text(sdk, "manifest_path")?)
+            .parent()
+            .ok_or("thrum has no package folder")?;
+        let repo = folder
+            .ancestors()
+            .nth(2)
+            .ok_or("thrum has no repository folder")?;
+        let core = repo.join("vendor/wgpu-core-30.0.1");
+        let hal = repo.join("vendor/wgpu-hal-30.0.1");
+        (
+            format!("path = {:?}", folder.to_string_lossy()),
+            format!(
+                "[patch.crates-io]\nwgpu-core = {{ path = {:?} }}\nwgpu-hal = {{ path = {:?} }}\n",
+                core.to_string_lossy(),
+                hal.to_string_lossy()
+            ),
+        )
+    };
+    Ok(format!(
+        "[workspace]\n[package]\nname = \"checked-game-rules\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[dependencies]\nthrum = {{ {dependency}, default-features = false }}\n{patches}"
+    ))
+}
+
+pub(super) fn target(package: &Value) -> Result<&Value> {
+    let targets = package["targets"]
+        .as_array()
+        .ok_or("Cargo omitted package targets")?;
+    ["lib", "rlib", "bin"]
+        .into_iter()
+        .find_map(|kind| targets.iter().find(|target| has_kind(target, kind)))
+        .ok_or_else(|| "the game must have a library or executable target".into())
+}
+
+pub(crate) fn has_kind(target: &Value, kind: &str) -> bool {
+    target["kind"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|value| value == kind)
+}
+
+pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
+    value[key]
+        .as_str()
+        .ok_or_else(|| format!("Cargo metadata omitted {key}").into())
+}

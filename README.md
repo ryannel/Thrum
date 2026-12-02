@@ -10,6 +10,8 @@ See [vision and scope](docs/plans/VISION.md) and the [status page](docs/plans/ST
 
 ## Quick Start
 
+Making your own game? Start with [Make a game with Thrum](docs/sdk/README.md).
+
 ### Make your first scene
 
 On macOS (after completing [Setup](#setup) below), run:

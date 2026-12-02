@@ -111,8 +111,10 @@ impl<T: ContentType> Data for Id<T> {
         self.key.write(out);
     }
     fn read(input: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+        let key = u128::read(input)?;
+        input.record(TypeId::of::<T>(), key)?;
         Ok(Self {
-            key: u128::read(input)?,
+            key,
             marker: PhantomData,
         })
     }
@@ -460,12 +462,14 @@ impl Catalog {
         ))
     }
 
-    fn check_key(&self, kind: TypeId, key: u128, source: impl FnOnce() -> String) -> Result {
-        if self
-            .types
+    pub(crate) fn has_record(&self, kind: TypeId, key: u128) -> bool {
+        self.types
             .iter()
             .any(|(id, table)| *id == kind && table.has_key(key))
-        {
+    }
+
+    fn check_key(&self, kind: TypeId, key: u128, source: impl FnOnce() -> String) -> Result {
+        if self.has_record(kind, key) {
             return Ok(());
         }
         let names = test_names();

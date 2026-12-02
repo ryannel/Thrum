@@ -23,7 +23,17 @@ pub(super) fn launch(game: Game) -> Result {
         .and_then(|document| document.get_element_by_id("game"))
         .and_then(|element| element.dyn_into::<HtmlCanvasElement>().ok())
         .ok_or_else(|| Error::invalid("game", "missing game canvas"))?;
-    let game = if let Some(scene) = canvas.get_attribute("data-scene") {
+    let scene = canvas.get_attribute("data-scene");
+    let entry = Reflect::get(&window, &"thrumReportEntry".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<js_sys::Function>().ok());
+    let game = if entry.is_some() {
+        let resume = Reflect::get(&window, &"thrumRestartRecord".into())
+            .ok()
+            .and_then(|value| value.as_string())
+            .and_then(|record| super::super::restart::Restart::read(&record));
+        game.start_for_tool(scene.as_deref(), resume)?
+    } else if let Some(scene) = scene {
         game.start_authored(&scene)?
     } else {
         game.test()?
@@ -45,7 +55,20 @@ pub(super) fn launch(game: Game) -> Result {
             } else {
                 None
             };
-            let hosted = Hosted::new(game, assets, source);
+            let mut warning = game.restart_warning.clone();
+            let mut hosted = Hosted::new(game, assets, source);
+            if let Some(entry) = entry {
+                hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
+                    let _reported = entry.call2(
+                        &JsValue::UNDEFINED,
+                        &record.into(),
+                        &warning
+                            .take()
+                            .as_deref()
+                            .map_or(JsValue::NULL, JsValue::from_str),
+                    );
+                })));
+            }
             PageGame::new(canvas, 1, hosted, ControlTiming::FrameSnapshot)
                 .await
                 .map_err(js)

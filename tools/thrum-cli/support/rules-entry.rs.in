@@ -1,0 +1,13 @@
+fn main() {
+    let game = checked_game::game();
+    if std::env::args_os().nth(1).is_some() {
+        if let Err(error) = game.__check_play() {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    } else {
+        let path = game.__declared_rules_path().unwrap_or("");
+        let digest = game.__rules_digest().unwrap_or("");
+        println!("{}\n{digest}", path.split_whitespace().collect::<String>());
+    }
+}

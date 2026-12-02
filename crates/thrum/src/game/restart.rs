@@ -1,0 +1,150 @@
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use thrum_core::profile::{StateBytes, StateReader};
+
+use super::{Game, TestGame};
+use crate::{
+    Data, Result,
+    data::DataReader,
+    runtime::{State, Value, ValueRef},
+    scene::SceneNames,
+};
+
+const LIMIT: usize = 64 * 1024;
+type SeatCounts = [u32; crate::player::SEAT_COUNT];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct EntryCounts {
+    entity: u128,
+    piece: u64,
+    scene: u64,
+    stays: SeatCounts,
+}
+
+impl EntryCounts {
+    pub(crate) fn at_entry(self, state: &State) -> Self {
+        Self {
+            entity: state.next_entity,
+            piece: state.level.identity_count(),
+            scene: self.scene.checked_add(1).expect("scene identity exhausted"),
+            stays: state.roster.identity_counts(),
+        }
+    }
+
+    pub(super) fn restore(self, state: &mut State) {
+        state.entry_counts = Some(Self {
+            scene: self.scene.saturating_sub(1),
+            ..self
+        });
+        state.next_entity = self.entity;
+        Arc::make_mut(&mut state.level).restore_identity_count(self.piece);
+        state.roster = crate::player::Roster::restarting(self.stays);
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Restart {
+    scene: String,
+    schema: String,
+    bytes: Vec<u8>,
+    counts: EntryCounts,
+}
+
+impl Restart {
+    pub(super) fn read(record: &str) -> Option<Self> {
+        (record.len() <= LIMIT * 5)
+            .then(|| serde_json::from_str(record).ok())
+            .flatten()
+    }
+
+    pub(super) fn record(game: &TestGame) -> Option<String> {
+        let state = &game.authority.state;
+        let counts = state.entry_counts?;
+        let value = state.scene_value.as_ref()?;
+        let bytes = encode(value.0.as_ref())?;
+        let name = short_name(value.0.name()).to_owned();
+        let data = Self {
+            scene: name,
+            schema: format!("{:032x}", value.0.schema()),
+            bytes,
+            counts,
+        };
+        serde_json::to_string(&data).ok()
+    }
+
+    pub(super) fn counts(&self) -> EntryCounts {
+        self.counts
+    }
+
+    pub(super) fn resolve(
+        &self,
+        scenes: &[(SceneNames, crate::scene::Definition)],
+        content: &crate::content::Catalog,
+    ) -> std::result::Result<ValueRef, String> {
+        let (names, _) = scenes
+            .iter()
+            .find(|(_, def)| short_name(def.label) == self.scene)
+            .ok_or("its name is gone")?;
+        if format!("{:032x}", names.schema) != self.schema {
+            return Err("its fields changed".into());
+        }
+        (names.portable)(&self.bytes, content)
+    }
+
+    pub(super) fn warning(&self, issue: &str, fallback: &str) -> String {
+        format!(
+            "T0311: could not return to {}: {issue}; started in {} instead",
+            self.scene,
+            short_name(fallback)
+        )
+    }
+}
+
+fn short_name(name: &str) -> &str {
+    name.rsplit("::").next().unwrap_or(name)
+}
+
+fn encode(value: &dyn Value) -> Option<Vec<u8>> {
+    let mut bytes = StateBytes::new(LIMIT);
+    bytes.record(|digest| value.encode_value(digest));
+    bytes.into_bytes()
+}
+
+pub(crate) fn decode<T: Data>(
+    bytes: &[u8],
+    content: &crate::content::Catalog,
+) -> std::result::Result<ValueRef, String> {
+    let mut encoded = StateReader::new(bytes, LIMIT).map_err(|error| error.to_string())?;
+    let mut reader = DataReader::checking(&mut encoded, content);
+    let value = T::read(&mut reader).map_err(|_| {
+        reader
+            .issue()
+            .unwrap_or("its portable value could not be read")
+            .to_owned()
+    })?;
+    if encode(&value).as_deref() != Some(bytes) {
+        return Err("its portable value could not be read whole".into());
+    }
+    Ok(Arc::new(value))
+}
+
+impl Game {
+    pub(super) fn start_for_tool(
+        self,
+        scene: Option<&str>,
+        restart: Option<Restart>,
+    ) -> Result<TestGame> {
+        let first = (self.first)();
+        let value = if restart.is_none() {
+            if let Some(scene) = scene {
+                self.authored_value(scene)?
+            } else {
+                first
+            }
+        } else {
+            first
+        };
+        self.start_with_entry(value, 0, super::DEFAULT_HISTORY, Some(restart))
+    }
+}

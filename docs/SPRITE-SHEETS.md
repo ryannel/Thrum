@@ -1,5 +1,7 @@
 # Cooked sprite sheets
 
+Making your own game? Start with [Make a game with Thrum](sdk/README.md).
+
 Put PNGs and a `sheet.json` in a folder below the cooker's source root. The folder's relative
 path is the sheet's manifest name. The PNGs immediately in that folder belong to the sheet.
 A PNG normally produces a frame named by its filename without the extension. A grid produces
@@ -113,10 +115,10 @@ In a game on `thrum`, put a `name.sheet.ron` beside `name.png`. A sheet specifie
 pixels per world unit, pivot, frame names, clips and tiles. Skylark has an
 [animated hero](../examples/skylark/assets/hero/hero.sheet.ron) and two
 [compatible tile sheets](../examples/skylark/assets/roofs/roofs.sheet.ron).
-From the game folder, `cargo play` writes `src/art.rs`, checks the rules, cooks and watches
-the images, and opens the game. `cargo play --check` reports stale catalogs and invalid source,
+From the game folder, `thrum run` writes `src/art.rs`, checks the rules, cooks and watches
+the images, and opens the game. `thrum check` reports stale catalogs and invalid source,
 and `--message-format=json` provides the location and replacement for a misspelled frame.
-`cargo play --web` serves the same game with its live cooked store on the printed loopback URL.
+`thrum run --web` serves the same game with its live cooked store on the printed loopback URL.
 
 The [SDK work-package driver](../scripts/game_sdk_proof.py) runs the command proofs.
 The [Chrome driver](../scripts/game_sdk_chrome.mjs) drives the browser page and records submitted
