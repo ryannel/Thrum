@@ -287,9 +287,18 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
         ] {
             let scope = parent.modules.entry(identifier(name)).or_default();
             scope.name = name;
-            for item in record[category].as_array().into_iter().flatten() {
-                let item = item.as_str().ok_or("asset is missing its name")?;
-                insert(&mut scope.constants, item, kind, format!("{sheet}/{item}"))?;
+            let items = &record[category];
+            if let Some(frames) = items.as_array() {
+                for item in frames {
+                    let item = item.as_str().ok_or("asset is missing its name")?;
+                    insert(&mut scope.constants, item, kind, format!("{sheet}/{item}"))?;
+                }
+            } else if let Some(named) = items.as_object() {
+                for item in named.keys() {
+                    insert(&mut scope.constants, item, kind, format!("{sheet}/{item}"))?;
+                }
+            } else {
+                return Err(format!("invalid {category} for {sheet}").into());
             }
         }
     }
@@ -336,4 +345,22 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         writeln!(output, "{indent}}}")?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_lists_frames_clips_and_tiles() {
+        let inventory = json!([{
+            "sheet": "hero", "frames": ["idle"],
+            "clips": {"walk": {"frames": ["idle"]}},
+            "tiles": {"floor": {"fill": 0}}
+        }]);
+        let catalog = rust_catalog(&inventory).expect("a validated inventory");
+        assert!(catalog.contains("pub const IDLE: ::thrum::SpriteAsset"));
+        assert!(catalog.contains("pub const WALK: ::thrum::ClipAsset"));
+        assert!(catalog.contains("pub const FLOOR: ::thrum::TileAsset"));
+    }
 }

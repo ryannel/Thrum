@@ -124,6 +124,7 @@ try {
   }
 
   let tab = await ready();
+  let capturing = false;
   let nextRecord = 0;
   const witnesses = [];
   const key = async (code, down) => {
@@ -132,16 +133,22 @@ try {
     });
   };
 
-  async function step(count) {
+  async function step(count, retainLast = false) {
     for (let i = 0; i < count; ++i) {
       tab.time = Math.max(tab.time + 1000 / 60, await evaluate('performance.now()'));
       await waitFor(() => evaluate(`window.thrum.frame(${tab.time})`), 'fixed Chrome submission');
+      if (capturing && (!retainLast || i + 1 < count)) {
+        await waitFor(() => evaluate('!!window.thrum.poll()'), 'discarded Chrome readback');
+      }
     }
   }
 
   async function picture(label) {
-    await evaluate('window.thrum.capture()');
-    await step(1);
+    if (!capturing) {
+      await evaluate('window.thrum.capture()');
+      capturing = true;
+    }
+    await step(1, true);
     const raw = await waitFor(() => evaluate(`(() => {
       const picture = window.thrum.poll();
       if (!picture) return null;
@@ -199,6 +206,7 @@ try {
     assert.ok(hot.tick > driven.tick);
     await change('SHIP_START_Y: i32 = -6', 'SHIP_START_Y: i32 = -3');
     tab = await ready(tab.origin);
+    capturing = false;
     await step(4);
     const restarted = await picture('reloaded');
     assert.equal(restarted.world.scene, started.world.scene);
@@ -217,6 +225,7 @@ try {
     assert.match(before.world.restart_proof.value, /upgrade: Heal/);
     await change('RESTART_SPEED: i32 = 6', 'RESTART_SPEED: i32 = 9');
     tab = await ready(tab.origin);
+    capturing = false;
     await step(4);
     const after = await picture('after-restart');
     const old = before.world.restart_proof;
