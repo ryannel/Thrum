@@ -496,7 +496,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.2",
@@ -509,7 +511,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.3",
@@ -522,7 +526,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.4",
@@ -535,7 +541,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.5",
@@ -548,7 +556,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.6",
@@ -562,7 +572,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.7",
@@ -570,7 +582,9 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py mac-layers",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.8",
@@ -579,7 +593,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.9",
@@ -592,7 +608,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.10",
@@ -600,7 +618,9 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP5/check.py costs",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.11",
@@ -609,7 +629,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
