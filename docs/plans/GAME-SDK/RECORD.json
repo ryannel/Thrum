@@ -1,16 +1,27 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
-    "by": "review_limit",
-    "hash": "cad226eaac7e2af8234ac0ab405867e5da6eeba64987d6c5cc6a9b1728c6e33e",
-    "after": [
-      ".orchestrate/evidence/GAME-SDK/design-review-28.md",
-      ".orchestrate/evidence/GAME-SDK/design-review.md"
-    ],
-    "at": "2026-12-02T07:02:58Z",
-    "unreviewed_revision": "a4a0c4eb374cdf8a12b4db2d6910e2f4abc8de0b",
-    "reason": "approved by the round limit without another design review"
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+    "commit": "6a77639ef3e99ae0ddc0bed30994cad5b772d52c",
+    "hash": "7121530d0eb886600a872972f4ee72972ceeed8067c16286c63321c5d0293c79",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 145480,
+      "cached": 3350784,
+      "output": 8896,
+      "turns": 1
+    },
+    "at": "2026-12-02T07:39:15Z"
   },
   "work_packages": {
     "WP1": {
@@ -2911,7 +2922,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-29.md",
       "commit": "2bf2ee5f0814b292c08362259fcf9e6c8a45c04e",
       "hash": "24b5dae3e98dc72b5ee544924a008963ee0b2bcb31a0afb73bf9dcc3c60c8e87",
       "by": "review",
@@ -2931,6 +2942,18 @@
         "turns": 1
       },
       "at": "2026-12-02T06:43:22Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "cad226eaac7e2af8234ac0ab405867e5da6eeba64987d6c5cc6a9b1728c6e33e",
+      "after": [
+        ".orchestrate/evidence/GAME-SDK/design-review-28.md",
+        ".orchestrate/evidence/GAME-SDK/design-review.md"
+      ],
+      "at": "2026-12-02T07:02:58Z",
+      "unreviewed_revision": "a4a0c4eb374cdf8a12b4db2d6910e2f4abc8de0b",
+      "reason": "approved by the round limit without another design review"
     }
   ]
 }
