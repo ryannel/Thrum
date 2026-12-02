@@ -324,7 +324,9 @@ async function serveCooked(args, output, temporalDefinition, rain = false) {
   if (['exit-scene', 'exit-stops', 'rain'].includes(args.case)) {
     const exit = path.join(repo, 'examples/v1-game/assets/exit');
     for (const name of await fs.readdir(exit)) {
-      if (/^exit-.*\.(bin|gltf)$/.test(name)) await fs.copyFile(path.join(exit, name), path.join(source, name));
+      if (/^(terrain|exit-.*)\.(bin|gltf)$/.test(name)) {
+        await fs.copyFile(path.join(exit, name), path.join(source, name));
+      }
     }
   }
   if (rain) {

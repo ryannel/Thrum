@@ -1,4 +1,5 @@
-//! Valley-owned ground condensate and the surface sampled by its terrain authoring tool.
+//! Ground condensate presets and each scene's authored surface field.
+use crate::GameContent;
 use std::sync::Arc;
 use thrum_cloud_model::{Affinity, Error, Fog, Ground, GroundProfile, Surface, SurfacePoint};
 use thrum_clouds::GroundConfig;
@@ -128,7 +129,10 @@ impl GroundTargets {
     }
 }
 
-pub(crate) fn valley(preset: GroundWeather) -> Result<GroundConfig, Error> {
+pub(crate) fn for_content(
+    preset: GroundWeather,
+    content: GameContent,
+) -> Result<GroundConfig, Error> {
     let bank_centre_x = match preset {
         GroundWeather::FogEdge => 49.0,
         GroundWeather::FogOutside => 72.0,
@@ -207,7 +211,11 @@ pub(crate) fn valley(preset: GroundWeather) -> Result<GroundConfig, Error> {
             },
         ],
     )?;
-    let grid = include_bytes!("../../assets/showcase/surface-field.bin");
+    let grid: &[u8] = if content == GameContent::Exit {
+        include_bytes!("../../assets/exit/weather/surface-field.bin")
+    } else {
+        include_bytes!("../../assets/showcase/surface-field.bin")
+    };
     let read_float = |i| {
         f64::from(f32::from_le_bytes(
             grid[i..i + 4].try_into().expect("surface header"),

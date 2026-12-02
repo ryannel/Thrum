@@ -724,14 +724,7 @@ impl GameSetup {
             setup.sun_proof_geometry.prepare(&mut scene);
         }
         let cloud_sky = cloud_sky_profile(setup.clouds, config.render_extent, capabilities);
-        let ground = if let crate::CloudSelection::Ground(preset) = setup.clouds {
-            Some(
-                crate::clouds::ground::valley(preset)
-                    .map_err(|error| FrameError::Scene(error.to_string()))?,
-            )
-        } else {
-            None
-        };
+        let ground = ground_config(setup)?;
         let weather = clouded_weather(setup, shapes.as_ref(), ground.as_ref())?;
         let weather_edits = (weather.is_some()
             && (ground.is_some() || cfg!(any(target_os = "macos", target_arch = "wasm32"))))
@@ -907,6 +900,19 @@ pub(crate) fn edit_solar_time(runtime: &mut Runtime, fraction: f32) -> Result<()
     }
     queue_ground_solar(runtime.source(), fraction);
     Ok(())
+}
+
+fn ground_config(
+    setup: GameSetup,
+) -> Result<Option<thrum_clouds::GroundConfig>, runtime::FrameError> {
+    match setup.clouds {
+        crate::CloudSelection::Ground(preset) => {
+            crate::clouds::ground::for_content(preset, setup.content)
+                .map(Some)
+                .map_err(|error| runtime::FrameError::Scene(error.to_string()))
+        }
+        _ => Ok(None),
+    }
 }
 
 fn clouded_weather(

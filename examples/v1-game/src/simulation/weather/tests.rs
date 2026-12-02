@@ -165,7 +165,7 @@ fn cooling_uses_the_committed_held_or_running_sun() {
 
     let preset = GroundWeather::DawnMist;
     let selection = CloudSelection::Ground(preset);
-    let ground = ground::valley(preset).expect("valley limits");
+    let ground = ground::for_content(preset, crate::GameContent::Grid).expect("valley limits");
     let profile = selection.profile(None);
     let field = Field::new(0, profile.model, profile.types).expect("cloud field");
     let [x, z] = [0.0, -1200.0];

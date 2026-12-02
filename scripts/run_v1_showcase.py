@@ -182,6 +182,8 @@ def copy_source(run, origin=SOURCE, exit_assets=None, *, rain=None):
     source = run / 'source'
     shutil.copytree(origin, source)
     if exit_assets is not None:
+        for name in ('terrain.gltf', 'terrain.bin'):
+            shutil.copyfile(exit_assets / name, source / name)
         for mesh in sorted(exit_assets.glob('exit-*.*')):
             if mesh.suffix in ('.bin', '.gltf'):
                 shutil.copyfile(mesh, source / mesh.name)

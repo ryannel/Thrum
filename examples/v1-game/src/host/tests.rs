@@ -11,6 +11,33 @@ mod recovery_gpu;
 
 use super::{WorldDriver, WorldPort};
 
+#[test]
+fn exit_ground_field() {
+    use crate::{CloudSelection, GameContent, GameSetup, GroundWeather};
+
+    // The generator verifies each stored field against its source triangles.
+    // These are the independently sampled triangle heights at one shared node.
+    let setup = GameSetup {
+        clouds: CloudSelection::Ground(GroundWeather::Mist),
+        ..GameSetup::default()
+    };
+    let get_height = |content| {
+        super::ground_config(GameSetup { content, ..setup })
+            .expect("Ground configuration")
+            .expect("Ground selected")
+            .surface
+            .sample([-300.0, 0.0])[0]
+    };
+    let exit = get_height(GameContent::Exit);
+    let valley = get_height(GameContent::Grid);
+    assert!((exit - 129.682_305).abs() <= 0.01, "exit field: {exit}");
+    assert!(
+        (valley - 76.701_796).abs() <= 0.01,
+        "valley field: {valley}"
+    );
+    assert!((exit - valley).abs() > 1.0, "test node did not move");
+}
+
 impl WorldPort {
     /// The inline driver, which only tests reach into.
     fn inline_mut(&mut self) -> &mut WorldDriver {

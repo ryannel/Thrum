@@ -6,6 +6,8 @@ import json
 import math
 import random
 import struct
+import sys
+import tempfile
 from pathlib import Path
 
 import generate
@@ -13,6 +15,10 @@ import generate
 GAME = Path(__file__).resolve().parents[2]
 SOURCE = Path(__file__).resolve().parent
 EXIT = GAME / 'assets/exit'
+sys.path.insert(0, str(EXIT))
+import exit_terrain
+from solar_clearance import verify_sun
+
 ROUTE = GAME / 'routes/exit-flythrough.json'
 COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
@@ -23,10 +29,10 @@ TRIANGLE_CAP = 48
 class Terrain:
     """Sample the actual position and index accessors of the shipped glTF."""
 
-    def __init__(self):
-        doc = json.loads((SOURCE / 'terrain.gltf').read_text())
+    def __init__(self, source=EXIT):
+        doc = json.loads((source / 'terrain.gltf').read_text())
         primitive = doc['meshes'][0]['primitives'][0]
-        blob = (SOURCE / doc['buffers'][0]['uri']).read_bytes()
+        blob = (source / doc['buffers'][0]['uri']).read_bytes()
 
         def read(index, fmt, component):
             accessor = doc['accessors'][index]
@@ -324,12 +330,66 @@ def verify_footing(entities, terrain):
         assert max(clearance) >= .5 * scale * max(v[1] for v in vertices), (index, 'mesh buried')
 
 
+def write_terrain(output):
+    material = json.loads((SOURCE / 'terrain.gltf').read_text())['materials'][0]['pbrMetallicRoughness']
+    root = generate.ROOT
+    try:
+        generate.ROOT = output
+        report = generate.write_mesh('terrain', exit_terrain.mesh(), material)
+    finally:
+        generate.ROOT = root
+    print(f'exit terrain: {report["vertices"]} vertices, {report["triangles"]} triangles')
+
+
+def verify_terrain(write):
+    names = ('terrain.gltf', 'terrain.bin')
+    if write:
+        write_terrain(EXIT)
+    with tempfile.TemporaryDirectory(prefix='exit-terrain-', dir=Path.cwd() / 'tmp') as scratch:
+        path = Path(scratch)
+        write_terrain(path)
+        for name in names:
+            assert (path / name).read_bytes() == (EXIT / name).read_bytes(), (
+                f'exit {name} does not regenerate byte for byte')
+
+
+
+def surface_data(terrain, header):
+    x0, z0, spacing, nx, nz = struct.unpack('<3f2I', header)
+    for row in range(nz):
+        for column in range(nx):
+            yield terrain.height(x0 + column * spacing, z0 + row * spacing)
+
+
+def verify_surface(terrain, valley, write):
+    valley_bytes = (SOURCE / 'surface-field.bin').read_bytes()
+    header = valley_bytes[:20]
+    heights = tuple(surface_data(terrain, header))
+    expected = header + struct.pack(f'<{len(heights)}f', *heights)
+    field = EXIT / 'weather/surface-field.bin'
+    if write:
+        field.parent.mkdir(parents=True, exist_ok=True)
+        field.write_bytes(expected)
+    actual = field.read_bytes()
+    assert actual == expected, 'exit surface field does not regenerate byte for byte'
+    for label, blob, triangles in (('exit', actual, terrain), ('valley', valley_bytes, valley)):
+        error = max(abs(h - y) for h, (y,) in zip(surface_data(triangles, header),
+                    struct.iter_unpack('<f', blob[20:]), strict=True))
+        assert error <= .01, (label, error)
+        print(f'{label} surface field: {len(heights)} nodes, maximum triangle height error {error:.6f} m')
+    for x, z in [(-300, 0), (-460, 300)]:
+        print(f'Weather node ({x}, {z}): exit {terrain.height(x,z):.6f} m; '
+              f'valley {valley.height(x,z):.6f} m')
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write-layout', action='store_true')
     parser.add_argument('--stand-ins', type=Path)
     parser.add_argument('--write-props', type=Path)
     parser.add_argument('--tier', type=int, choices=range(len(SWEEP)))
+    parser.add_argument('--write-terrain', action='store_true')
     args = parser.parse_args()
     if args.write_props is not None:
         write_props(args.write_props)
@@ -339,6 +399,8 @@ def main():
             parser.error('--stand-ins requires --tier')
         write_stand_ins(args.stand_ins, args.tier)
         return
+    Path('tmp').mkdir(exist_ok=True)
+    verify_terrain(args.write_terrain)
     terrain, keys = Terrain(), route_eyes()
     layout = generate_layout(terrain, keys)
     destination = EXIT / 'layout.json'
@@ -348,6 +410,11 @@ def main():
     sampled, bounded = verify_layout(json.loads(destination.read_bytes()), terrain, keys)
     assert destination.read_bytes() == layout_bytes(layout), 'exit layout does not regenerate byte for byte'
     verify_footing(layout['entities'], terrain)
+    valley = Terrain(SOURCE)
+    verify_surface(terrain, valley, args.write_terrain)
+    eye = json.loads((SOURCE / 'scene.json').read_text())['camera']['position_m']
+    with tempfile.TemporaryDirectory(prefix='exit-sun-', dir=Path.cwd() / 'tmp') as scratch:
+        verify_sun(terrain, valley, eye, Path(scratch))
     print(f'{COUNTS[0]} entities, {COUNTS[1]} loops, minimum sampled terrain clearance {sampled:.2f} m, '
           f'continuous lower bound {bounded:.2f} m')
     print(f'{COUNTS[0] - COUNTS[1]} still props intersect the terrain below their exposed tops')
