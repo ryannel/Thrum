@@ -100,6 +100,30 @@ OUTCROPS = (
 )
 
 
+# Remnants of the north tread. These are attached at different setbacks
+# and turn their broad faces in different directions across the apron.
+FRINGE = (
+    Outcrop(-34.4, -18.3,
+            ((-9., -1.2), (-4.2, -5.9), (3.4, -4.7), (6.2, -1.8),
+             (8.5, 1.8), (1.7, 5.2), (-4.5, 3.8)),
+            ((.58, 1.2, -.8, 240.2, .19, -.22), (.49, -.8, -.3, 237.8, .26, -.17),
+             (.79, -1.2, .5, 232.8, -.27, .33), (1.10, -2.3, .0, 226.9, .18, .16),
+             (1.45, -2.6, .2, 175., 0., 0.))),
+    Outcrop(-22.8, -5.6,
+            ((-6.2, -.9), (-1.9, -4.7), (1.1, -3.1), (6.1, -1.1),
+             (6.3, 2.8), (2.1, 4.7), (-4.3, 4.2)),
+            ((.64, .5, .2, 240.1, .08, .31), (.59, -.2, 0., 238.4, .31, -.18),
+             (.81, -1.5, -.8, 234.8, -.26, -.13), (1.02, -2., -.5, 229.5, .13, .33),
+             (1.44, -2.2, -.7, 176., 0., 0.))),
+    Outcrop(-19.1, 3.2,
+            ((-6.1, -.5), (-3.3, -3.9), (1.3, -3.2), (5.5, -2.1),
+             (4.8, 1.1), (1.5, 3.1), (-2.9, 3.3)),
+            ((.64, .3, -.5, 239.2, -.19, -.31), (.69, -.2, -.2, 236.2, .19, -.21),
+             (.89, -1.3, .7, 234.1, .21, .22), (1.17, -3.2, .3, 216.5, -.15, .12),
+             (1.31, -4.9, .6, 178., 0., 0.))),
+)
+
+
 def rock_sections(x, z, height, north_clearance):
     # Recess the connecting apron so protruding blocks have visible
     # flanks. Keep the new work clear of the north-facing ground.
@@ -120,7 +144,9 @@ def rock_sections(x, z, height, north_clearance):
     # fracture crosses the face obliquely and dies out in the talus.
     slit = z - 222. + .43 * (x + 394.)
     fall = exp(-(slit / 10.5)**2 - ((x + 387.) / 31.)**2)
-    return height - 13.5 * fall
+    notch = exp(-((z - 209. + .24 * (x + 405.)) / 12.5)**2 - ((x + 406.) / 43.)**2)
+    saddle = exp(-((z - 245. - .45 * (x + 366.)) / 17.)**2 - ((x + 369.) / 30.)**2)
+    return height - (17.5 * fall + 21. * notch + 15. * saddle)
 
 
 def cliff_mesh(valley, north_edge):
@@ -139,7 +165,7 @@ def cliff_mesh(valley, north_edge):
         sy = y + .95 * fault + .51 * erosion + .25 * fines
         return min(sx, -8.3, north_edge(sz) - .22), sy, sz
 
-    for rock in OUTCROPS[:6]:
+    for rock in (*OUTCROPS[:6], *FRINGE):
         toe = rock.rings[-1]
         assert all(point[1] == toe[0][1] for point in toe)
         # X/Z rings are counter-clockwise. Reverse the upper shell in Y-up.
