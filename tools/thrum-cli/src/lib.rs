@@ -115,7 +115,7 @@ fn dispatch(
         game,
         metadata: &metadata,
         assets: &assets,
-        offline: legacy.is_some(),
+        legacy,
         compiler,
         path,
     };

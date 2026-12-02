@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
-const [url, output, game, profile, source, sheet, edited] = process.argv.slice(2);
+const [url, output, game, profile, source, sheet, edited, repin] = process.argv.slice(2);
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = await fs.open(path.join(output, 'chrome.log'), 'a');
@@ -226,6 +226,39 @@ try {
     const restarted = await picture('reloaded');
     assert.equal(restarted.world.scene, started.world.scene);
     assert.equal(restarted.world.pose[1], -3);
+    const fixture = JSON.parse(await fs.readFile(repin, 'utf8'));
+    const fingerprint = () => Promise.all(fixture.fingerprint.map(async (file) => [
+      (await fs.stat(file, { bigint: true })).mtimeNs,
+      createHash('sha256').update(await fs.readFile(file)).digest('hex'),
+    ]));
+    const unchanged = await fingerprint();
+    const generation = async () => (await fetch(url + 'generation')).text();
+    const previous = await generation();
+    for (const file of fixture.files) await replace(file.path, file.alternate);
+    await change('SHIP_START_Y: i32 = -3', 'SHIP_START_Y: i32 = -2');
+    await waitFor(async () => {
+      const log = await fs.readFile(path.join(output, 'tool.log'), 'utf8');
+      return log.includes(fixture.message) && log.includes(fixture.repair);
+    }, 'live SDK refusal', 120000);
+    const retained = await picture('live-repin-refused');
+    await key('KeyD', true);
+    await step(8);
+    await key('KeyD', false);
+    const moved = await picture('live-repin-still-steers');
+    assert.ok(moved.world.pose[0] > retained.world.pose[0] + 0.1);
+    assert.equal(moved.world.pose[1], -3);
+    assert.equal(await evaluate('performance.timeOrigin'), restarted.origin);
+    assert.equal(await generation(), previous);
+    assert.deepEqual(await fingerprint(), unchanged);
+    for (const file of fixture.files) await replace(file.path, file.original);
+    await change('SHIP_START_Y: i32 = -2', 'SHIP_START_Y: i32 = -4');
+    tab = await ready(tab.origin);
+    capturing = false;
+    await step(4);
+    const restored = await picture('live-repin-restored');
+    assert.equal(restored.world.scene, retained.world.scene);
+    assert.equal(restored.world.pose[1], -4);
+    assert.equal(Number(await generation()), Number(previous) + 1);
   } else if (game === 'first-sheet') {
     assert.equal(started.cyan, 0);
     assert.equal(await evaluate('window.thrumStore'), null);

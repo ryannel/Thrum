@@ -253,6 +253,67 @@ def edit(path, old, new):
     atomic_write(path, source.replace(old, new).encode())
 
 
+def repin_fixture(folder, log, game, env, revision, rules):
+    """Prepare a Cargo-generated alternate lock without editing the live game."""
+    alternate = folder / "alternate-sdk"
+    shutil.copytree(game, alternate)
+    old_revision = run(log, ["git", "rev-parse", revision + "^"], ROOT).strip()
+    files = ("Cargo.toml", "ship-rules/Cargo.toml", "Cargo.lock")
+    for relative in files[:-1]:
+        manifest = alternate / relative
+        edit(manifest, revision, old_revision)
+    run(log, ["cargo", "generate-lockfile"], alternate, env)
+    repair = f"cargo install --locked --git {env['THRUM_SOURCE_URL']} --rev {old_revision} thrum-cli"
+    resolved = json.loads(run(log, ["cargo", "metadata", "--locked", "--format-version=1"], alternate, env))
+    sdk = [p for p in resolved["packages"] if p["name"] == "thrum"]
+    assert len(sdk) == 1 and sdk[0]["source"].endswith("#" + old_revision)
+    target = Path(env["CARGO_TARGET_DIR"])
+    output = target / "sdk" / game.name
+    executable = (target / "wasm32-unknown-unknown/debug" / (game.name + ".wasm")
+                  if log.stem == "chrome-webgpu" else target / "debug" / game.name)
+    return {
+        "message": f"at {revision} does not match game thrum {sdk[0]['version']} at {old_revision}",
+        "repair": repair,
+        "files": [{"path": str(game / f), "original": (game / f).read_text(),
+                   "alternate": (alternate / f).read_text()} for f in files],
+        "fingerprint": list(map(str, [game / "src/art.rs", output / "catalog.json",
+                                      output / "rules/Cargo.toml", executable])),
+        "rules": str(rules),
+    }
+
+
+def save_pin(fixture, state):
+    for record in fixture["files"]:
+        atomic_write(Path(record["path"]), record[state].encode())
+
+
+def build_fingerprint(paths):
+    return [(Path(path).read_bytes(), Path(path).stat().st_mtime_ns) for path in paths]
+
+
+def mac_live_repin(log, captures, window, activator, pid, fixture):
+    before = len(log.read_text())
+    unchanged = build_fingerprint(fixture["fingerprint"])
+    rules = Path(fixture["rules"])
+    save_pin(fixture, "alternate")
+    edit(rules, "SHIP_START_Y: i32 = -3", "SHIP_START_Y: i32 = -2")
+    wait_for(lambda: fixture["repair"] in log.read_text()[before:], "live SDK refusal")
+    assert fixture["message"] in log.read_text()[before:]
+    retained, moved = steering(captures, window, "live-repin-refused",
+                               lambda frame: frame["rgba_magenta"] > 10)
+    assert current_pid(captures / "pid.txt") == pid and retained["world"]["pose"][1] == -3
+    assert build_fingerprint(fixture["fingerprint"]) == unchanged
+    save_pin(fixture, "original")
+    edit(rules, "SHIP_START_Y: i32 = -2", "SHIP_START_Y: i32 = -4")
+    game_pid = ready_window(log, captures, window, activator, previous=pid)
+    restored = capture_matching(captures, window, "live-repin-restored",
+                                lambda frame: frame["rgba_magenta"] > 10)
+    assert restored["world"]["pose"][1] == -4
+    witness = {"tool_wrapper": window.pid, "retained_pid": pid, "restored_pid": game_pid,
+               "retained": retained["world"], "steered": moved["world"], "restored": restored["world"]}
+    (captures / "live-repin.json").write_text(json.dumps(witness, indent=2) + "\n")
+
+
 def read_json(path):
     try:
         return json.loads(path.read_text())
@@ -377,7 +438,7 @@ def wake(log, folder):
 
 
 def prove_mac(folder, log):
-    tool, _, env, _ = installed(folder, log)
+    tool, revision, env, _ = installed(folder, log)
     make_default(folder, tool, log, env)
     for name in ("first", "second"):
         run(log, [tool, "check"], folder / name, env)
@@ -394,6 +455,7 @@ def prove_mac(folder, log):
             rules = separate_ship_rules(game)
             run(log, [tool, "check"], game, env)
             parent = (game / "src/lib.rs").read_bytes()
+            repin = repin_fixture(folder, log, game, env, revision, rules)
         captures = native / name
         captures.mkdir(exist_ok=True)
         for previous in captures.iterdir():
@@ -425,6 +487,7 @@ def prove_mac(folder, log):
                 assert "ship-rules/src/lib.rs:" in log.read_text()
                 fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
                 edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
+                mac_live_repin(log, captures, window, activator, pid, repin)
             else:
                 # The existing watcher publishes the new sheet, but only a
                 # source rebuild needs to generate its Rust constant.
@@ -623,7 +686,7 @@ def enter_reward(folder, window):
 
 
 def prove_chrome(folder, log):
-    tool, _, env, bindgen = installed(folder, log)
+    tool, revision, env, bindgen = installed(folder, log)
     make_default(folder, tool, log, env)
     dependencies = folder / "path"
     first = folder / "first"
@@ -638,6 +701,8 @@ def prove_chrome(folder, log):
     detached = separate_ship_rules(first)
     run(log, [tool, "check"], first, env)
     parent = (first / "src/lib.rs").read_bytes()
+    repin = folder / "repin.json"
+    repin.write_text(json.dumps(repin_fixture(folder, log, first, env, revision, detached)))
     add_reward(second)
     run(log, [tool, "check"], second, env)
     sheet = first / "assets/ship/ship.png"
@@ -669,7 +734,7 @@ def prove_chrome(folder, log):
             run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
             run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
                       ROOT / "scripts" / "sdk_outside_chrome.mjs", url, captures,
-                      template, profile, rules, asset, replacement], ROOT)
+                      template, profile, rules, asset, replacement, repin], ROOT)
     assert (first / "src/lib.rs").read_bytes() == parent
 
 

@@ -9,6 +9,7 @@ use crate::{
     Result, catalog,
     rules::{self, Cargo},
 };
+use serde_json::Value;
 
 type Stamp = (Option<SystemTime>, u64);
 type Files = BTreeMap<PathBuf, Stamp>;
@@ -16,6 +17,7 @@ type Files = BTreeMap<PathBuf, Stamp>;
 /// Stable snapshots of build inputs; cooked outputs and generated catalog are not edit signals.
 pub(super) struct Changes<'a> {
     base: &'a Path,
+    workspace: PathBuf,
     rules: Option<(PathBuf, PathBuf)>,
     tried: Files,
     pending: Option<(Files, Instant)>,
@@ -24,31 +26,40 @@ pub(super) struct Changes<'a> {
 impl<'a> Changes<'a> {
     pub(super) fn new(cargo: &'a Cargo<'_>) -> Result<Self> {
         let base = cargo.directory;
-        let rules = if let Some((_, package)) = cargo.rules_package()?
-            && package["source"].is_null()
-        {
-            let manifest = PathBuf::from(rules::text(package, "manifest_path")?);
-            let target = Path::new(rules::text(rules::target(package)?, "src_path")?);
-            Some((
-                manifest,
-                target
-                    .parent()
-                    .ok_or("rules target has no folder")?
-                    .to_owned(),
-            ))
-        } else {
-            None
-        };
+        let workspace = workspace(cargo.metadata, base);
+        let rules = local_rules(cargo)?;
         Ok(Self {
             base,
-            tried: snapshot(base, rules.as_ref())?,
+            tried: snapshot(base, &workspace, rules.as_ref())?,
+            workspace,
             rules,
             pending: None,
         })
     }
 
+    pub(super) fn retarget(&mut self, cargo: &Cargo<'_>) -> Result<()> {
+        let workspace = workspace(cargo.metadata, self.base);
+        let rules = local_rules(cargo)?;
+        if self.workspace != workspace || self.rules != rules {
+            let mut tried = snapshot(self.base, &workspace, rules.as_ref())?;
+            for (file, stamp) in &mut tried {
+                if let Some(previous) = self.tried.get(file) {
+                    *stamp = *previous;
+                }
+            }
+            self.tried = tried;
+            self.workspace = workspace;
+            self.rules = rules;
+        }
+        Ok(())
+    }
+
+    pub(super) fn settling(&self) -> bool {
+        self.pending.is_some()
+    }
+
     pub(super) fn ready(&mut self) -> Result<bool> {
-        let current = snapshot(self.base, self.rules.as_ref())?;
+        let current = snapshot(self.base, &self.workspace, self.rules.as_ref())?;
         if current == self.tried {
             self.pending = None;
             return Ok(false);
@@ -68,10 +79,32 @@ impl<'a> Changes<'a> {
     }
 }
 
-fn snapshot(base: &Path, rules: Option<&(PathBuf, PathBuf)>) -> Result<Files> {
+fn workspace(metadata: &Value, base: &Path) -> PathBuf {
+    metadata["workspace_root"]
+        .as_str()
+        .map_or_else(|| base.to_owned(), PathBuf::from)
+}
+
+fn local_rules(cargo: &Cargo<'_>) -> Result<Option<(PathBuf, PathBuf)>> {
+    let Some((_, package)) = cargo.rules_package()? else {
+        return Ok(None);
+    };
+    if !package["source"].is_null() {
+        return Ok(None);
+    }
+    let manifest = PathBuf::from(rules::text(package, "manifest_path")?);
+    let target = Path::new(rules::text(rules::target(package)?, "src_path")?);
+    let source = target.parent().ok_or("rules target has no folder")?;
+    Ok(Some((manifest, source.to_owned())))
+}
+
+fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -> Result<Files> {
     let mut source = catalog::files(&base.join("src"))?;
     let content = catalog::files(&base.join("assets/content"))?;
-    let mut manifests = vec![base.join("Cargo.toml")];
+    let mut manifests = vec![base.join("Cargo.toml"), workspace.join("Cargo.lock")];
+    if base != workspace {
+        manifests.push(workspace.join("Cargo.toml"));
+    }
     if let Some((manifest, source_dir)) = rules {
         source.extend(catalog::files(source_dir)?);
         manifests.push(manifest.clone());

@@ -14,7 +14,7 @@ use std::{
 use crate::{
     Result,
     args::{GameCommand, Mode},
-    catalog,
+    catalog, metadata,
     rules::{Cargo, has_kind, probe::messages, text},
 };
 
@@ -180,13 +180,16 @@ impl<'a> Edits<'a> {
         command: &GameCommand,
     ) -> Result<Option<Result<(PathBuf, catalog::Assets)>>> {
         if self.changes.ready()? {
-            self.pending = match cargo.assets.refresh(cargo.directory, command.json) {
+            self.pending = match self.prepare(cargo, command) {
                 Ok(assets) => Some((assets, None)),
                 Err(error) => {
                     self.pending = None;
                     return Ok(Some(Err(error)));
                 }
             };
+        }
+        if self.changes.settling() {
+            return Ok(None);
         }
         let Some((assets, head)) = &mut self.pending else {
             return Ok(None);
@@ -204,6 +207,19 @@ impl<'a> Edits<'a> {
             }
         }
     }
+
+    fn prepare(&mut self, cargo: &Cargo<'_>, command: &GameCommand) -> Result<catalog::Assets> {
+        // A running tool has to agree with the current game before writing
+        // another catalog, just as a newly dispatched command does.
+        let metadata = metadata::matched(cargo.directory, cargo.legacy)?;
+        let resolved = Cargo {
+            game: metadata::package(&metadata, cargo.directory)?,
+            metadata: &metadata,
+            ..cargo.clone()
+        };
+        self.changes.retarget(&resolved)?;
+        cargo.assets.refresh(cargo.directory, command.json)
+    }
 }
 
 fn reload(
@@ -212,11 +228,25 @@ fn reload(
     command: &GameCommand,
     assets: catalog::Assets,
 ) -> Result<(PathBuf, catalog::Assets)> {
+    // Publication of newly added sheets can delay this step. Resolve again
+    // so the rule check and build don't reuse the graph from before that wait.
+    let metadata = metadata::matched(cargo.directory, cargo.legacy)?;
     let rebuilt = Cargo {
+        game: metadata::package(&metadata, cargo.directory)?,
+        metadata: &metadata,
         assets: &assets,
         ..cargo.clone()
     };
     let digest = crate::rules::check(&rebuilt, output)?;
+    // A pin can also change during the isolated rules check. Don't build
+    // or launch a game on a graph different from the one just checked.
+    let current = metadata::matched_locked(cargo.directory, cargo.legacy)?;
+    if current["resolve"] != metadata["resolve"] {
+        return Err(
+            "the game's Cargo resolution changed during its rules check; save again to rebuild"
+                .into(),
+        );
+    }
     let executable = build(&rebuilt, &digest, command.mode == Mode::Web)?;
     Ok((executable, assets))
 }

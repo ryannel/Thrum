@@ -20,7 +20,7 @@ pub(crate) struct Cargo<'a> {
     pub(crate) game: &'a Value,
     pub(crate) metadata: &'a Value,
     pub(crate) assets: &'a Assets,
-    pub(crate) offline: bool,
+    pub(crate) legacy: Option<&'a Path>,
     pub(crate) compiler: std::ffi::OsString,
     pub(crate) path: Option<std::ffi::OsString>,
 }
@@ -35,7 +35,7 @@ impl Cargo<'_> {
         if let Some(path) = &self.path {
             command.env("PATH", path);
         }
-        if self.offline {
+        if self.legacy.is_some() {
             command.arg("--offline");
         }
         command

@@ -36,6 +36,12 @@ pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> 
     Ok(document)
 }
 
+pub(super) fn matched_locked(directory: &Path, legacy: Option<&Path>) -> Result<Value> {
+    let document = parse(&resolve(directory, true, legacy.is_some())?)?;
+    source::require_match(&document, package(&document, directory)?, legacy)?;
+    Ok(document)
+}
+
 fn workspace_root(directory: &Path) -> Result<PathBuf> {
     let output = Command::new("cargo")
         .args(["locate-project", "--workspace", "--message-format", "plain"])
