@@ -1,30 +1,8 @@
-use std::{collections::HashSet, time::Duration};
+use std::time::Duration;
 
 use serde_json::json;
 
 use crate::fixture::{self, Folder, InProcess, OTHER, RULE, port, wait};
-
-#[path = "../src/invite.rs"]
-mod invite;
-
-#[test]
-fn thousand_live_codes_and_a_forced_collision() {
-    let mut live = HashSet::new();
-    for _ in 0..1_000 {
-        let code = invite::unique(|code| live.contains(code)).expect("OS entropy");
-        assert!(code.iter().all(|byte| invite::ALPHABET.contains(byte)));
-        assert_eq!(
-            invite::normalize(std::str::from_utf8(&code).expect("ASCII")),
-            Some(code)
-        );
-        assert!(live.insert(code));
-    }
-    let mut attempts = [*b"ABCDEFGH", *b"J2345678"].into_iter();
-    assert_eq!(
-        invite::unique_with(|| attempts.next().ok_or(()), |code| code == b"ABCDEFGH"),
-        Ok(*b"J2345678"),
-    );
-}
 
 #[test]
 fn requests_reveal_only_a_live_code_for_the_same_build() {
@@ -41,7 +19,10 @@ fn requests_reveal_only_a_live_code_for_the_same_build() {
     assert_eq!(response.status, 200);
     let code = response.body["code"].as_str().expect("invite code");
     assert_eq!(code.len(), 8);
-    assert!(code.bytes().all(|byte| invite::ALPHABET.contains(&byte)));
+    assert!(
+        code.bytes()
+            .all(|byte| b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ".contains(&byte))
+    );
     assert_eq!(api.resolve(code).body["ticket"], response.body["ticket"]);
     let lower = format!(
         "{}-{}",

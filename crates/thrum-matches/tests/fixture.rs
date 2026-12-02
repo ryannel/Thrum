@@ -1,9 +1,14 @@
+#[cfg(unix)]
 use std::{
-    fs::{self, File},
+    fs::File,
+    process::{Child, Command, Stdio},
+};
+
+use std::{
+    fs,
     io::{BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
     path::PathBuf,
-    process::{Child, Command, Stdio},
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -142,12 +147,14 @@ impl Drop for InProcess {
     }
 }
 
+#[cfg(unix)]
 pub(super) struct Process {
     pub(super) api: Api,
     pub(super) child: Child,
     pub(super) log: PathBuf,
 }
 
+#[cfg(unix)]
 impl Process {
     pub(super) fn start(folder: &Folder, cfg: &Config, name: &str) -> Self {
         let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("service port");
@@ -188,7 +195,6 @@ impl Process {
         server
     }
 
-    #[cfg(unix)]
     pub(super) fn stop(&mut self) {
         let status = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
@@ -205,9 +211,9 @@ impl Process {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Process {
     fn drop(&mut self) {
-        #[cfg(unix)]
         if matches!(self.child.try_wait(), Ok(None)) {
             drop(
                 Command::new("kill")

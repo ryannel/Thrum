@@ -2,6 +2,5 @@
 
 mod bounds;
 mod fixture;
-#[cfg(unix)]
 mod launcher;
 mod service;

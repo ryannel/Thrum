@@ -31,7 +31,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         use std::path::Path;
         let args: Vec<_> = arguments.iter().map(String::as_str).collect();
         match args.as_slice() {
-            ["hosted", bodies] => return native::hosted(bodies.parse()?),
+            ["hosted", bodies] => {
+                let launch = native::HostedConfig {
+                    bind: std::env::var("THRUM_HOST_BIND")?.parse()?,
+                    empty: std::time::Duration::from_secs(
+                        std::env::var("THRUM_HOST_EMPTY_SECONDS")?.parse()?,
+                    ),
+                    longest: std::time::Duration::from_secs(
+                        std::env::var("THRUM_HOST_LONGEST_SECONDS")?.parse()?,
+                    ),
+                };
+                return native::hosted(bodies.parse()?, &launch);
+            }
             [
                 "socket-host",
                 bodies,

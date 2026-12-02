@@ -19,24 +19,14 @@ use super::{
     CrowdWorld, FaultWire, ProofResult, Shared, configure_workers, emit, micros, profile, timestamp,
 };
 
-struct Launch {
-    bind: SocketAddr,
-    empty: Duration,
-    longest: Duration,
-}
-
-impl Launch {
-    fn from_env() -> ProofResult<Self> {
-        let config = Self {
-            bind: std::env::var("THRUM_HOST_BIND")?.parse()?,
-            empty: Duration::from_secs(std::env::var("THRUM_HOST_EMPTY_SECONDS")?.parse()?),
-            longest: Duration::from_secs(std::env::var("THRUM_HOST_LONGEST_SECONDS")?.parse()?),
-        };
-        if config.bind.port() == 0 || config.empty.is_zero() || config.longest.is_zero() {
-            return Err("the launch contract needs a port and positive times".into());
-        }
-        Ok(config)
-    }
+/// Launch contract values read by the native proof program.
+pub struct HostedConfig {
+    /// Local UDP address and port the launcher reserved.
+    pub bind: SocketAddr,
+    /// Time allowed without a held seat.
+    pub empty: Duration,
+    /// Hard deadline for the match.
+    pub longest: Duration,
 }
 
 fn stopped() -> Arc<AtomicBool> {
@@ -59,8 +49,10 @@ fn row(value: serde_json::Value) {
 ///
 /// # Errors
 /// Environment, transport startup or session setup failed.
-pub fn hosted(bodies: u32) -> ProofResult<()> {
-    let launch = Launch::from_env()?;
+pub fn hosted(bodies: u32, launch: &HostedConfig) -> ProofResult<()> {
+    if launch.bind.port() == 0 || launch.empty.is_zero() || launch.longest.is_zero() {
+        return Err("the launch contract needs a port and positive times".into());
+    }
     let stop = stopped();
     super::super::scheduling::interactive()?;
     configure_workers(bodies)?;
@@ -104,13 +96,13 @@ pub fn hosted(bodies: u32) -> ProofResult<()> {
     drop(stdout);
     let clock = Instant::now();
     host.start(0);
-    run(&mut host, &transport, &launch, &stop, clock, &settings)
+    run(&mut host, &transport, launch, &stop, clock, &settings)
 }
 
 fn run(
     host: &mut Host<Shared, FaultWire>,
     transport: &native::Host,
-    launch: &Launch,
+    launch: &HostedConfig,
     stop: &AtomicBool,
     clock: Instant,
     settings: &Settings,

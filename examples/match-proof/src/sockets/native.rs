@@ -21,7 +21,7 @@ use super::{
 
 mod hosted;
 
-pub use hosted::hosted;
+pub use hosted::{HostedConfig, hosted};
 
 fn emit(output: &mut impl Write, value: &Value) -> io::Result<()> {
     serde_json::to_writer(&mut *output, value)?;

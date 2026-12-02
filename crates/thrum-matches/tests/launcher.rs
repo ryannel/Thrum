@@ -1,11 +1,16 @@
+#[cfg(unix)]
 use std::{fs, net::UdpSocket, process::Command, time::Duration};
 
+#[cfg(unix)]
 use serde_json::json;
 
+#[cfg(unix)]
 use crate::fixture::{self, Folder, Process, port, unused, wait};
 
+#[cfg(unix)]
 const SECOND: Duration = Duration::from_secs(1);
 
+#[cfg(unix)]
 fn exists(pid: u32) -> bool {
     Command::new("ps")
         .args(["-p", &pid.to_string(), "-o", "pid="])
@@ -15,6 +20,7 @@ fn exists(pid: u32) -> bool {
         .success()
 }
 
+#[cfg(unix)]
 fn started(folder: &Folder, port: u16) -> (String, u32) {
     wait(SECOND, || {
         let row = fs::read_to_string(folder.mark(port, "start")).ok()?;
@@ -23,7 +29,9 @@ fn started(folder: &Folder, port: u16) -> (String, u32) {
     })
 }
 
+#[cfg(unix)]
 struct Orphan(u32);
+#[cfg(unix)]
 impl Drop for Orphan {
     fn drop(&mut self) {
         if exists(self.0) {
@@ -36,6 +44,7 @@ impl Drop for Orphan {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn launcher_counts_bound_ports_and_reuses_an_exited_hosts_port() {
     let folder = Folder::new();
@@ -78,6 +87,7 @@ fn launcher_counts_bound_ports_and_reuses_an_exited_hosts_port() {
     drop(occupied);
 }
 
+#[cfg(unix)]
 #[test]
 fn no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket() {
     let folder = Folder::new();
@@ -106,6 +116,7 @@ fn no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket() 
     assert!(!log.contains("thrum1@"));
 }
 
+#[cfg(unix)]
 #[test]
 fn longest_and_service_stop_force_hosts_that_ignore_eof() {
     let folder = Folder::new();
@@ -132,6 +143,7 @@ fn longest_and_service_stop_force_hosts_that_ignore_eof() {
     assert!(unused(b) && unused(c));
 }
 
+#[cfg(unix)]
 #[test]
 fn killed_service_closes_input_and_restart_counts_an_occupied_orphan() {
     let folder = Folder::new();

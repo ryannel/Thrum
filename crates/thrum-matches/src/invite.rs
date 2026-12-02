@@ -41,3 +41,6 @@ pub(crate) fn unique_with<E>(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

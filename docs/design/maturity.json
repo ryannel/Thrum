@@ -181,7 +181,7 @@
     "implementation": "The match service starts one host process per invite code, enforces request and match bounds, and re-addresses the host ticket without changing its certificate pin. Players connect to the host directly. The proof host handles stdin EOF even when the service log pipes disappear.",
     "correctness": "Apple Silicon Mac guards passed for the directory, admission limits, local launch lifecycle and native certificate pin. Two matches agreed with each player for 600 consecutive ticks. Mac and Chrome returned to the same seats with saved tokens. Service stop and kill delivered the session's Stopped reason, and the busy Chrome page joined on retry.",
     "visuals": "No rendered scene is part of this headless proof.",
-    "device": "Apple Silicon Mac and desktop Chrome on loopback. On the Mac kill proof the orphaned host exited successfully within 4.12 seconds, with its UDP port freed. No throughput, Linux container or Internet deployment qualification is claimed.",
+    "device": "Apple Silicon Mac and desktop Chrome on loopback. On the Mac kill proof the orphaned host exited successfully within five seconds, with its UDP port freed. No throughput, Linux container or Internet deployment qualification is claimed.",
     "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP1/verification.md"
   },
   "execution_plan": {
