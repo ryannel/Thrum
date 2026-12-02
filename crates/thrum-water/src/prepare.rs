@@ -1319,13 +1319,19 @@ fn surface_pipelines(
     // where the vertex field below describes the ordinary, untransformed sheet.
     let projected_footprint = surface.device.adapter_info().backend == wgpu::Backend::Metal
         && !matches!(waves, SurfaceWaves::Still)
-        && !has_rivers
         && cache.is_none();
     writeln!(
         &mut suffix,
         "\nconst PROJECTED_WATER_FOOTPRINT: bool = {projected_footprint};"
     )
     .expect("write footprint variant");
+    suffix.push_str(if has_rivers {
+        "\nfn footprint_motion(point: vec2<f32>, row: SurfaceRow) -> CascadeMotion { return river_surface_motion(point, row); }\n\
+        fn footprint_has_joins(row: SurfaceRow) -> bool { return map.bodies[row.body].joins[0].w != 0.0; }"
+    } else {
+        "\nfn footprint_motion(point: vec2<f32>, row: SurfaceRow) -> CascadeMotion { return cascade_motion(point, row.current, row.track, water.carriage.w, water.carriage.y); }\n\
+        fn footprint_has_joins(_row: SurfaceRow) -> bool { return false; }"
+    });
     let source = assemble(optics, true) + &suffix;
     let module = |source: String| {
         surface
@@ -1565,7 +1571,7 @@ fn shader_source(
         (
             "    @location(1) rest:vec2<f32>, @location(2) velocity:vec3<f32>,\n",
             "f.velocity.xyz",
-            "@fragment fn water_fragment(input:VertexOut, @builtin(front_facing) faces_camera:bool)->Output {\n",
+            "@fragment fn water_fragment(input:VertexOut, @builtin(front_facing) faces_camera:bool)->Output {\n    let project_footprint = true;\n",
             "    var row=surface_pixel(input.rest,input.body);\n",
         )
     };

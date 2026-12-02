@@ -2,8 +2,8 @@
     var departure_dy: vec2<f32>;
     var second_dx: vec2<f32>;
     var second_dy: vec2<f32>;
-    if PROJECTED_WATER_FOOTPRINT {
-        if row.track.w == 0.0 && all(row.current == vec2(0.0)) {
+    if use_projected_footprint {
+        if row.track.w == 0.0 && all(row.current == vec2(0.0)) && !footprint_has_joins(row) {
             departure_dx = dx;
             departure_dy = dy;
             second_dx = dx;

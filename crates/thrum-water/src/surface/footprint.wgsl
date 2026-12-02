@@ -25,8 +25,8 @@ fn projected_water_footprint(input: VertexOut) -> WaterFootprint {
     );
 }
 
-fn water_footprint(input: VertexOut) -> WaterFootprint {
-    if PROJECTED_WATER_FOOTPRINT { return projected_water_footprint(input); }
+fn water_footprint(input: VertexOut, use_projected_footprint: bool) -> WaterFootprint {
+    if use_projected_footprint { return projected_water_footprint(input); }
     return WaterFootprint(
         dpdx(input.rest), dpdy(input.rest),
         cross(dpdx(input.world), dpdy(input.world)),
@@ -39,5 +39,5 @@ fn water_departure(input: VertexOut, offset: vec2<f32>, centre: CascadeMotion) -
     // Keep an edge's advection tied to its own body, not the neighbour beyond it.
     if !row.owned { return CascadeMotion(centre.departure + offset, centre.second + offset,
         centre.drift, centre.blend, centre.blend_rate, centre.second_drift); }
-    return cascade_motion(rest, row.current, row.track, water.carriage.w, water.carriage.y);
+    return footprint_motion(rest, row);
 }
