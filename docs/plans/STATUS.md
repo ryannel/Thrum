@@ -384,7 +384,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 - Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5): Not Started · [plan](AUDIO/PLAN.md)
 - Both routes have a measured outcome for the 8.33 ms tail at 67% output (V1-FRAME-COST WP8): In Progress · [plan](V1-FRAME-COST/PLAN.md) · [latest review](../../.orchestrate/evidence/V1-FRAME-COST/WP8-review.md)
-- MATCH-HOSTING's design: Design Ready for Review · [design](MATCH-HOSTING/DESIGN.md) · [plan](MATCH-HOSTING/PLAN.md)
+- MATCH-HOSTING's design: Design Changes Requested · [design](MATCH-HOSTING/DESIGN.md) · [plan](MATCH-HOSTING/PLAN.md)
 
 ### Recently done
 
@@ -546,4 +546,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP5 of 5 · Not Started |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP8 of 10 · In Progress |
-| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | Design Ready for Review |
+| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | Design Changes Requested |
