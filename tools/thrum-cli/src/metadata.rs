@@ -18,14 +18,17 @@ pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> 
     let diagnostic = String::from_utf8_lossy(&output.stderr);
     let stale = diagnostic.contains("--locked")
         && (diagnostic.contains("lock file") || diagnostic.contains("lockfile"));
-    if legacy.is_some() || (directory.join("Cargo.lock").exists() && !stale) {
+    if legacy.is_some() {
         return parse(&output);
     }
     // Let Cargo resolve a missing or stale lockfile outside the game first.
     // A mismatched tool must never rewrite the game's lockfile.
     let workspace = workspace_root(directory)?;
-    let scratch = Scratch::mirror(&workspace, directory)?;
-    let member = scratch.0.join(directory.strip_prefix(&workspace)?);
+    if workspace.join("Cargo.lock").exists() && !stale {
+        return parse(&output);
+    }
+    let (_scratch, copied_workspace) = Scratch::mirror(&workspace, directory)?;
+    let member = copied_workspace.join(directory.strip_prefix(&workspace)?);
     let document = parse(&resolve(&member, false, false)?)?;
     source::require_match(&document, package(&document, &member)?, None)?;
     let document = parse(&resolve(directory, false, false)?)?;
@@ -95,14 +98,34 @@ fn parse(output: &Output) -> Result<Value> {
 struct Scratch(PathBuf);
 
 impl Scratch {
-    fn mirror(workspace: &Path, game: &Path) -> Result<Self> {
+    fn mirror(workspace: &Path, game: &Path) -> Result<(Self, PathBuf)> {
         let root = std::env::temp_dir()
             .canonicalize()?
             .join(format!("thrum-resolve-{}", std::process::id()));
         fs::create_dir(&root)?;
         let scratch = Self(root);
-        mirror_branch(workspace, &scratch.0, game.strip_prefix(workspace)?)?;
-        Ok(scratch)
+        // Keep the workspace's whole ancestor path so `../` dependencies
+        // work at any depth. Only the workspace and its game branch need
+        // writable copies. Siblings at each level are read-only inputs to
+        // Cargo metadata, just like local dependencies inside the workspace.
+        let filesystem = workspace.ancestors().last().ok_or("no filesystem root")?;
+        let mut source = filesystem.to_path_buf();
+        let mut dest = scratch.0.clone();
+        for component in workspace.strip_prefix(filesystem)?.components() {
+            let next = component.as_os_str();
+            for entry in fs::read_dir(&source)? {
+                let entry = entry?;
+                if entry.file_name() != next && entry.path() != scratch.0 {
+                    link(&entry.path(), &dest.join(entry.file_name()))?;
+                }
+            }
+            source.push(next);
+            dest.push(next);
+            fs::create_dir(&dest)?;
+        }
+        mirror_branch(workspace, &dest, game.strip_prefix(workspace)?)?;
+        // Keep the cleanup root distinct from the writable workspace copy.
+        Ok((scratch, dest))
     }
 }
 

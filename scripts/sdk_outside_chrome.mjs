@@ -171,11 +171,13 @@ try {
     const file = String(nextRecord++).padStart(3, '0') + '-' + label + '.png';
     await fs.writeFile(path.join(output, file), png(raw.meta.width, raw.meta.height, rgba));
     let magenta = 0;
+    let cyan = 0;
     for (let at = 0; at < rgba.length; at += 4) {
       if (rgba[at] > 165 && rgba[at + 1] < 95 && rgba[at + 2] > 165) magenta++;
+      if (rgba[at] < 115 && rgba[at + 1] > 170 && rgba[at + 2] > 130) cyan++;
     }
     const result = {
-      ...raw.meta, world: raw.world, file, magenta, origin: tab.origin,
+      ...raw.meta, world: raw.world, file, magenta, cyan, origin: tab.origin,
       game_starts: await evaluate('window.thrumGameStarts'),
       mode: 'fixed', sample: tab.sample, sample_ms: tab.sample * 1000 / 60,
       rgba_sha256: createHash('sha256').update(rgba).digest('hex'),
@@ -224,6 +226,26 @@ try {
     const restarted = await picture('reloaded');
     assert.equal(restarted.world.scene, started.world.scene);
     assert.equal(restarted.world.pose[1], -3);
+  } else if (game === 'first-sheet') {
+    assert.equal(started.cyan, 0);
+    assert.equal(await evaluate('window.thrumStore'), null);
+    await key('KeyD', true);
+    await step(6);
+    await key('KeyD', false);
+    const steered = await picture('sheetless-steering');
+    assert.ok(steered.world.pose[0] > started.world.pose[0] + 0.1);
+    const dir = path.join(path.dirname(source), '..', 'assets');
+    await fs.mkdir(dir, { recursive: true });
+    await fs.rename(sheet, path.join(dir, 'ship'));
+    await replace(source, await fs.readFile(edited));
+    tab = await ready(tab.origin);
+    capturing = false;
+    await step(6);
+    const published = await picture('first-sheet');
+    assert.ok(published.cyan > 10);
+    assert.equal(published.world.scene_type, started.world.scene_type);
+    assert.ok(await evaluate('window.thrumAssetGeneration'));
+    assert.equal(await evaluate('location.origin + "/"'), url);
   } else {
     assert.equal(started.world.scene_references[0], 'rooftops');
     assert.match(started.world.scene_type, /::rules::Level$/);

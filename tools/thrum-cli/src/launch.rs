@@ -27,7 +27,7 @@ pub(crate) fn run(
     if command.mode == Mode::Web {
         let wasm = build(cargo, digest, true)?;
         let watch = cargo.assets.watch(true)?;
-        let origin = watch.as_ref().and_then(catalog::AssetWatch::origin);
+        let origin = watch.origin();
         return web::serve(cargo, command, output, &wasm, origin.as_deref());
     }
     let executable = build(cargo, digest, false)?;
@@ -40,7 +40,7 @@ pub(crate) fn run(
         let _watch = if command.mode == Mode::Shot {
             None
         } else {
-            cargo.assets.watch(false)?
+            Some(cargo.assets.watch(false)?)
         };
         let result = native(cargo, command, &executable, None)?.wait()?;
         return if result.success() {
@@ -51,7 +51,7 @@ pub(crate) fn run(
     }
     let watch = cargo.assets.watch(false)?;
     let session = Session::new(output)?;
-    let mut changes = changes::Changes::new(cargo)?;
+    let mut edits = Edits::new(cargo)?;
     let mut generation = 0;
     let mut child = Running(native(
         cargo,
@@ -68,8 +68,8 @@ pub(crate) fn run(
                 Err(format!("game exited with {status}").into())
             };
         }
-        if changes.ready()? {
-            let edition = reload(cargo, output, command).and_then(|(path, assets)| {
+        if let Some(edition) = edits.ready(cargo, output, command)? {
+            let edition = edition.and_then(|(path, assets)| {
                 Ok((copy_executable(&path, &session, generation + 1)?, assets))
             });
             match edition {
@@ -160,12 +160,58 @@ fn native(
     Ok(launch.spawn()?)
 }
 
-pub(super) fn reload(
+struct Edits<'a> {
+    changes: changes::Changes<'a>,
+    pending: Option<(catalog::Assets, Option<thrum_asset::Head>)>,
+}
+
+impl<'a> Edits<'a> {
+    fn new(cargo: &'a Cargo<'_>) -> Result<Self> {
+        Ok(Self {
+            changes: changes::Changes::new(cargo)?,
+            pending: None,
+        })
+    }
+
+    fn ready(
+        &mut self,
+        cargo: &Cargo<'_>,
+        output: &Path,
+        command: &GameCommand,
+    ) -> Result<Option<Result<(PathBuf, catalog::Assets)>>> {
+        if self.changes.ready()? {
+            self.pending = match cargo.assets.refresh(cargo.directory, command.json) {
+                Ok(assets) => Some((assets, None)),
+                Err(error) => {
+                    self.pending = None;
+                    return Ok(Some(Err(error)));
+                }
+            };
+        }
+        let Some((assets, head)) = &mut self.pending else {
+            return Ok(None);
+        };
+        match assets.sheets_published(head) {
+            Ok(false) => Ok(None),
+            // The old game keeps running while the cooker publishes.
+            Ok(true) => Ok(self
+                .pending
+                .take()
+                .map(|(assets, _)| reload(cargo, output, command, assets))),
+            Err(error) => {
+                self.pending = None;
+                Ok(Some(Err(error)))
+            }
+        }
+    }
+}
+
+fn reload(
     cargo: &Cargo<'_>,
     output: &Path,
     command: &GameCommand,
+    assets: catalog::Assets,
 ) -> Result<(PathBuf, catalog::Assets)> {
-    let assets = cargo.assets.refresh(cargo.directory, command.json)?;
     let rebuilt = Cargo {
         assets: &assets,
         ..cargo.clone()

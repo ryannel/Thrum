@@ -14,7 +14,7 @@ use std::{
 
 use serde_json::Value;
 
-use super::{Session, changes::Changes};
+use super::{Edits, Session};
 use crate::{Result, args::GameCommand, rules::Cargo};
 
 const PAGE: &str = include_str!("../../support/play.html");
@@ -66,18 +66,22 @@ pub(super) fn serve(
             .replace('>', "&gt;");
         format!("data-scene=\"{scene}\"")
     });
-    let template = PAGE
-        .replace("__THRUM_ASSET_ORIGIN__", &serde_json::to_string(&origin)?)
-        .replace("__THRUM_SCENE__", &scene);
+    let page = |generation: u64, has_sheets: bool| -> Result<String> {
+        let origin = serde_json::to_string(&origin.filter(|_| has_sheets))?;
+        Ok(PAGE
+            .replace("__THRUM_ASSET_ORIGIN__", &origin)
+            .replace("__THRUM_SCENE__", &scene)
+            .replace("__THRUM_GENERATION__", &generation.to_string()))
+    };
     let initial = Edition {
         generation: 1,
         root,
-        page: template.replace("__THRUM_GENERATION__", "1"),
+        page: page(1, cargo.assets.has_sheets())?,
         resume: None,
         latest: None,
     };
     let server = Server::start(initial)?;
-    let mut changes = Changes::new(cargo)?;
+    let mut edits = Edits::new(cargo)?;
     let mut generation = 1;
     loop {
         if server
@@ -87,19 +91,21 @@ pub(super) fn serve(
         {
             return Err("the game server stopped unexpectedly".into());
         }
-        if changes.ready()? {
+        if let Some(rebuilt) = edits.ready(cargo, output, options)? {
             let next = generation + 1;
             let root = session.0.join(next.to_string());
-            let rebuilt =
-                super::reload(cargo, output, options).and_then(|(wasm, _)| bind(&wasm, &root));
+            let rebuilt = rebuilt.and_then(|(wasm, assets)| {
+                bind(&wasm, &root)?;
+                page(next, assets.has_sheets())
+            });
             match rebuilt {
-                Ok(()) => {
+                Ok(page) => {
                     let mut edition = server.edition.lock().expect("game server edition");
                     let resume = edition.latest.take().or_else(|| edition.resume.take());
                     *edition = Edition {
                         generation: next,
                         root,
-                        page: template.replace("__THRUM_GENERATION__", &next.to_string()),
+                        page,
                         resume,
                         latest: None,
                     };

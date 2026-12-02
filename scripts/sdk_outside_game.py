@@ -462,6 +462,52 @@ def prove_mac(folder, log):
     with mac_window(log, tool, env, folder / "second", level, "--scene", 'Level(def: "foundry")') as window:
         ready_window(log, level, window, activator)
         assert capture(level, "foundry", window)["world"]["scene_references"] == ["foundry"]
+    prove_first_sheet(folder, log, tool, env, activator)
+
+
+def sheetless_game(folder, log, tool, env):
+    run(log, [tool, "new", "first-sheet", "--template", "2d"], folder, env)
+    game = folder / "first-sheet"
+    rules = game / "src/rules.rs"
+    original = rules.read_bytes()
+    edit(rules, "use crate::art;\n", "")
+    edit(rules, "(Transform2d::at(0, SHIP_START_Y), Sprite::new(art::ship::SHIP))",
+         "Transform2d::at(0, SHIP_START_Y)")
+    sheet = folder / "unpublished-assets"
+    (game / "assets").rename(sheet)
+    return game, rules, original, sheet
+
+
+def prove_first_sheet(folder, log, tool, env, activator):
+    game, rules, original, sheet = sheetless_game(folder, log, tool, env)
+    captures = EVIDENCE / "native" / "first-sheet"
+    captures.mkdir(exist_ok=True)
+    for previous in captures.iterdir():
+        previous.unlink()
+    with mac_window(log, tool, env, game, captures) as window:
+        pid = ready_window(log, captures, window, activator)
+        before, _ = steering(captures, window, "sheetless")
+        executable = Path(subprocess.check_output(
+            ["ps", "-o", "comm=", "-p", str(pid)], text=True).strip())
+        head = executable.parent.parent / "store" / "HEAD"
+        assert before["rgba_cyan"] == 0 and not head.exists()
+        # Add the sheet and save its rule in the same edit, without waiting for
+        # the cooker first. The tool must converge without a second source save.
+        (game / "assets").mkdir(exist_ok=True)
+        (sheet / "ship").rename(game / "assets/ship")
+        atomic_write(rules, original)
+        rebuilt = ready_window(log, captures, window, activator, previous=pid)
+        after, walked = steering(captures, window, "first-sheet",
+                                 lambda frame: frame["rgba_cyan"] > 10)
+        assert head.is_file() and window.poll() is None
+        assert "pub const SHIP: ::thrum::SpriteAsset" in (game / "src/art.rs").read_text()
+        assert before["world"]["scene_type"] == after["world"]["scene_type"]
+        fixed_native(log, game, env, rebuilt, EVIDENCE / "fixed-native" / "first-sheet",
+                     "first cooked sheet in the same tool session", after, "D")
+        receipt = {"run_pid": window.pid, "game_pids": [pid, rebuilt],
+                   "head": head.read_bytes().hex(), "before": before, "after": after,
+                   "steered": walked["world"]["pose"]}
+        (captures / "publication.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
 def _magenta_capture(folder, player):
@@ -585,7 +631,14 @@ def prove_chrome(folder, log):
     edited = folder / "edited.png"
     run(log, ["ffmpeg", "-v", "error", "-i", sheet, "-vf",
               "lutrgb=r=255:g=0:b=255", "-frames:v", "1", edited], ROOT)
-    for game, template in [(first, "2d"), (second, "platformer")]:
+    empty, empty_rules, initial_rules, first_assets = sheetless_game(folder, log, tool, env)
+    saved_rules = folder / "with-first-sheet.rs"
+    saved_rules.write_bytes(initial_rules)
+    for game, template, rules, asset, replacement in [
+        (first, "2d", detached, sheet, edited),
+        (second, "platformer", second / "src/rules.rs", sheet, edited),
+        (empty, "first-sheet", empty_rules, first_assets / "ship", saved_rules),
+    ]:
         captures = EVIDENCE / ("chrome-" + template)
         captures.mkdir(exist_ok=True)
         for previous in captures.iterdir():
@@ -603,8 +656,7 @@ def prove_chrome(folder, log):
             run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
             run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
                       ROOT / "scripts" / "sdk_outside_chrome.mjs", url, captures,
-                      template, profile, detached if template == "2d" else game / "src/rules.rs",
-                      sheet, edited], ROOT)
+                      template, profile, rules, asset, replacement], ROOT)
     assert (first / "src/lib.rs").read_bytes() == parent
 
 

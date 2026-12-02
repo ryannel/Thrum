@@ -99,7 +99,7 @@ fn a_stale_lock_is_resolved_without_writing_the_game() {
 }
 
 #[test]
-fn a_nested_workspace_member_resolves_inherited_dependencies_without_writes() {
+fn nested_workspace_resolves_inherited_and_sibling_paths_without_writes() {
     if cfg!(windows) {
         return;
     }
@@ -108,7 +108,8 @@ fn a_nested_workspace_member_resolves_inherited_dependencies_without_writes() {
     let root = fixture.0.join("workspace");
     let game = root.join("games/ship");
     let helper = root.join("helper");
-    for package in [&engine, &game, &helper] {
+    let sibling = fixture.0.join("ship-rules");
+    for package in [&engine, &game, &helper, &sibling] {
         fs::create_dir_all(package.join("src")).unwrap();
         fs::write(package.join("src/lib.rs"), "").unwrap();
     }
@@ -156,6 +157,19 @@ edition.workspace = true
 [dependencies]
 thrum.workspace = true
 helper.workspace = true
+ship-rules = { path = "../../../ship-rules" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        sibling.join("Cargo.toml"),
+        r#"
+[package]
+name = "ship-rules"
+version = "0.1.0"
+edition = "2024"
+[package.metadata.thrum]
+rules = true
 "#,
     )
     .unwrap();
@@ -203,7 +217,7 @@ helper = {{ path = "helper" }}
         if !stale_lock {
             fs::remove_file(root.join("Cargo.lock")).unwrap();
         }
-        let before = snapshot(&root);
+        let before = snapshot(&fixture.0);
         for args in COMMANDS {
             let refused = Command::new(env!("CARGO_BIN_EXE_thrum"))
                 .args(*args)
@@ -227,7 +241,10 @@ helper = {{ path = "helper" }}
                 )),
                 "{message}"
             );
-            assert!(snapshot(&root) == before, "{args:?} wrote workspace files");
+            assert!(
+                snapshot(&fixture.0) == before,
+                "{args:?} wrote fixture files"
+            );
         }
     }
 }
