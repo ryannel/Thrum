@@ -386,3 +386,11 @@
   Verified on the M3 Max with orchestrate 3.5.1 outside item checks.
   [WP6.1 focused test](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/quiet-dispatch.log) ·
   [WP6.2 full suite, 28 tests](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite.log)
+
+- 2026-12-02 WP6 review repair. The scheduled exact fixture finds the bisect verdict by midpoint revision,
+  preserving the legacy route and culprit assertions after orchestrate added an earlier good-revision recheck.
+  The two verdict-only cases have their own timing allowance for confirmation. The timed handoff is unchanged.
+  Verified on the M3 Max with orchestrate 3.6.0 outside item checks, with no failures or skips in all 28 tests.
+  [WP6.1 focused test](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/quiet-dispatch-final.log) ·
+  [WP6.2 full suite](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite-final.log) ·
+  [Source inspection](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/scheduler-row-audit.md)
