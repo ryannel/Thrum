@@ -2555,6 +2555,35 @@
         "by": "plan",
         "task": "Diagnose GATE-TIME WP24. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, s",
         "at": "2026-12-02T22:32:10Z"
+      },
+      "ready_for_review": {
+        "commit": "a8b621db889c4d1103254c672990406559581a4f",
+        "checked": "a8b621db889c4d1103254c672990406559581a4f",
+        "at": "2026-12-02T23:48:16Z",
+        "reused": [
+          "WP24.3"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 109258,
+          "cached": 20480768,
+          "output": 33979,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 265003,
+          "cached": 34752256,
+          "output": 64976,
+          "turns": 3
+        }
       }
     },
     "WP25": {
