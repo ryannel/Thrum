@@ -656,7 +656,7 @@
         {
           "verdict": "fail",
           "commit": "283d22a8dd937235f9fc54feded3d8a4c7f09007",
-          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review-1.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "pass",
@@ -698,6 +698,43 @@
             "turns": 1
           },
           "at": "2026-12-02T12:58:52Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "aeada8b33286ccc91aa526c45cdce2d84bc825eb",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "fail",
+            "WP7.4": "pass",
+            "WP7.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Cooked warmup frames in the ray and valley fixtures still use a ten-second GPU wait",
+              "item": "WP7.3",
+              "different": "The earlier capture finding concerned mapping pixels from a read-only endpoint. That path is fixed. This wait is inside draw_endpoint for intermediate render-only submissions while cooked content becomes drawable.",
+              "repeat": false
+            }
+          ],
+          "summary": "Four items pass. The three previous findings are fixed, and all five named checks passed on the checked revision. WP7.3 still fails because the ray and valley fixtures can reject a healthy GPU submission after ten seconds while warming up cooked content.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 150794,
+            "cached": 5645952,
+            "output": 15113,
+            "turns": 1
+          },
+          "at": "2026-12-02T19:06:03Z"
         }
       ],
       "authorised": {

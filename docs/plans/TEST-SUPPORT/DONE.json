@@ -401,7 +401,7 @@
     {
       "id": "WP7",
       "name": "The game\u2019s GPU tests wait for submitted work and advance the world on demand",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The same submitted pixels, frame identities and committed ticks decide the GPU correctness cases on a busy Mac. Genuine device errors, overload and hangs remain observable.",
       "items": [
         {
@@ -434,8 +434,8 @@
           "check": "cargo nextest run --locked --offline -p v1-game --lib --no-tests=fail -E 'test(=host::world::tests::inline_overload_reports_once_and_drains_over_display_drives)' && cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(gpu_progress_under_controlled_delay)'",
           "ask": "Does gpu_progress_under_controlled_delay confirm the original submission on delayed success and the producer error on failure? In a child running as plain cargo test would, with normal output capture and no runner watchdog, does a connected silent producer trigger the kit\u2019s own nonzero exit and visible operation and frame, tick or generation? Check the child result against an independent outer bound and verify that a delivered result disarms the guard. Does the clock regression hold time fixed before one tick, and does the overload control use the production queue and service limits? Trace the fixture table to the shared support, including the autonomous-world integration case on native proving builds.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/review-fix/WP7.3.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
@@ -464,22 +464,13 @@
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Shared fixture captures still expire after ten seconds",
+          "name": "Cooked warmup frames in the ray and valley fixtures still use a ten-second GPU wait",
           "item": "WP7.3",
-          "repeat": false
-        },
-        {
-          "name": "Status publication switches restart the watchdog on every draw",
-          "item": "WP7.3",
-          "repeat": false
-        },
-        {
-          "name": "Effect and mesh-stage waits omit the submitted tick",
-          "item": "WP7.3",
+          "different": "The earlier capture finding concerned mapping pixels from a read-only endpoint. That path is fixed. This wait is inside draw_endpoint for intermediate render-only submissions while cooked content becomes drawable.",
           "repeat": false
         }
       ]
