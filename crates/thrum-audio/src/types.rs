@@ -13,6 +13,8 @@ pub struct Config {
     pub outcomes: usize,
     /// Capacity of each of the sound and music tables.
     pub sounds: usize,
+    /// Most layers a track can register, from one to four. Defaults to four.
+    pub music_layers: usize,
     /// Length of a fade in or out, in frames.
     pub ramp_frames: u32,
     /// Maximal change in a gliding gain or pitch per frame.
@@ -31,6 +33,7 @@ impl Default for Config {
             commands: 256,
             outcomes: 512,
             sounds: 256,
+            music_layers: thrum_audio_format::MAX_MUSIC_LAYERS,
             ramp_frames: 128,
             glide_step: 1.0 / 128.0,
             knee: 0.75,
@@ -64,6 +67,8 @@ pub enum Error {
     UnknownMusic,
     /// The track was already registered complete.
     CompleteMusic,
+    /// A cooked track exceeds the configured layer capacity.
+    MusicLayerCapacity,
     /// A replacement must have the same names in the same order.
     MusicLayerNames,
     /// A music say must supply one finite gain per layer or none.
@@ -88,6 +93,7 @@ impl fmt::Display for Error {
             Self::MusicTableFull => "mix music table is full",
             Self::UnknownMusic => "music identity is not registered",
             Self::CompleteMusic => "the music track was supplied complete",
+            Self::MusicLayerCapacity => "cooked track exceeds the configured music layer capacity",
             Self::MusicLayerNames => "replacement has a different list of music layers",
             Self::MusicLayerGains => "expected one finite gain per music layer or none",
             Self::FadeTime => "music fade must be finite, nonnegative and fit in the frame counter",

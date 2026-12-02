@@ -150,3 +150,18 @@ fn one_named_layer_is_the_same_as_the_original_single_layer_format() {
         run(single_layer_fixture(5247, Some(5017), false, 0))
     );
 }
+
+#[test]
+fn the_handle_enforces_the_mix_layer_capacity_before_registering_bytes() {
+    use thrum_audio::Error;
+    let (mut h, _mix) = Handle::new(Config {
+        music_layers: 2,
+        ..Config::default()
+    })
+    .expect("two-layer mix");
+    let bytes = layered_fixture(160, None, false, &LAYER_NAMES);
+    assert_eq!(h.add_music(&bytes), Err(Error::MusicLayerCapacity));
+    assert_eq!(h.begin_music(&bytes), Err(Error::MusicLayerCapacity));
+    let bytes = layered_fixture(160, None, false, &LAYER_NAMES[..2]);
+    assert!(h.add_music(&bytes).is_ok());
+}

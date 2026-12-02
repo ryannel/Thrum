@@ -34,6 +34,7 @@ struct Receiver {
     sounds: BTreeMap<usize, Vec<u8>>,
     retired: Vec<(usize, usize)>,
     tracks: Tracks,
+    music_layers: usize,
     music: BTreeMap<u32, (usize, u32)>,
     retired_music: Vec<(u32, usize)>,
     snapshot: Snapshot,
@@ -141,6 +142,7 @@ extern "C" fn audio_web_init(
     glide_step: f32,
     knee: f32,
     emitter_margin: f32,
+    music_layers: usize,
 ) -> bool {
     let config = Config {
         one_shots,
@@ -152,6 +154,7 @@ extern "C" fn audio_web_init(
         glide_step,
         knee,
         emitter_margin,
+        music_layers,
     };
     let Ok((handle, mix)) = Handle::new(config) else {
         return false;
@@ -172,6 +175,7 @@ extern "C" fn audio_web_init(
                 sounds: BTreeMap::new(),
                 retired: Vec::with_capacity(slots),
                 tracks: Tracks::new(sounds + commands * 2 + 20),
+                music_layers,
                 music: BTreeMap::new(),
                 retired_music: Vec::new(),
                 snapshot: Snapshot::new(config.emitters),
@@ -636,7 +640,7 @@ extern "C" fn audio_web_worklet_music(key: u32, length: usize, first: bool) -> b
             if receiver.music.contains_key(&key) {
                 return false;
             }
-            let Ok((data, next)) = Handle::music_transfer(bytes) else {
+            let Ok((data, next)) = Handle::music_transfer(bytes, receiver.music_layers) else {
                 return false;
             };
             let Some(slot) = receiver.tracks.try_add(Track { key, data }) else {

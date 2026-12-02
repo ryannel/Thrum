@@ -32,7 +32,14 @@ pub enum AudioKind {
 #[serde(deny_unknown_fields)]
 pub(crate) struct MusicSettings {
     loop_seconds: Option<f64>,
+    #[serde(default, deserialize_with = "requested_layers")]
     layers: Option<Vec<PathBuf>>,
+}
+
+fn requested_layers<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<PathBuf>>, D::Error> {
+    serde::Deserialize::deserialize(deserializer).map(Some)
 }
 
 pub(crate) fn is_music_description(path: &Path) -> bool {

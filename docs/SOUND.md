@@ -142,7 +142,7 @@ after the run. Await `output.close()` to collect the final outcomes and release 
 orderly reopen preserves counters and resumes the continuing sources from their stopped positions.
 
 `AudioHandle.create(moduleBytes, config)` accepts the mix settings `oneShots`, `emitters`,
-`commands`, `outcomes`, `sounds`, `rampFrames`, `glideStep`, `knee` and `emitterMargin`.
+`commands`, `outcomes`, `sounds`, `musicLayers` (one to four), `rampFrames`, `glideStep`, `knee` and `emitterMargin`.
 Omitted values use the default mix configuration. The browser uses the same settings for both
 its game-side handle and the worklet.
 

@@ -26,9 +26,9 @@ export class AudioHandle {
         if (WebAssembly.Module.imports(module).length) throw new AudioHandleError('mix module has imports');
         const { exports: wasm } = await WebAssembly.instantiate(module);
         const options = { ...defaults, ...config };
-        for (const key of ['oneShots', 'emitters', 'commands', 'outcomes', 'sounds', 'rampFrames']) {
-            const minimum = ['commands', 'outcomes', 'rampFrames'].includes(key) ? 1 : 0;
-            const maximum = key === 'rampFrames' ? 0xffffffff : 65536;
+        for (const key of ['oneShots', 'emitters', 'commands', 'outcomes', 'sounds', 'rampFrames', 'musicLayers']) {
+            const minimum = ['commands', 'outcomes', 'rampFrames', 'musicLayers'].includes(key) ? 1 : 0;
+            const maximum = {rampFrames: 0xffffffff, musicLayers: defaults.musicLayers}[key] ?? 65536;
             if (!Number.isSafeInteger(options[key]) || options[key] < minimum || options[key] > maximum) {
                 throw new AudioHandleError(`invalid ${key} capacity`);
             }

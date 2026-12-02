@@ -92,6 +92,7 @@ impl Handle {
         if config.commands == 0
             || config.outcomes == 0
             || config.outcomes > isize::MAX as usize / 256
+            || !(1..=MAX_MUSIC_LAYERS).contains(&config.music_layers)
             || config.ramp_frames == 0
             || !(0.0 < config.glide_step && config.glide_step <= 1.0)
             || !(0.0..1.0).contains(&config.knee)
@@ -442,6 +443,7 @@ impl Handle {
         {
             return Err(Error::MusicLayerNames);
         }
+        self.check_layer_capacity(layout)?;
         let slot = self.store_track(Data::Complete {
             layout,
             bytes: product.into(),
@@ -468,12 +470,18 @@ impl Handle {
     /// # Errors
     /// Returns a format or storage error, or [Error::MusicTableFull].
     pub fn begin_music(&mut self, first_piece: &[u8]) -> Result<MusicId, Error> {
-        let (track, next) = Self::music_transfer(first_piece)?;
+        let (track, next) = Self::music_transfer(first_piece, self.config.music_layers)?;
         self.insert_track(track, next)
     }
 
-    pub(crate) fn music_transfer(first_piece: &[u8]) -> Result<(Data, u32), Error> {
+    pub(crate) fn music_transfer(
+        first_piece: &[u8],
+        capacity: usize,
+    ) -> Result<(Data, u32), Error> {
         let layout = MusicLayout::open(first_piece)?;
+        if layout.layers() > capacity {
+            return Err(Error::MusicLayerCapacity);
+        }
         layout.validate_prefix(first_piece, 0)?;
         let mut next = 0;
         let transfer = Transfer::new(layout)?;
@@ -518,7 +526,15 @@ impl Handle {
         Ok(slot)
     }
 
+    fn check_layer_capacity(&self, layout: MusicLayout) -> Result<(), Error> {
+        if layout.layers() > self.config.music_layers {
+            return Err(Error::MusicLayerCapacity);
+        }
+        Ok(())
+    }
+
     fn insert_track(&mut self, track: Data, next: u32) -> Result<MusicId, Error> {
+        self.check_layer_capacity(track.layout())?;
         let id = MusicId(self.track_slots.len());
         if id.index() == self.config.sounds {
             return Err(Error::MusicTableFull);
@@ -582,7 +598,7 @@ impl Handle {
         let frames = (frames as u32).max(self.config.ramp_frames);
         let mut gains = [1.0; MAX_MUSIC_LAYERS];
         for (out, gain) in gains.iter_mut().zip(layer_gains) {
-            *out = gain.clamp(0.0, 1.0);
+            *out = if *gain <= 0.0 { 0.0 } else { gain.min(1.0) };
         }
         self.send_music(track, gains, frames, None);
         self.tracks.collect();
