@@ -356,6 +356,11 @@ pub(super) struct World {
 }
 
 impl World {
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn wants_pointer(&self) -> bool {
+        self.game.lock().expect("SDK world").wants_pointer()
+    }
+
     pub(super) fn witness(&self) -> serde_json::Value {
         let game = self.game.lock().expect("SDK world");
         let state = &game.authority.state;

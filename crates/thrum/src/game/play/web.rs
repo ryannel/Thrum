@@ -141,7 +141,9 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     set(&api, "rewind", &rewind.into_js_value());
     let state = Rc::clone(&page);
     let capture_request = Closure::<dyn FnMut() -> bool>::new(move || {
-        state.borrow().game.pointer_capture().unwrap_or(false)
+        // A gesture can arrive right after a frame function changes context,
+        // before the next browser frame transfers the game's readback.
+        state.borrow().shell.host().world().wants_pointer()
     });
     set(&api, "wantsPointer", &capture_request.into_js_value());
     let state = Rc::clone(&page);
