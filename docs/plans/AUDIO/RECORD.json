@@ -920,7 +920,7 @@
         {
           "verdict": "fail",
           "commit": "d455c691ed4d5dfc73df7ce598b8b33530fd9959",
-          "review": ".orchestrate/evidence/AUDIO/WP5-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review-1.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass",
@@ -966,6 +966,41 @@
             "turns": 1
           },
           "at": "2026-12-02T14:41:32Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "39e0198bb85304f64f7b378c7342b8f27cac8efd",
+          "review": ".orchestrate/evidence/AUDIO/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "pass",
+            "WP5.11": "pass"
+          },
+          "summary": "WP5 passes all eleven items. A save during cooking now keeps the last good music track available in every published generation, and both handle regressions from the previous review are resolved. The Mac and Chrome taps preserve the layer timing and gains, including the unfinished cross-fade across a Chrome output reopen.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 149515,
+            "cached": 5257472,
+            "output": 12794,
+            "turns": 1
+          },
+          "at": "2026-12-02T19:04:25Z"
         }
       ],
       "authorised": {
@@ -999,6 +1034,13 @@
           "output": 183878,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "39e0198bb85304f64f7b378c7342b8f27cac8efd",
+        "review": ".orchestrate/evidence/AUDIO/WP5-review.md",
+        "checked": "f23a20e9e872f6cc9e7ea9aca670dff3a2d57801",
+        "at": "2026-12-02T19:04:25Z"
       }
     }
   },

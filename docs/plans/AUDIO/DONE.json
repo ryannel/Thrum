@@ -482,7 +482,7 @@
     {
       "id": "WP5",
       "name": "Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Layered music as Godot 4's AudioStreamSynchronized and FMOD's multi-track instruments give it: layers that never drift apart and levels that never step. Held as WP2 holds music: on the frames in the buffer and one digest on every output. No item here is judged by ear: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
       "items": [
         {
@@ -527,7 +527,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP5/WP5.3-review-repair.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP5-review.md"
         },
         {
@@ -635,22 +635,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "A racing layer description save removes the last good track",
-          "item": "WP5.3",
-          "repeat": false
-        },
-        {
-          "name": "Full music tables allocate the rejected track",
-          "repeat": false
-        },
-        {
-          "name": "Layer gain validation bypasses the audio record",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
