@@ -1,6 +1,7 @@
 """The exit's west lookout and basin, on the dry valley's terrain grid."""
 
 import math
+from functools import lru_cache
 import struct
 
 import generate as valley
@@ -16,31 +17,30 @@ def elevation(x, z):
     if x >= -8 or x <= -4800:
         return base
 
-    # Fractured shelves step around the opening rather than tracing one
-    # smooth arc. One blunt tongue overhangs the low apron on each side.
-    rim_window = smooth(-47, -24, z) * (1 - smooth(61, 110, z))
-    retreat = (33 + 10 * math.exp(-((z - 15) / 8)**2)
-               - 17 * math.exp(-((z - 6) / 3.5)**2)
-               - 7 * math.exp(-((z + 2) / 2.5)**2)
-               - 12 * math.exp(-((z + 11) / 5)**2)
-               - 14 * math.exp(-((z - 36) / 8)**2)
-               + 5.5 * valley.noise(34, z, 8)
-               + 2.8 * valley.noise(11, z, 3.8))
-    shift = retreat * rim_window * smooth(-140, -76, x) * (1 - smooth(-19, -8, x))
-    rim = valley.ground(x - shift, z) if shift else base
-    rim_fraction = (x - shift + 55) / 9
-    # Break the lip height as well as its setback. Neither the relief nor
-    # the abrupt steps run back onto the shelf where the camera travels.
-    rim += rim_window * math.exp(-rim_fraction**2) * (
-        3.4 * valley.noise(x + 70, z, 7.5) + 2.0 * valley.noise(x - 9, z, 3.1)
-        + 2.5 * valley.noise(x, z, 17))
+    # The edge retreats into the wash in two unequal cuts. Give the
+    # exposed rock benches and short risers, not one continuous ramp.
+    rim_window = smooth(-43, -15, z) * (1 - smooth(61, 110, z))
+    retreat = (30 + 9 * math.exp(-((z - 9) / 10)**2)
+               - 15 * math.exp(-((z + 11) / 6)**2)
+               - 11 * math.exp(-((z - 38) / 7)**2)
+               + 5.0 * valley.noise(34, z, 8)
+               + 2.4 * valley.noise(11, z, 3.8))
+    shift = retreat * smooth(-140, -76, x) * (1 - smooth(-19, -8, x))
+    rim_x = x - shift
+    rim = valley.ground(rim_x, z)
+    scarp = math.exp(-((rim_x + 61) / 19)**2)
+    joints = valley.noise(x + .47 * z, z, 5.3) + .36 * valley.noise(x, z, 2.2)
+    seam = rim_x + .48 * z + 4.0 * valley.noise(110, z, 9.0)
+    beds = sum(rise * (smooth(edge, edge + 1.8, seam) - smooth(edge + 6, edge + 13, seam))
+               for edge, rise in ((-86, 7.5), (-72, 10.0), (-59, 5.0), (-46, 3.5)))
+    rim = base + rim_window * (rim - base + scarp * (beds + joints * 4.5))
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
     land = 0.
     for cx, cz, rx, rz, rise, rock in (
-        (-166, 112, 82, 91, 109, False),
-        (-291, -118, 127, 92, 123, False),
+        (-160, 96, 91, 73, 84, True),
+        (-286, -132, 140, 88, 98, True),
         (-445, 247, 158, 118, 140, True),
         (-758, -248, 238, 127, 151, True),
         (-1053, 257, 227, 159, 153, True),
@@ -58,7 +58,11 @@ def elevation(x, z):
             profile = (.31 * (1 - smooth(.48, .68, r))
                        + .30 * (1 - smooth(.61, .97, r))
                        + .39 * (1 - smooth(.85, 1.40, r)))
-            profile *= .94 + .06 * valley.noise(x + cx, z, 63)
+            # Fracture the cap and interrupt the talus with diagonal benches.
+            rock_joint = abs(valley.noise(x + .64 * z, z, 19))
+            bench = (smooth(.50, .58, r) - smooth(.71, .86, r))
+            profile = profile * (.96 + .09 * valley.noise(x + cx, z, 33))
+            profile += bench * (.15 * rock_joint - .06)
         else:
             profile = math.exp(-max(0., math.hypot(along, across) + rough)**1.75)
         land += rise * profile
@@ -91,51 +95,149 @@ def elevation(x, z):
     return rim + basin * (land + dunes)
 
 
+def protected(x, z):
+    # All four authored views face north. Preserve their entire horizontal
+    # cone, including the raised night view, and the flythrough inside it.
+    return x >= -8 or x >= -.90 * max(0., 16 - z) - 3
+
+
 def mesh():
-    xs, zs = valley.terrain_axes()
-    # Add an even number of columns to each refined interval so the original
-    # diagonal parity survives outside it, especially on the western skyline.
-    refined = []
-    for a, b in zip(xs, xs[1:]):
-        refined.append(a)
-        spacing = (1.3 if -85 <= a < -8 else 12 if -900 <= a < -85 else
-                   65 if -4400 <= a < -900 else math.inf)
-        added = 2 * int((b - a) / (2 * spacing)) if math.isfinite(spacing) else 0
-        refined.extend(a + (b - a) * i / (added + 1) for i in range(1, added + 1))
-    refined.append(xs[-1])
-    refined = sorted(set(refined))
-    # Round positions first, as the cooker reads the glTF float32 lanes.
-    points = [struct.unpack('<3f', struct.pack('<3f', x, elevation(x, z), z))
-              for z in zs for x in refined]
-    nx, nz = len(refined), len(zs)
-    assert len(points) < 65536
-    normals = [valley.heightfield_normal(points, i, nx, nz) for i in range(len(points))]
-    uv = [valley.ground_uv(x, z) for z in zs for x in refined]
-    splits = {}
+    points, normals, uv, original = valley.terrain()
+    x_axis, z_axis = valley.terrain_axes()
+    nx, nz = len(x_axis), len(z_axis)
+    xs = [points[i][0] for i in range(nx)]
+    zs = [points[j * nx][2] for j in range(nz)]
+    base_count = len(points)
 
-    def corner(i, j, ci, cj):
-        k = j * nx + i
-        x, _, z = points[k]
-        x_side = (1 if i == ci else -1) if x == valley.LOOKOUT_X_EDGES[1] else 0
-        z_side = (1 if j == cj else -1) if z in valley.LOOKOUT_Z_EDGES else 0
-        if not (x_side or z_side):
-            return k
-        key = k, x_side, z_side
-        if key not in splits:
-            splits[key] = len(points)
-            points.append(points[k])
-            uv.append(uv[k])
-            normals.append(valley.heightfield_normal(points, k, nx, nz, x_side, z_side))
-        return splits[key]
+    @lru_cache(maxsize=None)
+    def active(i, j):
+        if not (0 <= i < nx - 1 and 0 <= j < nz - 1):
+            return False
+        return (xs[i + 1] > -4800 and zs[j + 1] < 1900
+                and all(not protected(x, z) for x in xs[i:i + 2] for z in zs[j:j + 2]))
 
-    triangles = []
+    def corners(i, j):
+        return tuple(float(all(active(k + di, l + dj) for di in (-1, 0) for dj in (-1, 0)))
+                     for k, l in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
+
+    def mix(a, b, t):
+        return a + (b - a) * t
+
+    def delta(x, z, i, j, weights):
+        a, b, c, d = weights
+        u = (x - xs[i]) / (xs[i + 1] - xs[i])
+        v = (z - zs[j]) / (zs[j + 1] - zs[j])
+        weight = mix(mix(a, b, u), mix(c, d, u), v)
+        return weight * (elevation(x, z) - valley.ground(x, z)) if weight else 0.
+
+    offsets = [0.] * base_count
+    # Corner copies at authored creases must stay coincident.
+    moves = {}
+    weights_by_cell = {}
     for j in range(nz - 1):
         for i in range(nx - 1):
-            a, b, c, d = (corner(i + di, j + dj, i, j)
-                          for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)))
-            if (i + j) % 2:
-                triangles.extend(((a, b, c), (b, d, c)))
-            else:
-                triangles.extend(((a, b, d), (a, d, c)))
-    assert len(points) <= 65536
+            if not active(i, j):
+                continue
+            weights = corners(i, j)
+            weights_by_cell[i, j] = weights
+            for weight, position in zip(weights, ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1))):
+                if weight and position not in moves:
+                    k, l = position
+                    x, z = xs[k], zs[l]
+                    moves[x, z] = elevation(x, z) - valley.ground(x, z)
+    for k, (x, _, z) in enumerate(points):
+        offsets[k] = moves.get((x, z), 0.)
+
+    triangles = []
+    cuts = {}
+    base_normals = normals.copy()
+
+    def edge_at(a, b, step, count, i, j):
+        # Both adjoining triangles use the same point on the base edge.
+        if points[a][0] > points[b][0]:
+            a, b = b, a
+        if step == 0:
+            return a
+        if step == count:
+            return b
+        key = a, b, step
+        if key in cuts:
+            return cuts[key]
+        t = step / count
+        x, y, z = (mix(p, q, t) for p, q in zip(points[a], points[b]))
+        k = cuts[key] = len(points)
+        points.append((x, y, z))
+        uv.append(tuple(mix(p, q, t) for p, q in zip(uv[a], uv[b])))
+        base_normals.append(tuple(mix(p, q, t) for p, q in zip(base_normals[a], base_normals[b])))
+        offsets.append(delta(x, z, i, j, weights_by_cell.get((i, j), (0.,) * 4)))
+        return k
+
+    for j in range(nz - 1):
+        for i in range(nx - 1):
+            first = 2 * (j * (nx - 1) + i)
+            on = active(i, j)
+            spacing = 1.1 if -90 <= xs[i] < -8 else 9 if -900 <= xs[i] < -90 else 65
+            count = max(1, math.ceil((xs[i + 1] - xs[i]) / spacing))
+            for tri in original[first:first + 2]:
+                # Every source triangle has one constant-z edge. Strip
+                # subdivision keeps its original diagonal as a mesh edge.
+                a, b, c = next((tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]) for k in range(3)
+                               if points[tri[k]][2] == points[tri[(k + 1) % 3]][2])
+                row = j if points[a][2] == zs[j] else j + 1
+                if count == 1 or not (on or active(i, row - 1) or active(i, row)):
+                    triangles.append(tri)
+                    continue
+                start = 0 if points[a][0] < points[b][0] else count
+                steps = range(start, count + 1) if start == 0 else range(count, -1, -1)
+                edge = [edge_at(a, b, t, count, i, j) for t in steps]
+                if not on:
+                    triangles.extend((u, v, c) for u, v in zip(edge, edge[1:]))
+                    continue
+                lone = start if points[c][0] == points[a][0] else count - start
+                longer = b if lone == start else a
+                diagonal = [edge_at(c, longer, t, count, i, j) for t in steps]
+                for u, v, w, q in zip(edge, edge[1:], diagonal[1:], diagonal):
+                    if u != q:
+                        triangles.append((u, v, q))
+                    if v != w:
+                        triangles.append((v, w, q))
+
+    # Transport the original shading normals by the change in each face
+    # gradient. Untouched rock keeps the original shading, including creases.
+    base = [tuple(struct.unpack('<3f', struct.pack('<3f', *p))) for p in points]
+    points = [struct.unpack('<3f', struct.pack('<3f', x, y + d, z))
+              for (x, y, z), d in zip(points, offsets)]
+    normals = [valley.unit(n) for n in base_normals]
+    sums = [[0., 0., 0.] for _ in points]
+    incident = [0] * len(points)
+    for tri in triangles:
+        if not any(offsets[k] for k in tri):
+            continue
+        def face(vertices):
+            a, b, c = (vertices[k] for k in tri)
+            return valley.cross(valley.sub(b, a), valley.sub(c, a))
+        before, after = face(base), face(points)
+        for k in tri:
+            incident[k] += 1
+            for lane in (0, 1, 2):
+                sums[k][lane] += (after[lane] - before[lane]) / before[1]
+    for k, change in enumerate(sums):
+        if any(change):
+            normals[k] = valley.unit(tuple(a + b / incident[k] for a, b in zip(normals[k], change)))
+    # Break the shading at an abrupt riser rather than interpolating a
+    # smooth normal that points behind its face.
+    for index, (a, b, c) in enumerate(triangles):
+        if not (offsets[a] or offsets[b] or offsets[c]):
+            continue
+        face_normal = valley.unit(valley.cross(valley.sub(points[b], points[a]),
+                                             valley.sub(points[c], points[a])))
+        average = tuple(normals[a][j] + normals[b][j] + normals[c][j] for j in range(3))
+        if valley.dot(face_normal, valley.unit(average)) > .10:
+            continue
+        triangles[index] = tuple(range(len(points), len(points) + 3))
+        for vertex in (a, b, c):
+            points.append(points[vertex])
+            normals.append(face_normal)
+            uv.append(uv[vertex])
+    assert len(points) <= 65536, len(points)
     return points, normals, uv, triangles

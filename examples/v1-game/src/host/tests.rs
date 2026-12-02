@@ -26,15 +26,12 @@ fn exit_ground_field() {
             .expect("Ground configuration")
             .expect("Ground selected")
             .surface
-            .sample([-300.0, 0.0])[0]
+            .sample([-460.0, 300.0])[0]
     };
     let exit = get_height(GameContent::Exit);
     let valley = get_height(GameContent::Grid);
-    assert!((exit - 104.659_382).abs() <= 0.01, "exit field: {exit}");
-    assert!(
-        (valley - 76.701_796).abs() <= 0.01,
-        "valley field: {valley}"
-    );
+    assert!((exit - 205.511_11).abs() <= 0.01, "exit field: {exit}");
+    assert!((valley - 75.846_06).abs() <= 0.01, "valley field: {valley}");
     assert!((exit - valley).abs() > 1.0, "test node did not move");
 }
 

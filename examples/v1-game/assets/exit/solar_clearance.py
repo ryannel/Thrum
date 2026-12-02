@@ -39,8 +39,7 @@ def intersects(eye, ray, points):
 
 
 def blocked(terrain, eye, ray):
-    # The projected ray crosses a finite list of grid boundaries. Test both
-    # actual indexed triangles of each crossed cell, not a resampled field.
+    # Intersect every actual indexed triangle in each crossed source cell.
     x, _, z = eye
     vx, _, vz = ray
     assert vx < 0
@@ -56,8 +55,7 @@ def blocked(terrain, eye, ray):
         j = bisect.bisect_right(terrain.depths, -z - vz * t) - 1
         if not (0 <= i < len(terrain.xs) - 1 and 0 <= j < len(terrain.depths) - 1):
             break
-        offset = 2 * (j * (len(terrain.xs) - 1) + i)
-        for tri in terrain.triangles[offset:offset + 2]:
+        for tri in terrain.cell(i, j):
             if intersects(eye, ray, tuple(terrain.positions[k] for k in tri)):
                 return True
     return False

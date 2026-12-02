@@ -46,16 +46,30 @@ class Terrain:
         indices = read(primitive['indices'], '<H', 5123)
         self.triangles = [tuple(item[0] for item in indices[i:i + 3])
                           for i in range(0, len(indices), 3)]
-        self.xs = sorted({x for x, _, _ in self.positions})
-        self.depths = sorted({-z for _, _, z in self.positions})
-        assert len(self.triangles) == 2 * (len(self.xs) - 1) * (len(self.depths) - 1)
+        # Exit subdivisions are contained by the original grid cells.
+        # Bin the actual indexed triangles for both height and sight-line queries.
+        xs, zs = generate.terrain_axes()
+        f32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
+        self.xs = [f32(x) for x in xs]
+        self.depths = [-f32(z) for z in zs]
+        self.cells = [[] for _ in range((len(xs) - 1) * (len(zs) - 1))]
+        for tri in self.triangles:
+            a, b, c = (self.positions[index] for index in tri)
+            i = bisect.bisect_right(self.xs, (a[0] + b[0] + c[0]) / 3) - 1
+            j = bisect.bisect_right(self.depths, -(a[2] + b[2] + c[2]) / 3) - 1
+            assert all(self.xs[i] <= p[0] <= self.xs[i + 1]
+                       and self.depths[j] <= -p[2] <= self.depths[j + 1] for p in (a, b, c))
+            self.cell(i, j).append(tri)
+        assert all(self.cells)
+
+    def cell(self, i, j):
+        return self.cells[j * (len(self.xs) - 1) + i]
 
     def height(self, x, z):
         assert self.xs[0] <= x < self.xs[-1] and self.depths[0] <= -z < self.depths[-1]
         i = bisect.bisect_right(self.xs, x) - 1
         j = bisect.bisect_right(self.depths, -z) - 1
-        start = 2 * (j * (len(self.xs) - 1) + i)
-        for triangle in self.triangles[start:start + 2]:
+        for triangle in self.cell(i, j):
             a, b, c = (self.positions[index] for index in triangle)
             determinant = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
             u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / determinant
@@ -354,6 +368,46 @@ def verify_terrain(write):
 
 
 
+def verify_protected_ground(terrain, valley):
+    # The generator never edits an original cell intersecting the protected
+    # north cone. A strip on a shared edge can only subdivide its source planes.
+    maximum = 0.
+    compared = 0
+    for j, depth in enumerate(terrain.depths[:-1]):
+        for i, x in enumerate(terrain.xs[:-1]):
+            if not any(exit_terrain.protected(px, -pz)
+                       for px in (x, terrain.xs[i + 1])
+                       for pz in (depth, terrain.depths[j + 1])):
+                continue
+            for tri in terrain.cell(i, j):
+                a, b, c = (terrain.positions[k] for k in tri)
+                # Compare vertices, edge midpoints and the interior against
+                # the source surface, including strips crossing the old crease.
+                for point in (a, b, c, *((tuple((u + v) / 2 for u, v in zip(p, q)))
+                                       for p, q in ((a, b), (b, c), (c, a))),
+                              tuple((u + v + w) / 3 for u, v, w in zip(a, b, c))):
+                    px, y, z = point
+                    if px == terrain.xs[-1] or -z == terrain.depths[-1]:
+                        continue
+                    maximum = max(maximum, abs(y - valley.height(px, z)))
+                    compared += 1
+    route = json.loads(ROUTE.read_text())['keys']
+    witnesses = {712: None}
+    for a, b in zip(route, route[1:]):
+        for tick in range(a['tick'], b['tick'] + 1):
+            t = (tick - a['tick']) / (b['tick'] - a['tick'])
+            x, _, z = (u + (v - u) * t for u, v in zip(a['eye'], b['eye']))
+            error = abs(terrain.height(x, z) - valley.height(x, z))
+            assert error < .001, (tick, x, z, error)
+            if tick in witnesses:
+                witnesses[tick] = (x, z, error)
+    x, z = -25.922714233398438, -25.688854217529297
+    error = abs(terrain.height(x, z) - valley.height(x, z))
+    assert maximum < .001 and error < .001, (maximum, error)
+    print(f'Protected ground: {compared} triangle samples, max error {maximum:.6f} m; '
+          f'sunrise witness {error:.6f} m, tick 712 {witnesses[712]}')
+
+
 def surface_data(terrain, header):
     x0, z0, spacing, nx, nz = struct.unpack('<3f2I', header)
     for row in range(nz):
@@ -411,6 +465,7 @@ def main():
     assert destination.read_bytes() == layout_bytes(layout), 'exit layout does not regenerate byte for byte'
     verify_footing(layout['entities'], terrain)
     valley = Terrain(SOURCE)
+    verify_protected_ground(terrain, valley)
     verify_surface(terrain, valley, args.write_terrain)
     eye = json.loads((SOURCE / 'scene.json').read_text())['camera']['position_m']
     verify_sun(terrain, valley, eye)
