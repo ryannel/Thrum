@@ -108,7 +108,7 @@ fi
     def git(self, *args, root=None):
         return subprocess.check_output(["git", *args], cwd=root or self.root, env=self.env, text=True).strip()
 
-    def run_check(self, *, root=None, cargo_layout=False, river_products=None, **env):
+    def run_check(self, *, root=None, cargo_layout=False, river_products=None, cache_directory=None, **env):
         runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
                   " v.FREE_FLOOR = v.BUILD_HEADROOM = 0;"
                   " v.CAP = int(v.os.environ.get('FIXTURE_CAP', v.CAP));")
@@ -116,6 +116,8 @@ fi
             runner += " v.check_cargo_layout = lambda root: None;"
         if river_products is not None:
             runner += f" v.LEGACY_RIVER_PRODUCTS = {river_products!r};"
+        if cache_directory is not None:
+            runner += f" v.CACHE_DIRECTORY = {cache_directory!r};"
         return subprocess.run([sys.executable, "-c", runner + " sys.exit(v.check())",
                                str(Path(verify.__file__).parent)],
                               cwd=root or self.root, text=True,
@@ -131,6 +133,21 @@ fi
         self.assert_check(self.run_check(), 0, f"check cwd={self.checkout}", f"merge capacity {directory}")
         self.assert_check(self.run_check(THRUM_MERGE_CACHE="0"), 0, f"check cwd={self.root}",
                           f"merge capacity {directory}")
+
+    def test_old_cache_maintenance_leaves_new_test_outputs(self):
+        relative = Path("target/debug/build/common/0123456789abcdef")
+        self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, f"check cwd={self.checkout}")
+        retained = self.checkout / relative
+        snapshot = {path: path.stat().st_mtime_ns for path in retained.rglob("*")}
+        self.assertTrue(snapshot)
+        old_checkout = self.cache.with_name("merge-cargo") / "checkout"
+        with (self.cache / "lock").open("r+b") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assert_check(self.run_check(cache_directory="merge-cargo", FIXTURE_PRODUCTS="full",
+                                             FIXTURE_CAP=str(512 * 1024)),
+                              0, f"check cwd={old_checkout}", "trimmed built=")
+        self.assertFalse((old_checkout / relative).exists())
+        self.assertEqual(snapshot, {path: path.stat().st_mtime_ns for path in retained.rglob("*")})
 
     def test_first_pass_passes_nextests_threads_required_to_the_wrapper(self):
         profile_path = Path(__file__).resolve().parents[1] / ".config/nextest.toml"

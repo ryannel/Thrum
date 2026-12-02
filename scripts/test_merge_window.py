@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from merge_check_archive import (
-    COMMAND, MAIN, ROUTINE_AGE, Collector, activation_window, archive_path, collect_pushes, digest,
+    COMMAND, MAIN, ROUTINE_AGE, WINDOWS, Collector, activation_window, archive_path, collect_pushes, digest,
     git_range, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
@@ -279,7 +279,7 @@ class MergeWindow(unittest.TestCase):
                     "gap_audit": before, "restored_audit": restored,
                 })
 
-    def test_two_windows_survive_routine_expiry_independently(self):
+    def test_three_windows_survive_routine_expiry_independently(self):
         with tempfile.TemporaryDirectory() as scratch:
             common = Path(scratch)
             archive = archive_path(common)
@@ -325,21 +325,41 @@ class MergeWindow(unittest.TestCase):
             self.assertEqual("plan-only fetch advancement", new_before["pushes"][0]["preceding_disposition"])
             self.assertEqual(followed_by, new_before["pushes"][0]["preceding_range"])
 
+            latest_dir = activation_window(archive, "post-WP25")
+            latest_start = new_start + 2 * ROUTINE_AGE
+            latest_first = make_complete(latest_dir, activated=latest_start, seed="third ", over=3)
+            latest_archive = latest_dir / "archive"
+            latest_pushes = read_json(latest_archive / "pushes.json")
+            prior = retained[-1]
+            latest_pushes[0].update(previous=prior["commit"], previous_key=prior["checkout_key"])
+            for item in latest_archive.iterdir():
+                if item.is_dir():
+                    item.rename(archive / item.name)
+            write_json(archive / "pushes.json", retained + latest_pushes)
+            collector.timed.extend(read_json(latest_archive / "timed.json"))
+            write_json(archive / "timed.json", collector.timed)
+            latest_before = window(latest_dir, archive)
+            self.assertEqual(("pass", 20, 3),
+                             tuple(latest_before[field] for field in ("verdict", "count", "over_300")))
+
             outside = archive / ("f" * 32)
             outside.mkdir()
             write_json(outside / "record.json", {"id": outside.name, "state": "incomplete",
                                                 "started_s": ROUTINE_AGE // 2})
-            later = new_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
+            later = latest_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
             collector.poll(later)
+            self.assertEqual(list(WINDOWS), list(read_json(archive / "windows.json")["windows"]))
             self.assertFalse(outside.exists())
             self.assertEqual(old_before, window(old_dir, archive))
             self.assertEqual(new_before, window(new_dir, archive))
+            self.assertEqual(latest_before, window(latest_dir, archive))
             self.assertTrue((archive / first.name / "stdout.gz").is_file())
-            if destination := os.environ.get("WP22_RETENTION_EVIDENCE"):
+            self.assertTrue((archive / latest_first.name / "stdout.gz").is_file())
+            if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(archive, output / "archive", dirs_exist_ok=True)
-                for directory, result in ((old_dir, old_before), (new_dir, new_before)):
+                for directory, result in ((old_dir, old_before), (new_dir, new_before), (latest_dir, latest_before)):
                     window_output = output / directory.name
                     window_output.mkdir(exist_ok=True)
                     shutil.copy2(directory / "activation.json", window_output)
@@ -387,6 +407,7 @@ class MergeWindow(unittest.TestCase):
                 ).strip()
 
             def commit(path, contents):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(contents)
                 git("add", path)
                 git("commit", "-qm", path)
@@ -401,7 +422,8 @@ class MergeWindow(unittest.TestCase):
             git("update-ref", "-m", "update by push", MAIN, start)
             fetched = commit("docs/plans/STATUS.md", "after fetch")
             git("update-ref", "-m", "fetch", MAIN, fetched)
-            planner = commit("ORCHESTRATE.md", settings + "- **Planner host:** codex\n")
+            administrative = commit("ORCHESTRATE.md", settings + "- **Shared resources:** gpu: 2\n")
+            planner = commit("docs/plans/STATUS.md", "after settings")
             git("update-ref", "-m", "update by push", MAIN, planner)
             collect_pushes(root / ".git", archive, [(0, float("inf"))])
             activation, push = read_json(archive / "pushes.json")
@@ -409,15 +431,44 @@ class MergeWindow(unittest.TestCase):
                                                   "command": COMMAND})
             result = window(root, archive)
             self.assertEqual([], result["gaps"])
-            self.assertEqual("untimed planner settings push", result["pushes"][0]["disposition"])
+            self.assertEqual("untimed settings-only push", result["pushes"][0]["disposition"])
             self.assertEqual([fetched], push["preceding_range"]["commits"])
             self.assertIn("+after fetch", push["preceding_range"]["diff"])
-            self.assertEqual([planner], push["settings_range"]["commits"])
-            self.assertIn("+- **Planner host:** codex", push["settings_range"]["diff"])
+            self.assertEqual([administrative, planner], push["settings_range"]["commits"])
+            self.assertIn("+- **Shared resources:** gpu: 2", push["settings_range"]["diff"])
+            write_json(archive / "pushes.json", [activation, dict(push, settings_range=None)])
+            self.assertEqual(result, window(root, archive, common=root / ".git"))
+            collect_pushes(root / ".git", archive, [(0, float("inf"))], refresh_settings=True)
+            self.assertEqual(result, window(root, archive))
             commit("ORCHESTRATE.md", settings)
             restored = commit("ORCHESTRATE.md", settings + "- **Planner host:** codex\n")
             self.assertIsNone(git_range(root, planner, restored, fetch=True)["exclusion"])
-            if destination := os.environ.get("WP22_RETENTION_EVIDENCE"):
+
+            gaps = []
+            for path in ("tests/fixtures/game-ui/status-wide/README.md", "tools/xtask/README.md"):
+                gaps.append(commit(path, "a build input, not a settings change"))
+                git("update-ref", "-m", "update by push", MAIN, gaps[-1])
+            commit("ORCHESTRATE.md", settings + "- **Shared resources:** gpu: 1\n")
+            gaps.append(commit("crates/example/src/lib.rs", "// Rust input"))
+            git("update-ref", "-m", "update by push", MAIN, gaps[-1])
+            gaps.append(commit("ORCHESTRATE.md", "- **Test command:** ./dev check-all\n"))
+            git("update-ref", "-m", "update by push", MAIN, gaps[-1])
+            collect_pushes(root / ".git", archive, [(0, float("inf"))])
+            raw_pushes = read_json(archive / "pushes.json")
+            self.assertTrue(all(not row.get("settings_range") for row in raw_pushes[2:]))
+            fixture = root / "later"
+            make_complete(fixture, activated=raw_pushes[-1]["pushed_s"] + 20)
+            following = read_json(fixture / "archive/pushes.json")[2:]
+            following[0].update(previous=raw_pushes[-1]["commit"], previous_key=raw_pushes[-1]["checkout_key"])
+            for item in (fixture / "archive").iterdir():
+                if item.is_dir() or item.name == "timed.json":
+                    item.rename(archive / item.name)
+            write_json(archive / "pushes.json", raw_pushes + following)
+            result = window(root, archive)
+            self.assertEqual(gaps, [row["commit"] for row in result["gaps"]])
+            self.assertEqual("gap: configured check command differs from activation", result["gaps"][-1]["reason"])
+            self.assertEqual(LIMIT - len(gaps), result["count"])
+            if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
                 write_json(output / "git-ranges.json", result)
