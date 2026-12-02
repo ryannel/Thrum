@@ -55,6 +55,7 @@ fn same_host_at_another_address_and_port_keeps_its_pin() {
         .set_nonblocking(true)
         .expect("nonblocking upstream");
     let (send, commands) = mpsc::channel();
+    let (switched, acknowledged) = mpsc::channel();
     thread::scope(|scope| {
         let worker = scope.spawn(move || {
             let mut target = first;
@@ -65,6 +66,7 @@ fn same_host_at_another_address_and_port_keeps_its_pin() {
                     Ok(Some(next)) => {
                         target = next;
                         remote = None;
+                        let _result = switched.send(());
                     }
                     Ok(None) | Err(mpsc::TryRecvError::Disconnected) => return,
                     Err(mpsc::TryRecvError::Empty) => {}
@@ -111,6 +113,9 @@ fn same_host_at_another_address_and_port_keeps_its_pin() {
         client.close(0);
 
         relay_commands.send(Some(second)).expect("replace host");
+        acknowledged
+            .recv_timeout(Duration::from_secs(2))
+            .expect("publish replacement");
         assert_ne!(replacement.hash, relocated.hash);
         let (client, _) = open(&replacement.readdress(address), &two);
         client.close(0);
