@@ -32,3 +32,10 @@
   `ticket`, and `GET /health` with `in_use` and `allowed`. Refusals have just a `reason` field.
   `Config` owns the defaults and environment names. The launch contract and hosted proof use the actual
   pinned transport and session, without changing the existing `socket-host` mode.
+- 2026-12-02 WP1 builder proof on Mac and Chrome: all seven item checks passed. Three independent host ports
+  and pins, 600 consecutive matching digests per player across two matches, and the same seats and saved
+  tokens after a Chrome tab reload and a native drop. A service kill delivered the session's stopped reason
+  and the host exited in 4.11 seconds. The busy Mac request had a refusal word, while Chrome could not
+  read it and joined on retry with 120 matching digests. Both shutdown paths left no hosted process or UDP
+  port. See the [proof index](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/verification.md) for the item logs,
+  target receipts and builder's bounds review.
