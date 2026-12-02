@@ -1,4 +1,7 @@
-use thrum_audio::diagnostics::{LAYER_NAMES, layered_fixture};
+use thrum_audio::{
+    Error,
+    diagnostics::{LAYER_NAMES, layered_fixture},
+};
 
 use crate::layers::{check, live, pull, sample};
 
@@ -10,6 +13,47 @@ fn ratio(frames: u32, length: u32) -> f32 {
 
 fn moving(initial: [f32; 4], target: [f32; 4], progress: f32) -> [f32; 4] {
     std::array::from_fn(|i| initial[i] + (target[i] - initial[i]) * progress)
+}
+
+#[test]
+fn layer_diagnostics_count_clamps_and_bad_values_without_losing_the_previous_request() {
+    let (mut h, mut m) = live();
+    let id = h
+        .add_music(&layered_fixture(2_000, None, false, &LAYER_NAMES))
+        .unwrap();
+    let initial = [0.25, 0.75, 0.5, 0.5];
+    let target = [0.0, 1.0, 0.5, 0.5];
+    h.say_music_layers(Some(id), &initial, 0.0).unwrap();
+    pull(&mut m, 256);
+    let before = h.record();
+    h.say_music_layers(Some(id), &[-0.1, 1.1, 0.5, 0.5], 0.02)
+        .unwrap();
+    assert_eq!(h.record().clamped, before.clamped + 2);
+    pull(&mut m, 128);
+
+    assert!(matches!(
+        h.say_music_layers(Some(id), &[1.0], 0.0),
+        Err(Error::MusicLayerGains)
+    ));
+    assert_eq!(h.record().bad_values, before.bad_values);
+    let invalid = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        h.say_music_layers(Some(id), &[1.0, 0.0, f32::NAN, f32::INFINITY], 0.0)
+    }));
+    if cfg!(debug_assertions) {
+        assert!(invalid.is_err(), "debug build asserts on nonfinite gains");
+    } else {
+        assert!(matches!(invalid, Ok(Err(Error::MusicLayerGains))));
+    }
+    assert_eq!(h.record().bad_values, before.bad_values + 1);
+    assert_eq!(h.record().clamped, before.clamped + 2);
+    for (i, frame) in (128..1_150).zip(pull(&mut m, 1_022).as_chunks::<2>().0) {
+        check(
+            frame,
+            sample(256 + i, moving(initial, target, ratio(i, 960)), false),
+            1.0e-10,
+            i,
+        );
+    }
 }
 
 #[test]

@@ -750,16 +750,18 @@ impl Cooker {
             if !audio::is_music_description(path) {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(self.config.source.join(path)) else {
-                *retry = true;
-                continue;
-            };
-            if ContentHash::of(&bytes) != *hash {
-                *retry = true;
-                continue;
-            }
             let stem = path.with_extension("").with_extension("");
             let name = logical_name(&stem);
+            let bytes = match std::fs::read(self.config.source.join(path)) {
+                Ok(bytes) if ContentHash::of(&bytes) == *hash => bytes,
+                _ => {
+                    // This description was present at scan time. Keep its logical binding
+                    // on the failed-plan path instead of treating it as a removal or a sound.
+                    *retry = true;
+                    layers.insert(name, (path, hash, Err(CookError::SourceChanged)));
+                    continue;
+                }
+            };
             match audio::MusicSettings::read(path, &bytes)
                 .and_then(|settings| settings.layer_paths(path))
             {
@@ -1189,6 +1191,9 @@ fn newest_manifest_generation(store: &thrum_asset::AssetStore) -> u64 {
     }
     newest
 }
+
+#[cfg(test)]
+mod music_tests;
 
 #[cfg(test)]
 mod tests {

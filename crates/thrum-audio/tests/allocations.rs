@@ -227,3 +227,37 @@ fn layered_registration_allocates_only_compressed_bytes_and_fixed_storage() {
     assert!(long_count.bytes > short_count.bytes);
     assert!(long_count.bytes - short_count.bytes <= (long.len() - short.len()) as u64);
 }
+
+#[test]
+fn layered_registration_on_a_full_table_refuses_before_validation_or_allocation() {
+    use thrum_audio::{
+        Error,
+        diagnostics::{LAYER_NAMES, layered_fixture},
+    };
+    use thrum_audio_format::MusicLayout;
+
+    let config = Config {
+        sounds: 1,
+        ..config()
+    };
+    let (mut handle, _) = audio(config);
+    let product = layered_fixture(5_760, Some(32), false, &LAYER_NAMES);
+    let header = MusicLayout::open(&product).unwrap().header_bytes();
+    handle.add_music(&product).unwrap();
+    let owned = product.clone().into_boxed_slice();
+    let (results, allocations) = count(|| {
+        [
+            handle.add_music(&product),
+            handle.begin_music(&product[..header]),
+            handle.add_music(&[]),
+            handle.begin_music(&[]),
+            handle.add_music_owned(owned),
+            handle.add_music_owned(Box::default()),
+        ]
+    });
+    for result in results {
+        assert!(matches!(result, Err(Error::MusicTableFull)));
+    }
+    assert_eq!(allocations.count, 0);
+    assert_eq!(allocations.bytes, 0);
+}

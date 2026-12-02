@@ -241,7 +241,7 @@ export class AudioHandle {
         }
         this.#settings(gains);
         if (!this.#wasm.audio_web_say_music(track ?? 0, fadeSeconds, gains.length)) {
-            throw new AudioHandleError('unknown track or invalid fade');
+            throw new AudioHandleError('unknown track, invalid fade or invalid layer gains');
         }
     }
 

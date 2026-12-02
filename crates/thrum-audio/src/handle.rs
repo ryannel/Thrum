@@ -390,7 +390,9 @@ impl Handle {
     /// # Errors
     /// Returns a product validation error or [Error::MusicTableFull].
     pub fn add_music(&mut self, product: &[u8]) -> Result<MusicId, Error> {
+        self.check_track_capacity()?;
         let layout = MusicProduct::open(product)?.layout();
+        self.check_layer_capacity(layout)?;
         self.insert_track(
             Data::Complete {
                 layout,
@@ -405,7 +407,9 @@ impl Handle {
     /// # Errors
     /// Returns a product validation error or [Error::MusicTableFull].
     pub fn add_music_owned(&mut self, product: Box<[u8]>) -> Result<MusicId, Error> {
+        self.check_track_capacity()?;
         let layout = MusicProduct::open(&product)?.layout();
+        self.check_layer_capacity(layout)?;
         self.insert_track(
             Data::Complete {
                 layout,
@@ -470,6 +474,7 @@ impl Handle {
     /// # Errors
     /// Returns a format or storage error, or [Error::MusicTableFull].
     pub fn begin_music(&mut self, first_piece: &[u8]) -> Result<MusicId, Error> {
+        self.check_track_capacity()?;
         let (track, next) = Self::music_transfer(first_piece, self.config.music_layers)?;
         self.insert_track(track, next)
     }
@@ -533,12 +538,15 @@ impl Handle {
         Ok(())
     }
 
-    fn insert_track(&mut self, track: Data, next: u32) -> Result<MusicId, Error> {
-        self.check_layer_capacity(track.layout())?;
-        let id = MusicId(self.track_slots.len());
-        if id.index() == self.config.sounds {
+    fn check_track_capacity(&self) -> Result<(), Error> {
+        if self.track_slots.len() == self.config.sounds {
             return Err(Error::MusicTableFull);
         }
+        Ok(())
+    }
+
+    fn insert_track(&mut self, track: Data, next: u32) -> Result<MusicId, Error> {
+        let id = MusicId(self.track_slots.len());
         let slot = self.store_track(track)?;
         self.track_slots.push((slot, next));
         Ok(id)
@@ -559,7 +567,7 @@ impl Handle {
     /// Finite gains are clamped to 0 through 1. Unchanged targets keep their existing moves.
     ///
     /// # Panics
-    /// A nonfinite fade time asserts in a debug build after recording the bad value.
+    /// A nonfinite gain or fade time asserts in a debug build after recording the bad value.
     ///
     /// # Errors
     /// Refuses an unknown track, a malformed gain list or an invalid fade time.
@@ -574,6 +582,11 @@ impl Handle {
             debug_assert!(false, "nonfinite music fade time");
             return Err(Error::FadeTime);
         }
+        if layer_gains.iter().any(|gain| !gain.is_finite()) {
+            self.local_record.bad_values += 1;
+            debug_assert!(false, "nonfinite music layer gain");
+            return Err(Error::MusicLayerGains);
+        }
         let layers = track
             .map(|id| {
                 self.track_slot(id)
@@ -581,9 +594,7 @@ impl Handle {
             })
             .transpose()?
             .unwrap_or(0);
-        if !layer_gains.is_empty()
-            && (layer_gains.len() != layers || layer_gains.iter().any(|gain| !gain.is_finite()))
-        {
+        if !layer_gains.is_empty() && layer_gains.len() != layers {
             return Err(Error::MusicLayerGains);
         }
         let frames = (fade_seconds * f64::from(crate::SAMPLE_RATE)).round();
@@ -598,7 +609,8 @@ impl Handle {
         let frames = (frames as u32).max(self.config.ramp_frames);
         let mut gains = [1.0; MAX_MUSIC_LAYERS];
         for (out, gain) in gains.iter_mut().zip(layer_gains) {
-            *out = if *gain <= 0.0 { 0.0 } else { gain.min(1.0) };
+            let bounded = self.clamp(*gain, 0.0, 1.0);
+            *out = if bounded <= 0.0 { 0.0 } else { bounded };
         }
         self.send_music(track, gains, frames, None);
         self.tracks.collect();
