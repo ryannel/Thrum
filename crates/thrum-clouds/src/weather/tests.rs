@@ -337,8 +337,12 @@ fn metal_column_retention(check_discard: bool) {
     use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
     use thrum_test_support::readback::{Mip, buffer, texture};
 
-    let Some(gpu) = thrum_test_support::gpu("weather column retention", Some(wgpu::Backend::Metal))
-    else {
+    let Some(gpu) = thrum_test_support::open(
+        "weather column retention",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    ) else {
         return;
     };
     let model = Profile {
