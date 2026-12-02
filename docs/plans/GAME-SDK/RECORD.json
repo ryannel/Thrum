@@ -1967,12 +1967,12 @@
       }
     },
     "WP23": {
-      "definitions": "c44625f13bcc4d002295547b316597d476d819d1a0ec397aaec5fb77f4b0c555",
+      "definitions": "110b82473d39c341b8f649e1aa489d35568b6f017e9194edad9d386620caefdd",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 6 Must Fix ",
-        "at": "2026-12-02T05:12:59Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes after the R1-R9 SDK r",
+        "at": "2026-12-02T06:05:38Z"
       }
     },
     "WP24": {
@@ -2129,11 +2129,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 6 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-12-02T05:12:59Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes after the R1-R9 SDK requirements were placed (GAME-SDK WP23-WP30, AUDIO WP5, new MATCH-HOSTING). Revise GAME-SDK, and AUDIO and MATCH-HOSTING where findings call for it, until their design reviews pass. GAME-SDK WP3 waits on this approval.",
+      "at": "2026-12-02T06:05:38Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T05:12:59Z"
+    "at": "2026-12-02T06:05:38Z"
   },
   "design_history": [
     {
