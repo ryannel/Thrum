@@ -1,0 +1,8 @@
+#!/bin/sh
+if [ "$1" = metadata ]; then
+    IFS= read -r metadata < "$THRUM_FIXTURE/metadata.json" || exit 30
+    printf '%s\n' "$metadata"
+else
+    : > "$THRUM_FIXTURE/started-build"
+    exit 29
+fi

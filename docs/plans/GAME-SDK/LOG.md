@@ -1322,3 +1322,7 @@
 - 2026-12-02 Suggestion taken, in the design only: the same point now keeps apart how the handoff works the value out, which is the range's nearer end exactly, whatever the step, and how it enters, which is by the owner's path and the model's checked setter and never a view's pointer edit. Its example is `4.0..=14.0` with `step = 3.0`, where 20 becomes 14 and a drag gives 13. No proof case added for it.
 - 2026-12-02 Wording made exact: the world, the panel and the tools page hold no value the control cannot declare from the rebuilt game's first committed tick, since the installed image holds the old value until that tick's command lands.
 - 2026-12-02 No assumption added or changed, no name proposed. The plan file, the vision and scope document, the module list, `CREATOR`'s design and every `DONE.json` are unchanged.
+
+### WP23.4 clean-checkout follow-up
+
+- The unchanged version-match check timed out in the clean main checkout and again with a stripped environment. A process sample found the test's newly written Cargo stand-in waiting in the macOS loader. Reuse checked-in tool stand-ins and keep all dispatches through the installed binary. The stand-ins still record attempted builds and provide only the supplied metadata. [Target check](../../../.orchestrate/evidence/GAME-SDK/WP23/version-match-stable-fixtures.log)

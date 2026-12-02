@@ -108,7 +108,7 @@ impl Scratch {
         ));
         fs::create_dir_all(&root).expect("fixture root");
         let game = Self(root.canonicalize().expect("canonical fixture root"));
-        for folder in ["src", "target", "bin", "assets/ship"] {
+        for folder in ["src", "target", "assets/ship"] {
             fs::create_dir_all(game.0.join(folder)).expect("fixture directory");
         }
         game.write(
@@ -137,10 +137,7 @@ impl Scratch {
             "target_directory": game.0.join("target"),
             "resolve": {"nodes": [{"id": "game", "deps": [{"name": "thrum", "pkg": "engine"}]}]}
         });
-        game.write("metadata.json", metadata.to_string().as_bytes());
-        game.executable("cargo", b"#!/bin/sh\nif [ \"$1\" = metadata ]; then /bin/cat \"$THRUM_FIXTURE/metadata.json\"; else : > \"$THRUM_FIXTURE/started-build\"; exit 29; fi\n");
-        game.executable("rustc", b"#!/bin/sh\necho \"$THRUM_FIXTURE\"\n");
-        game.executable("wasm-bindgen", b"#!/bin/sh\nexit 0\n");
+        game.write("metadata.json", format!("{metadata}\n").as_bytes());
         game
     }
 
@@ -148,24 +145,17 @@ impl Scratch {
         fs::write(self.0.join(name), data).expect("write fixture");
     }
 
-    fn executable(&self, name: &str, data: &[u8]) {
-        let name = format!("bin/{name}");
-        self.write(&name, data);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            fs::set_permissions(self.0.join(name), fs::Permissions::from_mode(0o755))
-                .expect("test command is executable");
-        }
-    }
-
     fn dispatch(&self, args: &[&str]) -> Output {
         let root = &self.0;
+        // Reuse the same executables in every case. Launching a file created in
+        // each scratch game stalls in the macOS loader under concurrent load.
+        let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
         Command::new(env!("CARGO_BIN_EXE_thrum"))
             .args(args)
             .current_dir(root)
             .env("THRUM_FIXTURE", root)
-            .env("PATH", root.join("bin"))
+            .env("PATH", &bin)
+            .env("RUSTC", bin.join("rustc"))
             .output()
             .expect("run installed entry")
     }
