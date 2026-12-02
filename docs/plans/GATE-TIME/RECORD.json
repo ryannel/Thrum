@@ -1,10 +1,10 @@
 {
   "module": "GATE-TIME",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "f45d4bb4f671c476e77737392bc0d22d3f920a8b",
-    "hash": "9ae68fdd810940a14fde754cb61188bba1134910cb19a7eee6860688e32f6781",
+    "commit": "bacf99190c794af60f74988429695d1a81542340",
+    "hash": "7ecbbf053f8dd53b1b709a9d78d7dead8e268ea8a6d78b02ac2f8154851d2935",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 208553,
-      "cached": 2612864,
-      "output": 8090,
+      "input": 63163,
+      "cached": 952320,
+      "output": 5488,
       "turns": 1
     },
-    "at": "2026-12-02T08:03:21Z"
+    "at": "2026-12-02T08:18:57Z"
   },
   "work_packages": {
     "WP1": {
@@ -3158,6 +3158,29 @@
         "WP24",
         "WP25"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-26.md",
+      "commit": "f45d4bb4f671c476e77737392bc0d22d3f920a8b",
+      "hash": "9ae68fdd810940a14fde754cb61188bba1134910cb19a7eee6860688e32f6781",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 208553,
+        "cached": 2612864,
+        "output": 8090,
+        "turns": 1
+      },
+      "at": "2026-12-02T08:03:21Z"
     }
   ]
 }
