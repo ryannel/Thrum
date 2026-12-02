@@ -288,7 +288,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. The other course is publishing our patched wgpu copies. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: code hot reload is a rebuild and a restart that keeps the world, not code patched into a running game, and is refused in a match. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a code reload keeps the world only while scenes, phases and prefabs keep their order and scenes keep their fields. Otherwise the game restarts in its scene, or in its first scene, saying why, where the edit took that scene away. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a code reload keeps the world only while scenes, phases and prefabs keep their order and scenes keep their fields. Otherwise the game restarts in its scene, or in its first scene, saying why, where the edit left no way back to it. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: an agent's game with no window is drawn offscreen, so it needs the GPU and no screen. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a host with no window takes no dev edit. Its shared settings come from the lowest seat's machine. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the inspector, the profiles and the network panel open as a browser page beside the game, from a key. ([plan](GAME-SDK/PLAN.md))
