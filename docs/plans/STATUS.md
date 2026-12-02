@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-20 of 40 modules done · 19 in progress · 1 to come
+19 of 40 modules done · 20 in progress · 1 to come
 
 ### Needs you now
 
@@ -384,6 +384,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
+- BASELINE-GUARD's design: Design Ready for Review · [design](BASELINE-GUARD/DESIGN.md) · [plan](BASELINE-GUARD/PLAN.md)
 - Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge (SHOWCASE WP11): Not Started · [plan](SHOWCASE/PLAN.md)
 - Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera (WATERS WP33): Not Started · [plan](WATERS/PLAN.md)
@@ -507,10 +508,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A game's question to an effect is answered every tick from the state the last drawn frame left, even when that tick's frame is skipped, on the Mac and in Chrome (EFFECT-GRAPH WP6), 25 Nov · review `.orchestrate/evidence/EFFECT-GRAPH/WP6-review.md` (cleared)
 - Props and terrain are grounded: sky light is dimmed in creases and where things stand close together (RAY-TRACING WP5), 25 Nov · review `.orchestrate/evidence/RAY-TRACING/WP5-review.md` (cleared)
 - The long tests pass again, and running out of GPU timers is a named error, not a lost device (APPLE-PRESENTATION WP16), 25 Nov
-- The governor holds the display rate under forced load, then recovers step by step (APPLE-PRESENTATION WP7), 25 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP7-review.md` (cleared)
-- A passing exact-image record names the Wasm file that Chrome ran, and a run whose capture ran another fails (BASELINE-GUARD WP3), 25 Nov · review `.orchestrate/evidence/BASELINE-GUARD/WP3-review.md` (cleared)
-- The sky runs from clear through fair and broken to overcast and back, and its clouds drift, form, grow and thin (CLOUDS WP7), 25 Nov · review `.orchestrate/evidence/CLOUDS/WP7-review.md` (cleared)
-- Swell turns to face the beach, rises and breaks into white water that runs up the sand, on the Mac and in Chrome (WATERS WP13), 25 Nov · review `.orchestrate/evidence/WATERS/WP13-review.md` (cleared)
 
 ## All modules
 
@@ -524,7 +521,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 30 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18 | Waiting: On Dependency, SHOWCASE:WP11 |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Design Ready for Review |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Waiting: On Dependency, TEST-SUPPORT:WP7 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | WP7 of 7 · Not Started |
