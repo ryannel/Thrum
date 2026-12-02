@@ -78,12 +78,7 @@ impl Assets {
             });
         }
         let inventory = if has_sheets {
-            let (catalog, valid) = thrum_cook::sdk_catalog(&root)?;
-            let document: Value = serde_json::from_str(&catalog)?;
-            if !valid {
-                return Err(diagnostic(&document, json_mode).into());
-            }
-            document
+            inventory(&root, json_mode)?
         } else {
             json!([])
         };
@@ -215,6 +210,21 @@ impl Drop for AssetWatch {
             let _joined = thread.join();
         }
     }
+}
+
+pub(crate) fn write_initial(game: &Path) -> crate::Result<()> {
+    let catalog = inventory(&game.join("assets"), false)?;
+    fs::write(game.join("src/art.rs"), rust_catalog(&catalog)?)?;
+    Ok(())
+}
+
+fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
+    let (catalog, valid) = thrum_cook::sdk_catalog(root)?;
+    let document = serde_json::from_str(&catalog)?;
+    if !valid {
+        return Err(diagnostic(&document, json_mode).into());
+    }
+    Ok(document)
 }
 
 fn diagnostic(value: &Value, json_mode: bool) -> String {

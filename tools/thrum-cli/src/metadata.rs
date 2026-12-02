@@ -11,19 +11,19 @@ use crate::{Result, source};
 pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> {
     let output = resolve(directory, true, legacy.is_some())?;
     if output.status.success() {
-        let document = parse(output)?;
+        let document = parse(&output)?;
         source::require_match(&document, package(&document, directory)?, legacy)?;
         return Ok(document);
     }
     if legacy.is_some() || directory.join("Cargo.lock").exists() {
-        return parse(output);
+        return parse(&output);
     }
     // Cargo needs somewhere to write a first lockfile. Resolve the authored
     // package in scratch space before granting it writes in the game folder.
     let scratch = Scratch::mirror(directory)?;
-    let document = parse(resolve(&scratch.0, false, false)?)?;
+    let document = parse(&resolve(&scratch.0, false, false)?)?;
     source::require_match(&document, package(&document, &scratch.0)?, None)?;
-    let document = parse(resolve(directory, false, false)?)?;
+    let document = parse(&resolve(directory, false, false)?)?;
     source::require_match(&document, package(&document, directory)?, None)?;
     Ok(document)
 }
@@ -56,7 +56,7 @@ fn resolve(directory: &Path, locked: bool, offline: bool) -> Result<Output> {
     Ok(cargo.output()?)
 }
 
-fn parse(output: Output) -> Result<Value> {
+fn parse(output: &Output) -> Result<Value> {
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim()

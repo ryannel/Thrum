@@ -19,7 +19,6 @@ macro_rules! file {
 const TWO_D: &[TemplateFile] = &[
     file!("2d", "lib.rs.in", "src/lib.rs"),
     file!("2d", "rules.rs.in", "src/rules.rs"),
-    file!("2d", "art.rs.in", "src/art.rs"),
     file!(
         "2d",
         "assets/ship/ship.sheet.ron",
@@ -32,7 +31,6 @@ const PLATFORMER: &[TemplateFile] = &[
     file!("platformer", "lib.rs.in", "src/lib.rs"),
     file!("platformer", "rules.rs.in", "src/rules.rs"),
     file!("platformer", "screen.rs.in", "src/screen.rs"),
-    file!("platformer", "art.rs.in", "src/art.rs"),
     file!(
         "platformer",
         "assets/content/levels/foundry.ron",
@@ -109,7 +107,7 @@ pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
             "AGENTS.md",
             include_bytes!("../templates/AGENTS.md"),
         )?;
-        Ok::<(), std::io::Error>(())
+        crate::catalog::write_initial(folder)
     })();
     if let Err(error) = result {
         let _cleanup = fs::remove_dir_all(folder);
