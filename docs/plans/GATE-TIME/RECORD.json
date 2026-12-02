@@ -2483,7 +2483,7 @@
         {
           "verdict": "fail",
           "commit": "cf9288cb78b5541369993a69ea3e8e7222ca6a27",
-          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review-3.md",
           "items": {
             "WP24.1": "pass",
             "WP24.2": "fail",
@@ -2514,6 +2514,41 @@
             "turns": 1
           },
           "at": "2026-12-02T21:39:58Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7c36f3ba40e7b36c45f5e8339f47776358830c91",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "fail",
+            "WP24.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The collector fixture can lose a script dependency copied beside an imported module",
+              "item": "WP24.2",
+              "different": "The earlier dispatcher copy through guard.ROOT now selects its suite. The collector uses Path(archive.__file__).with_name(name) with names from a literal loop. This separate reader loses both the imported module filename and the loop operand.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails on WP24.2. Deleting a source script copied by the merge-verification collector test can make the test fail while the merge selector skips it. The previous dispatcher-copy finding is resolved, and the Rust fixture selection and contributor instructions pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 117324,
+            "cached": 4771584,
+            "output": 15971,
+            "turns": 1
+          },
+          "at": "2026-12-02T22:20:01Z"
         }
       ],
       "authorised": {
