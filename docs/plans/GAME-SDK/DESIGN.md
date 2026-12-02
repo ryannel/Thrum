@@ -3662,12 +3662,26 @@ through the interface so they scale with the screen and keep clear of its safe a
 *Built in WP18, with the rest of [audio](#audio). Extension points 2 and 7. Needs `AUDIO` WP5.*
 
 - **A `Music(..)` file may name layers**: recordings of one piece, of one length. The catalog gives the
-  track, and a constant for each layer beside it.
+  track, and a constant for each layer beside it. A layer's name is its recording's file name without the
+  extension, and its constant is that layer's place in the file's list, which is how `AUDIO` takes a gain.
 - **A frame function says each layer's volume**, on `Screen<Music>`, where it stays until said again. The
-  layers stay in step whatever their volumes, and a change is never a step in level. How hard the fight is
-  lives in the world, as a resource a rule keeps, and the frame function reads it.
+  layers stay in step whatever their volumes, and a change is never a step in level. A frame function may
+  say the same volume every frame, as `score` below does: `AUDIO` moves a layer only when its volume
+  changes, so a fade said again each frame ends when it was going to. How hard the fight is lives in the
+  world, as a resource a rule keeps, and the frame function reads it.
 - **A saved sound is heard.** `thrum run` cooks a saved `.wav`, `.ogg` or `Music(..)` file as it cooks a
-  sheet. The next play of a sound uses the new one, and music that is playing changes to it.
+  sheet. The next play of a sound uses the new one, and music that is playing changes to it. For a layered
+  track that covers every save that keeps the list of layer names in its order: a recording saved over, a
+  recording in another format under the same name, or another `loop_from`. Each layer keeps the volume last
+  said for it.
+- **A saved list of layers is a saved catalog.** A layer added, taken away, renamed or moved changes the
+  layers' constants, so it is no run-time change, as a sheet's names are not. `thrum run` writes the catalog
+  and, as for any saved source file, builds and restarts the game, and the old music plays on until that
+  game runs. A game whose code names a layer the list no longer has does not build: the finding is printed
+  and the old game and its music run on. A game is never given a track whose layer names are not its
+  catalog's, at startup or on a save, so a volume never reaches another recording. `AUDIO` holds the same
+  line beneath: it [refuses to replace](../AUDIO/DESIGN.md#13-music-in-layers) a track with data whose
+  layer names differ.
 - A test reads each layer's volume from `screen.music()`.
 
 ```ron
@@ -5620,8 +5634,11 @@ first work package that has everything it uses, so no item waits on a later one.
   starter and the crowd of 10,000, recorded.
 - **WP18**, beside the proofs above: a `Music(..)` file with four layers cooked into a track and four layer
   constants; `music.layer(..)` read back by `screen.music()`; in the buffer, a layer brought in a minute
-  after its track started, sounding from the minute's frame; and, with a game running, a saved `.wav` heard
-  on its next play and a saved layer changing the music that is playing.
+  after its track started, sounding from the minute's frame; a frame function that says one volume at every
+  frame of a fade, which ends when a volume said once would end it; and, with a game running, a saved `.wav`
+  heard on its next play, a saved layer changing the music that is playing with every layer at the volume
+  last said, and a `Music(..)` file saved with a recording put in before a quiet layer, after which the old
+  music plays on with that layer still quiet until the rebuilt game runs with the new catalog.
 
 ### What WP1 compiles
 
