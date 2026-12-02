@@ -2,6 +2,7 @@
 """Author the exit layout, cooked prop sources and sizing stand-ins."""
 import argparse
 import bisect
+from collections import Counter
 import json
 import math
 import random
@@ -381,6 +382,21 @@ def verify_terrain(write):
 
 
 
+def verify_terrain_edges(terrain):
+    # The source splits normals at creases. Compare positions, not indices:
+    # each non-boundary edge must still join exactly two faces in space.
+    incidence = Counter()
+    for tri in terrain.triangles:
+        for a, b in zip(tri, (*tri[1:], tri[0])):
+            incidence[tuple(sorted((terrain.positions[a], terrain.positions[b])))] += 1
+    xs, depths = terrain.xs, terrain.depths
+    for (a, b), count in incidence.items():
+        border = (a[0] == b[0] and a[0] in (xs[0], xs[-1])
+                  or a[2] == b[2] and -a[2] in (depths[0], depths[-1]))
+        assert count == (1 if border else 2), (a, b, count)
+    print(f'Exit terrain: {len(incidence)} spatial edges stitched, including source creases')
+
+
 def verify_protected_ground(terrain, valley):
     # The generator never edits an original cell intersecting the protected
     # north cone. A strip on a shared edge can only subdivide its source planes.
@@ -489,6 +505,7 @@ def main():
     assert destination.read_bytes() == layout_bytes(layout), 'exit layout does not regenerate byte for byte'
     verify_footing(layout['entities'], terrain)
     valley = Terrain(SOURCE)
+    verify_terrain_edges(terrain)
     verify_protected_ground(terrain, valley)
     verify_surface(terrain, valley, args.write_terrain)
     eye = json.loads((SOURCE / 'scene.json').read_text())['camera']['position_m']
