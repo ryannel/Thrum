@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 40 modules done · 19 in progress · 0 to come
+22 of 40 modules done · 18 in progress · 0 to come
 
 ### Needs you now
 
@@ -291,7 +291,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because crates.io's `thrum` is someone else's. Publishing and the licence are yours. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the command is `thrum`. `cargo play` stays the engine checkout's alias until WP10. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: code hot reload restarts the rebuilt game, patching nothing; a match refuses it. On the Mac it reloads inside its window's process, beside a shared engine whose rebuild restarts the scene. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: code hot reload restarts the game, patching nothing; matches refuse it. The Mac reloads inside its window's process; an engine rebuild reopens the window. An out-of-range setting takes the nearer end. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise its scene restarts, saying why. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab asking something else of its spawn counts as gone. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`. ([plan](GAME-SDK/PLAN.md))
@@ -392,10 +392,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7): Ready for Review · [plan](TEST-SUPPORT/PLAN.md) · [latest review](../../.orchestrate/evidence/TEST-SUPPORT/WP7-review.md)
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24): Ready for Review · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP24-review.md)
 - GAME-SDK's design: Design Changes Requested · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
-- Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5): Ready for Review · [plan](AUDIO/PLAN.md) · [latest review](../../.orchestrate/evidence/AUDIO/WP5-review.md)
 
 ### Recently done
 
+- Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5), 2 Dec · [review](../../.orchestrate/evidence/AUDIO/WP5-review.md)
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3), 2 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 - The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands (BASELINE-GUARD WP6), 2 Dec · [review](../../.orchestrate/evidence/BASELINE-GUARD/WP6-review.md)
 - The fair valley updates its weather and cloud shadows within the cloud budget (CLOUDS WP28), 2 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP28-review.md)
@@ -544,6 +544,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | Design Changes Requested |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP5 of 5 · Ready for Review |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 2 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Waiting: Held On Purpose |
