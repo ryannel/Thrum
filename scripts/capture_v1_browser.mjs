@@ -335,11 +335,11 @@ try {
       const state = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.waiting', returnByValue: true }, sessionId);
       if (state.result.value === 'destroy-pending') { await destroyActualDevice(cdp, sessionId, undefined, () => {}); destroyed = true; }
     }
-    if (frameCost !== 'off') {
-      // Large pass receipts can exceed a single DevTools message. Take a stable
-      // snapshot after the route, then transfer it in bounded chunks.
+    if (frameCost !== 'off' || exitRecord !== 'off') {
+      // Long observer receipts can exceed a single DevTools message. Freeze
+      // the completed page result and transfer it in bounded chunks.
       const size = await cdp.call('Runtime.evaluate', {
-        expression: 'window.thrumCapture?.done ? (globalThis.costReceipt = JSON.stringify(window.thrumCapture)).length : null',
+        expression: 'window.thrumCapture?.done ? (globalThis.captureReceipt = JSON.stringify(window.thrumCapture)).length : null',
         returnByValue: true,
       }, sessionId);
       const length = size.result.value;
@@ -348,13 +348,13 @@ try {
       const chunkSize = 65536;
       for (let start = 0; start < length; start += chunkSize) {
         const chunk = await cdp.call('Runtime.evaluate', {
-          expression: `globalThis.costReceipt.slice(${start},${start + chunkSize})`,
+          expression: `globalThis.captureReceipt.slice(${start},${start + chunkSize})`,
           returnByValue: true,
         }, sessionId);
         chunks.push(chunk.result.value);
       }
       const receipt = chunks.join('');
-      if (receipt.length !== length) throw new Error('Truncated frame cost receipt');
+      if (receipt.length !== length) throw new Error('Truncated Chrome route receipt');
       return JSON.parse(receipt);
     }
     const r = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.done ? JSON.stringify(window.thrumCapture) : null', returnByValue: true }, sessionId);
