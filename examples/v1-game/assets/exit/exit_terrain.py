@@ -6,6 +6,8 @@ import struct
 
 import generate as valley
 
+NORTH_CONE_SLOPE = .81
+
 
 def smooth(a, b, x):
     t = min(1., max(0., (x - a) / (b - a)))
@@ -63,8 +65,26 @@ def elevation(x, z):
         along = (x - cx + grain * (z - cz)) / reach
         face = max(abs(along), abs(across)) + .16 * valley.noise(x + 27, z, 2.7)
         slabs += height * (1 - smooth(.34, 1.04, face)) * (1 + .24 * along)
+    # Fracture the surviving edge where it joins the north shelf.
+    # Detached setbacks break each exposed bed before it can read as a
+    # straight tread, and the troughs spend their depth into the scarp.
+    ribs = 0.
+    for cx, cz, across, reach, relief, shear in (
+        (-30., -3., 4.4, 10., 8.5, .76),
+        (-40., -10., 5.3, 10., 7.4, -.34),
+        (-50., -17., 4.8, 13., 10.1, .53),
+        (-56., -26., 6.7, 11., 6.1, -.62),
+    ):
+        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
+        ribs += relief * (1 - smooth(.15, 1.18, math.hypot(u, v)
+                                   + .28 * valley.noise(x + 7, z, 4.2)))
+    grain = (valley.noise(x + 1.1 * z, z, 4.3) * 2.4
+             + valley.noise(x, z, 2.0) * 1.1)
+    rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
+              * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
     rim = base + rim_window * (
-        rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs)
+        rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
+        + rubble * grain - ribs)
 
 
     # Leave an open wash through the notch. The lower shoulders frame it
@@ -142,7 +162,11 @@ def elevation(x, z):
 def protected(x, z):
     # All four authored views face north. Preserve their entire horizontal
     # cone, including the raised night view, and the flythrough inside it.
-    return x >= -8 or x >= -.90 * max(0., 16 - z) - 3
+    return x >= -8 or x >= north_edge(z)
+
+
+def north_edge(z):
+    return -NORTH_CONE_SLOPE * max(0., 16 - z) - 2
 
 
 def mesh():
@@ -164,10 +188,10 @@ def mesh():
         if not all(active(i + di, j + dj) for di in (-1, 0) for dj in (-1, 0)):
             return 0.
         x, z = xs[i], zs[j]
-        north_clearance = -.90 * max(0., 16 - z) - 3 - x
+        north_clearance = north_edge(z) - x
         # A continuous fade ahead of the north-facing boundary stops the
         # row-by-row transition from cutting steps into the protected shelf.
-        return lerp(smooth(8, 34, north_clearance), 1., smooth(0, 9, z))
+        return lerp(smooth(4, 24, north_clearance), 1., smooth(0, 9, z))
 
     def corners(i, j):
         return tuple(corner_weight(k, l) for k, l in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))

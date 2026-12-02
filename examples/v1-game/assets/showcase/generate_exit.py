@@ -371,6 +371,17 @@ def verify_terrain(write):
 def verify_protected_ground(terrain, valley):
     # The generator never edits an original cell intersecting the protected
     # north cone. A strip on a shared edge can only subdivide its source planes.
+    scene = json.loads((SOURCE / 'scene.json').read_text())
+    eye = scene['camera']['position_m']
+    assert eye[0] == 0 and eye[2] == 16
+    fov = math.tan(math.radians(scene['camera']['vertical_fov_degrees']) / 2)
+    width, height = json.loads(ROUTE.read_text())['render_extent']
+    for stop in ('sunrise', 'noon', 'twilight', 'night-upslope'):
+        pose = json.loads((GAME / 'params' / f'showcase-{stop}.params.json').read_text())
+        assert pose['camera.yaw'] == 0
+        pitch = abs(math.radians(pose['camera.pitch']))
+        cone = (fov * width / height) / (math.cos(pitch) - fov * math.sin(pitch))
+        assert cone <= exit_terrain.NORTH_CONE_SLOPE, (stop, cone)
     maximum = 0.
     compared = 0
     for j, depth in enumerate(terrain.depths[:-1]):
