@@ -508,7 +508,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/rows/chrome/run.json.gz",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/chrome-shutdown/run.json.gz",
           "verdict": "",
           "review": ""
         },
