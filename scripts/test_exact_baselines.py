@@ -942,12 +942,19 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
                 print(json.dumps({'scenario': mode, 'deliveries': deliveries}))
 
 
-    def quiet_motion_fixture(self):
+    def quiet_motion_fixture(self, *, hourly_runner=False):
         loop = self.load_scheduler()
         project = guard.ROOT
         settings = (project / 'ORCHESTRATE.md').read_text()
         self.assertIn('python3 scripts/native_motion_schedule.py due', settings)
         self.assertNotIn('native-motion', loop.main_check_lines(settings, []))
+        if hourly_runner:
+            overrides = {'- **Merge:**': '- **Merge:** local',
+                         '- **Main-branch check workspace-tests:**':
+                             '- **Main-branch check workspace-tests:** `true`; gap 1h'}
+            for prefix, line in overrides.items():
+                original, = (row for row in settings.splitlines() if row.startswith(prefix))
+                settings = settings.replace(original, line, 1)
         self.set_fixture_file('ORCHESTRATE.md', settings)
         self.set_fixture_file(guard.REGISTRY, json.dumps(guard.registry()))
         fixture_route(self.root)
@@ -967,7 +974,7 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
         import fcntl
         import native_motion_schedule as motion
 
-        loop, profile, store = self.quiet_motion_fixture()
+        loop, profile, store = self.quiet_motion_fixture(hourly_runner=True)
         first = self.git('rev-parse', 'HEAD')
         quiet = store / loop.QUIET_FILE
         state = store / 'native-motion'
@@ -999,53 +1006,63 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
             busy = motion.batch(loop, self.root, profile)
         self.assertIn('CHECKED has a builder or checks-only run', busy['reason'])
 
-        hourly = """
-import json, sys, time
+        hourly_command = [sys.executable, os.environ['ORCHESTRATE_SCRIPT'], 'main-check', 'workspace-tests',
+                          '--worktree', str(self.root)]
+
+        def hourly(*flags, timeout=15):
+            run = subprocess.run([*hourly_command, *flags], cwd=self.root, timeout=timeout,
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, (run.stdout, run.stderr))
+            return json.loads(run.stdout.strip().splitlines()[-1])
+
+        def hourly_status(*, timeout=15):
+            result = hourly(timeout=timeout)
+            self.assertEqual(result['result'], 'MAIN_CHECKS', result)
+            row, = result['checks']
+            return row
+
+        def wait_for_hourly(description, ready):
+            deadline = time.monotonic() + 30
+            row = None
+            while (remaining := deadline - time.monotonic()) > 0:
+                row = hourly_status(timeout=remaining)
+                if ready(row):
+                    return row
+                time.sleep(0.1)
+            self.fail(f'workspace-tests did not {description}: {row}')
+
+        first_start = hourly('--start')
+        self.assertEqual(first_start['result'], 'STARTED', first_start)
+        completed = wait_for_hourly('finish its first run', lambda row: row['latest'] and not row['in_flight'])
+        first_run = completed['latest']
+        self.assertEqual((first_run['result'], first_run['commit']), ('pass', first), completed)
+
+        second_start = hourly('--start')
+        self.assertEqual(second_start['result'], 'STARTED', second_start)
+        # The configured one-hour gap exceeds all the deadlines through release,
+        # even counting the time to start and finish the first check.
+        reserved = wait_for_hourly('publish its runner PID', lambda row: (row['in_flight'] or {}).get('pid'))
+        flight = reserved['in_flight']
+        try:
+            self.assertEqual(flight['state'], 'scheduled', flight)
+            # Bound the motion attempt too, even if a regression makes it wait on a lock.
+            defer = subprocess.check_output([sys.executable, '-c', '''
+import json
 from pathlib import Path
-from exact_images_dispatch import orchestrate
-loop = orchestrate()
+import native_motion_schedule as motion
 root = Path.cwd()
-profile = loop.profile(root)
-profile.update(merge='local', setup_command='')
-name = 'workspace-tests'
-store = loop.loop_dir(root)
-folder = loop.main_check_dir(root, name)
-spec = {**profile['main_checks'][name], 'command': 'true', 'every_s': 1}
-waiting = sys.argv[1] == 'pause'
-if waiting:
-    loop.write_atomic(folder / 'runs/earlier.json', {
-        'kind': 'tip', 'commit': 'earlier', 'result': 'pass', 'command': 'true',
-        'started_s': time.time()})
-    publish = loop.write_atomic
-    def held_when_scheduled(path, value, *args, **kwargs):
-        publish(path, value, *args, **kwargs)
-        # Hold the runner once it has published its scheduled reservation, before quiet_wait admits it.
-        if Path(path).name == 'current.json' and value.get('state') == 'scheduled':
-            (store / 'hourly-scheduled').touch()
-            deadline = time.monotonic() + 15
-            while not (store / 'hourly-continue').exists() and time.monotonic() < deadline:
-                time.sleep(0.025)
-    loop.write_atomic = held_when_scheduled
-print(json.dumps(loop.main_check_runner(root, profile, name, spec, force=not waiting)))
-"""
-        hourly_command = [sys.executable, '-c', hourly]
-        with subprocess.Popen([*hourly_command, 'pause'], cwd=self.root, stdout=subprocess.PIPE,
-                              text=True) as scheduled:
-            try:
-                marker = store / 'hourly-scheduled'
-                deadline = time.monotonic() + 15
-                while not marker.exists() and scheduled.poll() is None and time.monotonic() < deadline:
-                    time.sleep(0.025)
-                self.assertTrue(marker.exists())
-                folder = loop.main_check_dir(self.root, 'workspace-tests')
-                self.assertEqual(loop.main_check_flight(folder)['state'], 'scheduled')
-                busy = motion.batch(loop, self.root, profile)
-                self.assertIn('main-branch check workspace-tests has a runner', busy['reason'])
-                self.assertFalse((state / 'runs').exists())
-            finally:
-                (store / 'hourly-continue').touch()
-                output, _ = scheduled.communicate(timeout=20)
-            self.assertEqual(json.loads(output)['result'], 'pass')
+loop = motion.orchestrate()
+print(json.dumps(motion.batch(loop, root, loop.profile(root))))
+'''], cwd=self.root, text=True, timeout=30)
+            busy = json.loads(defer)
+            self.assertEqual((busy['result'], busy['revision']), ('unjudged', first), busy)
+            self.assertIn('main-branch check workspace-tests has a runner', busy['reason'])
+            self.assertFalse((state / 'runs').exists())
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(flight['pid'], signal.SIGTERM)
+            released = wait_for_hourly('release its reservation', lambda row: not row['in_flight'])
+        self.assertEqual(released['latest'], first_run, released)
 
         runner = store / 'record-check-start.py'
         runner.write_text("""import sys
@@ -1079,8 +1096,8 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
             self.assertTrue(about_to_wait.exists())
             self.assertIsNone(loop.take_file_lock(module_lock))
             self.assertTrue(loop.lock_tickets(store / 'locks/merge'))
-            new_hourly = subprocess.check_output([*hourly_command, 'start'], cwd=self.root, text=True, timeout=15)
-            self.assertEqual(json.loads(new_hourly)['result'], 'ALREADY_RUNNING')
+            new_hourly = hourly('--start')
+            self.assertEqual(new_hourly['result'], 'ALREADY_RUNNING', new_hourly)
             with child_call(*args) as result:
                 self.assertIsNone(checks.poll())
                 self.assertFalse(started.exists())
@@ -1093,6 +1110,9 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         try:
             with patch.object(motion, 'motion_child', side_effect=while_reserved):
                 admitted = motion.batch(loop, self.root, profile)
+            after_batch = hourly_status()
+            self.assertIsNone(after_batch['in_flight'], after_batch)
+            self.assertEqual(after_batch['latest'], first_run, after_batch)
         finally:
             if checks:
                 try:
@@ -1104,7 +1124,8 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         self.assertEqual(checks.returncode, 0)
         self.assertTrue(started.exists())
         print('registered checks-only work deferred motion; a new checks-only launch waited for publication')
-        print('a scheduled hourly runner held before quiet_wait deferred motion; a new hourly runner was refused')
+        print('scheduled workspace-tests runner deferred motion without a run; '
+              'the admitted batch refused --start with ALREADY_RUNNING and no new check run')
         self.assertEqual((admitted['result'], admitted['revision']), ('pass', first),
                          (admitted, (state / 'runs' / admitted['run'] / 'motion.log').read_text()))
         self.assertFalse(quiet.exists())
