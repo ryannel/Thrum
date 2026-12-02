@@ -1,16 +1,27 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
-    "by": "review_limit",
-    "hash": "525e0986cf1b92f7b5e224ccacb3bb969c60b23e5570159058a251f017021d5a",
-    "after": [
-      ".orchestrate/evidence/GAME-SDK/design-review-25.md",
-      ".orchestrate/evidence/GAME-SDK/design-review.md"
-    ],
-    "at": "2026-12-02T05:12:59Z",
-    "unreviewed_revision": "81ac8b4504ec2593819c1a56a7c2b57484ba0373",
-    "reason": "approved by the round limit without another design review"
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+    "commit": "7cfdf60a429a41c4fa62968280519007bee7dc0f",
+    "hash": "bd76868e37e71e6c6243a16dbedad11cd8c98357669e7ef3f65a8160d6560693",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 84384,
+      "cached": 1313024,
+      "output": 5790,
+      "turns": 1
+    },
+    "at": "2026-12-02T06:22:14Z"
   },
   "work_packages": {
     "WP1": {
@@ -2844,7 +2855,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-27.md",
       "commit": "d954d11e491fe521a9930da5b75bc986d7a5d624",
       "hash": "4081fb974eea7e13c7bc4cb487b50031773275e6a254cc47393118d87c0f56e0",
       "by": "review",
@@ -2865,6 +2876,18 @@
       },
       "at": "2026-12-02T06:13:16Z",
       "not_counted": "the plan changed while it ran: WP23.2 changed, the design document"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "525e0986cf1b92f7b5e224ccacb3bb969c60b23e5570159058a251f017021d5a",
+      "after": [
+        ".orchestrate/evidence/GAME-SDK/design-review-25.md",
+        ".orchestrate/evidence/GAME-SDK/design-review.md"
+      ],
+      "at": "2026-12-02T05:12:59Z",
+      "unreviewed_revision": "81ac8b4504ec2593819c1a56a7c2b57484ba0373",
+      "reason": "approved by the round limit without another design review"
     }
   ]
 }
