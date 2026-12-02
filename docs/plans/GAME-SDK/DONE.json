@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -672,8 +672,8 @@
           "statement": "A frame function reads the published pair used for the picture. Tick gives the newer tick's timer and cooldown values observed by a rule. frame.fraction(&cooldown) advances between those ticks and holds through pause. Dressing a sprite with Shown changes this screen, preserves its world component and digest, and requesting the same clip in successive pictures lets it advance. A frame function taking PlayersMut fails compilation. The same game's scenes, looks, cameras and frame functions build with thrum's default features off and no renderer, device, window or network in the dependency closure. Guard: publication, screen state, compiler and headless dependency checks.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_state::/)' --no-tests=fail",
           "target": "mac-metal",
-      "builder_result": "pass",
-      "evidence": ".orchestrate/evidence/GAME-SDK/WP3/review6-frame-proof.md",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/review6-frame-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
