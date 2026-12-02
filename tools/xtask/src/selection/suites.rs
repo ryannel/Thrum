@@ -154,14 +154,10 @@ pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
         .filter(|path| path.starts_with("scripts/"))
         .map(String::as_str)
         .collect();
-    let dependencies = if changed.is_empty() {
-        BTreeMap::new()
-    } else {
-        match script_dependencies(dir, &changed) {
-            Ok(dependencies) => dependencies,
-            Err(error) => {
-                return Selection::All(format!("script inputs cannot be read: {error}"));
-            }
+    let dependencies = match script_dependencies(dir, &changed) {
+        Ok(dependencies) => dependencies,
+        Err(error) => {
+            return Selection::All(format!("script inputs cannot be read: {error}"));
         }
     };
     Selection::Suites(
@@ -171,13 +167,12 @@ pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
                 let inputs = DECLARED_INPUTS.iter().find(|(name, _)| *name == suite);
                 inputs.is_none_or(|(_, inputs)| {
                     inputs.touched(graph, paths)
-                        || (!changed.is_empty()
-                            && dependencies
-                                .get(&format!("scripts/{suite}"))
-                                .and_then(Option::as_ref)
-                                .is_none_or(|paths| {
-                                    paths.iter().any(|path| changed.contains(path.as_str()))
-                                }))
+                        || dependencies
+                            .get(&format!("scripts/{suite}"))
+                            .and_then(Option::as_ref)
+                            .is_none_or(|paths| {
+                                paths.iter().any(|path| changed.contains(path.as_str()))
+                            })
                 })
             })
             .collect(),
