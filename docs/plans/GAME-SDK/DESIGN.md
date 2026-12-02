@@ -211,7 +211,7 @@ of the core** (O5).
 | What fought the game | The core now says | Where |
 |---|---|---|
 | A portcullis dropped and could never rise, because a level's recipe only grew (exploration) | What a rule adds to the level it can take away: an addition returns a `LevelPiece`, and `remove(piece)` takes it out | [7](#7-space-and-the-level) |
-| Three hands of cards were drawn against one build, because an offer's choices were fixed when it was opened (swarm) | `.choices_with(f)`: a read-only function asked when the offer reaches the front of its player's queue | [6](#6-commands-offers-and-requests) |
+| Three hands of cards were drawn against one build, because an offer's choices were fixed when it was opened (swarm) | `.choices_with(f)`: a read-only named function, which the scene lists in `deals`, asked when the offer reaches the front of its player's queue | [6](#6-commands-offers-and-requests) |
 | A rule could not reach disabled and enabled things together, a query had no optional part, and a sleeper took a second function to put to sleep (swarm, exploration) | The `WithDisabled` filter, a tuple of filters, `Option<&T>` in a query, and `.disabled()` on a spawn | [2](#2-the-world-entities-components-resources-and-prefabs), [R3](#r3-what-a-rule-may-take) |
 | Rules two phases share sat under a condition written by hand (swarm, exploration) | `.during(phases)` on a rule or a group, with one phase or several | [3](#3-rules-and-the-tick) |
 | A validator could not check a level against the enemies it names (swarm, exploration) | A validator may take `Content<U>` after its record | [10](#10-content-assets-saves-and-settings) |
@@ -491,7 +491,8 @@ Each invariant here is a mechanism a builder builds as written
   (below). Those are the functions registered by these routes and no others: a rule in `scene.rules` or a phase's `rules`; a control function; a spawn function given to
   `scene.players().spawn(..)` or to a tileset's `.spawns(..)`; an enter or exit function of a scene or a
   phase; a condition in `.when(..)`; the function a phase's `.lasts(..)` is given and the rule its
-  `.then_run(..)` is given; a save's capture, its condition and its `validate`; the function an offer's `.choices_with(..)` is given;
+  `.then_run(..)` is given; a save's capture, its condition and its `validate`; each function a scene's `.deals(..)` lists, which are the
+  ones an offer's `.choices_with(..)` may be given;
   and the functions a lobby is given in `.starts_with(..)` and `.continues_with(..)`. A registration a
   later feature adds joins this list when it is added
   ([extension point 5](#the-extension-map)).
@@ -1169,12 +1170,41 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   `.choices_with(f)` takes a read-only function that is asked once, in the tick the offer becomes its
   player's oldest open one, and what it returns is the offer's choices from then, as world state. So each of
   three hands is dealt against the build the last answer left: a weapon at its top level is not offered
-  again. Until it is asked, the offer holds which function will deal it, as world state, by
-  [the function's name](#3-rules-and-the-tick), so a machine that was sent the world and
-  [a game rebuilt round it](#code-that-reloads) ask the function of that name.
-  The function is given `Asked`, which says for whom and for which offer, and it makes world state,
+  again. The function is given `Asked`, which says for whom and for which offer, and it makes world state,
   so it is one of [the checked routes](#1-a-game-one-crate-one-package-one-value). It is for an offer put to
   a player or to each player. A vote's choices are the same for everyone and are given when it opens.
+- **A scene lists the functions that deal its offers, and an offer waits for one by name.**
+  `scene.deals(hand_for)`, with one function or a tuple of them, is a line of the scene's description, and
+  `.choices_with(f)` takes only a function the running scene lists there. So a program's startup holds, for
+  each scene and before any rule has run, every function an offer of that scene can wait for, each
+  callable, and checks each there as section 1 checks any registered function. While an offer can still
+  deal a hand it holds which function deals it, as world state, by
+  [the function's name](#3-rules-and-the-tick). A machine that was sent the world and
+  [a game rebuilt round it](#code-that-reloads) ask the function of that name in the scene's list, though
+  the rule that opened the offer has never run in that program.
+  - **The name is held for as long as the offer can ask.** An offer put to one player holds it until that
+    player's hand is drawn. An offer put to each player holds it until the offer ends, because a player
+    who joins while it is open is dealt a hand of their own, by that function asked for them, in the tick
+    the offer becomes their oldest open one. The cards another player was dealt are that player's and
+    are never given to the one who joins.
+  - **One name is one function.** Only a named function deals. A closure has the name of the function it
+    is written in, which every closure written there shares, and a function pointer has none, so `deals`
+    refuses either at startup, in a sketch as in a checked game, with the callable and the step: write a
+    named function. Rust also gives one path to two functions declared under one name in two blocks of
+    one function's body. So startup sets beside each other every function the game's scenes list in
+    `deals`, whether or not it takes `Random`, as it does
+    [the functions that take `Random`](#3-rules-and-the-tick): two of one name that are not one function
+    refuse the start, before either runs, with the path, where each is listed and the step: give one of
+    them another name. So a name an offer holds finds one function and no other. Two offers of one type
+    of choice, one dealt weapons and one shields, wait for two named functions under two names, and each
+    is dealt by its own.
+  - **A function the scene does not list is never held.** `.choices_with(f)` asks whether `f` is one of
+    the functions the running scene lists, by the question startup asks, same Rust type or not, which
+    every build answers alike. Where it is none of them, which is a function left out of `deals` or a
+    closure written in the rule, the tick is refused with the world unchanged, as
+    [a mistake found in a tick](#12-mistakes-that-explain-themselves) is, with the rule, the callable
+    and the step: list the function in the scene's `deals`, and for a closure write a named function
+    first. So no world, and no image of one, holds a name its scene's list does not have.
 - A player who joins while `to_each_player` or `to_all` is open is asked. A player's part in an offer ends
   when they leave. A person answers from their screen and a bot through a rule, both are taken by `accept` in
   seat order, and nothing downstream can tell them apart. An `OfferId` holds the scene's entry and a count,
@@ -1948,6 +1978,8 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Startup | A rule reads a resource nothing provides | The rule, the resource, and `scene.resource(..)` or `Game::resource(..)` |
 | Startup, and from `game.run` | A closure or a function pointer takes `Random` | The callable; that draws are keyed by a function's name, which a closure and a pointer do not have; and to write a named function |
 | Startup, and from `game.run` | Two functions that take `Random` have one name and are not one function | The path they share; where each is listed, or that a test ran the first; that a draw is keyed by its function's name; and to give one of them another name |
+| Startup | A scene's `deals` lists a closure or a function pointer | The scene and the callable; that an open offer holds its function by name, which a closure and a pointer do not have; and to write a named function |
+| Startup | Two functions listed in `deals` have one name and are not one function | The path they share and where each is listed; that an open offer holds its function by name; and to give one of them another name |
 | Startup | A checked game registers a world-changing function defined outside its declared module | The function, the declared module and the instruction to define the function there |
 | Startup | A checked game registers a function pointer | The route and the pointer's type; that a pointer's type does not say where its function is defined; and to list the function by its name |
 | Startup | The action maps do not fit an input frame; a command type is too large | The counts or the size, and the limit |
@@ -1958,6 +1990,7 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Check, with multiplayer on | A component a control function writes is also written by a rule, such as a `Diver` that holds both a kick and a cargo | A note, not a refusal: the control line, the component and the rules that write it; that each such write reaches the player as a correction; and to split the component |
 | Startup, in `run()` | No asset store, a stale asset catalog, or a missing prerequisite | What is missing and the command that provides it |
 | Running | A spawn of a component the world does not know; a spawn past the world's size; more fixed shapes than the level's recipe holds | The rule, what ran out or is unknown, and the line to add |
+| Running | `.choices_with` is given a function the running scene's `deals` does not list, a closure written in the rule included | The rule, the callable and the scene; to list the function in `scene.deals(..)`; and for a closure to write a named function first. The tick is refused |
 | Running | `Single` finds none or two; `entities.part` on a prefab with no such part; `level.mark` finds none or two | The rule and what was found |
 | Running | An entity, or a player's character, comes to be reached by two parameters of one function over a component one of them writes | The rule, the parameters, the component and the entity, and for a character its player |
 | Running | `keep_world` where it is refused | The child, the parent and the cause, with the residual and the bound; the child is where it was |
@@ -2128,6 +2161,7 @@ scene.phase(Stage::Wave)
     .lasts(seconds(60)) | .lasts(round_length)             // a time, or a read-only function asked once, on entry
     .then(Stage::Intermission) | .then_run(next_round)     // a phase, or a rule run once when the time is up
 scene.accepts::<Level>()  .accepts_from_anyone::<Level>()  .unpausable()
+scene.deals(hand_for) | .deals((weapon_hand, shield_hand))   // the named functions `.choices_with` may be given here
 scene.space2d(Space2d::cells(4.0))  .level_shapes(n)       // part of the rules, so the same for every player
 scene.tiles(Tileset::new(art::TILES)                       // how this scene reads a tile map
     .solid('#', TERRAIN)  .one_way('=', TERRAIN)  .marks('@', START)
@@ -2378,8 +2412,9 @@ Offers<T>:    open(offer) -> OfferId;  accept() -> each Answer { player, choice,
               tally(offer) -> Tally<T>;  close(offer);  pending(player) -> Option<Pending<T>>, their oldest unanswered;
               answer_for(bot, offer, choice) -> bool, through the same check as a person's
 Offer<T>:     Offer::to(player), ::to_each_player() (each for themselves), ::to_all() (a vote);
-              .choices(array_or_iterator), or for a player's own offer .choices_with(hand_for), asked when the
-              offer reaches the front of that player's queue;  then nothing, which leaves it open until it is
+              .choices(array_or_iterator), or for a player's own offer .choices_with(hand_for), a named function
+              the scene lists in `deals`, asked when the offer reaches the front of that player's queue, and
+              for a player who joins an offer to each player;  then nothing, which leaves it open until it is
               answered, or .expires(tick.after(seconds(15))), or .until_phase_ends()
 Asked:        what a `choices_with` function is given: asked.player, asked.offer.  It returns the choices, and
               takes any read-only parameter:  fn hand_for(asked: Asked, heroes: Query<&Hero>, random: Random) -> List<Card, 3>
@@ -3494,21 +3529,27 @@ that hands the new program the old program's world.
     the value it held is no longer a `Prefab<()>` the game has. The new program reads every prefab the
     image holds with the reader of the type that holds it, and each must be a prefab it declares asking
     exactly that.
-  - **The function an undrawn hand waits for.** An offer opened with
-    [`.choices_with(f)`](#6-commands-offers-and-requests) has no choices until it reaches the front of
-    its player's queue, so until then the world holds, with the offer, which function will deal it, by
-    [the function's name](#3-rules-and-the-tick). A rule changed to give its offers fixed choices, with
-    the function it used to name deleted, changes no registered type, scene, phase or prefab, and an
-    offer already queued would wait for a function the new program does not have. So for each open
-    offer whose choices are not yet drawn, the new program looks the name up among the functions its
-    own startup holds as `choices_with` functions, the ones
-    [section 1](#1-a-game-one-crate-one-package-one-value) holds to the `rules` module, and it must find
-    one of that name that deals that offer's type of choice. **Found, the offer is dealt as section 6
-    says and never at the handoff**: by the new program's function of that name, with whatever body it
-    now has, asked once, in the tick the offer becomes its player's oldest open one. So after an
-    installed image the next hand is still drawn only when the answer before it has landed, against
-    what that answer awarded. A hand already drawn is world state, waits for no function and is kept
-    as drawn.
+  - **The function an open offer waits for.** An offer opened with
+    [`.choices_with(f)`](#6-commands-offers-and-requests) holds which function deals it, by
+    [the function's name](#3-rules-and-the-tick), for as long as it can still deal a hand: put to one
+    player, until that player's hand is drawn, and put to each player, until the offer ends, because a
+    player who joins is dealt a hand of their own. A rule changed to give its offers fixed choices, with
+    the function it used to name deleted or taken out of the scene's `deals`, changes no registered
+    type, scene, phase or prefab, and an offer already open would wait for a function the new program
+    does not have. So for each open offer that holds a name, whether or not a hand of it is undrawn
+    now, the new program looks the name up among the functions the image's scene lists in its `deals`.
+    Its own startup holds those, callable, before any rule runs, and
+    [section 6](#6-commands-offers-and-requests) holds them to one function for each name. It must find
+    one of that name that deals that offer's type of choice. The rule that opened the offer is not
+    asked and need not run again: it may be the enter function of a phase long past. **Found, the offer
+    is dealt as section 6 says and never at the handoff**: by the new program's function of that name,
+    with whatever body it now has, asked once for each hand, in the tick the offer becomes that player's
+    oldest open one. So after an installed image the next hand is still drawn only when the answer
+    before it has landed, against what that answer awarded; two queued offers of one type that wait
+    for two functions are each dealt by their own; and a player who joins an offer put to each player
+    is dealt their own hand while the cards the others hold stay as drawn. A hand already drawn is
+    world state and is kept as drawn. An offer put to one player whose hand is drawn holds no name and
+    waits for no function.
 
   One that does not come through refuses the whole image, exactly as a changed shape does. The tool's
   line names what is gone, which is the record, the map by its record and field, the prefab with
@@ -3527,7 +3568,7 @@ that hands the new program the old program's world.
   another, so that the number the image holds for its phase would name a different one, the world's
   capacity was changed, a record was
   renamed, a map was taken out of its level's list, a prefab came to ask something else of its spawn, or
-  the function a queued offer waits for was taken away.
+  the function an open offer waits for was taken away.
   The tool says which type, scene, phase, prefab, capacity, record, map or function stood in the way, and the game starts
   again [as a restart does](#the-tool), by that restart's own checks: in the scene it was in, entered
   with the
@@ -3566,9 +3607,10 @@ that hands the new program the old program's world.
     on its own under the rebuilt rules, through whatever was spawned and damaged before the reload. A
     program whose shape differs from the image's, or that cannot rebuild something the image names,
     refuses the recording with what stood in the way. **A replay admits the image by the same
-    comparison and the same four names as the reload did**, the world's capacity and the function of
-    each undrawn hand among them, and deals a queued hand by its own function of that name at the tick
-    the recording's answers bring the offer to the front.
+    comparison and the same four names as the reload did**, the world's capacity and the function
+    each open offer waits for among them. It deals each hand by its own listed function of that name,
+    at the tick the recording's input brings that hand due: a queued hand when the answer before it
+    lands, and a joining player's when the offer becomes their oldest.
   - **The image was refused**, because the shape changed, the world's capacity among it, or it names
     something the rebuilt game cannot rebuild. The rebuilt game
     kept nothing of the image, so the new recording holds none of it. It is a recording from the start:
@@ -5440,7 +5482,7 @@ work packages of other modules that have not started.
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; local settings, which `Mix` is the first of, with `Screen<T>` for one and its value kept on this machine; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
 | WP28 | [The dev link](#the-dev-link), with committed reads, the rest of settings over WP18's local settings, dev edits, the tick's profile and network conditions, and [`thrum mcp`](#an-agents-connection) as its first client, with its offscreen session | Its own WP5, for a match to put conditions on, and WP18, for local settings |
 | WP29 | [The tools page](#the-tools-page), opened by a key | Its own WP28 |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or a queued offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the local settings WP18 builds and the admitted edits WP28 builds. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
@@ -5580,7 +5622,14 @@ first work package that has everything it uses, so no item waits on a later one.
   choices; three offers opened to one player in one tick with `.choices_with`, whose function leaves out
   what the hero already holds, where the second hand is drawn only when the first answer has landed and
   leaves out what it gave, the function is asked once for each, a player who reconnects is shown the hand
-  already drawn, and one defined outside the `rules` module is refused at startup; an answer admitted while
+  already drawn; two offers of one type of choice opened to one player in one tick, each with its own
+  function of the two the scene lists in `deals`, each dealt by its own; an offer put to each player with
+  `.choices_with`, joined by a second player after the first player's hand is drawn, who is dealt a hand
+  of their own by the function asked for them while the first player's cards stay as drawn; a scene whose
+  `deals` lists a function defined outside the `rules` module, one whose `deals` lists a closure, and a
+  game whose scenes list two functions of one name, each refused at startup; `.choices_with` given a
+  function its scene does not list, and given a closure, each of which refuses the tick with the world
+  unchanged; an answer admitted while
   a modal holds the pause and no marked rule takes it, reported once with its type; a struct of frame
   parameters taken by two frame functions; and `advance`, after which an eased camera has arrived with no
   tick stepped.
@@ -5937,16 +5986,31 @@ first work package that has everything it uses, so no item waits on a later one.
   game gives it, and play goes on for a hundred ticks; **the world's capacity changed:** the game's
   `max_entities(128)` made `256` and saved, with no type, scene, phase, prefab, record or map changed:
   no image is installed, the tool's line names the capacity with both numbers, the game starts again in
-  its scene by an ordinary entry, and play goes on for a hundred ticks; **a queued hand across a
-  reload:** with three offers opened to one player in one tick with `.choices_with`, as WP6.3 opens
-  them, the first hand on screen and the other two not yet drawn. First a rule's constant is changed
-  and saved: the image is installed with the first hand as it was drawn and two offers still waiting,
-  and when the first answer is given after the reload the second hand is drawn in that tick and not
-  before, by the function asked once, leaving out what the first award gave. Then, from the same
-  standing, the rule that opens the offers is changed to give fixed choices and the function is
-  deleted: no image is installed, the tool's line names the function and the type of the offer that
-  waited for it, the game starts again in its scene by an ordinary entry, and play goes on for a
-  hundred ticks; a save that breaks the
+  its scene by an ordinary entry, and play goes on for a hundred ticks; **queued hands across a
+  reload:** with three offers of one type of choice opened to one player in one tick by a phase's enter
+  function, which runs once on entry and at no later tick, the first two with
+  `.choices_with(weapon_hand)` and the third with `.choices_with(shield_hand)`, two named functions the
+  scene lists in `deals` whose cards differ, the first hand on screen and the other two not yet drawn.
+  First a rule's constant is changed and saved: the image is installed with the first hand as it was
+  drawn and two offers still waiting, and the enter function does not run again. When the first answer
+  is given after the reload the second hand is drawn in that tick and not before, by `weapon_hand`
+  asked once, leaving out what the first award gave. When the second answer is given the third hand is
+  drawn in that tick, by `shield_hand` asked once, and holds that function's cards and none of
+  `weapon_hand`'s. Then, from the same standing, the enter function is changed to give the third offer
+  fixed choices and `shield_hand` is deleted, with `weapon_hand` and its two offers left as they were:
+  no image is installed, the tool's line names `shield_hand` and the type of the offer that waited for
+  it, the game starts again in its scene by an ordinary entry, and play goes on for a hundred ticks;
+  **a hand for a player who joins after a reload:** with one offer put to each player with
+  `.choices_with(hand_for)`, whose cards differ by the player it is asked for, one player seated,
+  that player's hand drawn, on screen and unanswered, so that no hand of the offer is undrawn, and a
+  rule that adds a bot when an input is given. First a rule's constant is changed and saved: the image
+  is installed with the player's cards as drawn. The input is then given, and the bot is dealt a hand
+  by `hand_for` asked once, for the bot, which `offers.pending` reads back as that function's cards for
+  the bot, while the first player's cards read back as they were drawn. Then, from the same standing
+  before the bot is added, the rule that opens the offer is changed to give fixed choices and
+  `hand_for` is deleted: no image is installed, the tool's line names `hand_for` and the type of the
+  offer that waited for it, the game starts again in its scene by an ordinary entry, and play goes on
+  for a hundred ticks; a save that breaks the
   check, after which the old game runs on and the finding is printed; **the two recordings of a
   reload**, made with enemies already spawned and damaged when a rule's
   constant is saved: the first ends at the reload, says so, and replays under the rules it was made with to
@@ -5969,12 +6033,17 @@ first work package that has everything it uses, so no item waits on a later one.
   still stops a level query, `players.status` of the carried player is `Gone` while the bot the scene
   added reads `Bot` under a `Player` that is not the carried one, and the person playing is the
   `Player` they were before the reload and reads `Here`; and the recordings made after the record, the
-  map and the prefab were taken away, the capacity was changed and the queued hand's function was
-  deleted above, each of this second kind and replaying the same way; **the recording of the queued
-  hand that was kept**, which starts from the installed image with two hands undrawn and holds the
-  first answer: it replays on its own in a test to the run's digest at every committed tick, with the
-  second hand drawn at the tick the run drew it and equal to the run's, and it is refused, with the
-  function named, by a program built without that function; a reload
+  map and the prefab were taken away, the capacity was changed, and `shield_hand` and `hand_for` were
+  each deleted above, each of this second kind and replaying the same way; **the recording of the queued
+  hands that were kept**, which starts from the installed image with two hands undrawn and holds the
+  first two answers: it replays on its own in a test, with the enter function that opened the offers
+  never run, to the run's digest at every committed tick, with the second and third hands drawn at the
+  ticks the run drew them and each equal to the run's, and it is refused, with the function named, by
+  a program built without `shield_hand`; **the recording of the offer a player joined**, which starts
+  from the installed image with no hand undrawn and holds the input that adds the bot: it replays on
+  its own in a test to the run's digest at every committed tick, with the bot's hand equal to the
+  run's and the first player's cards as drawn, and it is refused, with the function named, by a
+  program built without `hand_for`; a reload
   asked for in a match, refused with the reason. On the simulator, function alone: the constant saved, and
   play going on from the same tick with the new value. The time from the save to play going on, for the 2D
   starter and the crowd of 10,000, recorded.
@@ -6288,7 +6357,8 @@ is.
 [GAME-UI WP4](../GAME-UI/DESIGN.md) supplies focus, hit testing and input routing for the submitted layout.
 Example E's card loop serves the live insertion in WP6.7: offer A, B and C from the start, declare only A
 and B first, then insert C between them while B has focus. The windowless roster exercises a returning
-player's hand. WP5 covers the network connection, WP7 the phone shell and WP15 the pad. WP6.10 is the `ui`
+player's hand and, for WP6.11, a joining player's. A scene's `deals` line is new with this work package: startup
+keeps each scene's listed functions, and an open offer holds its function's name. WP5 covers the network connection, WP7 the phone shell and WP15 the pad. WP6.10 is the `ui`
 feature, the `top-down` template and the book's chapter.
 
 **WP4, while parked.** When WP28 is given its items, WP4.2 moves there with its statement and check

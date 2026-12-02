@@ -22,8 +22,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), and from W
 - Assumption: a terrain is drawn and stood on from one source, and a level may place things drawn and not solid.
 - Assumption: in 3D, an edit to a mesh's or a terrain's shape waits for the next start, and one to its look is redrawn at once.
 - Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a player's screen. One the match service starts keeps no save.
-- Assumption: only a named function draws from `Random`. A closure or function pointer that asks is refused.
-- Assumption: two functions that take `Random` may not share a name. The game is refused at startup.
+- Assumption: only a named function draws from `Random` or deals an offer, and a scene lists those that deal. A closure or pointer that does either is refused, as are two such functions sharing a name.
 - Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted.
 - Assumption: a draw is the same in every build by one compiler version, and may differ under another.
 - Assumption: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
@@ -37,7 +36,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), and from W
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
 - Assumption: code hot reload is a rebuild and a restart that keeps the world, not patched code, and is refused in a match.
-- Assumption: a code reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and queued offer's function the world names. Otherwise the game restarts in its scene, saying why.
+- Assumption: a code reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise the game restarts in its scene, saying why.
 - Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab that asks its spawn for something else counts as gone.
 - Assumption: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`.
 - Assumption: an agent's windowless game is drawn offscreen, so it needs the GPU and no screen.

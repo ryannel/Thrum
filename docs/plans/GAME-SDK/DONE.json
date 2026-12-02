@@ -992,7 +992,7 @@
         },
         {
           "id": "WP6.3",
-          "statement": "Open three offers of one type to one player in the same tick. Only the oldest hand is shown. Its keyed card can call choose while walking the owned choices, and shows Sending until admission. Each choices_with callback is asked once, when its hand reaches the front. The second hand excludes the upgrade the first award gave the hero. A player who returns to the same stay sees the hand already drawn. Read the three awards in order. Rewind across the first award and repeat the answers to reproduce the hands, awards and committed digests. Startup refuses a choices_with callback defined outside the checked rules module, naming the function, the module and the fix. Guard: isolated prebuilt games, deterministic choices and the windowless roster's away/back operations.",
+          "statement": "In a scene whose deals line lists the function, open three offers of one type to one player in the same tick, each with choices_with. Only the oldest hand is shown. Its keyed card can call choose while walking the owned choices, and shows Sending until admission. The function is asked once for each hand, when that hand reaches the front. The second hand excludes the upgrade the first award gave the hero. A player who returns to the same stay sees the hand already drawn. Read the three awards in order. Rewind across the first award and repeat the answers to reproduce the hands, awards and committed digests. Guard: isolated prebuilt games, deterministic choices and the windowless roster's away/back operations.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^queued_offers::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1064,6 +1064,16 @@
           "id": "WP6.10",
           "statement": "A game that describes an interface builds under three sets of `thrum`'s features, and Cargo's resolved closure is read for each. With the default features off, its `TestScreen` tests pass and the closure holds neither the renderer nor the interface crate. With `play` on and `ui` off, the closure holds the renderer and no interface crate, so a game that draws does not link the interface it turned off. With the default features, the closure holds both. `thrum new --template top-down` writes a game with a hero among a crowd and a status display, whose check and tests pass as written. The book has its chapter on a status display and a menu, with every command the tool's and every code block compiled. Guard: the closure test over the three feature sets, a build of `thrum` with `play` on and `ui` off, the tool's test of its templates, and the guides' script suite.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^feature_closure::/)' --no-tests=fail && cargo check --locked --offline -p thrum --no-default-features --features play && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.11",
+          "statement": "A scene's deals line lists two named functions that return different cards of one choice type. A rule opens two offers of that type to one player in one tick, one with each function through choices_with. Each hand, when it reaches the front, holds its own function's cards and none of the other's. A to_each_player offer opened with choices_with has one player seated and that player's hand drawn. A second player then joins: the function is asked once more, for the joiner, the joiner's pending hand is what it returns for them, and the first player's cards read back unchanged. Startup refuses three games, each naming the callable and the fix: one whose deals lists a function defined outside the checked rules module, one whose deals lists a closure, and one whose scenes list two different functions with the same name. A rule that gives choices_with a named function its scene does not list, and one that gives it a closure, each have the tick refused with the committed tick and digest unchanged, naming the rule, the callable and the deals line to write. Guard: isolated prebuilt games, deterministic choices, explicit ticks and the windowless roster's join.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^offer_hands::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
