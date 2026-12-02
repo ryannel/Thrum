@@ -3,8 +3,9 @@
 #![cfg(feature = "draw-probe")]
 
 #[cfg(target_os = "macos")]
-#[path = "support/cooked_endpoint.rs"]
-mod cooked_endpoint;
+mod support {
+    pub(crate) mod cooked_endpoint;
+}
 
 mod ray_tracing {
     #[cfg(target_os = "macos")]

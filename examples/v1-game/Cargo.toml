@@ -93,7 +93,7 @@ required-features = ["proving"]
 
 [[bench]]
 name = "valley_culling"
-path = "tests/valley_route_support/bench.rs"
+path = "tests/valley_route_bench.rs"
 harness = false
 required-features = ["proving"]
 

@@ -1,11 +1,8 @@
 //! Qualified paint above the moving, reconstructed authored V1 valley.
 
 #[cfg(target_os = "macos")]
-#[path = "support/cooked_endpoint.rs"]
-mod cooked_endpoint;
-
-#[cfg(target_os = "macos")]
 mod support {
+    pub(crate) mod cooked_endpoint;
     pub(crate) mod interface_valley_fixture;
 }
 #[cfg(target_os = "macos")]

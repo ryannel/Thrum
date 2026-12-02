@@ -65,7 +65,7 @@ pub(crate) fn host(
     host.world_mut()
         .pause()
         .expect("pause during content residency");
-    crate::cooked_endpoint::await_cooked_endpoint(&mut host, &stats, 1, false)
+    super::cooked_endpoint::await_cooked_endpoint(&mut host, &stats, 1, false)
         .expect("valley placements drawn");
     host.world_mut()
         .resume(Duration::ZERO)

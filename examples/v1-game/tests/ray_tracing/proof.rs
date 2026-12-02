@@ -20,7 +20,7 @@ use thrum_render::{
 use thrum_test_support::{Gpu, Restriction, progress::Pending};
 use v1_game::{GameHost, GameScene, GameSetup, GameWorld};
 
-use crate::cooked_endpoint::await_cooked_endpoint;
+use crate::support::cooked_endpoint::await_cooked_endpoint;
 
 type Host = FrameHost<GameWorld, GameScene>;
 
