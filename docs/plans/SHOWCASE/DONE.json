@@ -466,7 +466,7 @@
     {
       "id": "WP11",
       "name": "The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it",
-      "status": "in_progress",
+      "status": "not_started",
       "quality_bar": "Exact where it is data: the exit's terrain, layout and surface field regenerate byte for byte, heights agree within 1 cm, and all 639 sight lines to the Sun are blocked as the valley's are. Each row draws the root the three exit routes pin. No look is judged here. By the lead's ruling of 2 December 2026 the look of the west view is judged in WP12, on the terrain as this work package leaves it.",
       "items": [
         {
@@ -475,10 +475,10 @@
           "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py layout",
           "ask": "1. Does the layout command build the exit's terrain afresh from the generator and compare it byte for byte with the terrain file that the launcher's assembly step puts in the exit's cook source, and does it sample that same file for footing and clearance? Change one vertex height in that checked-in terrain and run the command: does it fail? Undo the change. 2. Does the exit ship a landform as a mesh? If it does, does the command fail a balloon loop that passes through that mesh? If all relief is in the terrain, answer yes: clearance from the terrain covers every landform. 3. Does `git diff` from the commit this work package started from show no change to the valley's terrain, scene file, textures or surface field, and no change to the six stop presets?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-layout.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP11.3",
@@ -486,10 +486,10 @@
           "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py exit --row mac-apple && python3 scripts/run_v1_showcase.py exit --row mac-portable",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/rows-selected/summary.json",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP11.4",
@@ -497,10 +497,10 @@
           "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py exit --row chrome",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/rows-selected/chrome.json.gz",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP11.6",
@@ -508,10 +508,10 @@
           "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 -c 'import hashlib; from pathlib import Path; assert hashlib.sha256(Path(\"examples/v1-game/assets/showcase/surface-field.bin\").read_bytes()).hexdigest()==\"1015a55a13ff6c8b8e9a998920cb244aa3d562a3090f551d568dc43a2ae2f441\", \"the valley surface field changed\"' && python3 scripts/run_v1_showcase.py layout && cargo test --locked --offline -p v1-game --lib exit_ground_field 2>&1 | tee /dev/stderr | grep -qE \"test result: ok\\. [1-9][0-9]* passed\"",
           "ask": "Does the test named `exit_ground_field` take the Ground configuration by the path the host takes it for the exit scene and for the valley, and sample both at a node west of the lookout that this work package changed by more than 1 m? Does the host give the weather the exit's field for every Ground preset when the exit scene is selected?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-layout.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP11.7",
@@ -519,14 +519,14 @@
           "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py layout",
           "ask": "Does the layout command draw the nine lines in the game's solar direction for each hour and at the disk radius the atmosphere draws, against the triangles the exit's cook draws and each landform mesh the exit ships? Does it also run them on a control with one vertex raised into the 17.5 h line, and fail unless that control is refused?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-layout.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP10",
@@ -835,7 +835,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP13",
@@ -879,7 +881,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

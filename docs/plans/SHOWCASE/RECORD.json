@@ -21,7 +21,11 @@
       "output": 4453,
       "turns": 1
     },
-    "at": "2026-12-02T03:35:39Z"
+    "at": "2026-12-02T03:35:39Z",
+    "items_owed": [
+      "WP12",
+      "WP13"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -454,14 +458,13 @@
       }
     },
     "WP8": {
-      "definitions": "f32327f98743c1ad926ef517928c26f4cac53af20851916f9c5d2d20d2cc40c0",
+      "definitions": "12303f9b22d0e434da325b75c49b8f70ef96fae0d12e3701c89580688c354c36",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must ",
-        "at": "2026-12-01T20:25:33Z"
-      },
-      "ends_stretch": true
+        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
+        "at": "2026-12-02T22:09:12Z"
+      }
     },
     "WP9": {
       "definitions": "40267a4a7266f66852736864d90cbf305f15ed9badc5e187c67938a3ce8eb8de",
@@ -582,16 +585,16 @@
       }
     },
     "WP10": {
-      "definitions": "f63e172dcb63fed55ed378579f95552a0ed2b171b307be076d188de272ff101a",
+      "definitions": "9879f01fee529367fa607a51e877c4288d7d655c739a352cd0298aa35fd792cc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
-        "at": "2026-12-01T20:37:37Z"
+        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
+        "at": "2026-12-02T22:09:12Z"
       }
     },
     "WP11": {
-      "definitions": "a0c71ed0d6dee9e61c55731d2866053e6a282fb1130494dc0b19889a74920a8a",
+      "definitions": "ac4d53055336e445071653dd2f53610f369710e51c4793fba49655bac49fb8b4",
       "reviews": [
         {
           "verdict": "fail",
@@ -730,42 +733,28 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 4 Must Fix ",
-        "at": "2026-12-02T03:31:23Z"
-      },
-      "ready_for_review": {
-        "commit": "cabb47b5a1ce55e4e662781c6f1759444b7d0bd7",
-        "checked": "cabb47b5a1ce55e4e662781c6f1759444b7d0bd7",
-        "at": "2026-12-02T21:44:41Z",
-        "reused": [
-          "WP11.2",
-          "WP11.3",
-          "WP11.4",
-          "WP11.6",
-          "WP11.7"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 1188049,
-          "cached": 137403008,
-          "output": 221813,
-          "turns": 4
-        },
-        "session_usage": {
-          "input": 2429984,
-          "cached": 253440768,
-          "output": 344273,
-          "turns": 7
-        }
+        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
+        "at": "2026-12-02T22:09:12Z"
       }
+    },
+    "WP12": {
+      "definitions": "af788024d2a440b631a1a7fa5acecdfad07a528768dbc7a287c3cc18863bc665",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
+        "at": "2026-12-02T22:09:12Z"
+      }
+    },
+    "WP13": {
+      "definitions": "37e0b8d6dd554c6f7a9bfe67bb94e5415a52acd0037ff9065e37247ed9aeae56",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
+        "at": "2026-12-02T22:09:12Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -872,11 +861,15 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 4 Must Fix findings. Revise SHOWCASE and ATMOSPHERE wherever those findings call for a plan change.",
       "at": "2026-12-02T03:31:23Z"
+    },
+    {
+      "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at the oblique daylight headings) and WP11.5 (dusk banks repeat the dunes' smooth slopes). Its five functional items pass. See .orchestrate/evidence/SHOWCASE/WP11-review.md. Owner, 2 Dec: \"Let's push the cloud, rivers, puddles, water, etc. till last. the hard visual stuff. Let's get the engine setup.\" Lead ruling under that: stop iterating on the rock's look now. Move the visual judgement of the west rock (WP11.1's and WP11.5's look questions) into a new SHOWCASE work package scheduled after the engine work, with the other hard visual work. Give it a research step on modern terrain-detail techniques (for example erosion and strata), not more hand-tuned slopes. WP11 closes on its functional items with the terrain as it now stands on build/showcase-wp11, keeping the protected-ground and Sun-occlusion checks, so ATMOSPHERE WP18 and the V1 path can carry on. Change only SHOWCASE's plan files and any dependency line that names WP11's look.",
+      "at": "2026-12-02T22:09:12Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T03:31:23Z"
+    "at": "2026-12-02T22:09:12Z"
   },
   "design_history": [
     {
