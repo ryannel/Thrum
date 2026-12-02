@@ -1492,3 +1492,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   WP10, which waits for WP18. SHOWCASE WP11.5 judges `sunset-sun` in this branch's light before WP11 closes,
   and a form that still needs a change of land ends WP18 `BLOCKED needs_dependency` for a planner to place
   ahead of it. WP18's items and the design are unchanged.
+- 2026-12-02 [SHOWCASE design review](../../../.orchestrate/evidence/SHOWCASE/design-review.md) at
+  `87b21b96a86d`, Must Fix 1. WP18's note said SHOWCASE WP11 closed on WP11.5, an inspection the lead's ruling
+  removed, and told the builder to block on any west form that fails the vista. It now says WP11 hands over
+  terrain and no judgement, WP18 still judges the ledge, the dune relief and the light on three rows, the two
+  recorded faults in the rock's close form are SHOWCASE WP12's and no cause to block, and only a terrain fault
+  that stops those cues from being read goes back to SHOWCASE ahead of WP18. WP18's items and the design are
+  unchanged.

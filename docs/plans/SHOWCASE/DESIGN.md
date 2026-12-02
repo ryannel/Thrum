@@ -290,8 +290,11 @@ One command, `run_v1_showcase.py layout`, proves the data, and says which part f
   assembly step puts in the exit's cook source, and the same file is sampled for footing and clearance.
   Each row's run then cooks that source and refuses a root that differs from the routes' pin (WP11.3 and
   WP11.4). A terrain edited by hand fails the first step even if its cook pin and a layout made on it agree.
-- It checks every still prop's footing and every balloon loop's clearance against that terrain, and against
-  each landform mesh if the exit ships one. With all relief in the terrain there is no mesh to clear.
+- It checks every still prop's footing against that terrain, and every balloon loop's clearance against that
+  terrain and against each landform mesh if the exit ships one. With all relief in the terrain there is no
+  mesh to clear. It does not test footing against a landform mesh. On root `b33a5285…` the third review found
+  by its own probe that no still prop stands under a cliff face, and
+  [WP12.4](#the-west-views-rock-wp12-and-wp13) puts that test in the command.
 - It compares every node of the exit's surface field with the terrain's triangles, and the valley's field
   with the valley's.
 - It runs the Sun's sight lines above on the triangles the exit draws, and on a control: a copy with one
@@ -301,12 +304,17 @@ One command, `run_v1_showcase.py layout`, proves the data, and says which part f
 
 Each row runs the six stops and the flythrough on the new root and reports it, by WP7's row command.
 
-**If the land still falls short in WP18.** WP10 waits for WP18, so it cannot be where a fault that fails
-WP18 is mended. If WP18.1 or WP18.2 cannot pass because a form in the west view needs a change of land,
-WP18's builder ends `BLOCKED needs_dependency` and names the stop, the row and the form. A planner then
-places a terrain work package of this module ahead of WP18, on this section's mechanism. WP10 takes only a
-change of land that WP18 does not need in order to pass. The close form of the rock that WP12 owns is not
-such a fault. WP18 judges the light on the land as it stands.
+**If the land still falls short in WP18.** WP11 closes on data and rows, so it hands WP18 the terrain and no
+judgement of how the view reads. WP18.1 and WP18.2 judge the ledge, the dune relief and the light at
+`sunset-sun` on all three rows, on the land as it stands. WP10 waits for WP18, so it cannot be where a fault
+that fails WP18 is mended. If a fault of the terrain stops the ledge, the drop or the dune relief from being
+read there, WP18's builder ends `BLOCKED needs_dependency` and names the stop, the row and the form. A
+planner then places a terrain work package of this module ahead of WP18, on this section's mechanism. WP10
+takes only a change of land that WP18 does not need in order to pass. The two recorded faults in the rock's
+close form are WP12's and are not such a fault: the thin plates where the cliff tops meet their faces at the
+headings 20° either side of west, and the banks beside the wash whose outlines repeat the dunes' slopes at
+dusk. The third review read the drop and the dunes at `sunset-sun` on both Mac recipes with those banks in
+the frame.
 
 ### The west view's rock (WP12 and WP13)
 
@@ -368,7 +376,15 @@ The record weighs that too.
   for the judged views.
 - Everything [the west view](#the-west-view-from-the-lookout-wp11) lists under "What stays" holds: the six
   presets, the Sun's passage to the ridge, the ground other things stand on, the flythrough's keys and the
-  valley. Props rest on the surface the exit draws, balloons clear it, and the exit's surface field follows it.
+  valley. Balloons clear the surface the exit draws, and the exit's surface field follows it.
+- Every still prop stands on exposed ground. It rests on a surface the exit draws, and the point it stands on
+  is not inside rock. A landform's rock is the solid its closed mesh bounds; a landform that is not a closed
+  mesh counts as solid down to the terrain under it. This holds for a landform WP12 adds and for one WP11
+  shipped that WP12 reshapes or leaves alone. The layout command WP11 left tests footing against the terrain's
+  heights alone: its cliff test covers balloon loops and the camera's path, and it would pass a prop that
+  stands on the terrain inside the cliff. So WP12 makes the layout command test each still prop's standing
+  point against every shipped landform's drawn triangles, with a control it must refuse: a still prop moved to
+  a point on the terrain inside a landform's rock.
 - Rock may be terrain height, a landform mesh in the terrain's cook as today, or a cooked mesh row, within
   the limits that section gives. A change to how the valley draws, such as its ground material or a shader
   every terrain uses, moves registered exact sets. It is a proposal in the log and not work here.
@@ -380,8 +396,12 @@ The record weighs that too.
 the Mac at the west heading, 20° either side and a pan between them, because the plates showed between the
 stills, and keeps the questions about the view's structure that WP11.1 asked, so the new rock cannot cost
 the drop or the depth. WP12.3 judges `sunset-sun` on both Mac recipes in the light main then has, which is
-`ATMOSPHERE` WP18's. The reviewer takes its own captures. WP12.4 holds the data as WP11 left it, through the
-layout command and the Ground weather test, and asks about any new form of rock the exit ships. WP12.5 and
+`ATMOSPHERE` WP18's. It also takes that hour at yaw -70 and yaw -110 on either recipe and asks WP11.1's
+question of the ledge's edge there: with the Sun behind the ridge a side of the rim can merge with the
+shadowed land beyond it, though the same edge reads in daylight and the wash reads straight ahead. The
+reviewer takes its own captures. WP12.4 holds the data as WP11 left it, through the layout command and the
+Ground weather test. It holds every still prop on exposed ground on the root WP12 ships, against every
+landform the exit ships and not only a form that is new. WP12.5 and
 WP12.6 run the three rows on the root the routes pin. Chrome's look is not judged apart: WP13's row
 comparisons hold Chrome to the Mac rows.
 

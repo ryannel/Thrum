@@ -335,3 +335,18 @@
 - 2026-12-02 WP10's and WP8's quality bars now say the rock's close form is not a finding there, and the exit
   record lists it as a known defect. `ATMOSPHERE`'s plan file still says WP11 closed on WP11.5; its planner
   owns that line.
+- 2026-12-02 [Design review](../../../.orchestrate/evidence/SHOWCASE/design-review.md) at `87b21b96a86d`,
+  Must Fix 1. `ATMOSPHERE`'s plan file no longer says WP11 closed on WP11.5 or tells WP18's builder to block on
+  any west form that fails the vista. It now says what this design says: WP11 hands over terrain and no
+  judgement, WP18 judges the ledge, the dune relief and the light on three rows, the two recorded rock faults
+  are WP12's, and only a terrain fault that stops those cues from being read comes back ahead of WP18.
+  [The handoff paragraph](DESIGN.md#the-west-view-from-the-lookout-wp11) names the two faults.
+- 2026-12-02 Design review, Must Fix 2. WP12.4 now claims every still prop stands on exposed ground on the
+  root WP12 ships, against every shipped landform, reshaped or not. Its question no longer has a branch that
+  answers yes when no new form of rock ships, and the layout command gains a control: a still prop moved
+  inside a landform's rock. The design defines a landform's rock and says WP11's command tests footing
+  against the terrain alone.
+- 2026-12-02 Design review, Must Fix 3. WP12.3 takes `sunset-sun` again at yaw -70 and yaw -110 on either Mac
+  recipe and asks WP11.1's broken-edge question there (point 7). WP12's quality bar names the ledge's edge at
+  dusk. The check commands of WP12 are unchanged, and WP12 stays parked.
+- 2026-12-02 The review made no suggestions. WP11, WP10, WP8 and WP13 are unchanged.

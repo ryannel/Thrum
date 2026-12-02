@@ -93,8 +93,20 @@ on it, then judge the whole vista. The earlier stills are of the old cook. The a
 were chosen on the flat view, so look again at the lighter-air choice on the new land. WP18.3's record
 stands while the covered source it names is unchanged; SHOWCASE's content moves no registered set.
 
-WP11 closed with the drop and the dunes read at `sunset-sun` in this branch's light at `48cfb3650`, on both
-Mac recipes (`SHOWCASE` WP11.5). If WP18.1 or WP18.2 still cannot pass because a form in the west view
-needs a change of land, not light, end `BLOCKED needs_dependency` and name the stop, the row and the form.
-A planner then places the terrain correction in `SHOWCASE` ahead of WP18. `SHOWCASE` WP10 waits for WP18,
-so only a change of land that WP18 does not need in order to pass goes to WP10 in the log.
+WP11 closes on its data and row checks and judges no look (the lead's ruling of 2 December 2026). It hands
+over the terrain at root `b33a5285…`, and WP18.1 and WP18.2 still judge the ledge, the dune relief and the
+light at `sunset-sun` on all three rows.
+
+Two faults in the rock's close form are already on record and belong to `SHOWCASE` WP12, parked until after
+the V1 exit: thin plates where the cliff tops meet their faces at the headings 20° either side of west, and
+banks beside the wash whose outlines repeat the dunes' slopes at dusk
+([third WP11 review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md),
+[design](../SHOWCASE/DESIGN.md#the-west-views-rock-wp12-and-wp13)). That review read the drop and the dunes
+at `sunset-sun` in this branch's light on both Mac recipes, with those banks in the frame. Neither fault is
+a WP18 finding or a cause to block, and WP18 changes no land for them.
+
+End `BLOCKED needs_dependency` only for a fault of the terrain that stops the ledge, the drop or the dune
+relief from being read at a stop, such as a level line across the frame or a form that hides the dunes. Name
+the stop, the row and the form. A planner then places the terrain correction in `SHOWCASE` ahead of WP18.
+`SHOWCASE` WP10 waits for WP18, so only a change of land that WP18 does not need in order to pass goes to
+WP10 in the log.
