@@ -283,3 +283,14 @@
   it with the file the cook source is assembled from, and its mesh-clearance question applies only if the
   exit ships a landform mesh.
 - 2026-12-02 Took no suggestions; the review made none. WP11.3 and WP11.4 are unchanged.
+
+- 2026-12-02 Built WP11's exit-only broken rim, wash, mesas and crescent dunes. The terrain, layout and Ground field
+  regenerate from the shipped triangles. The six presets and bare valley cook inputs are unchanged. The three
+  exit routes pin generation 1, root `7e23522b1a4d998cb84088004161ce0c0f93b2e4eaff6ac8b97e4d8bb2c64abc`.
+- Verified all three rows, the Ground weather path, 639 Sun sight lines and the raised-vertex and tampered-file
+  controls. Mac fixed stills show the drop and dune relief, including on both recipes in the WP18 candidate light.
+  Reproduce that local-only capture at `e099ebb0c943a396122ea673fce2f2a859ac7fa5`
+  (`review/showcase-wp11-wp18-light`, lighting delta from `48cfb3650`). No lighting change lands here.
+- The [WP11 proof](../../../.orchestrate/evidence/SHOWCASE/WP11/README.md) records the whole-frame GPU tripwire
+  before and after under shared load. WP18 still judges dusk light and haze. The exit threshold calibration and
+  new-root culling receipts stay with WP10. No exact baseline was refreshed.

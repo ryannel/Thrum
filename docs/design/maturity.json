@@ -98,6 +98,16 @@
     },
     "evidence": ".orchestrate/evidence/RENDER-2D/WP7/README.md"
   },
+  "showcase_wp11": {
+    "scope": "West lookout relief in the authored exit scene",
+    "implementation": "The exit cooks its own west terrain. The broken rim opens onto a wash, stepped mesas and separate crescent dunes. Its layout and Ground weather surface field derive from the same triangles. The bare valley and six authored presets remain unchanged.",
+    "functional_validation": "The layout and terrain reproduce byte for byte. Ground field validation samples 90,601 nodes per scene and the host selects the proper field. All 639 solar sight lines agree with the valley, and a raised-vertex control is refused. Both native rows and hardware Chrome draw the new generation-one root at all stops and over the flythrough.",
+    "experienced_quality": "Builder and fresh reader inspected 11 Mac Metal stills. Both Mac recipes also show the descent and distinct dune crests under the local ATMOSPHERE WP18 candidate. Formal review remains pending.",
+    "platform_cost_baselines": {
+      "mac-metal": "Before and after sunset-sun GPU records cover both recipes with host load and held 1280 × 720 capture. The shared-load tripwire is not a speedup or display cadence claim."
+    },
+    "evidence": ".orchestrate/evidence/SHOWCASE/WP11/README.md"
+  },
   "showcase_m9": {
     "scope": "The authored lookout rim and sunrise stop",
     "implementation": "The terrain resolves the lookout top and face on separate normals. The sunrise preset holds 6.32 h. The regenerated exit layout and the seven route pins follow the new terrain.",
