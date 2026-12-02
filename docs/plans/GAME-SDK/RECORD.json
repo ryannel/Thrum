@@ -1972,12 +1972,12 @@
       "ends_stretch": true
     },
     "WP6": {
-      "definitions": "66fe307ffdbb0fdb5b0b8b90c6df41a5d26b57ad6b45c83b1ab624f6ba7ab753",
+      "definitions": "66102649e7281a1746b06d82ebf555365aa0df4cc4ebcc32a2c27103086eb15c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm",
-        "at": "2026-12-02T11:44:20Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-12-02T12:06:19Z"
       }
     },
     "WP22": {
@@ -2040,21 +2040,30 @@
       }
     },
     "WP28": {
-      "definitions": "0272f015e8ca56f62beb09bcfba6c14bef0c834c15bf1ce4a5612d4da5b37296",
+      "definitions": "8339efce42feb0ec36d7d8b2bc6038e05d81e218ba6bde23832bfcfb91a697e3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm",
-        "at": "2026-12-02T11:44:20Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-12-02T12:06:19Z"
       }
     },
     "WP29": {
-      "definitions": "e670cfb97ec510966e0fabe7e6e1ce1ce374a797414bea7e5532b1d37d3e948a",
+      "definitions": "a933989a28f9e1297903e11369188670527309f4d73b19064558f02282e97d45",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm",
-        "at": "2026-12-02T11:44:20Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-12-02T12:06:19Z"
+      }
+    },
+    "WP32": {
+      "definitions": "bd8786479520e1f0ac25dafd630f0c869346e4793ae9fed46fae36f22fdecf4a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-12-02T12:06:19Z"
       }
     }
   },
@@ -2222,11 +2231,15 @@
     {
       "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm-game, requirements R1-R9 in its ENGINE-FEEDBACK.md) is building its next milestone, a working local-only game: one player, one level, natively on the Mac and in Chrome, with no hosting or co-op. The owner's words: \"Let's just do local only for now. Make your best swarm survival game. Send any SDK work to thrum delivery lead and ask it to priorise it as you're working on the next milestone which is a working game.\" Reorder GAME-SDK so that after WP3 the game's needs come next, in this order: (1) R2, an outside game (a git dependency in its own repo) can cook sprite sheets, generate its art catalogue, and build and run with `run --mac` and `run --web` with no engine checkout. This is WP23; also fix the SDK errors that tell users to run `cargo play`, which doesn't exist. (2) R1 for this milestone: an in-run status display (health, XP bar, level, timer), a level-up choice and start/result screens reachable from a thrum::Game. This is WP6. Sound from rules is welcome but not blocking. (3) R3, docs that stand alone for whatever lands above. Fold a stand-alone guide for each into WP23 and WP6, or move the relevant part of WP25 forward. (4) R5, an in-game profiler/inspector for tuning 2,000 enemies (WP29, with WP28 if it depends on it). Hosting, co-op and the rest (WP5, WP26, WP27, WP13, WP7, R4, R6-R9) move after these. WP24 goes after WP6 unless WP23 needs it. Keep the items' bars; change order and dependencies, not scope, except where (3) needs a docs item.",
       "at": "2026-12-02T11:44:20Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix findings.",
+      "at": "2026-12-02T12:06:19Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T11:44:20Z"
+    "at": "2026-12-02T12:06:19Z"
   },
   "design_history": [
     {
