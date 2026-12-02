@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-20 of 39 modules done · 19 in progress · 0 to come
+21 of 39 modules done · 18 in progress · 0 to come
 
 ### Needs you now
 
@@ -346,7 +346,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - ATMOSPHERE WP18 The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows: Blocked: Needs Dependency: SHOWCASE needs to make the west lookout’s drop and the dune relief visible at the sunset stop. A planner adds it to the module that owns it
-- A scheduler killed during native motion leaves the release revision pending (BASELINE-GUARD WP5): Ready for Review · [plan](BASELINE-GUARD/PLAN.md) · [latest review](../../.orchestrate/evidence/BASELINE-GUARD/WP5-review.md)
 - Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close (WATERS WP30): In Progress · [plan](WATERS/PLAN.md)
 - The fair valley updates its weather and cloud shadows within the cloud budget (CLOUDS WP28): Not Started · [plan](CLOUDS/PLAN.md)
@@ -354,10 +353,12 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7): Not Started · [plan](PUDDLES/PLAN.md)
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7): Not Started · [plan](TEST-SUPPORT/PLAN.md)
 - The test supervisor reports the case outcome and exact retries recover under sustained contention (GATE-TIME WP23): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP23-review.md)
+- A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): Not Started · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 - Both routes have a measured outcome for the 8.33 ms tail at 67% output (V1-FRAME-COST WP8): Not Started · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
 
+- A scheduler killed during native motion leaves the release revision pending (BASELINE-GUARD WP5), 2 Dec · [review](../../.orchestrate/evidence/BASELINE-GUARD/WP5-review.md)
 - Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome (WATERS WP14), 1 Dec · [review](../../.orchestrate/evidence/WATERS/WP14-review.md)
 - WP17 receives the integrated frame and its measured cost on both routes (V1-FRAME-COST WP4), 1 Dec · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP4-review.md)
 - Exact images run on busy main and elapsed motion runs in a scheduled quiet window (BASELINE-GUARD WP4), 1 Dec · [review](../../.orchestrate/evidence/BASELINE-GUARD/WP4-review.md)
@@ -486,7 +487,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 30 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 for its WP18 | WP18 of 16 · Blocked: Needs Dependency |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | WP5 of 5 · Ready for Review |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Waiting: On Dependency, TEST-SUPPORT:WP7 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | WP7 of 7 · Not Started |
@@ -513,7 +514,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP23 of 23 · In Progress |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | Waiting: On Dependency, BASELINE-GUARD:WP5 |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP3 of 22 · Not Started |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP8 of 10 · Not Started |
