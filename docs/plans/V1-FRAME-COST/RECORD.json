@@ -906,7 +906,33 @@
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",
         "at": "2026-12-01T12:11:30Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "c8ca18b6ca5640a7b78e31d33bf9ef1c74e5e542",
+        "checked": "c8ca18b6ca5640a7b78e31d33bf9ef1c74e5e542",
+        "at": "2026-12-02T06:22:00Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 177848,
+          "cached": 17020288,
+          "output": 21803,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 177848,
+          "cached": 17020288,
+          "output": 21803,
+          "turns": 2
+        }
+      }
     },
     "WP9": {
       "definitions": "46c49d5865b9d6ef7860eb3a6a0e62e67383539138b81ae9570509278251444a",
