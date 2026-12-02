@@ -176,6 +176,14 @@
     },
     "evidence": ".orchestrate/evidence/SESSION/M5/README.md"
   },
+  "match_hosting_wp1": {
+    "scope": "MATCH-HOSTING WP1 loopback match directory and launcher",
+    "implementation": "The match service starts one host process per invite code, enforces request and match bounds, and re-addresses the host ticket without changing its certificate pin. Players connect to the host directly. The proof host handles stdin EOF even when the service log pipes disappear.",
+    "correctness": "Apple Silicon Mac guards passed for the directory, admission limits, local launch lifecycle and native certificate pin. Two matches agreed with each player for 600 consecutive ticks. Mac and Chrome returned to the same seats with saved tokens. Service stop and kill delivered the session's Stopped reason, and the busy Chrome page joined on retry.",
+    "visuals": "No rendered scene is part of this headless proof.",
+    "device": "Apple Silicon Mac and desktop Chrome on loopback. On the Mac kill proof the orphaned host exited successfully within 4.12 seconds, with its UDP port freed. No throughput, Linux container or Internet deployment qualification is claimed.",
+    "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP1/verification.md"
+  },
   "execution_plan": {
     "milestone": "V1: one beautiful single-player 10k scene on this Mac at 120 Hz with physical sky, cooked assets, shadows, MetalFX and EDR; Chrome portable at showcase quality; demo controls; headless multiplayer fitness; labelled iPhone proxies, physical iPhone pending",
     "active": [
