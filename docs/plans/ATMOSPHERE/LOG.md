@@ -1499,3 +1499,13 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   recorded faults in the rock's close form are SHOWCASE WP12's and no cause to block, and only a terrain fault
   that stops those cues from being read goes back to SHOWCASE ahead of WP18. WP18's items and the design are
   unchanged.
+- 2026-12-03 WP18 reapplied its air, incident camera and high-contrast TAAU repair on the landed WP11 terrain.
+  The selected source `f06856da77aa` keeps a filled clear Sun and a legible day-to-night sequence on all
+  three rows. WP18.1 and WP18.2 stay open. In the ridge shadow the wash and dune faces still merge in
+  tone despite the authored height and depth differences. A denser 50 km profile, a low-Sun exposure
+  lift and wider screen-space occlusion did not clear the whole-view inspection. The terrain and
+  six presets did not change. [Target inspection](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/visual/ASSESSMENT.md) ·
+  [Dusk diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/dusk-diagnosis.md)
+- 2026-12-03 WP18.3 passed on the selected source. Both native fixed matrices and all four 481-record
+  hardware Chrome sets reproduced exactly. The checkout-local guard passed, all 55 reference hashes
+  are unchanged, and no APPLE-TILE registry pin or reference was refreshed. [Exact proof](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/exact-proof.md)

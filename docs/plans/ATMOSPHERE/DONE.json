@@ -1164,7 +1164,7 @@
     {
       "id": "WP18",
       "name": "The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SHOWCASE:WP7",
         "SHOWCASE:WP11"
@@ -1197,8 +1197,8 @@
           "check": "python3 scripts/exact_baselines.py guard",
           "ask": "Does the candidate record show the registered fixed comparisons passing? For each changed reference, do matched frames explain the difference by the reviewed atmospheric correction, and do the APPLE-TILE and ATMOSPHERE logs give its old and new hashes? Does the registry diff apply only the pin and refresh authorized by ruling-on-the-exit-light to the affected sets?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/exact-proof.md",
           "verdict": "",
           "review": ""
         }
