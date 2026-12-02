@@ -596,7 +596,7 @@
         {
           "verdict": "fail",
           "commit": "d6660d7b73e029ad850471aa14d739fec34362ab",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review-1.md",
           "items": {
             "WP11.1": "fail",
             "WP11.2": "pass",
@@ -639,6 +639,49 @@
             "turns": 1
           },
           "at": "2026-12-02T16:56:18Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a69388976556e505f759b8d145729aba3b53a048",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "items": {
+            "WP11.1": "fail",
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "pass",
+            "WP11.5": "fail",
+            "WP11.6": "pass",
+            "WP11.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "The west rim reads as straight ramps and pointed mounds in daylight",
+              "item": "WP11.1",
+              "repeat": true
+            },
+            {
+              "name": "The dusk silhouettes repeat the same smooth slopes on both Mac recipes",
+              "item": "WP11.5",
+              "repeat": true
+            }
+          ],
+          "summary": "The wash opens below the lookout, the dunes stand clear of one another, and the repair restores the original ground at sunrise and under the flythrough. Two visual findings remain. In daylight the close rock breaks into long triangular ramps, and on both Mac recipes at dusk the banks have the same smooth, steep sides as the mounds beyond them.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 144904,
+            "cached": 5962240,
+            "output": 15692,
+            "turns": 1
+          },
+          "at": "2026-12-02T18:20:49Z"
         }
       ],
       "authorised": {
