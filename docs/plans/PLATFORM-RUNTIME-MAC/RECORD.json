@@ -256,7 +256,33 @@
     },
     "WP4": {
       "definitions": "fc6ff4d12ac65bf0bf1e568771898c9fa1b6d265f4161c19170fa2a85470dc39",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "628f6cf53f2d5c1a0f4116eb3ce1db6852cf8e70",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4-review.md",
+          "items": {
+            "WP4.1": "pass"
+          },
+          "summary": "WP4 passes. On the M3 Max, the same resident world committed exactly one tick between destruction of Metal device 11 and acquisition of device 12. The successor submitted an opaque frame at that tick with the original world epoch and timeline.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 75605,
+            "cached": 751232,
+            "output": 4064,
+            "turns": 1
+          },
+          "at": "2026-12-02T21:15:41Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in",
@@ -288,6 +314,13 @@
           "output": 31765,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "628f6cf53f2d5c1a0f4116eb3ce1db6852cf8e70",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4-review.md",
+        "checked": "f2251e9bf233db1f9291a45b49ee4a6cc641d790",
+        "at": "2026-12-02T21:15:41Z"
       }
     }
   },

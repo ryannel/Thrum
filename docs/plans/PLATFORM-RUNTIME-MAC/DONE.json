@@ -172,7 +172,7 @@
         "TEST-SUPPORT:WP7"
       ],
       "name": "The running world commits a tick while its Metal device is unavailable on a busy Mac",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "One live authoritative world commits during real device loss and draws its committed state on the successor.",
       "items": [
         {
@@ -184,8 +184,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4-review.md"
         }
       ],
       "failed_reviews": 0,
