@@ -511,7 +511,7 @@
         {
           "verdict": "fail",
           "commit": "bbf1f9a45b3661e938ea025d36727716787028c2",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review-1.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass",
@@ -540,6 +540,33 @@
             "turns": 1
           },
           "at": "2026-12-02T02:14:11Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "e2558e3fae8af94cc0fe0ecaee5ee919b66b5e8a",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass"
+          },
+          "summary": "WP5 passes all three items. Recovery leaves the release revision pending when the scheduler dies during M1, preserves a pass confirmed before scheduler exit, and keeps competing work out through publication. The previous contributor-check failure is resolved on the M3 Max with orchestrate 3.4.0 and 3.5.0 installed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 101629,
+            "cached": 1666688,
+            "output": 4273,
+            "turns": 1
+          },
+          "at": "2026-12-02T02:27:53Z"
         }
       ],
       "authorised": {
@@ -574,6 +601,13 @@
           "cost_usd": 5.608251,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e2558e3fae8af94cc0fe0ecaee5ee919b66b5e8a",
+        "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md",
+        "checked": "193b333be87154514fd945a6868446895e58777d",
+        "at": "2026-12-02T02:27:53Z"
       }
     }
   },
