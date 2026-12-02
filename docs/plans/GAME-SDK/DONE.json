@@ -769,8 +769,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -780,8 +780,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -796,8 +796,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -814,8 +814,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -841,8 +841,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py restart",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         }
