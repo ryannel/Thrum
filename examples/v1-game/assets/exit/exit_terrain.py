@@ -25,18 +25,28 @@ def elevation(x, z):
                - 11 * math.exp(-((z - 38) / 7)**2)
                + 5.0 * valley.noise(34, z, 8)
                + 2.4 * valley.noise(11, z, 3.8))
-    shift = retreat * smooth(-140, -76, x) * (1 - smooth(-19, -8, x))
+    fracture = (2.9 * valley.noise(34, z, 4.7) + 1.1 * valley.noise(11, z, 2.3)
+                - 2.1 * math.exp(-((z - 11.5) / 2.4)**2)
+                + 2.5 * math.exp(-((z - 19.8) / 2.9)**2))
+    shift = retreat * smooth(-140, -76, x) * (1 - smooth(-19 + fracture, -8, x))
     rim_x = x - shift
     rim = valley.ground(rim_x, z)
     scarp = math.exp(-((rim_x + 61) / 19)**2)
     joints = valley.noise(x + .47 * z, z, 5.3) + .36 * valley.noise(x, z, 2.2)
-    seam = rim_x + .48 * z + 4.0 * valley.noise(110, z, 9.0)
+    seam = rim_x + .48 * z + 7.0 * valley.noise(110, z, 9.0)
     beds = sum(rise * (smooth(edge, edge + 1.8, seam) - smooth(edge + 6, edge + 13, seam))
                for edge, rise in ((-86, 5.0), (-72, 6.0), (-59, 3.5), (-46, 2.5)))
     # Cut the beds into the face. Adding them on top of the shelf can
     # produce a second foreground ridge that closes the view into the wash.
     apron = math.exp(-((z - 19) / 16)**2) * math.exp(-((rim_x + 57) / 11)**2)
-    rim = base + rim_window * (rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7)
+    # Local notches extend back onto the tip of the lip, not across the
+    # lookout. Their different depths break the remaining central sill.
+    chips = sum(depth * math.exp(-((z - centre) / width)**2
+                                 - ((x - setback) / reach)**2)
+                for centre, width, setback, reach, depth in (
+                    (8.5, 2.6, -16, 5, 3.3), (14.4, 1.7, -13, 5, 2.3),
+                    (20.6, 3.5, -17, 7, 4.5), (28.2, 2.8, -20, 7, 2.5)))
+    rim = base + rim_window * (rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips)
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
