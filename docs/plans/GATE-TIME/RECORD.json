@@ -2395,7 +2395,7 @@
       }
     },
     "WP24": {
-      "definitions": "95435a73b9ff86dd8fa350d71aeff76c6a86d35e67945c96c4aa132be9d02695",
+      "definitions": "769d3dcc683ab96456473a9f57a24f76e2e086aa751392f0b86971b139931f30",
       "reviews": [
         {
           "verdict": "fail",
@@ -2553,37 +2553,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
-        "at": "2026-12-02T08:13:02Z"
-      },
-      "ready_for_review": {
-        "commit": "87b21b96a86d1311fb6970db6bccd19aff086faa",
-        "checked": "87b21b96a86d1311fb6970db6bccd19aff086faa",
-        "at": "2026-12-02T22:10:46Z",
-        "reused": [
-          "WP24.3"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 155745,
-          "cached": 14271488,
-          "output": 30997,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 155745,
-          "cached": 14271488,
-          "output": 30997,
-          "turns": 1
-        }
+        "task": "Diagnose GATE-TIME WP24. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, s",
+        "at": "2026-12-02T22:32:10Z"
       }
     },
     "WP25": {
@@ -2712,11 +2683,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-12-02T08:13:02Z"
+    },
+    {
+      "task": "Diagnose GATE-TIME WP24. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/GATE-TIME/WP24-review-1.md, .orchestrate/evidence/GATE-TIME/WP24-review-2.md, .orchestrate/evidence/GATE-TIME/WP24-review-3.md, .orchestrate/evidence/GATE-TIME/WP24-review.md. What failed in each review: review 1 (2026-12-02): The external game rules suite misses the portable Clippy profile (WP24.2), new; A dotted Python import can hide a failing suite from merge selection (WP24.2), new; Fixture filenames select suites that never read those files (WP24.2), new; The check drops the names and reasons for explicitly excluded suites (outside the items), new | review 2 (2026-12-02): A helper command returned by a function can hide a failing suite (WP24.2), new | review 3 (2026-12-02): A checkout script copied through an imported root can skip the suite that reads it (WP24.2), new | review 4 (2026-12-02): The collector fixture can lose a script dependency copied beside an imported module (WP24.2), new. A plan you keep ends with `KEEP GATE-TIME WP24: ...`.",
+      "at": "2026-12-02T22:32:10Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T08:13:02Z"
+    "at": "2026-12-02T22:32:10Z"
   },
   "design_history": [
     {
