@@ -414,3 +414,9 @@
   prepass's producer, since it draws only last frame's visible set. No design line or item changes here.
 
 - 2026-12-01 WP4 follows the two runs of `ff151c16d`. Both release field cases passed in the 18:32 log. In the 19:17 log the mixed-mesh case expired in the harness wait at tick 913. WP4 keeps the full culling proof under shared GPU load.
+
+- 2026-12-02 WP4 uses the TEST-SUPPORT watchdog to await each original field frame and endpoint capture. On the shared
+  M3 Max Metal device both release cases retired all 1,930 ticks per mode and matched Direct at all 79 scheduled views.
+  Occlusion drew at most half of Frustum on 1,918 mixed-mesh and 1,917 sprite ticks, out of 1,930 paired ticks in each.
+  The every-tick option follows the same capture and equality path by inspection, not a separate run. The branch repository
+  check passed. [WP4.1 target evidence](../../../.orchestrate/evidence/CULLING/WP4/README.md).

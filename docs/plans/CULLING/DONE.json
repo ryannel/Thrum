@@ -292,7 +292,7 @@
     {
       "id": "WP4",
       "name": "The field flythrough compares every scheduled view even when Metal is busy",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Exact field pixels and effective culling through the first cut on the shared Mac.",
       "items": [
         {
@@ -300,8 +300,8 @@
           "statement": "Both release field flythroughs submit and retire Direct, Frustum and Occlusion on each of the 1,930 ticks. At the scheduled views each culled image equals its Direct oracle byte for byte, including bucket order for mixed meshes. The existing per-mode draw-count assertions and every-tick comparison option hold across a delayed completion. Record: both existing main-tier GPU cases run under builder load.",
           "ask": "Does a pending frame or capture remain outstanding until its own result arrives, with device errors still failing and a stuck run still bounded? Check the release run for both named passes, at least 75 comparisons per case, and the existing Frustum and paired Occlusion reductions. Trace the snap-turn and cut samples and the full-path branch to confirm a delay cannot skip a tick, resubmit a frame or relax pixel equality.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CULLING/WP4/README.md",
           "verdict": "",
           "review": ""
         }
