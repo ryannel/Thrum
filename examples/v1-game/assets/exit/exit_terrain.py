@@ -30,8 +30,10 @@ def lookout_rock(x, z, base):
     d = -x - recede
     # Scarps at unequal setbacks. Each lies on a short bench; their
     # offsets vary separately so the edge does not turn into parallel ribs.
-    cap = (10. + 13. * opening) * smooth(-1., 2.8, d + 2.9 * valley.noise(70, z, 6.5))
-    cap += 11. * smooth(6.7, 11.5, d + 4.9 * valley.noise(110, z, 9.))
+    bed_end = smooth(-.30, .30, valley.noise(40, z, 13))
+    cap = (8. + 7. * bed_end + 13. * opening) * smooth(
+        -1., 2.3 + 2.6 * bed_end, d + 2.9 * valley.noise(70, z, 6.5))
+    cap += (16. - 7. * bed_end) * smooth(6.2, 11.5, d + 4.9 * valley.noise(110, z, 9.))
     bench = 28. * smooth(16., 22.8, d + 5.9 * valley.noise(150, z, 14.))
     shoulder = 38. * smooth(28., 39., d + 5.4 * valley.noise(190, z, 20.))
     apron = 76. * smooth(41., 87., d + 6.2 * valley.noise(230, z, 28.))
@@ -40,8 +42,9 @@ def lookout_rock(x, z, base):
     # Cross-cut the exposed face with staggered recesses. Fade the
     # slots before they reach the tread or run into the loose apron.
     for depth, strike, scale, centre, recess in (
-        (4., -.47, 2.7, 37., 4.2), (10., .33, 3.5, 42., 5.1),
-        (18., -.28, 4.1, 49., 6.6), (11., .27, 3.9, -8., 4.1),
+        (0.5, -.60, 2.3, 31.7, 3.8), (2., .45, 2.6, 36., 6.5),
+        (9., .33, 3.5, 41., 5.1), (18., -.28, 4.1, 49., 6.6),
+        (4., -.55, 2.4, 1., 5.4), (11., .37, 3.6, -7., 6.4),
         (19., -.40, 4.5, -17., 5.3),
     ):
         seam = (z - centre + strike * (d - depth)) / scale + .47 * joint
@@ -58,26 +61,26 @@ def cut_bank(r, along, across, grain, *, south):
     if south:
         tiers = ((.38, .08, .27), (.64, .12, .26), (.90, .14, .25))
         strike, phase = .21, -.19
-        troughs = ((-.30, .30, .13, .15), (.48, -.51, .12, .18))
+        troughs = ((-.30, .30, .13, .20), (.48, -.51, .15, .20))
     else:
-        tiers = ((.35, .08, .20), (.54, .12, .29), (.83, .10, .27))
+        tiers = ((.35, .11, .16), (.56, .10, .30), (.81, .14, .29))
         strike, phase = -.17, .23
-        troughs = ((-.46, .10, .12, .13), (.21, -.39, .16, .19))
+        troughs = ((-.46, .16, .12, .18), (.23, -.44, .17, .24))
     rise = 0.
     for i, (edge, wall, share) in enumerate(tiers):
         seam = r + strike * across * (i % 2 - .40) + .07 * grain
-        seam += .048 * math.sin((4.1 + i * 1.9) * (along + across + phase) + i * 2.3)
+        seam += .073 * math.sin((4.1 + i * 1.9) * (along + across + phase) + i * 2.3)
         rise += share * (1 - smooth(edge, edge + wall, seam))
     foot = .22 * (1 - smooth(.68, 1.33, r))
     for intercept, slope, gap, depth in troughs:
         seam = across + along * slope - intercept + .15 * grain
-        rise -= depth * math.exp(-(seam / gap)**2) * smooth(.22, .42, r) * (1 - smooth(.83, 1.13, r))
+        rise -= depth * math.exp(-(seam / gap)**2) * smooth(.24, .45, r) * (1 - smooth(.87, 1.13, r))
     # The outer beds have thinner recesses as well as the large slots.
     strata = 0.
     for datum, bend, width, scale in ((.46, -.09, .05, .047), (.73, .13, .06, .058),
                                        (.98, -.11, .06, .044)):
         seam = r - datum + bend * along + .11 * grain
-        strata += scale * math.exp(-(seam / width)**2) * smooth(-.75, .1, across)
+        strata += scale * math.exp(-(seam / width)**2) * (.38 + .62 * smooth(-.75, .1, across))
     return max(0., foot + rise - strata) * (.97 + .08 * grain)
 
 
@@ -349,7 +352,8 @@ def mesh():
             offsets.append(0.)
             continue
         north_clearance = north_edge(z) - x
-        fade = lerp(smooth(2, 26, north_clearance), 1., smooth(0, 9, z))
+        cone_width = lerp(26., 15., smooth(-30., -6., z) * (1 - smooth(2., 11., z)))
+        fade = lerp(smooth(2, cone_width, north_clearance), 1., smooth(0, 9, z))
         offsets.append(fade * (elevation(x, z) - valley.ground(x, z)))
     points = [struct.unpack('<3f', struct.pack('<3f', x, y + d, z))
               for (x, y, z), d in zip(base, offsets)]
