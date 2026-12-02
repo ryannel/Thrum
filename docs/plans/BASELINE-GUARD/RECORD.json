@@ -612,7 +612,41 @@
     },
     "WP6": {
       "definitions": "32b9b91e747fbc076c5b2280fb85705fb76856214aeae881806df85c734b036b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "9b6626699cfda0819ba7560ca8086e2d088e1f3e",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Scheduled exact test assumes the first bisect record is the midpoint",
+              "item": "WP6.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6.1 passes. The quiet-window test demonstrated both orders of contention with a real hourly runner on orchestrate 3.6.0. WP6.2 fails because the full suite assumes the first passing bisect record belongs to the legacy midpoint, while 3.6.0 also records a recheck of the earlier passing commit.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 107916,
+            "cached": 1761280,
+            "output": 7191,
+            "turns": 1
+          },
+          "at": "2026-12-02T16:04:39Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",

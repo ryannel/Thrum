@@ -297,7 +297,7 @@
     {
       "id": "WP6",
       "name": "The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its `gap` outlasts the deadlines the test sets while it holds the runner.",
       "items": [
         {
@@ -308,22 +308,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP6/quiet-dispatch.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md"
         },
         {
           "id": "WP6.2",
           "statement": "With the installed orchestrate script, 3.5.1 or later, every test in `scripts/test_exact_baselines.py` passes outside an item check, as the test command's script suites run the file. This is the file in which main's `workspace-tests` check failed.",
           "inspect": "On the checkout under review, in your own shell and not through the script's `check` command, set `ORCHESTRATE_SCRIPT` to the installed orchestrate script your prompt names, which must be 3.5.1 or later, and run `python3 -m unittest discover -v -s scripts -p test_exact_baselines.py`. 1. Does the run end `OK`, with no failure, error or skip?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP6-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Scheduled exact test assumes the first bisect record is the midpoint",
+          "item": "WP6.2",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
