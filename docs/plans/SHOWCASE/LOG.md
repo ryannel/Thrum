@@ -300,3 +300,11 @@
 - The merged WP11.4 check passed all six browser stops, then Chrome's teardown watchdog stopped the row before
   the flythrough. The exit-stop runner now uses the browser checker's existing owned-shutdown path to retire
   each stop's WebGPU device before unloading the page and verify that Chrome exits cleanly.
+- 2026-12-02 Reworked WP11 after review. The fractured west cap opens onto the wash and staggered dunes.
+  Subdivision retains the dry valley's indexed ground at the four north-facing stops and all along the
+  flythrough. The three exit routes pin generation 1, root
+  `1246f674f7fc17b9827310ef913d95e6a2962ca3b3156c3149fe9d1239e28813`.
+- Verified all three target rows, the original 639 Sun sight lines, both field grids, and the two
+  protected-ground witnesses. The [review repair proof](../../../.orchestrate/evidence/SHOWCASE/WP11/review-fix/README.md)
+  has eleven whole frames and two dusk captures under the original local-only WP18 patch at
+  `364ee4cb9fcfe46ec2094949bb927b50c11ebec1`. No lighting change or exact baseline refresh lands here.
