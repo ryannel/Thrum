@@ -126,6 +126,7 @@ def rock_sections(x, z, height, north_clearance):
 def cliff_mesh(valley):
     """The exposed side of each off-angle bed remains solid below its crown."""
     points, normals, uv, indices = [], [], [], []
+    vertices = {}
     for rock in OUTCROPS[:6]:
         toe = rock.rings[-1]
         assert all(point[1] == toe[0][1] for point in toe)
@@ -135,9 +136,15 @@ def cliff_mesh(valley):
         faces.extend((toe[0], toe[i], toe[i + 1]) for i in range(1, len(toe) - 1))
         for a, b, c in faces:
             normal = valley.unit(valley.cross(valley.sub(b, a), valley.sub(c, a)))
-            indices.append(tuple(range(len(points), len(points) + 3)))
-            for x, y, z in (a, b, c):
-                points.append((x, y, z))
-                normals.append(normal)
-                uv.append(valley.ground_uv(x + .72 * (y - 232.), z + .37 * (y - 232.)))
+            tri = []
+            for point in (a, b, c):
+                x, y, z = point
+                key = point, normal
+                if key not in vertices:
+                    vertices[key] = len(points)
+                    points.append(point)
+                    normals.append(normal)
+                    uv.append(valley.ground_uv(x + .72 * (y - 232.), z + .37 * (y - 232.)))
+                tri.append(vertices[key])
+            indices.append(tuple(tri))
     return points, normals, uv, indices

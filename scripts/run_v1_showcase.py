@@ -187,14 +187,6 @@ def copy_source(run, origin=SOURCE, exit_assets=None, *, rain=None):
         for mesh in sorted(exit_assets.glob('exit-*.*')):
             if mesh.suffix in ('.bin', '.gltf'):
                 shutil.copyfile(mesh, source / mesh.name)
-        # Exit-only solid cliff placement. It shares the terrain material,
-        # without modifying the valley scene or using an exit prop bucket.
-        if (source / 'exit-cliff.gltf').is_file():
-            scene_path = source / 'scene.json'
-            scene = json.loads(scene_path.read_text())
-            terrain, = (p for p in scene['placements'] if p['mesh'] == 'terrain.gltf')
-            scene['placements'].append(dict(terrain, mesh='exit-cliff.gltf'))
-            scene_path.write_text(json.dumps(scene, indent=2) + '\n')
         if rain in ('shower', 'soaked', 'half-dry'):
             for mesh in sorted(RAIN_SOURCE.iterdir()):
                 if mesh.suffix in ('.bin', '.gltf'):

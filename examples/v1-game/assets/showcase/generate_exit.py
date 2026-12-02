@@ -29,9 +29,10 @@ TRIANGLE_CAP = 48
 
 
 def read_mesh(source, name):
-    doc = json.loads((source / f'{name}.gltf').read_text())
-    primitive = doc['meshes'][0]['primitives'][0]
-    blob = (source / doc['buffers'][0]['uri']).read_bytes()
+    doc = json.loads((source / 'terrain.gltf').read_text())
+    mesh, = (mesh for mesh in doc['meshes'] if mesh['name'] == name)
+    primitive, = mesh['primitives']
+    buffers = [(source / buffer['uri']).read_bytes() for buffer in doc['buffers']]
 
     def read(index, fmt, component):
         accessor = doc['accessors'][index]
@@ -39,7 +40,7 @@ def read_mesh(source, name):
         assert accessor['componentType'] == component and 'byteStride' not in view
         start = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
         end = start + accessor['count'] * struct.calcsize(fmt)
-        return list(struct.iter_unpack(fmt, blob[start:end]))
+        return list(struct.iter_unpack(fmt, buffers[view['buffer']][start:end]))
 
     positions = read(primitive['attributes']['POSITION'], '<3f', 5126)
     indices = read(primitive['indices'], '<H', 5123)
@@ -364,6 +365,35 @@ def verify_footing(entities, terrain):
         assert max(clearance) >= .5 * scale * max(v[1] for v in vertices), (index, 'mesh buried')
 
 
+def append_cliff(output):
+    # The V1 host binds the existing terrain cook key. Keep the cliff in
+    # a distinct named glTF mesh and buffer so geometry checks can prove
+    # footing and the rock's full 3D surfaces independently. Both nodes
+    # are part of the one cook product the host already draws.
+    terrain_path = output / 'terrain.gltf'
+    cliff_path = output / 'exit-cliff.gltf'
+    terrain = json.loads(terrain_path.read_text())
+    cliff = json.loads(cliff_path.read_text())
+    primitive, = cliff['meshes'][0]['primitives']
+    assert len(terrain['buffers']) == len(cliff['buffers']) == 1
+    attribute_base = len(terrain['accessors'])
+    view_base = len(terrain['bufferViews'])
+    for view in cliff['bufferViews']:
+        view['buffer'] += 1
+    for accessor in cliff['accessors']:
+        accessor['bufferView'] += view_base
+    primitive['attributes'] = {name: index + attribute_base for name, index in primitive['attributes'].items()}
+    primitive['indices'] += attribute_base
+    terrain['buffers'].extend(cliff['buffers'])
+    terrain['bufferViews'].extend(cliff['bufferViews'])
+    terrain['accessors'].extend(cliff['accessors'])
+    terrain['nodes'].append({'mesh': len(terrain['meshes'])})
+    terrain['scenes'][0]['nodes'].append(len(terrain['nodes']) - 1)
+    terrain['meshes'].extend(cliff['meshes'])
+    terrain_path.write_text(json.dumps(terrain, separators=(',', ':')) + '\n')
+    cliff_path.unlink()
+
+
 def write_terrain(output):
     material = json.loads((SOURCE / 'terrain.gltf').read_text())['materials'][0]['pbrMetallicRoughness']
     root = generate.ROOT
@@ -371,6 +401,8 @@ def write_terrain(output):
         generate.ROOT = output
         report = generate.write_mesh('terrain', exit_terrain.mesh(), material)
         cliff = generate.write_mesh('exit-cliff', cliff_mesh(generate), material)
+        assert report['vertices'] + cliff['vertices'] <= 65536
+        append_cliff(output)
     finally:
         generate.ROOT = root
     print(f'exit terrain: {report["vertices"]} vertices, {report["triangles"]} triangles')
@@ -378,7 +410,7 @@ def write_terrain(output):
 
 
 def verify_terrain(write):
-    names = ('terrain.gltf', 'terrain.bin', 'exit-cliff.gltf', 'exit-cliff.bin')
+    names = ('terrain.gltf', 'terrain.bin', 'exit-cliff.bin')
     if write:
         write_terrain(EXIT)
     with tempfile.TemporaryDirectory(prefix='exit-terrain-', dir=Path.cwd() / 'tmp') as scratch:
