@@ -2,7 +2,7 @@
 
 27 November 2026, revised 28 November 2026 after [design review 1](../../../.orchestrate/evidence/AUDIO/design-review-1.md),
 [design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) and the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review-4.md).
-On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track were added, as WP5, from the first outside game's request, and revised that day after [WP5's design review](../../../.orchestrate/evidence/AUDIO/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track were added, as WP5, from the first outside game's request, and revised that day after [WP5's design review](../../../.orchestrate/evidence/AUDIO/design-review-5.md) and [its second](../../../.orchestrate/evidence/AUDIO/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md).
 [C11 in CONTRACTS](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) governs, and
 [the Game SDK's audio entry](../GAME-SDK/DESIGN.md#audio) is what the first consumer expects.
@@ -588,8 +588,10 @@ their transitions on a beat, which stay [not built](#purpose-and-scope).
   new data: the new data starts from its first frame and cross-fades in over one second, with each layer at
   the gain last said for it, as a change to another track would. A stream goes on decoding the data it
   started on until it ends, so for that second the two recordings sound together under one track identity.
-  The old data is released on the game side after the mix has let go of it. This is what lets a saved music
-  file be heard in a running game.
+  The old data is released on the game side, in a call on the handle and never in a pull, once no stream
+  holds it. Data no stream holds, as when the track is not sounding, may be released inside the replace call
+  itself. Data a stream is decoding is kept through every pull that uses it and released in a later call on
+  the handle. This is what lets a saved music file be heard in a running game.
 - **Data with another list of layers is refused.** A layer added, taken away, renamed or moved makes another
   list. "Replace" then returns a typed error that says so, and nothing changes: the track keeps its data, and
   what is sounding goes on with its gains. Gains are said by place, so carrying them to another list would
@@ -621,7 +623,7 @@ builder's; the calls and their meaning are fixed here.
 | Make a mix, from a configuration | Fixed capacities. Gives the handle |
 | Add a sound, add a music track, from a cooked product | Validates. A typed error if it does not, or if the table is full. Gives an identity. A music track's layer names are read back in order |
 | Replace or remove a sound | Voices already sounding finish on the data they started with. New plays use the new data. The old data is released on the game side, after the mix has let go of it |
-| Replace a music track | [Mechanism 13](#13-music-in-layers): data with the same layer names in the same order. The next say plays the new data, and a current track changes to it with each layer at the gain last said. Data with another list of layers is a typed error, and nothing changes |
+| Replace a music track | [Mechanism 13](#13-music-in-layers): data with the same layer names in the same order. The next say plays the new data, and a current track changes to it with each layer at the gain last said. The old data is released on the game side once no stream holds it, at once when none does. Data with another list of layers is a typed error, and nothing changes |
 | Play a sound | Volume 0 to 1, pitch 0.5 to 2, a place or none, a limit or none, an event identity, and a tick or none. One voice, [B1](#what-a-game-must-be-able-to-hear) and [B2](#what-a-game-must-be-able-to-hear). Gives the play's number at once. No result to wait for: its fate comes later, as an outcome under that number |
 | Read the outcomes | Drains the outcomes gathered since the last read: for each play its play number, event identity, tick, epoch and fate, in no promised order ([mechanism 2](#2-the-game-side-says-what-should-be-heard)) |
 | Start an emitter | A sound, volume, pitch, a place or none. Gives an identity |
@@ -745,7 +747,7 @@ No agent can hear. An agent proves what was mixed and what the device was handed
 | Each output | [The handle run](#12-the-reference-script-and-the-handle-run): a sound played through the handle, found in the output tap. The reference script through the device, silenced, to the kept digest folded from the tap. The format read back from the device; suspend and resume, with a play caught by the suspend expired; in Chrome a held page and a first press | WP3, WP4 |
 | Chrome's port stays bounded | A track of minutes transferred while a script plays sounds and moves the listener each frame: every play is in the tap or has an outcome that says why not, the listener applied last is the last one set, the most commands, pieces and messages in flight stay inside their bounds, and the tap preserves the sample sequence. Delivery during transfer is measured against the same workload with the track already loaded ([mechanism 10](#10-sound-outputs)) | WP4 |
 | B11 | The dependency closure of a package without sound, and of the audio crate without the cook | WP2 |
-| B13 and a replaced track | CPU tests on the buffer and of the cook, on short fixtures whose layers and recordings can be told apart in the output: a layer brought in late is shown 90,000 frames in, which shows the mechanism, and the literal minute is `GAME-SDK` WP18's, with a game running. A gain said again every frame; a saved recording published under the track's name; a changed list refused; hostile layered products refused. The reference script's layered section to the kept digest on the Mac's output and in Chrome's worklet. [The handle run for layers](#12-the-reference-script-and-the-handle-run) on both. In Chrome, an output closed and opened again part-way through a replacement | WP5 |
+| B13 and a replaced track | CPU tests on the buffer and of the cook, on short fixtures whose layers and recordings can be told apart in the output: a layer brought in late is shown 90,000 frames in, which shows the mechanism, and the literal minute is `GAME-SDK` WP18's, in the buffer through the SDK's calls. A gain said again every frame; a replaced track's old data released at once when no stream holds it and after its stream ends when one does; a saved recording published under the track's name; a changed list refused; hostile layered products refused. The reference script's layered section to the kept digest on the Mac's output and in Chrome's worklet. [The handle run for layers](#12-the-reference-script-and-the-handle-run) on both. In Chrome, an output closed and opened again part-way through a replacement | WP5 |
 | Costs | [Tripwire records](#performance) | WP1 to WP4 |
 
 Proof stops at the device's own buffers. That a speaker played them, at the right speed and on the right
