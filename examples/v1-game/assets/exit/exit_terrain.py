@@ -100,13 +100,9 @@ def elevation(x, z):
              + valley.noise(x, z, 2.0) * 1.1)
     rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
               * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
-    # One low slab remains at the foot of the camera, to read as a
-    # lookout edge without bringing back a shelf across the wash.
-    nosing = 3.4 * (1 - smooth(.15, 1.0, math.hypot(
-        (x + 14.3 + .28 * (z - 16.3)) / 5.2, (z - 16.3) / 3.5)))
     rim = base + rim_window * (
         rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs + spurs + nosing)
+        + rubble * grain - ribs + spurs)
 
 
     # Leave an open wash through the notch. The lower shoulders frame it
@@ -216,8 +212,8 @@ def split_rim_faces(points, triangles, face_cells, refine, midpoint):
     split = {location(edge) for tri, cell in zip(triangles, face_cells)
              if refine(*cell) for edge in edges(tri)}
     result = []
-    for tri, cell in zip(triangles, face_cells):
-        mids = [midpoint(*edge, *cell) if location(edge) in split else None for edge in edges(tri)]
+    for tri in triangles:
+        mids = [midpoint(*edge) if location(edge) in split else None for edge in edges(tri)]
         count = sum(m is not None for m in mids)
         if count == 0:
             result.append(tri)
@@ -261,7 +257,7 @@ def mesh():
     cuts = {}
     base_normals = normals.copy()
 
-    def edge_at(a, b, step, count, i, j):
+    def edge_at(a, b, step, count):
         # Both adjoining triangles use the same point on the base edge.
         if points[a][0] > points[b][0]:
             a, b = b, a
@@ -298,13 +294,13 @@ def mesh():
                     continue
                 start = 0 if points[a][0] < points[b][0] else count
                 steps = range(start, count + 1) if start == 0 else range(count, -1, -1)
-                edge = [edge_at(a, b, t, count, i, j) for t in steps]
+                edge = [edge_at(a, b, t, count) for t in steps]
                 if not on:
                     triangles.extend((u, v, c) for u, v in zip(edge, edge[1:]))
                     continue
                 lone = start if points[c][0] == points[a][0] else count - start
                 longer = b if lone == start else a
-                diagonal = [edge_at(c, longer, t, count, i, j) for t in steps]
+                diagonal = [edge_at(c, longer, t, count) for t in steps]
                 for u, v, w, q in zip(edge, edge[1:], diagonal[1:], diagonal):
                     if u != q:
                         triangles.append((u, v, q))
@@ -316,9 +312,8 @@ def mesh():
     def refine(i, j):
         return active(i, j) and near(i, j)
 
-    @lru_cache(maxsize=None)
-    def midpoint(a, b, i, j):
-        return edge_at(a, b, 1, 2, i, j)
+    def midpoint(a, b):
+        return edge_at(a, b, 1, 2)
 
     # Midpoints of already split edges cannot share the coarse strip cache:
     # some of those edges already have a cut indexed by the same step.
@@ -327,7 +322,7 @@ def mesh():
 
     # Transport the original shading normals by the change in each face
     # gradient. Untouched rock keeps the original shading, including creases.
-    base = [tuple(struct.unpack('<3f', struct.pack('<3f', *p))) for p in points]
+    base = [struct.unpack('<3f', struct.pack('<3f', *p)) for p in points]
     # Freeze by the final triangles, not by entire coarse source cells.
     # Otherwise the diagonal north-view boundary leaves a staircase of
     # untouched shelf rows when viewed obliquely from the west.
