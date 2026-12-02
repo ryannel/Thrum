@@ -8,6 +8,9 @@ Work in the order below and preserve the engine behaviour each test asserts.
 
 - Assumption: a release point is the V1 exit's closing record or anything published. Every tier runs on one commit there. SHOWCASE's next replan adds the long tests to its closing work package.
 - Assumption: macOS keeps checking each new binary. The owner decides any change to the builders' Developer Tools permissions.
+- Assumption: the owner's rule of 20 November, that a merge runs the tests its change touches and everything runs on main, covers the script suites too. From WP24 a merge runs the suites that read what it changed, and main runs them all each hour.
+- Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main, as for any other missed edge.
+- Assumption: the merge cache may keep one whole test build, about 14 GB where it kept 8 GiB, above the 30 GB free-space floor.
 
 ## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -83,10 +86,30 @@ Use the archived `plunge_gpu` failure and the two water cases whose serial retri
 Exercise the production runner with focused cases while the post-WP22 window collects ordinary landings.
 [Runner work](DESIGN.md#wp23-first-pass-supervision-and-serial-retries-under-sustained-contention)
 
+## WP24 A change to test data or a script runs only the Rust tests and script suites that read it
+
+The selection lives in `tools/xtask/src/selection.rs` and the script-suite step in `tools/xtask/src/main.rs`.
+`./dev selection --paths` prints what a list of paths selects, and both items' checks read it. The changed
+paths of the 14 frozen landings are in the
+[reader audit](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/audit.json). The script suites
+and `tests/fixtures/` belong to their modules, so read them and edit none.
+[Selection work](DESIGN.md#wp24-select-test-data-and-script-suites-by-what-reads-them)
+
+## WP25 A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count
+
+The cache's size and eviction are in `scripts/merge_verify.py`, the collector's window list in
+`scripts/merge_check_archive.py` and the reader in `scripts/verify_merge_window.py`. WP25.1's check reads the
+package-selected check's two output streams from `narrow.stdout` and `narrow.stderr` in this work package's
+evidence folder. This landing's push opens WP5's window, so the collector must already pin
+`WP5/post-WP25` when it lands.
+[Cache and window work](DESIGN.md#wp25-keep-the-test-build-between-checks-and-open-the-next-window)
+
 ## WP5 The first 20 Rust landings after the speedups meet the five-minute target
 
-Recover the contributor-guide edits from the unmerged `ee1a0e1110dd` on `build/gate-time-wp5-resume`
-and reuse [WP5.2’s Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP5/contributor-guide-2026-11-30.md).
-Check the guide against the shipped runner and update its timing from the [post-WP22 window](DESIGN.md#the-goal).
-Finish the original post-WP21 audit with evidence for each exclusion. Score the post-WP22 window
-independently. Report how many landings remain or, if the completed window misses, where the time went.
+WP5.2 is already verified on Mac Metal at the unmerged `16c167f35f50` on `build/gate-time-wp5-dec02`, in
+`.claude/worktrees/gate-time-wp5-dec02`. Resume from it and keep the guide and its
+[Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/contributor-guide.md). Bring the guide's
+selection, cache and timing text up to what WP24 and WP25 shipped. The post-WP21 window is complete and the
+post-WP22 window stays frozen at its 14 rows, both in `WP5/dec02-frozen`, so collect nothing more for either.
+Score the [window that opens at WP25's push](DESIGN.md#the-goal) once. Report how many landings remain or,
+if the completed window misses, where the time went.

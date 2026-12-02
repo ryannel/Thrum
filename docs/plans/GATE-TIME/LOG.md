@@ -351,3 +351,11 @@
   after a passing river case. The supervisor now rechecks a denied group signal briefly before
   failing. It preserves the child status after successful cleanup and still fails a persistent denial.
   [Mac case and fixture record](../../../.orchestrate/evidence/GATE-TIME/WP23/WP23.1.md)
+- 2026-12-02 WP5 replan after the post-WP22 window missed at 14 rows (578.4 s median, 12 over 300 s). Its logs
+  show every check compiling 30 to 44 of 47 workspace packages before first dispatch, because the 8 GiB cap
+  evicted each check's test units. The guard lane had a 282.3 s median and passed 300 s alone in six of 14.
+  Five checks ran the whole workspace for a fixture that only a script reads. WP24 selects test data and script
+  suites by what reads them. WP25 keeps the test build between checks, adds the `post-WP25` window and lets
+  the reader exclude a settings-only push. WP5.1 counts from WP25's enabling push, and WP5.2's verified guide
+  at `16c167f35f50` is kept. Broad landings that reach the 691 GPU-named tests are not addressed.
+  [Handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md) · [Post-WP22 record](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/record.md)

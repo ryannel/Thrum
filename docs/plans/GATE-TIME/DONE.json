@@ -1136,6 +1136,64 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP24",
+      "name": "A change to test data or a script runs only the Rust tests and script suites that read it",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP24.1",
+          "statement": "A changed path under the root `tests/fixtures/` selects the test binaries of the packages a declared edge names for it and no others, so a file that only scripts read selects no Rust test binary. The three files that sent five landings of the post-WP22 window to the whole workspace select none: `tests/fixtures/game-sdk/allocations.rs`, `tests/fixtures/v1-frame-cost/integrated.json.gz` and `tests/fixtures/baseline-guard/quiet-motion.py`. A file under `tests/fixtures/game-ui/font-source/` selects `thrum-cook`, `thrum-ui` and `v1-game` and nothing else. Every Rust test whose result depends on a file under the root `tests/fixtures/`, read when it runs or included when it is built, has a declared edge for it. A path under a new top-level folder still selects the whole workspace.",
+          "check": "python3 - <<'PY'\nimport subprocess\n\ndef selection(*paths):\n    done = subprocess.run(['./dev', 'selection', '--paths'], input='\\n'.join(paths) + '\\n',\n                          capture_output=True, text=True)\n    if done.returncode:\n        raise SystemExit(done.stdout + done.stderr)\n    return done.stdout.splitlines()\n\ndef packages(*paths):\n    lines = selection(*paths)\n    at = next(index for index, line in enumerate(lines) if line.startswith('selected:'))\n    names = set()\n    for line in lines[at + 1:]:\n        if not line.startswith('  '):\n            break\n        names.add(line.split(':')[0].strip())\n    return lines[at], names\n\nscripts_only = ['tests/fixtures/game-sdk/allocations.rs',\n                'tests/fixtures/v1-frame-cost/integrated.json.gz',\n                'tests/fixtures/baseline-guard/quiet-motion.py']\nfor path in scripts_only:\n    head, names = packages(path)\n    assert 'whole workspace' not in head and not names, (path, head, names)\nhead, names = packages('tests/fixtures/game-ui/font-source/a.ttf')\nassert 'whole workspace' not in head and names == {'thrum-cook', 'thrum-ui', 'v1-game'}, (head, names)\nhead, names = packages('crates/thrum-rain-model/src/lib.rs', scripts_only[0])\nassert 'whole workspace' not in head and 'thrum-rain-model' in names, (head, names)\nhead, names = packages('newfolder/thing.rs')\nassert 'whole workspace' in head, head\nPY",
+          "ask": "Search the Rust sources of every workspace package for readers of the root `tests/fixtures/` folder, including paths built from parts or through a helper. Does the package of each test that depends on one have a declared edge covering the path it reads? Make three scratch changes under `tests/fixtures/`: to a file a Rust test reads, to a file only a script reads, and in a new folder. Predict each selection from mechanism 4 before running `./dev selection`. Does each prediction hold? In the replay of the 14 frozen landings, does each of the five that ran the whole workspace for a fixture path now select only the packages its other changed paths reach?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.2",
+          "statement": "`./dev check` runs a script suite only when the change touches one of the suite's inputs: its own file, a file under `scripts/` it loads or runs, directly or through another script, or a path outside `scripts/` it is declared to read. A shared input runs every suite, `./dev check-all` runs every suite, and a suite whose inputs are not established runs on every merge. A change to `crates/thrum-water/src/lib.rs` alone runs neither `test_exact_baselines.py` nor `test_merge_verify.py`. A change to `scripts/merge_verify.py` or to `scripts/test_merge_verify.py` runs `test_merge_verify.py` and not `test_exact_baselines.py`. A change to `tests/fixtures/baseline-guard/quiet-motion.py` runs `test_exact_baselines.py` and not `test_merge_verify.py`. A change to `tools/xtask/src/main.rs` runs both. The inputs of `test_exact_baselines.py`, `test_game_rules.py`, `test_merge_verify.py`, `test_capture_unjudged.py`, `test_repo_check.py` and `test_shape_rules.py` are recorded, each with the lines of the suite that establish them. `./dev selection` prints the selected suites by file name on a line that starts `script suites:`.",
+          "check": "python3 - <<'PY'\nimport subprocess\n\ndef selection(*paths):\n    done = subprocess.run(['./dev', 'selection', '--paths'], input='\\n'.join(paths) + '\\n',\n                          capture_output=True, text=True)\n    if done.returncode:\n        raise SystemExit(done.stdout + done.stderr)\n    return done.stdout.splitlines()\n\ndef suites(*paths):\n    lines = selection(*paths)\n    line = next((line for line in lines if line.startswith('script suites:')), None)\n    if line is None:\n        raise SystemExit('no `script suites:` line in\\n' + '\\n'.join(lines))\n    return line.removeprefix('script suites:').split()\n\ndef runs(name, listed):\n    return name in listed or listed[:1] == ['all']\n\nBASELINES, VERIFY = 'test_exact_baselines.py', 'test_merge_verify.py'\nwater = suites('crates/thrum-water/src/lib.rs')\nassert not runs(BASELINES, water) and not runs(VERIFY, water), water\nhelper = suites('scripts/merge_verify.py')\nassert runs(VERIFY, helper) and not runs(BASELINES, helper), helper\nown = suites('scripts/test_merge_verify.py')\nassert runs(VERIFY, own) and not runs(BASELINES, own), own\nfixture = suites('tests/fixtures/baseline-guard/quiet-motion.py')\nassert runs(BASELINES, fixture) and not runs(VERIFY, fixture), fixture\nshared = suites('tools/xtask/src/main.rs')\nassert runs(BASELINES, shared) and runs(VERIFY, shared), shared\nPY",
+          "ask": "For each of the six named suites, compare the recorded inputs with what the suite imports, opens and runs, including through the scripts it reaches. Is any path it reads missing? Make two scratch changes, one to a script a single suite reaches and one to a Rust source no suite reads, and predict the suites from mechanism 4 before running `./dev selection`. Does each prediction hold, and in the saved output of a real `./dev check` of each change, did exactly those suites run? Does the saved output of `./dev check-all` show every suite? In the replay of the 14 frozen landings, which suites does each landing run, and what did the suites it leaves out take in that landing's own log?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP25",
+      "name": "A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "On the Mac's merge cache, a package-selected check whose merge base has just had a completed whole-workspace check compiles, before its first test dispatch, no workspace package outside its selection. In the post-WP22 window such checks compiled 27 to 41 packages outside theirs. The retained cache stays within its configured size and above the 30 GB free-space floor, and a check started from a checkout that predates the change leaves the retained test units in place.",
+          "check": "python3 - <<'PY'\nimport json\nimport re\nimport subprocess\nfrom pathlib import Path\n\nrecord = Path('.orchestrate/evidence/GATE-TIME/WP25')\ntry:\n    out = (record / 'narrow.stdout').read_text()\n    err = (record / 'narrow.stderr').read_text()\nexcept OSError as error:\n    raise SystemExit(f'the package-selected check has no saved output: {error}')\nmetadata = subprocess.check_output(['rustup', 'run', 'stable', 'cargo', 'metadata', '--no-deps',\n                                    '--offline', '--format-version', '1'])\nmembers = {package['name'] for package in json.loads(metadata)['packages']}\nlines = out.splitlines()\nat = next((index for index, line in enumerate(lines)\n           if line.startswith('selected: the test binaries of')), None)\nselected = set()\nfor line in lines[at + 1:] if at is not None else []:\n    if not line.startswith('  '):\n        break\n    selected.add(line.split(':')[0].strip())\ndispatch = re.search(r'^\\s*Starting \\d+ tests across', err, re.MULTILINE)\nif not selected or dispatch is None or 'merge verification cache: warm' not in out:\n    raise SystemExit('not a warm package-selected check that reached its first dispatch')\ncompiled = set(re.findall(r'^\\s*Compiling (\\S+) v', err[:dispatch.start()], re.MULTILINE)) & members\nprint('selected', sorted(selected))\nprint('compiled', sorted(compiled))\nraise SystemExit(0 if compiled <= selected else 1)\nPY",
+          "ask": "In the WP18 archive, find the whole-workspace check and the package-selected check that followed it. Is the second's merge base the first's commit, and did both run the configured command in the detached cache? Recount the workspace packages on Cargo's `Compiling` lines before the second check's first dispatch. Is each one in its selection? What did the cache hold between the two checks, against its configured size and the free-space floor? Does the record show a check started from a checkout that predates the change, with the retained test units still present after it? Are the second check's step times set beside the frozen-window row it mirrors?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP25.2",
+          "statement": "The collector retains the window `WP5/post-WP25` from the main push that enables the corrected cache, beside the post-WP21 and post-WP22 windows, and each of the three reads from its own marker through routine expiry. The reader excludes a push with no bound verification when its Git range changes only Markdown or paths under `docs/` outside the tracked evidence folder and leaves the configured command unchanged, and it keeps the range's diff. Any other unbound push still leaves a gap. Read this way, the frozen post-WP22 window has no gap, 14 counted landings, a 578.4 s median and 12 over 300 s.",
+          "check": "(cd scripts && python3 -m unittest test_merge_window) && python3 - <<'PY'\nimport json\nimport subprocess\nimport sys\n\nfrozen = '.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen'\ndone = subprocess.run([sys.executable, '.orchestrate/evidence/GATE-TIME/WP18/verify_window.py',\n                       f'{frozen}/post-WP22', '--archive', f'{frozen}/archive'],\n                      capture_output=True, text=True)\ntry:\n    audit = json.loads(done.stdout)\nexcept ValueError:\n    raise SystemExit(done.stdout + done.stderr)\nprint({key: audit[key] for key in ('verdict', 'count', 'remaining', 'median_seconds', 'over_300', 'gaps')})\nkept = audit['count'] == 14 and audit['over_300'] == 12 and abs(audit['median_seconds'] - 578.4) < 0.05\nraise SystemExit(0 if kept and audit['gaps'] == [] else 1)\nPY",
+          "ask": "In the expiry fixture, does each of the three windows reproduce from its own marker while routine records expire? Do the three settings pushes of the post-WP22 window read as excluded, with their diffs retained? Does an unbound push that changes a path outside the rule, or the configured command, still reserve a slot? Compare `WP5/post-WP25/activation.json` and the live collector's newest window with the main push that enabled the corrected cache. Do the tip, the UTC time and the command agree?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
       "status": "blocked",
@@ -1149,14 +1207,14 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The first 20 ordinary Rust landings after the first main push enabling the qualified WP22 river-store change have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. Each row links the pushed tree to its successful post-activation pre-push invocation, ledger time and WP18 output. The audit accounts for intervening pushes, batches, memo reuse, cold and fallback runs, load, selections and phase times, and explains each run over 600 s. The record retains the three earlier historical samples and the fixed post-WP21 miss. The contributor guide reports the observed merge times and successful workspace-tests and long-tests durations.",
-          "ask": "Does the recorded tip and UTC time identify the first push enabling the qualified change? Walk forward to observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse and fallback? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the historical samples retain their boundaries, and do the guide\u2019s times match the records?",
+          "statement": "The first 20 ordinary Rust landings after the main push that enables WP25's corrected cache, with WP24's selection already on main, have a median configured-command wall time at most 300 s and at most five strictly above 300 s. Each row links the pushed tree to its successful pre-push invocation started after activation, its ledger time and its WP18 output, and every other push in the range is accounted for with its reason, leaving no gap. The audit gives each row's selection, cache mode, step times, test build, first pass and retries, and explains each run over 600 s from its own logs. The record keeps the earlier samples and the post-WP15, post-WP21 and post-WP22 windows as the misses they were, each with its boundary. The contributor guide reports this window's merge times and the latest successful workspace-tests and long-tests durations.",
+          "ask": "Does the recorded tip and UTC time identify the main push that enabled WP25's corrected cache, and was WP24's selection on main before it? Walk forward to observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse, fallback and excluded push? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the earlier windows keep their boundaries and results, and do the guide's times match the records?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "check": "python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP22"
+          "check": "python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP25"
         },
         {
           "id": "WP5.2",
