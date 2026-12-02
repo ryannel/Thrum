@@ -2,12 +2,12 @@
 //! acquired-format texture. A real window/swapchain is exercised separately.
 #![cfg(not(target_arch = "wasm32"))]
 
-use std::{sync::mpsc, time::Duration};
+use std::{io::Write as _, sync::mpsc, time::Duration};
 
 use thrum_test_support::progress::Pending;
 
 use thrum_render::present::SurfaceProfile;
-use thrum_render::runtime::SurfaceOutput;
+use thrum_render::runtime::{FrameHost, SurfaceOutput};
 use v1_game::GameSetup;
 
 const SIZE: u32 = 640;
@@ -169,8 +169,8 @@ async fn render_surface(
     )
     .pair(
         &mut host,
-        |host| host.poll_completed(),
-        |host| host.try_submitted_image(),
+        FrameHost::poll_completed,
+        FrameHost::try_submitted_image,
     )
     .expect("one submitted surface and source capture");
     assert!(completed.surface_presented);
@@ -181,7 +181,8 @@ async fn render_surface(
     assert!(!completed.timing_fault);
     assert_eq!(image.sample.submission_order, completed.submission_order);
     assert!(image.sample.surface_presented);
-    eprintln!(
+    writeln!(
+        std::io::stderr(),
         "surface {format:?}: tick={}, copy={submitted:?}, completed_order={}, capture_order={}, gpu_pass_timing={}, gpu_present_ns={:?}, timing_fault={}",
         completed.tick,
         completed.submission_order,
@@ -189,7 +190,8 @@ async fn render_surface(
         completed.gpu_pass_ns.is_some(),
         completed.gpu_present_ns,
         completed.timing_fault,
-    );
+    )
+    .expect("record surface proof");
     let source = image.rgba.clone();
     host.recycle_submitted_image(image);
     assert_eq!(source.len(), 640 * 360 * 4);

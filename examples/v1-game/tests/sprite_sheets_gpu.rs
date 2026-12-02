@@ -3,6 +3,8 @@
 mod sprite_sheet_fixture;
 use sprite_sheet_fixture as fixture;
 
+use std::io::Write as _;
+
 use fixture::{ACTOR, BLUE, GREEN, RED, Rig, WHITE, art, open, reference, row, save};
 use image::{Rgba, RgbaImage};
 use thrum_asset_gpu::{CookedAssets, CookedConfig, MeshPlacement};
@@ -356,7 +358,11 @@ fn residency_refusal(rig: &mut Rig, previous: &[u8], reason: &str) {
             .then_some(())
     });
     assert_eq!(rig.stats.lock().expect("stats").drawn, Some(1));
-    eprintln!("retained drawn generation 1 and its submitted pixels; named refusal: {reason}");
+    writeln!(
+        std::io::stderr(),
+        "retained drawn generation 1 and its submitted pixels; named refusal: {reason}"
+    )
+    .expect("record named refusal");
 }
 
 #[test]

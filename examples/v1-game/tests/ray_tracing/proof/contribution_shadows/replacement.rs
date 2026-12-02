@@ -298,14 +298,13 @@ fn first_frame(
         view: &view,
         extent: EXTENT,
     };
-    assert!(
-        host.drive(Duration::from_millis(17), Some(&output))
-            .expect("draw replacement")
-            .submitted
-    );
+    let report = host
+        .drive(Duration::from_millis(17), Some(&output))
+        .expect("draw replacement");
+    assert!(report.submitted);
     Pending::new(
         "ray-tracing replacement retirement",
-        format_args!("tick {}", host.world().tick()),
+        format_args!("tick {}", report.tick),
     )
     .wait(|_| host.poll_completed())
     .expect("replacement report")

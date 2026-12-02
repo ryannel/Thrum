@@ -613,8 +613,8 @@ impl Scene<'_> {
         )
         .pair(
             &mut self.host,
-            |host| host.poll_completed(),
-            |host| host.try_submitted_image(),
+            FrameHost::poll_completed,
+            FrameHost::try_submitted_image,
         )
         .expect("retire and capture proof frame");
         assert_eq!(sample.submission_order, image.sample.submission_order);

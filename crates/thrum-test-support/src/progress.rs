@@ -19,6 +19,7 @@ enum Signal {
     AdvanceTo(Duration, mpsc::SyncSender<()>),
 }
 
+#[derive(Clone, Copy)]
 enum Timer {
     Wall(Instant),
     #[cfg(test)]
@@ -55,7 +56,7 @@ impl Pending {
                 }
                 let identity = pending
                     .lock()
-                    .unwrap_or_else(|error| error.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .clone();
                 report("hang", operation, &identity);
                 std::process::exit(1);
@@ -122,7 +123,10 @@ impl Pending {
                 .poll(wgpu::PollType::Poll)
                 .expect("progress submitted copy");
             match receiver.try_recv() {
-                Ok(result) => Some(result.expect("submitted copy map result")),
+                Ok(result) => {
+                    result.expect("submitted copy map result");
+                    Some(())
+                }
                 Err(mpsc::TryRecvError::Empty) => None,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     panic!("submitted copy map callback disconnected")
@@ -196,7 +200,7 @@ fn expired(receive: &mpsc::Receiver<Signal>, timer: Timer) -> bool {
                 if elapsed >= HANG_ALLOWANCE {
                     return true;
                 }
-                drop(observed.send(()));
+                let _ = observed.send(());
             }
             false
         }
