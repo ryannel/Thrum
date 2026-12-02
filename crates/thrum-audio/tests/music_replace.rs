@@ -1,6 +1,6 @@
 use thrum_audio::{
     Error,
-    diagnostics::{LAYER_NAMES, layered_fixture},
+    diagnostics::{LAYER_NAMES, layer_fixture_sample, layered_fixture},
 };
 
 use crate::{
@@ -17,7 +17,26 @@ fn replacing_a_playing_track_crossfades_from_frame_zero_and_retires_off_the_pull
     assert!(h.music_layers(id).unwrap().eq(LAYER_NAMES));
     h.say_music_layers(Some(id), &GAINS, 0.0).unwrap();
     pull(&mut m, 256);
-    let replacement = layered_fixture(72_000, None, true, &LAYER_NAMES);
+    let mut replacement = layered_fixture(72_000, None, false, &LAYER_NAMES);
+    let alternative = layered_fixture(72_000, None, true, &LAYER_NAMES);
+    let layout = thrum_audio_format::MusicLayout::open(&replacement).unwrap();
+    let mut at = layout.header_bytes();
+    for count in (0..layout.frames())
+        .step_by(5120)
+        .map(|start| (layout.frames() - start).min(5120))
+    {
+        let header = thrum_audio_format::qoa::frame_header(count, 2);
+        let width = usize::from(u16::from_be_bytes([header[6], header[7]]));
+        let changed = at + 3 * width..at + 4 * width;
+        replacement[changed.clone()].copy_from_slice(&alternative[changed]);
+        at += 4 * width;
+    }
+    let revised = |i| {
+        let bed = sample(i, [GAINS[0], GAINS[1], GAINS[2], 0.0], false);
+        std::array::from_fn(|ch| {
+            bed[ch] + f32::from(layer_fixture_sample(i, 3, true)[ch]) * GAINS[3] / 32_768.0
+        })
+    };
     assert_eq!(
         watch_free(start, || h.replace_music(id, &replacement).unwrap()).1,
         0
@@ -30,7 +49,7 @@ fn replacing_a_playing_track_crossfades_from_frame_zero_and_retires_off_the_pull
                 #[expect(clippy::cast_precision_loss, reason = "exact small fixture positions")]
                 let t = i as f32 / 48_000.0;
                 let old = sample(i + 256, GAINS, false);
-                let new = sample(i, GAINS, true);
+                let new = revised(i);
                 check(
                     frame,
                     std::array::from_fn(|ch| old[ch] * (1.0 - t).sqrt() + new[ch] * t.sqrt()),
@@ -42,7 +61,7 @@ fn replacing_a_playing_track_crossfades_from_frame_zero_and_retires_off_the_pull
         let mut frame = [0.0; 2];
         for i in 48_000..49_000 {
             m.pull(&mut frame);
-            check(&frame, sample(i, GAINS, true), 1.0e-10, i);
+            check(&frame, revised(i), 1.0e-10, i);
         }
     });
     assert_eq!(frees, 0);

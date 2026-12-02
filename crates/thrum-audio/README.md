@@ -40,6 +40,13 @@ selection waits and only the most recent selection is kept. `Record` exposes the
 count, current track, next frame and output frames affected by missing data. `begin_music` and
 `append_music` support an ordered transfer of compressed bytes.
 
+A stand-alone `<stem>.music.json` can instead list up to four named, equal-length recordings as
+`"layers"`. Use `Handle::music_layers` for their order and `Handle::say_music_layers` to set their
+gains without losing playback position. `Handle::replace_music` takes new cooked bytes with the
+same layer names and order. The current recording cross-fades to the new one; outgoing streams
+retain their original bytes until their fades end. The [sound guide](../../docs/SOUND.md) has both
+the Rust and Chrome calls.
+
 ## Apple sound output
 
 Pass the mix to `output::AppleOutput::new` with `OutputMode::Audible`, then call

@@ -44,6 +44,7 @@ pub(crate) fn check(actual: &[f32], expected: [f32; 2], tolerance: f32, frame: u
 
 #[test]
 fn the_four_layers_match_a_sum_of_solo_tracks_over_split_pulls_and_subframe_loops() {
+    let gains = [0.75, 0.5, 0.125, 1.0];
     let (frames, point) = (5247, 5017);
     let layered = layered_fixture(frames, Some(point), false, &LAYER_NAMES);
     let mut solo = std::array::from_fn::<_, 4, _>(|layer| {
@@ -57,12 +58,12 @@ fn the_four_layers_match_a_sum_of_solo_tracks_over_split_pulls_and_subframe_loop
     });
     let (mut handle, mut mix) = live();
     let track = handle.add_music(&layered).unwrap();
-    handle.say_music_layers(Some(track), &GAINS, 0.0).unwrap();
+    handle.say_music_layers(Some(track), &gains, 0.0).unwrap();
     let mut complete = vec![0.0; 12_400];
     mix.pull(&mut complete);
     let (mut handle, mut mix) = live();
     let track = handle.add_music(&layered).unwrap();
-    handle.say_music_layers(Some(track), &GAINS, 0.0).unwrap();
+    handle.say_music_layers(Some(track), &gains, 0.0).unwrap();
     let mut sample_index = 0;
     for chunk in complete.chunks(326) {
         let mut split = vec![0.0; chunk.len()];
@@ -71,7 +72,7 @@ fn the_four_layers_match_a_sum_of_solo_tracks_over_split_pulls_and_subframe_loop
         for &actual in chunk {
             let expected: f32 = solo
                 .iter_mut()
-                .zip(GAINS)
+                .zip(gains)
                 .map(|(pcm, gain)| pcm.next().unwrap() * gain)
                 .sum();
             assert!(
@@ -107,23 +108,24 @@ fn a_layer_muted_for_90000_frames_starts_at_the_running_position() {
 
 #[test]
 fn a_partial_transfer_stalls_every_layer_and_continues_in_step() {
+    let gains = [0.75, 0.5, 0.125, 1.0];
     let (mut h, mut m) = live();
     let bytes = layered_fixture(10_240, None, false, &LAYER_NAMES);
     let id = h.begin_music(&bytes[..bytes.len() / 2]).unwrap();
-    h.say_music_layers(Some(id), &GAINS, 0.0).unwrap();
+    h.say_music_layers(Some(id), &gains, 0.0).unwrap();
     let out = pull(&mut m, 5300);
     let incomplete_tail = (bytes.len() % (8 * (40 + 256 * 16))).div_ceil(2);
     let valid = 5120 - u32::try_from(incomplete_tail.div_ceil(16) * 20).unwrap();
     let boundary = valid as usize * 2;
     for (i, frame) in (128..valid).zip(out[256..boundary].as_chunks::<2>().0) {
-        check(frame, sample(i, GAINS, false), 1.0e-10, i);
+        check(frame, sample(i, gains, false), 1.0e-10, i);
     }
     assert!(out[boundary..].iter().all(|&pcm| pcm == 0.0));
     assert_eq!(h.record().music_position, Some(valid));
     assert_eq!(h.record().music_underrun_frames, u64::from(5300 - valid));
     h.append_music(id, &bytes[bytes.len() / 2..]).unwrap();
     for (i, frame) in (valid..).zip(pull(&mut m, 200).as_chunks::<2>().0) {
-        check(frame, sample(i, GAINS, false), 1.0e-10, i);
+        check(frame, sample(i, gains, false), 1.0e-10, i);
     }
 }
 

@@ -39,22 +39,12 @@ impl Music {
             slot.map(|saved| {
                 let mut stream = Stream::new(saved.selection, [1.0; MAX_MUSIC_LAYERS]);
                 let bytes = stream.selection.track.get().data.bytes();
-                let seek = |position| {
-                    std::array::from_fn(|layer| {
-                        if layer < stream.layout.layers() {
-                            Cursor::seek_layer(stream.layout, bytes, layer, position)
-                                .expect("saved position is in the uploaded track")
-                        } else {
-                            Cursor::default()
-                        }
-                    })
-                };
-                stream.cursors = seek(saved.position);
+                stream.cursors = seek_cursors(stream.layout, bytes, saved.position);
                 stream.loop_cursors = stream
                     .layout
                     .loop_point()
                     .filter(|&point| point <= saved.position)
-                    .map(seek);
+                    .map(|point| seek_cursors(stream.layout, bytes, point));
                 stream.gains = saved.gains;
                 stream.outgoing_gain = saved.outgoing_gain;
                 stream
@@ -68,4 +58,19 @@ impl Music {
         self.last_command = checkpoint.last_command;
         self.underrun_frames = underruns;
     }
+}
+
+fn seek_cursors(
+    layout: thrum_audio_format::MusicLayout,
+    bytes: &[u8],
+    position: u32,
+) -> [Cursor; MAX_MUSIC_LAYERS] {
+    std::array::from_fn(|layer| {
+        if layer < layout.layers() {
+            Cursor::seek_layer(layout, bytes, layer, position)
+                .expect("saved position is in the uploaded track")
+        } else {
+            Cursor::default()
+        }
+    })
 }

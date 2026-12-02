@@ -142,6 +142,15 @@ The position and facing that a mix hears placed sounds from, normally the screen
 
 Proposed: the planner chose it for AUDIO.
 
+### Layer (music)
+
+One named recording in a music track. All layers share a playback position and loop point. A layer
+has its own gain and stays in step while muted.
+
+- **Source** — [AUDIO’s layered music design](AUDIO/DESIGN.md#13-music-in-layers).
+
+Proposed: used for AUDIO's music track recordings.
+
 ### Sound output
 
 What connects a mix to one device and pulls frames from it: an audio unit on the Mac and iOS, an audio worklet

@@ -150,11 +150,11 @@ extern "C" fn audio_web_init(
         commands,
         outcomes,
         sounds,
+        music_layers,
         ramp_frames,
         glide_step,
         knee,
         emitter_margin,
-        music_layers,
     };
     let Ok((handle, mix)) = Handle::new(config) else {
         return false;
