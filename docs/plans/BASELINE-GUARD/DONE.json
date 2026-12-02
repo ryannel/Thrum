@@ -256,7 +256,7 @@
     {
       "id": "WP5",
       "name": "A scheduler killed during native motion leaves the release revision pending",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The CPU fixture proves which finished first, the scheduler or the capture, and observes the release record from the real recovery path.",
       "items": [
         {
@@ -265,34 +265,40 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_scheduler_verdict_order",
           "ask": "Do barriers establish scheduler exit before M1 release in one run and after terminal success in another, with recovery delayed until verifier exit? Does recovery distinguish the older release record that lacks confirmation?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "tmp/baseline-guard-wp5/check.log (WP5.1 pass, mac-metal); ask notes in tmp/baseline-guard-wp5/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md"
         },
         {
           "id": "WP5.2",
           "statement": "In the existing quiet-process loss cases, a terminal M2 digest failure keeps its reason, the quiet claim and GPU and merge tickets exclude competing work until cleanup, and a fresh release run can then pass.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_process_loss",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "tmp/baseline-guard-wp5/check.log (WP5.2 pass, mac-metal)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md"
         },
         {
           "id": "WP5.3",
           "statement": "With the installed orchestrate 3.5.0 scheduler, an active checks-only builder defers the motion batch. In the reverse order, a checks-only command requested during an admitted motion run stays unstarted through publication and starts successfully after the batch releases admission.",
           "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "tmp/baseline-guard-wp5/check.log (WP5.3 pass with orchestrate 3.5.0, mac-metal)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Contributor checks automatically load an incompatible orchestrate 3.4.0 scheduler",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

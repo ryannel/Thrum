@@ -507,7 +507,41 @@
     },
     "WP5": {
       "definitions": "e80b3cc4cfa3587f4292b0dd055e123129f88dc1fa07864e4e4463e9236a4f8a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "bbf1f9a45b3661e938ea025d36727716787028c2",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Contributor checks automatically load an incompatible orchestrate 3.4.0 scheduler",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fixes the false motion pass. Recovery keeps a revision pending when the scheduler dies during M1, preserves a confirmed pass, and handles a pre-WP5 verifier correctly. All three items pass with orchestrate 3.5.0, but WP5 fails because the ordinary contributor check automatically selects an incompatible scheduler when run outside orchestrate.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 112089,
+            "cached": 1771136,
+            "output": 8181,
+            "turns": 1
+          },
+          "at": "2026-12-02T02:14:11Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",
