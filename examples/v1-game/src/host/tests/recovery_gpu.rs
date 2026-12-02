@@ -1,6 +1,6 @@
 //! The public game host replaces its GPU while keeping one resident world.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use thrum_test_support::clock::ResidentClock;
 
 use thrum_core::sim::WorldLifecycle;
@@ -323,20 +323,25 @@ fn running_world_advances_while_its_destroyed_gpu_is_replaced() {
             .prepare(&old.device, &old.queue, &old.capabilities, config())
             .await
             .expect("platform generation is not fixed at one");
-        let origin = Instant::now();
-        let (mut host, controls) = host.into_threaded(origin, || {}).expect("resident world");
+        let clock = ResidentClock::new(Duration::ZERO);
+        let (mut host, controls) = resident(host, &clock);
+        assert_eq!(host.device_capabilities().generation(), 11);
         let baseline = transition(&mut host, &controls, WorldLifecycle::Pause);
-        transition(&mut host, &controls, WorldLifecycle::Resume);
-        let inputs = host.device_prepare_inputs().expect("CPU recovery inputs");
+        let resumed = transition(&mut host, &controls, WorldLifecycle::Resume);
+        assert_eq!(resumed.id, baseline.id);
+        assert_eq!(resumed.timeline, baseline.timeline);
         old.device.destroy();
         controls
             .set_controls([0.5, 0.0, 0.0])
             .expect("input while GPU unavailable");
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while controls.check_health().expect("world independent of GPU") == baseline.id.tick {
-            assert!(Instant::now() < deadline, "GPU loss blocked the world");
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        let unavailable = controls.check_health().expect("world healthy after loss");
+        assert_eq!(unavailable, resumed.id.tick);
+        // Only the resident owner can commit this tick. Neither device
+        // preparation nor rendering runs until the owner reports it.
+        let committed = clock
+            .step(TICK, unavailable, || controls.check_health())
+            .expect("resident commit while GPU unavailable");
+        let inputs = host.device_prepare_inputs().expect("CPU recovery inputs");
         let replacement = Gpu::new(&test_gpu.fresh_adapter(), 12).await;
         let mut candidate = inputs
             .prepare(
@@ -348,22 +353,34 @@ fn running_world_advances_while_its_destroyed_gpu_is_replaced() {
             .expect("prepare successor after destruction");
         host.publish_device(&mut candidate)
             .expect("retain running owner");
+        assert_eq!(host.device_capabilities().generation(), 12);
+        assert_eq!(
+            controls.check_health().expect("same running owner"),
+            committed
+        );
+        // Draw the committed endpoint, not a blend at the tick's due time.
         let paused = transition(&mut host, &controls, WorldLifecycle::Pause);
-        assert_eq!(paused.id.epoch, baseline.id.epoch);
-        assert_eq!(paused.timeline, baseline.timeline);
-        assert!(paused.id.tick > baseline.id.tick);
+        assert_eq!(paused.id.epoch, resumed.id.epoch);
+        assert_eq!(paused.timeline, resumed.timeline);
+        assert_eq!(paused.id.tick, committed);
         let (pixels, sample) = draw(
             &mut host,
-            origin.elapsed(),
-            paused.id.tick,
+            clock.now(),
+            committed,
             &replacement.device,
             &replacement.queue,
             &replacement.target,
         );
-        assert_eq!(sample.tick, paused.id.tick);
+        assert_eq!(sample.observation, TICK);
+        assert_eq!(sample.presentation_alpha, 1.0);
         eprintln!(
-            "recovery running: tick_before={}, tick_after={}, epoch_unchanged=true, uploaded_rows={}",
-            baseline.id.tick, paused.id.tick, sample.uploaded_rows
+            "recovery running: device=11->12, resumed_tick={}, destroyed_device_tick={unavailable}, committed_before_replacement={committed}, epoch={:?}, timeline={}, frame_tick={}, observation_ns={}, submission={}, opaque_nonblank=true",
+            resumed.id.tick,
+            paused.id.epoch,
+            paused.timeline,
+            sample.tick,
+            sample.observation.as_nanos(),
+            sample.submission_order
         );
         retain("recovery-running", &pixels);
     });
