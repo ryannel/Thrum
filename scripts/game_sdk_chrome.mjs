@@ -1,12 +1,12 @@
 // Drive the actual SDK browser page through Chrome and retain only its submitted frames.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
-const [url, output, game, profile, sheet, edited] = process.argv.slice(2);
+const [url, output, game, profile, sheet, edited, activate] = process.argv.slice(2);
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = await fs.open(path.join(output, 'chrome.log'), 'a');
@@ -154,6 +154,33 @@ try {
     await run('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, x: 320, y: 180 });
     await run('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: 320, y: 180 });
   };
+  const pointerState = () => evaluate(`({
+    locked: document.pointerLockElement === document.querySelector('#game'),
+    wanted: window.thrum.wantsPointer(),
+    focused: document.hasFocus(),
+    visible: !document.hidden,
+    error: document.querySelector('#error').textContent
+  })`);
+  const acquirePointer = async (step) => {
+    // DOM focus is not enough on macOS: Chrome's native view must be frontmost.
+    execFileSync(activate, [String(child.pid), '--wait-active']);
+    await run('Page.bringToFront');
+    const state = await waitFor(async () => {
+      const current = await pointerState();
+      return current.focused && current.visible && current;
+    }, `foreground Chrome game for the gesture at step ${step}`, 5000);
+    assert.ok(state.wanted && !state.locked && !state.error, JSON.stringify(state));
+    await click();
+  };
+  const pointerTransition = async (step, locked) => {
+    const state = await waitFor(async () => {
+      const current = await pointerState();
+      assert.equal(current.error, '', JSON.stringify({ step, ...current }));
+      return current.locked === locked && current;
+    }, `pointer ${locked ? 'grab' : 'release'} at step ${step}`, 5000)
+      .catch(async (error) => { throw new Error(`${error.message}: ${JSON.stringify(await pointerState())}`); });
+    input.push({ step, ...state });
+  };
   let fixedTime = frameTime;
   const interval = 1000 / 60;
   const cameraTargetError = (row) => Math.max(...row.world.previous_pose.map((start, axis) => {
@@ -193,11 +220,11 @@ try {
         assert.deepEqual(menuClick, { wanted: false, requests: 0, buttons: [[0, 1], [0, 0]], prevented: false });
         input.push({ step, menuClick });
       }
-      if (step === 5) await click();
+      if (step === 5) await acquirePointer(step);
       if (step === 10) await toggle('Space', step);
       if (step === 20 || step === 28) await toggle('Escape', step);
       if (step === 34 || step === 40) await toggle('Tab', step);
-      if (step === 43) await click();
+      if (step === 43) await acquirePointer(step);
       if (step === 46) await toggle('KeyR', step);
       if (step === 47) await key('KeyD', false, step);
       if (step === 48) await toggle('KeyT', step);
@@ -212,7 +239,7 @@ try {
     await waitFor(() => evaluate(`window.thrum.frame(${fixedTime})`), "frame submission at step " + step);
     await image('fixed');
     if (game === 'skylark' && [8, 38, 45].includes(step)) {
-      input.push({ step, locked: await evaluate('document.pointerLockElement === document.querySelector("canvas")') });
+      await pointerTransition(step, step !== 38);
     }
   }
   await key('KeyD', false, 56);

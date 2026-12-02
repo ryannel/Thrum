@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 let args = CommandLine.arguments
-guard args.count == 2, let process = Int32(args[1]) else { exit(2) }
+guard (2...3).contains(args.count), let process = Int32(args[1]) else { exit(2) }
 
 let stops = ProcessInfo.processInfo.systemUptime + 25
 func waitFor<T>(_ description: String, _ observe: () -> T?) -> T {
@@ -22,3 +22,6 @@ let game = waitFor("AppKit activation") {
 }
 let activation = game.activate()
 print("game_pid=\(process) activation=\(activation)")
+if args.count == 3 && args[2] == "--wait-active" {
+    let _: Bool = waitFor("frontmost AppKit application") { game.isActive ? true : nil }
+}

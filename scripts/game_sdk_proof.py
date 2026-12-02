@@ -540,7 +540,9 @@ def browser(log, name, game, output, profile):
     if name == "skylark":
         assets, sheet, edited = edited_sheet(log, game, Path(profile))
         environment["THRUM_PROOF_ASSETS"] = str(assets)
-        browser_args.extend([sheet, edited])
+        activate = Path(profile) / "activate-chrome"
+        command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activate], ROOT)
+        browser_args.extend([sheet, edited, activate])
     if name == "named-scene":
         launch.extend(["--scene", 'Level(def: "foundry")'])
     with launch_log.open("w") as server_output:
