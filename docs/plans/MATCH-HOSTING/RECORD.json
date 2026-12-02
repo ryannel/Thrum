@@ -1,45 +1,34 @@
 {
   "module": "MATCH-HOSTING",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
-    "commit": "fda1fdf36567bd2a995a541da458eef086e769aa",
-    "hash": "6a38064b95d6ccfd1382df04f36acfa4cb5923830698afcea61f5d7ba65c9247",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 92197,
-      "cached": 1222912,
-      "output": 6678,
-      "turns": 1
-    },
-    "at": "2026-12-02T08:25:36Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "40d7ced7b412775164baab7b2bdddd5ac1ab3033604a398d6a9dfb0e30c13470",
+    "after": [
+      ".orchestrate/evidence/MATCH-HOSTING/design-review-1.md",
+      ".orchestrate/evidence/MATCH-HOSTING/design-review.md"
+    ],
+    "at": "2026-12-02T08:36:43Z",
+    "unreviewed_revision": "287ae1b7eb4d4010c2eda3d74c3c84a2c83fba4b",
+    "reason": "approved by the round limit without another design review"
   },
   "work_packages": {
     "WP1": {
-      "definitions": "f8b46424427c98a2e388c577183437f64dd1883a00fda9cc1e831d349bfb0152",
+      "definitions": "60b3ebe82b450572f01190a72aced7d8e9252c68d932be867c725068372a4fe7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 9",
-        "at": "2026-12-02T07:26:52Z"
+        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
+        "at": "2026-12-02T08:36:43Z"
       }
     },
     "WP2": {
-      "definitions": "5859ec4bc60ca6a43640ad9e6e7e3592d2195959a135985868498b7c4794d56f",
+      "definitions": "cacaab68f1c991d3561f187baeb6975671c82e38da1e5b3fbb536bbb9cf7a2fa",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 9",
-        "at": "2026-12-02T07:26:52Z"
+        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
+        "at": "2026-12-02T08:36:43Z"
       },
       "ends_stretch": true
     }
@@ -52,11 +41,15 @@
     {
       "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 9 Must Fix findings. Revise MATCH-HOSTING and GAME-SDK wherever those findings call for a plan change.",
       "at": "2026-12-02T07:26:52Z"
+    },
+    {
+      "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3 Must Fix findings. Revise MATCH-HOSTING and GAME-SDK wherever those findings call for a plan change. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-12-02T08:36:43Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T07:26:52Z"
+    "at": "2026-12-02T08:36:43Z"
   },
   "design_history": [
     {
@@ -81,6 +74,29 @@
         "turns": 1
       },
       "at": "2026-12-02T07:12:09Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
+      "commit": "fda1fdf36567bd2a995a541da458eef086e769aa",
+      "hash": "6a38064b95d6ccfd1382df04f36acfa4cb5923830698afcea61f5d7ba65c9247",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 92197,
+        "cached": 1222912,
+        "output": 6678,
+        "turns": 1
+      },
+      "at": "2026-12-02T08:25:36Z"
     }
   ]
 }
