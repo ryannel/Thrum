@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-23 of 40 modules done · 17 in progress · 0 to come
+24 of 40 modules done · 16 in progress · 0 to come
 
 ### Needs you now
 
@@ -388,7 +388,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - The running world commits a tick while its Metal device is unavailable on a busy Mac (PLATFORM-RUNTIME-MAC WP4): Ready for Review · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
-- The field flythrough compares every scheduled view even when Metal is busy (CULLING WP4): Ready for Review · [plan](CULLING/PLAN.md)
 - From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge (SHOWCASE WP11): In Progress · [plan](SHOWCASE/PLAN.md) · [latest review](../../.orchestrate/evidence/SHOWCASE/WP11-review.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24): Ready for Review · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP24-review.md)
@@ -396,6 +395,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The field flythrough compares every scheduled view even when Metal is busy (CULLING WP4), 2 Dec · [review](../../.orchestrate/evidence/CULLING/WP4-review.md)
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7), 2 Dec · [review](../../.orchestrate/evidence/TEST-SUPPORT/WP7-review.md)
 - Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5), 2 Dec · [review](../../.orchestrate/evidence/AUDIO/WP5-review.md)
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3), 2 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
@@ -516,7 +516,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18 | Waiting: On Dependency, SHOWCASE:WP11 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
-| 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | WP4 of 4 · Ready for Review |
+| 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | Done 2 Dec |
 | 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close | WP11 of 7 · In Progress |
