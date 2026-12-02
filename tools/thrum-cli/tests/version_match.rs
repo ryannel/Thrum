@@ -99,7 +99,16 @@ fn a_stale_lock_is_resolved_without_writing_the_game() {
 }
 
 #[test]
-fn nested_workspace_resolves_inherited_and_sibling_paths_without_writes() {
+fn stale_workspace_lock_resolves_inherited_and_sibling_paths_without_writes() {
+    workspace_with_sibling(true);
+}
+
+#[test]
+fn missing_workspace_lock_resolves_inherited_and_sibling_paths_without_writes() {
+    workspace_with_sibling(false);
+}
+
+fn workspace_with_sibling(stale_lock: bool) {
     if cfg!(windows) {
         return;
     }
@@ -109,6 +118,9 @@ fn nested_workspace_resolves_inherited_and_sibling_paths_without_writes() {
     let game = root.join("games/ship");
     let helper = root.join("helper");
     let sibling = fixture.0.join("ship-rules");
+    // The only non-path dependency is the local Git fixture. Use its own
+    // Cargo cache so an unrelated install cannot serialize these dispatches.
+    let cargo_home = fixture.0.join("cargo-home");
     for package in [&engine, &game, &helper, &sibling] {
         fs::create_dir_all(package.join("src")).unwrap();
         fs::write(package.join("src/lib.rs"), "").unwrap();
@@ -205,6 +217,7 @@ helper = {{ path = "helper" }}
     let update = Command::new("cargo")
         .args(["generate-lockfile"])
         .current_dir(&game)
+        .env("CARGO_HOME", &cargo_home)
         .output()
         .unwrap();
     assert!(
@@ -213,39 +226,38 @@ helper = {{ path = "helper" }}
         String::from_utf8_lossy(&update.stderr)
     );
     fs::write(root.join("Cargo.toml"), workspace_manifest(&repinned)).unwrap();
-    for stale_lock in [true, false] {
-        if !stale_lock {
-            fs::remove_file(root.join("Cargo.lock")).unwrap();
-        }
-        let before = snapshot(&fixture.0);
-        for args in COMMANDS {
-            let refused = Command::new(env!("CARGO_BIN_EXE_thrum"))
-                .args(*args)
-                .current_dir(&game)
-                .env("CARGO_TARGET_DIR", root.join("target"))
-                .output()
-                .unwrap();
-            let message = String::from_utf8_lossy(&refused.stderr);
-            assert!(!refused.status.success(), "{args:?}");
-            assert!(
-                message.contains(&format!("tool thrum {VERSION} at {REVISION}")),
-                "{message}"
-            );
-            assert!(
-                message.contains(&format!("game thrum 9.9.9 at {repinned}")),
-                "{message}"
-            );
-            assert!(
-                message.contains(&format!(
-                    "cargo install --locked --git {url} --rev {repinned} thrum-cli"
-                )),
-                "{message}"
-            );
-            assert!(
-                snapshot(&fixture.0) == before,
-                "{args:?} wrote fixture files"
-            );
-        }
+    if !stale_lock {
+        fs::remove_file(root.join("Cargo.lock")).unwrap();
+    }
+    let before = (snapshot(&root), snapshot(&sibling));
+    for args in COMMANDS {
+        let refused = Command::new(env!("CARGO_BIN_EXE_thrum"))
+            .args(*args)
+            .current_dir(&game)
+            .env("CARGO_HOME", &cargo_home)
+            .env("CARGO_TARGET_DIR", root.join("target"))
+            .output()
+            .unwrap();
+        let message = String::from_utf8_lossy(&refused.stderr);
+        assert!(!refused.status.success(), "{args:?}");
+        assert!(
+            message.contains(&format!("tool thrum {VERSION} at {REVISION}")),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("game thrum 9.9.9 at {repinned}")),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!(
+                "cargo install --locked --git {url} --rev {repinned} thrum-cli"
+            )),
+            "{message}"
+        );
+        assert!(
+            (snapshot(&root), snapshot(&sibling)) == before,
+            "{args:?} wrote game, workspace or rules files"
+        );
     }
 }
 
@@ -283,7 +295,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(version: &str, rev: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
             "thrum-dispatch-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)

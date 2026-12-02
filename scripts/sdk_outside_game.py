@@ -472,7 +472,7 @@ def sheetless_game(folder, log, tool, env):
     original = rules.read_bytes()
     edit(rules, "use crate::art;\n", "")
     edit(rules, "(Transform2d::at(0, SHIP_START_Y), Sprite::new(art::ship::SHIP))",
-         "Transform2d::at(0, SHIP_START_Y)")
+         "(Transform2d::at(0, SHIP_START_Y),)")
     sheet = folder / "unpublished-assets"
     (game / "assets").rename(sheet)
     return game, rules, original, sheet
