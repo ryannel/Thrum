@@ -3603,11 +3603,27 @@ the Chrome tab, and on the Mac the process that holds the window, both outlive i
     [A shared setting's value](#10-content-assets-saves-and-settings) is the world's, so it is what
     the installed image holds, or what the scene entered afresh gives it. A local setting's is this
     machine's, as stored. The one value a handoff sets is a value that lies outside the range its
-    control now declares. It is brought to the nearer end of that range and enters as a person's edit
-    to that end would: a shared setting's as a command admitted at the rebuilt game's first tick,
-    which the recording that starts at the reload holds, and a local setting's at once and into this
-    machine's storage. The tool's line names the setting, the value it had and the value it has. So
-    the world, the panel and the tools page never hold a value the control cannot show.
+    control now declares, and it sets it in two steps that are kept apart:
+    - *The new value is worked out by the handoff itself.* It is the end of the declared range nearer
+      to the old value, exactly, whatever step the control declares. With `4.0..=14.0` and
+      `step = 3.0` a value of 20 becomes 14, where a pointer dragged to that slider's far end gives 13.
+      No view's pointer edit is asked for it, since that is where a step snaps.
+    - *It enters by the path its owner's edits take.* A shared setting's is the command a panel edit
+      sends, admitted at the rebuilt game's first tick. A local setting's is set at once and into this
+      machine's storage. The controls model takes the value by its checked setter, which holds a value
+      to the range and not to the step.
+
+    **For a shared setting the command is the only thing that changes the world.** The image is
+    installed as it was handed over, with the old value in it, and the handoff writes nothing into the
+    installed world. The recording that starts at the reload therefore holds the image with the old
+    value and, among its input at the rebuilt game's first tick, that command. Its replay installs the
+    image, works out no value of its own, and reaches the new one by repeating the command, at the
+    tick the run reached it and with that tick's digest. A handoff that wrote the new value into the
+    world and recorded no command would replay to the old value and another digest.
+
+    The tool's line names the setting, the value it had and the value it has. So from the rebuilt
+    game's first committed tick the world, the panel and the tools page hold no value the control
+    cannot declare.
   - **The maker sees one game window throughout.** It keeps its AppKit window number, its place, its
     size and its full-screen state, and is not brought to the front. Its picture stands still for the
     length of the handoff. The controls panel is a second window of the same process, as at any Mac
@@ -6237,7 +6253,11 @@ first work package that has everything it uses, so no item waits on a later one.
   which a rule reads; the tools page lists the control with the new label and range; and in Chrome
   the page's control reads the same after its reload. Then, with the world's value at 20, the
   declaration made `4.0..=12.0` and saved: the tool's line names the setting with 20 and 12, and the
-  world, the panel and the tools page each read 12;
+  world, the panel and the tools page each read 12; **the recording that starts at that reload**
+  holds the image with the setting at 20 and, at the rebuilt game's first tick, the command that sets
+  that setting to 12, and no other edit of that setting; it replays on its own in a test, under the
+  rebuilt rules, to the run's digest at that tick and at every committed tick after it, and the
+  setting reads 12 where the replay ends;
   a component given a field, after which the game starts again in its scene and the tool
   names the component, on the Mac in the window of the same number and process; **a reload that cannot
   keep the window**, on the Mac: a feature of `thrum` turned on in the game's manifest and a rule's
