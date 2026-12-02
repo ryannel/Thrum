@@ -1014,7 +1014,8 @@ spec = {**profile['main_checks'][name], 'command': 'true', 'every_s': 1}
 waiting = sys.argv[1] == 'pause'
 if waiting:
     loop.write_atomic(folder / 'runs/earlier.json', {
-        'kind': 'tip', 'commit': 'earlier', 'result': 'pass', 'started_s': time.time()})
+        'kind': 'tip', 'commit': 'earlier', 'result': 'pass', 'command': 'true',
+        'started_s': time.time()})
     publish = loop.write_atomic
     def held_when_scheduled(path, value, *args, **kwargs):
         publish(path, value, *args, **kwargs)
