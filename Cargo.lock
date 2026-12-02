@@ -3571,6 +3571,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "thrum-matches"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "libc",
+ "serde",
+ "serde_json",
+ "thrum-transport",
+]
+
+[[package]]
 name = "thrum-network"
 version = "0.1.0"
 dependencies = [

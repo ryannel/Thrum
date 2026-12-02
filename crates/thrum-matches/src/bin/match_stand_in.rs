@@ -1,0 +1,73 @@
+//! Small controllable process that keeps (or deliberately ignores) the launch contract.
+
+use std::{
+    io::{self, Read, Write},
+    net::UdpSocket,
+    path::PathBuf,
+    thread,
+    time::Duration,
+};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args = std::env::args_os().skip(1);
+    let folder = PathBuf::from(args.next().ok_or("state folder is required")?);
+    let mode = std::fs::read_to_string(folder.join("mode")).unwrap_or_default();
+    let bind = std::env::var("THRUM_HOST_BIND")?;
+    let empty = std::env::var("THRUM_HOST_EMPTY_SECONDS")?;
+    let longest = std::env::var("THRUM_HOST_LONGEST_SECONDS")?;
+    let socket = UdpSocket::bind(&bind)?;
+    let port = socket.local_addr()?.port();
+    std::fs::write(
+        folder.join(format!("{port}.start")),
+        format!("{bind} {empty} {longest} {}", std::process::id()),
+    )?;
+    let (send, stop) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let _read = io::stdin().read(&mut [0]);
+        let _result = send.send(());
+    });
+    if mode == "held" {
+        while !folder.join("report").exists() {
+            if stop.try_recv().is_ok() {
+                return Ok(());
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+    if mode != "silent" {
+        let rule_set = if mode == "wrong" {
+            "f".repeat(64)
+        } else {
+            "1".repeat(64)
+        };
+        let mut out = io::stdout().lock();
+        writeln!(
+            out,
+            "{}",
+            serde_json::json!({"event": "host", "rule_set": rule_set, "ticket": format!("thrum1@{bind}@{}", "a".repeat(64))})
+        )?;
+        out.flush()?;
+        if mode == "noisy" {
+            let mut err = io::stderr().lock();
+            for index in 0..10_000 {
+                writeln!(out, "stdout {index}")?;
+                writeln!(err, "stderr {index}")?;
+            }
+            std::fs::write(folder.join(format!("{port}.noisy")), b"all lines written")?;
+        }
+    }
+    loop {
+        if folder.join(format!("{port}.exit")).exists() {
+            std::fs::remove_file(folder.join(format!("{port}.exit")))?;
+            break;
+        }
+        if stop.try_recv().is_ok() {
+            std::fs::write(folder.join(format!("{port}.stop")), b"stdin closed")?;
+            if mode != "ignore" {
+                break;
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    Ok(())
+}

@@ -23,3 +23,12 @@
 - 2026-12-02 Must Fix 3, Chrome at a busy service. Settled as the review allowed: the admission bound stays, and [mechanism 1](DESIGN.md#1-the-match-service) says what a page from another origin can read. Answers made after a request's head is read carry a configured origin's permission. A refusal made before it, and any refused preflight, reach a page as a failed request with no readable answer. The SDK's lobby gains a line for that outcome on every target, which says to try again shortly. WP1.2 checks which answers carry the permission, new item WP1.7 has the Chrome page read no word from a busy service where a Mac program reads busy, then join on its next resolve, and the SDK's WP26 proof has the same in its lobby.
 - 2026-12-02 Suggestion taken: WP1.4 shows the certificate as the cause by the second host accepting its own ticket and refusing the first's, with the close reason the adapter already has, because it asks for no new public reason.
 - 2026-12-02 Assumptions added in [the plan](PLAN.md#open-for-the-user): a web build at a busy service is told only to try again; one player's pending requests are bounded behind a proxy that passes requests on whole, tried with a real proxy first in WP4. No name proposed.
+- 2026-12-02 WP1 implements the match service, local launcher and the transport ticket's re-addressing seam.
+  The service uses the standard library's bounded, one-request HTTP/1.x listener, existing `serde_json`,
+  `getrandom` and `libc`, and the default (non-native) `thrum-transport` ticket type. No new outside crate
+  and no game, renderer or QUIC runtime link into the service. TLS belongs to the proxy.
+  The SDK can send `POST /create` with `rule_set` and `POST /resolve` with `code` and `rule_set` (the
+  identity is 64 lowercase hex characters). Create answers with `code` and `ticket`, resolve with
+  `ticket`, and `GET /health` with `in_use` and `allowed`. Refusals have just a `reason` field.
+  `Config` owns the defaults and environment names. The launch contract and hosted proof use the actual
+  pinned transport and session, without changing the existing `socket-host` mode.

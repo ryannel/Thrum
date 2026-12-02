@@ -52,3 +52,5 @@ v1-game not-run mesh_stage_gpu features=draw-probe owner=MESH-SHADING # 2026-11-
 
 # CLOUDS WP8.9 compares the named capabilities using the creation ledger.
 thrum-clouds features=thrum-render/creation-counters capabilities_gpu
+
+thrum-transport features=native it # A re-addressed ticket pins the original host on a live loopback link.

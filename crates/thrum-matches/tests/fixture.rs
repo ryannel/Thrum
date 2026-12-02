@@ -1,0 +1,355 @@
+use std::{
+    fs::{self, File},
+    io::{BufRead, BufReader, Read, Write},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use serde_json::{Value, json};
+use thrum_matches::Config;
+
+pub(super) const RULE: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+pub(super) const OTHER: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+pub(super) const ORIGIN: &str = "http://127.0.0.1:9555";
+
+pub(super) struct Folder(pub(super) PathBuf);
+impl Folder {
+    pub(super) fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "thrum-matches-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&path).expect("run folder");
+        Self(path)
+    }
+
+    pub(super) fn mode(&self, mode: &str) {
+        fs::write(self.0.join("mode"), mode).expect("set mode");
+    }
+
+    pub(super) fn mark(&self, port: u16, event: &str) -> PathBuf {
+        self.0.join(format!("{port}.{event}"))
+    }
+
+    pub(super) fn end(&self, port: u16) {
+        fs::write(self.mark(port, "exit"), "").expect("end stand-in");
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        drop(fs::remove_dir_all(&self.0));
+    }
+}
+
+pub(super) fn available_ports(count: u16) -> std::ops::RangeInclusive<u16> {
+    // Nobody in this test binary reuses a range. Nextest runs each test in its
+    // own process, with randomized ephemeral starts from the kernel.
+    static USED: std::sync::Mutex<Vec<std::ops::RangeInclusive<u16>>> =
+        std::sync::Mutex::new(Vec::new());
+    let mut used = USED.lock().expect("allocated test port ranges");
+    loop {
+        let first = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("ephemeral UDP socket");
+        let low = first.local_addr().expect("socket address").port();
+        let Some(high) = low.checked_add(count - 1) else {
+            continue;
+        };
+        let ports = low..=high;
+        if used
+            .iter()
+            .any(|range| range.contains(&low) || ports.contains(range.start()))
+        {
+            continue;
+        }
+        if (low + 1..=high)
+            .map(|p| UdpSocket::bind((Ipv4Addr::LOCALHOST, p)))
+            .collect::<std::io::Result<Vec<_>>>()
+            .is_ok()
+        {
+            used.push(ports.clone());
+            return ports;
+        }
+    }
+}
+
+pub(super) fn config(folder: &Folder, ports: std::ops::RangeInclusive<u16>) -> Config {
+    Config {
+        ports,
+        host: env!("CARGO_BIN_EXE_match-stand-in").into(),
+        host_args: vec![folder.0.clone().into_os_string()],
+        matches: 4,
+        creates_per_minute: 30,
+        stop_wait: Duration::from_millis(200),
+        report_wait: Duration::from_millis(2500),
+        host_logs: false,
+        ..Config::default()
+    }
+}
+
+pub(super) struct InProcess {
+    pub(super) api: Api,
+    stop: Arc<AtomicBool>,
+    clock: Arc<AtomicU64>,
+    server: Option<thread::JoinHandle<std::io::Result<()>>>,
+}
+
+impl InProcess {
+    pub(super) fn start(config: Config) -> Self {
+        let listener = TcpListener::bind((Ipv6Addr::UNSPECIFIED, 0)).expect("dual-stack TCP");
+        let stop = Arc::new(AtomicBool::new(false));
+        let clock = Arc::new(AtomicU64::new(0));
+        let watch = Arc::clone(&stop);
+        let now = Arc::clone(&clock);
+        let api = Api(listener.local_addr().expect("listen address").port());
+        let server = thread::spawn(move || {
+            thrum_matches::serve(
+                listener,
+                config,
+                || watch.load(Ordering::Relaxed),
+                move || Duration::from_secs(now.load(Ordering::Relaxed)),
+            )
+        });
+        Self {
+            api,
+            stop,
+            clock,
+            server: Some(server),
+        }
+    }
+
+    pub(super) fn set_seconds(&self, seconds: u64) {
+        self.clock.store(seconds, Ordering::Relaxed);
+    }
+}
+
+impl Drop for InProcess {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        self.server
+            .take()
+            .expect("worker")
+            .join()
+            .expect("server thread")
+            .expect("service");
+    }
+}
+
+pub(super) struct Process {
+    pub(super) api: Api,
+    pub(super) child: Child,
+    pub(super) log: PathBuf,
+}
+
+impl Process {
+    pub(super) fn start(folder: &Folder, cfg: &Config, name: &str) -> Self {
+        let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("service port");
+        let listen = socket.local_addr().expect("service address");
+        drop(socket);
+        let log = folder.0.join(format!("{name}.out"));
+        let child = Command::new(env!("CARGO_BIN_EXE_thrum-matches"))
+            .args(&cfg.host_args)
+            .env("THRUM_MATCH_LISTEN", listen.to_string())
+            .env("THRUM_MATCH_HOST", &cfg.host)
+            .env(
+                "THRUM_MATCH_PORTS",
+                format!("{}-{}", cfg.ports.start(), cfg.ports.end()),
+            )
+            .env("THRUM_MATCH_MAX_MATCHES", cfg.matches.to_string())
+            .env(
+                "THRUM_MATCH_CREATES_PER_MINUTE",
+                cfg.creates_per_minute.to_string(),
+            )
+            .env(
+                "THRUM_MATCH_REPORT_MS",
+                cfg.report_wait.as_millis().to_string(),
+            )
+            .env("THRUM_MATCH_STOP_MS", cfg.stop_wait.as_millis().to_string())
+            .env("THRUM_MATCH_HOST_LOGS", cfg.host_logs.to_string())
+            .env("THRUM_MATCH_EMPTY_SECONDS", cfg.empty.as_secs().to_string())
+            .env(
+                "THRUM_MATCH_LONGEST_SECONDS",
+                cfg.longest.as_secs().to_string(),
+            )
+            .stdin(Stdio::null())
+            .stdout(File::create(&log).expect("stdout log file"))
+            .spawn()
+            .expect("service process");
+        let api = Api(listen.port());
+        let server = Self { api, child, log };
+        wait(Duration::from_secs(2), || api.socket(false).ok());
+        server
+    }
+
+    #[cfg(unix)]
+    pub(super) fn stop(&mut self) {
+        let status = Command::new("kill")
+            .args(["-TERM", &self.child.id().to_string()])
+            .status()
+            .expect("signal service");
+        assert!(status.success());
+        assert!(
+            wait(Duration::from_secs(4), || self
+                .child
+                .try_wait()
+                .expect("service status"))
+            .success()
+        );
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if matches!(self.child.try_wait(), Ok(None)) {
+            drop(
+                Command::new("kill")
+                    .args(["-TERM", &self.child.id().to_string()])
+                    .status(),
+            );
+            for _ in 0..200 {
+                if matches!(self.child.try_wait(), Ok(Some(_))) {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
+        drop(self.child.kill());
+        drop(self.child.wait());
+    }
+}
+
+pub(super) fn wait<T>(limit: Duration, mut sample: impl FnMut() -> Option<T>) -> T {
+    let end = Instant::now() + limit;
+    while Instant::now() < end {
+        if let Some(value) = sample() {
+            return value;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("expected state did not arrive within {limit:?}");
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Api(pub(super) u16);
+
+pub(super) struct Answer {
+    pub(super) head: String,
+    pub(super) status: u16,
+    pub(super) body: Value,
+}
+impl Answer {
+    pub(super) fn refusal(&self, reason: &str) {
+        assert_eq!(self.body, json!({"reason": reason}), "HTTP {}", self.status);
+    }
+}
+
+impl Api {
+    pub(super) fn socket(self, v6: bool) -> std::io::Result<TcpStream> {
+        let ip = if v6 {
+            Ipv6Addr::LOCALHOST.into()
+        } else {
+            Ipv4Addr::LOCALHOST.into()
+        };
+        let socket =
+            TcpStream::connect_timeout(&SocketAddr::new(ip, self.0), Duration::from_secs(1))?;
+        socket.set_read_timeout(Some(Duration::from_secs(4)))?;
+        Ok(socket)
+    }
+
+    pub(super) fn headers(path: &str, body_len: usize, headers: &str) -> String {
+        format!(
+            "POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {body_len}\r\n{headers}\r\n"
+        )
+    }
+
+    pub(super) fn post(self, v6: bool, path: &str, body: &Value, extras: &str) -> Answer {
+        let body = body.to_string();
+        let bytes = Self::headers(path, body.len(), extras) + &body;
+        self.send(v6, &bytes)
+    }
+
+    pub(super) fn send(self, v6: bool, request: &str) -> Answer {
+        let mut socket = self.socket(v6).expect("HTTP socket");
+        // A pre-head refusal may arrive before the test has written its request.
+        drop(socket.write_all(request.as_bytes()));
+        read_answer(socket)
+    }
+
+    pub(super) fn create(self) -> Answer {
+        self.post(false, "/create", &json!({"rule_set": RULE}), "")
+    }
+
+    pub(super) fn resolve(self, code: &str) -> Answer {
+        self.post(
+            false,
+            "/resolve",
+            &json!({"rule_set": RULE, "code": code}),
+            "",
+        )
+    }
+
+    pub(super) fn health(self) -> Answer {
+        self.send(false, "GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n")
+    }
+}
+
+pub(super) fn read_answer(socket: TcpStream) -> Answer {
+    let mut reader = BufReader::new(socket);
+    let mut head = String::new();
+    loop {
+        let mut line = String::new();
+        assert_ne!(
+            reader.read_line(&mut line).expect("response header"),
+            0,
+            "missing response: {head}"
+        );
+        head.push_str(&line);
+        if line == "\r\n" {
+            break;
+        }
+    }
+    let status = head
+        .split_ascii_whitespace()
+        .nth(1)
+        .expect("status code")
+        .parse()
+        .expect("numeric status");
+    let len = head
+        .lines()
+        .find_map(|line| line.strip_prefix("Content-Length: "))
+        .expect("framing")
+        .parse()
+        .expect("body length");
+    let mut bytes = vec![0; len];
+    reader.read_exact(&mut bytes).expect("whole response body");
+    let body = if len == 0 {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).expect("JSON response")
+    };
+    Answer { head, status, body }
+}
+
+pub(super) fn port(value: &Value) -> u16 {
+    value["ticket"]
+        .as_str()
+        .expect("ticket")
+        .parse::<thrum_transport::Ticket>()
+        .expect("valid ticket")
+        .address
+        .parse::<SocketAddr>()
+        .expect("address")
+        .port()
+}
+
+pub(super) fn unused(port: u16) -> bool {
+    UdpSocket::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
+}

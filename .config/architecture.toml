@@ -214,6 +214,10 @@ allowed_workspace_dependencies = []
 manifest = "crates/thrum-network/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-core", "thrum-transport"]
 
+[packages.thrum-matches]
+manifest = "crates/thrum-matches/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-transport"]
+
 [packages.thrum-transport]
 manifest = "crates/thrum-transport/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-test-support"]
@@ -272,8 +276,8 @@ target_cost = "No runtime allocation after setup, no device or platform dependen
 [external_dependencies.getrandom]
 requirement = "=0.4.3"
 license = "MIT OR Apache-2.0"
-purpose = "Issue unguessable reconnect tokens from platform entropy"
-target_cost = "One 16-byte entropy read on the host per new player, including Web Crypto on Wasm"
+purpose = "Issue unguessable reconnect tokens and invite codes from platform entropy"
+target_cost = "One 16-byte read per new player, including Web Crypto on Wasm. One five-byte read per invite code draw"
 
 [external_dependencies.quinn]
 requirement = "=0.11.12"
@@ -332,8 +336,8 @@ target_cost = "Cold SDK content decoding, outside the tick"
 [external_dependencies.libc]
 requirement = "=0.2.191"
 license = "MIT OR Apache-2.0"
-purpose = "Keep Mac merge test capacity leased until the admitted process stops"
-target_cost = "Already locked through the workspace; host-only in tools/xtask"
+purpose = "Keep Mac merge test capacity leased and install Unix match service stop handlers"
+target_cost = "Already locked through the workspace; native tools and the match service binary"
 
 [external_dependencies.serde_json]
 requirement = "=1.0.154"

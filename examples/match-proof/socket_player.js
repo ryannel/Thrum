@@ -2,11 +2,44 @@
 import initialize, { SocketPlayer } from './match_proof.js';
 
 await initialize();
-const { ticket, bodies, trace } = await (await fetch('/config')).json();
-while ((await (await fetch('/rows', { method: 'POST', body: '[]' })).text()) === 'hold') {
-    await new Promise(resolve => setTimeout(resolve, 25));
+const config = await (await fetch('/config')).json();
+const { bodies, trace, rule_set } = config;
+const address = new URL(location.href);
+const code = address.hash.slice(1);
+const service = address.searchParams.get('service');
+const tokenKey = service && code ? `player token ${service} ${code}` : 'player token';
+const pause = () => new Promise(resolve => setTimeout(resolve, 25));
+const control = async (rows = []) => (await fetch('/rows', {
+    method: 'POST', body: JSON.stringify(rows),
+})).text();
+while ((await control()) === 'hold') await pause();
+let ticket = config.ticket;
+if (service && code) {
+    for (;;) {
+        let record;
+        try {
+            const answer = await fetch(new URL('/resolve', service), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code, rule_set }),
+            });
+            const payload = await answer.json();
+            ticket = answer.ok ? payload.ticket : undefined;
+            record = ticket ? { outcome: 'ticket', ticket } : { outcome: 'refused', reason: payload.reason };
+        } catch {
+            // A refused preflight or a response without CORS permission is
+            // indistinguishable from a network failure to this page.
+            record = { outcome: 'no readable answer' };
+        }
+        let next = await control([{ event: 'resolve', ...record, wall_us: Date.now() * 1000 }]);
+        if (ticket) break;
+        while (next !== 'retry') {
+            await pause();
+            next = await control();
+        }
+    }
 }
-let saved = sessionStorage.getItem('player token') ?? '';
+let saved = sessionStorage.getItem(tokenKey) ?? '';
 let player = new SocketPlayer(ticket, bodies, saved, trace);
 let nextRecord = 0;
 let command = '';
@@ -20,7 +53,7 @@ async function poll() {
     pending.push(...JSON.parse(player.advance()));
     const token = player.token();
     if (token && token !== saved) {
-        sessionStorage.setItem('player token', token);
+        sessionStorage.setItem(tokenKey, token);
         saved = token;
     }
     if (!uploading && performance.now() >= nextRecord) {

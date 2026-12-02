@@ -19,6 +19,10 @@ use super::{
     controls, counters, micros, timestamp, token_from_text,
 };
 
+mod hosted;
+
+pub use hosted::hosted;
+
 fn emit(output: &mut impl Write, value: &Value) -> io::Result<()> {
     serde_json::to_writer(&mut *output, value)?;
     output.write_all(b"\n")

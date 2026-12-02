@@ -3,3 +3,6 @@
 //! something names its binary or it has to run apart, as `[[test]]` in Cargo.toml says.
 
 mod link_script;
+
+#[cfg(feature = "native")]
+mod ticket_address;

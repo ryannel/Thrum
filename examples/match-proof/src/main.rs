@@ -31,6 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         use std::path::Path;
         let args: Vec<_> = arguments.iter().map(String::as_str).collect();
         match args.as_slice() {
+            ["hosted", bodies] => return native::hosted(bodies.parse()?),
             [
                 "socket-host",
                 bodies,

@@ -437,6 +437,17 @@ pub struct Ticket {
     /// SHA-256 of the DER certificate.
     pub hash: [u8; 32],
 }
+impl Ticket {
+    /// Name the socket players can reach without changing the pinned certificate.
+    #[must_use]
+    pub fn readdress(&self, address: std::net::SocketAddr) -> Self {
+        Self {
+            address: address.to_string(),
+            hash: self.hash,
+        }
+    }
+}
+
 impl fmt::Display for Ticket {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "thrum1@{}@", self.address)?;

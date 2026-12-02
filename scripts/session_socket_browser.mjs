@@ -6,8 +6,9 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [directory, artifacts, log, control, pageControl, ticket, bodies, trace, mode] = process.argv.slice(2);
+const [directory, artifacts, log, control, pageControl, ticket, bodies, trace, mode, code, ruleSet, pagePort] = process.argv.slice(2);
 const windowed = mode === 'windowed';
+const hosted = mode === 'hosted';
 const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const player = windowed ? 'windowed_player.js' : 'socket_player.js';
 const canvas = '<style>body{margin:0}canvas{display:block;max-width:100%;height:auto}</style><canvas></canvas>';
@@ -17,12 +18,12 @@ const readControl = async file => (await fs.readFile(file, 'utf8').catch(() => '
 const writeRows = rows => fs.appendFile(log, rows.map(row => JSON.stringify(row) + '\n').join(''));
 const server = createServer(async (request, response) => {
     try {
-        if (request.url === '/') {
+        if (request.url === '/' || (hosted && request.url.startsWith('/?'))) {
             response.setHeader('Content-Type', 'text/html');
             response.end(page);
         } else if (request.url === '/config') {
             response.setHeader('Content-Type', 'application/json');
-            response.end(JSON.stringify({ ticket, bodies: Number(bodies), trace }));
+            response.end(JSON.stringify({ ticket: hosted ? undefined : ticket, bodies: Number(bodies), trace, rule_set: ruleSet }));
         } else if (request.url === '/rows' && request.method === 'POST') {
             let data = '';
             for await (const chunk of request) {
@@ -52,7 +53,7 @@ const server = createServer(async (request, response) => {
         response.writeHead(500).end(String(error));
     }
 });
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+await new Promise(resolve => server.listen(hosted ? Number(pagePort) : 0, '127.0.0.1', resolve));
 // The isolated proof page represents an active player. Keep both its timer
 // wakeups and renderer scheduling in the foreground class. The freeze
 // scenario still suspends the renderer explicitly.
@@ -129,7 +130,12 @@ try {
     await pageSession.call('Runtime.enable');
     await writeRows([{ event: 'client', pid: chrome.pid, driver_pid: process.pid,
         bodies: Number(bodies), version, flags, wall_us: Date.now() * 1000 }]);
-    await pageSession.call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+    const address = new URL(`http://127.0.0.1:${server.address().port}/`);
+    if (hosted) {
+        address.searchParams.set('service', ticket);
+        address.hash = code;
+    }
+    await pageSession.call('Page.navigate', { url: address.href });
     let prior = '';
     while (!interrupted && chrome.exitCode === null) {
         const command = await readControl(pageControl);
