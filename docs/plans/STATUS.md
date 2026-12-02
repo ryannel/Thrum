@@ -290,12 +290,12 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: a guide stands alone by its guard, and fresh readers judge the book in WP25 and WP8. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because crates.io's `thrum` is someone else's. Publishing and the licence are yours. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: code hot reload is a rebuild and a restart that keeps the world, not patched code, and is refused in a match. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a code reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise the game restarts in its scene, saying why. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab that asks its spawn for something else counts as gone. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: the command is `thrum`. `cargo play` stays the engine checkout's alias until WP10. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: code hot reload restarts the rebuilt game, patching nothing; a match refuses it. On the Mac it reloads inside its window's process, beside a shared engine whose rebuild restarts the scene. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise its scene restarts, saying why. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab asking something else of its spawn counts as gone. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: an agent's windowless game is drawn offscreen, so it needs the GPU and no screen. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: an agent's windowless game is drawn offscreen, needing the GPU but no screen. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a windowless host takes no dev edit. Its shared settings come from the lowest seat's machine. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the inspector, profiles and network panel open as a browser page beside the game, from a key. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: an invite code arrives by a link, a paste or a launch argument. The link is the game's `.page(url)` address plus the code; no page, no link. Typing one waits for the text field. ([plan](GAME-SDK/PLAN.md))
@@ -393,7 +393,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP24-review.md)
 - GAME-SDK's design: Design Changes Requested · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5): In Progress · [plan](AUDIO/PLAN.md) · [latest review](../../.orchestrate/evidence/AUDIO/WP5-review.md)
-- Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code (MATCH-HOSTING WP1): Ready for Review · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP1-review.md)
+- Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code (MATCH-HOSTING WP1): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP1-review.md)
 
 ### Recently done
 
@@ -547,4 +547,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP5 of 5 · In Progress |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
-| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Ready for Review |
+| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · In Progress |
