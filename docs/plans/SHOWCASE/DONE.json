@@ -466,7 +466,7 @@
     {
       "id": "WP11",
       "name": "The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Exact where it is data: the exit's terrain, layout and surface field regenerate byte for byte, heights agree within 1 cm, and all 639 sight lines to the Sun are blocked as the valley's are. Each row draws the root the three exit routes pin. No look is judged here. By the lead's ruling of 2 December 2026 the look of the west view is judged in WP12, on the terrain as this work package leaves it.",
       "items": [
         {
@@ -477,8 +477,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md#wp112-exit-terrain-and-layout",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
         {
           "id": "WP11.3",
@@ -488,8 +488,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md#wp113-mac-metal",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
         {
           "id": "WP11.4",
@@ -499,8 +499,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md#wp114-chrome-webgpu",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
         {
           "id": "WP11.6",
@@ -510,8 +510,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md#wp116-ground-weather",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
         {
           "id": "WP11.7",
@@ -521,8 +521,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md#wp117-setting-sun",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         }
       ],
       "failed_reviews": 0,

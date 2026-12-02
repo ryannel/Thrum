@@ -685,7 +685,7 @@
         {
           "verdict": "fail",
           "commit": "807460bcbaafd1ffe5deb66cfe4117ca2adc0f56",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review-3.md",
           "items": {
             "WP11.1": "fail",
             "WP11.2": "pass",
@@ -725,6 +725,35 @@
             "turns": 1
           },
           "at": "2026-12-02T21:52:30Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "b63a3c95d1cd191863995741b80999b3b7aa7938",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "items": {
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "pass",
+            "WP11.6": "pass",
+            "WP11.7": "pass"
+          },
+          "summary": "All five WP11 items pass. The exit terrain, prop layout and Ground surface field regenerate byte for byte, the exit matches the valley on all 639 Sun sight lines, and the two Mac recipes and hardware Chrome each drew the same pinned root through all six stops and the full flythrough. The two visual defects from the third review remain assigned to WP12.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 124365,
+            "cached": 4877312,
+            "output": 12815,
+            "turns": 1
+          },
+          "at": "2026-12-02T23:04:46Z"
         }
       ],
       "authorised": {
@@ -760,6 +789,13 @@
           "output": 24962,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "b63a3c95d1cd191863995741b80999b3b7aa7938",
+        "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+        "checked": "bc3e85fff0ed5527c2417bb41c73ed638234617f",
+        "at": "2026-12-02T23:04:46Z"
       }
     },
     "WP12": {
