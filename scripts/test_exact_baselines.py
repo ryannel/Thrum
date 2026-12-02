@@ -921,7 +921,10 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
                            'finished_s': 1, 'result': 'pass', 'command': spec['command']})
         run(fail_tip, later, True)
 
-        spec['command'] = spec['command'].replace('YIELD_AFTER=0.85', 'YIELD_AFTER=5.0')
+        # These cases test the delivered verdicts, not an elapsed-time handoff.
+        # Leave room for both the verifier subprocess and the next FIFO ticket.
+        spec.update(timeout_s=45.0, command=spec['command'].replace(
+            'YIELD_AFTER=0.85, ACK_TIMEOUT=5.0', 'YIELD_AFTER=20.0, ACK_TIMEOUT=15.0'))
         for mode, requested, expected in [('first-incomplete', fail_tip, [75, 1, 1]),
                                           ('missing-comparison', pass_tip, [1, 1])]:
             with self.subTest(mode=mode):
