@@ -39,9 +39,14 @@ def elevation(x, z):
     rim = valley.ground(rim_x, z)
     scarp = math.exp(-((rim_x + 61) / 19)**2)
     joints = valley.noise(x + .47 * z, z, 5.3) + .36 * valley.noise(x, z, 2.2)
-    seam = rim_x + .48 * z + 7.0 * valley.noise(110, z, 9.0)
-    beds = sum(rise * (smooth(edge, edge + 1.8, seam) - smooth(edge + 6, edge + 13, seam))
-               for edge, rise in ((-86, 5.0), (-72, 6.0), (-59, 3.5), (-46, 2.5)))
+    beds = 0.
+    for index, (edge, rise, strike) in enumerate((
+        (-86, 5., .51), (-72, 6., -.33), (-59, 3.5, .28), (-46, 2.5, -.43),
+    )):
+        seam = rim_x + strike * z + 6.2 * valley.noise(110 + index * 19, z, 7.5)
+        continuity = .34 + .66 * smooth(-.35, .29, valley.noise(240 + index * 37, z, 6.3))
+        beds += rise * continuity * (smooth(edge, edge + 1.8, seam)
+                                      - smooth(edge + 6, edge + 13, seam))
     # Cut the beds into the face. Adding them on top of the shelf can
     # produce a second foreground ridge that closes the view into the wash.
     apron = math.exp(-((z - 19) / 16)**2) * math.exp(-((rim_x + 57) / 11)**2)
@@ -95,9 +100,13 @@ def elevation(x, z):
              + valley.noise(x, z, 2.0) * 1.1)
     rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
               * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
+    # One low slab remains at the foot of the camera, to read as a
+    # lookout edge without bringing back a shelf across the wash.
+    nosing = 3.4 * (1 - smooth(.15, 1.0, math.hypot(
+        (x + 14.3 + .28 * (z - 16.3)) / 5.2, (z - 16.3) / 3.5)))
     rim = base + rim_window * (
         rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs + spurs)
+        + rubble * grain - ribs + spurs + nosing)
 
 
     # Leave an open wash through the notch. The lower shoulders frame it
@@ -129,17 +138,26 @@ def elevation(x, z):
             profile *= .97 + .05 * valley.noise(x + cx, z, 41)
             profile += bench * (.12 * rock_joint - .04)
             if cx > -340:
-                # The close banks are not matching pedestals. On the south
-                # bank one portion of the cap is missing. The north bank
-                # exposes a longer, slanted face under a surviving ledge.
-                erosion = valley.noise(x + .22 * z + cx, z, 27)
-                notch = smooth(.04, .36, across + .43 * along + .19 * erosion)
+                # Broad caprock breaks into lobes down the face. Two
+                # oblique erosion cuts disrupt both the cap and the slope.
+                grain = valley.noise(x + .22 * z + cx, z, 29)
+                notch = smooth(.04, .36, across + .43 * along + .19 * grain)
                 talus = math.exp(-max(0., math.hypot(along, across) + rough)**1.55)
+                bands = ((-.23, -.43, .14, .26), (.41, .31, .12, .17)) if cx > -200 else (
+                    (-.46, .22, .18, .16), (.05, -.59, .15, .29), (.57, .15, .12, .22))
+                cut = 0.
+                for intercept, slope, gap, depth in bands:
+                    seam = across + along * slope - intercept + .20 * grain
+                    cut += depth * math.exp(-(seam / gap)**2)
                 if cx > -200:
                     profile = lerp(profile, talus, .24 + .38 * notch)
                 else:
                     profile = lerp(profile, talus, .43 - .29 * notch)
-                profile *= .94 + .11 * erosion
+                profile *= .93 + .23 * grain - cut
+            elif cx > -1100:
+                fault = valley.noise(x + cz, z - cx, 53)
+                profile *= .95 + .11 * fault
+                profile -= .085 * bench * math.exp(-((across - along * .52 + fault * .26) / .16)**2)
         else:
             profile = math.exp(-max(0., math.hypot(along, across) + rough)**1.75)
         land += rise * profile
@@ -156,6 +174,9 @@ def elevation(x, z):
         (2500, 40, 390, 142, 290, -.15),
         (3230, 405, 380, 133, 304, -.26),
         (3710, -435, 400, 139, 336, .30),
+        (2820, 1000, 270, 78, 195, -.35),
+        (3680, 1290, 310, 97, 250, .25),
+        (4100, -1020, 282, 64, 190, -.12),
     ):
         along = -x - depth
         across = z - centre
