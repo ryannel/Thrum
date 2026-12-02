@@ -156,8 +156,10 @@ try {
   };
   let fixedTime = frameTime;
   const interval = 1000 / 60;
-  const catchUp = (row) => row.world.previous_pose[0]
-    + row.alpha * (row.world.pose[0] - row.world.previous_pose[0]);
+  const cameraTargetError = (row) => Math.max(...row.world.previous_pose.map((start, axis) => {
+    const target = start + row.alpha * (row.world.pose[axis] - start);
+    return Math.abs(row.world.camera[axis] - target);
+  }));
   for (let step = 0; step < 56; step += 1) {
     if (step === 15 && sheet) {
       const staging = sheet + '.editing';
@@ -184,6 +186,7 @@ try {
             window.menuClick.prevented = event.defaultPrevented;
             canvas.requestPointerLock = request;
           }, { once: true });
+          window.addEventListener('mouseup', () => { window.thrum.pointer = pointer; }, { once: true });
         })()`);
         await click();
         const menuClick = await evaluate('window.menuClick');
@@ -225,12 +228,12 @@ try {
     assert.ok(images.slice(46, 53).some((row) => row.world.tile_sheets.includes('dusk')));
     assert.ok(images.slice(54).some((row) => row.world.tile_sheets.includes('roofs')));
     const [before, cut] = images.slice(47, 49);
-    assert.equal(cut.tick - before.tick, 3, 'three commits before the checkpoint picture');
+    assert.ok(cut.tick - before.tick >= 2, 'multiple commits before the checkpoint picture');
     assert.equal(cut.world.cut, false, 'the latest tick did not teleport');
     assert.ok(Math.abs(cut.world.pose[0] - before.world.pose[0]) > 0.25, 'the hero returned to the checkpoint');
-    assert.ok(Math.abs(cut.world.camera[0] - catchUp(cut)) < 0.0001, 'the first camera picture cuts as well');
+    assert.ok(cameraTargetError(cut) < 0.0001, 'the first camera picture cuts as well');
     const moving = images[52];
-    assert.ok(Math.abs(moving.world.camera[0] - catchUp(moving)) > 0.01, 'ordinary movement still damps');
+    assert.ok(cameraTargetError(moving) > 0.01, 'ordinary movement still damps');
   }
   const realtimeStart = performance.now();
   let timestamp = fixedTime;

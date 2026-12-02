@@ -622,9 +622,9 @@ def metal_take(log, name, game, mode, scratch):
                 before, cut = data["world"][98:100]
                 assert cut["commit_tick"] - before["commit_tick"] == 3 and not cut["cut"]
                 assert abs(cut["pose"][0] - before["pose"][0]) > 0.25
-                assert camera_target_error(cut, pictures, axis=0) < 0.0001, cut
+                assert camera_target_error(cut, pictures) < 0.0001, cut
                 moving = data["world"][103]
-                assert camera_target_error(moving, pictures, axis=0) > 0.01, moving
+                assert camera_target_error(moving, pictures) > 0.01, moving
                 with log.open("a") as stream:
                     stream.write(f"Camera cut across ticks {before['commit_tick']}–{cut['commit_tick']}: "
                                  f"hero {before['pose']} to {cut['pose']}; camera {cut['camera']}; "
@@ -634,12 +634,11 @@ def metal_take(log, name, game, mode, scratch):
     raise RuntimeError(f"No {name} {mode} take submitted {minimum} pictures. See {log}")
 
 
-def camera_target_error(world, pictures, axis):
+def camera_target_error(world, pictures):
     picture = next(row for row in pictures
                    if row["tick"] == world["commit_tick"] and row["timeline"] == world["timeline"])
-    start = world["previous_pose"][axis]
-    target = start + picture["alpha"] * (world["pose"][axis] - start)
-    return abs(world["camera"][axis] - target)
+    return max(abs(centre - (start + picture["alpha"] * (end - start)))
+               for start, end, centre in zip(world["previous_pose"], world["pose"], world["camera"]))
 
 
 def metal_pause_rewind(log, game, scratch):
