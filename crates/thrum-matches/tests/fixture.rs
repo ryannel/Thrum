@@ -86,6 +86,19 @@ pub(super) fn available_ports(count: u16) -> std::ops::RangeInclusive<u16> {
 }
 
 pub(super) fn config(folder: &Folder, ports: std::ops::RangeInclusive<u16>) -> Config {
+    // Separate the executable's first launch (including OS verification on the
+    // Mac) from the short, intentional report/stop window exercised in a test.
+    static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    LOADED.get_or_init(|| {
+        let probe = std::process::Command::new(env!("CARGO_BIN_EXE_match-stand-in"))
+            .output()
+            .expect("launch the stand-in");
+        assert!(
+            !probe.status.success()
+                && String::from_utf8_lossy(&probe.stderr).contains("state folder is required"),
+            "stand-in must reach argument validation",
+        );
+    });
     Config {
         ports,
         host: env!("CARGO_BIN_EXE_match-stand-in").into(),
@@ -93,7 +106,7 @@ pub(super) fn config(folder: &Folder, ports: std::ops::RangeInclusive<u16>) -> C
         matches: 4,
         creates_per_minute: 30,
         stop_wait: Duration::from_millis(200),
-        report_wait: Duration::from_millis(2500),
+        report_wait: Duration::from_secs(5),
         host_logs: false,
         ..Config::default()
     }
@@ -190,8 +203,11 @@ impl Process {
             .spawn()
             .expect("service process");
         let api = Api(listen.port());
-        let server = Self { api, child, log };
-        wait(Duration::from_secs(2), || api.socket(false).ok());
+        let mut server = Self { api, child, log };
+        wait(Duration::from_secs(6), || {
+            assert!(server.child.try_wait().expect("service status").is_none());
+            api.socket(false).ok()
+        });
         server
     }
 
@@ -266,7 +282,7 @@ impl Api {
         };
         let socket =
             TcpStream::connect_timeout(&SocketAddr::new(ip, self.0), Duration::from_secs(1))?;
-        socket.set_read_timeout(Some(Duration::from_secs(4)))?;
+        socket.set_read_timeout(Some(Duration::from_secs(7)))?;
         Ok(socket)
     }
 
