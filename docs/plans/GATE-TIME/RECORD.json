@@ -2448,7 +2448,7 @@
         {
           "verdict": "fail",
           "commit": "f029ae04045a84827383be69b03e6c281b509bc4",
-          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review-2.md",
           "items": {
             "WP24.1": "pass",
             "WP24.2": "fail",
@@ -2479,6 +2479,41 @@
             "turns": 1
           },
           "at": "2026-12-02T19:07:22Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "cf9288cb78b5541369993a69ea3e8e7222ca6a27",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "fail",
+            "WP24.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "A checkout script copied through an imported root can skip the suite that reads it",
+              "item": "WP24.2",
+              "different": "The earlier returned subprocess command now selects its suite. This failure occurs at a direct read_bytes() of a checkout script through a local alias of an imported repository root, before any child process starts.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails on WP24.2. The selector can skip the exact-baseline suite when a change deletes a checkout script that the suite copies into its fixture. The previous returned-command finding is resolved, and the Rust fixture selection and contributor policy both pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 131530,
+            "cached": 5412224,
+            "output": 17135,
+            "turns": 1
+          },
+          "at": "2026-12-02T21:39:58Z"
         }
       ],
       "authorised": {
