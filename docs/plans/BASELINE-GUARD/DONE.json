@@ -297,7 +297,7 @@
     {
       "id": "WP6",
       "name": "The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its `gap` outlasts the deadlines the test sets while it holds the runner.",
       "items": [
         {
