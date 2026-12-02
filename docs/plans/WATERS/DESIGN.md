@@ -3662,14 +3662,18 @@ that differs between the frames, so the repair is where that state is produced o
 failures may have one operation, shown at each one's view. A failure that does not appear in 2,000 held frames
 of its view on the repair's parent commit is recorded with that run, and its hold passing is then its proof.
 
-Change the located operation so that its result follows from the frame's effective inputs alone: the time,
+Change the located operation so that its result is determined by the frame's effective inputs: the time,
 the camera, the parameters, the prepared scene and the banks' state. The record gives the reason one set of
 effective inputs gave two results and shows the operation's result equal on two frames of one fixture and on a
-frame of a second fixture prepared independently. A repair that keeps, caches or votes on a result from an
-earlier frame does not meet this: it repeats within one fixture and still lets two fixtures settle on different
-images, which is the comparison that fails on main. Either of a view's two observed images may be the one that
-remains, so refresh any exact baseline the repair changes under
-[the baseline rules](../ARCHITECTURE.md#exact-baselines).
+frame of a second fixture prepared independently. The repair removes that reason. One that leaves the operation
+able to give two results, and keeps, caches or votes on whichever an earlier frame happened to give, does not
+meet this: it repeats within one fixture and still lets two fixtures settle on different images, which is the
+comparison that fails on main. A value the effective inputs determine may be computed once and reused while they
+hold, as a field-cache sample set from them before its first read is: each fixture computes the same value
+for itself, so the reuse cannot make two fixtures differ. The sample the
+[cadence knobs](#time-content-functions-and-state) let the display carry between evaluations stays as it is.
+Either of a view's two observed images may be the one that remains, so refresh any exact baseline the repair
+changes under [the baseline rules](../ARCHITECTURE.md#exact-baselines).
 
 State that differs by design between the frames of a hold stays as it is. The surface is told of the history
 reset on a hold's first frame and reports valid history on the frames after it, which

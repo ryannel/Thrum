@@ -2656,3 +2656,12 @@
   The hang-guard suggestion was taken.
   [What changed for each finding](../../../.orchestrate/evidence/WATERS/WP33/design-review-fixes.md) ·
   [review](../../../.orchestrate/evidence/WATERS/design-review.md).
+
+- 2026-12-02 WP33 after its second design review, whose one Must Fix was that WP33.1's question 2 and the
+  repair paragraph failed any repair that reuses a value, including a field-cache sample the effective inputs
+  determine. Both now rule out only keeping, caching or voting on whichever result an operation still able to
+  give two happened to give first; a value the inputs determine may be computed once and reused while they
+  hold. The holds, the fixtures and the record are unchanged. Last round, so no review reads this before
+  building.
+  [What changed](../../../.orchestrate/evidence/WATERS/WP33/design-review-fixes.md#second-review) ·
+  [review](../../../.orchestrate/evidence/WATERS/design-review.md).
