@@ -213,6 +213,30 @@ batch. An active checks-only builder makes the batch defer. A checks-only reques
 an admitted batch waits at the shared gate through publication and release, then uses the installed
 orchestrate 3.5.0 scheduler's `quiet_wait(worktree)` before launching `run --checks-only`.
 
+### The hourly runner in the quiet-window test (WP6)
+
+The motion batch takes each main-branch check's run lock before it claims the window. A runner that has
+reserved its check and not yet started, which orchestrate lists as `scheduled`, therefore defers the batch,
+and a runner started during an admitted batch finds the check taken. Orchestrate 3.5.1 left that rule and
+`scripts/native_motion_schedule.py` working. It broke only the test's way of making a `scheduled` runner.
+The test called the script's runner function in a child process, patched its file writer to stop it, and
+seeded an earlier run by writing a record. 3.5.1 spaces a runner only from earlier runs whose recorded
+command matches the configured one, the seeded record had no command, and the runner never waited.
+
+The test proves the rule on a real runner through what orchestrate documents for a project: the
+`Main-branch check` settings line, the `main-check` command and the result line it prints.
+
+- The fixture's settings declare the check with a `gap` far longer than the test. A first
+  `main-check <name> --start` runs and passes. A second then stays `scheduled` until the test stops it,
+  so the hold has no timing window and a loaded Mac cannot let the runner through.
+- The test reads the runner's state and PID from the `in_flight` field `main-check <name>` prints, and the
+  refusal from the `ALREADY_RUNNING` result of `--start`.
+- For that runner the test calls and patches no function of the script, and writes or reads no run record
+  or flight file itself.
+
+The rest of the test still reaches orchestrate the way the scheduler does, through the functions
+`native_motion_schedule.py` calls. That coupling belongs to the scheduler and stays as it is in WP6.
+
 ### The Wasm a Chrome capture runs
 
 Since `GAME-SPLIT` WP3 the browser build is two bundles. `examples/v1-game/web/build.sh` builds the **normal

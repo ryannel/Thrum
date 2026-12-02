@@ -293,6 +293,33 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP6",
+      "name": "The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands",
+      "status": "not_started",
+      "quality_bar": "The fixture observes a real runner through the commands and result lines orchestrate documents, and its hold has no timing window.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "With the installed orchestrate script, 3.5.1 or later, a `workspace-tests` runner that `main-check workspace-tests --start` started, and that `main-check workspace-tests` lists in flight as `scheduled`, makes the motion batch defer with the reason that the check has a runner, and no motion run starts. In the reverse order, `main-check workspace-tests --start` issued during an admitted batch answers `ALREADY_RUNNING`, and the check has gained no run when the batch publishes. The test's two checks-only orders, its admitted pass and its eight verdict cases hold as before.",
+          "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
+          "ask": "Read the hourly-runner part of `test_quiet_dispatch_and_verdict`. Is that runner started, observed, held and released only through the fixture's `Main-branch check` settings line, the `main-check` command and the result it prints, with no call into or patch of orchestrate's main-check functions and no run record or flight file the test writes or reads itself? Does the hold last until the test releases it, whatever the machine's load?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "With the installed orchestrate script, 3.5.1 or later, every test in `scripts/test_exact_baselines.py` passes. This is the file in which main's `workspace-tests` check failed.",
+          "check": "test -f \"$ORCHESTRATE_SCRIPT\" && python3 -m unittest discover -s scripts -p test_exact_baselines.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

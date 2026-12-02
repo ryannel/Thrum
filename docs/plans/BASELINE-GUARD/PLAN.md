@@ -27,75 +27,29 @@ The two-hour detection estimate and the 30-minute interval proposed for claim ch
 ## WP2 A commit that changes a registered reference image or its comparison is refused at the merge unless it records the refresh: done
 [review](../../../.orchestrate/evidence/BASELINE-GUARD/WP2-review.md)
 
-## WP3 A passing exact-image record names the Wasm file that Chrome ran, and a run whose capture ran another fails
+## WP3 A passing exact-image record names the Wasm file that Chrome ran, and a run whose capture ran another fails: done
+[review](../../../.orchestrate/evidence/BASELINE-GUARD/WP3-review.md)
 
-Read [the Wasm a Chrome capture runs](DESIGN.md#the-wasm-a-chrome-capture-runs) and
-[the ruling](../ARCHITECTURE.md#ruling-on-the-wasm-a-chrome-capture-runs), which says what you may change in
-`T2-CAPTURE`'s capture script and test and that nothing else of another module's changes.
+## WP4 Exact images run on busy main and elapsed motion runs in a scheduled quiet window: done
+[review](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-review.md)
 
-`GAME-SPLIT`'s builder left [a draft](../../../.orchestrate/evidence/GAME-SPLIT/WP3/round-3/exact-receipt-proposal.patch)
-of this change. It is evidence, written before this plan: it ran only against stand-ins, never in Chrome, and it
-puts its test in `T2-CAPTURE`'s file where WP3.1 names this module's. Use what serves the items.
-`build.sh --proving`, the capture's `--web-root` and `scripts/wasm_receipt.mjs` exist on main.
+## WP5 A scheduler killed during native motion leaves the release revision pending: done
+[review](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-review.md)
 
-The verifier is a comparison file of all five baselines, so its edit moves every pin. Commit the edit, copy the
-pins the guard prints, set each refresh (the registry's field for the work package is still named `milestone`)
-and commit, and only then make WP3.2's run, on that clean commit. That run is the one real proof that the capture
-page yields a hash, and a fault in the verifier would otherwise first show as `exact-images` failing on main for
-every module. Take the `gpu` lock for it with the script's `lock` command. The lock's hold limit is 30 minutes,
-and on 24 and 25 November 14 passing runs on main took 15 to 28 minutes with their builds warm, so build the
-release game, the cooker and the proving bundle before you take the lock. If the limit still stops the run, say so
-in your report; do not shorten or split the run. Copy the run's `record.json` and its logs to
-`.orchestrate/evidence/BASELINE-GUARD/WP3/`. After a rebase, make the run again only if the rebase changed the
-verifier or the capture script. A failure in that run that is not yours is judged by the rulings on
-[a frame that varies under load](../ARCHITECTURE.md#a-frame-that-varies-under-load) and
-[a fixed capture that stalls](../ARCHITECTURE.md#a-fixed-capture-that-stalls).
+## WP6 The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands
 
-## WP4 Exact images run on busy main and elapsed motion runs in a scheduled quiet window
+Main's `workspace-tests` check fails until this merges, so keep it small: change the hourly-runner part of
+`test_quiet_dispatch_and_verdict` as [the design](DESIGN.md#the-hourly-runner-in-the-quiet-window-test-wp6)
+says and leave its other assertions alone. The scheduler needs no change. The test file is not a comparison
+file, so no pin moves.
 
-Use [the two schedules](DESIGN.md#scheduling-exact-images-and-motion-wp4) and the selectors delivered by
-APPLE-TILE WP14, together with the exit tests delivered by T2-CAPTURE WP5. Keep the exact-image command used
-by refreshes and GAME-SPLIT WP4.7. Register the quiet entry and its release invocation before separating the live routes. Test admission, dispatch and record
-handling without waiting for a scheduled run. The [ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion)
-covers the affected pins and the dispatch fixture.
+A [trial](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/public_trial.py) on a scratch repository
+shows the route on 3.5.0 and 3.5.1 in about nine seconds: a `gap 1h` line holds the second `--start` at
+`scheduled`, SIGTERM to the listed PID frees the check within about a second, and `--start` answers
+`ALREADY_RUNNING` while another process holds the check. Use what serves the items. The command reads the
+fixture repository's own settings file, where the test today changes the loaded settings in the process
+(local merge, no setup command, the check's command).
 
-Resume the implementation at `build/baseline-guard-wp4` (`3a0632fe94d6`) after ATMOSPHERE WP17 lands.
-Rebase it onto the repair and reconcile its existing verifier pins under the WP4 ruling. From that clean
-candidate run `python3 scripts/exact_baselines.py verify --full` on Metal and hardware Chrome. Use one
-passing record with both native fixed matrices, four complete 481-sample Chrome comparisons and their
-matching proving Wasm receipts for WP4.3. The [builder's handoff](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md)
-locates the passing dispatch fixtures and the failed run. The lead owns the stale scheduled checkout.
-[Chrome day ruling](../ARCHITECTURE.md#ruling-on-the-chrome-day-sun-filter)
-
-For the [1 December review](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-review.md), fix all three
-findings on the WP4 branch. WP4.2 bounds the next review to one loss each of the quiet scheduler, motion
-supervisor and verifier. Further kill orders and timing permutations are outside its acceptance criteria.
-WP4.4 covers legacy exact-verifier cleanup after normal exit and crash.
-
-## WP5 A scheduler killed during native motion leaves the release revision pending
-
-The GAME-SDK WP3 gate exposed a false release pass on main at `ff151c16d`. In the controlled replay
-the scheduler had exited with `-SIGKILL` while M1 was held. Both matrices finished later. Recovery wrote
-a pass receipt and cleared the pending revision. [Main replay](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-loss-main.log)
-
-Apply the [scheduler lifetime rule](DESIGN.md#scheduler-loss-during-native-motion-wp5) to the daily and release
-paths. Exercise both orders with real child processes and explicit barriers in the tracked quiet-process
-tests. The [candidate patch](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-lifetime.patch)
-and [replay](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/replay.py) are starting points.
-The [tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion) covers the verifier pin update.
-
-For WP5.3, use the installed orchestrate 3.5.0 script in `ORCHESTRATE_SCRIPT`. In
-`test_quiet_dispatch_and_verdict`, give the active checks-only builder row its `started_at` alongside
-its PID, as the scheduler reads both. Hold the hourly runner when it publishes `scheduled` so the
-fixture observes its reservation in that state. In 3.5.0, tip lookup already runs after admission.
-Exercise the production `run_checks` entry with the installed quiet-wait API. The fixture's child
-records when the checks-only command actually starts.
-
-Fold the scheduled exact-verdict fixture repair into this landing. Seed the earlier passing ancestor
-with the fixture's effective `spec['command']`. Orchestrate 3.5.0 requires that match to start a
-bisect. Keep the assertions that the legacy midpoint passes and that the bisect names the commit
-that changed `fresh-image`. The WP5 branch already carries this seed change at `1d9a8dac0`.
-
-With `ORCHESTRATE_SCRIPT` set to the installed 3.5.0 script, run the workspace's full suite invocation
-on the merge candidate, `python3 -m unittest discover -s scripts -p test_exact_baselines.py`.
-It exercises the scheduled bisect alongside WP5's checks for quiet dispatch and scheduler loss.
+Adding the configured command to the seeded record makes today's test pass on 3.5.1, and with it all 28
+tests pass ([log](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/suite-3.5.1-with-seed.log)).
+That confirms the cause, and it is not the fix, because the next change to the runner would break it again.

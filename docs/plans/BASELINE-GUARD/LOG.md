@@ -364,3 +364,11 @@
   Verified on the Mac: all three items and the 28-test suite pass, WP5.2 10/10 and WP5.1 5/5 repeats.
   Probably also exposed: the pinned exact-images worker's drain (unchanged). Details and evidence are in
   the builder worktree's `tmp/baseline-guard-wp5/README.md`; this host refused the shared working folder.
+
+- 2026-12-02 WP6 planned. Main's `workspace-tests` failed at `4de19e901` in `test_quiet_dispatch_and_verdict`
+  after orchestrate 3.5.1 was installed at 09:31; no Thrum commit caused it. 3.5.1 spaces a runner only from
+  earlier runs recorded with the configured command, and the test's seeded record had none, so its runner
+  never published `scheduled`. The test passes on 3.5.0 and fails on 3.5.1; with the command seeded, all 28
+  tests pass on 3.5.1. WP6 moves the hourly-runner fixture to the `main-check` command and its result line.
+  [Trial](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/public_trial.py)
+  The plan file's builder notes for WP3, WP4 and WP5, all done, were removed; they are in Git at `4de19e901`.
