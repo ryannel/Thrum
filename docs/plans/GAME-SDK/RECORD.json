@@ -1660,7 +1660,7 @@
         {
           "verdict": "fail",
           "commit": "0e54e3b5ebe86f15a30b45065a33919bbf0e9f43",
-          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review-3.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -1714,6 +1714,66 @@
             "turns": 1
           },
           "at": "2026-12-01T14:13:26Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7396b65413d8f3a56ca257d3ec24ff6801284d38",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "fail",
+            "WP3.7": "fail",
+            "WP3.8": "fail",
+            "WP3.9": "pass",
+            "WP3.10": "pass"
+          },
+          "findings": [
+            {
+              "item": "WP3.3",
+              "name": "A pending pointer grab survives switching to a context without mouse look",
+              "different": "The previous restored-pause tap now stays out of play. A context switch before the first capture gesture leaves the hosted pointer request active and consumes the first menu click.",
+              "repeat": false
+            },
+            {
+              "item": "WP3.7",
+              "name": "The Metal following camera misses a teleport between pictures",
+              "different": "The earlier airborne clip selection is fixed. Two simulation ticks in one picture lose the camera cut at the first tick.",
+              "repeat": false
+            },
+            {
+              "item": "WP3.8",
+              "name": "The Chrome following camera misses a teleport between pictures",
+              "different": "The earlier clip, named scene and focus-loss cases pass. The cut is lost while the page is playing when one callback commits several ticks.",
+              "repeat": false
+            },
+            {
+              "item": "WP3.6",
+              "name": "The catalog diagnostic points to a valid clip declaration instead of the invalid frame reference",
+              "different": "Deleting the last sheet now refreshes the catalog. This failure is the JSON source location for an invalid frame in a present sheet.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails four of ten items. Skylark\u2019s camera misses a checkpoint cut on both targets when another tick commits before drawing, its menu can consume the first click to grab the pointer, and the catalog checker can direct a fix to a valid declaration. All four Must Fix findings from review 3 passed their original reproductions.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 184678,
+            "cached": 14621184,
+            "output": 30131,
+            "turns": 1
+          },
+          "at": "2026-12-02T04:05:49Z"
         }
       ],
       "authorised": {

@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -644,8 +644,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/checked-play.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -654,18 +654,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round3-pause-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.3",
           "statement": "Only the active input context receives a key bound in two contexts. Switching while it is down leaves the new action idle until release and a fresh press. A shared button tapped during pause is absent after resume, one tapped after resume is read once, and a direction held across pause is still held with no released edge. A frame function switching between a mouse Heading context and a context without it requests capture, release and recapture. On a browser requiring a gesture the acquiring click does not press a game action. Guard: sampled input frames and local actions across pause and context changes.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round3-input-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.4",
@@ -674,8 +674,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round3-frame-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.5",
@@ -684,18 +684,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round3-events-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.6",
           "statement": "An image and its sheet description cook into a typed catalog with named frames, an animated clip and two tiles. From the game's folder, cargo play writes the catalog and --check detects a stale one, a misspelled clip frame (file and nearest name), invalid typed content and a prefab naming a missing asset. A missing store at direct startup names the command that provides it. --check --message-format=json identifies the code, span and suggested fix for the authored typo. A valid catalog compiles with the game and an asset of the wrong kind fails to compile. Record: the external fixture, CLI results and compiler diagnostics for the valid and invalid games.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP3/check_catalog.py",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/check-catalog.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.7",
@@ -704,10 +704,10 @@
           "inspect": "Review the submitted checkpoints, then the realtime sequences at normal play size and speed. 1. Can you follow the ship's response to a change of direction and each rock passing it? 2. Are Skylark's idle, run and jump sprites distinct, and do the ground tiles stay joined and clear as the camera pans? 3. Does changing damping through Screen<Camera2d> change how the rig catches up while it continues following, and does a teleport cut both sprite and camera directly to the destination? 4. Do wide and tall windows show the same marked world rectangle with Camera2d::exactly? 5. Do the submitted views show the edited art and the sheet selected at the rewound tick? 6. On pause, does the actor stay in place until input resumes play? 7. Does the jump burst appear on the first submission after the recorded drop, at the place where the event occurred?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/window-local-metal-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.8",
@@ -716,10 +716,10 @@
           "inspect": "Review the submitted checkpoints, then the realtime sequences at normal play size and speed. 1. Can you follow the ship's response to a change of direction and each rock passing it? 2. Are Skylark's idle, run and jump sprites distinct, and do the ground tiles stay joined and clear as the camera pans? 3. Does changing damping through Screen<Camera2d> change how the rig catches up while it continues following, and does a teleport cut both sprite and camera directly to the destination? 4. Do wide and tall windows show the same marked world rectangle with Camera2d::exactly? 5. Do the submitted views show the edited art and the sheet selected at the rewound tick? 6. On pause, does the actor stay in place until input resumes play?",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round2-chrome-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.9",
@@ -729,8 +729,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/offscreen-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
           "id": "WP3.10",
@@ -739,12 +739,38 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "item": "WP3.3",
+          "name": "A pending pointer grab survives switching to a context without mouse look",
+          "different": "The previous restored-pause tap now stays out of play. A context switch before the first capture gesture leaves the hosted pointer request active and consumes the first menu click.",
+          "repeat": false
+        },
+        {
+          "item": "WP3.7",
+          "name": "The Metal following camera misses a teleport between pictures",
+          "different": "The earlier airborne clip selection is fixed. Two simulation ticks in one picture lose the camera cut at the first tick.",
+          "repeat": false
+        },
+        {
+          "item": "WP3.8",
+          "name": "The Chrome following camera misses a teleport between pictures",
+          "different": "The earlier clip, named scene and focus-loss cases pass. The cut is lost while the page is playing when one callback commits several ticks.",
+          "repeat": false
+        },
+        {
+          "item": "WP3.6",
+          "name": "The catalog diagnostic points to a valid clip declaration instead of the invalid frame reference",
+          "different": "Deleting the last sheet now refreshes the catalog. This failure is the JSON source location for an invalid frame in a present sheet.",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP4",
