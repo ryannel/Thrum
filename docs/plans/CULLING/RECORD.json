@@ -422,7 +422,33 @@
     },
     "WP4": {
       "definitions": "04ed299d67bc3f24112804f06e0b64f920e188f3870c736c7348d5d18d8179b7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "f44e3581ed493f9d603e0987acaefcd7cdc2fd1d",
+          "review": ".orchestrate/evidence/CULLING/WP4-review.md",
+          "items": {
+            "WP4.1": "pass"
+          },
+          "summary": "Both release flythroughs retired all 1,930 ticks in Direct, Frustum and Occlusion under builder load on M3 Max Metal. Both culled modes matched Direct byte for byte at all 79 scheduled views in each case, including the first cut, while drawing fewer instances. I verified the recorded operation order and exercised capture ownership, culling history and delayed completion on the review checkout.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 96977,
+            "cached": 2483456,
+            "output": 8310,
+            "turns": 1
+          },
+          "at": "2026-12-02T21:15:17Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in",
@@ -454,6 +480,13 @@
           "output": 33826,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f44e3581ed493f9d603e0987acaefcd7cdc2fd1d",
+        "review": ".orchestrate/evidence/CULLING/WP4-review.md",
+        "checked": "c7e5316ef24add53f0b9888866017b8cabc9221e",
+        "at": "2026-12-02T21:15:17Z"
       }
     }
   },
