@@ -137,7 +137,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // The jittered raster samples p-jitter. Reconstruct at the output pixel
     // centre, including when disocclusion leaves no usable temporal history.
-    var filtered = max(vec3(0.0),centre+source/source_weight);
+    // The view-volume shader substitutes this expression before compilation.
+    let filtered = max(vec3(0.0),centre+source/source_weight);
     let velocity = textureLoad(motion,nearest,0).xy;
     let previous = output_pixel+velocity/render_per_output;
     let source_depth = textureLoad(depth,p,0);
@@ -156,10 +157,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Negative spatial lobes around an unoccluded solar sample can cancel
     // the sky radiance entirely. Use the original sky sample when a
     // high-contrast highlight drives the interpolant below its support.
-    if sky && high.x > 32.0 * max(low.x, luminance_scale)
-            && ycocg(filtered).x < low.x {
-        filtered = centre;
-    }
+    let bounded_spatial = select(filtered, centre,
+        sky && high.x > 32.0 * max(low.x, luminance_scale) && ycocg(filtered).x < low.x);
     let support = depth_confidence(old_depth,expected,sky);
     let nominal_history_weight = 0.97;
     var weight = nominal_history_weight*support*(1.0-textureLoad(reactive,p,0).r);
@@ -169,7 +168,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // With usable history, retain the raw jittered sample for the temporal box
     // estimate. Spatial reconstruction supplies pixels without that support;
     // applying it again to converged history broadens the reference footprint.
-    let current = mix(filtered,centre,select(0.0,weight/nominal_history_weight,same_grid));
+    let current = mix(bounded_spatial,centre,select(0.0,weight/nominal_history_weight,same_grid));
     let retained = history_at(previous);
     let rescaled = retained.rgb*(exposure.values.x/max(previous_exposure.values.x,1e-20));
     let retained_ycocg = ycocg(rescaled);
