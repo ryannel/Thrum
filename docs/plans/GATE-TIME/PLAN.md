@@ -93,6 +93,9 @@ The selection lives in `tools/xtask/src/selection.rs` and the script-suite step 
 paths of the 14 frozen landings are in the
 [reader audit](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/audit.json). The script suites
 and `tests/fixtures/` belong to their modules, so read them and edit none.
+WP24.1 and WP24.3 are unchanged and passed four reviews on main's code. WP24.2 was replanned after its fourth
+failed review: main's `tools/xtask/src/selection/suites/script_inputs.py` follows path expressions, and this pass
+replaces that with the by-name derivation, whose reason the design gives.
 [Selection work](DESIGN.md#wp24-select-test-data-and-script-suites-by-what-reads-them)
 
 ## WP25 A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count

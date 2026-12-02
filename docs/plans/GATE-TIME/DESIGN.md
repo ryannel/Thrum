@@ -415,10 +415,18 @@ by package. `./dev check-all` runs everything, whatever changed, and a main-bran
   folder holds what scripts and their suites read. A Rust test that reads a file there declares its edge in the
   same landing, as for any file outside its package.
 - *Script suites are selected too, from WP24.* A script suite is a `test_*` file under `scripts/` that the check
-  runs. Its inputs are its own file, each file under `scripts/` it loads or runs, directly or through another
-  script, and the paths outside `scripts/` it is declared to read. A declared input may be a workspace package,
+  runs. Its inputs are its own file, the files under `scripts/` it reaches, and the paths it is declared to
+  read. Reaching is by name. One file under `scripts/` links to another when a Python `import` statement in it
+  names the other's module, or when the other's file name appears in its source, and a suite reaches every file
+  a chain of such links leads to. The selection reads names and follows no path expression, variable or call,
+  so it errs toward running: a suite that spells a script's name in a comment, or writes that name into a
+  scratch repository, runs when the script changes. That costs a suite run nobody needed and hides no failure.
+  What a name cannot show is declared for the suite: a path outside `scripts/`, and a script reached through a
+  name the source never spells, such as a glob over `scripts/`, a name built from parts or a module name passed
+  as a string. A declared input may be a workspace package,
   which stands for that package's folder and those of the workspace packages it depends on. The check runs a
-  suite when the change touches one of its inputs. A shared input runs every suite, and so does
+  suite when the change touches one of its inputs, and deleting an input touches it. A shared input runs every
+  suite, and so does
   `./dev check-all`, so main runs them all each hour. A suite whose inputs are not established runs on every
   merge. `./dev selection` prints the suites it selected on a line that starts `script suites:`, by file name,
   or `all` with the reason.
@@ -1219,13 +1227,37 @@ lacks one. A path under a new top-level folder still selects the whole workspace
 **Script suites.** Mechanism 4 ran every script suite on every merge because the Python steps took about a
 minute. They no longer do: the guard lane had a 282.3 s median, and two suites that test one module's
 scripts held 118 to 141 s of it on landings that touched neither. Select each suite by its inputs, as
-mechanism 4 now states. Derive the `scripts/` part of a suite's inputs from the suite and the scripts it
-reaches, so that a new import needs no second edit, and keep the declared paths with the path rules. Work
+mechanism 4 now states. Derive the `scripts/` part of a suite's inputs by name, from import statements and
+spelled file names, so that a new import or a new named script needs no second edit, and keep the declared
+inputs with the path rules. Work
 out the inputs of the six suites that held most of the two script lanes' time in the frozen logs:
 `test_exact_baselines.py`, `test_game_rules.py`, `test_merge_verify.py`, `test_capture_unjudged.py`,
 `test_repo_check.py` and `test_shape_rules.py`. A suite that reads the tree at large keeps running on every
 merge, and the record says which files make it so. The suites belong to their modules, and WP24 edits none
 of them. The external game rules suite keeps its own lane when it is selected.
+
+**Why by name, and not by what a suite opens.** WP24 first shipped a derivation that tried to be exact. It
+followed path expressions, variables, returned argument lists and imported roots to decide which scripts a
+suite really opens, and left out a name it judged to be scratch. Four reviews on 2 December each changed a
+suite to read a script through one more expression it could not follow, and each time the selection skipped
+a failing suite without saying so: a dotted import, a command returned by a function, a root reached through
+an imported module, and a sibling of an imported module's `__file__` named by a loop. No reading of Python
+source finds every file a program opens, so an exact derivation has no last case, and each case it misses
+hides a failure. The by-name rule replaces it. Remove the path following from the selector; do not keep it
+beside the names. Every one of those four expressions spells the script's file name, so the names select all
+four. On `4900b9808` the by-name inputs of each of the six suites hold every input the exact derivation
+found and at most seven files more, and the 14 frozen landings select the same suites
+([comparison](../../../.orchestrate/evidence/GATE-TIME/WP24-plan/README.md)).
+
+Two consequences are the rule working, and a review does not fail them. A suite runs for a script whose
+name it spells and never opens: `scripts/test_evidence_store.py` selects five of the six suites this way,
+which review 1 counted as a fault under the exact rule. And a suite edited to reach a script by a name it
+does not spell is skipped until that script is declared, which is the missed input
+[the test tiers](../../../ORCHESTRATE.md#test-tiers) already accept and main's hourly run catches. The audit of
+the six suites looks once for scripts reached that way in the suites as they are checked in, and declares
+each. The selector's own tests hold one case for each link: a plain import, a dotted import through a
+package, a `from` import, a relative import, a file name spelled in the source, and the deletion of a
+reached file.
 
 Before the change is switched on, replay the changed paths of the 14 frozen landings through the new
 selection and record, for each, the old and new Rust selection and the script suites that would run. This
@@ -1245,7 +1277,10 @@ so that the section gives one rule and says three things:
   under the root `tests/fixtures/` selects only the tests a declared edge names for it.
 - *When a contributor declares.* The landing that adds a Rust test reading another package's files or the root
   `tests/fixtures/` declares its edge. The landing that adds a script suite reading a path outside `scripts/`
-  declares that input. The `scripts/` part of a suite's inputs is derived and needs no declaration.
+  declares that input. The `scripts/` part of a suite's inputs is derived from imports and spelled file names
+  and needs no declaration. A script a suite reaches any other way is declared in the landing that adds the
+  reader. The bullet *The merge tier is targeted* and the guide's paragraph **How it selects** each say so in
+  a sentence.
 - *When main catches a missed edge.* The main-branch check `workspace-tests` runs `./dev check-all`, which runs
   every fast test and every script suite. Nothing finds a missing declaration when its reader is added, so the
   fault sits on main for up to that check's interval and one run, at the costs the bullet already lists.
@@ -1310,7 +1345,7 @@ overruns.
 |---|---|
 | A long test: marked `#[ignore]` with a reason that starts `long:`, in a binary the main-tier list names; the main-branch check `long-tests` runs it | Any module with a test that takes over about ten seconds and cannot be made fast. Its builder adds the binary to the list, with the fault the test leaves unguarded before a merge |
 | The main-tier list, `.config/long-tests.txt`: each long-test binary with its package and build, and each package with tests behind a Cargo feature, with those features, whole or by test binary. The docs check fails a test file or target that names a feature the list does not cover | Any module that adds a long test, or a test behind a Cargo feature in a package the list does not cover whole |
-| The merge selection: `./dev check` runs the tests of the packages a change can reach, by Cargo's graph and the path rules and declared edges of mechanism 4, and from WP24 the script suites whose inputs the change touches; `./dev check-all` runs the whole workspace and every script suite | Every builder. A module that adds a folder outside a package gets the whole workspace on every change there until it adds a path rule. A module that adds a test reading another package's files or the root `tests/fixtures/` at run time declares the edge in the same landing. A module that adds a script suite reading a path outside `scripts/` declares that input in the same landing |
+| The merge selection: `./dev check` runs the tests of the packages a change can reach, by Cargo's graph and the path rules and declared edges of mechanism 4, and from WP24 the script suites whose inputs the change touches; `./dev check-all` runs the whole workspace and every script suite | Every builder. A module that adds a folder outside a package gets the whole workspace on every change there until it adds a path rule. A module that adds a test reading another package's files or the root `tests/fixtures/` at run time declares the edge in the same landing. A module that adds a script suite reading a path outside `scripts/`, or reaching a script by a name its source does not spell, declares that input in the same landing |
 | The runner, from WP8: a test runs in a process of its own, beside tests of every other binary, with cargo-nextest installed. From WP13 a test is stopped at ten seconds and rerun once serially under the same limit. WP14 gives `./dev check-all` a 30-second serial retry and reports passes above ten seconds. WP17 stops a running merge retry at ten seconds unless another run is observed executing tests during the retry's first ten seconds, which allows that attempt up to thirty seconds total. `.config/nextest.toml` holds the groups of tests that take turns and the tests counted as heavy. From WP16 `./dev long-tests` runs the tests behind a Cargo feature the same way, a process to each test, under the profile `main-tier`, whose only limit is a hang guard of 120 seconds | Every module that writes a test. A test relies on no other test of its binary having run and on no static it shares with one. A test that needs a device to itself joins a group, and one that starts a thread pool is counted as heavy, in the same landing |
 | Two rules for a test written or changed from 21 November 2026, which [the test tiers](../../../ORCHESTRATE.md#test-tiers) state: it uses the smallest world that shows its behaviour, and it tests logic without a device, leaving a GPU test only what a device alone can show | Every module that writes a test, and every planner and reviewer |
 | The guard rules, from WP12: `limit-exempt`, `main-tier` and `test-binary`, each a count that can only fall. `main-tier` rises only through its version, in a landing that a done-when item asks for. `test-binary` counts the lines of `.config/unplanned-test-binaries.txt`, and fails a test target that is neither on that list nor named by a plan | Every builder: no new exemption from the limit, no main-tier test without an item that asks for it, and a new test in a test file that exists. A landing in any module that deletes, renames or folds a target on that list takes its line off the list, whatever files the module's plan gives it. Every planner: an item that adds a main-tier test says what only it can show; a binary a builder is to create is named by an item's check; and the last check naming a binary that exists is not dropped |
@@ -1366,7 +1401,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP21 | Test concurrency in the xtask runner, its fixtures and runner guidance | WP20 | Shares this Mac with main checks and builders; existing test groups and timeout verdicts still apply |
 | WP22 | Water test support and its existing test targets in `examples/water/tests/`, the configured merge launcher for caller cutover, the WP18 collector, window reader and their tests under `scripts/`, and qualification and cutover records in the working folder | WP21 | Water scene tests use the shared helper. RIVERS owns product preparation, keys and runtime store selection |
 | WP23 | First-pass supervision, exact serial retry handling and their tests under `tools/xtask/src/`, plus focused Mac records in the working folder | WP22 | The runner owns execution and verdicts. The water tests supply the incident cases |
-| WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table and the paragraph **What `./dev check` runs**; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
+| WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table, the paragraph **What `./dev check` runs** and the sentences of **How it selects** about script suites; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
 | WP25 | `scripts/merge_verify.py`, `scripts/merge_check_archive.py` and `scripts/verify_merge_window.py` with their suites, the cache's size and location, and the Mac records and `WP5/post-WP25/activation.json` in the working folder | WP24 | The retained cache grows from 8 GiB to about what one whole-workspace check builds, 14 GB in the frozen window, so the lead checks free disk first. Checkouts that predate the landing keep the earlier launcher until they rebase. The running collector must pin the new window at this landing's push |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP25 and `DEAD-TOOLS` WP2 | Collection starts at WP25's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 

@@ -389,3 +389,8 @@
   Verified the isolated deletion against the real Mac contributor CLI, with scratch-only filenames still
   excluded. All three WP24 item checks passed and all 14 frozen landings replayed.
   [WP24.2 Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP24/imported-root/WP24.2.md)
+- 2026-12-02 WP24 diagnosis after four failed reviews, each on a new finding against WP24.2. The plan was at
+  fault: the item asked for exactly the scripts a suite "loads or runs", which no reading of Python source
+  gives. Mechanism 4 now derives the inputs under `scripts/` by name and errs toward running. WP24.2's
+  statement, check and ask were rewritten; WP24.1 and WP24.3 are unchanged.
+  [Reason and item history](../../../.orchestrate/evidence/GATE-TIME/WP24-plan/README.md) · [Fourth review](../../../.orchestrate/evidence/GATE-TIME/WP24-review.md)
