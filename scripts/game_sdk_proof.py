@@ -242,7 +242,7 @@ pub fn place(mut things: Entities<'_>) { things.spawn(HERO.at(0, 0)); }
         shutil.move(catalog_folder / "store", catalog_folder / "saved-store")
         try:
             command(log, [ROOT / "target" / "debug" / package, "--thrum-shot", shot], fixture,
-                    "T0613", "cargo play", refused=True)
+                    "T0613", "thrum run", refused=True)
         finally:
             shutil.move(catalog_folder / "saved-store", catalog_folder / "store")
         snapshot = EVIDENCE / "catalog-sources"

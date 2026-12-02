@@ -1326,3 +1326,8 @@
 ### WP23.4 clean-checkout follow-up
 
 - The unchanged version-match check timed out in the clean main checkout and again with a stripped environment. A process sample found the test's newly written Cargo stand-in waiting in the macOS loader. Reuse checked-in tool stand-ins and keep all dispatches through the installed binary. The stand-ins still record attempted builds and provide only the supplied metadata. [Target check](../../../.orchestrate/evidence/GAME-SDK/WP23/version-match-stable-fixtures.log)
+
+### WP23 first review repairs
+
+- Both entry points now reject a macro-generated `rules` root collision and conditional compilation inside a rules macro. The command parser accepts both JSON spellings and forwards the fixed and realtime capture plan unchanged. The shared watcher follows the selected local rules package on Mac and Chrome, and a stale lockfile is resolved in scratch before a mismatched tool can write in the game. The command guard judges both T0211 instructions and rejects a planted invalid second instruction.
+- The native proof retains the live launches and checks each edited generation again under a twelve-sample Metal schedule from its recorded scene entry. The Chrome proof advances only at declared sample times, including after reload. It waits for the cooked publication and GPU readback without advancing that clock. [Review repair evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/review1-index.md)

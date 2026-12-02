@@ -183,9 +183,9 @@ def fixed_native(log, game, env, pid, output, label, live, key_name=None):
     assert sample["submission"] == 11 and sample["tick"] == record["world"][-1]["commit_tick"]
     state = record["world"][-1]
     assert state["scene_type"] == live["world"]["scene_type"], (state, live)
-    if key_name is None:
+    if output.parent.name == "ship" or live["world"].get("restart_proof"):
         assert state["pose"][1] == live["world"]["pose"][1], (state, live)
-    else:
+    if key_name is not None:
         assert record["inputs"][0]["key"] == key_name and record["inputs"][0]["frame"] == 1
         assert state["pose"][0] > record["world"][0]["pose"][0]
     assert state["scene_references"] == live["world"]["scene_references"]
@@ -269,7 +269,7 @@ def capture(folder, label, player):
     atomic_write(request, label.encode())
     document = wait_for(lambda: read_json(folder / f"{label}.json") if player.poll() is None
                         else (_ for _ in ()).throw(RuntimeError(f"window exited {player.returncode}")),
-                        f"submitted {label}", timeout=40)
+                        f"submitted {label}", timeout=90)
     pixels = (folder / f"{label}.rgba").read_bytes()
     world = read_json(folder / f"{label}.world-{document['tick']}.json")
     assert world and world["commit_tick"] == document["tick"], (world, document)
@@ -318,7 +318,13 @@ def ready_window(log, folder, player, activator, previous=None):
         pid = current_pid(pid_file)
         return pid if pid is not None and pid != previous else None
     pid = wait_for(ready, "native process", timeout=420)
-    run(log, [activator, str(pid)], ROOT)
+    # A cold build may finish long after the first wake. Cocoa also reports the
+    # window PID before it accepts an activation request for its first frame.
+    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    for _ in range(3):
+        if "activation=true" in run(log, [activator, str(pid)], ROOT):
+            break
+        time.sleep(0.25)
     return pid
 
 
@@ -393,21 +399,21 @@ def prove_mac(folder, log):
                 atomic_write(ship, replacement.read_bytes())
                 hot = wait_for(lambda: _magenta_capture(captures, window), "the recooked ship")
                 assert current_pid(captures / "pid.txt") == pid and hot["tick"] > after["tick"]
-                assert fixed_native(log, game, env, pid, fixed / "after-sheet", "after sheet / before rule", hot)["edited_pixels"] > 10
+                assert fixed_native(log, game, env, pid, fixed / "after-sheet", "after sheet / before rule", hot, "D")["edited_pixels"] > 10
                 edit(rules, "SHIP_START_Y: i32 = -6", "SHIP_START_Y: i32 = -3")
                 pid = ready_window(log, captures, window, activator, previous=pid)
                 after_rule = capture_matching(captures, window, "after-rule-edit",
                                               lambda frame: frame["rgba_magenta"] > 10)
                 assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
                 assert (game / "src/lib.rs").read_bytes() == parent
-                fixed_native(log, game, env, pid, fixed / "after-rule", "after rule / before refused rule", after_rule)
+                fixed_native(log, game, env, pid, fixed / "after-rule", "after rule / before refused rule", after_rule, "D")
                 edit(rules, "at.position.x =", "let _forbidden = 2.0_f32 * 8.0;\n    at.position.x =")
                 wait_for(lambda: "float_arithmetic" in log.read_text(), "portable-rule refusal")
                 invalid = capture_matching(captures, window, "after-refused-rule",
                                            lambda frame: frame["rgba_magenta"] > 10)
                 assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
                 assert "ship-rules/src/lib.rs:" in log.read_text()
-                fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid)
+                fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
                 edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
     image = native / "offscreen.png"
     witness = native / "offscreen.json"
@@ -578,7 +584,9 @@ def prove_review_commands(folder, log):
     rules = game / "src/rules.rs"
     route = ["run", "--locked", "--offline", "--manifest-path", str(ROOT / "Cargo.toml"),
              "--package", "xtask", "--", "play"]
-    alias = ["cargo", "--config", f"alias.play={json.dumps(route)}", "play"]
+    (game / ".cargo").mkdir()
+    (game / ".cargo/config.toml").write_text(f"[alias]\nplay = {json.dumps(route)}\n")
+    alias = ["cargo", "play"]
     alias_env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"))
     for command, command_env in [([tool, "check"], env), (alias + ["--check"], alias_env)]:
         for spelling in [["--message-format=json"], ["--message-format", "json"]]:
