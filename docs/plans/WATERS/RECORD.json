@@ -1,27 +1,16 @@
 {
   "module": "WATERS",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/WATERS/design-review.md",
-    "commit": "7f0cc1023943d844c574ef0ade28edfd4c9f053f",
-    "hash": "30c64fb66763d1f92700c5a5bd6bb1fb48808f3e856f15d4daa233973afcff93",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 55317,
-      "cached": 516608,
-      "output": 5252,
-      "turns": 1
-    },
-    "at": "2026-12-02T05:58:20Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "afda3cdc2d6dce32c80f67d3f51e2fa24a8601da193bda3d898964792395d4c6",
+    "after": [
+      ".orchestrate/evidence/WATERS/design-review-63.md",
+      ".orchestrate/evidence/WATERS/design-review.md"
+    ],
+    "at": "2026-12-02T06:01:00Z",
+    "unreviewed_revision": "c77001aed7099dbaad19e4a5c7e4072178160fb6",
+    "reason": "approved by the round limit without another design review"
   },
   "work_packages": {
     "WP1": {
@@ -4767,12 +4756,12 @@
       }
     },
     "WP33": {
-      "definitions": "bb52409891ac8c09b549ebfc9b2af1e24f0a0d561cc284b0add759e5ab652ea4",
+      "definitions": "4aeeb00d2fb2f0a8bbbbc54f2be74569d24c53b158e616566ec92511ef7dcc7e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-12-02T05:53:01Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-02T06:01:00Z"
       }
     }
   },
@@ -5120,11 +5109,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix findings. Revise WATERS and PUDDLES wherever those findings call for a plan change.",
       "at": "2026-12-02T05:53:01Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-12-02T06:01:00Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T05:53:01Z"
+    "at": "2026-12-02T06:01:00Z"
   },
   "design_history": [
     {
@@ -6688,6 +6681,29 @@
         "turns": 1
       },
       "at": "2026-12-02T05:32:24Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/WATERS/design-review.md",
+      "commit": "7f0cc1023943d844c574ef0ade28edfd4c9f053f",
+      "hash": "30c64fb66763d1f92700c5a5bd6bb1fb48808f3e856f15d4daa233973afcff93",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 55317,
+        "cached": 516608,
+        "output": 5252,
+        "turns": 1
+      },
+      "at": "2026-12-02T05:58:20Z"
     }
   ]
 }
