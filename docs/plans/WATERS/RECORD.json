@@ -4767,12 +4767,12 @@
       }
     },
     "WP33": {
-      "definitions": "fbfb53324f3bf768387bbbf99b43828946ed4c50c926d0e572bf7c0319ff4b9c",
+      "definitions": "bb52409891ac8c09b549ebfc9b2af1e24f0a0d561cc284b0add759e5ab652ea4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Main's workspace-tests fail ~1 run in 4 on water-scene::wet_provider_gpu dry_wetness_provider_is_pixel_exact_in_gale ('G",
-        "at": "2026-12-02T05:28:23Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-12-02T05:53:01Z"
       }
     }
   },
@@ -5116,11 +5116,15 @@
     {
       "task": "Main's workspace-tests fail ~1 run in 4 on water-scene::wet_provider_gpu dry_wetness_provider_is_pixel_exact_in_gale ('Gale camera 7 changed submitted pixels'). A PUDDLES planner traced it to the water: with wind at Gale and water drawn, the island doesn't submit identical pixels for one held time and camera; single frames differ at random. Its full diagnosis: /Users/ryannel/Workspace/thrum/tmp/lead/puddles-diagnosis.md. The workspace-tests bisect twice named WATERS WP14 3de63bb2c9d4 ('Retain steady mirror history and reject moving hulls') as the first failing commit, which fits temporal mirror history. Plan a fix work package ahead of WATERS' unfinished work (and ahead of PUDDLES WP7) so the water submits identical pixels every frame at a held time and camera. It blocks every merge that hits the test.",
       "at": "2026-12-02T05:28:23Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix findings. Revise WATERS and PUDDLES wherever those findings call for a plan change.",
+      "at": "2026-12-02T05:53:01Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T05:28:23Z"
+    "at": "2026-12-02T05:53:01Z"
   },
   "design_history": [
     {
