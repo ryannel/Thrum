@@ -24,12 +24,12 @@ pub(super) struct Voice {
 impl Voice {
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
     pub(super) fn web_source(&self) -> (f64, usize) {
-        (self.position, self.samples.clip().web_key())
+        (self.position, self.samples.get().web_key())
     }
 
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
     pub(super) fn web_restore_position(&mut self, position: f64) {
-        self.position = position % f64::from(self.samples.clip().frames);
+        self.position = position % f64::from(self.samples.get().frames);
     }
 
     pub(super) fn new(
@@ -133,7 +133,7 @@ impl Voice {
         reason = "exact routing endpoints preserve the original sample arithmetic"
     )]
     pub(super) fn render(&mut self, config: Config, frame: &mut [f32; 2]) -> bool {
-        let clip = self.samples.clip();
+        let clip = self.samples.get();
         if self.envelope.value != 0.0 {
             let repeated = self.emitter.is_some();
             let left = self.read(0, repeated);
@@ -223,7 +223,7 @@ impl Voice {
     }
 
     fn read(&self, channel: usize, repeated: bool) -> f32 {
-        let clip = self.samples.clip();
+        let clip = self.samples.get();
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,

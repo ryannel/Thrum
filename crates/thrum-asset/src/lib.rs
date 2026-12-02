@@ -21,8 +21,8 @@ compile_error!("Thrum cooked products are little-endian");
 /// Typed views and codec layout for cooked sound and music.
 pub mod audio {
     pub use thrum_audio_format::{
-        AudioProductError, MusicLayout, MusicProduct, SAMPLE_RATE, SoundProduct, music_header, qoa,
-        sound_header,
+        AudioProductError, MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, SAMPLE_RATE, SoundProduct,
+        layered_music_header, layered_music_header_size, music_header, qoa, sound_header,
     };
 }
 mod bytes;

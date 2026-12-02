@@ -5,11 +5,13 @@ use crate::{
     VoiceSettings, Volumes,
     mix::{
         Command, EmitterVoice, StateChange,
-        music::{MusicChange, Request},
+        music::{MusicChange, Request, Selection},
     },
 };
 
-const LENGTH: usize = 8193;
+use super::{LAYER_NAMES, layered_fixture};
+
+const LENGTH: usize = 16_385;
 const STEPS: &[(usize, Step)] = &[
     (
         0,
@@ -66,6 +68,10 @@ const STEPS: &[(usize, Step)] = &[
     (5600, Step::Music(Some(1), 777)),
     (5989, Step::Music(Some(2), 1337)),
     (7700, Step::Music(None, 320)),
+    (8193, Step::Layers(0, [1.0, 0.5, 0.0, 0.0], 128)),
+    (9001, Step::Layers(0, [1.0, 0.25, 0.0, 1.0], 1500)),
+    (10_999, Step::Layers(1, [1.0, 0.25, 0.0, 1.0], 48_000)),
+    (12_777, Step::Layers(1, [1.0, 0.25, 0.75, 0.5], 3000)),
 ];
 
 const fn at(x: f32, y: f32) -> Place {
@@ -92,6 +98,7 @@ enum Step {
     Listener(Listener),
     Volumes(Volumes),
     Music(Option<usize>, u32),
+    Layers(usize, [f32; 4], u32),
 }
 
 /// The frame-addressed reference script. Set it up before pulling and use arbitrary buffer sizes.
@@ -100,6 +107,7 @@ pub struct ReferenceRun {
     handle: Handle,
     sounds: [SoundId; 4],
     tracks: [MusicId; 3],
+    layers: [Selection; 2],
     frame: usize,
     next: usize,
     number: u64,
@@ -151,12 +159,20 @@ impl ReferenceRun {
             handle.add_music(second)?,
             handle.add_music(third)?,
         ];
+        let original = handle.add_music(&layered_fixture(5241, Some(93), false, &LAYER_NAMES))?;
+        let replacement = handle.add_music(&layered_fixture(5241, Some(93), true, &LAYER_NAMES))?;
+        let mut layers = [original, replacement]
+            .map(|id| handle.music_selection(id).expect("registered recording"));
+        // The script bypasses the command queue, with both data versions prepared upfront.
+        // Set them under the same logical identity as the public replacement path does.
+        layers[1].id = original;
         mix.start_pulling();
         Ok(Self {
             mix,
             handle,
             sounds,
             tracks,
+            layers,
             frame: 0,
             next: 0,
             number: 0,
@@ -233,14 +249,29 @@ impl ReferenceRun {
             Step::Stop(number) => Command::Stop(PlayNumber(number)),
             Step::Listener(listener) => Command::State(0, StateChange::Listener(listener)),
             Step::Volumes(volumes) => Command::State(0, StateChange::Volumes(volumes)),
+            Step::Layers(version, gains, frames) => Command::State(
+                0,
+                StateChange::Music(MusicChange {
+                    request: Request {
+                        selection: Some(self.layers[version].clone()),
+                        frames,
+                        gains,
+                    },
+                    number: self.next as u64 + 1,
+                    replaces_say: None,
+                }),
+            ),
             Step::Music(track, frames) => Command::State(
                 0,
                 StateChange::Music(MusicChange {
                     request: Request {
-                        track: track.map(|track| self.tracks[track]),
+                        selection: track
+                            .and_then(|track| self.handle.music_selection(self.tracks[track])),
+                        gains: [1.0; 4],
                         frames,
                     },
                     number: self.next as u64 + 1,
+                    replaces_say: None,
                 }),
             ),
         };

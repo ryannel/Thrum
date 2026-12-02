@@ -6,6 +6,8 @@ mod cook_loop;
 mod decode_once;
 mod edit_to_visible;
 mod hostile_products;
+mod music_layers;
+mod music_layers_hostile;
 mod preview_saves;
 mod serve_and_watch;
 mod sound_codec;

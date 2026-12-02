@@ -3,20 +3,17 @@
 use std::sync::atomic::Ordering;
 
 use super::Handle;
-use crate::{Error, Fate, Mix, MusicId, Outcome, Record, SoundId, mix::Command};
+use crate::{Fate, Mix, MusicId, Outcome, Record, SoundId, mix::Command};
 
 impl Handle {
-    pub(crate) fn web_begin_music(&mut self, id: MusicId, first_piece: &[u8]) -> Result<(), Error> {
-        let index = id.index();
-        if index >= self.config.sounds || self.tracks.get(id).is_some() {
-            return Err(Error::UnknownMusic);
-        }
-        let (track, next) = Self::music_transfer(first_piece)?;
-        self.tracks.insert(id, track)?;
-        self.track_progress
-            .resize(self.track_progress.len().max(index + 1), 0);
-        self.track_progress[index] = next;
-        Ok(())
+    pub(crate) fn web_music_version(&self, id: MusicId) -> Option<(u32, usize, usize)> {
+        let slot = self.track_slot(id).ok()?;
+        let track = self.tracks.get(slot);
+        Some((track.key, slot, track.data.layout().header_bytes()))
+    }
+
+    pub(crate) fn web_music_pinned(&self, slot: usize, key: u32) -> bool {
+        self.tracks.is_pinned(slot) && self.tracks.get(slot).key == key
     }
 
     pub(crate) fn web_credit(&mut self, outstanding: usize) {

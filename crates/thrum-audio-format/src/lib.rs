@@ -1,7 +1,12 @@
 //! Validated 48 kHz sound and music products.
 #![no_std]
 
+mod music;
 pub mod qoa;
+
+pub use music::{
+    MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, layered_music_header, layered_music_header_size,
+};
 
 use core::fmt;
 
@@ -32,6 +37,10 @@ pub enum AudioProductError {
     LoopPoint,
     /// The QOA file or frame header disagrees with the product.
     Qoa,
+    /// A layered track has an invalid layer count.
+    Layers,
+    /// Layer names are invalid, empty or repeated.
+    LayerNames,
 }
 
 impl fmt::Display for AudioProductError {
@@ -45,6 +54,8 @@ impl fmt::Display for AudioProductError {
             Self::Codec => "unknown codec",
             Self::LoopPoint => "loop point is outside the track",
             Self::Qoa => "invalid QOA file or frame header",
+            Self::Layers => "expected one to four music layers",
+            Self::LayerNames => "invalid or repeated music layer name",
         };
         write!(f, "invalid cooked audio: {cause}")
     }
@@ -197,128 +208,5 @@ impl<'a> SoundProduct<'a> {
     /// Number of channels per frame.
     pub fn channels(&self) -> u8 {
         self.header.channels
-    }
-}
-
-/// A music track holding the original compressed product bytes.
-#[derive(Debug)]
-pub struct MusicProduct<'a> {
-    bytes: &'a [u8],
-    layout: MusicLayout,
-}
-
-impl<'a> MusicProduct<'a> {
-    /// Validates every QOA frame's layout before exposing any of the track.
-    ///
-    /// # Errors
-    /// Returns the first format or length error.
-    pub fn open(bytes: &'a [u8]) -> Result<Self, AudioProductError> {
-        let layout = MusicLayout::open(bytes)?;
-        if bytes.len() != layout.byte_len() {
-            return Err(AudioProductError::Length);
-        }
-        layout.validate_prefix(bytes, 0)?;
-        Ok(Self { bytes, layout })
-    }
-
-    /// The promised length, channels and optional loop point.
-    pub fn layout(&self) -> MusicLayout {
-        self.layout
-    }
-
-    /// Original immutable product bytes, including the headers.
-    pub fn bytes(&self) -> &[u8] {
-        self.bytes
-    }
-
-    /// The standalone QOA file inside the track.
-    pub fn qoa(&self) -> &[u8] {
-        &self.bytes()[HEADER..]
-    }
-}
-
-/// The validated fixed-length product and QOA file headers, usable during an ordered transfer.
-#[derive(Clone, Copy, Debug)]
-pub struct MusicLayout(Header);
-
-impl MusicLayout {
-    /// Bytes needed before accepting the first piece of a music track.
-    pub const HEADER_BYTES: usize = HEADER + 8;
-
-    /// Read the product and QOA file headers from the beginning of the track.
-    ///
-    /// # Errors
-    /// Returns a format or length error for either header.
-    pub fn open(bytes: &[u8]) -> Result<Self, AudioProductError> {
-        let header = Header::parse(bytes, MUSIC, 1)?;
-        if header.payload as u64 != qoa::file_size(header.frames, header.channels)
-            || header.payload.checked_add(HEADER).is_none()
-        {
-            return Err(AudioProductError::Length);
-        }
-        let file = bytes
-            .get(HEADER..Self::HEADER_BYTES)
-            .ok_or(AudioProductError::Length)?;
-        if file[..4] != *b"qoaf" || file[4..] != header.frames.to_be_bytes() {
-            return Err(AudioProductError::Qoa);
-        }
-        Ok(Self(header))
-    }
-
-    /// Size of the complete cooked track in bytes.
-    pub fn byte_len(self) -> usize {
-        HEADER + self.0.payload
-    }
-
-    /// Length of the track in 48 kHz frames.
-    pub fn frames(self) -> u32 {
-        self.0.frames
-    }
-
-    /// Number of channels per frame.
-    pub fn channels(self) -> u8 {
-        self.0.channels
-    }
-
-    /// First frame played after a looping track reaches its end.
-    pub fn loop_point(self) -> Option<u32> {
-        self.0.loop_point
-    }
-
-    /// Verify all newly available codec frame headers. Start at zero, then pass the
-    /// returned frame index on the next append. The prefix is always from the start of the file.
-    ///
-    /// # Errors
-    /// Refuses an oversized prefix or an inconsistent QOA frame header.
-    pub fn validate_prefix(self, bytes: &[u8], mut next: u32) -> Result<u32, AudioProductError> {
-        if bytes.len() > self.byte_len() {
-            return Err(AudioProductError::Length);
-        }
-        let channels = self.channels();
-        while next < self.frames() {
-            let offset = Self::HEADER_BYTES + qoa::frame_offset(next, channels);
-            let Some(header) = bytes.get(offset..offset + 8) else {
-                break;
-            };
-            let count = (self.frames() - next).min(qoa::FRAME_SAMPLES);
-            if header != qoa::frame_header(count, channels) {
-                return Err(AudioProductError::Qoa);
-            }
-            next += count;
-        }
-        if bytes.len() == self.byte_len() {
-            let tail = self.frames() % qoa::SLICE_SAMPLES;
-            if tail != 0 {
-                let blank_bits = (qoa::SLICE_SAMPLES - tail) * 3;
-                let blank = (1_u64 << blank_bits) - 1;
-                let last = &bytes[bytes.len() - 8 * usize::from(channels)..];
-                for word in last.as_chunks::<8>().0 {
-                    if u64::from_be_bytes(*word) & blank != 0 {
-                        return Err(AudioProductError::Qoa);
-                    }
-                }
-            }
-        }
-        Ok(next)
     }
 }

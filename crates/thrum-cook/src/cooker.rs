@@ -74,6 +74,12 @@ struct Product {
 
 type Binding = (String, Profile);
 
+type LayeredSource<'a> = (
+    &'a PathBuf,
+    &'a ContentHash,
+    Result<Vec<(PathBuf, ContentHash)>, CookError>,
+);
+
 #[derive(Default)]
 struct CookPlan {
     jobs: Vec<Job>,
@@ -593,6 +599,7 @@ impl Cooker {
                 }
             }
         }
+        let layers = self.layered_music_sources(&files, &mut plan.retry);
         let mut sources = BTreeMap::<String, Vec<_>>::new();
         for (path, hash) in &files {
             if let Some(parent) = path.parent() {
@@ -611,6 +618,9 @@ impl Cooker {
                 }
             }
             if let Some((name, kind, linear)) = classify(path) {
+                if kind == ProductKind::Sound && layers.contains_key(&name) {
+                    continue;
+                }
                 if kind == ProductKind::Texture
                     && sheet::is_png(path)
                     && let Some(parent) = path.parent()
@@ -630,6 +640,14 @@ impl Cooker {
                     .push((path, hash, kind, linear));
             }
         }
+        for (name, (path, hash, _)) in &layers {
+            sources.entry(name.clone()).or_default().push((
+                *path,
+                *hash,
+                ProductKind::Music,
+                false,
+            ));
+        }
         for (name, paths) in sources {
             let [(path, hash, kind, linear)] = paths.as_slice() else {
                 let list: Vec<String> = paths
@@ -646,7 +664,17 @@ impl Cooker {
                 continue;
             };
             let (path, hash, mut kind, linear) = (*path, **hash, *kind, *linear);
-            let mut inputs = vec![(path.clone(), hash)];
+            let mut inputs = if let Some((_, _, inputs)) = layers.get(&name) {
+                match inputs {
+                    Ok(inputs) => inputs.clone(),
+                    Err(error) => {
+                        plan.failed.push((name, error.to_string()));
+                        continue;
+                    }
+                }
+            } else {
+                vec![(path.clone(), hash)]
+            };
             if let Some(parent) = path.parent() {
                 if kind == ProductKind::SpriteSheet
                     && let Some(images) = sheet_images.get(parent)
@@ -710,6 +738,52 @@ impl Cooker {
             }
         }
         plan
+    }
+
+    fn layered_music_sources<'a>(
+        &self,
+        files: &'a BTreeMap<PathBuf, ContentHash>,
+        retry: &mut bool,
+    ) -> BTreeMap<String, LayeredSource<'a>> {
+        let mut layers = BTreeMap::new();
+        for (path, hash) in files {
+            if !audio::is_music_description(path) {
+                continue;
+            }
+            let Ok(bytes) = std::fs::read(self.config.source.join(path)) else {
+                *retry = true;
+                continue;
+            };
+            if ContentHash::of(&bytes) != *hash {
+                *retry = true;
+                continue;
+            }
+            let stem = path.with_extension("").with_extension("");
+            let name = logical_name(&stem);
+            match audio::MusicSettings::read(path, &bytes)
+                .and_then(|settings| settings.layer_paths(path))
+            {
+                Ok(None) => {}
+                result => {
+                    let inputs = result.and_then(|sources| {
+                        let mut inputs = vec![(path.clone(), *hash)];
+                        for source in sources.expect("a layered description") {
+                            let hash = files.get(&source).ok_or_else(|| {
+                                CookError::Source(format!(
+                                    "{}: missing music layer {}",
+                                    path.display(),
+                                    source.display()
+                                ))
+                            })?;
+                            inputs.push((source, *hash));
+                        }
+                        Ok(inputs)
+                    });
+                    layers.insert(name, (path, hash, inputs));
+                }
+            }
+        }
+        layers
     }
 
     fn could_be_private_font_input(&self, folder: &Path, texture: &str) -> bool {
@@ -837,12 +911,29 @@ impl Cooker {
                 texture::prepare_volume(&read_verified()?).map(PreparedSource::Volume)
             }
             ProductKind::Sound | ProductKind::Music => {
+                if audio::is_music_description(&job.inputs[0].0) {
+                    let description = &job.inputs[0].0;
+                    let settings = audio::MusicSettings::read(description, &read_verified()?)?;
+                    let layers = job.inputs[1..]
+                        .iter()
+                        .map(|(path, hash)| {
+                            let bytes = std::fs::read(self.config.source.join(path))?;
+                            if ContentHash::of(&bytes) != *hash {
+                                return Err(changed());
+                            }
+                            Ok((path.clone(), bytes))
+                        })
+                        .collect::<Result<Vec<_>, CookError>>()?;
+                    return settings
+                        .cook_layers(description, &layers)
+                        .map(PreparedSource::Audio);
+                }
                 let mode = if let Some((sidecar, hash)) = job.inputs.get(1) {
                     let bytes = std::fs::read(self.config.source.join(sidecar))?;
                     if ContentHash::of(&bytes) != *hash {
                         return Err(changed());
                     }
-                    audio::music_settings(sidecar, &bytes)?
+                    audio::MusicSettings::read(sidecar, &bytes)?.kind()
                 } else {
                     AudioKind::Sound
                 };
@@ -971,6 +1062,9 @@ fn action_key(
     hasher.update(ENCODERS.as_bytes());
     if matches!(kind, ProductKind::Sound | ProductKind::Music) {
         hasher.update(audio::ACTION_VERSION);
+        if kind == ProductKind::Music && audio::is_music_description(&inputs[0].0) {
+            hasher.update(audio::LAYERED_ACTION_VERSION);
+        }
     }
     hasher.update(&[
         kind.code(),

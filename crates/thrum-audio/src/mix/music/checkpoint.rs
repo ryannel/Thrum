@@ -1,6 +1,5 @@
-use super::{Fade, Music, Request, Stream};
-use crate::MusicId;
-use thrum_audio_format::qoa::Cursor;
+use super::{Fade, LayerGain, Music, Request, Selection, Stream};
+use thrum_audio_format::{MAX_MUSIC_LAYERS, qoa::Cursor};
 
 pub(crate) struct MusicCheckpoint {
     pub(crate) streams: [Option<StreamCheckpoint>; 3],
@@ -11,9 +10,10 @@ pub(crate) struct MusicCheckpoint {
 }
 
 pub(crate) struct StreamCheckpoint {
-    pub(crate) id: MusicId,
+    pub(crate) selection: Selection,
     pub(crate) position: u32,
     pub(crate) outgoing_gain: f32,
+    pub(crate) gains: [LayerGain; MAX_MUSIC_LAYERS],
 }
 
 impl Music {
@@ -21,14 +21,15 @@ impl Music {
         MusicCheckpoint {
             streams: self.streams.each_ref().map(|slot| {
                 slot.as_ref().map(|stream| StreamCheckpoint {
-                    id: stream.id,
-                    position: stream.cursor.position(),
+                    selection: stream.selection.clone(),
+                    position: stream.position(),
                     outgoing_gain: stream.outgoing_gain,
+                    gains: stream.gains,
                 })
             }),
             current: self.current,
             fade: self.fade.as_ref().map(|fade| (fade.elapsed, fade.length)),
-            pending: self.pending,
+            pending: self.pending.clone(),
             last_command: self.last_command,
         }
     }
@@ -36,22 +37,27 @@ impl Music {
     pub(in crate::mix) fn restore(&mut self, checkpoint: MusicCheckpoint, underruns: u64) {
         self.streams = checkpoint.streams.map(|slot| {
             slot.map(|saved| {
-                let track = self.tracks.get(saved.id).expect("saved track was uploaded");
-                let layout = track.layout();
-                let bytes = track.bytes();
-                let cursor = Cursor::seek(layout, bytes, saved.position)
-                    .expect("saved position is in the complete track");
-                let loop_cursor = layout
+                let mut stream = Stream::new(saved.selection, [1.0; MAX_MUSIC_LAYERS]);
+                let bytes = stream.selection.track.get().data.bytes();
+                let seek = |position| {
+                    std::array::from_fn(|layer| {
+                        if layer < stream.layout.layers() {
+                            Cursor::seek_layer(stream.layout, bytes, layer, position)
+                                .expect("saved position is in the uploaded track")
+                        } else {
+                            Cursor::default()
+                        }
+                    })
+                };
+                stream.cursors = seek(saved.position);
+                stream.loop_cursors = stream
+                    .layout
                     .loop_point()
                     .filter(|&point| point <= saved.position)
-                    .and_then(|point| Cursor::seek(layout, bytes, point));
-                Stream {
-                    id: saved.id,
-                    layout,
-                    cursor,
-                    loop_cursor,
-                    outgoing_gain: saved.outgoing_gain,
-                }
+                    .map(seek);
+                stream.gains = saved.gains;
+                stream.outgoing_gain = saved.outgoing_gain;
+                stream
             })
         });
         self.current = checkpoint.current;

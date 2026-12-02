@@ -10,7 +10,7 @@ pub const FRAME_SAMPLES: u32 = 5120;
 /// Samples per channel encoded by a QOA slice.
 pub const SLICE_SAMPLES: u32 = 20;
 
-fn frame_size(samples: u32, channels: u8) -> u32 {
+pub(super) fn frame_size(samples: u32, channels: u8) -> u32 {
     8 + u32::from(channels) * (16 + 8 * samples.div_ceil(SLICE_SAMPLES))
 }
 
@@ -125,7 +125,17 @@ impl Cursor {
     /// Restores the decoder at a track frame using its block's stored predictor.
     /// Returns none for an invalid position or an unavailable compressed slice.
     pub fn seek(layout: MusicLayout, bytes: &[u8], position: u32) -> Option<Self> {
-        if position > layout.frames() {
+        Self::seek_layer(layout, bytes, 0, position)
+    }
+
+    /// Restores the decoder for one layer at the given track frame.
+    pub fn seek_layer(
+        layout: MusicLayout,
+        bytes: &[u8],
+        layer: usize,
+        position: u32,
+    ) -> Option<Self> {
+        if position > layout.frames() || layer >= layout.layers() {
             return None;
         }
         let mut cursor = Self {
@@ -133,7 +143,7 @@ impl Cursor {
             ..Self::default()
         };
         while cursor.position < position {
-            cursor.next(layout, bytes)?;
+            cursor.next_layer(layout, bytes, layer)?;
         }
         Some(cursor)
     }
@@ -142,14 +152,25 @@ impl Cursor {
     /// slice has not arrived. The bytes must be the prefix for this layout.
     #[inline]
     pub fn next(&mut self, layout: MusicLayout, bytes: &[u8]) -> Option<[i16; 2]> {
-        if self.position >= layout.frames() {
+        self.next_layer(layout, bytes, 0)
+    }
+
+    /// Decode one stereo frame of a layer, duplicating mono.
+    #[inline]
+    pub fn next_layer(
+        &mut self,
+        layout: MusicLayout,
+        bytes: &[u8],
+        layer: usize,
+    ) -> Option<[i16; 2]> {
+        if self.position >= layout.frames() || layer >= layout.layers() {
             return None;
         }
         let channels = usize::from(layout.channels());
         let frame_sample = self.position % FRAME_SAMPLES;
         let slice_sample = frame_sample % SLICE_SAMPLES;
         if slice_sample == 0 {
-            let frame = MusicLayout::HEADER_BYTES + frame_offset(self.position, layout.channels());
+            let frame = layout.frame_at(self.position - frame_sample, layer);
             let slice =
                 frame + 8 + 16 * channels + (frame_sample / SLICE_SAMPLES) as usize * 8 * channels;
             let (words, _) = bytes.get(slice..slice + 8 * channels)?.as_chunks::<8>();

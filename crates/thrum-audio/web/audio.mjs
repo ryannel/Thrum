@@ -11,9 +11,10 @@ export class AudioOutputError extends Error {
 
 /** A rejected cooked product or invalid handle argument. */
 export class AudioHandleError extends Error {
-    constructor(message) {
+    constructor(message, code) {
         super(message);
         this.name = 'AudioHandleError';
+        this.code = code;
     }
 }
 
@@ -51,6 +52,7 @@ export class AudioHandle {
     #slots = new Map();
     #soundKeys = new Map();
     #nextSoundKey = 0;
+    #music = new Map();
 
     constructor(wasm, bytes, config) {
         this.#wasm = wasm;
@@ -134,7 +136,7 @@ export class AudioHandle {
 
     #pruneRetired() {
         for (const key of this.#retired) {
-            if (this.#continuity?.sounds.has(key)) continue;
+            if (this.#continuity?.sounds.has(key) || this.#continuity?.tracks.has(key)) continue;
             this.#assets.delete(key);
             this.#retired.delete(key);
         }
@@ -151,8 +153,42 @@ export class AudioHandle {
         const bytes = this.#product(product);
         const track = this.#wasm.audio_web_page_music(bytes.length);
         if (!track) throw new AudioHandleError('music product or table capacity was rejected');
-        this.#assets.set(-track, { bytes });
+        this.#registerMusic(track, bytes);
         return track;
+    }
+
+    replaceMusic(track, product) {
+        if (!this.#music.has(track)) throw new AudioHandleError('unknown music track');
+        const bytes = this.#product(product);
+        const result = this.#wasm.audio_web_page_replace_music(track, bytes.length);
+        if (result === 2) throw new AudioHandleError('replacement has a different list of music layers', 'music layer names');
+        if (result) throw new AudioHandleError('music replacement was rejected');
+        const old = this.#music.get(track).key;
+        this.#registerMusic(track, bytes);
+        this.#retired.add(old);
+        if (this.#device) this.#device.pruneRetired();
+        else this.#pruneRetired();
+    }
+
+    /** The ordered layer names of a validated music product. */
+    musicLayers(track) {
+        const asset = this.#music.get(track);
+        if (!asset) throw new AudioHandleError('unknown music track');
+        return asset.names.slice();
+    }
+
+    #registerMusic(track, bytes) {
+        const key = -(this.#wasm.audio_web_page_music_version(track) >>> 0);
+        const [slot, header, count, ...lengths] = Array.from(rows(this.#wasm, 1), Number);
+        const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+        const names = [];
+        let at = this.#wasm.audio_web_bytes();
+        for (const length of lengths.slice(0, count)) {
+            names.push(decoder.decode(new Uint8Array(this.#wasm.memory.buffer, at, length)));
+            at += length;
+        }
+        this.#assets.set(key, { bytes, slot, header });
+        this.#music.set(track, { key, names });
     }
 
     #settings(values) {
@@ -199,8 +235,12 @@ export class AudioHandle {
         this.#wasm.audio_web_volumes();
     }
 
-    sayMusic(track, fadeSeconds = 0) {
-        if (!this.#wasm.audio_web_say_music(track ?? 0, fadeSeconds)) {
+    sayMusic(track, fadeSeconds = 0, gains = []) {
+        if (gains.length > 4 || (track != null && !this.#music.has(track))) {
+            throw new AudioHandleError('unknown track or invalid layer gains');
+        }
+        this.#settings(gains);
+        if (!this.#wasm.audio_web_say_music(track ?? 0, fadeSeconds, gains.length)) {
             throw new AudioHandleError('unknown track or invalid fade');
         }
     }
@@ -591,9 +631,11 @@ class ChromeOutput {
         for (const key of retired) {
             if (this.#releasing.has(key) || this.#piece?.key === key) continue;
             const asset = assets.get(key);
-            if (soundKeys.get(asset.slot) === key &&
+            if (key < 0) {
+                if (this.#wasm.audio_web_page_music_pinned(asset.slot, -key) || this.#uploads.has(key)) continue;
+            } else if (soundKeys.get(asset.slot) === key &&
                 this.#wasm.audio_web_page_sound_pinned(asset.slot)) continue;
-            if (!this.#starting && this.#continuity?.sounds.has(key)) continue;
+            if (!this.#starting && (this.#continuity?.sounds.has(key) || this.#continuity?.tracks.has(key))) continue;
             const ready = this.#ready.has(key);
             const partial = this.#uploads.has(key);
             if (!posting && (ready || partial)) continue;
@@ -622,7 +664,9 @@ class ChromeOutput {
         const offset = progress?.offset ?? 0;
         this.#pieceDue = false;
         const { bytes } = asset;
-        const end = Math.min(offset + this.#options.port.pieceBytes, bytes.length);
+        // The first piece must carry the complete named header, even with a small diagnostic piece size.
+        const width = Math.max(this.#options.port.pieceBytes, offset === 0 ? asset.header ?? 0 : 0);
+        const end = Math.min(offset + width, bytes.length);
         const buffer = bytes.slice(offset, end).buffer;
         const first = offset === 0;
         const last = end === bytes.length;
@@ -638,6 +682,9 @@ class ChromeOutput {
         }
         for (const key of assets.keys()) {
             if (!retired.has(key) && !this.#available(key)) return key;
+        }
+        for (const key of this.#uploads.keys()) {
+            if (key < 0) return key; // An outgoing recording can still need its tail.
         }
     }
 
@@ -714,7 +761,7 @@ class ChromeOutput {
             };
         }
         for (const released of data.released ?? []) {
-            const key = Number(released);
+            const key = released >> 32n ? -Number(released & 0xffffffffn) : Number(released);
             this.#releasing.delete(key);
             this.#options.assets.delete(key);
             this.#options.retired.delete(key);

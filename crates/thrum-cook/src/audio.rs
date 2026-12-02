@@ -2,13 +2,17 @@
 mod encode;
 mod source;
 
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
-use thrum_asset::audio::{SAMPLE_RATE, music_header, sound_header};
+use thrum_asset::audio::{
+    MAX_MUSIC_LAYERS, SAMPLE_RATE, layered_music_header, layered_music_header_size, music_header,
+    qoa::FRAME_SAMPLES, sound_header,
+};
 
 use crate::CookError;
 
 // Bump when the audio recipe changes which sources are accepted or what bytes they produce.
+pub(crate) const LAYERED_ACTION_VERSION: &[u8] = b"music layers=1";
 pub(crate) const ACTION_VERSION: &[u8] =
     b"audio=2 hound=3.5.1 lewton=0.10.2 ogg=0.8.0 rubato=0.16.2";
 
@@ -26,16 +30,153 @@ pub enum AudioKind {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct MusicSettings {
+pub(crate) struct MusicSettings {
     loop_seconds: Option<f64>,
+    layers: Option<Vec<PathBuf>>,
 }
 
-pub(crate) fn music_settings(path: &Path, bytes: &[u8]) -> Result<AudioKind, CookError> {
-    let settings: MusicSettings = serde_json::from_slice(bytes)
-        .map_err(|error| CookError::Source(format!("{}: {error}", path.display())))?;
-    Ok(AudioKind::Music {
-        loop_seconds: settings.loop_seconds,
-    })
+pub(crate) fn is_music_description(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".music.json"))
+}
+
+impl MusicSettings {
+    pub(crate) fn read(path: &Path, bytes: &[u8]) -> Result<Self, CookError> {
+        serde_json::from_slice(bytes).map_err(|error| refusal(path, &error.to_string()))
+    }
+
+    pub(crate) fn kind(&self) -> AudioKind {
+        AudioKind::Music {
+            loop_seconds: self.loop_seconds,
+        }
+    }
+
+    pub(crate) fn layer_paths(&self, path: &Path) -> Result<Option<Vec<PathBuf>>, CookError> {
+        let Some(layers) = &self.layers else {
+            return Ok(None);
+        };
+        if !(1..=MAX_MUSIC_LAYERS).contains(&layers.len()) {
+            return Err(refusal(
+                path,
+                &format!(
+                    "expected one to four layers, got {}: {layers:?}",
+                    layers.len()
+                ),
+            ));
+        }
+        let parent = path.parent().unwrap_or_else(|| Path::new(""));
+        let mut sources: Vec<PathBuf> = Vec::with_capacity(layers.len());
+        for layer in layers {
+            if !layer
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)))
+                || !layer
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| {
+                        ext.eq_ignore_ascii_case("wav") || ext.eq_ignore_ascii_case("ogg")
+                    })
+            {
+                return Err(refusal(
+                    path,
+                    &format!("invalid relative WAV or Ogg layer {}", layer.display()),
+                ));
+            }
+            if let Some(duplicate) = sources
+                .iter()
+                .find(|other| other.file_stem() == layer.file_stem())
+            {
+                return Err(refusal(
+                    path,
+                    &format!(
+                        "duplicate layer name in {} and {}",
+                        duplicate.display(),
+                        layer.display()
+                    ),
+                ));
+            }
+            sources.push(parent.join(layer));
+        }
+        Ok(Some(sources))
+    }
+
+    pub(crate) fn cook_layers(
+        &self,
+        description: &Path,
+        layers: &[(PathBuf, Vec<u8>)],
+    ) -> Result<Vec<u8>, CookError> {
+        let mut recordings = Vec::with_capacity(layers.len());
+        let mut names = Vec::with_capacity(layers.len());
+        let mut expected = None;
+        for (path, bytes) in layers {
+            let source = source::read(bytes).map_err(|reason| refusal(path, &reason))?;
+            let channels = source.channels;
+            let pcm = source::at_output_rate(source).map_err(|reason| refusal(path, &reason))?;
+            let frames = pcm.len() / usize::from(channels);
+            if let Some((first, expected_channels, expected_frames)) = expected {
+                if channels != expected_channels || frames != expected_frames {
+                    return Err(refusal(
+                        description,
+                        &format!(
+                            "layer {} has {channels} channels and {frames} frames after resampling, but {} has {expected_channels} channels and {expected_frames} frames",
+                            path.display(),
+                            Path::display(first)
+                        ),
+                    ));
+                }
+            } else {
+                expected = Some((path.as_path(), channels, frames));
+            }
+            names.push(
+                path.file_stem()
+                    .and_then(|stem| stem.to_str())
+                    .ok_or_else(|| refusal(path, "layer filename is not UTF-8"))?,
+            );
+            recordings.push(pcm);
+        }
+        let (_, channels, frames) = expected.ok_or_else(|| refusal(description, "no layers"))?;
+        let frames = u32::try_from(frames).map_err(|_| refusal(description, "too many frames"))?;
+        let point = loop_point(description, frames, self.loop_seconds)?;
+        let header = layered_music_header_size(&names)
+            .ok_or_else(|| refusal(description, "invalid music layer names"))?;
+        let mut out = vec![0; header];
+        layered_music_header(&mut out, frames, channels, point, &names)
+            .ok_or_else(|| refusal(description, "invalid music layer names"))?;
+        let width = usize::from(channels);
+        let mut encoders = (0..layers.len())
+            .map(|_| encode::Encoder::new(channels))
+            .collect::<Vec<_>>();
+        let stride = FRAME_SAMPLES as usize * width;
+        for start in (0..frames as usize * width).step_by(stride) {
+            for (encoder, pcm) in encoders.iter_mut().zip(&recordings) {
+                encoder.frame(&mut out, &pcm[start..(start + stride).min(pcm.len())]);
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn refusal(path: &Path, reason: &str) -> CookError {
+    CookError::Source(format!("{}: {reason}", path.display()))
+}
+
+fn loop_point(path: &Path, frames: u32, seconds: Option<f64>) -> Result<Option<u32>, CookError> {
+    seconds
+        .map(|seconds| {
+            let frame = (seconds * f64::from(SAMPLE_RATE)).round();
+            if !seconds.is_finite() || seconds < 0.0 || frame >= f64::from(frames) {
+                return Err(refusal(path, "loop point is outside the track"));
+            }
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "validated rounded frame"
+            )]
+            let frame = frame as u32;
+            Ok(frame)
+        })
+        .transpose()
 }
 
 /// Cook a WAV or Ogg Vorbis source into a 48 kHz sound or music product.
@@ -57,20 +198,7 @@ pub fn cook_audio(path: &Path, bytes: &[u8], kind: AudioKind) -> Result<Vec<u8>,
             Ok(bytes)
         }
         AudioKind::Music { loop_seconds } => {
-            let loop_point = loop_seconds
-                .map(|seconds| {
-                    let frame = (seconds * f64::from(SAMPLE_RATE)).round();
-                    if !seconds.is_finite() || seconds < 0.0 || frame >= f64::from(frames) {
-                        return Err(error("loop point is outside the track".into()));
-                    }
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        reason = "validated rounded frame"
-                    )]
-                    Ok(frame as u32)
-                })
-                .transpose()?;
+            let loop_point = loop_point(path, frames, loop_seconds)?;
             let mut bytes = music_header(frames, channels, loop_point).to_vec();
             encode::qoa(&mut bytes, &samples, frames, channels);
             Ok(bytes)

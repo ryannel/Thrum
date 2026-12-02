@@ -66,7 +66,7 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                         this.started = true;
                         this.epoch = epoch;
                     }
-                    for (const slot of retire) wasm.audio_web_worklet_release(slot);
+                    for (const key of retire) wasm.audio_web_worklet_release(Math.abs(key), key < 0);
                     break;
                 }
                 case 'piece': {

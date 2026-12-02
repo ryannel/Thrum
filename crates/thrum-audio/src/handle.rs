@@ -8,20 +8,20 @@ use std::{
 };
 
 use rtrb::{Producer, RingBuffer};
-use thrum_audio_format::{MusicLayout, MusicProduct, SoundProduct};
+use thrum_audio_format::{MAX_MUSIC_LAYERS, MusicLayout, MusicProduct, SoundProduct};
 
 use crate::{
     Config, EmitterId, Error, Fate, Listener, Mix, MusicId, Outcome, Play, PlayNumber, Record,
     SoundId, VoiceSettings, Volumes,
     mix::{
         Command, EmitterVoice, StateChange,
-        music::{MusicChange, Request},
+        music::{MusicChange, Request, Selection},
         snapshot, tail_capacity,
     },
     record::{Outcomes, Transport},
     samples::{Clip, Samples},
     spatial,
-    tracks::{Track, Tracks, Transfer},
+    tracks::{Data, Track, Tracks, Transfer},
 };
 
 use emitters::Emitters;
@@ -39,8 +39,9 @@ pub struct Handle {
     listener: Listener,
     volumes: Volumes,
     pending_controls: [u64; 3],
-    tracks: Arc<Tracks>,
-    track_progress: Vec<u32>,
+    tracks: Tracks,
+    track_slots: Vec<(usize, u32)>,
+    next_track_key: u32,
     music: Option<MusicChange>,
     emitters: Emitters,
     emitter_state: Vec<EmitterState>,
@@ -100,7 +101,9 @@ impl Handle {
             return Err(Error::Config);
         }
         let samples = Samples::new(bank_capacity);
-        let tracks = Arc::new(Tracks::new(config.sounds));
+        // Each version is pinned by at most the desired state, its mailbox copies,
+        // the command queue, the pending request or one of the three active streams.
+        let tracks = Tracks::new(config.sounds + config.commands + 10);
         let (commands, receiver) = RingBuffer::new(config.commands);
         let transport = Arc::new(Transport::new(config.outcomes, 0));
         let (state_writer, state_reader) = snapshot::channel(config.emitters);
@@ -109,7 +112,7 @@ impl Handle {
             receiver,
             Arc::clone(&transport),
             samples.bank(),
-            Arc::clone(&tracks),
+            tracks.bank(),
             state_reader,
         );
         Ok((
@@ -126,7 +129,8 @@ impl Handle {
                 volumes: Volumes::default(),
                 pending_controls: [0; 3],
                 tracks,
-                track_progress: Vec::with_capacity(config.sounds),
+                track_slots: Vec::with_capacity(config.sounds),
+                next_track_key: 0,
                 music: None,
                 emitters: Emitters::new(config.emitters),
                 emitter_state: vec![EmitterState::default(); config.emitters],
@@ -237,6 +241,7 @@ impl Handle {
     pub fn play(&mut self, mut play: Play) -> PlayNumber {
         self.finish_closed_connection();
         self.samples.collect();
+        self.tracks.collect();
         self.next_play += 1;
         let number = PlayNumber(self.next_play);
         let (epoch, pulling) = self.transport.state();
@@ -384,12 +389,9 @@ impl Handle {
     /// # Errors
     /// Returns a product validation error or [Error::MusicTableFull].
     pub fn add_music(&mut self, product: &[u8]) -> Result<MusicId, Error> {
-        if self.track_progress.len() == self.config.sounds {
-            return Err(Error::MusicTableFull);
-        }
         let layout = MusicProduct::open(product)?.layout();
         self.insert_track(
-            Track::Complete {
+            Data::Complete {
                 layout,
                 bytes: product.into(),
             },
@@ -397,26 +399,86 @@ impl Handle {
         )
     }
 
-    /// Starts an ordered transfer of a cooked track. The first piece must contain its
-    /// complete product and QOA file headers. Its PCM becomes available by codec slice.
+    /// Registers owned compressed bytes without making a second copy.
+    ///
+    /// # Errors
+    /// Returns a product validation error or [Error::MusicTableFull].
+    pub fn add_music_owned(&mut self, product: Box<[u8]>) -> Result<MusicId, Error> {
+        let layout = MusicProduct::open(&product)?.layout();
+        self.insert_track(
+            Data::Complete {
+                layout,
+                bytes: product,
+            },
+            0,
+        )
+    }
+
+    /// The registered track's layer names in order. A legacy track has one empty name.
+    ///
+    /// # Errors
+    /// Returns [Error::UnknownMusic] for an unregistered track.
+    pub fn music_layers(
+        &self,
+        track: MusicId,
+    ) -> Result<impl ExactSizeIterator<Item = &str>, Error> {
+        let data = &self.tracks.get(self.track_slot(track)?).data;
+        data.layout()
+            .layer_names(data.bytes())
+            .ok_or(thrum_audio_format::AudioProductError::LayerNames.into())
+    }
+
+    /// Replaces a recording without changing its track identity. If it is current,
+    /// the new recording starts from its beginning with a one-second cross-fade.
+    ///
+    /// # Errors
+    /// Refuses an unknown identity, invalid product or a different ordered list of names.
+    pub fn replace_music(&mut self, track: MusicId, product: &[u8]) -> Result<(), Error> {
+        let old_slot = self.track_slot(track)?;
+        let layout = MusicProduct::open(product)?.layout();
+        if self.music_layers(track)?.ne(layout
+            .layer_names(product)
+            .ok_or(thrum_audio_format::AudioProductError::LayerNames)?)
+        {
+            return Err(Error::MusicLayerNames);
+        }
+        let slot = self.store_track(Data::Complete {
+            layout,
+            bytes: product.into(),
+        })?;
+        self.track_slots[track.index()] = (slot, 0);
+        if let Some(previous) = &self.music
+            && previous
+                .request
+                .selection
+                .as_ref()
+                .is_some_and(|s| s.id == track)
+        {
+            let gains = previous.request.gains;
+            let say = previous.replaces_say.unwrap_or(previous.number);
+            self.send_music(Some(track), gains, crate::SAMPLE_RATE, Some(say));
+        }
+        self.tracks.retire(old_slot);
+        Ok(())
+    }
+
+    /// Starts an ordered transfer. The first piece must contain the complete headers and layer names.
+    /// PCM becomes available when the next slice of every layer has arrived.
     ///
     /// # Errors
     /// Returns a format or storage error, or [Error::MusicTableFull].
     pub fn begin_music(&mut self, first_piece: &[u8]) -> Result<MusicId, Error> {
-        if self.track_progress.len() == self.config.sounds {
-            return Err(Error::MusicTableFull);
-        }
         let (track, next) = Self::music_transfer(first_piece)?;
         self.insert_track(track, next)
     }
 
-    fn music_transfer(first_piece: &[u8]) -> Result<(Track, u32), Error> {
+    pub(crate) fn music_transfer(first_piece: &[u8]) -> Result<(Data, u32), Error> {
         let layout = MusicLayout::open(first_piece)?;
+        layout.validate_prefix(first_piece, 0)?;
         let mut next = 0;
-        layout.validate_prefix(first_piece, next)?;
         let transfer = Transfer::new(layout)?;
         transfer.append(first_piece, &mut next)?;
-        Ok((Track::Arriving(transfer), next))
+        Ok((Data::Arriving(transfer), next))
     }
 
     /// Appends the next bytes of a track opened by [Self::begin_music].
@@ -425,23 +487,48 @@ impl Handle {
     /// Returns an unknown track, complete track, or product format error. A rejected
     /// piece leaves the published prefix and append position unchanged.
     pub fn append_music(&mut self, track: MusicId, piece: &[u8]) -> Result<(), Error> {
-        let stored = self.tracks.get(track).ok_or(Error::UnknownMusic)?;
-        let Track::Arriving(transfer) = stored else {
+        let (slot, next) = self
+            .track_slots
+            .get_mut(track.index())
+            .ok_or(Error::UnknownMusic)?;
+        let Data::Arriving(transfer) = &self.tracks.get(*slot).data else {
             return Err(Error::CompleteMusic);
         };
-        transfer.append(piece, &mut self.track_progress[track.index()])?;
+        transfer.append(piece, next)?;
         Ok(())
     }
 
-    fn insert_track(&mut self, track: Track, next: u32) -> Result<MusicId, Error> {
-        let id = MusicId(self.track_progress.len());
-        self.tracks.insert(id, track)?;
-        self.track_progress.push(next);
+    fn track_slot(&self, track: MusicId) -> Result<usize, Error> {
+        self.track_slots
+            .get(track.index())
+            .map(|&(slot, _)| slot)
+            .ok_or(Error::UnknownMusic)
+    }
+
+    fn store_track(&mut self, data: Data) -> Result<usize, Error> {
+        let key = self
+            .next_track_key
+            .checked_add(1)
+            .ok_or(Error::MusicTableFull)?;
+        let slot = self
+            .tracks
+            .try_add(Track { key, data })
+            .ok_or(Error::MusicTableFull)?;
+        self.next_track_key = key;
+        Ok(slot)
+    }
+
+    fn insert_track(&mut self, track: Data, next: u32) -> Result<MusicId, Error> {
+        let id = MusicId(self.track_slots.len());
+        if id.index() == self.config.sounds {
+            return Err(Error::MusicTableFull);
+        }
+        let slot = self.store_track(track)?;
+        self.track_slots.push((slot, next));
         Ok(id)
     }
 
-    /// Sets the current music track, or fades to silence. Fade times are in seconds and
-    /// are rounded to frames, with a minimum of one ramp.
+    /// Sets the current music track, or fades to silence, with all layer gains at one.
     ///
     /// # Panics
     /// A nonfinite fade time asserts in a debug build after recording the bad value.
@@ -449,13 +536,39 @@ impl Handle {
     /// # Errors
     /// Returns [Error::UnknownMusic] for an unregistered track or [Error::FadeTime].
     pub fn say_music(&mut self, track: Option<MusicId>, fade_seconds: f64) -> Result<(), Error> {
+        self.say_music_layers(track, &[], fade_seconds)
+    }
+
+    /// Sets the music with one gain per layer, or all ones for an empty slice.
+    /// Finite gains are clamped to 0 through 1. Unchanged targets keep their existing moves.
+    ///
+    /// # Panics
+    /// A nonfinite fade time asserts in a debug build after recording the bad value.
+    ///
+    /// # Errors
+    /// Refuses an unknown track, a malformed gain list or an invalid fade time.
+    pub fn say_music_layers(
+        &mut self,
+        track: Option<MusicId>,
+        layer_gains: &[f32],
+        fade_seconds: f64,
+    ) -> Result<(), Error> {
         if !fade_seconds.is_finite() {
             self.local_record.bad_values += 1;
             debug_assert!(false, "nonfinite music fade time");
             return Err(Error::FadeTime);
         }
-        if track.is_some_and(|id| self.tracks.get(id).is_none()) {
-            return Err(Error::UnknownMusic);
+        let layers = track
+            .map(|id| {
+                self.track_slot(id)
+                    .map(|slot| self.tracks.get(slot).data.layout().layers())
+            })
+            .transpose()?
+            .unwrap_or(0);
+        if !layer_gains.is_empty()
+            && (layer_gains.len() != layers || layer_gains.iter().any(|gain| !gain.is_finite()))
+        {
+            return Err(Error::MusicLayerGains);
         }
         let frames = (fade_seconds * f64::from(crate::SAMPLE_RATE)).round();
         if fade_seconds < 0.0 || frames > f64::from(u32::MAX) {
@@ -467,14 +580,44 @@ impl Handle {
             reason = "rounded frame count was validated"
         )]
         let frames = (frames as u32).max(self.config.ramp_frames);
+        let mut gains = [1.0; MAX_MUSIC_LAYERS];
+        for (out, gain) in gains.iter_mut().zip(layer_gains) {
+            *out = gain.clamp(0.0, 1.0);
+        }
+        self.send_music(track, gains, frames, None);
+        self.tracks.collect();
+        Ok(())
+    }
+
+    pub(crate) fn music_selection(&self, id: MusicId) -> Option<Selection> {
+        Some(Selection {
+            id,
+            track: self.tracks.lease(self.track_slot(id).ok()?),
+        })
+    }
+
+    fn send_music(
+        &mut self,
+        track: Option<MusicId>,
+        gains: [f32; MAX_MUSIC_LAYERS],
+        frames: u32,
+        replaces_say: Option<u64>,
+    ) {
         let change = MusicChange {
-            request: Request { track, frames },
-            number: self.music.map_or(1, |previous| previous.number + 1),
+            request: Request {
+                selection: track.and_then(|id| self.music_selection(id)),
+                frames,
+                gains,
+            },
+            number: self
+                .music
+                .as_ref()
+                .map_or(1, |previous| previous.number + 1),
+            replaces_say,
         };
-        self.music = Some(change);
+        self.music = Some(change.clone());
         self.publish_state();
         self.try_control(2, StateChange::Music(change));
-        Ok(())
     }
 
     /// Sets the three linear volumes. Values outside 0 to 1 are clamped.
@@ -509,6 +652,7 @@ impl Handle {
     pub fn update(&mut self) {
         self.finish_closed_connection();
         self.samples.collect();
+        self.tracks.collect();
         self.emitters
             .update(self.listener, self.config.emitter_margin);
         self.publish_state();
@@ -550,7 +694,7 @@ impl Handle {
         let snapshot = self.state_writer.back_mut();
         snapshot.listener = self.listener;
         snapshot.volumes = self.volumes;
-        snapshot.music = self.music;
+        snapshot.music.clone_from(&self.music);
         snapshot.revision = self.state_revision;
         for (index, voice) in snapshot.emitters.iter_mut().enumerate() {
             let state = &mut self.emitter_state[index];
@@ -615,6 +759,7 @@ impl Handle {
                 1 => self.flush_control(state, StateChange::Volumes(self.volumes)),
                 2 => self
                     .music
+                    .clone()
                     .is_none_or(|change| self.flush_control(state, StateChange::Music(change))),
                 _ => self.flush_emitter(state - 3, epoch, restored),
             };
@@ -697,7 +842,7 @@ impl Handle {
             receiver,
             Arc::clone(&self.transport),
             self.samples.bank(),
-            Arc::clone(&self.tracks),
+            self.tracks.bank(),
             state_reader,
         );
         replacement.rebuilt(mix, record);
@@ -708,6 +853,7 @@ impl Handle {
         self.blocked_state = None;
         *mix = replacement;
         self.samples.collect();
+        self.tracks.collect();
         Ok(())
     }
 
@@ -715,6 +861,7 @@ impl Handle {
     pub fn read_outcomes(&mut self, mut read: impl FnMut(Outcome)) {
         self.finish_closed_connection();
         self.samples.collect();
+        self.tracks.collect();
         let rings = [&self.local_outcomes, &self.transport.outcomes];
         let mut arrivals = 0;
         self.outcome_scratch.clear();

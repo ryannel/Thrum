@@ -1,31 +1,15 @@
-use std::sync::OnceLock;
-
 use thrum_audio_format::MusicLayout;
 
-use crate::{Error, MusicId};
+pub(crate) type Tracks = crate::lease::Pool<Track>;
+pub(crate) type TrackLease = crate::lease::Lease<Track>;
+pub(crate) type TrackBank = crate::lease::Bank<Track>;
 
-pub(crate) struct Tracks(Box<[OnceLock<Track>]>);
-
-impl Tracks {
-    pub(crate) fn new(capacity: usize) -> Self {
-        Self((0..capacity).map(|_| OnceLock::new()).collect())
-    }
-
-    pub(crate) fn get(&self, id: MusicId) -> Option<&Track> {
-        self.0.get(id.index())?.get()
-    }
-
-    pub(crate) fn insert(&self, id: MusicId, track: Track) -> Result<(), Error> {
-        let slot = self.0.get(id.index()).ok_or(Error::MusicTableFull)?;
-        assert!(
-            slot.set(track).is_ok(),
-            "the handle publishes each music identity once"
-        );
-        Ok(())
-    }
+pub(crate) struct Track {
+    pub(crate) key: u32,
+    pub(crate) data: Data,
 }
 
-pub(crate) enum Track {
+pub(crate) enum Data {
     Complete {
         layout: MusicLayout,
         bytes: Box<[u8]>,
@@ -33,7 +17,7 @@ pub(crate) enum Track {
     Arriving(Transfer),
 }
 
-impl Track {
+impl Data {
     pub(crate) fn layout(&self) -> MusicLayout {
         match self {
             Self::Complete { layout, .. } => *layout,

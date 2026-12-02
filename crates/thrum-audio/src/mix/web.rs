@@ -57,6 +57,12 @@ impl Mix {
         reader.current()
     }
 
+    pub(crate) fn web_release_snapshot_music(&mut self) {
+        if let Some(reader) = self.state_reader.as_mut() {
+            reader.current().music = None;
+        }
+    }
+
     pub(crate) fn web_start(&mut self, epoch: u64, snapshot: &mut Snapshot, phases: &[(u64, f64)]) {
         debug_assert!(!self.record.pulling);
         self.record.epoch = epoch;

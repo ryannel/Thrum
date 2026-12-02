@@ -14,7 +14,8 @@ cargo run --locked --release -p thrum-audio --example listening-room
 
 Enter `knock` or `chime` for a one-shot. Enter `left`, `center`, and `right` to move a looping
 emitter through the listener. `park` stops the emitter. Enter `disco` and `swamp` to cross-fade between
-the two tracks in half a second, `silence` to fade the music out, and `quit` to close. The example uses the
+the two tracks in half a second. Enter `layers` to start the two-layer track and `L` to bring its
+answer layer in or out in step. Enter `silence` to fade the music out, and `quit` to close. The example uses the
 Mac's default sound output. For a silenced run with a tap, add
 `-- --silenced --script --tap tmp/listening-room.f32le` after creating `tmp`.
 
@@ -27,7 +28,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open [the listening room](http://127.0.0.1:8000/crates/thrum-audio/examples/listening-room/) in Chrome. Press
 any key or click the page once to enable the sound output. **Cross the room** moves the emitter continuously
-from left to right. The individual positions, one-shots and tracks have their own buttons. Append
+from left to right. The individual positions, one-shots and tracks have their own buttons. Choose **Layered track** and press
+**L** to bring its answer layer in or out. Append
 `?silenced=1` to run a silenced room with its tap available to diagnostics.
 
 ## Cook and register sounds
@@ -49,6 +51,61 @@ Its outcome arrives later and carries the number together with the event identit
 fate. While the output is waiting or suspended, a one-shot ends with `nothing pulling`. The handle retains
 emitter and music requests. Calls stay synchronous while the output works through a bounded queue. A
 `queue full` outcome means a one-shot was dropped. The handle retries deferred changes to continuous state.
+
+## Layer music and replace a saved track
+
+For a layered track, make `hunt.music.json` the source of the track named `hunt`.
+
+```json
+{"loop_seconds": 0, "layers": ["bed.wav", "percussion.wav", "lead.ogg"]}
+```
+
+Name one to four recordings relative to the description. They must have different file stems, the same
+channel count and the same length after resampling to 48 kHz. The cooker records the stems in the order
+listed and recooks the track when any named recording changes. The loop point applies to all of them.
+
+```rust
+use thrum_audio::{Error, Handle};
+
+fn play_hunt(handle: &mut Handle, cooked: &[u8], saved: &[u8]) -> Result<(), Error> {
+    let hunt = handle.add_music(cooked)?;
+    handle.say_music_layers(Some(hunt), &[1.0, 0.5, 0.0], 0.0)?;
+    handle.update();
+
+    // In a later update, bring the lead in over a second at its current position.
+    handle.say_music_layers(Some(hunt), &[1.0, 0.5, 1.0], 1.0)?;
+    handle.update();
+
+    // When the store publishes revised bytes, update the existing track identity.
+    handle.replace_music(hunt, saved)?;
+    handle.update();
+    Ok(())
+}
+```
+
+With a Chrome handle the same calls are:
+
+```js
+export function playHunt(handle, cooked, saved) {
+    const hunt = handle.addMusic(cooked);
+    handle.sayMusic(hunt, 0, [1, 0.5, 0]);
+    handle.update();
+
+    // In a later update.
+    handle.sayMusic(hunt, 1, [1, 0.5, 1]);
+    handle.update();
+
+    // After the store publishes revised bytes.
+    handle.replaceMusic(hunt, saved);
+    handle.update();
+}
+```
+
+Pass gains in the order returned by `music_layers` in Rust or `musicLayers` in Chrome. Omit the
+gains (or pass an empty list) for all ones. Saying the same track and target again doesn't restart
+the recording or a layer's move. A replacement must have the same names in the same order. If the
+track is current, the replacement starts at frame zero and cross-fades over one second. A track
+that isn't sounding uses the new recording the next time it plays.
 
 ## Connect the platform output
 

@@ -1,5 +1,6 @@
 //! Deterministic 48 kHz stereo audio mixing with no device required.
 mod handle;
+mod lease;
 mod mix;
 pub mod output;
 mod record;

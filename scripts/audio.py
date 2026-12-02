@@ -63,7 +63,6 @@ def metadata():
 
 
 def mismatch(frames, actual, expected):
-    build_native()
     original = run(NATIVE, "reference-bits", str(frames), capture=True).splitlines()
     observed = run("node", NODE, WASM, FIXTURES, "reference-bits", str(frames), capture=True).splitlines()
     for sample, (native, wasm) in enumerate(zip(original, observed)):
@@ -76,13 +75,16 @@ def mismatch(frames, actual, expected):
 
 def module():
     build_module()
+    build_native()
     expected = DIGEST.read_text().strip()
     data = metadata()
-    data.update(target="stand_in:chrome-webgpu", imports=[], retained_digest=expected, pulls={})
+    data.update(target="stand_in:chrome-webgpu", imports=[], retained_digest=expected, pulls={}, native_pulls={})
     for frames in (128, 512):
         actual = run("node", NODE, WASM, FIXTURES, "reference", str(frames), capture=True)
         data["pulls"][frames] = actual
-        if actual != expected:
+        native = run(NATIVE, "reference", str(frames), capture=True)
+        data["native_pulls"][frames] = native
+        if actual != expected or native != expected:
             data["first_difference"] = mismatch(frames, actual, expected)
             print(json.dumps(data, indent=2), flush=True)
             raise ValueError("the mix module's reference digest differs")

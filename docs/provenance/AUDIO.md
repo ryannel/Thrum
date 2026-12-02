@@ -89,13 +89,14 @@ corresponding product in `<store>/cas`.
 
 The asset view borrows product bytes. The mix's handle validates and stores one copy of the cooked
 bytes. An ordered transfer reserves that byte length, checks each new QOA header on the handle, then
-publishes an immutable prefix to the mix. Each of the three stream slots keeps one fixed QOA cursor
-and one optional cursor at the loop point. Neither a complete track nor a partly transferred track
+publishes an immutable prefix to the mix. Each of the three stream slots keeps fixed QOA cursors
+for up to four layers and their loop points. A version is pinned while a stream reads it and retired on the
+producer, outside the pull. Neither a complete track nor a partly transferred track
 retains decoded PCM.
 
 ## Listening room
 
-Both launches load the same five products from the
+Both launches load the same six products from the
 [listening-room assets](../../crates/thrum-audio/examples/listening-room/assets/).
 The asset names in the native example and the Chrome page are the names in this inventory.
 
@@ -106,6 +107,7 @@ The asset names in the native example and the Chrome page are the names in this 
 | `motor.sound` | Sum of 140 Hz and 280 Hz sines with amplitudes 0.13 and 0.04. The recipe below generates the clip | Mathematical waveform, no third-party recording | `69506ccda721bb3f690c9dddcebc6b33d06489309d6a2b5c27fcd14c8fa9edaa` |
 | `disco.music` | `title_1.wav` from cosmac's [8 Bit Disco Loop](https://opengameart.org/content/8-bit-disco-loop) | CC0 1.0 | `62a2950d4611013eb68b4a27a2f2a700d8a1634ec4e379c184f451dfa298fcdb` |
 | `swamp.music` | `freddie_swamp.ogg` from skrjablin's [6 genuinely C64 soundtracks released as public domain](https://opengameart.org/content/6-genuinely-c64-soundtracks-released-as-public-domain-may-2017) | CC0 1.0 | `34253b9ba488f85e7324d2e7538a861a1e638beea4a10bd3f9b78f87e57a6be9` |
+| `layers.music` | Thrum’s original 0.96 s two-layer phrase (see the recipe below) | Repository-authored mathematical waveform | `e6d120c4a934635ea7cbdfb6ee518ae9b7ce684a8f52697563d2e3d8e0f759f6` |
 
 The upstream downloads and their original SHA-256 values are
 [`100-CC0-wood-metal-SFX.zip`](https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip)
@@ -123,3 +125,20 @@ Convert each selected source to signed 16-bit mono PCM at 48 kHz with FFmpeg. Us
 Give each music WAV a same-stem `.music.json` containing `{"loop_seconds":0}`. Cook each WAV and its
 sidecar in its own source folder with `thrum-cook cook <source> <store>`. Copy the sound or music product
 from that store's `cas` folder under the matching name above.
+
+
+The layered phrase uses four 11,520-frame notes at 48 kHz in each recording. The bed uses
+130.81, 155.56, 196.00 and 155.56 Hz with stereo gains (1, 0.7). The answer uses 392.00, 466.16,
+523.25 and 466.16 Hz with gains (0.55, 1). For each note and frame `i`, use
+`t = i / 48000` and `min(1, i / 384, (11519 - i) / 1536) * exp(-7 * t)` as the envelope.
+Round `4500 * envelope * (sin(2*pi*note*t) + 0.24*sin(4*pi*note*t))` times each channel gain to
+the nearest PCM16 sample. Write stereo `bed.wav` and `answer.wav`, set
+`{"loop_seconds":0,"layers":["bed.wav","answer.wav"]}` in `layers.music.json`, and cook the folder.
+
+## Layered proof signals
+
+The buffer and output-tap proofs generate the stereo recordings from arithmetic in
+[`layered.rs`](../../crates/thrum-audio/src/diagnostics/layered.rs). Each layer has its own phase in
+a four-frame cycle and the replacement moves the signal to the opposite channel. The reference
+script prepends the previously retained single-layer sections without modifying their inputs.
+The cooker guards generate short WAV tones and layer-list edits at run time, with no imported audio.

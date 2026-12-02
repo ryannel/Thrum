@@ -14,7 +14,7 @@ use crate::{
     record::Transport,
     samples::{Bank, Lease},
     spatial,
-    tracks::Tracks,
+    tracks::TrackBank,
 };
 
 use music::{Music, MusicChange};
@@ -139,7 +139,7 @@ impl Mix {
         commands: Consumer<Command>,
         transport: Arc<Transport>,
         bank: Arc<Bank>,
-        tracks: Arc<Tracks>,
+        tracks: Arc<TrackBank>,
         state_reader: snapshot::Subscriber,
     ) -> Self {
         Self {
@@ -347,7 +347,7 @@ impl Mix {
             self.listener = snapshot.listener;
             self.volumes = snapshot.volumes;
             self.current = snapshot.volumes;
-            if let Some(change) = snapshot.music {
+            if let Some(change) = snapshot.music.take() {
                 self.music.change(change);
             }
             self.restore

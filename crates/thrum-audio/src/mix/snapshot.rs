@@ -87,7 +87,9 @@ impl Publisher {
             .swap(self.back | DIRTY, Ordering::AcqRel)
             & !DIRTY;
         // An unread snapshot reused by the publisher can release its sample leases here.
-        self.back_mut().emitters.fill_with(|| None);
+        let back = self.back_mut();
+        back.music = None;
+        back.emitters.fill_with(|| None);
     }
 }
 

@@ -2,7 +2,7 @@ import { AudioHandle } from '../../web/audio.mjs';
 
 const state = document.querySelector('#state');
 const silenced = new URL(location.href).searchParams.get('silenced') === '1';
-const paths = ['knock.sound', 'chime.sound', 'motor.sound', 'disco.music', 'swamp.music'];
+const paths = ['knock.sound', 'chime.sound', 'motor.sound', 'disco.music', 'swamp.music', 'layers.music'];
 
 async function load(path) {
     const response = await fetch(path);
@@ -11,7 +11,7 @@ async function load(path) {
 }
 
 async function startRoom() {
-    const [bytes, knock, chime, motor, disco, swamp] = await Promise.all([
+    const [bytes, knock, chime, motor, disco, swamp, layered] = await Promise.all([
         load('../../../../target/wasm32-unknown-unknown/release/thrum_audio.wasm'),
         ...paths.map(path => load('assets/' + path)),
     ]);
@@ -19,6 +19,8 @@ async function startRoom() {
     const shots = { knock: handle.addSound(knock), chime: handle.addSound(chime) };
     const loop = handle.addSound(motor);
     const tracks = { disco: handle.addMusic(disco), swamp: handle.addMusic(swamp) };
+    const layers = handle.addMusic(layered);
+    let answer = false;
     const output = await handle.open({
         followVisibility: true,
         ...(silenced ? { mode: 'silenced', tapFrames: 288000 } : {}),
@@ -41,6 +43,11 @@ async function startRoom() {
         let number;
         if (name in shots) number = handle.play(shots[name], { event: ++event });
         else if (name in tracks) handle.sayMusic(tracks[name], 0.5);
+        else if (name === 'layers' || name === 'answer') {
+            answer = name === 'answer' && !answer;
+            handle.sayMusic(layers, 0.5, [1, Number(answer)]);
+            document.querySelector('#answer').setAttribute('aria-pressed', String(answer));
+        }
         else if (name === 'silence') handle.sayMusic(null, 0.5);
         else if (name === 'cross') crossing = performance.now();
         else {
@@ -53,6 +60,9 @@ async function startRoom() {
         remember(name, number);
     };
     for (const button of document.querySelectorAll('button')) button.onclick = () => action(button.id);
+    addEventListener('keydown', event => {
+        if (event.key.toLowerCase() === 'l' && !event.repeat && output.state === 'running') action('answer');
+    });
     const frame = now => {
         if (crossing !== undefined) {
             const progress = Math.min(Math.max((now - crossing) / 900, 0), 1);

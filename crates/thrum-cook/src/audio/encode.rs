@@ -3,17 +3,35 @@ use thrum_asset::audio::qoa::{self, DEQUANT, FRAME_SAMPLES, Lms, SLICE_SAMPLES};
 pub(super) fn qoa(out: &mut Vec<u8>, pcm: &[i16], frames: u32, channels: u8) {
     out.extend(b"qoaf");
     out.extend(frames.to_be_bytes());
-    let width = usize::from(channels);
-    let mut state = [Lms {
-        history: [0; 4],
-        weights: [0, 0, -8192, 16384],
-    }; 2];
-    for frame in pcm.chunks(FRAME_SAMPLES as usize * width) {
+    let mut encoder = Encoder::new(channels);
+    for frame in pcm.chunks(FRAME_SAMPLES as usize * usize::from(channels)) {
+        encoder.frame(out, frame);
+    }
+}
+
+pub(super) struct Encoder {
+    channels: u8,
+    state: [Lms; 2],
+}
+
+impl Encoder {
+    pub(super) fn new(channels: u8) -> Self {
+        Self {
+            channels,
+            state: [Lms {
+                history: [0; 4],
+                weights: [0, 0, -8192, 16384],
+            }; 2],
+        }
+    }
+
+    pub(super) fn frame(&mut self, out: &mut Vec<u8>, frame: &[i16]) {
+        let width = usize::from(self.channels);
         out.extend(qoa::frame_header(
             u32::try_from(frame.len() / width).expect("one QOA frame"),
-            channels,
+            self.channels,
         ));
-        for lms in &mut state[..width] {
+        for lms in &mut self.state[..width] {
             // The next frame begins with the exact state serialized into its header.
             for value in lms.history.iter_mut().chain(&mut lms.weights) {
                 *value = (*value).clamp(i32::from(i16::MIN), i32::from(i16::MAX));
@@ -21,7 +39,7 @@ pub(super) fn qoa(out: &mut Vec<u8>, pcm: &[i16], frames: u32, channels: u8) {
             }
         }
         for slice in frame.chunks(SLICE_SAMPLES as usize * width) {
-            for (channel, lms) in state[..width].iter_mut().enumerate() {
+            for (channel, lms) in self.state[..width].iter_mut().enumerate() {
                 out.extend(encode_slice(lms, &slice[channel..], width).to_be_bytes());
             }
         }

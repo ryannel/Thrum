@@ -64,6 +64,10 @@ pub enum Error {
     UnknownMusic,
     /// The track was already registered complete.
     CompleteMusic,
+    /// A replacement must have the same names in the same order.
+    MusicLayerNames,
+    /// A music say must supply one finite gain per layer or none.
+    MusicLayerGains,
     /// A music fade must be finite, nonnegative and fit in the frame counter.
     FadeTime,
     /// A cooked sound or music product failed validation.
@@ -84,6 +88,8 @@ impl fmt::Display for Error {
             Self::MusicTableFull => "mix music table is full",
             Self::UnknownMusic => "music identity is not registered",
             Self::CompleteMusic => "the music track was supplied complete",
+            Self::MusicLayerNames => "replacement has a different list of music layers",
+            Self::MusicLayerGains => "expected one finite gain per music layer or none",
             Self::FadeTime => "music fade must be finite, nonnegative and fit in the frame counter",
             Self::Product(error) => return error.fmt(f),
         })

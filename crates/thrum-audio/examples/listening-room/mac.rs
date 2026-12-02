@@ -21,6 +21,8 @@ struct Room {
     motor: SoundId,
     disco: MusicId,
     swamp: MusicId,
+    layers: MusicId,
+    answer: bool,
     emitter: Option<EmitterId>,
     event: u64,
 }
@@ -67,6 +69,17 @@ impl Room {
             }
             "disco" => self.handle.say_music(Some(self.disco), 0.5)?,
             "swamp" => self.handle.say_music(Some(self.swamp), 0.5)?,
+            "layers" => {
+                self.answer = false;
+                self.handle
+                    .say_music_layers(Some(self.layers), &[1.0, 0.0], 0.5)?;
+            }
+            "l" | "L" => {
+                self.answer = !self.answer;
+                let gain = if self.answer { 1.0 } else { 0.0 };
+                self.handle
+                    .say_music_layers(Some(self.layers), &[1.0, gain], 0.5)?;
+            }
             "silence" => self.handle.say_music(None, 0.5)?,
             _ => writeln!(io::stderr().lock(), "Unknown control {action}")?,
         }
@@ -148,6 +161,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let motor = handle.add_cooked_sound(include_bytes!("assets/motor.sound"))?;
     let disco = handle.add_music(include_bytes!("assets/disco.music"))?;
     let swamp = handle.add_music(include_bytes!("assets/swamp.music"))?;
+    let layers = handle.add_music(include_bytes!("assets/layers.music"))?;
 
     let mut room = Room {
         handle,
@@ -156,6 +170,8 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         motor,
         disco,
         swamp,
+        layers,
+        answer: false,
         emitter: None,
         event: 0,
     };
@@ -172,7 +188,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if !args.script {
         writeln!(
             io::stdout().lock(),
-            "Enter knock, chime, left, center, right, park, disco, swamp, silence, or quit."
+            "Enter knock, chime, left, center, right, park, disco, swamp, layers, L, silence, or quit."
         )?;
         thread::spawn(move || {
             for line in io::stdin().lock().lines() {

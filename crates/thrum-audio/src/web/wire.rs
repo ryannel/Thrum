@@ -8,7 +8,7 @@ use crate::{
     mix::{
         Command, EmitterVoice, StateChange,
         music::{
-            MusicChange, Request,
+            LayerGain, MusicChange, Request, Selection,
             checkpoint::{MusicCheckpoint, StreamCheckpoint},
         },
     },
@@ -129,9 +129,14 @@ pub(super) fn state(revision: u64, change: &StateChange) -> Row {
         }
         StateChange::Music(change) => {
             row[0] = MUSIC;
-            row[2] = optional(change.request.track.map(|id| id.index() as u64));
+            if let Some(selection) = &change.request.selection {
+                row[2] = u64::from(selection.track.get().key);
+                row[9] = selection.id.index() as u64 + 1;
+            }
+            row[5..9].copy_from_slice(&change.request.gains.map(float));
             row[3] = u64::from(change.request.frames);
             row[4] = change.number;
+            row[10] = change.replaces_say.unwrap_or(0);
         }
         StateChange::Emitter(slot, voice, range_exit) => {
             row[0] = EMITTER;
@@ -157,7 +162,11 @@ pub(super) fn snapshot_emitter(row: &mut Row, revision: u64, slot: usize, voice:
     row[9..16].copy_from_slice(&settings(voice.settings));
 }
 
-pub(super) fn read_command(row: &Row, lease: impl FnOnce(usize) -> Lease) -> Command {
+pub(super) fn read_command(
+    row: &Row,
+    lease: impl FnOnce(usize) -> Lease,
+    music: impl FnOnce(u32, MusicId) -> Selection,
+) -> Command {
     let change = match row[0] {
         PLAY => {
             let result = read_outcome(&row[12..]);
@@ -186,10 +195,12 @@ pub(super) fn read_command(row: &Row, lease: impl FnOnce(usize) -> Lease) -> Com
         }),
         MUSIC => StateChange::Music(MusicChange {
             request: Request {
-                track: row[2].checked_sub(1).map(|id| MusicId(index(id))),
+                selection: (row[2] != 0).then(|| music(key(row[2]), MusicId(index(row[9] - 1)))),
+                gains: std::array::from_fn(|layer| f32_from(row[5 + layer])),
                 frames: u32::try_from(row[3]).expect("serialized frame count"),
             },
             number: row[4],
+            replaces_say: (row[10] != 0).then_some(row[10]),
         }),
         EMITTER => StateChange::Emitter(
             index(row[2]),
@@ -244,56 +255,85 @@ pub(super) fn read_record(row: Row) -> Record {
     }
 }
 
+fn key(word: u64) -> u32 {
+    u32::try_from(word).expect("word originated as a music version")
+}
+
 pub(super) fn write_music_checkpoint(checkpoint: MusicCheckpoint, rows: &mut [Row]) {
     let [header, streams @ ..] = rows else {
         unreachable!("music checkpoint always includes a header");
     };
+    header.fill(0);
     let (elapsed, length) = checkpoint.fade.unwrap_or_default();
-    let request = checkpoint.pending;
-    header[..7].copy_from_slice(&[
+    header[..4].copy_from_slice(&[
         checkpoint.last_command,
         optional(checkpoint.current.map(|slot| slot as u64)),
         u64::from(elapsed),
         u64::from(length),
-        optional(
-            request
-                .and_then(|req| req.track)
-                .map(|id| id.index() as u64),
-        ),
-        request.map_or(0, |req| u64::from(req.frames)),
-        u64::from(request.is_some()),
     ]);
+    if let Some(request) = checkpoint.pending {
+        if let Some(selection) = request.selection {
+            header[4] = u64::from(selection.track.get().key);
+            header[7] = selection.id.index() as u64 + 1;
+        }
+        header[5] = u64::from(request.frames);
+        header[6] = 1;
+        header[8..12].copy_from_slice(&request.gains.map(float));
+    }
     for (row, stream) in streams.iter_mut().zip(checkpoint.streams) {
-        row[..3].copy_from_slice(&stream.map_or([0; 3], |stream| {
-            [
-                stream.id.index() as u64 + 1,
+        row.fill(0);
+        if let Some(stream) = stream {
+            row[..4].copy_from_slice(&[
+                u64::from(stream.selection.track.get().key),
                 u64::from(stream.position),
                 float(stream.outgoing_gain),
-            ]
-        }));
+                stream.selection.id.index() as u64 + 1,
+            ]);
+            for (layer, gain) in stream.gains.into_iter().enumerate() {
+                let start = 4 + layer * 3;
+                row[start..start + 3].copy_from_slice(&[
+                    gain.value.to_bits(),
+                    gain.step.to_bits(),
+                    (u64::from(gain.left) << 32) | float(gain.target),
+                ]);
+            }
+        }
     }
 }
 
-pub(super) fn read_music_checkpoint(rows: &[Row]) -> MusicCheckpoint {
+pub(super) fn read_music_checkpoint(
+    rows: &[Row],
+    music: impl Fn(u32, MusicId) -> Selection,
+) -> MusicCheckpoint {
     let [header, ref streams @ ..] = rows[..MUSIC_CHECKPOINT_ROWS] else {
         unreachable!("music checkpoint always includes three stream slots");
     };
     let frame = |word| u32::try_from(word).expect("serialized frame count");
-    let track = |word: u64| word.checked_sub(1).map(|id| MusicId(index(id)));
+    let track = |version, id| (version != 0).then(|| music(key(version), MusicId(index(id - 1))));
     MusicCheckpoint {
         last_command: header[0],
         current: header[1].checked_sub(1).map(index),
         fade: (header[3] != 0).then(|| (frame(header[2]), frame(header[3]))),
         pending: (header[6] != 0).then(|| Request {
-            track: track(header[4]),
+            selection: track(header[4], header[7]),
             frames: frame(header[5]),
+            gains: std::array::from_fn(|layer| f32_from(header[8 + layer])),
         }),
         streams: std::array::from_fn(|slot| {
             let row = &streams[slot];
-            track(row[0]).map(|id| StreamCheckpoint {
-                id,
+            track(row[0], row[3]).map(|selection| StreamCheckpoint {
+                selection,
                 position: frame(row[1]),
                 outgoing_gain: f32_from(row[2]),
+                gains: std::array::from_fn(|layer| {
+                    let start = 4 + layer * 3;
+                    LayerGain {
+                        value: f64::from_bits(row[start]),
+                        step: f64::from_bits(row[start + 1]),
+                        target: f32_from(row[start + 2] & u64::from(u32::MAX)),
+                        left: frame(row[start + 2] >> 32),
+                    }
+                }),
             })
         }),
     }

@@ -10,10 +10,11 @@ use std::{
 };
 
 use crate::{
-    Config, EmitterId, Handle, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId,
+    Config, EmitterId, Error, Handle, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId,
     VoiceSettings, Volumes,
-    mix::{Command, StateChange, snapshot::Snapshot},
+    mix::{Command, StateChange, music::Selection, snapshot::Snapshot},
     samples::{Clip, Samples},
+    tracks::{Data, Track, Tracks},
 };
 use wire::{MUSIC_CHECKPOINT_ROWS, Row, WORDS};
 
@@ -32,6 +33,9 @@ struct Receiver {
     slots: BTreeMap<usize, usize>,
     sounds: BTreeMap<usize, Vec<u8>>,
     retired: Vec<(usize, usize)>,
+    tracks: Tracks,
+    music: BTreeMap<u32, (usize, u32)>,
+    retired_music: Vec<(u32, usize)>,
     snapshot: Snapshot,
     phases: Vec<(u64, f64)>,
 }
@@ -63,6 +67,17 @@ impl Receiver {
         )
     }
 
+    fn music_selection(&self, key: u32, id: MusicId) -> Selection {
+        let &(slot, _) = self
+            .music
+            .get(&key)
+            .expect("music version was sent before use");
+        Selection {
+            id,
+            track: self.tracks.lease(slot),
+        }
+    }
+
     fn release(&mut self, key: usize) {
         self.sounds.remove(&key);
         if let Some(slot) = self.slots.remove(&key) {
@@ -75,7 +90,11 @@ impl Receiver {
         self.snapshot.music = None;
         self.snapshot.emitters.fill_with(|| None);
         for row in rows {
-            let Command::State(_, change) = wire::read_command(row, |slot| self.lease(slot)) else {
+            let Command::State(_, change) = wire::read_command(
+                row,
+                |slot| self.lease(slot),
+                |key, id| self.music_selection(key, id),
+            ) else {
                 unreachable!("only desired state can be restored");
             };
             match change {
@@ -152,6 +171,9 @@ extern "C" fn audio_web_init(
                 slots: BTreeMap::new(),
                 sounds: BTreeMap::new(),
                 retired: Vec::with_capacity(slots),
+                tracks: Tracks::new(sounds + commands * 2 + 20),
+                music: BTreeMap::new(),
+                retired_music: Vec::new(),
                 snapshot: Snapshot::new(config.emitters),
                 phases: Vec::with_capacity(config.emitters),
             }),
@@ -241,6 +263,52 @@ extern "C" fn audio_web_page_music(size: usize) -> usize {
             .add_music(&web.bytes[..size])
             .map_or(0, |id| id.index() + 1)
     })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_replace_music(track: usize, size: usize) -> u32 {
+    with_web(|web| {
+        let Some(id) = track.checked_sub(1).map(MusicId) else {
+            return 1;
+        };
+        match web.connection.handle.replace_music(id, &web.bytes[..size]) {
+            Ok(()) => 0,
+            Err(Error::MusicLayerNames) => 2,
+            Err(_) => 1,
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_music_version(track: usize) -> u32 {
+    with_web(|web| {
+        let Some((id, (key, slot, header))) = track.checked_sub(1).map(MusicId).and_then(|id| {
+            web.connection
+                .handle
+                .web_music_version(id)
+                .map(|version| (id, version))
+        }) else {
+            return 0;
+        };
+        let names = web
+            .connection
+            .handle
+            .music_layers(id)
+            .expect("registered music");
+        web.rows[0][..3].copy_from_slice(&[slot as u64, header as u64, names.len() as u64]);
+        let mut start = 0;
+        for (i, name) in names.enumerate() {
+            web.rows[0][3 + i] = name.len() as u64;
+            web.bytes[start..start + name.len()].copy_from_slice(name.as_bytes());
+            start += name.len();
+        }
+        key
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_music_pinned(slot: usize, key: u32) -> bool {
+    with_web(|web| web.connection.handle.web_music_pinned(slot, key))
 }
 
 #[unsafe(no_mangle)]
@@ -334,11 +402,15 @@ extern "C" fn audio_web_volumes() {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_say_music(track: usize, fade_seconds: f64) -> bool {
+extern "C" fn audio_web_say_music(track: usize, fade_seconds: f64, layers: usize) -> bool {
     with_web(|web| {
         web.connection
             .handle
-            .say_music(track.checked_sub(1).map(MusicId), fade_seconds)
+            .say_music_layers(
+                track.checked_sub(1).map(MusicId),
+                &web.settings[..layers],
+                fade_seconds,
+            )
             .is_ok()
     })
 }
@@ -358,6 +430,7 @@ extern "C" fn audio_web_page_start(epoch: u64) {
     with_web(|web| {
         let connection = &mut web.connection;
         connection.handle.web_start(epoch);
+        connection.mix.web_release_snapshot_music();
     });
 }
 
@@ -378,8 +451,8 @@ extern "C" fn audio_web_page_snapshot() -> usize {
         rows[0] = wire::state(revision, &StateChange::Listener(requested.listener));
         rows[1] = wire::state(revision, &StateChange::Volumes(requested.volumes));
         let mut count = 2;
-        if let Some(change) = requested.music {
-            rows[count] = wire::state(revision, &StateChange::Music(change));
+        if let Some(change) = &requested.music {
+            rows[count] = wire::state(revision, &StateChange::Music(change.clone()));
             count += 1;
         }
         // An empty slot has no row. The receiver clears the previous desired state first.
@@ -513,8 +586,17 @@ extern "C" fn audio_web_worklet_sound(
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_worklet_release(key: usize) {
-    with_web(|web| web.target().release(key));
+extern "C" fn audio_web_worklet_release(key: u32, music: bool) {
+    with_web(|web| {
+        let receiver = web.target();
+        if music {
+            if let Some((slot, _)) = receiver.music.remove(&key) {
+                receiver.retired_music.push((key, slot));
+            }
+        } else {
+            receiver.release(key as usize);
+        }
+    });
 }
 
 #[unsafe(no_mangle)]
@@ -532,19 +614,44 @@ extern "C" fn audio_web_worklet_released() -> usize {
             receiver.samples.retire(slot);
             false
         });
+        receiver.retired_music.retain(|&(key, slot)| {
+            if released == keys.len() || receiver.tracks.is_pinned(slot) {
+                return true;
+            }
+            keys[released] = u64::from(key) | (1 << 32);
+            released += 1;
+            receiver.tracks.retire(slot);
+            false
+        });
         released
     })
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_worklet_music(track: usize, length: usize, first: bool) -> bool {
+extern "C" fn audio_web_worklet_music(key: u32, length: usize, first: bool) -> bool {
     with_web(|web| {
         let bytes = &web.bytes[..length];
-        let handle = &mut web.connection.handle;
+        let receiver = web.receiver.as_mut().expect("worklet instance");
         if first {
-            handle.web_begin_music(MusicId(track - 1), bytes).is_ok()
+            if receiver.music.contains_key(&key) {
+                return false;
+            }
+            let Ok((data, next)) = Handle::music_transfer(bytes) else {
+                return false;
+            };
+            let Some(slot) = receiver.tracks.try_add(Track { key, data }) else {
+                return false;
+            };
+            receiver.music.insert(key, (slot, next));
+            true
         } else {
-            handle.append_music(MusicId(track - 1), bytes).is_ok()
+            let Some((slot, next)) = receiver.music.get_mut(&key) else {
+                return false;
+            };
+            let Data::Arriving(transfer) = &receiver.tracks.get(*slot).data else {
+                return false;
+            };
+            transfer.append(bytes, next).is_ok()
         }
     })
 }
@@ -564,9 +671,11 @@ extern "C" fn audio_web_worklet_frame(commands: usize, snapshot: usize, epoch: u
             );
         }
         for row in &web.rows[..commands] {
-            connection
-                .handle
-                .web_enqueue(wire::read_command(row, |slot| receiver.lease(slot)));
+            connection.handle.web_enqueue(wire::read_command(
+                row,
+                |slot| receiver.lease(slot),
+                |key, id| receiver.music_selection(key, id),
+            ));
         }
     });
 }
@@ -618,7 +727,10 @@ extern "C" fn audio_web_worklet_restore(count: usize) {
         );
         web.connection
             .mix
-            .web_restore_music(wire::read_music_checkpoint(&web.rows[..count]));
+            .web_restore_music(wire::read_music_checkpoint(
+                &web.rows[..count],
+                |key, id| receiver.music_selection(key, id),
+            ));
         receiver.phases.extend(
             web.rows[MUSIC_CHECKPOINT_ROWS..count]
                 .iter()
