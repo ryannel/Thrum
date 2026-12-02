@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 39 modules done · 18 in progress · 0 to come
+20 of 40 modules done · 19 in progress · 1 to come
 
 ### Needs you now
 
@@ -264,25 +264,33 @@ A planner or the lead chose each of these where your words left it open. Each st
 - DEAD-CODE assumes: the serial transaction visits are deleted, about 190 lines. They are not copies of the chunked visit: they give a callback a mutable context in slot order and can visit a query that is not indexed. Nothing uses either ability. The other choice keeps one ordered mutable visit. ([plan](DEAD-CODE/PLAN.md))
 - DEAD-CODE assumes: the game's state projection, about 650 lines, and the crate `thrum-content-runtime`, about 180, are deleted once `HOST` WP3 has removed the host they sit in. The projection copies every committed page's changes for a reader that was never built, and the crate has no producer. The other choice keeps either for a reader you still expect. ([plan](DEAD-CODE/PLAN.md))
 - GAME-SDK assumes: SDK work packages never take a builder V1 is waiting for. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: your yes to 3D collision queries brings camera pitch and a boom that avoids the level with it, as [that entry](GAME-SDK/DESIGN.md#camera-pitch-and-rigs) said. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: the two engine modules your yeses need are `SIM-3D` and `AUDIO`, each planned by its own planner. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a pad works on the Mac and in Chrome. The phone stays touch alone in the first release. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: you judge how a pad feels and how a game sounds once, in WP19, with a pad in hand. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: [round 4's smaller additions](GAME-SDK/DESIGN.md#what-round-4-found), beyond the four you were told of, are wanted. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a save's kept entities come back under the kept parents they hung from, and a relic on a player's back comes back on the ground. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: one terrain is drawn and stood on from one source, and a level may place things that are drawn and not solid. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: in a 3D game, an edit that changes a mesh's or a terrain's shape waits for the game to be started again, and an edit to how it looks is redrawn at once. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a host with no window continues a saved run only through the standard lobby, reads its save once as it starts, and takes no save or restore asked for by a player's screen. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: only a named function draws from `Random`. A closure or a function pointer that asks for it is refused with a message, because neither has a name that is the same in every build. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: two functions that take `Random` may not share a name. The game is refused when it starts, and one is renamed. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: your yes to 3D collision queries brings [camera pitch and a boom that avoids the level](GAME-SDK/DESIGN.md#camera-pitch-and-rigs). ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: your yeses need two engine modules, `SIM-3D` and `AUDIO`. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a pad works on the Mac and in Chrome. The phone stays touch alone. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: you judge how a pad feels and how a game sounds once, in WP19. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: [round 4's smaller additions](GAME-SDK/DESIGN.md#what-round-4-found) are wanted. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a save's kept entities come back under their kept parents, and a relic on a player's back comes back on the ground. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a terrain is drawn and stood on from one source, and a level may place things that are drawn and not solid. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: in 3D, an edit to a mesh's or a terrain's shape waits for the next start, and an edit to its look is redrawn at once. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a host with no window continues a saved run only through the standard lobby, reads its save once as it starts, and takes no save or restore from a player's screen. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: only a named function draws from `Random`. A closure or a function pointer that asks is refused. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: two functions that take `Random` may not share a name. The game is refused when it starts. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, and are not counted. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a draw is the same in every build by one version of the compiler, and may differ under another version. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a draw is the same in every build by one version of the compiler, and may differ under another. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a phase's length is fixed before its enter functions run, so a `lasts` function cannot read what they set up. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a scene resumed from a save carries on its phase's clock and nothing else. The scene's own time, `Tick::in_scene()`, starts again, and a game that wants it kept saves it. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: at a game's crate root only the module is named `rules`. The check refuses anything else of that name. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a separate rules library must have a Rust crate name distinct from the other targets linked into the game. The author can keep the dependency alias when renaming a conflicting game target. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a phase's length is fixed before its enter functions run, so `lasts` cannot read what they set up. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` starts again. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: at a game's crate root only the module is named `rules`. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a separate rules library needs a crate name distinct from the game's other linked targets. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a test, and a program Cargo built alone, are held to that name only when the check next runs. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: the 3D work packages come after the 2D and online ones the swarm game needs. WP4 is parked until `RAY-TRACING` WP6 and `MESH-SHADING` WP3 are Done. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: nothing is published. The package would be `thrum-engine`, still `thrum` in a game's code, because `thrum` on crates.io is someone else's. Publishing and the licence are yours. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. The other course is publishing our patched wgpu copies. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: code hot reload is a rebuild and a restart that keeps the world, not code patched into a running game, and is refused in a match. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: the inspector, the profiles and the network panel open as a browser page beside the game, from a key. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: an invite code arrives by a link, a paste or a launch argument. Typing one waits for the text field. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a Mac app export is not signed, the Xcode project runs on the simulator only, and the book's site is built into a folder. Signing and putting the site on the web are yours. ([plan](GAME-SDK/PLAN.md))
 - SIM-3D assumes: shapes are spheres, capsules and cuboids, and a level's fixed collision is models' triangles, terrain heights and boxes, as the game SDK's design names them. A cuboid can be turned and scaled, but nothing spins or is pushed: no rigid bodies. ([plan](SIM-3D/PLAN.md))
 - SIM-3D assumes: a model's triangles and a terrain stop a shape from both sides and have no inside. A box is solid through. ([plan](SIM-3D/PLAN.md))
 - SIM-3D assumes: the sizes proved are 10,000 colliders with up to 2,000 of them asking each tick, V1's representative scene, and worlds within 32,768 units of the origin, which holds the showcase's 36 km terrain. A question asked farther out is refused, because a contact there would be coarser than the game is told it is. ([plan](SIM-3D/PLAN.md))
@@ -297,9 +305,16 @@ A planner or the lead chose each of these where your words left it open. Each st
 - AUDIO assumes: music is kept in a light compressed form, QOA, at about 2.3 MB a minute in stereo, because its small decoder runs the same way on every target. It is lossy. If you hear hiss or grit in music at that sitting, the codec is changed inside this module and no game changes. ([plan](AUDIO/PLAN.md))
 - AUDIO assumes: the targets are the Mac, Chrome and the iPhone simulator, which proves function only. A physical iPhone, Safari, Firefox, Windows and Linux are designed for and not run. ([plan](AUDIO/PLAN.md))
 - AUDIO assumes: in Chrome a game is silent until the player's first key press or click, because browsers start sound that way. Showing a player that is the game SDK's. ([plan](AUDIO/PLAN.md))
+- AUDIO assumes: "layered music" means up to four recordings of one piece, cut to one length, that play in step while the game turns each up and down. Moving from one section of a piece to another on a beat is not built. ([plan](AUDIO/PLAN.md))
+- AUDIO assumes: a saved music file is heard in the running game from its start, with a one-second cross-fade, and not from where the old one had reached. ([plan](AUDIO/PLAN.md))
 - AUDIO assumes: "streamed music" means a track is played from its compressed form and never held decoded. In Chrome the game still downloads the whole compressed track before it can start, about 2.3 MB for each minute of stereo, so a track's first play waits for that download. Music that starts while it is still downloading is left out. ([plan](AUDIO/PLAN.md))
 - V1-FRAME-COST assumes: Chrome matches the Mac’s 67% pixel workload by using the same output dimensions for its canvas. Its shipped output scale remains 100%. ([plan](V1-FRAME-COST/PLAN.md))
 - V1-FRAME-COST assumes: “Lands cheaply” gives horizon reuse one focused repair and comparison. If either the contracts or integrated non-regression remain unresolved, restore redraw and assign zero recovery. ([plan](V1-FRAME-COST/PLAN.md))
+- MATCH-HOSTING assumes: the first hosted form is one rented Linux machine that runs the service and every match's host, in one region. Starting a host near the players through a provider such as Fly.io or Edgegap is WP5, planned once you choose a provider. ([plan](MATCH-HOSTING/PLAN.md))
+- MATCH-HOSTING assumes: anyone who has the game can start a match. There are no accounts. The service is protected by limits you set: how many matches run at once, and how often one address may ask. ([plan](MATCH-HOSTING/PLAN.md))
+- MATCH-HOSTING assumes: nothing is deployed, rented or registered by an agent. WP1 and WP2 run on this Mac, with a Linux container standing in for a rented machine, and WP4 is your step. ([plan](MATCH-HOSTING/PLAN.md))
+- MATCH-HOSTING assumes: a friend joins by a link that carries the code, or by pasting the code. Typing a code into the game waits for the interface's text field. ([plan](MATCH-HOSTING/PLAN.md))
+- MATCH-HOSTING assumes: a match still ends when its host does, and the service forgets its matches if it is restarted. Matches that are running carry on. ([plan](MATCH-HOSTING/PLAN.md))
 - A name in the glossary waits for your agreement: Game SDK (the planner chose the name and the crate's name, `thrum`)
 - A name in the glossary waits for your agreement: Scene (the planner chose this meaning for game code)
 - A name in the glossary waits for your agreement: Rule (the planner chose "rule" over "system" and "behaviour" for game code)
@@ -340,6 +355,15 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Apron (the planner chose "apron" over "halo", "ghost cells" and "border")
 - A name in the glossary waits for your agreement: Cast width (the planner chose the name)
 - A name in the glossary waits for your agreement: Held pair (the planner chose the name)
+- A name in the glossary waits for your agreement: Tool (the planner chose `thrum` for the program and `thrum-cli` for its package, in place of `cargo play`)
+- A name in the glossary waits for your agreement: Dev link (the planner chose the name)
+- A name in the glossary waits for your agreement: Dev edit (the planner chose the name)
+- A name in the glossary waits for your agreement: Tools page (the planner chose the name)
+- A name in the glossary waits for your agreement: Export (the planner chose it over "build" and "bundle")
+- A name in the glossary waits for your agreement: Match service (the planner chose the name, to keep "lobby" for the scene and "host" for the process that runs a match)
+- A name in the glossary waits for your agreement: Invite code (the planner chose "invite code" over "join code", and keeps "ticket" for the address and certificate hash it stands for)
+- A name in the glossary waits for your agreement: Launch contract (the planner chose the name)
+- A name in the glossary waits for your agreement: Layer (the planner chose "layer" over "stem", and "music layer" where a collision layer could be meant)
 
 ### Now and next
 
@@ -351,8 +375,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7): Not Started · [plan](PUDDLES/PLAN.md)
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7): Not Started · [plan](TEST-SUPPORT/PLAN.md)
 - The test supervisor reports the case outcome and exact retries recover under sustained contention (GATE-TIME WP23): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP23-review.md)
-- A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
+- GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
+- AUDIO's design: Design Ready for Review · [design](AUDIO/DESIGN.md) · [plan](AUDIO/PLAN.md)
 - Both routes have a measured outcome for the 8.33 ms tail at 67% output (V1-FRAME-COST WP8): Not Started · [plan](V1-FRAME-COST/PLAN.md)
+- MATCH-HOSTING's design: Design Ready for Review · [design](MATCH-HOSTING/DESIGN.md) · [plan](MATCH-HOSTING/PLAN.md)
 
 ### Recently done
 
@@ -511,7 +537,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP23 of 23 · In Progress |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP3 of 22 · In Progress |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | Design Ready for Review |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Design Ready for Review |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP8 of 10 · Not Started |
+| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | Design Ready for Review |
