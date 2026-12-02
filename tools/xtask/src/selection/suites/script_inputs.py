@@ -34,42 +34,8 @@ def name(node):
     return None
 
 
-def checkout_path(node, paths, source):
-    """Recognize path expressions anchored in this checkout, not scratch fixture strings."""
-    if isinstance(node, ast.Name):
-        return paths.get(node.id)
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-        base, child = checkout_path(node.left, paths, source), text(node.right)
-        if base is not None and child is not None:
-            return base / child
-    if isinstance(node, ast.Attribute) and node.attr == "parent":
-        base = checkout_path(node.value, paths, source)
-        return None if base is None else base.parent
-    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute):
-        if node.value.attr == "parents" and isinstance(node.slice, ast.Constant):
-            index = node.slice.value
-            base = checkout_path(node.value.value, paths, source)
-            if base is not None and type(index) is int and 0 <= index < len(base.parents):
-                return base.parents[index]
-    if isinstance(node, ast.Call):
-        if name(node.func) in {"Path", "pathlib.Path"} and len(node.args) == 1:
-            if name(node.args[0]) == "__file__":
-                return source
-            return checkout_path(node.args[0], paths, source)
-        if isinstance(node.func, ast.Attribute):
-            base = checkout_path(node.func.value, paths, source)
-            if base is not None:
-                if node.func.attr in {"resolve", "absolute"} and not node.args:
-                    return base
-                if node.func.attr == "with_name" and len(node.args) == 1:
-                    child = text(node.args[0])
-                    if child and "/" not in child:
-                        return base.parent / child
-    return None
-
-
-class CommandOperands(ast.NodeVisitor):
-    """Follow argv from a launch back to source in the same Python module."""
+class PythonSource(ast.NodeVisitor):
+    """Index lexical bindings and calls without running the module."""
 
     def __init__(self, tree):
         self.module = tree
@@ -77,6 +43,7 @@ class CommandOperands(ast.NodeVisitor):
         self.scopes = {}
         self.parents = {}
         self.bindings = defaultdict(list)
+        self.imports = {}
         self.functions = {}
         self.returns = defaultdict(list)
         self.arguments = defaultdict(list)
@@ -132,6 +99,26 @@ class CommandOperands(ast.NodeVisitor):
         if isinstance(node.target, ast.Name) and node.value is not None:
             self.bindings[self.scope, node.target.id].append(node.value)
         self.generic_visit(node)
+
+    def visit_Import(self, node):
+        for alias in node.names:
+            top, *tail = alias.name.split(".")
+            self.bindings[self.scope, alias.asname or top].append(alias)
+            self.imports[alias] = (node, () if alias.asname else tuple(tail))
+
+    def visit_ImportFrom(self, node):
+        for alias in node.names:
+            self.bindings[self.scope, alias.asname or alias.name].append(alias)
+            self.imports[alias] = (node, ())
+
+    def visit_For(self, node):
+        if isinstance(node.target, ast.Name):
+            # Literal inputs also cover the small batches copied into test fixtures.
+            values = node.iter.elts if isinstance(node.iter, (ast.List, ast.Tuple)) else [node]
+            self.bindings[self.scope, node.target.id].extend(values)
+        self.generic_visit(node)
+
+    visit_AsyncFor = visit_For
 
     def visit_Call(self, node):
         self.calls.append(node)
@@ -208,12 +195,12 @@ class CommandOperands(ast.NodeVisitor):
             for rest in self.elements(elements[index + 1:], seen):
                 yield (*elements[:index], *part, *rest)
 
-    def scripts(self, call, paths, source):
+    def scripts(self, call, checkout, source):
         keywords = {kw.arg: kw.value for kw in call.keywords}
         cwd = keywords.get("cwd")
         if cwd is not None and not any(
             text(value) == "." or isinstance(value, ast.Constant) and value.value is None
-            or checkout_path(value, paths, source) == Path(".")
+            or Path(".") in checkout.paths(value, source)
             for value, _ in self.values(cwd)
         ):
             return
@@ -241,98 +228,168 @@ class CommandOperands(ast.NodeVisitor):
                         break
 
 
-def python_inputs(source, candidates):
-    with tokenize.open(source) as stream:
-        tree = ast.parse(stream.read(), filename=str(source))
-    nodes = list(ast.walk(tree))
-    commands = CommandOperands(tree)
-    paths = {}
-    choices = None
-    choice_name = MODULE_CHOICES.get(str(source))
-    # Repository roots and fixed paths are established by module-level bindings.
-    # Do not let a scratch path named 'root' stand in for the checkout.
-    for node in nodes[0].body:
-        if isinstance(node, ast.Assign):
-            path = checkout_path(node.value, paths, source)
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    paths[target.id] = path
-                    if choice_name == target.id and isinstance(node.value, (ast.List, ast.Tuple)):
-                        choices = [text(value) for value in node.value.elts]
+def modules(base, dotted):
+    parts = dotted.split(".") if dotted else []
+    if not all(part.isidentifier() for part in parts):
+        return
+    for part in parts:
+        base /= part
+        yield base / "__init__.py"
+    if parts:
+        yield base.with_suffix(".py")
 
+
+def import_bases(source, dotted, level=0):
+    if level:
+        if level <= len(source.parents):
+            yield source.parents[level - 1]
+    else:
+        yield SCRIPTS
+        if dotted == "scripts" or dotted.startswith("scripts."):
+            yield Path(".")
+        elif source.parent != SCRIPTS:
+            # Executed scripts can also import from the directory of their entry point.
+            yield source.parent
+
+
+class Checkout:
+    """Resolve checkout-rooted paths through local bindings and Python imports."""
+
+    def __init__(self, candidates):
+        self.candidates = candidates
+        self.sources = {}
+
+    def python(self, source):
+        if source not in self.sources:
+            with tokenize.open(source) as stream:
+                tree = ast.parse(stream.read(), filename=str(source))
+            self.sources[source] = PythonSource(tree)
+        return self.sources[source]
+
+    def exports(self, source, dotted, level, members, seen):
+        if not members:
+            return
+        if len(members) > 1:
+            # The next component can be a submodule or a re-export of one.
+            child = ".".join(filter(None, (dotted, members[0])))
+            yield from self.exports(source, child, level, members[1:], seen)
+        for base in import_bases(source, dotted, level):
+            module = base.joinpath(*dotted.split(".")) if dotted else base
+            for path in (module / "__init__.py", module.with_suffix(".py")) if dotted else (
+                module / "__init__.py",
+            ):
+                if str(path) not in self.candidates or not LocalPath(path).is_file():
+                    continue
+                code = self.python(path)
+                for value in code.bindings.get((code.module, members[0]), ()):
+                    yield from self.paths(value, path, seen, members[1:])
+
+    def paths(self, node, source, seen=frozenset(), members=()):
+        """Follow real path expressions, never interpreting an unanchored filename as checkout data."""
+        code = self.python(source)
+        for value, visited in code.values(node, seen):
+            if isinstance(value, ast.Attribute):
+                if value.attr == "parent" and not members:
+                    for base in self.paths(value.value, source, visited):
+                        yield base.parent
+                yield from self.paths(value.value, source, visited, (value.attr, *members))
+            elif isinstance(value, ast.alias):
+                statement, prefix = code.imports[value]
+                if members[:len(prefix)] != prefix:
+                    continue
+                if isinstance(statement, ast.Import):
+                    dotted, level, exported = value.name, 0, members[len(prefix):]
+                else:
+                    dotted, level, exported = statement.module or "", statement.level, (value.name, *members)
+                yield from self.exports(source, dotted, level, exported, visited)
+            elif not members:
+                if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Div):
+                    for child, branch in code.values(value.right, visited):
+                        if (part := text(child)) is not None:
+                            for base in self.paths(value.left, source, branch):
+                                yield base / part
+                elif isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute):
+                    if value.value.attr == "parents" and isinstance(value.slice, ast.Constant):
+                        index = value.slice.value
+                        for base in self.paths(value.value.value, source, visited):
+                            if type(index) is int and 0 <= index < len(base.parents):
+                                yield base.parents[index]
+                elif isinstance(value, ast.Call):
+                    if name(value.func) in {"Path", "pathlib.Path"} and len(value.args) == 1:
+                        if name(value.args[0]) == "__file__":
+                            yield source
+                        else:
+                            yield from self.paths(value.args[0], source, visited)
+                    elif isinstance(value.func, ast.Attribute):
+                        for base in self.paths(value.func.value, source, visited):
+                            if value.func.attr in {"resolve", "absolute"} and not value.args:
+                                yield base
+                            if value.func.attr == "with_name" and len(value.args) == 1:
+                                child = text(value.args[0])
+                                if child and "/" not in child:
+                                    yield base.parent / child
+
+
+def python_inputs(source, checkout):
+    commands = checkout.python(source)
+    nodes = list(ast.walk(commands.module))
+    choice_name = MODULE_CHOICES.get(str(source))
     edges = set()
 
     def add(path):
-        if path is not None:
-            path = posixpath.normpath(path)
-            if path in candidates:
-                edges.add(path)
+        path = posixpath.normpath(path)
+        if path in checkout.candidates:
+            edges.add(path)
 
-    def module(base, dotted):
-        parts = dotted.split(".") if dotted else []
-        if not all(part.isidentifier() for part in parts):
-            return
-        for part in parts:
-            base /= part
-            add(base / "__init__.py")
-        if parts:
-            add(base.with_suffix(".py"))
-
-    def absolute(dotted):
-        module(SCRIPTS, dotted)
-        if dotted == "scripts" or dotted.startswith("scripts."):
-            module(Path("."), dotted)
-        elif source.parent != SCRIPTS:
-            # Executed scripts can also import from the directory of their entry point.
-            module(source.parent, dotted)
+    def imports(dotted, level=0):
+        for base in import_bases(source, dotted, level):
+            for path in modules(base, dotted):
+                add(path)
 
     for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
-                absolute(alias.name)
+                imports(alias.name)
         elif isinstance(node, ast.ImportFrom):
             dotted = node.module or ""
-            if node.level:
-                if node.level > len(source.parents):
-                    continue
-                base = source.parents[node.level - 1]
-                resolve = lambda value: module(base, value)
-            else:
-                resolve = absolute
-            resolve(dotted)
+            imports(dotted, node.level)
             for alias in node.names:
-                resolve(f"{dotted}.{alias.name}" if dotted else alias.name)
+                imports(f"{dotted}.{alias.name}" if dotted else alias.name, node.level)
         elif isinstance(node, (ast.BinOp, ast.Call)):
-            add(checkout_path(node, paths, source))
+            for path in checkout.paths(node, source):
+                add(path)
             if not isinstance(node, ast.Call):
                 continue
             call = name(node.func)
             if call in {"__import__", "importlib.import_module"} and node.args:
                 if (dotted := text(node.args[0])) is not None:
-                    absolute(dotted)
+                    imports(dotted)
             if call in LAUNCH:
-                for script in commands.scripts(node, paths, source):
+                for script in commands.scripts(node, checkout, source):
                     add(script)
     if choice_name:
-        if choices is None or any(dotted is None for dotted in choices):
+        bounds = commands.bindings[commands.module, choice_name]
+        if len(bounds) != 1 or not isinstance(bounds[0], (ast.List, ast.Tuple)):
             raise ValueError(f"{source}: cannot resolve dynamic modules from {choice_name}")
-        for dotted in choices:
-            absolute(dotted)
+        for value in bounds[0].elts:
+            if (dotted := text(value)) is None:
+                raise ValueError(f"{source}: nonliteral module in {choice_name}")
+            imports(dotted)
     return edges
 
 
-def inputs(path, candidates):
+def inputs(path, checkout):
     source = Path(path)
     if source.suffix == ".py":
-        return python_inputs(source, candidates)
+        return python_inputs(source, checkout)
     if source.suffix in {".js", ".mjs"}:
         with open(path, encoding="utf-8") as stream:
             return {dependency for _, spec in ESM.findall(stream.read())
-                    if (dependency := posixpath.normpath(source.parent / spec)) in candidates}
+                    if (dependency := posixpath.normpath(source.parent / spec)) in checkout.candidates}
     return set()
 
 
-def closure(root, candidates, cache):
+def closure(root, checkout, cache):
     pending, visited = [root], set()
     while pending:
         path = pending.pop()
@@ -341,7 +398,7 @@ def closure(root, candidates, cache):
         visited.add(path)
         if path not in cache:
             try:
-                cache[path] = inputs(path, candidates)
+                cache[path] = inputs(path, checkout)
             except (OSError, SyntaxError, UnicodeError, LookupError, ValueError):
                 cache[path] = None
         if cache[path] is None:
@@ -357,5 +414,5 @@ def closure(root, candidates, cache):
 if __name__ == "__main__":
     candidates, roots = json.load(sys.stdin)
     cache = {}
-    candidates = set(candidates)
-    json.dump({root: closure(root, candidates, cache) for root in roots}, sys.stdout)
+    checkout = Checkout(set(candidates))
+    json.dump({root: closure(root, checkout, cache) for root in roots}, sys.stdout)

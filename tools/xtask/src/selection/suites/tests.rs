@@ -17,11 +17,16 @@ fn suite_inputs_follow_imports_and_checkout_paths_not_fixture_mentions() {
             "scripts/data.toml",
             "scripts/deleted.py",
             "scripts/forwarded.py",
+            "scripts/local-copy.py",
+            "scripts/nested-copy.py",
             "scripts/nested/__init__.py",
+            "scripts/nested/paths.py",
             "scripts/nested/reader.py",
             "scripts/nested/relative.py",
+            "scripts/nested/roots.py",
             "scripts/nested/shared.mjs",
             "scripts/nested/tool.mjs",
+            "scripts/removed-copy.py",
             "scripts/returned.py",
             "scripts/runner.py",
             root,
@@ -37,6 +42,9 @@ fn script_input_fixture(dir: &Path) -> Result<Dependencies, Box<dyn Error>> {
             r#"import subprocess
 from pathlib import Path
 import nested.reader as entry
+import nested.paths as paths
+import nested.roots
+from nested.paths import PROJECT as CHECKOUT
 from scripts import runner
 import deleted
 # import unrelated
@@ -45,6 +53,17 @@ assert "python3 scripts/ignored.py" in plan
 root = Path(temporary)
 (root / "scripts/ignored.py").read_text()
 Path(__file__).with_name("data.toml").read_text()
+
+def copy():
+    project = paths.PROJECT
+    (scratch / "scripts/ignored.py").write_bytes((project / "scripts/local-copy.py").read_bytes())
+    for leaf in ("removed-copy.py",):
+        (CHECKOUT / "scripts" / leaf).read_bytes()
+    (nested.roots.ROOT / "scripts/nested-copy.py").read_text()
+
+def scratch_copy(paths):
+    project = paths.PROJECT
+    (project / "scripts/unrelated.py").read_bytes()
 
 def launch(argv):
     subprocess.run(args=argv)
@@ -73,9 +92,16 @@ class Consumer:
 "#,
         ),
         ("scripts/nested/__init__.py", ""),
+        ("scripts/nested/paths.py", "from .roots import ROOT as PROJECT"),
+        (
+            "scripts/nested/roots.py",
+            "from pathlib import Path\nROOT = Path(__file__).resolve().parents[2]",
+        ),
         ("scripts/nested/reader.py", "from . import relative"),
         ("scripts/nested/relative.py", "from .. import runner"),
         ("scripts/ignored.py", ""),
+        ("scripts/local-copy.py", ""),
+        ("scripts/nested-copy.py", ""),
         ("scripts/unrelated.py", ""),
         ("scripts/forwarded.py", ""),
         ("scripts/returned.py", ""),
@@ -94,7 +120,8 @@ subprocess.run(["python", "scripts/ignored.py"], cwd=scratch)
         ("scripts/data.toml", ""),
         ("scripts/broken.py", "import ("),
     ];
-    let mut candidates = BTreeSet::from(["scripts/deleted.py".to_owned()]);
+    let mut candidates =
+        BTreeSet::from(["scripts/deleted.py", "scripts/removed-copy.py"].map(str::to_owned));
     for (path, contents) in source {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap())?;
