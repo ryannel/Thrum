@@ -394,3 +394,8 @@
   gives. Mechanism 4 now derives the inputs under `scripts/` by name and errs toward running. WP24.2's
   statement, check and ask were rewritten; WP24.1 and WP24.3 are unchanged.
   [Reason and item history](../../../.orchestrate/evidence/GATE-TIME/WP24-plan/README.md) · [Fourth review](../../../.orchestrate/evidence/GATE-TIME/WP24-review.md)
+- 2026-12-03 WP24 replaces path tracing with import and spelled-filename links, plus declarations for
+  the two native matrix modules reached by bare names. Verified the collector-copy deletion, the six
+  input audits, and actual scoped and full Mac suite dispatch. All three item checks passed. The 14
+  frozen landings select the same suites as before, and the five fixture-only broadening cases stay fixed.
+  [WP24 Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP24/by-name/WP24.2.md)
