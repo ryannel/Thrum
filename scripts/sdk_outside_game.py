@@ -320,7 +320,7 @@ def ready_window(log, folder, player, activator, previous=None):
     pid = wait_for(ready, "native process", timeout=420)
     # A cold build may finish long after the first wake. Cocoa also reports the
     # window PID before it accepts an activation request for its first frame.
-    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    wake_display(log)
     for _ in range(3):
         if "activation=true" in run(log, [activator, str(pid)], ROOT):
             break
@@ -328,7 +328,7 @@ def ready_window(log, folder, player, activator, previous=None):
     return pid
 
 
-def capture_matching(folder, player, label, suitable):
+def capture_matching(folder, player, label, suitable, timeout=15):
     serial = 0
 
     def next_picture():
@@ -338,11 +338,11 @@ def capture_matching(folder, player, label, suitable):
         frame = capture(folder, name, player)
         return frame if suitable(frame) else None
 
-    return wait_for(next_picture, label, timeout=15)
+    return wait_for(next_picture, label, timeout=timeout)
 
 
-def steering(folder, player, label, suitable=lambda _: True):
-    before = capture_matching(folder, player, label + "-before", suitable)
+def steering(folder, player, label, suitable=lambda _: True, capture_timeout=15):
+    before = capture_matching(folder, player, label + "-before", suitable, capture_timeout)
     key(folder, "down D")
     walked = wait_for(
         lambda: _steering_capture(folder, player, label, before["world"]["pose"][0]),
@@ -359,8 +359,18 @@ def _steering_capture(folder, player, label, start):
     return after if pose is not None and pose[0] > start + 0.1 else None
 
 
-def wake(log, folder):
+def wake_display(log):
     run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    console = subprocess.check_output(["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True)
+    if '"CGSSessionScreenIsLocked"=Yes' in console:
+        # An idle display can leave the console locked even after the first wake.
+        run(log, ["/usr/bin/pmset", "displaysleepnow"], ROOT)
+        time.sleep(3)
+        run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+
+
+def wake(log, folder):
+    wake_display(log)
     tool = folder / "activate"
     run(log, ["/usr/bin/swiftc", ROOT / "scripts" / "game_sdk_window.swift", "-o", tool], ROOT)
     return tool
@@ -490,7 +500,8 @@ def prove_first_sheet(folder, log, tool, env, activator):
         executable = Path(subprocess.check_output(
             ["ps", "-o", "comm=", "-p", str(pid)], text=True).strip())
         head = executable.parent.parent / "store" / "HEAD"
-        assert before["rgba_cyan"] == 0 and not head.exists()
+        prior_head = head.read_bytes() if head.is_file() else None
+        assert before["rgba_cyan"] == 0
         # Add the sheet and save its rule in the same edit, without waiting for
         # the cooker first. The tool must converge without a second source save.
         (game / "assets").mkdir(exist_ok=True)
@@ -498,14 +509,16 @@ def prove_first_sheet(folder, log, tool, env, activator):
         atomic_write(rules, original)
         rebuilt = ready_window(log, captures, window, activator, previous=pid)
         after, walked = steering(captures, window, "first-sheet",
-                                 lambda frame: frame["rgba_cyan"] > 10)
-        assert head.is_file() and window.poll() is None
+                                 lambda frame: frame["rgba_cyan"] > 10, capture_timeout=90)
+        published_head = head.read_bytes()
+        assert published_head != prior_head and window.poll() is None
         assert "pub const SHIP: ::thrum::SpriteAsset" in (game / "src/art.rs").read_text()
         assert before["world"]["scene_type"] == after["world"]["scene_type"]
         fixed_native(log, game, env, rebuilt, EVIDENCE / "fixed-native" / "first-sheet",
                      "first cooked sheet in the same tool session", after, "D")
         receipt = {"run_pid": window.pid, "game_pids": [pid, rebuilt],
-                   "head": head.read_bytes().hex(), "before": before, "after": after,
+                   "prior_head": prior_head.hex() if prior_head else None,
+                   "head": published_head.hex(), "before": before, "after": after,
                    "steered": walked["world"]["pose"]}
         (captures / "publication.json").write_text(json.dumps(receipt, indent=2) + "\n")
 

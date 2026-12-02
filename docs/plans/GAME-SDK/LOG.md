@@ -1336,3 +1336,8 @@
 
 - Scene restart now looks up the full Rust type path before checking the layout and entry value. Both targets restored the added `bonus::Level` beside the unrelated `rules::Level`. Chrome launched the game only once per navigation, and a genuine schema change printed one warning. Metal also proved the record, prefab and scene rename fallbacks.
 - Scratch resolution retains the parent Cargo workspace and its lockfile without writing to the original workspace or target directory. A real nested workspace checks all four refusals against stale and absent locks. Source reload refreshes the typed asset catalog before checking rules, without taking cooking from the running watcher. A saved rule rendered a newly published sheet on Metal in the same tool session. All seven item checks passed. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/review2-index.md)
+
+### WP23 third review repairs
+
+- Scratch Cargo resolution now keeps the relative paths to sibling packages outside the workspace without updating the real lockfile. All four dispatches name the correct pin and install command with a stale or absent lock, and the workspace, rules package and build files remain byte-for-byte unchanged.
+- The live cooker watches even when a game starts with no sheets. Rebuilds wait for the required sheet products to be published, and each browser edition connects only when its catalog has sheets. The first sheet rendered and steering worked in the same tool session on Metal and Chrome WebGPU. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/review3-index.md)

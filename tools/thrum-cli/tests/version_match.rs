@@ -122,14 +122,14 @@ fn workspace_with_sibling(stale_lock: bool) {
     // Cargo cache so an unrelated install cannot serialize these dispatches.
     let cargo_home = fixture.0.join("cargo-home");
     for package in [&engine, &game, &helper, &sibling] {
-        fs::create_dir_all(package.join("src")).unwrap();
-        fs::write(package.join("src/lib.rs"), "").unwrap();
+        fs::create_dir_all(package.join("src")).expect("create fixture package");
+        fs::write(package.join("src/lib.rs"), "").expect("write fixture library");
     }
     fs::write(
         engine.join("Cargo.toml"),
         "[package]\nname = \"thrum\"\nversion = \"9.9.9\"\n",
     )
-    .unwrap();
+    .expect("write engine manifest");
     let git = |args: &[&str]| {
         let output = Command::new("git")
             .args([
@@ -145,13 +145,16 @@ fn workspace_with_sibling(stale_lock: bool) {
             .args(args)
             .current_dir(&engine)
             .output()
-            .unwrap();
+            .expect("run fixture Git command");
         assert!(
             output.status.success(),
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        String::from_utf8(output.stdout)
+            .expect("Git writes a text ref")
+            .trim()
+            .to_owned()
     };
     git(&["init"]);
     git(&["add", "."]);
@@ -172,7 +175,7 @@ helper.workspace = true
 ship-rules = { path = "../../../ship-rules" }
 "#,
     )
-    .unwrap();
+    .expect("write game manifest");
     fs::write(
         sibling.join("Cargo.toml"),
         r#"
@@ -184,7 +187,7 @@ edition = "2024"
 rules = true
 "#,
     )
-    .unwrap();
+    .expect("write sibling rules manifest");
     fs::write(
         helper.join("Cargo.toml"),
         r#"
@@ -194,7 +197,7 @@ version.workspace = true
 edition.workspace = true
 "#,
     )
-    .unwrap();
+    .expect("write inherited helper manifest");
     let url = format!("file://{}", engine.display());
     let workspace_manifest = |revision: &str| {
         format!(
@@ -211,23 +214,27 @@ helper = {{ path = "helper" }}
 "#
         )
     };
-    fs::write(root.join("Cargo.toml"), workspace_manifest(&original)).unwrap();
-    fs::create_dir(root.join("target")).unwrap();
-    fs::write(root.join("target/keep"), "original build files").unwrap();
+    fs::write(root.join("Cargo.toml"), workspace_manifest(&original))
+        .expect("write original workspace pins");
+    fs::create_dir(root.join("target")).expect("create original build directory");
+    fs::write(root.join("target/keep"), "original build files")
+        .expect("write original build files");
     let update = Command::new("cargo")
         .args(["generate-lockfile"])
         .current_dir(&game)
         .env("CARGO_HOME", &cargo_home)
         .output()
-        .unwrap();
+        .expect("resolve the original workspace");
     assert!(
         update.status.success(),
         "{}",
         String::from_utf8_lossy(&update.stderr)
     );
-    fs::write(root.join("Cargo.toml"), workspace_manifest(&repinned)).unwrap();
+    fs::write(root.join("Cargo.toml"), workspace_manifest(&repinned))
+        .expect("write updated workspace pins");
     if !stale_lock {
-        fs::remove_file(root.join("Cargo.lock")).unwrap();
+        fs::remove_file(root.join("Cargo.lock"))
+            .expect("remove original lock for absent-lock case");
     }
     let before = (snapshot(&root), snapshot(&sibling));
     for args in COMMANDS {
@@ -237,7 +244,7 @@ helper = {{ path = "helper" }}
             .env("CARGO_HOME", &cargo_home)
             .env("CARGO_TARGET_DIR", root.join("target"))
             .output()
-            .unwrap();
+            .expect("run installed dispatch against the workspace");
         let message = String::from_utf8_lossy(&refused.stderr);
         assert!(!refused.status.success(), "{args:?}");
         assert!(
