@@ -360,11 +360,34 @@ def mesh():
         # Cross-section blocks have their own bounded falloff at the
         # preserved cone. No vertex of a protected triangle is moved.
         detailed = rock_sections(x, z, shaped, north_clearance)
+        # Soften the ends of the carved panels at a smaller scale
+        # than their structural joints. The weathering follows the cut
+        # and goes to zero at the limits of each carved patch.
+        if x > -68. and abs(detailed - shaped) > .05:
+            grain = .47 * valley.noise(x + .37 * z, z, 2.8) + .19 * valley.noise(x, z, 1.65)
+            detailed += smooth(.05, 2.1, abs(detailed - shaped)) * grain
         shaped = lerp(shaped, detailed, smooth(.6, 4.1, north_clearance)
                       * (1 - smooth(-11., -8., x)))
         offsets.append(shaped - original_y)
     points = [struct.unpack('<3f', struct.pack('<3f', x, y + d, z))
               for (x, y, z), d in zip(base, offsets)]
+    # The valley's UVs are projected from above. On the sculpted walls
+    # that projection stretches grains to the full height of a riser.
+    # An oblique projection brings in metres along the modified rock faces.
+    # The unmodified, protected and far surfaces keep their original UVs.
+    for k, ((x, _, z), offset) in enumerate(zip(base, offsets)):
+        if not offset:
+            continue
+        close_rock = smooth(-120., -57., x) * (1 - smooth(-12., -8., x))
+        close_rock *= smooth(-34., -19., z) * (1 - smooth(48., 66., z))
+        bank = smooth(-825., -650., x) * (1 - smooth(-340., -300., x))
+        bank *= smooth(60., 105., abs(z)) * (1 - smooth(266., 350., abs(z)))
+        if close_rock > 0. or bank > 0.:
+            metres = offset * (.64 * close_rock - .44 * bank)
+            u0, v0 = valley.ground_uv(x, z)
+            u, v = valley.ground_uv(x + metres, z + .46 * metres)
+            uv[k] = uv[k][0] + u - u0, uv[k][1] + v - v0
+
     normals = [valley.unit(n) for n in base_normals]
     sums = [[0., 0., 0.] for _ in points]
     incident = [0] * len(points)
