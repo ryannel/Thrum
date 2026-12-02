@@ -4,6 +4,7 @@ mod failure;
 
 use thrum_render::runtime::{FrameConfig, FrameHost};
 use thrum_render::{capabilities::DeviceCapabilities, synthetic::CullMode};
+use thrum_test_support::progress::Pending;
 use v1_game::{GameContent, GameScene, GameSetup, GameWorld};
 
 const TICK_NS: u64 = 16_666_667;
@@ -20,6 +21,15 @@ fn sampled(tick: u64, full: bool) -> bool {
         || EVENTS
             .iter()
             .any(|event| (event.saturating_sub(1)..=event + 1).contains(&tick))
+}
+
+fn capture(host: &mut FrameHost<GameWorld, GameScene>, tick: u64) -> Vec<u8> {
+    let mode = host.camera_culling();
+    let wait = Pending::new("field capture", format_args!("tick {tick}, {mode:?}"));
+    let mut capture = host.begin_capture().expect("submit field capture");
+    assert_eq!(capture.tick(), tick, "capture the scheduled endpoint");
+    wait.wait(|_| host.try_finish_capture(&mut capture))
+        .expect("field capture pixels")
 }
 
 fn write_ppm(path: &std::path::Path, rgba: &[u8], extent: [u32; 2]) {
@@ -56,6 +66,8 @@ fn fly_inner(
 ) {
     let full = std::env::var_os("THRUM_FIELD_FULL_PATH").is_some();
     let sequence = std::env::var_os("THRUM_FIELD_SEQUENCE").map(std::path::PathBuf::from);
+    let adapter = gpu.adapter.get_info();
+    eprintln!("field adapter: {} ({:?})", adapter.name, adapter.backend);
     let culled: &[(CullMode, &str)] = if field_meshes {
         &[
             (CullMode::Frustum, "meshes-frustum"),
@@ -138,23 +150,22 @@ fn fly_inner(
             let now = Duration::from_nanos(tick * TICK_NS + 1);
             let (mut frustum_drawn, mut occlusion_drawn) = (None, None);
             for (index, host) in hosts.iter_mut().enumerate() {
+                let mode = host.camera_culling();
+                let retirement = Pending::new(
+                    "field frame retirement",
+                    format_args!("tick {tick}, {mode:?}"),
+                );
                 let report = host.drive(now, None).expect("field tick");
                 assert_eq!(report.tick, tick, "one tick per callback");
                 assert!(report.submitted, "every tick submits, so history matches");
-                // Wait for each frame, so both hosts submit the same sequence.
-                let sample = loop {
-                    if let Some(sample) = host.poll_completed().expect("GPU progress") {
-                        break sample;
-                    }
-                    device
-                        .poll(wgpu::PollType::Wait {
-                            submission_index: None,
-                            timeout: Some(Duration::from_secs(10)),
-                        })
-                        .expect("GPU wait");
-                };
+                // Retire this host's only outstanding frame before any further drive.
+                let sample = retirement
+                    .wait(|_| host.poll_completed())
+                    .expect("field frame retirement");
+                assert_eq!(sample.tick, tick, "retired the submitted field tick");
+                assert_eq!(sample.observation, now, "retired this callback's frame");
                 observed[index] = failure::FrameObservation::from(&sample);
-                match (host.camera_culling(), sample.camera_culling) {
+                match (mode, sample.camera_culling) {
                     (CullMode::Direct, None) => {}
                     (CullMode::Frustum, Some(counts)) => {
                         assert_eq!(counts.mode, CullMode::Frustum);
@@ -186,12 +197,12 @@ fn fly_inner(
             if !sampled(tick, full) {
                 continue;
             }
-            let direct = hosts[0].capture_pixels().expect("Direct capture");
+            let direct = capture(&mut hosts[0], tick);
             assert_eq!(direct.len(), (extent[0] * extent[1] * 4) as usize);
             let near_event = EVENTS.iter().any(|event| tick.abs_diff(*event) <= 40);
             for index in 1..hosts.len() {
                 let mode = culled[index - 1].1;
-                let culled = hosts[index].capture_pixels().expect("culled capture");
+                let culled = capture(&mut hosts[index], tick);
                 if direct != culled {
                     let differing = direct
                         .as_chunks::<4>()
@@ -202,10 +213,8 @@ fn fly_inner(
                         .count();
                     failure::pixels(mode, tick, &direct, &culled, extent)
                         .expect("retain exact oracle failure pixels");
-                    let direct_repeat = hosts[0].capture_pixels().expect("repeat Direct capture");
-                    let culled_repeat = hosts[index]
-                        .capture_pixels()
-                        .expect("repeat culled capture");
+                    let direct_repeat = capture(&mut hosts[0], tick);
+                    let culled_repeat = capture(&mut hosts[index], tick);
                     failure::pixels(
                         &format!("{mode}-repeat"),
                         tick,
@@ -235,7 +244,8 @@ fn fly_inner(
         assert!(compared >= expected, "{compared} frames compared");
         let (drawn, active) = fewest.expect("Frustum counts");
         eprintln!(
-            "{compared} frames compared; Frustum drew {drawn} of {active} at its fewest; \
+            "{LAST_TICK} ticks retired in each mode; {compared} frames compared; \
+             Frustum drew {drawn} of {active} at its fewest; \
              {uncounted} culled frames retired before their count; Occlusion drew at most half \
              of Frustum on {halved} of {paired} paired ticks"
         );
