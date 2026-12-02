@@ -428,7 +428,33 @@
         "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in",
         "at": "2026-12-01T18:35:33Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "c7e5316ef24add53f0b9888866017b8cabc9221e",
+        "checked": "c7e5316ef24add53f0b9888866017b8cabc9221e",
+        "at": "2026-12-02T21:10:22Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 165493,
+          "cached": 16432128,
+          "output": 33826,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 165493,
+          "cached": 16432128,
+          "output": 33826,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

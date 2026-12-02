@@ -292,7 +292,7 @@
     {
       "id": "WP4",
       "name": "The field flythrough compares every scheduled view even when Metal is busy",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Exact field pixels and effective culling through the first cut on the shared Mac.",
       "items": [
         {
