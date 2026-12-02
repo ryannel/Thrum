@@ -499,7 +499,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The sky runs from clear through fair and broken to overcast and back, and its clouds drift, form, grow and thin (CLOUDS WP7), 25 Nov · review `.orchestrate/evidence/CLOUDS/WP7-review.md` (cleared)
 - Swell turns to face the beach, rises and breaks into white water that runs up the sand, on the Mac and in Chrome (WATERS WP13), 25 Nov · review `.orchestrate/evidence/WATERS/WP13-review.md` (cleared)
 - The reference crowd of 10,000 is drawn on the Mac and in Chrome, the sprite scene works on the iPhone simulator, and a game maker can start a 2D scene from the guide (RENDER-2D WP5), 25 Nov · review `.orchestrate/evidence/RENDER-2D/WP5-review.md` (cleared)
-- Merge verification reuses a bounded local Cargo cache (GATE-TIME WP15), 25 Nov · review `.orchestrate/evidence/GATE-TIME/WP15-review.md` (cleared)
 
 ## All modules
 
