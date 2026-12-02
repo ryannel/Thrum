@@ -25,18 +25,27 @@ def lookout_rock(x, z, base):
     recede = (17. - 10. * opening
               + 3.5 * math.exp(-((z - 38.) / 6.)**2)
               - 3.6 * math.exp(-((z - 46.) / 4.5)**2)
-              + 2.4 * valley.noise(18, z, 11))
+              + 3.7 * valley.noise(18, z, 11))
     joint = valley.noise(x + .38 * z, z, 5.7)
     d = -x - recede
     # Scarps at unequal setbacks. Each lies on a short bench; their
     # offsets vary separately so the edge does not turn into parallel ribs.
-    cap = (10. + 13. * opening) * smooth(-1., 2.8, d + 2.5 * valley.noise(70, z, 6.5))
-    cap += 11. * smooth(6.7, 10.5, d + 3.4 * valley.noise(110, z, 8.))
-    bench = 28. * smooth(16., 21.8, d + 5.2 * valley.noise(150, z, 14.))
+    cap = (10. + 13. * opening) * smooth(-1., 2.8, d + 2.9 * valley.noise(70, z, 6.5))
+    cap += 11. * smooth(6.7, 11.5, d + 4.9 * valley.noise(110, z, 9.))
+    bench = 28. * smooth(16., 22.8, d + 5.9 * valley.noise(150, z, 14.))
     shoulder = 38. * smooth(28., 39., d + 5.4 * valley.noise(190, z, 20.))
     apron = 76. * smooth(41., 87., d + 6.2 * valley.noise(230, z, 28.))
     rough = (smooth(-3., 2., d) * (1 - smooth(33., 66., d))
              * (2.65 * joint + .54 * valley.noise(x, z, 2.7)))
+    # Cross-cut the exposed face with staggered recesses. Fade the
+    # slots before they reach the tread or run into the loose apron.
+    for depth, strike, scale, centre, recess in (
+        (4., -.47, 2.7, 37., 4.2), (10., .33, 3.5, 42., 5.1),
+        (18., -.28, 4.1, 49., 6.6), (11., .27, 3.9, -8., 4.1),
+        (19., -.40, 4.5, -17., 5.3),
+    ):
+        seam = (z - centre + strike * (d - depth)) / scale + .47 * joint
+        rough -= recess * math.exp(-seam**2 - ((d - depth) / 5.8)**2)
     cut = 240. - (cap + bench + shoulder + apron) + rough
     # Retain low ground below the cap and blend back to the untouched floor.
     # The cone taper is applied separately to the final triangle vertices.
@@ -63,7 +72,13 @@ def cut_bank(r, along, across, grain, *, south):
     for intercept, slope, gap, depth in troughs:
         seam = across + along * slope - intercept + .15 * grain
         rise -= depth * math.exp(-(seam / gap)**2) * smooth(.22, .42, r) * (1 - smooth(.83, 1.13, r))
-    return max(0., foot + rise) * (.97 + .08 * grain)
+    # The outer beds have thinner recesses as well as the large slots.
+    strata = 0.
+    for datum, bend, width, scale in ((.46, -.09, .05, .047), (.73, .13, .06, .058),
+                                       (.98, -.11, .06, .044)):
+        seam = r - datum + bend * along + .11 * grain
+        strata += scale * math.exp(-(seam / width)**2) * smooth(-.75, .1, across)
+    return max(0., foot + rise - strata) * (.97 + .08 * grain)
 
 
 def elevation(x, z):
@@ -190,7 +205,7 @@ def north_edge(z):
     return -NORTH_CONE_SLOPE * max(0., 16 - z) - 2
 
 
-def split_rim_faces(points, triangles, face_cells, refine, midpoint):
+def split_rim_faces(points, triangles, refine_edge, midpoint):
     """Refine the near rock in both directions and stitch adjoining strips."""
     def edges(tri):
         return [tuple(sorted((a, b))) for a, b in zip(tri, (*tri[1:], tri[0]))]
@@ -200,8 +215,8 @@ def split_rim_faces(points, triangles, face_cells, refine, midpoint):
         # edge copies must still cut both sides at exactly the same place.
         return tuple(sorted(points[k] for k in edge))
 
-    split = {location(edge) for tri, cell in zip(triangles, face_cells)
-             if refine(*cell) for edge in edges(tri)}
+    split = {location(edge) for tri in triangles for edge in edges(tri)
+             if refine_edge(edge)}
     result = []
     for tri in triangles:
         mids = [midpoint(*edge) if location(edge) in split else None for edge in edges(tri)]
@@ -244,7 +259,6 @@ def mesh():
                 and (any if near(i, j) else all)(unprotected))
 
     triangles = []
-    face_cells = []
     cuts = {}
     base_normals = normals.copy()
 
@@ -269,10 +283,9 @@ def mesh():
 
     for j in range(nz - 1):
         for i in range(nx - 1):
-            emitted = len(triangles)
             first = 2 * (j * (nx - 1) + i)
             on = active(i, j)
-            spacing = 1.1 if -90 <= xs[i] < -8 else 9 if -900 <= xs[i] < -90 else 72
+            spacing = 1.65 if -90 <= xs[i] < -8 else 9 if -900 <= xs[i] < -90 else 72
             count = max(1, math.ceil((xs[i + 1] - xs[i]) / spacing))
             for tri in original[first:first + 2]:
                 # Every source triangle has one constant-z edge. Strip
@@ -298,10 +311,19 @@ def mesh():
                     if v != w:
                         triangles.append((v, w, q))
 
-            face_cells.extend([(i, j)] * (len(triangles) - emitted))
+    def close(edge):
+        a, b = (points[k] for k in edge)
+        x, _, z = tuple((u + v) * .5 for u, v in zip(a, b))
+        return -90 < x < -8 and -46 < z < 57 and not protected(x, z)
 
-    def refine(i, j):
-        return active(i, j) and near(i, j)
+    def long_across_face(edge):
+        a, b = (points[k] for k in edge)
+        x, _, z = tuple((u + v) * .5 for u, v in zip(a, b))
+        if -87 < x < -8 and -36 < z < 57:
+            return (not protected(x, z) and abs(a[2] - b[2]) > 1.85)
+        # Anisotropic source quads originally stretch down the two
+        # visible mesa faces. Shorten only their long cross-strike edges.
+        return (-805 < x < -345 and 87 < abs(z) < 310 and abs(a[2] - b[2]) > 9.)
 
     def midpoint(a, b):
         return edge_at(a, b, 1, 2)
@@ -309,7 +331,9 @@ def mesh():
     # Midpoints of already split edges cannot share the coarse strip cache:
     # some of those edges already have a cut indexed by the same step.
     cuts.clear()
-    triangles = split_rim_faces(points, triangles, face_cells, refine, midpoint)
+    triangles = split_rim_faces(points, triangles, close, midpoint)
+    cuts.clear()
+    triangles = split_rim_faces(points, triangles, long_across_face, midpoint)
 
     # Transport the original shading normals by the change in each face
     # gradient. Untouched rock keeps the original shading, including creases.
