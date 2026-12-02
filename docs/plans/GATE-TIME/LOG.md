@@ -371,3 +371,8 @@
   [Rust readers](../../../.orchestrate/evidence/GATE-TIME/WP24/WP24.1.md) ·
   [Suite dispatch](../../../.orchestrate/evidence/GATE-TIME/WP24/WP24.2.md) ·
   [Policy](../../../.orchestrate/evidence/GATE-TIME/WP24/WP24.3.md)
+- 2026-12-02 WP24 review repairs. Game rules selects on the portable Clippy profile. Script selection
+  follows package imports and checkout-backed file references without treating scratch filenames or
+  plan text as dependencies. Check again prints the standing exclusions with their reasons.
+  Verified the four counterexamples on the Mac and replayed all 14 frozen landings.
+  [WP24.2 requalification](../../../.orchestrate/evidence/GATE-TIME/WP24/revision/WP24.2.md)
