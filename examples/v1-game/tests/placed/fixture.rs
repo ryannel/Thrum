@@ -292,7 +292,6 @@ pub(super) fn capture(host: &mut Host, operation: &'static str) -> Vec<u8> {
     .expect("placed endpoint pixels")
 }
 
-
 pub(super) fn report(host: &Host) -> Option<thrum_clouds::ShapesReport> {
     host.cloud_placed_input()?.shapes_report()
 }
