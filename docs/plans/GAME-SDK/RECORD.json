@@ -2106,7 +2106,86 @@
     },
     "WP23": {
       "definitions": "4cff7f680aaa220278e9ed473762cf2aa038a55770750a943f3110316e060964",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "0c23325cd1c1b6cee8ea7e92767c71f609480546",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "fail",
+            "WP23.3": "fail",
+            "WP23.4": "fail",
+            "WP23.5": "fail",
+            "WP23.6": "pass",
+            "WP23.7": "fail"
+          },
+          "findings": [
+            {
+              "name": "The installed check accepts a macro-generated root item named `rules`",
+              "repeat": false
+            },
+            {
+              "name": "The installed check accepts conditional compilation inside a rules macro",
+              "repeat": false
+            },
+            {
+              "name": "Fixed and realtime capture commands lose their capture plan",
+              "repeat": false
+            },
+            {
+              "name": "The command parser rejects the documented JSON option",
+              "repeat": false
+            },
+            {
+              "name": "The maker-command guard skips the second command in an SDK diagnostic",
+              "item": "WP23.5",
+              "repeat": false
+            },
+            {
+              "name": "Saving a separate rules package does not trigger a rebuild",
+              "repeat": false
+            },
+            {
+              "name": "An SDK revision change with an existing lockfile loses the mismatch diagnostic",
+              "item": "WP23.4",
+              "repeat": false
+            },
+            {
+              "name": "Mac ship edits lack the required fixed-time checkpoints",
+              "item": "WP23.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome edit checkpoints depend on wall-clock time",
+              "item": "WP23.3",
+              "repeat": false
+            },
+            {
+              "name": "Mac scene-return edits lack the required fixed-time checkpoints",
+              "item": "WP23.7",
+              "repeat": false
+            }
+          ],
+          "summary": "WP23 fails. The installed tool generates both games and runs them outside the checkout, but it can certify rules that the existing portability check rejects. The change also breaks two existing command forms, and the maker-command guard misses a command in an SDK diagnostic.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 169250,
+            "cached": 12405760,
+            "output": 32928,
+            "turns": 1
+          },
+          "at": "2026-12-02T20:19:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm",
