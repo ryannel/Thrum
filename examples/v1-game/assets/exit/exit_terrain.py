@@ -18,114 +18,59 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
+def lookout_rock(x, z, base):
+    """Eroded back edge of the original cap, not a translated ramp."""
+    end = smooth(-60, -35, z) * (1 - smooth(61, 108, z))
+    recede = (15. + 6. * math.exp(-((z - 17.) / 10.)**2)
+              + 3.2 * math.exp(-((z - 44.) / 8.)**2)
+              - 3.6 * math.exp(-((z - 31.) / 5.)**2)
+              + 2.6 * valley.noise(18, z, 11))
+    joint = valley.noise(x + .38 * z, z, 5.7)
+    d = -x - recede
+    # Scarps at unequal setbacks. Each lies on a short bench; their
+    # offsets vary separately so the edge does not turn into parallel ribs.
+    cap = 10. * smooth(-1., 2.8, d + 1.8 * valley.noise(70, z, 6.5))
+    cap += 11. * smooth(6.7, 10.5, d + 3.4 * valley.noise(110, z, 8.))
+    bench = 28. * smooth(16., 21.8, d + 5.2 * valley.noise(150, z, 14.))
+    shoulder = 38. * smooth(28., 39., d + 5.4 * valley.noise(190, z, 20.))
+    apron = 76. * smooth(41., 87., d + 6.2 * valley.noise(230, z, 28.))
+    rough = (smooth(0., 4., d) * (1 - smooth(33., 66., d))
+             * (1.55 * joint + .42 * valley.noise(x, z, 2.7)))
+    cut = 240. - (cap + bench + shoulder + apron) + rough
+    # Retain low ground below the cap and blend back to the untouched floor.
+    # The cone taper is applied separately to the final triangle vertices.
+    fade = smooth(-145., -95., x) * (1 - smooth(-13., -8., x))
+    return lerp(base, min(base + 1.8, cut), end * fade)
+
+
+def cut_bank(r, along, across, grain, *, south):
+    """Asymmetric hard benches above talus, with erosion slots across strike."""
+    if south:
+        tiers = ((.38, .08, .27), (.64, .12, .26), (.90, .14, .25))
+        strike, phase = .21, -.19
+        troughs = ((-.30, .30, .13, .15), (.48, -.51, .12, .18))
+    else:
+        tiers = ((.42, .07, .23), (.56, .10, .31), (.83, .17, .24))
+        strike, phase = -.17, .23
+        troughs = ((-.46, .10, .12, .13), (.21, -.39, .16, .19))
+    rise = 0.
+    for i, (edge, wall, share) in enumerate(tiers):
+        seam = r + strike * across * (i % 2 - .40) + .07 * grain
+        seam += .048 * math.sin((4.1 + i * 1.9) * (along + across + phase) + i * 2.3)
+        rise += share * (1 - smooth(edge, edge + wall, seam))
+    foot = .22 * (1 - smooth(.68, 1.33, r))
+    for intercept, slope, gap, depth in troughs:
+        seam = across + along * slope - intercept + .15 * grain
+        rise -= depth * math.exp(-(seam / gap)**2) * smooth(.22, .42, r) * (1 - smooth(.83, 1.13, r))
+    return max(0., foot + rise) * (.97 + .08 * grain)
+
+
 def elevation(x, z):
     base = valley.ground(x, z)
     if x >= -8 or x <= -6900:
         return base
 
-    # The edge retreats into the wash in two unequal cuts. Give the
-    # exposed rock benches and short risers, not one continuous ramp.
-    rim_window = smooth(-43, -15, z) * (1 - smooth(61, 110, z))
-    retreat = (32 + 11 * math.exp(-((z - 17) / 14)**2)
-               - 15 * math.exp(-((z + 11) / 6)**2)
-               - 11 * math.exp(-((z - 38) / 7)**2)
-               + 5.0 * valley.noise(34, z, 8)
-               + 2.4 * valley.noise(11, z, 3.8))
-    fracture = (2.9 * valley.noise(34, z, 4.7) + 1.1 * valley.noise(11, z, 2.3)
-                - 2.1 * math.exp(-((z - 11.5) / 2.4)**2)
-                + 2.5 * math.exp(-((z - 19.8) / 2.9)**2))
-    shift = retreat * smooth(-140, -76, x) * (1 - smooth(-19 + fracture, -8, x))
-    rim_x = x - shift
-    rim = valley.ground(rim_x, z)
-    scarp = math.exp(-((rim_x + 61) / 19)**2)
-    joints = valley.noise(x + .47 * z, z, 5.3) + .36 * valley.noise(x, z, 2.2)
-    beds = 0.
-    for index, (edge, rise, strike) in enumerate((
-        (-86, 5., .51), (-72, 6., -.33), (-59, 3.5, .28), (-46, 2.5, -.43),
-    )):
-        seam = rim_x + strike * z + 6.2 * valley.noise(110 + index * 19, z, 7.5)
-        continuity = .34 + .66 * smooth(-.35, .29, valley.noise(240 + index * 37, z, 6.3))
-        beds += rise * continuity * (smooth(edge, edge + 1.8, seam)
-                                      - smooth(edge + 6, edge + 13, seam))
-    # Cut the beds into the face. Adding them on top of the shelf can
-    # produce a second foreground ridge that closes the view into the wash.
-    apron = math.exp(-((z - 19) / 16)**2) * math.exp(-((rim_x + 57) / 11)**2)
-    # Local notches extend back onto the tip of the lip, not across the
-    # lookout. Their different depths break the remaining central sill.
-    chips = sum(depth * math.exp(-((z - centre) / width)**2
-                                 - ((x - setback) / reach)**2)
-                for centre, width, setback, reach, depth in (
-                    (8.5, 2.6, -16, 5, 3.3), (14.4, 1.7, -13, 5, 2.3),
-                    (20.6, 3.5, -17, 7, 4.5), (28.2, 3.9, -20, 7, 1.5)))
-    # The low lip is not one seam. Two weathered slabs project from
-    # the edge with different grain, tilt and setback, leaving the wash
-    # mouth open between their ends.
-    slabs = 0.
-    for cx, cz, width, reach, height, grain in (
-        (-15.5, 9.0, 3.6, 6.0, 2.45, .45),
-        (-18.0, 27.1, 5.7, 6.3, 1.40, -.32),
-        (-25.0, 35.6, 6.9, 4.9, 2.75, .26),
-    ):
-        across = (z - cz) / width
-        along = (x - cx + grain * (z - cz)) / reach
-        face = max(abs(along), abs(across)) + .16 * valley.noise(x + 27, z, 2.7)
-        slabs += height * (1 - smooth(.34, 1.04, face)) * (1 + .24 * along)
-    # Fracture the surviving edge where it joins the north shelf.
-    # Detached setbacks break each exposed bed before it can read as a
-    # straight tread, and the troughs spend their depth into the scarp.
-    ribs = 0.
-    for cx, cz, across, reach, relief, shear in (
-        (-30., -3., 4.4, 10., 8.5, .76),
-        (-40., -10., 5.3, 10., 7.4, -.34),
-        (-50., -17., 4.8, 13., 10.1, .53),
-        (-56., -26., 6.7, 11., 6.1, -.62),
-    ):
-        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
-        ribs += relief * (1 - smooth(.15, 1.18, math.hypot(u, v)
-                                   + .28 * valley.noise(x + 7, z, 4.2)))
-    # Remnants on both treads tilt away from the cuts, exposing caps
-    # at staggered heights instead of the intact shelf's single plane.
-    spurs = 0.
-    for cx, cz, across, reach, height, shear in (
-        (-36., -5., 5.2, 9.0, 5.1, .5),
-        (-46., -13., 3.8, 11., 6.4, -.4),
-        (-58., -22., 6.1, 13., 5.6, .35),
-        (-63., 51., 8.3, 11., 4.1, -.33),
-        (-52., 40., 4.3, 10., 4.6, .59),
-    ):
-        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
-        crown = max(abs(u), abs(v)) + .24 * valley.noise(x - cz, z, 3.7)
-        spurs += height * (1 - smooth(.12, 1.07, crown)) * (1 + .35 * v)
-    grain = (valley.noise(x + 1.1 * z, z, 4.3) * 2.4
-             + valley.noise(x, z, 2.0) * 1.1)
-    rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
-              * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
-    # On the opposite side the last blocks peel back into the shelf at
-    # unequal setbacks. These narrow cuts break the long sunlit bevels.
-    channels = 0.
-    for cx, cz, across, reach, depth, shear in (
-        (-17., 25.4, 4.1, 6.5, 1.8, -.42),
-        (-20., 33.6, 4.5, 8.5, 2.5, .54),
-        (-29., 39.0, 5.3, 8.3, 4.2, -.37),
-        (-27., 49.0, 4.7, 9.0, 4.2, .28),
-    ):
-        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
-        face = math.hypot(u, v) + .27 * valley.noise(x + 83, z, 3.8)
-        channels += depth * (1 - smooth(.17, 1.06, face))
-    # Short seams cross the slope below the broken cap. Keep them out
-    # of the unbroken tread, and stagger the shallow shelves along strike.
-    weathered_face = 0.
-    face_extent = (smooth(20, 27, z) * (1 - smooth(47, 57, z))
-                   * smooth(-53, -42, x) * (1 - smooth(-13, -8, x)))
-    for level, dip, turn, height in ((222, .21, .08, 1.8), (230, -.11, .13, 1.5),
-                                     (236, .07, -.15, 1.1)):
-        seam = rim - level + (z - 36) * dip + (x + 25) * turn
-        seam += 1.9 * valley.noise(x + level, z, 5.9)
-        weathered_face += height * (1 - smooth(.15, 1.65, abs(seam)))
-    rim = base + rim_window * (
-        rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs + spurs - channels - face_extent * weathered_face)
-
+    rim = lookout_rock(x, z, base)
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
@@ -172,6 +117,9 @@ def elevation(x, z):
                 else:
                     profile = lerp(profile, talus, .43 - .29 * notch)
                 profile *= .93 + .23 * grain - cut
+            elif cx in (-445, -758):
+                grain = valley.noise(x + cz, z - cx, 57)
+                profile = cut_bank(r, along, across, grain, south=cx == -445)
             elif cx > -1100:
                 fault = valley.noise(x + cz, z - cx, 53)
                 profile *= .95 + .11 * fault
