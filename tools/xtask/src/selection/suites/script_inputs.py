@@ -6,6 +6,7 @@ import posixpath
 import re
 import sys
 import tokenize
+from collections import defaultdict
 from pathlib import Path as LocalPath, PurePosixPath as Path
 
 SCRIPTS = Path("scripts")
@@ -67,9 +68,184 @@ def checkout_path(node, paths, source):
     return None
 
 
+class CommandOperands(ast.NodeVisitor):
+    """Follow argv from a launch back to source in the same Python module."""
+
+    def __init__(self, tree):
+        self.module = tree
+        self.scope = tree
+        self.scopes = {}
+        self.parents = {}
+        self.bindings = defaultdict(list)
+        self.functions = {}
+        self.returns = defaultdict(list)
+        self.arguments = defaultdict(list)
+        self.calls = []
+        self.visit(tree)
+        for call in self.calls:
+            target = self.callee(call)
+            if target is None:
+                continue
+            function, bound = target
+            positional = function.args.posonlyargs + function.args.args
+            for parameter, value in zip(positional[bound:], call.args):
+                if isinstance(value, ast.Starred):
+                    break
+                self.arguments[function, parameter.arg].append(value)
+            for keyword in call.keywords:
+                if keyword.arg:
+                    self.arguments[function, keyword.arg].append(keyword.value)
+
+    def visit(self, node):
+        self.scopes[node] = self.scope
+        return super().visit(node)
+
+    def body(self, node):
+        outer = self.scope
+        self.parents[node] = outer
+        self.scope = node
+        for statement in node.body:
+            self.visit(statement)
+        self.scope = outer
+
+    def visit_ClassDef(self, node):
+        self.body(node)
+
+    def visit_FunctionDef(self, node):
+        self.functions[self.scope, node.name] = node
+        self.body(node)
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Return(self, node):
+        if node.value is not None:
+            self.returns[self.scope].append(node.value)
+        self.generic_visit(node)
+
+    def visit_Assign(self, node):
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                self.bindings[self.scope, target.id].append(node.value)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node):
+        if isinstance(node.target, ast.Name) and node.value is not None:
+            self.bindings[self.scope, node.target.id].append(node.value)
+        self.generic_visit(node)
+
+    def visit_Call(self, node):
+        self.calls.append(node)
+        self.generic_visit(node)
+
+    def enclosing(self, scope):
+        while scope is not None:
+            if not isinstance(scope, ast.ClassDef):
+                yield scope
+            scope = self.parents.get(scope)
+
+    def callee(self, call):
+        scope, function = self.scopes.get(call, self.module), call.func
+        if isinstance(function, ast.Name):
+            for frame in self.enclosing(scope):
+                if (found := self.functions.get((frame, function.id))) is not None:
+                    return found, 0
+        if isinstance(function, ast.Attribute):
+            owner = self.parents.get(scope)
+            if isinstance(owner, ast.ClassDef):
+                positional = scope.args.posonlyargs + scope.args.args
+                if positional and name(function.value) == positional[0].arg:
+                    if (found := self.functions.get((owner, function.attr))) is not None:
+                        static = any(name(decorator) == "staticmethod" for decorator in found.decorator_list)
+                        return found, int(not static)
+        return None
+
+    def alternatives(self, node):
+        if isinstance(node, ast.Name):
+            for scope in self.enclosing(self.scopes.get(node, self.module)):
+                key = scope, node.id
+                assigned = self.bindings.get(key, [])
+                if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    parameters = scope.args.posonlyargs + scope.args.args + scope.args.kwonlyargs
+                    if any(parameter.arg == node.id for parameter in parameters):
+                        return [*assigned, *self.arguments[key]]
+                if assigned:
+                    return assigned
+        if isinstance(node, ast.Call) and (target := self.callee(node)) is not None:
+            return self.returns[target[0]]
+        if isinstance(node, ast.IfExp):
+            return [node.body, node.orelse]
+        return None
+
+    def values(self, node, seen=frozenset()):
+        if node in seen:
+            return
+        alternatives = self.alternatives(node)
+        if alternatives is None:
+            yield node, seen | {node}
+        else:
+            for alternative in alternatives:
+                yield from self.values(alternative, seen | {node})
+
+    def sequences(self, node, seen=frozenset()):
+        """Expand statically built argv while preserving unknown operand positions."""
+        for value, visited in self.values(node, seen):
+            if isinstance(value, (ast.List, ast.Tuple)):
+                yield from self.elements(value.elts, visited)
+            elif isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add):
+                for left in self.sequences(value.left, visited):
+                    for right in self.sequences(value.right, visited):
+                        yield (*left, *right)
+            else:
+                # Unknown expansion could contain the executable or interpreter operand.
+                yield (None,)
+
+    def elements(self, elements, seen):
+        if not any(isinstance(element, ast.Starred) for element in elements):
+            yield tuple(elements)
+            return
+        index = next(i for i, element in enumerate(elements) if isinstance(element, ast.Starred))
+        for part in self.sequences(elements[index].value, seen):
+            for rest in self.elements(elements[index + 1:], seen):
+                yield (*elements[:index], *part, *rest)
+
+    def scripts(self, call, paths, source):
+        keywords = {kw.arg: kw.value for kw in call.keywords}
+        cwd = keywords.get("cwd")
+        if cwd is not None and not any(
+            text(value) == "." or isinstance(value, ast.Constant) and value.value is None
+            or checkout_path(value, paths, source) == Path(".")
+            for value, _ in self.values(cwd)
+        ):
+            return
+        argv = call.args[0] if call.args else keywords.get("args")
+        if argv is None:
+            return
+        for sequence in self.sequences(argv):
+            if not sequence:
+                continue
+            # A checkout script can be the executable, or the interpreter's
+            # operand. A later filename or a Python -c payload is just data.
+            program, *args = sequence
+            for value, _ in self.values(program):
+                if (operand := text(value)) and operand.removeprefix("./").startswith("scripts/"):
+                    yield operand
+                elif name(value) == "sys.executable" or (
+                    operand and re.fullmatch(r"python(?:[0-9.]+)?|bash|sh|node(?:js)?", Path(operand).name)
+                ):
+                    for arg in args:
+                        if text(arg) in {"-B", "-E", "-I", "-O", "-OO", "-S", "-s", "-u", "-v"}:
+                            continue
+                        for item, _ in self.values(arg):
+                            if (operand := text(item)) and operand.removeprefix("./").startswith("scripts/"):
+                                yield operand
+                        break
+
+
 def python_inputs(source, candidates):
     with tokenize.open(source) as stream:
-        nodes = list(ast.walk(ast.parse(stream.read(), filename=str(source))))
+        tree = ast.parse(stream.read(), filename=str(source))
+    nodes = list(ast.walk(tree))
+    commands = CommandOperands(tree)
     paths = {}
     choices = None
     choice_name = MODULE_CHOICES.get(str(source))
@@ -128,22 +304,15 @@ def python_inputs(source, candidates):
                 resolve(f"{dotted}.{alias.name}" if dotted else alias.name)
         elif isinstance(node, (ast.BinOp, ast.Call)):
             add(checkout_path(node, paths, source))
-            if not isinstance(node, ast.Call) or not node.args:
+            if not isinstance(node, ast.Call):
                 continue
             call = name(node.func)
-            if call in {"__import__", "importlib.import_module"}:
+            if call in {"__import__", "importlib.import_module"} and node.args:
                 if (dotted := text(node.args[0])) is not None:
                     absolute(dotted)
             if call in LAUNCH:
-                argv = node.args[0]
-                cwd = next((kw.value for kw in node.keywords if kw.arg == "cwd"), None)
-                if isinstance(argv, (ast.List, ast.Tuple)) and (
-                    cwd is None or checkout_path(cwd, paths, source) == Path(".")
-                ):
-                    # Only the program or interpreter's script operand, never fixture arguments.
-                    for arg in argv.elts[:2]:
-                        if (operand := text(arg)) and operand.startswith("scripts/"):
-                            add(operand)
+                for script in commands.scripts(node, paths, source):
+                    add(script)
     if choice_name:
         if choices is None or any(dotted is None for dotted in choices):
             raise ValueError(f"{source}: cannot resolve dynamic modules from {choice_name}")

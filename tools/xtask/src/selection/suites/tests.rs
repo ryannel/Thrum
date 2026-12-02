@@ -16,11 +16,13 @@ fn suite_inputs_follow_imports_and_checkout_paths_not_fixture_mentions() {
         [
             "scripts/data.toml",
             "scripts/deleted.py",
+            "scripts/forwarded.py",
             "scripts/nested/__init__.py",
             "scripts/nested/reader.py",
             "scripts/nested/relative.py",
             "scripts/nested/shared.mjs",
             "scripts/nested/tool.mjs",
+            "scripts/returned.py",
             "scripts/runner.py",
             root,
         ]
@@ -32,7 +34,8 @@ fn script_input_fixture(dir: &Path) -> Result<Dependencies, Box<dyn Error>> {
     let source = [
         (
             "scripts/test_suite.py",
-            r#"from pathlib import Path
+            r#"import subprocess
+from pathlib import Path
 import nested.reader as entry
 from scripts import runner
 import deleted
@@ -42,6 +45,31 @@ assert "python3 scripts/ignored.py" in plan
 root = Path(temporary)
 (root / "scripts/ignored.py").read_text()
 Path(__file__).with_name("data.toml").read_text()
+
+def launch(argv):
+    subprocess.run(args=argv)
+
+def program():
+    return ["python3", "-B"]
+
+class Consumer:
+    def command(self):
+        helper = "./scripts/returned.py"
+        return program() + [helper, "scripts/ignored.py"]
+
+    def run(self):
+        argv = self.command()
+        subprocess.Popen(argv)
+        launch([*program(), "scripts/forwarded.py"])
+        subprocess.run(["python", "-c", "scripts/ignored.py"])
+        subprocess.run(["scripts/returned.py", "scripts/ignored.py"])
+        subprocess.run(self.scratch(), cwd=scratch)
+
+    def scratch(self):
+        return ["python", "scripts/ignored.py"]
+
+    def uncalled(self):
+        return ["python", "scripts/unrelated.py"]
 "#,
         ),
         ("scripts/nested/__init__.py", ""),
@@ -49,6 +77,8 @@ Path(__file__).with_name("data.toml").read_text()
         ("scripts/nested/relative.py", "from .. import runner"),
         ("scripts/ignored.py", ""),
         ("scripts/unrelated.py", ""),
+        ("scripts/forwarded.py", ""),
+        ("scripts/returned.py", ""),
         (
             "scripts/runner.py",
             r#"import subprocess
