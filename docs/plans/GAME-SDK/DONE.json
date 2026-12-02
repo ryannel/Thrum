@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
