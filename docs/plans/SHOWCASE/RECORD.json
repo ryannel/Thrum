@@ -731,6 +731,35 @@
         "by": "plan",
         "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
         "at": "2026-12-02T22:09:12Z"
+      },
+      "ready_for_review": {
+        "commit": "bc3e85fff0ed5527c2417bb41c73ed638234617f",
+        "checked": "bc3e85fff0ed5527c2417bb41c73ed638234617f",
+        "at": "2026-12-02T22:57:24Z",
+        "reused": [
+          "WP11.7"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 170498,
+          "cached": 13640960,
+          "output": 24962,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 170498,
+          "cached": 13640960,
+          "output": 24962,
+          "turns": 1
+        }
       }
     },
     "WP12": {

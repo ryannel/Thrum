@@ -466,7 +466,7 @@
     {
       "id": "WP11",
       "name": "The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Exact where it is data: the exit's terrain, layout and surface field regenerate byte for byte, heights agree within 1 cm, and all 639 sight lines to the Sun are blocked as the valley's are. Each row draws the root the three exit routes pin. No look is judged here. By the lead's ruling of 2 December 2026 the look of the west view is judged in WP12, on the terrain as this work package leaves it.",
       "items": [
         {
