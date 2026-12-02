@@ -592,7 +592,55 @@
     },
     "WP11": {
       "definitions": "a0c71ed0d6dee9e61c55731d2866053e6a282fb1130494dc0b19889a74920a8a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d6660d7b73e029ad850471aa14d739fec34362ab",
+          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md",
+          "items": {
+            "WP11.1": "fail",
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "pass",
+            "WP11.5": "fail",
+            "WP11.6": "pass",
+            "WP11.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "The west rim reads as straight ramps and pointed mounds in daylight",
+              "item": "WP11.1",
+              "repeat": false
+            },
+            {
+              "name": "The dusk silhouettes repeat the same smooth slopes on both Mac recipes",
+              "item": "WP11.5",
+              "repeat": false
+            },
+            {
+              "name": "Exit terrain changes protected ground in the authored views and under the flythrough",
+              "repeat": false
+            }
+          ],
+          "summary": "The west view has a readable drop, overlapping landforms and visible dune crests, but the paired pointed mounds and long straight slopes framing the wash fall short of the broken-rock ledge in the New Austin reference. That shape persists on both Mac recipes at dusk. All five functional items pass, but the exit mesh also changes ground the design explicitly preserves under the flythrough and in the four authored views.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 156705,
+            "cached": 5759360,
+            "output": 16310,
+            "turns": 1
+          },
+          "at": "2026-12-02T16:56:18Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 4 Must Fix ",
