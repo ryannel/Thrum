@@ -78,13 +78,26 @@ def elevation(x, z):
         u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
         ribs += relief * (1 - smooth(.15, 1.18, math.hypot(u, v)
                                    + .28 * valley.noise(x + 7, z, 4.2)))
+    # Remnants on both treads tilt away from the cuts, exposing caps
+    # at staggered heights instead of the intact shelf's single plane.
+    spurs = 0.
+    for cx, cz, across, reach, height, shear in (
+        (-36., -5., 5.2, 9.0, 5.1, .5),
+        (-46., -13., 3.8, 11., 6.4, -.4),
+        (-58., -22., 6.1, 13., 5.6, .35),
+        (-63., 51., 8.3, 11., 4.1, -.33),
+        (-52., 40., 4.3, 10., 4.6, .59),
+    ):
+        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
+        crown = max(abs(u), abs(v)) + .24 * valley.noise(x - cz, z, 3.7)
+        spurs += height * (1 - smooth(.12, 1.07, crown)) * (1 + .35 * v)
     grain = (valley.noise(x + 1.1 * z, z, 4.3) * 2.4
              + valley.noise(x, z, 2.0) * 1.1)
     rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
               * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
     rim = base + rim_window * (
         rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs)
+        + rubble * grain - ribs + spurs)
 
 
     # Leave an open wash through the notch. The lower shoulders frame it
