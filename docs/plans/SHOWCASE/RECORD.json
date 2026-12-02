@@ -591,12 +591,12 @@
       }
     },
     "WP11": {
-      "definitions": "5885c3e571dc6cff39310a6fa36901df84c6ad3131a7b8aa53f118df0aafcae7",
+      "definitions": "a0c71ed0d6dee9e61c55731d2866053e6a282fb1130494dc0b19889a74920a8a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "ATMOSPHERE WP18 is Blocked: Needs Dependency: SHOWCASE needs to make the west lookout's drop and the dune relief visible",
-        "at": "2026-12-02T03:15:02Z"
+        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-12-02T03:31:23Z"
       }
     }
   },
@@ -700,11 +700,15 @@
     {
       "task": "ATMOSPHERE WP18 is Blocked: Needs Dependency: SHOWCASE needs to make the west lookout's drop and the dune relief visible at the sunset stop. The builder's handoff is .orchestrate/evidence/ATMOSPHERE/WP18-handoff.md: the hard horizontal edge at the sunset stop is a depth discontinuity between the near shelf (55 m) and the distant floor (1,958 m), not lighting. Place the terrain relief or an approved west-stop composition in SHOWCASE (likely beside WP10's scatter and balloons), and requeue ATMOSPHERE WP18 behind it. Owner's bar: gorgeous sunsets, shipped-game look.",
       "at": "2026-12-02T03:15:02Z"
+    },
+    {
+      "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 4 Must Fix findings. Revise SHOWCASE and ATMOSPHERE wherever those findings call for a plan change.",
+      "at": "2026-12-02T03:31:23Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T03:15:02Z"
+    "at": "2026-12-02T03:31:23Z"
   },
   "design_history": [
     {
