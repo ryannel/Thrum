@@ -196,7 +196,6 @@
         "crates/thrum-render/src/runtime/tests/device/mesh_rows.rs": 1,
         "examples/link-proof/benches/allocations.rs": 4,
         "examples/mirror/tests/pool_gpu/retire.rs": 1,
-        "examples/v1-game/src/host/tests/recovery_gpu.rs": 1,
         "examples/v1-game/src/host/world_thread/tests.rs": 8,
         "examples/v1-game/tests/capture_display_phase_gpu.rs": 1,
         "examples/v1-game/tests/clouds_display_phase_gpu.rs": 1,
