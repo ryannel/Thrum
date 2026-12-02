@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "SESSION:WP7",
         "TRANSPORT:WP2"
@@ -23,8 +23,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/WP1.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -38,8 +38,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/WP1.2.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -51,10 +51,10 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/WP1.3.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -68,8 +68,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/WP1.4.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -80,8 +80,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/WP1.5.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
         {
           "id": "WP1.6",
@@ -90,8 +90,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/service-killed/20261202T125415.929697Z-7f487eb108/receipt.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
         {
           "id": "WP1.7",
@@ -101,12 +101,27 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/page-busy/20261202T125426.666157Z-7f487eb108/receipt.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "An unfinished HTTP request delays service shutdown",
+          "repeat": false
+        },
+        {
+          "name": "Enabled host logging silently loses completed rows",
+          "repeat": false
+        },
+        {
+          "name": "Launcher accepts reports after the configured wait",
+          "item": "WP1.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",

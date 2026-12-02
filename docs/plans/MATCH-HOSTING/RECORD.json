@@ -15,7 +15,54 @@
   "work_packages": {
     "WP1": {
       "definitions": "60b3ebe82b450572f01190a72aced7d8e9252c68d932be867c725068372a4fe7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2788657d25969a62dd4064a2fda1c43482f02c70",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "fail",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "An unfinished HTTP request delays service shutdown",
+              "repeat": false
+            },
+            {
+              "name": "Enabled host logging silently loses completed rows",
+              "repeat": false
+            },
+            {
+              "name": "Launcher accepts reports after the configured wait",
+              "item": "WP1.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails because the launcher can return a ticket to a host that missed its reporting deadline. An enabled log also lost 6,030 of the stand-in\u2019s 20,000 rows on a regular file, and one unfinished HTTP request kept a stopping service alive beyond the design\u2019s ten-second shutdown window. The Mac and Chrome records confirm that players joined the right matches, returned to their seats, and received the stopped reason.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 100396,
+            "cached": 2974208,
+            "output": 12881,
+            "turns": 1
+          },
+          "at": "2026-12-02T14:50:10Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
