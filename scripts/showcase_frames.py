@@ -1,5 +1,6 @@
 """Observe the capture-off showcase on the Mac and in Chrome."""
 
+import ctypes
 import json
 import signal
 import subprocess
@@ -10,7 +11,45 @@ from apple_governor_proof import awake_display
 from t2_load import LoadRecord
 
 MAC_ROUTE_TIMEOUT = 90
+MAC_HIDDEN_STALL_SECONDS = 5
 CHROME_HITCH_MS = 25
+
+
+class MacWindowInterrupted(ValueError):
+    """The host stopped delivering frames while its window was offscreen."""
+
+
+def mac_window_offscreen(output):
+    """Look up only the launched host's window ID, without requesting capture access."""
+    try:
+        window_id = int((output / 'window-id').read_text())
+    except (OSError, ValueError):
+        return False
+    frameworks = '/System/Library/Frameworks'
+    core = ctypes.CDLL(f'{frameworks}/CoreFoundation.framework/CoreFoundation')
+    graphics = ctypes.CDLL(f'{frameworks}/CoreGraphics.framework/CoreGraphics')
+    listed_windows = graphics.CGWindowListCreate
+    listed_windows.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+    listed_windows.restype = ctypes.c_void_p
+    core.CFArrayGetCount.argtypes = [ctypes.c_void_p]
+    core.CFArrayGetCount.restype = ctypes.c_long
+    core.CFArrayGetValueAtIndex.argtypes = [ctypes.c_void_p, ctypes.c_long]
+    core.CFArrayGetValueAtIndex.restype = ctypes.c_void_p
+    core.CFRelease.argtypes = [ctypes.c_void_p]
+    core.CFRelease.restype = None
+
+    def contains(option):
+        ids = listed_windows(option, 0)
+        if ids is None:  # No WindowServer session. Do not infer the window's state.
+            return None
+        try:
+            return any(core.CFArrayGetValueAtIndex(ids, index) == window_id
+                       for index in range(core.CFArrayGetCount(ids)))
+        finally:
+            core.CFRelease(ids)
+
+    all_windows, onscreen_only = 0, 1
+    return contains(onscreen_only) is False and contains(all_windows) is True
 
 
 def wait_for_first_present(process, output, launched):
@@ -32,9 +71,11 @@ def wait_for_first_present(process, output, launched):
     raise ValueError(f'the Mac exit scene did not present; see {output / "game.log"}')
 
 
-def wait_for_route_record(process, output, first, last):
+def wait_for_route_record(process, output, first, last, *, detect_offscreen=False):
     """Observe the end of the route and completion of every in-route present's timing sample."""
     deadline = time.monotonic() + MAC_ROUTE_TIMEOUT
+    next_window_probe = time.monotonic() + MAC_HIDDEN_STALL_SECONDS
+    last_tick = None
     pending = set()
     end_present_media = None
     with (output / 'frames.jsonl').open('rb') as stream:
@@ -43,9 +84,16 @@ def wait_for_route_record(process, output, first, last):
             line = stream.readline()
             if not line.endswith(b'\n'):
                 stream.seek(position)
+                if detect_offscreen and time.monotonic() >= next_window_probe:
+                    next_window_probe = time.monotonic() + 1
+                    if mac_window_offscreen(output):
+                        raise MacWindowInterrupted(f'{output}: WindowServer listed the route window offscreen; '
+                                                   f'frame delivery stopped at tick {last_tick} of {last}')
                 time.sleep(0.025)
                 continue
             row = json.loads(line)
+            next_window_probe = time.monotonic() + MAC_HIDDEN_STALL_SECONDS
+            last_tick = row['world_tick']
             if row['presented']:
                 if first <= row['world_tick'] <= last:
                     pending.add(row['submission'])
@@ -59,12 +107,23 @@ def wait_for_route_record(process, output, first, last):
     raise ValueError(f'Mac exit window did not finish the route and its timing record; see {output / "game.log"}')
 
 
+def mac_row_window(output, binary, env, route):
+    """Restart a conformance row once after a confirmed display interruption."""
+    try:
+        return mac_window(output, binary, env, route, day=False, detect_offscreen=True)
+    except MacWindowInterrupted as error:
+        interrupted = output.with_name(output.name + '-interrupted')
+        output.rename(interrupted)
+        print(f'{error}; retained in {interrupted}; retrying the complete flythrough once', flush=True)
+    return mac_window(output, binary, env, route, day=False, detect_offscreen=True)
+
+
 def read_flushed_rows(path):
     with path.open('rb') as stream:
         return [json.loads(line) for line in stream if line.endswith(b'\n')]
 
 
-def mac_window(output, binary, env, route, *, day):
+def mac_window(output, binary, env, route, *, day, detect_offscreen=False):
     output.mkdir()
     display = output / 'display'
     display.mkdir()
@@ -99,7 +158,7 @@ def mac_window(output, binary, env, route, *, day):
                     resume.replace(parameters)
                     # A present quota would stop early on a fast run or time out on a loaded one.
                     # The append-only receipts are flushed by the host before this observer stops it.
-                    wait_for_route_record(process, output, first, last)
+                    wait_for_route_record(process, output, first, last, detect_offscreen=detect_offscreen)
                     process.terminate()
                     if process.wait(timeout=10) != -signal.SIGTERM:
                         raise ValueError(f'Mac exit window failed after the route; see {output / "game.log"}')

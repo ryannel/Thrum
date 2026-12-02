@@ -315,6 +315,12 @@
 - Verified the protected ground, byte regeneration, prop footing, balloon and camera clearance, both
   Ground field grids, and all 639 Sun sight lines. The [target evidence](../../../.orchestrate/evidence/SHOWCASE/WP11/face-repair/selected-proof.md)
   records eleven fixed Metal views, the west sweep, all three exit rows and the GPU tripwire under load.
+- 2026-12-02 WP11.3 clean-main follow-up. At tick 745 of 1,381 AppKit logged a mouse action and the
+  run stopped receiving display callbacks despite an active wake assertion. The verifier now checks
+  the game's existing window ID after a stall. If WindowServer confirms that it is offscreen, the
+  conformance row preserves the interrupted take and starts one complete flythrough. Route and timing
+  failures remain failures, and measurement commands do not retry. See the
+  [verifier follow-up](../../../.orchestrate/evidence/SHOWCASE/WP11/window-retry/README.md).
   The local branch `review/showcase-wp11-wp18-mixed` at
   `f336d4608fce9cc1e408039adc5385ea3263b205` applies the original WP18 lighting delta from
   `48cfb3650`. Both recipes distinguish the shadowed drop and central dune crests. WP18 still judges dusk light and haze.

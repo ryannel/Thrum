@@ -478,7 +478,8 @@ def exit_row(name, row, stops):
         publications = {
             stop: (frame.get('cooked_generation'), frame.get('cooked_root'))
             for stop, frame in zip(ROUTE, stop_reports['stills'], strict=True)}
-    flythrough = record_exit_phase(run / 'flythrough', source, store, row, builds, web=web, day=False)
+    flythrough = record_exit_phase(run / 'flythrough', source, store, row, builds, web=web, day=False,
+                                   retry_hidden_window=not web)
     publications['flythrough'] = (flythrough.get('cooked_generation'), flythrough.get('cooked_root'))
     write_json(run / 'run.json', {'builds': builds, 'row': name, 'target': flythrough['target'],
                                  'stops': stop_reports, 'flythrough': flythrough,
@@ -726,7 +727,7 @@ def exit_clauses(args, rows):
     print(f'PASS: {run / "run.json"}')
 
 
-def record_exit_phase(output, source, store, row, builds, *, web, day):
+def record_exit_phase(output, source, store, row, builds, *, web, day, retry_hidden_window=False):
     import showcase_frames
     from apple_governor_proof import awake_display
 
@@ -744,6 +745,8 @@ def record_exit_phase(output, source, store, row, builds, *, web, day):
             if bounded(command, log, 240, cwd=REPO):
                 raise Failure(f'{output.name}: browser record failed; see {log_path}')
         record = showcase_frames.chrome_record(output, builds['wasm_sha256'], day)
+    elif retry_hidden_window:
+        record = showcase_frames.mac_row_window(output, GAME, native_exit_environment(store, row), route_path)
     else:
         record = showcase_frames.mac_window(
             output, GAME, native_exit_environment(store, row), route_path, day=day)

@@ -1,9 +1,13 @@
 """Known answers for the exit frame reporter's deadline and callback accounting."""
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
 
 from showcase_cost_capture import iostat_idle_samples, verify_observer_host, verify_paired_host
-from showcase_frames import chrome_callback_misses, chrome_present_gaps, mac_opportunities
+from showcase_frames import (MacWindowInterrupted, chrome_callback_misses, chrome_present_gaps,
+                             mac_opportunities, mac_row_window, wait_for_route_record)
 
 
 class ShowcaseCostHostTests(unittest.TestCase):
@@ -39,6 +43,59 @@ class ShowcaseCostHostTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Host thermal drift'):
             verify_observer_host(control, {**control, 'meta': {'thermal': ['Fair']}})
         verify_observer_host(control, control)
+
+
+class MacRouteWindowTests(unittest.TestCase):
+    def test_only_an_enabled_and_confirmed_offscreen_probe_changes_the_stall_verdict(self):
+        process = Mock()
+        process.poll.return_value = None
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / 'frames.jsonl').write_text(
+                '{"world_tick":745,"presented":false,"governor":{"samples":[]}}\n')
+            for enabled, offscreen in ((False, True), (True, False), (True, True)):
+                with self.subTest(enabled=enabled, offscreen=offscreen):
+                    with (patch('showcase_frames.time.monotonic', side_effect=[0, 0, 1, 1, 2, 7, 7, 91]),
+                          patch('showcase_frames.time.sleep'),
+                          patch('showcase_frames.mac_window_offscreen', return_value=offscreen) as probe):
+                        if enabled and offscreen:
+                            with self.assertRaisesRegex(MacWindowInterrupted, 'tick 745 of 1381'):
+                                wait_for_route_record(process, output, 31, 1381, detect_offscreen=enabled)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'did not finish'):
+                                wait_for_route_record(process, output, 31, 1381, detect_offscreen=enabled)
+                        self.assertEqual(probe.call_count, int(enabled))
+
+    def test_preserves_interrupted_take_and_starts_one_fresh_take(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / 'flythrough'
+            output.mkdir()
+            (output / 'frames.jsonl').write_text('interrupted\n')
+            with (patch('showcase_frames.mac_window',
+                        side_effect=[MacWindowInterrupted('hidden'), {'completed_frames': 100}]) as launch,
+                  patch('builtins.print')):
+                self.assertEqual(mac_row_window(output, 'game', {}, 'route'), {'completed_frames': 100})
+            self.assertEqual(launch.call_count, 2)
+            self.assertTrue(all(call.args[0] == output for call in launch.call_args_list))
+            self.assertFalse(output.exists())
+            self.assertEqual((output.with_name('flythrough-interrupted') / 'frames.jsonl').read_text(),
+                             'interrupted\n')
+
+    def test_an_ordinary_route_failure_is_never_retried(self):
+        with patch('showcase_frames.mac_window', side_effect=ValueError('missing timings')) as launch:
+            with self.assertRaisesRegex(ValueError, 'missing timings'):
+                mac_row_window(Path('flythrough'), 'game', {}, 'route')
+            launch.assert_called_once()
+
+    def test_a_second_interruption_is_not_retried(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / 'flythrough'
+            output.mkdir()
+            with (patch('showcase_frames.mac_window', side_effect=MacWindowInterrupted('hidden')) as launch,
+                  patch('builtins.print')):
+                with self.assertRaises(MacWindowInterrupted):
+                    mac_row_window(output, 'game', {}, 'route')
+            self.assertEqual(launch.call_count, 2)
 
 
 class ShowcaseFrameTests(unittest.TestCase):
