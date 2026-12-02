@@ -11,7 +11,7 @@ use crate::{
     catalog::{self, Assets},
 };
 
-const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
+const PROFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/portable-profile.toml"));
 const LINTS: [&str; 3] = ["float_arithmetic", "disallowed_methods", "disallowed_types"];
 
 pub(crate) struct Cargo<'a> {
@@ -21,6 +21,7 @@ pub(crate) struct Cargo<'a> {
     pub(crate) assets: &'a Assets,
     pub(crate) offline: bool,
     pub(crate) compiler: std::ffi::OsString,
+    pub(crate) path: Option<std::ffi::OsString>,
 }
 
 impl Cargo<'_> {
@@ -30,17 +31,7 @@ impl Cargo<'_> {
             .current_dir(self.directory)
             .arg(subcommand)
             .env("RUSTC", &self.compiler);
-        if let Some(folder) = Path::new(&self.compiler)
-            .parent()
-            .filter(|path| path.is_absolute())
-            && let Ok(path) = std::env::join_paths(
-                std::iter::once(folder.to_owned()).chain(
-                    std::env::var_os("PATH")
-                        .iter()
-                        .flat_map(std::env::split_paths),
-                ),
-            )
-        {
+        if let Some(path) = &self.path {
             command.env("PATH", path);
         }
         if self.offline {
@@ -50,8 +41,8 @@ impl Cargo<'_> {
     }
 }
 
-pub(crate) fn compiler() -> std::ffi::OsString {
-    if let Some(compiler) = std::env::var_os("RUSTC") {
+pub(crate) fn compiler(explicit: Option<std::ffi::OsString>) -> std::ffi::OsString {
+    if let Some(compiler) = explicit {
         return compiler;
     }
     Command::new("rustup")

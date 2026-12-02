@@ -16,8 +16,38 @@ mod template;
 use args::{Action, GameCommand, Mode};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+/// Process inputs for the command pipeline.
+#[derive(Default)]
+pub struct ProcessEnvironment {
+    rustc: Option<std::ffi::OsString>,
+    path: Option<std::ffi::OsString>,
+    fixture: Option<std::ffi::OsString>,
+}
+
+impl ProcessEnvironment {
+    /// Select process inputs without letting libraries read process-global configuration.
+    pub fn from_vars(
+        vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+    ) -> Self {
+        let mut selected = Self::default();
+        for (key, value) in vars {
+            match key.to_str() {
+                Some("RUSTC") => selected.rustc = Some(value),
+                Some("PATH") => selected.path = Some(value),
+                Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
+                _ => (),
+            }
+        }
+        selected
+    }
+}
+
 /// Dispatch the installed command or the checkout's legacy alias.
-pub fn entry(input: impl IntoIterator<Item = String>, legacy: Option<&Path>) -> ExitCode {
+pub fn entry(
+    input: impl IntoIterator<Item = String>,
+    legacy: Option<&Path>,
+    environment: ProcessEnvironment,
+) -> ExitCode {
     let action = match args::parse(input, legacy.is_some()) {
         Ok(action) => action,
         Err(error) => return fail(&error, false),
@@ -37,7 +67,7 @@ pub fn entry(input: impl IntoIterator<Item = String>, legacy: Option<&Path>) -> 
         }
         Action::Game(game) => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| dispatch(&directory, game, legacy)),
+            .and_then(|directory| dispatch(&directory, &game, legacy, environment)),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -56,7 +86,12 @@ fn fail(error: &str, json: bool) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn dispatch(directory: &Path, command: GameCommand, legacy: Option<&Path>) -> Result<()> {
+fn dispatch(
+    directory: &Path,
+    command: &GameCommand,
+    legacy: Option<&Path>,
+    environment: ProcessEnvironment,
+) -> Result<()> {
     let mut cargo = Command::new("cargo");
     cargo
         .args(["metadata", "--format-version", "1"])
@@ -86,7 +121,8 @@ fn dispatch(directory: &Path, command: GameCommand, legacy: Option<&Path>) -> Re
         })
         .ok_or("run this command from the game folder")?;
     source::require_match(&metadata, game, legacy)?;
-    let compiler = rules::compiler();
+    let compiler = rules::compiler(environment.rustc);
+    let path = prepared_path(&compiler, environment.path.as_ref());
     if command.mode == Mode::Web {
         launch::web::prerequisites(&compiler)?;
     }
@@ -98,7 +134,7 @@ fn dispatch(directory: &Path, command: GameCommand, legacy: Option<&Path>) -> Re
         output.clone(),
         command.mode == Mode::Check,
         command.json,
-        legacy.and_then(|_| std::env::var_os("THRUM_PROOF_ASSETS")),
+        legacy.and(environment.fixture),
     )?;
     let cargo = rules::Cargo {
         directory,
@@ -107,6 +143,7 @@ fn dispatch(directory: &Path, command: GameCommand, legacy: Option<&Path>) -> Re
         assets: &assets,
         offline: legacy.is_some(),
         compiler,
+        path,
     };
     let digest = rules::check(&cargo, &output)?;
     if command.mode == Mode::Check {
@@ -119,7 +156,7 @@ fn dispatch(directory: &Path, command: GameCommand, legacy: Option<&Path>) -> Re
         }
         Ok(())
     } else {
-        launch::run(&cargo, &command, &output, &digest)
+        launch::run(&cargo, command, &output, &digest)
     }
 }
 
@@ -127,4 +164,18 @@ fn dispatch(directory: &Path, command: GameCommand, legacy: Option<&Path>) -> Re
 #[doc(hidden)]
 pub fn accepts_command(input: impl IntoIterator<Item = String>) -> bool {
     args::parse(input, false).is_ok()
+}
+
+fn prepared_path(
+    compiler: &std::ffi::OsStr,
+    path: Option<&std::ffi::OsString>,
+) -> Option<std::ffi::OsString> {
+    let compiler_folder = Path::new(compiler)
+        .parent()
+        .filter(|path| path.is_absolute())?;
+    std::env::join_paths(
+        std::iter::once(compiler_folder.to_owned())
+            .chain(path.into_iter().flat_map(std::env::split_paths)),
+    )
+    .ok()
 }

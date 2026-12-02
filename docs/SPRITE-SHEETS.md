@@ -120,7 +120,8 @@ the images, and opens the game. `thrum check` reports stale catalogs and invalid
 and `--message-format=json` provides the location and replacement for a misspelled frame.
 `thrum run --web` serves the same game with its live cooked store on the printed loopback URL.
 
-The [SDK work-package driver](../scripts/game_sdk_proof.py) runs the command proofs.
+The [SDK work-package driver](../scripts/game_sdk_proof.py) runs the checkout command proofs.
+The [outside-game driver](../scripts/sdk_outside_game.py) verifies the installed tool.
 The [Chrome driver](../scripts/game_sdk_chrome.mjs) drives the browser page and records submitted
 engine pixels and the input that selected them.
 

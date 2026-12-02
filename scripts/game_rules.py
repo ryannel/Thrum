@@ -153,7 +153,7 @@ def declared_rules_path(package, workspace):
         # game() as a library. Build-script settings and package metadata stay intact.
         wrapper = workspace / ("rules-rustc.exe" if os.name == "nt" else "rules-rustc")
         subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2024",
-                        str(ROOT / "scripts" / "game_rules_rustc.rs"), "-o", wrapper], check=True)
+                        str(ROOT / "tools" / "thrum-cli" / "support" / "rules-rustc.rs"), "-o", wrapper], check=True)
         binary_library = workspace / f"lib{name.replace('-', '_')}.rlib"
         # A fresh marker makes Cargo run rustc even if the normal binary is cached.
         # The wrapper removes it before compiling either crate type.

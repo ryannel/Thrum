@@ -137,9 +137,9 @@ fn native(
     launch.args(&command.game_args).current_dir(cargo.directory);
     cargo.assets.apply(&mut launch);
     if let Some((output, resume)) = entry {
-        launch.env("THRUM_SCENE_OUT", output);
+        launch.arg("--thrum-entry-out").arg(output);
         if let Some(resume) = resume {
-            launch.env("THRUM_SCENE_IN", resume);
+            launch.arg("--thrum-entry-in").arg(resume);
         }
     }
     Ok(launch.spawn()?)

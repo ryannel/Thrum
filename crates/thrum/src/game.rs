@@ -207,7 +207,7 @@ impl Game {
     }
 
     fn start(self, value: ValueRef, seed: u64, history_ticks: NonZeroUsize) -> Result<TestGame> {
-        self.start_with_entry(value, seed, history_ticks, None)
+        self.start_with_entry(value, seed, history_ticks, restart::Entry::Ordinary)
     }
 
     fn start_with_entry(
@@ -215,7 +215,7 @@ impl Game {
         mut value: ValueRef,
         seed: u64,
         history_ticks: NonZeroUsize,
-        entry: Option<Option<restart::Restart>>,
+        entry: restart::Entry,
     ) -> Result<TestGame> {
         let Description {
             name,
@@ -264,13 +264,7 @@ impl Game {
             &prefabs,
             |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
         )?;
-        let mut restart_warning = None;
-        if let Some(Some(restart)) = &entry {
-            match restart.resolve(&scenes, &content) {
-                Ok(resumed) => value = resumed,
-                Err(issue) => restart_warning = Some(restart.warning(&issue, value.name())),
-            }
-        }
+        let restart_warning = entry.select(&mut value, &scenes, &content);
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
             .iter()
@@ -376,13 +370,7 @@ impl Game {
             input: program.input.clone(),
             ..State::default()
         };
-        if let Some(restart) = entry {
-            if let Some(restart) = restart {
-                restart.counts().restore(&mut state);
-            } else {
-                state.entry_counts = Some(restart::EntryCounts::default());
-            }
-        }
+        entry.restore_counts(&mut state);
         for resource in resources {
             crate::runtime::check_value(resource.as_ref())?;
             state.resources.install(resource.as_ref(), false);

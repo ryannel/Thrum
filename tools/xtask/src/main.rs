@@ -1004,7 +1004,12 @@ fn main() -> TaskResult {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
             .canonicalize()?;
-        return if thrum_cli::entry(rest.to_vec(), Some(&root)) == std::process::ExitCode::SUCCESS {
+        return if thrum_cli::entry(
+            rest.to_vec(),
+            Some(&root),
+            thrum_cli::ProcessEnvironment::from_vars(env::vars_os()),
+        ) == std::process::ExitCode::SUCCESS
+        {
             Ok(())
         } else {
             Err("game command failed".into())

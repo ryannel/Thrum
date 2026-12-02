@@ -43,6 +43,37 @@ impl EntryCounts {
     }
 }
 
+pub(super) enum Entry {
+    Ordinary,
+    Fresh,
+    Resume(Restart),
+}
+
+impl Entry {
+    pub(super) fn select(
+        &self,
+        value: &mut ValueRef,
+        scenes: &[(SceneNames, crate::scene::Definition)],
+        content: &crate::content::Catalog,
+    ) -> Option<String> {
+        if let Self::Resume(restart) = self {
+            match restart.resolve(scenes, content) {
+                Ok(resumed) => *value = resumed,
+                Err(issue) => return Some(restart.warning(&issue, value.name())),
+            }
+        }
+        None
+    }
+
+    pub(super) fn restore_counts(self, state: &mut State) {
+        match self {
+            Self::Ordinary => (),
+            Self::Fresh => state.entry_counts = Some(EntryCounts::default()),
+            Self::Resume(restart) => restart.counts.restore(state),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct Restart {
     scene: String,
@@ -71,10 +102,6 @@ impl Restart {
             counts,
         };
         serde_json::to_string(&data).ok()
-    }
-
-    pub(super) fn counts(&self) -> EntryCounts {
-        self.counts
     }
 
     pub(super) fn resolve(
@@ -145,6 +172,11 @@ impl Game {
         } else {
             first
         };
-        self.start_with_entry(value, 0, super::DEFAULT_HISTORY, Some(restart))
+        self.start_with_entry(
+            value,
+            0,
+            super::DEFAULT_HISTORY,
+            restart.map_or(Entry::Fresh, Entry::Resume),
+        )
     }
 }

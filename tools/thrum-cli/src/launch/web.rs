@@ -152,7 +152,7 @@ impl Server {
                             let _served = respond(socket, &current, &address);
                         }
                         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                            thread::sleep(Duration::from_millis(15))
+                            thread::sleep(Duration::from_millis(15));
                         }
                         Err(error) => return Err(error),
                     }

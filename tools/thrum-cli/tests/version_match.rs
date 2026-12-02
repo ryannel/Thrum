@@ -1,6 +1,5 @@
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Output},
     sync::atomic::{AtomicUsize, Ordering},
@@ -20,6 +19,9 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 #[test]
 fn rejects_both_mismatches_before_cook_and_build() {
+    if cfg!(windows) {
+        return;
+    }
     for args in COMMANDS {
         for (version, rev) in [
             (VERSION, "0000000000000000000000000000000000000000"),
@@ -46,6 +48,9 @@ fn rejects_both_mismatches_before_cook_and_build() {
 
 #[test]
 fn matching_identity_reaches_cook_then_build_for_each_dispatch() {
+    if cfg!(windows) {
+        return;
+    }
     for args in COMMANDS {
         let game = Scratch::new(VERSION, REVISION);
         let result = game.dispatch(args);
@@ -64,6 +69,9 @@ fn matching_identity_reaches_cook_then_build_for_each_dispatch() {
 
 #[test]
 fn older_store_is_discarded_before_cooking() {
+    if cfg!(windows) {
+        return;
+    }
     let game = Scratch::new(VERSION, REVISION);
     let store = game.0.join("target/sdk/game/store");
     let first = game.dispatch(&["check"]);
@@ -143,8 +151,12 @@ impl Scratch {
     fn executable(&self, name: &str, data: &[u8]) {
         let name = format!("bin/{name}");
         self.write(&name, data);
-        fs::set_permissions(self.0.join(name), fs::Permissions::from_mode(0o755))
-            .expect("test command is executable");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            fs::set_permissions(self.0.join(name), fs::Permissions::from_mode(0o755))
+                .expect("test command is executable");
+        }
     }
 
     fn dispatch(&self, args: &[&str]) -> Output {

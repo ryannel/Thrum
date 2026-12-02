@@ -60,13 +60,14 @@ def isolated_path(folder):
         ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
     for name in ("cargo", "cargo-clippy", "clippy-driver", "rustc", "rustdoc"):
         (directory / name).symlink_to(rustc.parent / name)
-    for name in ("git", "cc", "clang", "clang++", "ar", "ranlib", "xcrun", "xcode-select",
+    for name in ("git", "cc", "c++", "clang", "clang++", "ar", "ranlib", "xcrun", "xcode-select",
                  "install_name_tool", "strip", "ld", "sh", "make", "cmake", "pkg-config"):
         program = shutil.which(name)
         if program:
             (directory / name).symlink_to(program)
     env = dict(os.environ, PATH=str(directory), RUSTC=str(rustc),
                CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0")
+    env.update(CC="/usr/bin/clang", CXX="/usr/bin/clang++")
     for key in ("CARGO_BUILD_BUILD_DIR", "THRUM_SDK_STORE", "THRUM_SDK_CATALOG_JSON",
                 "THRUM_CHECKED_RULES_DIGEST", "THRUM_SDK_CONTENT_JSON"):
         env.pop(key, None)

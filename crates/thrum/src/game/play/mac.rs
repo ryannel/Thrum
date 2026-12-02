@@ -73,10 +73,12 @@ pub(super) fn launch(game: Game) -> Result {
     let assets =
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
     let options = LaunchOptions::read()?;
-    let output = std::env::var_os("THRUM_SCENE_OUT").map(std::path::PathBuf::from);
+    let output = options.entry_output;
     let game = if output.is_some() {
-        let resume =
-            std::env::var_os("THRUM_SCENE_IN").and_then(|path| super::scene_entry::read(&path));
+        let resume = options
+            .entry_input
+            .as_ref()
+            .and_then(|path| super::scene_entry::read(path.as_os_str()));
         game.start_for_tool(options.scene.as_deref(), resume)?
     } else if let Some(scene) = options.scene {
         game.start_authored(&scene)?
@@ -93,7 +95,7 @@ pub(super) fn launch(game: Game) -> Result {
     let mut hosted = Hosted::new(game, assets, source);
     if let Some(output) = output {
         hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
-            super::scene_entry::write(&output, record)
+            super::scene_entry::write(&output, record);
         })));
     }
     if let Some(output) = options.capture {
@@ -128,6 +130,8 @@ pub(super) fn launch(game: Game) -> Result {
 
 #[derive(Default)]
 struct LaunchOptions {
+    entry_input: Option<std::path::PathBuf>,
+    entry_output: Option<std::path::PathBuf>,
     scene: Option<String>,
     shot: Option<std::path::PathBuf>,
     shot_witness: Option<std::path::PathBuf>,
@@ -151,6 +155,8 @@ impl LaunchOptions {
                 .next()
                 .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
             match flag.as_ref() {
+                "--thrum-entry-in" => options.entry_input = Some(value.into()),
+                "--thrum-entry-out" => options.entry_output = Some(value.into()),
                 "--thrum-fixed" => options.capture = Some(value.into()),
                 "--thrum-realtime" => {
                     options.capture = Some(value.into());
