@@ -254,3 +254,16 @@
 - 2026-12-01 Design review, Must Fix 2. WP10.5 and WP10.6 require both culling commands to compare each
   arm's drawn manifest hash and generation with the exit flythrough pins. The WP8.8 receipts retain
   those observations with the pixel equality results, including the Direct reference and Metal repeat.
+- 2026-12-02 Planned WP11 before WP10 to unblock ATMOSPHERE WP18, whose builder traced the hard level edge
+  at `sunset-sun` to the terrain: a straight rim 55 m from the eye, then nothing in view until the floor
+  1,958 m away. The exit scene gets its own terrain, changed only west of the lookout, and the valley, its
+  baselines and the six presets stay. WP11 calibrates nothing and runs no culling command; WP10 does both.
+  [Design](DESIGN.md#the-west-view-from-the-lookout-wp11) ·
+  [handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md)
+- 2026-12-02 Moved three assumptions out of the plan file, each built and Done:
+  - WP5 and WP6 start as soon as cooked mesh rows (`CONTENT-LOOP:WP2`) and culling (`CULLING:WP3`) are Done, so the scene is built while the other modules finish; WP5 closes after `ATMOSPHERE:WP10`, the shadow fix its review needs. WP7 waits for the work packages it builds on (`APPLE-TILE` WP12, `APPLE-PRESENTATION` WP11, `ATMOSPHERE` WP6 and `CONTENT-LOOP` WP3 and WP6), and only WP8 for every work package the exit rests on, which WP8.12 lists. The other choice holds all four until then.
+  - the valley's terrain changes once, in WP9, to take a bright band off the lookout's rim at sunset, which `ATMOSPHERE` WP6 could not pass with. Every registered exact image set is refreshed in that landing, and the two route baselines are calibrated again. The other choice closes gate G3s with the band named as a known defect and leaves it for WP8's review to find.
+  - the sunrise stop moves later than 6.1 h, to the first hour the Sun reaches the lookout, because until then the props stand in the east ridge's shade and cast no shadow. The page's Sunrise button keeps 6.1 h. The other choice lowers the east ridge and keeps the hour.
+- 2026-12-02 WP7 is Done and its note left the plan file. It was built to `3714c8495` on `build/showcase`,
+  stopped on the cooked root each row reports and on the three-row comparison, and resumed after the design
+  answered both ([handoff](../../../.orchestrate/evidence/SHOWCASE/WP7-handoff.md)).

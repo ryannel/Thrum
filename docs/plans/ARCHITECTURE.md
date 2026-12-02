@@ -9,7 +9,7 @@
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 for its WP18 |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
@@ -1253,6 +1253,15 @@ the reviewed lighting at fixed thresholds and calibrate the exit for its new roo
 change is confined to the populated exit and carries fresh three-row culling receipts. BASELINE-GUARD WP5
 delivers the fixture repair that blocked the WP8 branch from merging. The integrated main check precedes
 the WP8 captures and attended sitting.
+
+**The west view, 2 December 2026.** ATMOSPHERE WP18's builder traced the level edge at the sunset stop to the
+land: the camera's ray leaves the lookout's straight rim for a floor 1.9 km away, with nothing between. The
+land is SHOWCASE's, so SHOWCASE WP11 gives the exit scene its own terrain west of the lookout, before
+ATMOSPHERE WP18 judges the light on it and before WP10 places scatter on it. The valley's source, its root,
+every registered exact set and the six stop presets stay as they are.
+[SHOWCASE's design](SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11) has the mechanism. WP11 changes the
+exit root and pins the three exit routes to it. WP10 still owns the exit's calibration and culling receipts,
+on the root that ships.
 
 <a id="ruling-on-the-valley-fix"></a>
 
@@ -3993,3 +4002,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
   external consumer of the public SDK. GAME-SPLIT's local game gate and repository move serve the V1 showcase.
 
 - 2026-12-01 Placed the [exit light and content repairs](#ruling-on-the-exit-light) ahead of SHOWCASE WP8 after the six stops failed whole-look review on all three rows.
+- 2026-12-02 ATMOSPHERE WP18 stopped on the flat west view at sunset. Added SHOWCASE WP11, the exit's own terrain west of the lookout, ahead of it under [the same ruling](#ruling-on-the-exit-light). No registered exact set moves.

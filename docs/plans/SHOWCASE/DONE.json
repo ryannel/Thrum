@@ -464,6 +464,55 @@
       "quality_bar": "As truthful as a shipped game's benchmark mode, such as Forza Horizon 5's or Shadow of the Tomb Raider's: one command per target, the same scene and controls on each, a report of the settings that actually ran, and a frame record that shows every hitch. Across the three rows, the picture that benchmark gives when only its anti-aliasing or upscaler option is changed: one scene, one lighting and one exposure, differing in how edges and fine detail are resolved."
     },
     {
+      "id": "WP11",
+      "name": "From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge",
+      "status": "not_started",
+      "quality_bar": "The view west from a ledge in Red Dead Redemption 2's New Austin: a broken rock rim, the ground dropping away under it, and mesas and dunes stepping back to the skyline. The shape of the land is judged here, in words from the running game. The light at dusk is judged in `ATMOSPHERE` WP18.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "On the Mac, from the lookout turned west, the exit scene reads as a rock ledge above a desert valley. The ledge's far edge is broken rock with ground falling away below it, landforms stand at three or more distances between the ledge and the west ridge, and the far floor carries relief. The Sun's disk is clear of every new landform at 17.4 h and hidden by the west ridge at 17.9 h, and the four authored stops show what the stop table gives them.",
+          "inspect": "Capture the exit scene with the Mac's fixed engine capture, on either recipe: the `sunset-clear-sun` and `sunset-sun` presets, each again at yaw -70 and -110, the west view (yaw -90, pitch 0) at 12 h, and the other four presets. Judge each frame whole at player size before any crop. The light at dusk is not judged here: a landform that is plain at 12 h and lost in the light at 17.9 h is noted for `ATMOSPHERE` WP18 and passes. 1. Seen whole, do the west frames read as the view from a rock ledge over a desert valley that steps back to a far ridge, as open country in Red Dead Redemption 2's New Austin does, and not as a flat strip in front of a backdrop? 2. In all seven west frames, does the ledge's far edge vary in distance and height across the frame, with no straight level line running the frame's width? 3. In the `sunset-sun` view, is ground seen falling away below the ledge somewhere in the frame, nearer than the far floor? 4. At 12 h, name the landforms between the ledge and the west ridge. Do forms at three or more distances overlap in the frame? 5. At 12 h or at `sunset-clear-sun`, does the far floor show crests with a lit side and a shaded side? 6. Is the Sun's disk clear of every landform at `sunset-clear-sun`, and hidden by the west ridge at `sunset-sun`? 7. At `sunrise`, `noon`, `twilight` and `night-upslope`, are the sphere, the rock, their shadows and the ridge line as the design's stop table says, with no new landform in front of them?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "The exit's cook draws the exit's own terrain, and the layout is regenerated on it. The 8,500 still props rest on the surface the exit draws, none stands inside the lookout or the camera's swept path, and every balloon's loop stays clear of the ground and of any landform. The generator reproduces the exit's terrain and the layout byte for byte. The valley's source folder is as it was.",
+          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py layout",
+          "ask": "Does the layout command sample the terrain that the exit's cook draws, and does it fail a balloon loop that passes through a landform placed as a mesh? Does `git diff` from the commit this work package started from show no change to the valley's terrain, scene file, textures or surface field, and no change to the six stop presets?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "On the new exit root, the Mac's Apple row and its portable row each run the six stops and the exit flythrough to the end, and each row's report names the root the three exit routes pin.",
+          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py exit --row mac-apple && python3 scripts/run_v1_showcase.py exit --row mac-portable",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.4",
+          "statement": "On the new exit root, the Chrome row runs the six stops and the exit flythrough to the end, and its report names the root the three exit routes pin.",
+          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 scripts/run_v1_showcase.py exit --row chrome",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP10",
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
       "status": "not_started",

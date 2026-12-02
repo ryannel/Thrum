@@ -24,7 +24,9 @@ publication's, from `CONTENT-LOOP` WP6, and
 every stop and every pair of rows. Revised that day for the design review of that revision: WP7.5's review
 judges [each stop by what the route gives it to show](#what-each-stop-must-show), and the median is credited
 only with what it can see. The owner's 1 December decision keeps windowed 120 Hz in the exit and moves full-screen
-120 Hz after it. [Motion on the built-in display](#motion-on-the-built-in-display)
+120 Hz after it. [Motion on the built-in display](#motion-on-the-built-in-display) Revised on 2 December 2026
+to unblock `ATMOSPHERE` WP18: [the west view from the lookout](#the-west-view-from-the-lookout-wp11) adds WP11,
+which gives the exit scene its own terrain west of the lookout.
 
 ## The request
 
@@ -78,6 +80,9 @@ a picture.
 5. WP9, built after WP6 and before WP7: the lookout's ground runs to its rim without a bright band at sunset, and
    the sphere and the rock cast long shadows at the sunrise stop. Culling is compared with Direct again on the
    terrain that ships.
+6. WP11, built after WP7 and before `ATMOSPHERE` WP18: from the lookout the west view has a broken rim, a visible
+   drop and land at several depths, in the exit scene alone.
+7. WP10, built after `ATMOSPHERE` WP18 and before WP8: scatter that reads and balloons adrift in groups.
 
 **Not built here:** level of detail for entities; entities that turn or animate; textures on entities
 (`CONTENT-LOOP` keeps them on the scene's material table); the iPhone simulator as a row; a live culling switch;
@@ -130,7 +135,9 @@ root. So:
 - The valley's source folder and its cooked root do not change, except once, in
   [WP9](#the-lookouts-rim-and-the-sunrise-stop). The exit's props are separate sources, and the
   exit's cook source is the valley's files plus the props. The launcher already cooks a copy of the source; the
-  copy step can assemble it. The builder may assemble it another way that keeps the valley's root.
+  copy step can assemble it. The builder may assemble it another way that keeps the valley's root. From
+  [WP11](#the-west-view-from-the-lookout-wp11) the exit's cook source carries the exit's own terrain in place
+  of the valley's.
 - The six stop presets are reused as they are; WP9 changes the hour of one. The exit gets its own flythrough
   route file, pinned to the exit store's root.
 
@@ -160,13 +167,94 @@ entities in view, on both Mac recipes, in two separate runs. Ship the richest me
 p95 stays under the panel's 8.33 ms interval in both. If none fits, ship the lightest and record the gap. Chrome's
 rows are recorded and size nothing. The chosen rows are this module's cost baseline.
 
+### The west view from the lookout (WP11)
+
+Added 2 December 2026. `ATMOSPHERE` WP18 corrected the exit's light and stopped on the `sunset-sun` stop: a
+hard horizontal edge crosses the frame, and both fresh opinions read the foreground as a flat strip
+([handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md),
+[diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP18/diagnosis.md)). The edge is the terrain's, and
+no light removes it.
+
+**What the camera sees today.** The eye stands at (0, 244.9, 16), 4.9 m above a shelf that is flat to a
+straight west edge at x = −55 m, from z = −45 to 60 m. Turned west the frame is 37° wide to either side, so at
+55 m it spans 41 m to either side of the eye, all of it inside that straight edge: the rim is one level
+line across the whole frame. The sight line over it falls 5.1°. The face under the rim drops 160 m in 100 m and
+is hidden. The floor beyond is level at about 75 m of altitude and first comes into view 1,958 m away. From
+there to the west ridge, 7 km off, the height function has no landform. The frame holds a flat strip, a
+level line, a featureless floor seen at a grazing angle and one smooth crest.
+
+**Why not a different view.** A stop's preset holds an hour, a yaw and a pitch, and the eye does not move.
+A lower pitch shows more shelf and the same level line
+([neighbouring views](../../../.orchestrate/evidence/ATMOSPHERE/WP18/diagnosis/nearby-poses/)). The six
+presets also belong to the bare valley's baselines, the route decision and `ATMOSPHERE`'s closed G3s. So the
+presets stay, and the land changes.
+
+**The mechanism: the exit scene has its own terrain, different only to the west.** The generator writes a
+second terrain for the exit from its one height function, with the west landforms added, and the exit's
+cook draws that terrain. The valley's source folder, its cooked root and everything pinned to them stay
+byte for byte, as [the exit scene is new content](#the-exit-scene-is-new-content-nothing-that-exists-changes)
+requires. Reshaping the valley's own terrain was the other course. It would move all five registered exact
+sets a second time, four other modules' route pins, both thresholded baselines, and the ground fog and rain
+data that other modules authored on the valley's heights, for a view only the exit is judged on.
+
+**What the west view gains.** Three things, each of which the level frame lacks. The builder shapes them
+from captures of the two sunset stops.
+
+- **A broken rim.** The west edge of the shelf varies in distance from the eye and in height across the
+  frame, as weathered rock does, so no level line crosses the frame. Where the rim stands nearer the eye the
+  sight line over it is steeper: at 20 m it falls 14° and reaches the floor 700 m out. Through such gaps the
+  ground is seen falling away under the ledge, which is what makes it a ledge.
+- **Land at several depths.** Landforms stand between the rim and the ridge at three or more distances and
+  overlap in the frame, so the valley steps back. A form is in view where its top is above the sight line
+  over the rim. Over today's rim that is 218 m of altitude at 300 m, 191 m at 600 m, 156 m at 1 km and 111 m
+  at 1.5 km, against a floor at 75 m. Mesas, buttes and dune crests of that size suit a desert valley.
+- **Relief on the floor.** Past 2 km the floor carries dunes or washes whose crests lie across the view, so a
+  low Sun lights one face and shades the next.
+
+**Terrain or mesh.** Dunes, washes and the rim's outline are height, in the generator's one function. A
+steep rock form may instead be a cooked mesh row placed as a still entity, as shipped games set rock on a
+heightfield, where the grid would stretch triangles down a cliff. Rows come from the 21 the bucket route
+allows, five of which are in use. The builder chooses by form. The terrain mesh has 32,601 vertices and
+16-bit indices, so it may gain lines up to 65,535 vertices. West of the lookout its columns stand 60 to
+300 m apart out to 8 km, which carries a form hundreds of metres wide as it is.
+
+**What stays, so nothing else moves.**
+
+- **The six presets**, and what [each stop must show](#what-each-stop-must-show). The Sun's disk from
+  17.2 h until the west ridge hides it stays clear of every new form, so it sets behind the ridge as it does now,
+  and the times `ATMOSPHERE` measured hold.
+- **The ground other things stand on.** The exit's terrain differs from the valley's only along the shelf's
+  west rim and in the land west of it. It keeps the valley's heights on the shelf's top inside the rim, under
+  the flythrough and over the ground the four authored stops see. The sphere, the rock, the shadow proof's
+  balloon and other modules' data authored on the valley's heights, such as the rain patch and the ground
+  fog's surface field, rest on those.
+- **The flythrough's keys.** Its path runs north, clear of the new forms.
+- **The valley.** `THRUM_SCENE=valley` draws the valley's terrain. No registered exact baseline moves, and the
+  bare valley's check and baseline are untouched.
+
+**What moves with the exit's terrain.** The layout is regenerated on the terrain the exit draws: props rest
+on it, and no balloon's loop comes near it or a landform mesh. The three exit routes take the new root and
+generation, and change in nothing else. The exit baseline keeps its old identity, so the exit comparisons
+refuse to run until WP10 calibrates them for the root that ships. WP10 also runs the two culling
+equality commands on that root, which holds this terrain, so WP11 runs neither. Until then the rows draw in
+Frustum, the exit configuration's mode, which reads no occluder. WP11 records the whole-frame GPU time at the
+`sunset-sun` stop before and after on both Mac recipes, with the load, as a tripwire.
+
+**How it is proved.** Shape is judged by eye on the Mac, in fixed captures of the exit: the two sunset stops,
+views 20° either side, and the west view at noon, where every form is lit and its outline is plain. The
+light at dusk is not judged here. `ATMOSPHERE` WP18 judges it next, on all three rows, and WP11's builder
+looks at both sunset stops once on that work package's candidate (`build/atmosphere-wp18`, checkpoint
+`48cfb3650`) before claiming, since that is the light the view will be judged in. Each row runs the six stops
+and the flythrough on the new root and reports it, by WP7's row command.
+
 ### Readable scatter and balloons (WP10)
 
 The six-stop review found that 8,500 props counted as present read as specks and the nearby ground looked
 empty. Frame the existing rock, scrub and cactus meshes in patches just beyond the lookout and camera
 clearances, with open ground between patches. Choose size and placement using the projected silhouette
 at the player's camera on the actual stops and flythrough. Keep the sphere, rock and their shadow cues
-in view at the authored stops. Sample the shipped terrain triangles for footing.
+in view at the authored stops. Sample the triangles of
+[the exit's terrain](#the-west-view-from-the-lookout-wp11) for footing, and keep WP11's landforms and its west view.
 
 Vary the positions and heights of the bounded balloon loops in loose groups with clear sky between them.
 Give the closest envelopes enough curvature and a legible hanging basket at the ordinary view distance.
@@ -731,6 +819,7 @@ before it trusts any frame.
   exit's may be replaced once in WP5 for that cause, by
   [the refresh](#the-route-check-sees-a-missing-prop), which keeps its identity and thresholds. WP9 calibrates
   both again for the new roots, and from then the bare valley's canonical check fails without its baseline.
+  [WP11](#the-west-view-from-the-lookout-wp11) changes the exit root and calibrates nothing.
   [WP10](#readable-scatter-and-balloons-wp10) calibrates the new populated root and refreshes the existing
   bare-valley grids where the reviewed lighting moved them.
 
@@ -738,7 +827,8 @@ before it trusts any frame.
 
 - **Nothing that exists changes.** With the exit scene unselected, every existing configuration prepares, steps
   and draws exactly as before, because exact baselines pin them. If one does not, stop and fix that first. WP9
-  is the one exception, for the terrain and the sunrise hour alone.
+  is the one exception, for the terrain and the sunrise hour alone. WP11's terrain is the exit's and leaves the
+  valley's as it is.
 - **Another module's comparison is not edited.** If a change fails an exact test, a baseline or a witness
   another module owns, write the proposal in the log and end `BLOCKED`
   ([rule 1](../ARCHITECTURE.md#exact-baselines)). The path a comparison reads its references from, moved under
@@ -751,7 +841,8 @@ before it trusts any frame.
   detail, is a proposal in the log and not work here.
 - **WP6 and WP9 change no culling code or comparison.** If equality fails, stop and diagnose. Never widen a
   comparison. A landing that changes the exit root runs the two equality commands on the new root and keeps
-  earlier receipts as they are.
+  earlier receipts as they are. WP11 is the exception: WP10 runs them on the root that ships, which holds
+  WP11's terrain.
 - **No parity threshold is tuned.** If a control does not fail as it must, the metric comes back to this design.
   The three rows' thresholds come from [their rule](#what-the-three-rows-are-held-to-wp75) in one calibration
   run, and the median is never calibrated.

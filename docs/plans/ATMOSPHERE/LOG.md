@@ -1483,3 +1483,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-01 Planned WP18 from SHOWCASE WP8's three-row review at `97e0be2b93c2`. ATMOSPHERE owns the noon
   and night sky, light and air on balloons, sunset terrain lighting and the Mac portable Sun disk. SHOWCASE WP10
   takes the reviewed lighting into its new cook. [Baseline ruling](../ARCHITECTURE.md#ruling-on-the-exit-light)
+- 2026-12-02 WP18 ended `BLOCKED needs_dependency` at checkpoint `48cfb3650`: the level edge at `sunset-sun`
+  is a depth jump from the shelf to the far floor, and the west view has no relief for light to show.
+  SHOWCASE WP11 reshapes the exit's land west of the lookout, and WP18 now depends on it. WP18's items are
+  unchanged. [Handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md) ·
+  [SHOWCASE design](../SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11)

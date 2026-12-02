@@ -79,7 +79,17 @@ Hand BASELINE-GUARD the landed revision and the 481-record hardware Chrome compa
 
 ## WP18 The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows
 
-Use the landed exit configuration on its existing cook to separate renderer defects from the upcoming content change.
 The six-stop review at `build/showcase` checkpoint `97e0be2b93c2` names the affected views. WP18 owns the visible
 Sun on the Mac portable row through diagnosis and repair. WP17's mapped Sun filter concerns shadows on receivers.
 Hand SHOWCASE the reviewed commit and the affected stops. [Exit lighting](DESIGN.md#light-on-the-populated-exit-wp18)
+
+It was built to `994bde81d` on `build/atmosphere-wp18`, checkpoint `48cfb3650`, and stopped on the
+`sunset-sun` foreground, whose level edge is the terrain's
+([handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md)). `SHOWCASE` WP11 gives the exit its
+own terrain west of the lookout: a broken rim, a visible drop and land at several depths
+([design](../SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11)). Resume that branch on main once WP11
+is Done. The exit root is new, so take the three rows' captures at the six stops and through sunset again
+on it, then judge the whole vista. The earlier stills are of the old cook. The air and camera settings
+were chosen on the flat view, so look again at the lighter-air choice on the new land. WP18.3's record
+stands while the covered source it names is unchanged; SHOWCASE's content moves no registered set. A form in
+the west view that needs a change of land, not light, goes to `SHOWCASE` WP10 in the log.

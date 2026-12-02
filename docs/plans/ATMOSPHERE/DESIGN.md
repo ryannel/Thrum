@@ -2904,6 +2904,12 @@ night stars. At 17.9 h compare depth, normal and Sun visibility across the line 
 views. Preserve the depth jump at the lookout and a ridge's moving cast shadow. Correct the lighting that
 makes it read as a horizontal cut. A source mesh fault goes to SHOWCASE with the two surface samples.
 
+The builder found one on 1 December 2026: across the line the camera's ray leaves the shelf 55 m away for the
+floor 1,958 m away, both in the west ridge's shadow, so no light accounts for the edge.
+[`SHOWCASE` WP11](../SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11) reshapes the exit's land west of the
+lookout, and WP18 waits for it. WP18 judges the light on that land and changes none of it. The six presets, the
+Sun's path to the west ridge and the valley's own terrain stay as they are.
+
 Reuse the shared light and air products for terrain and instances. Record the affected GPU pass costs on a
 matched exit run if the correction adds per-fragment work. The registered references follow the
 [exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light). WP8 judges the final assembled vista and its

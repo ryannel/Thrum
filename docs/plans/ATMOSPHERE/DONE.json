@@ -1166,7 +1166,8 @@
       "name": "The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows",
       "status": "blocked",
       "depends_on": [
-        "SHOWCASE:WP7"
+        "SHOWCASE:WP7",
+        "SHOWCASE:WP11"
       ],
       "quality_bar": "Daylight, backlight, distance and night as in Red Dead Redemption 2's open country. Judge the light of the whole vista and the Sun in the ordinary exit view at player size.",
       "items": [
