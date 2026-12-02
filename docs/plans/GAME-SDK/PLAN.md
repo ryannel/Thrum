@@ -32,12 +32,13 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: at a game's crate root only the module is named `rules`.
 - Assumption: a separate rules library needs a crate name distinct from the game's other linked targets.
 - Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
-- Assumption: the 3D work packages come after the 2D and online ones the swarm game needs. WP4 is parked until `RAY-TRACING` WP6 and `MESH-SHADING` WP3 are Done.
+- Assumption: the 3D work packages come after the 2D and online ones the swarm game needs.
 - Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in a game's code, because `thrum` on crates.io is someone else's. Publishing and the licence are yours.
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. The other course is publishing our patched wgpu copies.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
 - Assumption: code hot reload is a rebuild and a restart that keeps the world, not code patched into a running game, and is refused in a match.
-- Assumption: a code reload keeps the world only while scenes, phases and prefabs keep their order and scenes keep their fields. Otherwise the game restarts in its scene, or in its first scene, saying why, where the edit left no way back to it.
+- Assumption: a code reload keeps the world only while scenes, phases and prefabs keep their order, scenes keep their fields and every content record the world names still exists. Otherwise the game restarts in its scene, saying why.
+- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why.
 - Assumption: an agent's game with no window is drawn offscreen, so it needs the GPU and no screen.
 - Assumption: a host with no window takes no dev edit. Its shared settings come from the lowest seat's machine.
 - Assumption: the inspector, the profiles and the network panel open as a browser page beside the game, from a key.
