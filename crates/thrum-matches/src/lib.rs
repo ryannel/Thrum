@@ -367,10 +367,12 @@ pub fn serve(
     config.validate().map_err(io::Error::other)?;
     listener.set_nonblocking(true)?;
     let (log, lines) = mpsc::sync_channel::<String>(4096);
+    let (flushed, flush_done) = mpsc::sync_channel(0);
     let logs = thread::spawn(move || {
         for line in lines {
             drop(writeln!(io::stdout().lock(), "{line}"));
         }
+        let _result = flushed.send(());
     });
     let service = Arc::new(Service {
         config,
@@ -423,6 +425,9 @@ pub fn serve(
         thread::sleep(Duration::from_millis(10));
     }
     drop(service);
-    drop(logs.join());
+    // A caller that stopped reading the service log must not prevent exit.
+    if flush_done.recv_timeout(Duration::from_millis(150)).is_ok() {
+        drop(logs.join());
+    }
     result
 }

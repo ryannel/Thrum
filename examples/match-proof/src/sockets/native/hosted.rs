@@ -127,7 +127,7 @@ fn run(
                 Some("stdin")
             } else if elapsed >= launch.longest {
                 Some("longest")
-            } else if empty_since.is_some_and(|then| elapsed - then >= launch.empty) {
+            } else if empty_since.is_some_and(|then| elapsed.saturating_sub(then) >= launch.empty) {
                 Some("empty")
             } else {
                 None
@@ -188,8 +188,9 @@ fn run(
         // The session keeps sending the reliable terminal endpoint through its
         // response window. An empty host has no connected player to drain.
         let drain = Duration::from_millis(u64::from(settings.response_ms) + 100);
-        if finish.is_some_and(|then| roster.occupied & !roster.away == 0 || elapsed - then >= drain)
-        {
+        if finish.is_some_and(|then| {
+            roster.occupied & !roster.away == 0 || elapsed.saturating_sub(then) >= drain
+        }) {
             row(json!({"event": "finish", "tick": tick}));
             return Ok(());
         }
