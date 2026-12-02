@@ -151,6 +151,23 @@ impl Camera2d {
         test,
         all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
     ))]
+    pub(crate) fn follow_position(&mut self, position: [f32; 2], dt: f32, snap: bool) {
+        let damping = self.damping.num().float();
+        if snap || damping <= 0.0 {
+            // A full interpolation step can round away from its endpoint.
+            self.centre = position;
+        } else {
+            let follow = 1.0 - (-dt / damping).exp();
+            for (centre, to) in self.centre.iter_mut().zip(position) {
+                *centre += (to - *centre) * follow;
+            }
+        }
+    }
+
+    #[cfg(any(
+        test,
+        all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+    ))]
     pub(crate) fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
         match self.fit {
             Fit::Rectangle(width, height) => ((extent[0] / width).min(extent[1] / height), None),
@@ -160,5 +177,23 @@ impl Camera2d {
             ),
             Fit::Height(height) => (extent[1] / height, None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn following_camera_snaps_exactly_and_then_resumes_damping() {
+        let mut camera = Camera2d::exactly(16.0, 9.0).damping(crate::seconds(0.15));
+        camera.centre = [-0.9, 0.9];
+        let destination = [1.5, -1.5];
+        camera.follow_position(destination, 1.0 / 60.0, true);
+        assert_eq!(camera.centre, destination);
+
+        camera.follow_position([2.5, -2.5], 1.0 / 60.0, false);
+        assert!(camera.centre[0] > 1.5 && camera.centre[0] < 2.5);
+        assert!(camera.centre[1] < -1.5 && camera.centre[1] > -2.5);
     }
 }

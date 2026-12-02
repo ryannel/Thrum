@@ -712,18 +712,11 @@ impl Source {
             let previous = page.previous_component::<Stored<Transform2d>>(handle);
             let cut = game.authority.state.cuts.contains(&target);
             let p = crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, entering);
-            let damping = camera.damping.num().float();
-            let follow = if entering
-                || damping <= 0.0
-                || game.screen.pending_camera_cuts.contains(&target)
-            {
-                1.0
-            } else {
-                1.0 - (-dt / damping).exp()
-            };
-            for (centre, to) in camera.centre.iter_mut().zip(p.position) {
-                *centre += (to - *centre) * follow;
-            }
+            camera.follow_position(
+                p.position,
+                dt,
+                entering || game.screen.pending_camera_cuts.contains(&target),
+            );
         }
         game.screen.set_value(camera);
         let extent = extent.map(|axis| axis as f32);
