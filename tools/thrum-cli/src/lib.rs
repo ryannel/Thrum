@@ -3,12 +3,13 @@
 use std::{
     io::{self, Write},
     path::Path,
-    process::{Command, ExitCode},
+    process::ExitCode,
 };
 
 mod args;
 mod catalog;
 mod launch;
+mod metadata;
 mod rules;
 mod source;
 mod template;
@@ -92,35 +93,8 @@ fn dispatch(
     legacy: Option<&Path>,
     environment: ProcessEnvironment,
 ) -> Result<()> {
-    let mut cargo = Command::new("cargo");
-    cargo
-        .args(["metadata", "--format-version", "1"])
-        .current_dir(directory);
-    if legacy.is_some() {
-        cargo.args(["--locked", "--offline"]);
-    } else if directory.join("Cargo.lock").is_file() {
-        cargo.arg("--locked");
-    }
-    let output = cargo.output()?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr)
-            .trim()
-            .to_owned()
-            .into());
-    }
-    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)?;
-    let game = metadata["packages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|game| {
-            game["manifest_path"]
-                .as_str()
-                .and_then(|path| Path::new(path).parent())
-                == Some(directory)
-        })
-        .ok_or("run this command from the game folder")?;
-    source::require_match(&metadata, game, legacy)?;
+    let metadata = metadata::matched(directory, legacy)?;
+    let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc);
     let path = prepared_path(&compiler, environment.path.as_ref());
     if command.mode == Mode::Web {

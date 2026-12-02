@@ -78,14 +78,25 @@ def isolated_path(folder):
 
 def installed(folder, log):
     revision = run(log, ["git", "rev-parse", "HEAD"], ROOT).strip()
-    mirror = folder / "engine.git"
-    run(log, ["git", "clone", "--bare", "--local", ROOT, mirror], folder)
+    # Keep one Git source URL per candidate so all four outside-game checks
+    # can reuse Cargo's fetched sources. Each installs into an empty prefix.
+    identity = hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:10]
+    cache = Path("/private/tmp") / f"thrum-wp23-{os.getuid()}-{identity}"
+    cache.mkdir(mode=0o700, exist_ok=True)
+    mirror = cache / f"{revision}.git"
+    if not mirror.is_dir():
+        staged = cache / f"{revision}.{os.getpid()}.git"
+        run(log, ["git", "clone", "--bare", "--shared", ROOT, staged], folder)
+        try:
+            staged.rename(mirror)
+        except FileExistsError:
+            shutil.rmtree(staged)
     source = mirror.as_uri()
     home = folder / "installed"
     home.mkdir()
     env = isolated_path(folder)
     env["THRUM_SOURCE_URL"] = source
-    env["CARGO_TARGET_DIR"] = str(ROOT / "target" / "outside-game-tool")
+    env["CARGO_TARGET_DIR"] = str(cache / "tool-build")
     cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
     # Remap diagnostic paths emitted by rustc and native dependencies, without
     # replacing the declared Git source in the manifest the tool writes.
@@ -99,9 +110,13 @@ def installed(folder, log):
     identity = run(log, [tool, "--version"], folder, env)
     assert revision in identity
     payload = tool.read_bytes()
-    assert os.fsencode(ROOT) not in payload, "installed tool embeds build checkout"
-    cached = cargo_home / "git" / "checkouts"
-    assert os.fsencode(cached) not in payload, "installed tool embeds Cargo Git checkout"
+    for forbidden in [ROOT, cargo_home / "git" / "checkouts"]:
+        if os.fsencode(forbidden) in payload:
+            at = payload.index(os.fsencode(forbidden))
+            raise AssertionError(f"installed tool embeds build checkout: {payload[at:at + 180]!r}")
+    with log.open("a") as sink:
+        sink.write(f"Python absent from PATH={env['PATH']}\n")
+        sink.write(f"No engine checkout path in installed binary, SHA-256={hashlib.sha256(payload).hexdigest()}\n")
     env.pop("CARGO_ENCODED_RUSTFLAGS", None)
     env["CARGO_TARGET_DIR"] = str(ROOT / "target" / "sdk-outside-games")
     wasm_bindgen = shutil.which("wasm-bindgen")

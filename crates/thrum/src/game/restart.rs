@@ -180,3 +180,71 @@ impl Game {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Scene, SceneType};
+
+    #[derive(crate::Scene, Default)]
+    struct First;
+
+    #[derive(crate::Data)]
+    enum Gift {
+        First,
+        Kept,
+    }
+
+    #[derive(crate::Scene)]
+    struct Award(Gift);
+
+    fn description() -> Game {
+        Game::new("Restart check")
+            .scene(|_: &mut Scene<First>| {})
+            .scene(|_: &mut Scene<Award>| {})
+    }
+
+    fn entered<S: SceneType>(value: S) -> TestGame {
+        description()
+            .start_with_entry(
+                Arc::new(value),
+                0,
+                super::super::DEFAULT_HISTORY,
+                Entry::Fresh,
+            )
+            .expect("tool-managed scene")
+    }
+
+    #[test]
+    fn portable_scene_value_is_not_authored_ron() {
+        let previous = entered(Award(Gift::Kept));
+        let record = Restart::record(&previous).expect("an entered scene");
+        assert!(description().authored_value("Award(Kept)").is_err());
+        let next = description()
+            .start_for_tool(None, Restart::read(&record))
+            .expect("restart");
+        assert_eq!(
+            next.scene::<Award>().expect("returned to Award").0,
+            Gift::Kept
+        );
+        assert!(next.restart_warning.is_none());
+    }
+
+    #[test]
+    fn schema_failure_precedes_even_an_unreadable_value() {
+        let previous = entered(Award(Gift::Kept));
+        let record = Restart::record(&previous).expect("an entered scene");
+        let mut restart = Restart::read(&record).expect("a restart record");
+        restart.schema = "not this schema".to_owned();
+        restart.bytes.clear();
+        let next = description()
+            .start_for_tool(None, Some(restart))
+            .expect("fallback starts");
+        assert!(next.in_scene::<First>());
+        let line = next.restart_warning.expect("fallback is reported");
+        assert!(
+            line.contains("Award: its fields changed") && line.contains("First instead"),
+            "{line}"
+        );
+    }
+}
