@@ -294,3 +294,6 @@
 - The [WP11 proof](../../../.orchestrate/evidence/SHOWCASE/WP11/README.md) records the whole-frame GPU tripwire
   before and after under shared load. WP18 still judges dusk light and haze. The exit threshold calibration and
   new-root culling receipts stay with WP10. No exact baseline was refreshed.
+- The merge gate exposed an old absolute height in the rain model test. The regenerated layout raises boulder row
+  3801 by 3.2 cm. The test locates the same face 37 in plan view, reads its current position from the shipped layout,
+  and still checks the canopy transition and the original CPU–Metal tolerances. No rain runtime or data changed.

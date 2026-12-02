@@ -13,7 +13,8 @@ const FILL: f64 = 0.0005; // PUDDLES WP5.2
 const SURFACE: f64 = 0.000_001; // PUDDLES WP5.2
 const DEPTH: f64 = 0.000_04; // WATERS WP4.1
 // Row 3801, face 37, where a hard shelter boundary used to disagree with Metal.
-const BOULDER_FACE: [f32; 4] = [-20.673_788, 129.929_69, -125.482_59, 0.0];
+// Identify it in plan view. Its height follows the terrain under the boulder.
+const BOULDER_FACE_XZ: [f32; 2] = [-20.673_788, -125.482_59];
 
 fn read(
     gpu: &Opened,
@@ -199,10 +200,10 @@ fn compare_model(selection: RainSelection) {
                 (f64::from(actual[1]) - model.surface).abs() < SURFACE,
                 "{selection:?} {position:?} {actual:?} {model:?}"
             );
-            if position
-                .iter()
-                .zip(BOULDER_FACE)
-                .all(|(&a, b)| (a - b).abs() < 0.000_1)
+            if [position[0], position[2]]
+                .into_iter()
+                .zip(BOULDER_FACE_XZ)
+                .all(|(a, b)| (a - b).abs() < 0.000_1)
             {
                 boulder_face_checked = true;
                 assert!(
