@@ -124,10 +124,6 @@ impl MusicLayout {
         let legacy = codec != LAYERED_CODEC;
         let header = Header::parse(bytes, MUSIC, if legacy { 1 } else { LAYERED_CODEC })?;
         let (codec_start, layers) = if legacy {
-            let file = bytes.get(HEADER..Self::HEADER_BYTES).ok_or(Error::Length)?;
-            if file[..4] != *b"qoaf" || file[4..] != header.frames.to_be_bytes() {
-                return Err(Error::Qoa);
-            }
             (Self::HEADER_BYTES, 1)
         } else {
             let layers = *bytes.get(HEADER).ok_or(Error::Length)?;
@@ -146,6 +142,13 @@ impl MusicLayout {
             || header.payload.checked_add(HEADER).is_none()
         {
             return Err(Error::Length);
+        }
+        // Legacy tracks report an inconsistent product length before inspecting the QOA file.
+        if legacy {
+            let file = bytes.get(HEADER..codec_start).ok_or(Error::Length)?;
+            if file[..4] != *b"qoaf" || file[4..] != header.frames.to_be_bytes() {
+                return Err(Error::Qoa);
+            }
         }
         Ok(Self {
             header,

@@ -161,3 +161,6 @@
   generated legacy WAV. Mac buffer, cooker, allocator and output tap, Node and headed Chrome proofs
   passed. The full-pool tripwire stayed faster than real time under shared load. No simulator rerun
   or judgement by ear. [WP5 records](../../../.orchestrate/evidence/AUDIO/WP5/README.md)
+- 2026-12-02 The merge gate caught a legacy music error-order regression. Check the product's
+  declared length before comparing it with the QOA file header, so an inconsistent frame count
+  still reports `Length`. The merge failure came from the existing single-layer hostile-product guard.
