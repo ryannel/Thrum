@@ -86,6 +86,13 @@ def installed(folder, log):
     env = isolated_path(folder)
     env["THRUM_SOURCE_URL"] = source
     env["CARGO_TARGET_DIR"] = str(ROOT / "target" / "outside-game-tool")
+    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
+    # Remap diagnostic paths emitted by rustc and native dependencies, without
+    # replacing the declared Git source in the manifest the tool writes.
+    env["CARGO_ENCODED_RUSTFLAGS"] = "".join([
+        f"--remap-path-prefix={ROOT}=thrum-source",
+        f"--remap-path-prefix={cargo_home / 'git' / 'checkouts'}=git-source",
+    ])
     run(log, ["cargo", "install", "--locked", "--debug", "--git", source,
               "--rev", revision, "thrum-cli", "--root", home], folder, env)
     tool = home / "bin/thrum"
@@ -93,9 +100,9 @@ def installed(folder, log):
     assert revision in identity
     payload = tool.read_bytes()
     assert os.fsencode(ROOT) not in payload, "installed tool embeds build checkout"
-    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
     cached = cargo_home / "git" / "checkouts"
     assert os.fsencode(cached) not in payload, "installed tool embeds Cargo Git checkout"
+    env.pop("CARGO_ENCODED_RUSTFLAGS", None)
     env["CARGO_TARGET_DIR"] = str(ROOT / "target" / "sdk-outside-games")
     wasm_bindgen = shutil.which("wasm-bindgen")
     return tool, revision, env, wasm_bindgen
@@ -136,6 +143,306 @@ def prove_new(folder, log):
     assert "2d, platformer" in refusal and not (folder / "unknown").exists()
 
 
+def wait_for(predicate, description, timeout=120):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = predicate()
+        if value is not None and value is not False:
+            return value
+        time.sleep(0.06)
+    raise RuntimeError(f"timed out waiting for {description}")
+
+
+def atomic_write(path, data):
+    temporary = path.with_suffix(path.suffix + ".saving")
+    temporary.write_bytes(data)
+    temporary.replace(path)
+
+
+def edit(path, old, new):
+    source = path.read_text()
+    assert old in source, (path, old)
+    atomic_write(path, source.replace(old, new).encode())
+
+
+def read_json(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def magenta(pixels):
+    return sum(1 for r, g, b in zip(pixels[::4], pixels[1::4], pixels[2::4])
+               if r > 165 and g < 95 and b > 165)
+
+
+def capture(folder, label, player):
+    request = folder / "capture.request"
+    atomic_write(request, label.encode())
+    document = wait_for(lambda: read_json(folder / f"{label}.json") if player.poll() is None
+                        else (_ for _ in ()).throw(RuntimeError(f"window exited {player.returncode}")),
+                        f"submitted {label}", timeout=40)
+    pixels = (folder / f"{label}.rgba").read_bytes()
+    world = wait_for(lambda: read_json(folder / f"{label}.world.json"), f"world {label}", timeout=3)
+    assert abs(world["commit_tick"] - document["tick"]) <= 2, (world, document)
+    assert "Apple M3 Max" in document["adapter"], document
+    width, height = document["capture_extent"]
+    assert len(pixels) == width * height * 4
+    png = folder / f"{label}.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pixel_format", "rgba",
+                    "-video_size", f"{width}x{height}", "-i", "-", "-frames:v", "1", png],
+                   input=pixels, check=True)
+    (folder / f"{label}.rgba").unlink()
+    document.update(world=world, rgba_sha256=hashlib.sha256(pixels).hexdigest(),
+                    rgba_magenta=magenta(pixels), picture=png.name)
+    (folder / f"{label}.json").write_text(json.dumps(document, indent=2) + "\n")
+    return document
+
+
+def key(folder, action):
+    path = folder / "input.request"
+    atomic_write(path, action.encode())
+    wait_for(lambda: not path.exists(), "cued window key", timeout=10)
+
+
+def current_pid(witness):
+    try:
+        return int(witness.read_text().split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def mac_window(log, tool, env, game, folder, *args):
+    witness = folder / "pid.txt"
+    return process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
+                         "--proof-window", folder, "--window-witness", witness], game, env)
+
+
+def ready_window(log, folder, player, activator, previous=None):
+    pid_file = folder / "pid.txt"
+    def ready():
+        if player.poll() is not None:
+            raise RuntimeError(f"CLI left before entering its window, see {log}")
+        pid = current_pid(pid_file)
+        return pid if pid is not None and pid != previous else None
+    pid = wait_for(ready, "native process", timeout=420)
+    run(log, [activator, str(pid), "--wait-active"], ROOT)
+    return pid
+
+
+def steering(folder, player, label):
+    before = capture(folder, label + "-before", player)
+    key(folder, "down D")
+    walked = wait_for(
+        lambda: _steering_capture(folder, player, label, before["world"]["pose"][0]),
+        "native steering", timeout=12
+    )
+    key(folder, "up D")
+    return before, walked
+
+
+def _steering_capture(folder, player, label, start):
+    counter = sum(1 for path in folder.glob(label + "-steer-*.png"))
+    after = capture(folder, f"{label}-steer-{counter}", player)
+    pose = after["world"]["pose"]
+    return after if pose is not None and pose[0] > start + 0.1 else None
+
+
+def wake(log, folder):
+    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    tool = folder / "activate"
+    run(log, ["/usr/bin/swiftc", ROOT / "scripts" / "game_sdk_window.swift", "-o", tool], ROOT)
+    return tool
+
+
+def prove_mac(folder, log):
+    tool, _, env, _ = installed(folder, log)
+    make_default(folder, tool, log, env)
+    for name in ("first", "second"):
+        run(log, [tool, "check"], folder / name, env)
+    activator = wake(log, folder)
+    game = folder / "first"
+    native = EVIDENCE / "native"
+    native.mkdir(exist_ok=True)
+    ship = game / "assets/ship/ship.png"
+    replacement = folder / "ship.png"
+    run(log, ["ffmpeg", "-v", "error", "-i", ship, "-vf",
+              "lutrgb=r=255:g=0:b=255", "-frames:v", "1", replacement], ROOT)
+    for args, name in [(("--mac",), "explicit"), ((), "default")]:
+        captures = native / name
+        captures.mkdir(exist_ok=True)
+        for previous in captures.iterdir():
+            previous.unlink()
+        with mac_window(log, tool, env, game, captures, *args) as window:
+            pid = ready_window(log, captures, window, activator)
+            before, after = steering(captures, window, name)
+            assert after["tick"] > before["tick"] and before["rgba_magenta"] == 0
+            if name == "default":
+                atomic_write(ship, replacement.read_bytes())
+                hot = wait_for(lambda: _magenta_capture(captures, window), "the recooked ship")
+                assert current_pid(captures / "pid.txt") == pid and hot["tick"] > after["tick"]
+                rules = game / "src/rules.rs"
+                edit(rules, "SHIP_START_Y: i32 = -6", "SHIP_START_Y: i32 = -3")
+                pid = ready_window(log, captures, window, activator, previous=pid)
+                after_rule = capture(captures, "after-rule-edit", window)
+                assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
+                edit(rules, "at.position.x =", "let _forbidden = 2.0_f32 * 8.0;\n    at.position.x =")
+                wait_for(lambda: "float_arithmetic" in log.read_text(), "portable-rule refusal")
+                invalid = capture(captures, "after-refused-rule", window)
+                assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
+                assert "src/rules.rs:" in log.read_text()
+                edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
+    image = native / "offscreen.png"
+    witness = native / "offscreen.json"
+    run(log, [tool, "shot", image, "--shot-witness", witness, "--shot-size", "480x270"], game, env)
+    shot = read_json(witness)
+    assert shot["source"] == "Sdr" and "Apple M3 Max" in shot["device"]
+    pixels = subprocess.check_output(["ffmpeg", "-v", "error", "-i", image,
+                                      "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+    assert pixels == witness.with_suffix(".rgba").read_bytes()
+    witness.with_suffix(".rgba").unlink()
+    shot["rgba_sha256"] = hashlib.sha256(pixels).hexdigest()
+    witness.write_text(json.dumps(shot, indent=2) + "\n")
+    level = native / "named-level"
+    level.mkdir(exist_ok=True)
+    for previous in level.iterdir():
+        previous.unlink()
+    with mac_window(log, tool, env, folder / "second", level, "--scene", 'Level(def: "foundry")') as window:
+        ready_window(log, level, window, activator)
+        assert capture(level, "foundry", window)["world"]["scene_references"] == ["foundry"]
+
+
+def _magenta_capture(folder, player):
+    counter = sum(1 for path in folder.glob("hot-sheet-*.png"))
+    candidate = capture(folder, f"hot-sheet-{counter}", player)
+    return candidate if candidate["rgba_magenta"] > 10 else None
+
+
+def add_reward(game):
+    fixture = ROOT / "tests" / "fixtures" / "game-sdk" / "outside-restart.rs.in"
+    edit(game / "src/lib.rs", ".add(rules::prefabs)", ".add(rules::prefabs)\n        .add(rules::register_reward)")
+    rules = game / "src/rules.rs"
+    edit(rules, "scene.on_enter(build_level);", """scene.resource(FirstRun::default());
+    scene.on_enter((seed_restart, build_level));
+    scene.rules(go_to_reward);""")
+    with rules.open("a") as source:
+        source.write(fixture.read_text())
+
+
+def proof_fields(before, after):
+    old = before["world"]["restart_proof"]
+    new = after["world"]["restart_proof"]
+    assert old["value"] == new["value"], (old, new)
+    for expected in ["course: Id(", "Heal", 'Prefab("return coin")', "former_entity: Entity(", "former_piece: LevelPiece(", "former_bot: Player"]:
+        assert expected in new["value"], new["value"]
+    assert old["seated"][0] == new["seated"][0] and new["seated"][0]["status"] == "Here"
+    assert len(new["seated"]) == 2 and new["seated"][1]["status"] == "Bot"
+    assert len(new["alive"]) == 1 and len(new["pieces"]) == 1
+    assert after["world"]["pose"][1] == 3, after
+    assert after["world"]["scene_references"] == ["rooftops"]
+    assert after["tick"] >= 1
+
+
+def prove_restart(folder, log):
+    tool, _, env, _ = installed(folder, log)
+    make_default(folder, tool, log, env)
+    game = folder / "second"
+    add_reward(game)
+    run(log, [tool, "check"], game, env)
+    activator = wake(log, folder)
+    captures = EVIDENCE / "restart"
+    captures.mkdir(exist_ok=True)
+    for previous in captures.iterdir():
+        previous.unlink()
+    rules = game / "src/rules.rs"
+    with mac_window(log, tool, env, game, captures) as window:
+        pid = ready_window(log, captures, window, activator)
+        initial = capture(captures, "launch-default", window)
+        assert initial["world"]["scene_references"] == ["rooftops", "foundry"]
+        enter_reward(captures, window, "Reward")
+        before = capture(captures, "before-constant", window)
+        edit(rules, "RESTART_SPEED: i32 = 6", "RESTART_SPEED: i32 = 9")
+        pid = ready_window(log, captures, window, activator, previous=pid)
+        after = capture(captures, "after-constant", window)
+        proof_fields(before, after)
+        def rename_record():
+            (game / "assets/content/levels/rooftops.ron").rename(game / "assets/content/levels/newroofs.ron")
+            edit(rules, '"rooftops"', '"newroofs"')
+        changes = [
+            ("enum", lambda: edit(rules, "    Heal,", "    Inserted,\n    Heal,"), "its fields changed", "rooftops"),
+            ("record", rename_record, "record named by field course is gone", "newroofs"),
+            ("prefab", lambda: (edit(rules, "RETURN_COIN", "RENAMED_COIN"), edit(rules, '"return coin"', '"other coin"')),
+             "prefab named by field prefab is gone", "newroofs"),
+            ("scene", lambda: edit(rules, "Reward", "Prize"), "its name is gone", "newroofs"),
+        ]
+        for change, save, issue, first in changes:
+            capture(captures, "before-" + change, window)
+            old_log = len(log.read_bytes())
+            save()
+            pid = ready_window(log, captures, window, activator, previous=pid)
+            returned, _ = steering(captures, window, "after-" + change)
+            assert returned["world"]["scene_type"].endswith("::Level")
+            assert returned["world"]["scene_references"] == [first, "foundry"], returned
+            errors = log.read_bytes()[old_log:].decode().splitlines()
+            warnings = [line for line in errors if line.startswith("T0311:")]
+            assert len(warnings) == 1 and issue in warnings[0] and "Reward" in warnings[0] and "Level" in warnings[0], errors
+            if change != "scene":
+                enter_reward(captures, window, "Reward")
+
+
+def enter_reward(folder, window, name):
+    key(folder, "down F")
+    def entered():
+        serial = sum(1 for path in folder.glob("transition-*.png"))
+        frame = capture(folder, f"transition-{serial}", window)
+        return frame if (frame["world"]["scene_type"] or "").endswith(f"::{name}") else None
+    wait_for(entered, f"played into {name}", timeout=30)
+    key(folder, "up F")
+
+
+
+def prove_chrome(folder, log):
+    tool, _, env, bindgen = installed(folder, log)
+    make_default(folder, tool, log, env)
+    dependencies = folder / "path"
+    first = folder / "first"
+    second = folder / "second"
+    run(log, [tool, "check"], first, env)
+    before = snapshot(dependencies)
+    refused = run(log, [tool, "run", "--web"], first, env, expect=1)
+    assert "missing wasm-bindgen" in refused and "cargo install wasm-bindgen-cli" in refused
+    assert snapshot(dependencies) == before
+    assert bindgen is not None, "Mac Chrome target needs wasm-bindgen"
+    (dependencies / "wasm-bindgen").symlink_to(bindgen)
+    add_reward(second)
+    run(log, [tool, "check"], second, env)
+    sheet = first / "assets/ship/ship.png"
+    edited = folder / "edited.png"
+    run(log, ["ffmpeg", "-v", "error", "-i", sheet, "-vf",
+              "lutrgb=r=255:g=0:b=255", "-frames:v", "1", edited], ROOT)
+    for game, template in [(first, "2d"), (second, "platformer")]:
+        captures = EVIDENCE / ("chrome-" + template)
+        captures.mkdir(exist_ok=True)
+        for previous in captures.iterdir():
+            previous.unlink()
+        local_log = captures / "tool.log"
+        with process(local_log, [tool, "run", "--web"], game, env) as server:
+            def address():
+                if server.poll() is not None:
+                    raise RuntimeError(f"server exited, see {local_log}")
+                return next((line.split("=", 1)[1] for line in local_log.read_text().splitlines()
+                             if line.startswith("THRUM_GAME_URL=http://127.0.0.1:")), None)
+            url = wait_for(address, "tool's loopback URL", timeout=480)
+            profile = folder / ("chrome-profile-" + template)
+            profile.mkdir()
+            run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+            run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
+                      ROOT / "scripts" / "sdk_outside_chrome.mjs", url, captures,
+                      template, profile, game / "src/rules.rs", sheet, edited], ROOT)
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("proof", choices=["new", "mac-metal", "chrome-webgpu", "restart"])
@@ -147,8 +454,12 @@ def main():
         folder = Path(directory).resolve()
         if args.proof == "new":
             prove_new(folder, log)
+        elif args.proof == "mac-metal":
+            prove_mac(folder, log)
+        elif args.proof == "restart":
+            prove_restart(folder, log)
         else:
-            raise RuntimeError(f"{args.proof} driver has not been finished")
+            prove_chrome(folder, log)
 
 
 if __name__ == "__main__":

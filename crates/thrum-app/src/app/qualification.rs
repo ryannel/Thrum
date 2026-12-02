@@ -166,6 +166,7 @@ impl ExtentCapture {
         &mut self,
         host: &mut FrameHost<W, V>,
         recipe: &str,
+        adapter: &str,
         wake: &winit::event_loop::EventLoopProxy<super::UserEvent>,
     ) -> Result<bool, FrameError> {
         while let Some(image) = host.try_submitted_image()? {
@@ -215,7 +216,7 @@ impl ExtentCapture {
                     ));
                 }
                 let record = serde_json::json!({
-                    "mode": "still", "first_resized_submission": self.first_resized, "recipe": recipe, "submission": frame.submission,
+                    "mode": "still", "first_resized_submission": self.first_resized, "recipe": recipe, "adapter": adapter, "submission": frame.submission,
                     "tick": image.sample.tick, "paint_scale": paint.map(|stamp| stamp.scale),
                     "capture_extent": image.extent, "render_extent": image.sample.render_extent,
                     "attachment_extents": frame.attachments, "source": frame.source,

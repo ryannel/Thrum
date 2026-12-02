@@ -425,7 +425,12 @@ impl<G: Game> Actor<G> {
             && let Some(capture) = &mut self.extent_capture
         {
             let recipe = format!("{:?}", self.gpu.capabilities.recipe());
-            match capture.collect(&mut self.host, &recipe, &self.wake) {
+            match capture.collect(
+                &mut self.host,
+                &recipe,
+                &self.gpu.capabilities.adapter().name,
+                &self.wake,
+            ) {
                 Ok(true) => self.extent_capture = None,
                 Ok(false) => {}
                 Err(error) => reply.outcome = frame_failure(error, self.gpu.watch.is_lost()),

@@ -7,8 +7,10 @@ pub(crate) struct Pilot {
     steer: Axis,
 }
 
+const SHIP_START_Y: i32 = -6;
+
 pub(crate) fn ship() -> impl Spawn {
-    (Transform2d::at(0, -6), Sprite::new(art::ship::SHIP))
+    (Transform2d::at(0, SHIP_START_Y), Sprite::new(art::ship::SHIP))
 }
 
 pub(crate) fn steer(at: &mut Transform2d, pilot: &Pilot, tick: Tick) {
