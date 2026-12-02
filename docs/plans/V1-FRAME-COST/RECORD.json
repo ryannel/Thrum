@@ -900,7 +900,49 @@
     },
     "WP8": {
       "definitions": "7748f22fc8c0ba8e9a11700bbfb0679c22ab64770958def9b43733542d7cc769",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "afb5c78d3321ab6c1576d2757272ce4d65b00205",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "fail",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass",
+            "WP8.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Graph inspection returns the daytime plan after a night submission and detached capture",
+              "repeat": false
+            },
+            {
+              "name": "Native tail cohorts omit equal-start/end buffer timestamps",
+              "item": "WP8.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fixes all three Portable launch refusals and supports stopping the Apple tile investigation after two attempts with zero credited recovery. The package fails because the launch fix can return the wrong graph after a live submission, and because the native tail account gives one cohort count where the recorded command-buffer endpoints support two materially different counts.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 148727,
+            "cached": 7369856,
+            "output": 25152,
+            "turns": 1
+          },
+          "at": "2026-12-02T06:44:11Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",

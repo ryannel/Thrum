@@ -386,7 +386,7 @@
     {
       "id": "WP8",
       "name": "Both routes have a measured outcome for the 8.33 ms tail at 67% output",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The qualified WP7 replay sets the per-order reference at 67% on both governed Apple tile routes. The WP4 release identifies the shipping path. Use its matched views and the affected feature owner\u2019s approved cues for a runtime change.",
       "items": [
         {
@@ -396,18 +396,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/order.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         },
         {
           "id": "WP8.2",
           "statement": "Following the order diagnosis, the tail account reports native command-buffer commit, GPU start and end for matched tail submissions, identifies missing joins, and investigates the first-order exit\u2019s 12 occupied-slot and 506 encode/submit misses. It identifies observed causes and the limits of the joins available for that order.",
           "ask": "Trace the scene, MetalFX and trailing buffer identities from commit through GPU execution. Which waits or gaps distinguish the tail, and which remain inside clock uncertainty or lack a matching event? For exit slot misses, can the reviewer follow completion, retirement and next admission to the affected deadline? For encode/submit misses, which worker phases and present times are observed at that deadline? Does any attribution rely on a different take? For an early stop, what do the retained joins establish and which required clocks or matching cohorts are missing?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/buffers.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         },
         {
           "id": "WP8.3",
@@ -416,8 +416,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/stopping.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         },
         {
           "id": "WP8.4",
@@ -426,8 +426,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/portable-launch.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         },
         {
           "id": "WP8.5",
@@ -436,8 +436,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/portable-repeat.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         },
         {
           "id": "WP8.6",
@@ -446,12 +446,23 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/chrome-repeat.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP8-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Graph inspection returns the daytime plan after a night submission and detached capture",
+          "repeat": false
+        },
+        {
+          "name": "Native tail cohorts omit equal-start/end buffer timestamps",
+          "item": "WP8.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP9",
