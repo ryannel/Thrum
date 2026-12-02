@@ -2672,3 +2672,10 @@
   On portable Metal the three long holds compare 2,400 exact frames, and the unchanged dry-provider
   Gale case passes. Wave profiles, the surface mesh and history reset are unchanged.
   [Parent and repair proofs](../../../.orchestrate/evidence/WATERS/WP33/README.md).
+
+- 2026-12-02 WP33 integration. The merge gate exposed a one-level pixel change when an unrelated sampled
+  river changed which footprint the ordinary chart used. The ordinary draw now uses the same footprint
+  in both maps. The refined river draw keeps the raster derivative path because its hit can move off the
+  original triangle. The unchanged Metal checks found zero colour differences on the ordinary chart and
+  zero basin shoreline coverage changes.
+  [Mixed-map proof](../../../.orchestrate/evidence/WATERS/WP33/river-compatibility-final.log).
