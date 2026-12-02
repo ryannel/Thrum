@@ -99,9 +99,9 @@ pub(super) fn launch(game: Game) -> Result {
         )
         .map_err(|error| Error::invalid(name, error.to_string()));
     }
-    if let Some(path) = options.window_witness {
+    if let Some((path, prove_pointer)) = options.window_witness {
         hosted
-            .watch_window(&path)
+            .watch_window(&path, prove_pointer)
             .map_err(|error| Error::invalid(name.as_str(), error.to_string()))?;
     }
     let title = Box::leak(name.into_boxed_str());
@@ -119,7 +119,7 @@ struct LaunchOptions {
     shot_size: Option<[u32; 2]>,
     capture: Option<std::path::PathBuf>,
     capture_plan: Option<std::path::PathBuf>,
-    window_witness: Option<std::path::PathBuf>,
+    window_witness: Option<(std::path::PathBuf, bool)>,
     realtime: bool,
 }
 
@@ -142,7 +142,10 @@ impl LaunchOptions {
                     options.realtime = true;
                 }
                 "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
-                "--thrum-window-witness" => options.window_witness = Some(value.into()),
+                "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
+                    options.window_witness =
+                        Some((value.into(), flag == "--thrum-window-pointer-proof"));
+                }
                 "--thrum-shot" => options.shot = Some(value.into()),
                 "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
                 "--thrum-shot-size" => {

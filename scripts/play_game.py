@@ -70,6 +70,8 @@ def launch(package, directory, digest, args, assets, inventory):
         command.extend(["--thrum-capture-plan", str(args.capture_plan.resolve())])
     if args.window_witness:
         command.extend(["--thrum-window-witness", str(args.window_witness.resolve())])
+    if args.window_pointer_proof:
+        command.extend(["--thrum-window-pointer-proof", str(args.window_pointer_proof.resolve())])
     if args.scene:
         command.extend(["--thrum-scene", args.scene])
     with play_catalog.watching(assets if not args.shot else None):
@@ -86,7 +88,9 @@ def main():
     parser.add_argument("--capture-fixed", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--capture-realtime", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--capture-plan", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--window-witness", type=Path, help=argparse.SUPPRESS)
+    window = parser.add_mutually_exclusive_group()
+    window.add_argument("--window-witness", type=Path, help=argparse.SUPPRESS)
+    window.add_argument("--window-pointer-proof", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--shot-size", help=argparse.SUPPRESS)
     parser.add_argument("--shot-witness", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--message-format", choices=["text", "json"], default="text")

@@ -53,7 +53,13 @@ pub(super) struct Hosted {
     capture: bool,
     queue_pointer: bool,
     #[cfg(target_os = "macos")]
-    window_witness: Option<std::fs::File>,
+    window_witness: Option<WindowWitness>,
+}
+
+#[cfg(target_os = "macos")]
+struct WindowWitness {
+    file: std::fs::File,
+    taps_remaining: u8,
 }
 
 pub(super) type SharedInput = Arc<Mutex<Vec<DeviceEvent>>>;
@@ -173,11 +179,18 @@ impl Hosted {
     }
 
     #[cfg(target_os = "macos")]
-    pub(super) fn watch_window(&mut self, path: &std::path::Path) -> std::io::Result<()> {
+    pub(super) fn watch_window(
+        &mut self,
+        path: &std::path::Path,
+        prove_pointer: bool,
+    ) -> std::io::Result<()> {
         use std::io::Write;
         let mut file = std::fs::File::create(path)?;
         writeln!(file, "pid {}", std::process::id())?;
-        self.window_witness = Some(file);
+        self.window_witness = Some(WindowWitness {
+            file,
+            taps_remaining: if prove_pointer { 2 } else { 0 },
+        });
         Ok(())
     }
 }
@@ -249,17 +262,27 @@ impl Game for Hosted {
     }
 
     fn pointer_event(&mut self, event: PointerEvent) {
+        let mut input = self.input.lock().expect("platform input");
+        input.push(DeviceEvent::Pointer(event));
         #[cfg(target_os = "macos")]
         if let PointerEvent::Captured(captured) = event
-            && let Some(file) = &mut self.window_witness
+            && let Some(witness) = &mut self.window_witness
         {
             use std::io::Write;
-            drop(writeln!(file, "pointer {captured}"));
+            drop(writeln!(witness.file, "pointer {captured}"));
+            // Advance from the window's acknowledgement of a requested grab or release.
+            // A release caused by loss of focus must not advance the proof.
+            if captured == self.capture
+                && matches!((witness.taps_remaining, captured), (2, true) | (1, false))
+            {
+                witness.taps_remaining -= 1;
+                input.extend([
+                    DeviceEvent::Key(Key::Tab, true),
+                    DeviceEvent::Key(Key::Tab, false),
+                ]);
+                drop(writeln!(witness.file, "input Tab"));
+            }
         }
-        self.input
-            .lock()
-            .expect("platform input")
-            .push(DeviceEvent::Pointer(event));
     }
 
     fn focus_lost(&mut self) -> Result<(), GameError> {

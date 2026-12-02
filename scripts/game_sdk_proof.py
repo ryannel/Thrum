@@ -442,10 +442,10 @@ def edited_sheet(log, game, scratch):
 
 
 def window(log, name, game, scratch):
-    event_player = scratch / "window-input"
-    command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
+    activator = scratch / "window-activate"
+    command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activator], ROOT)
     for attempt in range(3):
-        if window_take(log, name, game, event_player):
+        if window_take(log, name, game, activator):
             return
         for suffix in ("log", "txt"):
             output = EVIDENCE / f"window-{name}.{suffix}"
@@ -454,18 +454,19 @@ def window(log, name, game, scratch):
     raise RuntimeError(f"{name} window proof failed three attempts, see {log}")
 
 
-def window_take(log, name, game, event_player):
+def window_take(log, name, game, activator):
     witness = EVIDENCE / f"window-{name}.txt"
     witness.unlink(missing_ok=True)
     frame_budget = 480 if name == "skylark" else 120
     environment = dict(cargo_environment(), CARGO_INCREMENTAL="0",
                        THRUM_FRAMES=str(frame_budget), THRUM_REPORT="1")
     output = EVIDENCE / f"window-{name}.log"
+    witness_flag = "--window-pointer-proof" if name == "skylark" else "--window-witness"
     before, at_launch = wake_window_display()
     with log.open("a") as stream:
         stream.write(f"{name} console before wake: {before}; at launch: {at_launch}\n")
     with output.open("w") as sink:
-        player = subprocess.Popen(["caffeinate", "-d", "-i", "cargo", "play", "--window-witness", witness],
+        player = subprocess.Popen(["caffeinate", "-d", "-i", "cargo", "play", witness_flag, witness],
                                   cwd=game, env=environment, stdout=sink, stderr=subprocess.STDOUT,
                                   start_new_session=True)
         try:
@@ -476,7 +477,7 @@ def window_take(log, name, game, event_player):
                 time.sleep(0.05)
             if player.poll() is None:
                 pid = int(witness.read_text().splitlines()[0].split()[1])
-                arguments = [event_player, str(pid), name, witness]
+                arguments = [activator, str(pid)]
                 helper = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, timeout=35)
                 with log.open("a") as stream:
                     stream.write(f"\n$ {subprocess.list2cmdline(list(map(str, arguments)))}\n"
@@ -484,7 +485,7 @@ def window_take(log, name, game, event_player):
                 # The game can finish before the helper finds it. The renderer report
                 # and the pointer witness below decide whether the take is complete.
                 if helper.returncode not in (0, 4):
-                    raise RuntimeError(f"{name} window helper failed, see {log}")
+                    raise RuntimeError(f"{name} window activation helper failed, see {log}")
             code = player.wait(timeout=45)
             report_text = output.read_text()
             if code == 0:
@@ -515,8 +516,10 @@ def window_take(log, name, game, event_player):
                 os.killpg(player.pid, signal.SIGTERM)
                 player.wait(timeout=10)
     if name == "skylark":
-        pointer = [line for line in witness.read_text().splitlines() if line.startswith("pointer")]
-        if pointer[:3] != ["pointer true", "pointer false", "pointer true"]:
+        pointer = [line for line in witness.read_text().splitlines()
+                   if line.startswith(("pointer ", "input "))]
+        expected = ["pointer true", "input Tab", "pointer false", "input Tab", "pointer true"]
+        if pointer[:len(expected)] != expected:
             with log.open("a") as stream:
                 stream.write(f"skylark pointer sequence incomplete: {pointer}\n")
             return False
