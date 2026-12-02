@@ -36,12 +36,12 @@ First read [the game at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN
 - Assumption: a guide stands alone by its guard, and fresh readers judge the book in WP25 and WP8.
 - Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because crates.io's `thrum` is someone else's. Publishing and the licence are yours.
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
-- Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
-- Assumption: code hot reload is a rebuild and a restart that keeps the world, not patched code, and is refused in a match.
-- Assumption: a code reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise the game restarts in its scene, saying why.
-- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab that asks its spawn for something else counts as gone.
+- Assumption: the command is `thrum`. `cargo play` stays the engine checkout's alias until WP10.
+- Assumption: code hot reload restarts the rebuilt game, patching nothing; a match refuses it. On the Mac it reloads inside its window's process, beside a shared engine whose rebuild restarts the scene.
+- Assumption: a reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise its scene restarts, saying why.
+- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab asking something else of its spawn counts as gone.
 - Assumption: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`.
-- Assumption: an agent's windowless game is drawn offscreen, so it needs the GPU and no screen.
+- Assumption: an agent's windowless game is drawn offscreen, needing the GPU but no screen.
 - Assumption: a windowless host takes no dev edit. Its shared settings come from the lowest seat's machine.
 - Assumption: the inspector, profiles and network panel open as a browser page beside the game, from a key.
 - Assumption: an invite code arrives by a link, a paste or a launch argument. The link is the game's `.page(url)` address plus the code; no page, no link. Typing one waits for the text field.

@@ -3501,16 +3501,64 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
 
 *Built in WP30. Extension point 8. Needs [the dev link](#the-dev-link) and the world image WP5 builds.*
 
-On the Mac, WP30 keeps the original AppKit window across the rebuild and handoff.
+On the Mac the rebuilt game plays on in the AppKit window the old game had, which a reload neither closes
+nor opens again. The second point below says which process holds that window and how the rebuilt game draws
+into it and is steered through it.
 
 Leading engines keep a game running through a code change: Unreal's Live Coding, Bevy's hot patching, Godot's
 scripts. They patch code into the running process, which cannot change a type's layout and, in Rust, works
 on one target. Thrum's rules give it another way, on all three targets: **the world is plain registered
 state, and a machine that joins a match is handed the whole of it**. So a reload is a rebuild and a restart
-that hands the new program the old program's world.
+that hands the new program the old program's world. What restarts is the game, and not always its process:
+the Chrome tab, and on the Mac the process that holds the window, both outlive it.
 
 - On a saved source file `thrum run` checks and rebuilds as [the tool](#the-tool) does. Then it asks the
-  running game for its world image over the dev link, starts the new program and gives it the image.
+  running game for its world image over the dev link, starts the new program and gives it the image. How
+  the new program is started is the one step that differs by target. In Chrome the page reloads in its
+  tab, and the simulator relaunches the app. On the Mac the rebuilt game is loaded into the process that
+  already holds the window, as the next point says.
+- **On the Mac the window's process outlives the game, and the rebuilt game is loaded into it.** AppKit
+  gives a window to the process that opened it and to no other, and a game that drew into another
+  process's window would leave the presentation path an exported game has. So a reload does not end the
+  process `thrum run --mac` started. From WP30 that process holds two things apart:
+  - **The engine, loaded once.** The Mac shell with its event loop, the AppKit window, the window's
+    surface, the device and the renderer. It is a shared library, loaded when the process starts and
+    never again, so the old game and the rebuilt one run under one copy of it.
+  - **The game, loaded at each reload.** The maker's own crates, with everything they bring that the
+    engine is not built from, built as a library against that engine.
+
+  A reload builds the game's library again and loads it into the same process beside the old one. The
+  rebuilt game starts there as a program starts: its `game()` is called, its startup checks run, and it
+  builds a world of its own from nothing. It is given the image and admits or refuses it as the points
+  below say, and where it refuses, it enters its scene afresh in that same process. Between two ticks the
+  SDK then lets the old game go and runs the rebuilt one in its place.
+  - **It draws into the window by the path the old game drew by.** For the life of the process the shell
+    hosts one game, the SDK's own, through the game contract, and the SDK changes the maker's game
+    beneath it. So the rebuilt game's frame functions publish to the renderer that was running, which
+    presents to the surface it had, in the window it had. No window, surface or device is made at a
+    reload. The shell needs no change for this, since it never sees the maker's game.
+  - **It is steered by that window's events.** The shell goes on handing the SDK the keys, the pointer
+    and the window's changes as it did before, and they fill the rebuilt game's action map from its
+    first tick.
+  - **The maker sees one window throughout.** It keeps its AppKit window number, its place, its size and
+    its full-screen state, and is not brought to the front. Its picture stands still for the length of
+    the handoff.
+  - **No code is patched and none is unloaded.** The two games share the engine and the image and
+    nothing else, so a type's layout may change as at any reload. The old library stays in the process
+    until the game is closed, with nothing calling it: after the handoff the SDK holds no rule, function
+    or value of the old game. A session holds one idle library for each reload.
+  - **Two edits cannot keep the window**, because the library they give cannot run under the engine and
+    the window the process has. One changes how the engine itself is built: the manifest's line for
+    `thrum` or a feature of it, a patch, the lockfile's version of anything the engine is built from,
+    the compiler, or the engine's own source where a game names it by a path. The other changes what the
+    shell read from the game once, to open the window's surface: today, whether the game is drawn as 2D
+    or 3D. Either is found before the rebuilt game is run. The tool's line says which and that the
+    window is opened again, and the game starts in a new process and a new window as
+    [a restart](#the-tool) does, by that restart's own checks, with no image and with a recording of
+    the second kind below. That process's window is the one kept from then on.
+  - **Only a game `thrum run --mac` starts is built in two parts**, and the code that loads a game is
+    `dev` code. Every other game is one program, as it was: in Chrome, on the simulator, exported,
+    tested or run with no window.
 - **Where the registered state has the same shape**, which is every change to a rule's body, a frame
   function, a look, a setting or a rule's constant, the new program installs the image as a joining machine
   installs a baseline, and play goes on from the same tick with the new code. This screen's state, such as a
@@ -3602,7 +3650,8 @@ that hands the new program the old program's world.
   again [as a restart does](#the-tool), by that restart's own checks: in the scene it was in, entered
   with the
   value it was entered with and with the world's counts as they stood at that entry, or in its starting
-  scene where it cannot return to that one, with that restart's line saying why. **That entry is an
+  scene where it cannot return to that one, with that restart's line saying why. On the Mac the rebuilt
+  game, already loaded, makes that entry in the window the old game had. **That entry is an
   ordinary scene entry, and [section 4](#4-scenes-phases-time-and-pause) alone says what it does.** The
   scene's resources are set and its enter functions run with the value. Where none of them resumes a
   phase, the scene starts in the phase it declares first, with that phase's clock set fresh and its enter
@@ -3641,7 +3690,8 @@ that hands the new program the old program's world.
     at the tick the recording's input brings that hand due: a queued hand when the answer before it
     lands, and a joining player's when the offer becomes their oldest.
   - **The image was refused**, because the shape changed, the world's capacity among it, or it names
-    something the rebuilt game cannot rebuild. The rebuilt game
+    something the rebuilt game cannot rebuild, **or none was taken**, because the edit was one of the two
+    that cannot keep the Mac's window. The rebuilt game
     kept nothing of the image, so the new recording holds none of it. It is a recording from the start:
     the rebuilt game's seed, the scene it entered with the value it was entered with, which is the
     starting scene where the edit took the old one away, each saved resource's starting value, and
@@ -3657,7 +3707,9 @@ that hands the new program the old program's world.
 - **In a match a reload is refused**, with the reason: every machine must run the same rules. A game played
   alone, and a host with its players' machines restarted, are how multiplayer code is iterated.
 - The time from a save to play going on is recorded for the 2D starter and for the crowd of 10,000, as a
-  tripwire. It is the compiler's time and the image's, and no budget.
+  tripwire. It is the compiler's time and the image's, and no budget. On the Mac the crowd's tick and
+  frame times under `thrum run --mac` are recorded beside it, built in two parts and built as one
+  program, as a tripwire for what the shared engine costs a game in development.
 
 ### Export
 
@@ -5586,7 +5638,7 @@ each capture by its own two ticks and fraction.
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. An exported game's sound is WP18's to prove | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac, in the window the game already had, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
@@ -6089,9 +6141,22 @@ first work package that has everything it uses, so no item waits on a later one.
 - **WP30:** with a game running alone on the Mac and in Chrome: a rule's constant changed and saved, in a
   scene whose level is two maps listed by one record and with a game resource that holds a record's ID
   and a prefab, after which play goes on from the same tick with the new value, every entity where it
-  was, both maps' walls where they were and the resource as it was; a frame function changed, likewise;
+  was, both maps' walls where they were and the resource as it was; **the Mac's window through that
+  reload:** the system's window list, read before the save and again once play has gone on, gives the
+  game's window the same window number, the same owning process and the same frame, and gives that
+  process no second window; the game that answers over the dev link is that process, before and after;
+  a picture the system takes of the window by that number after the handoff shows the entities where
+  the rebuilt game's committed reads put them, moved on from where the system's picture before the save
+  showed them; and a key of one of the game's actions, delivered to that window by the system and not
+  sent over the dev link, is answered by a rule that uses the new constant; a frame function changed,
+  likewise;
   a component given a field, after which the game starts again in its scene and the tool
-  names the component; **the phase at the handoff:** in a scene of three phases that starts in its first,
+  names the component, on the Mac in the window of the same number and process; **a reload that cannot
+  keep the window**, on the Mac: a feature of `thrum` turned on in the game's manifest and a rule's
+  constant changed and saved, after which the tool's line says the engine is built otherwise and the
+  window is opened again, the game stands in its scene by an ordinary entry with the new constant, in
+  a window of another number and process, and a second constant saved after that is carried into that
+  window with the world kept and the window's number as it then was; **the phase at the handoff:** in a scene of three phases that starts in its first,
   with play standing in the second, part-way through its clock, and the scene's phase, that phase's
   clock and the game's tick watched over the link: a rule's body changed inside that phase, after which
   the new program's first answer names the second phase, with the clock's ticks run moved on from the old
@@ -6342,6 +6407,13 @@ in place of each prefab and a plain position in place of `Transform2d`.
     requirement waits for the ones before it. If that proves too slow, the tool can become a module of its
     own with its own builder: it is a crate apart, and the seam is [the dev link](#the-dev-link) and the
     launch contract. That is the lead's and the owner's call, and is not planned.
+29. **The engine does not stay loaded once under a game that is loaded again.** It cannot be built as a
+    library that two builds of a game share, or a rebuilt game brings a second copy of some engine state
+    with it. Early sign: WP30's first reload on the Mac, which is built before any other case. Nothing
+    else keeps both the window and the presentation path an exported game has, so the builder ends
+    `BLOCKED` with what stood in the way, and the planner brings the lead the other course: a process
+    that only holds the window and shows the pictures of a separate game process, which gives a game in
+    development another presentation path than the one it ships with.
 
 ## Proof
 
