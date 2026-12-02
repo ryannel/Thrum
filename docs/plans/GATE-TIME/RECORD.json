@@ -2396,7 +2396,56 @@
     },
     "WP24": {
       "definitions": "95435a73b9ff86dd8fa350d71aeff76c6a86d35e67945c96c4aa132be9d02695",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "5492224b3d51cde5a871df06cacf3145d7a7b91b",
+          "review": ".orchestrate/evidence/GATE-TIME/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "fail",
+            "WP24.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The external game rules suite misses the portable Clippy profile",
+              "item": "WP24.2",
+              "repeat": false
+            },
+            {
+              "name": "A dotted Python import can hide a failing suite from merge selection",
+              "item": "WP24.2",
+              "repeat": false
+            },
+            {
+              "name": "Fixture filenames select suites that never read those files",
+              "item": "WP24.2",
+              "repeat": false
+            },
+            {
+              "name": "The check drops the names and reasons for explicitly excluded suites",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails on script-suite selection. A change to the portable Clippy profile skips the external game rules suite that reads it, and a change to an imported Python helper can skip a demonstrably failing test. The Rust fixture rules and written policy pass, and the five fixture-triggered whole-workspace runs all narrow to the packages reached by their other changed paths.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 132778,
+            "cached": 3724160,
+            "output": 13688,
+            "turns": 1
+          },
+          "at": "2026-12-02T14:16:33Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
