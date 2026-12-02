@@ -384,3 +384,8 @@
   even when its command factory returned a checkout-relative path. The earlier scratch filename
   exclusions held and all 14 frozen landings replayed.
   [WP24.2 evidence](../../../.orchestrate/evidence/GATE-TIME/WP24/review-fix-2/WP24.2.md)
+- 2026-12-02 WP24 review repair. Source selection follows imported checkout roots through local path
+  bindings, so a deleted script copied into a scratch repository still selects the suite that reads it.
+  Verified the isolated deletion against the real Mac contributor CLI, with scratch-only filenames still
+  excluded. All three WP24 item checks passed and all 14 frozen landings replayed.
+  [WP24.2 Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP24/imported-root/WP24.2.md)
