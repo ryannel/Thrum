@@ -2500,7 +2500,7 @@
     {
       "id": "WP33",
       "name": "Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A held frame is one image, as a paused frame is in a shipped game, whichever frame it is and whichever copy of the scene draws it. In motion the gale looks as it did: the same waves on the same mesh.",
       "items": [
         {
@@ -2510,8 +2510,8 @@
           "ask": "Each question needs a yes. 1. For each of the design's three observed failures (sea pixels at yard camera 7, lake patches at yard camera 6 on the test's route, lake pixels from `LAKE_HIGH`), does the record either locate one operation, the earliest in the frame whose result differed between a differing frame and a commonest frame of one hold without being meant to, with what it read and produced on both frames, or show a parent-commit run of 2,000 held frames at that view in which the failure did not appear? 2. Does the record give the reason one set of effective inputs gave two results at each located operation, and does the repair remove that reason, so that the time, camera, parameters, prepared scene and bank state determine the operation's result? A repair fails this if the operation can still give two results from one set of those inputs and the repair keeps, caches or votes on whichever an earlier frame happened to give. Reusing a value those inputs determine, computed once and held while they hold, such as a field-cache sample set from them before its first read, does not fail it. 3. After the repair, is each located operation's result equal on two frames of one fixture and on a frame of a second fixture prepared independently? 4. Are the wave profiles and the surface mesh as they were, do the history reset told to the surface on a hold's first frame and the valid history it reports afterwards still differ as WP14 uses them, has no test gained a tolerance, vote, retry or shortened hold, and is `wet_provider_gpu` unchanged? 5. Run on the repair's parent commit, do the holds fail at the cost route's yard camera 7? 6. Do the held tests build the scenes, fixtures, views in order, times and frame counts of the design's table, and compare every frame of every fixture at a view with the first fixture's first frame there?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP33/README.md",
           "verdict": "",
           "review": ""
         }

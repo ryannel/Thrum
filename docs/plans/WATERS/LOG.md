@@ -2665,3 +2665,10 @@
   building.
   [What changed](../../../.orchestrate/evidence/WATERS/WP33/design-review-fixes.md#second-review) ·
   [review](../../../.orchestrate/evidence/WATERS/design-review.md).
+
+- 2026-12-02 WP33. The ordinary Metal wind sheet now projects a local water footprint instead of
+  taking its filter gradients from neighbouring fragment lanes. The parent reproduces all three failures
+  with unchanged depth, and the repaired footprint repeats across independently prepared fixtures.
+  On portable Metal the three long holds compare 2,400 exact frames, and the unchanged dry-provider
+  Gale case passes. Wave profiles, the surface mesh and history reset are unchanged.
+  [Parent and repair proofs](../../../.orchestrate/evidence/WATERS/WP33/README.md).

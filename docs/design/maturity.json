@@ -3727,6 +3727,13 @@
         "device": "Apple M3 Max Metal and Chrome hardware WebGPU. The paired 1440p island record is a concurrent-load tripwire.",
         "evidence": "../../.orchestrate/evidence/WATERS/M4.md"
       },
+      "waters_held_gale_evidence": {
+        "implementation": "WATERS WP33 projects the sampling footprint locally for ordinary Metal wind sheets. Wave profiles, the surface mesh and history reset are unchanged.",
+        "correctness": "Portable Metal compared all 2,400 held Gale frames exactly, including reset frames and independent yard fixtures. The existing dry-provider case passed. The parent failed on all three observed views and the repaired fragment footprint matched on independent fixtures.",
+        "visuals": "The sampled lighting footprint changes without moving the wave geometry. Matched Gale motion evidence is kept separately from the exact holds.",
+        "device": "Apple M3 Max, portable Metal at 384 × 216. No frame-time or display-cadence qualification.",
+        "record": "../../.orchestrate/evidence/WATERS/WP33/README.md"
+      },
       "waters_optics": {
         "implementation": "partial",
         "functional_validation": "passed",
