@@ -2,16 +2,26 @@
   "module": "PUDDLES",
   "design": {
     "verdict": "ok",
-    "by": "review_limit",
+    "review": ".orchestrate/evidence/PUDDLES/design-review.md",
+    "commit": "d02e6aa403219221495f94d4348f93df6b380928",
     "hash": "dae5eb2c5acc6bf5fab35d0dcf529610184560f72fa315365737cc6f778e81dd",
-    "after": [
-      ".orchestrate/evidence/PUDDLES/design-review-7.md",
-      ".orchestrate/evidence/PUDDLES/design-review.md"
-    ],
-    "at": "2026-11-26T20:12:49Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 78972,
+      "cached": 746496,
+      "output": 4603,
+      "turns": 1
+    },
+    "at": "2026-12-02T06:04:09Z"
   },
   "work_packages": {
     "WP1": {
@@ -1600,7 +1610,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/PUDDLES/design-review.md",
+      "review": ".orchestrate/evidence/PUDDLES/design-review-8.md",
       "commit": "5235be4394dd8318de0fb85854c64334e3224a47",
       "hash": "150ec894f959474e11bc2a9054d6504eb37b211f1d70789ab09435f58cf19d69",
       "by": "review",
@@ -1620,6 +1630,19 @@
         "turns": 1
       },
       "at": "2026-11-26T19:50:37Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "dae5eb2c5acc6bf5fab35d0dcf529610184560f72fa315365737cc6f778e81dd",
+      "after": [
+        ".orchestrate/evidence/PUDDLES/design-review-7.md",
+        ".orchestrate/evidence/PUDDLES/design-review.md"
+      ],
+      "at": "2026-11-26T20:12:49Z",
+      "items_owed": [
+        "WP7"
+      ]
     }
   ]
 }
