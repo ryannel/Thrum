@@ -6,10 +6,12 @@ import json
 from pathlib import Path
 import re
 import statistics
+import subprocess
 import sys
 
 from merge_check_archive import (
-    COMMAND, LEDGER_PRECISION, digest, lock_overlaps, log_key, log_time,
+    COMMAND, LEDGER_PRECISION, PLANS, SETTINGS_EXCLUSION, digest, git, git_range,
+    lock_overlaps, log_key, log_time,
     merge_completion_bounds, read_json, read_stream, verify_binding,
 )
 
@@ -176,7 +178,28 @@ def proved_exclusion(proof, old, new, reason):
             and isinstance(proof.get("diff"), str))
 
 
-def window(window_dir, archive, *, reserve_gap_slots=True):
+def settings_exclusion(push, command, common):
+    old, new = push["previous"], push["commit"]
+    proof = push.get("settings_range")
+    if common is not None and not proved_exclusion(proof, old, new, SETTINGS_EXCLUSION):
+        # Older archives did not record every kind of settings-only push.
+        # Reconstruct the proof from the original Git objects, not a subject.
+        try:
+            proof = git_range(common, old, new, fetch=False) or proof
+        except subprocess.CalledProcessError:
+            pass
+    if not proof or [path for path in proof.get("paths", []) if not path.startswith(PLANS)] != ["ORCHESTRATE.md"]:
+        return None
+    if proved_exclusion(proof, old, new, SETTINGS_EXCLUSION):
+        if proof.get("previous_command") == proof.get("command") == command:
+            return proof
+    # WP22 retained this narrower proof only when both commands were COMMAND.
+    if command == COMMAND and proved_exclusion(proof, old, new, "planner settings push"):
+        return proof
+    return None
+
+
+def window(window_dir, archive, *, reserve_gap_slots=True, common=None):
     start = read_json(window_dir / "activation.json")
     if not start or start.get("command") != COMMAND:
         raise ValueError("activation.json must pin the activation commit, pushed_s and configured command")
@@ -220,11 +243,9 @@ def window(window_dir, archive, *, reserve_gap_slots=True):
             row["disposition"] = "gap: configured check command differs from activation"
         else:
             row.update(resolve(push, timed, bindings, memos, locks, archive, start["command"], unbound))
-            if (not any(row.get(field) for field in ("pre_push_successes", "unkeyed_successes",
-                                                     "untimed_successes", "failed_attempts"))
-                    and proved_exclusion(push.get("settings_range"), push["previous"], push["commit"],
-                                         "planner settings push")):
-                row["disposition"] = "untimed planner settings push"
+            if not row.get("record") and (proof := settings_exclusion(push, start["command"], common)):
+                row["settings_range"] = proof
+                row["disposition"] = "untimed settings-only push"
         if record := row.get("record"):
             selected = record["selection"] or ""
             if selected.startswith("no Rust test binary"):
@@ -277,7 +298,12 @@ def main(default_archive=None):
     bundled = args.window / "archive"
     archive = args.archive or (bundled if bundled.is_dir() else default_archive or args.window)
     try:
-        matched = invocation_record(archive, args.invocation) if args.invocation else window(args.window, archive)
+        common = Path(git(Path.cwd(), "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    except subprocess.CalledProcessError:
+        common = None
+    try:
+        matched = (invocation_record(archive, args.invocation) if args.invocation
+                   else window(args.window, archive, common=common))
     except (OSError, ValueError, KeyError, EOFError) as error:
         sys.exit(f"window evidence error: {error}")
     print(json.dumps(matched, indent=2))

@@ -25,7 +25,8 @@ MARKER_PATTERN = re.compile(r"^" + re.escape(MARKER) + r"([0-9a-f]{32})$", re.M)
 ROUTINE_AGE = 28 * 86400
 ROUTINE_BYTES = 512 * 1024 ** 2
 COLLECTOR_IDLE = 8 * 3600
-WINDOWS = ("post-WP21", "post-WP22")
+WINDOWS = ("post-WP21", "post-WP22", "post-WP25")
+SETTINGS_EXCLUSION = "settings-only push"
 # Orchestrate writes command starts and lock times rounded to tenths.
 LEDGER_PRECISION = 0.05
 
@@ -397,19 +398,18 @@ def git_range(common, old, new, *, fetch):
     reason = None
     if fetch and ancestor and not non_plan and checkout_key(common, old) == checkout_key(common, new):
         reason = "plan-only fetch advancement"
-    if not fetch and ancestor and non_plan == ["ORCHESTRATE.md"] and len(commits) == 1:
-        settings = git(common, "diff", "--no-ext-diff", "--no-color", old, new, "--", "ORCHESTRATE.md")
-        changes = [line for line in settings.splitlines() if line.startswith(("+", "-"))
-                   and not line.startswith(("+++", "---"))]
-        if changes and all(re.fullmatch(r"[+-]- \*\*(?:Planner host|Codex planner):\*\* .+", line)
-                           for line in changes) and configured_command(common, old) == configured_command(common, new) == COMMAND:
-            reason = "planner settings push"
+    commands = {}
+    if not fetch and ancestor and non_plan == ["ORCHESTRATE.md"]:
+        before, after = configured_command(common, old), configured_command(common, new)
+        if before == after == COMMAND:
+            reason = SETTINGS_EXCLUSION
+            commands = {"previous_command": before, "command": after}
     if not fetch and not reason:
         return None
     # A disproved exclusion only needs the object IDs of its differing paths.
     # Preserve the actual patch whenever it supplies the exclusion proof.
     diff_mode = ("--no-color",) if reason else ("--raw", "--no-abbrev")
-    return {"from": old, "through": new, "commits": commits, "paths": paths,
+    return {"from": old, "through": new, "commits": commits, "paths": paths, **commands,
             "diff": git(common, "diff", "--no-ext-diff", *diff_mode, old, new), "exclusion": reason}
 
 
@@ -417,7 +417,7 @@ def push_identity(row):
     return row["previous"], row["commit"], row["pushed_s"]
 
 
-def collect_pushes(common, archive, retained_ranges, *, opened_s=float("-inf")):
+def collect_pushes(common, archive, retained_ranges, *, opened_s=float("-inf"), refresh_settings=False):
     path = archive / "pushes.json"
     captured = {push_identity(row): row for row in read_json(path, [])
                 if pinned(row["pushed_s"], retained_ranges)}
@@ -459,11 +459,15 @@ def collect_pushes(common, archive, retained_ranges, *, opened_s=float("-inf")):
                     row["preceding_range"] = git_range(common, prior, old, fetch=True)
                 except subprocess.CalledProcessError:
                     row["preceding_range"] = {"from": prior, "through": old, "error": "Git range unavailable"}
-        if row["checkout_key"] != row["previous_key"] and "settings_range" not in row:
+        settings = row.get("settings_range") or {}
+        if row["checkout_key"] != row["previous_key"] and (
+            "settings_range" not in row or refresh_settings and settings.get("exclusion") != SETTINGS_EXCLUSION
+        ):
             try:
-                row["settings_range"] = git_range(common, old, new, fetch=False)
+                proof = git_range(common, old, new, fetch=False)
+                row["settings_range"] = proof or row.get("settings_range")
             except subprocess.CalledProcessError:
-                row["settings_range"] = None
+                row.setdefault("settings_range", None)
         prior = new
     write_json(path, ordered)
     return added_keys
@@ -651,10 +655,12 @@ class Collector:
         # Observe memo-only pushes even when no command has run for their key.
         # A later memo can never extend a previous version's observation.
         reflog = self.common / "logs" / MAIN
+        first_push_poll = reflog not in self.changed
         new_push = self.changed_since_poll(reflog)
         if new_push:
             ranges = push_retention_ranges(now, self.window_ends(markers))
-            for key in collect_pushes(self.common, self.archive, ranges, opened_s=opened_s):
+            for key in collect_pushes(self.common, self.archive, ranges, opened_s=opened_s,
+                                      refresh_settings=first_push_poll):
                 self.memo_watch[key] = now + 120
         self.memo_watch = {key: until for key, until in self.memo_watch.items() if until >= now}
         observe_memos(self.state / "checks", self.archive, self.memo_watch.keys(), now, flush=new_push)
