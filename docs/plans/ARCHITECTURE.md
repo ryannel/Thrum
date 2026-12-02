@@ -1265,9 +1265,14 @@ exit root and pins the three exit routes to it. WP10 still owns the exit's calib
 on the root that ships. By [ruling 5 for `CLOUDS`](#seam-rulings-for-clouds) the game makes the weather's
 surface field from its own terrain heights, so WP11 gives the exit scene a field of the exit's terrain and
 the game hands Ground weather that field when the exit is selected. The valley's field and the Ground
-presets stay byte for byte. WP11 judges the 17.9 h stop in WP18's candidate light before it closes. If
+presets stay byte for byte. By the lead's ruling of 2 December 2026, under the owner's words that day to
+push the hard visual work till last, WP11 closes on its data and row checks with the terrain as built, and
+the look of the west view's rock is judged in SHOWCASE WP12, after the V1 exit
+([SHOWCASE's design](SHOWCASE/DESIGN.md#the-west-views-rock-wp12-and-wp13)). If
 WP18 still cannot pass without a change of land, its builder ends `BLOCKED needs_dependency` and a planner
-places that terrain work in SHOWCASE ahead of WP18, because WP10 waits for WP18.
+places that terrain work in SHOWCASE ahead of WP18, because WP10 waits for WP18. The close form of the rock
+that WP12 owns, meaning its cliff tops at the headings 20° either side of west and the banks' outlines at
+dusk, is a recorded defect until then and is no cause for that block.
 
 <a id="ruling-on-the-valley-fix"></a>
 
@@ -4240,3 +4245,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-02 Added [track 8](#track-8-what-the-first-outside-game-asked-for) from the nine requirements of the first game built outside the repository. One new module, `MATCH-HOSTING`, row 41. `GAME-SDK` gains WP23 to WP30 and is reordered for that game, with WP4 parked. `AUDIO` gains WP5. Seam rulings 10 to 17.
 - 2026-12-02 The owner put a game played alone first. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s order inside `GAME-SDK` changed: WP23, WP6, WP28 and WP29 come after WP3, ahead of WP24, the match and hosting. `GAME-SDK` gains WP31, the dev link in a match, which takes the conditioner of ruling 13 from WP28. Ruling 15's opening lines for the sprite-scenes and interface guides move from WP25 to WP23 and WP6. No interface and no other module's work package changed.
 - 2026-12-02 `GAME-SDK` design review of the new order: `thrum mcp` leaves WP28 for a new WP32, after the tools page (WP29), so nothing only an agent's connection needs holds up the inspector. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s waits table, what the game can use in order, R7's row and decisions 51 and 52 say so. No interface and no other module's work package changed.
+- 2026-12-02 The lead's ruling after SHOWCASE WP11's third failed review: WP11 closes on its data and row checks, and the look of the west view's rock moves to SHOWCASE WP12, parked after the V1 exit with WP13, which retakes the exit's comparisons. ATMOSPHERE WP18 judges the light on the land as it stands. [The west view](#ruling-on-the-exit-light)

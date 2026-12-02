@@ -465,20 +465,10 @@
     },
     {
       "id": "WP11",
-      "name": "From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge",
+      "name": "The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it",
       "status": "in_progress",
-      "quality_bar": "The view west from a ledge in Red Dead Redemption 2's New Austin: a broken rock rim, the ground dropping away under it, and mesas and dunes stepping back to the skyline. It is the reference for the shape of the land at noon and at the two sunset stops, and for how that land still reads from a ledge after the Sun has gone behind the far ridge: outlines one in front of another, paler with distance. The shape is judged here, in words from the running game. The colour, exposure and haze of the dusk are judged in `ATMOSPHERE` WP18.",
+      "quality_bar": "Exact where it is data: the exit's terrain, layout and surface field regenerate byte for byte, heights agree within 1 cm, and all 639 sight lines to the Sun are blocked as the valley's are. Each row draws the root the three exit routes pin. No look is judged here. By the lead's ruling of 2 December 2026 the look of the west view is judged in WP12, on the terrain as this work package leaves it.",
       "items": [
-        {
-          "id": "WP11.1",
-          "statement": "On the Mac, from the lookout turned west, the exit scene reads as a rock ledge above a desert valley. The ledge's far edge is broken rock with ground falling away below it, landforms stand at three or more distances between the ledge and the west ridge, and the far floor carries relief. The Sun's disk is clear above the land at 17.4 h and hidden by the west ridge at 17.9 h, and the four authored stops show what the stop table gives them.",
-          "inspect": "Capture the exit scene with the Mac's fixed engine capture, on either recipe: the `sunset-clear-sun` and `sunset-sun` presets, each again at yaw -70 and -110, the west view (yaw -90, pitch 0) at 12 h, and the other four presets. Judge each frame whole at player size before any crop. These frames are in the light main has, so the 17.9 h frames are judged here for the ledge's outline and the Sun alone; WP11.5 judges the drop and the dunes at that stop. 1. Seen whole, do the west frames at 12 h and 17.4 h read as the view from a rock ledge over a desert valley that steps back to a far ridge, as open country in Red Dead Redemption 2's New Austin does, and not as a flat strip in front of a backdrop? 2. In all seven west frames, does the ledge's far edge vary in distance and height across the frame, with no straight level line running the frame's width? 3. In the west view at 12 h and in the `sunset-clear-sun` view, is ground seen falling away below the ledge somewhere in the frame, nearer than the far floor? 4. At 12 h, name the landforms between the ledge and the west ridge. Do forms at three or more distances overlap in the frame? 5. At 12 h or at `sunset-clear-sun`, does the far floor show crests with a lit side and a shaded side? 6. Is the Sun's disk clear of every landform at `sunset-clear-sun`, and hidden by the west ridge at `sunset-sun`? 7. At `sunrise`, `noon`, `twilight` and `night-upslope`, are the sphere, the rock, their shadows and the ridge line as the design's stop table says, with no new landform in front of them?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
-        },
         {
           "id": "WP11.2",
           "statement": "The exit's cook draws the exit's own terrain, and running the generator reproduces that terrain and the layout byte for byte. The 8,500 still props rest on the surface the exit draws, none stands inside the lookout or the camera's swept path, and every balloon's loop stays clear of the ground and of each landform the exit ships as a mesh. The valley's source folder is as it was.",
@@ -513,16 +503,6 @@
           "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
         },
         {
-          "id": "WP11.5",
-          "statement": "At the `sunset-sun` stop, in the light of `ATMOSPHERE` WP18's candidate and on each Mac recipe, the ground falling away below the ledge and the dune relief on the land beyond it can both be read at player size.",
-          "inspect": "Take your own `sunset-sun` frame with the Mac's fixed engine capture on the Apple recipe and on the portable recipe, from the commit the log names: WP11's tree with the lighting of `build/atmosphere-wp18` at `48cfb3650` applied, on a local branch that is not merged. Judge each frame whole at the size the game window shows it, before any crop or enlargement. The Sun is behind the west ridge and the land is in its shadow, so look for outline, overlap and tone, not for lit and shaded sides. The colour, exposure and haze of the dusk are `ATMOSPHERE` WP18's and are not judged. 1. Seen whole, does each frame read as the view from a rock ledge onto a desert valley after sunset, as a ledge view in Red Dead Redemption 2's New Austin does at dusk, and not as a flat strip in front of a backdrop? 2. Without enlarging, is ground seen falling away below the ledge's edge, nearer than the far floor? Say where in the frame. 3. Without enlarging, can dune crests on the land beyond the drop be told from the ground between them? Say where in the frame. 4. Does no straight level line run the frame's width?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/SHOWCASE/WP11-review.md"
-        },
-        {
           "id": "WP11.6",
           "statement": "With the exit scene selected, Ground weather reads the heights of the exit's own terrain. The exit's surface field holds the height of the exit's terrain triangles at every node of the valley field's grid, within 1 cm, and running the generator reproduces it byte for byte. At a node west of the lookout where the exit's terrain stands more than 1 m from the valley's, the height the game gives the weather is the exit's, within 1 cm. With the valley selected the game gives the weather the valley's field, whose bytes are unchanged.",
           "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"; assert \"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\" not in roots, \"new exit cook required\"' && python3 -c 'import hashlib; from pathlib import Path; assert hashlib.sha256(Path(\"examples/v1-game/assets/showcase/surface-field.bin\").read_bytes()).hexdigest()==\"1015a55a13ff6c8b8e9a998920cb244aa3d562a3090f551d568dc43a2ae2f441\", \"the valley surface field changed\"' && python3 scripts/run_v1_showcase.py layout && cargo test --locked --offline -p v1-game --lib exit_ground_field 2>&1 | tee /dev/stderr | grep -qE \"test result: ok\\. [1-9][0-9]* passed\"",
@@ -546,20 +526,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "The new cliff caps read as thin polygonal plates at the oblique headings",
-          "item": "WP11.1",
-          "different": "The earlier parallel ramps descending from the tread are covered. The new cliff mesh introduces thin, sharply projecting caps at both oblique headings.",
-          "repeat": false
-        },
-        {
-          "name": "The dusk silhouettes repeat the same smooth slopes on both Mac recipes",
-          "item": "WP11.5",
-          "repeat": true
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP10",
@@ -568,7 +535,7 @@
       "depends_on": [
         "ATMOSPHERE:WP18"
       ],
-      "quality_bar": "Desert scatter readable at the player's distance as in Red Dead Redemption 2, and hot-air balloons with the silhouettes, spacing and sense of drift seen over Mexico in Forza Horizon 5. Judge the whole vista on each exit row.",
+      "quality_bar": "Desert scatter readable at the player's distance as in Red Dead Redemption 2, and hot-air balloons with the silhouettes, spacing and sense of drift seen over Mexico in Forza Horizon 5. Judge the whole vista on each exit row. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12 and is not a finding here.",
       "items": [
         {
           "id": "WP10.1",
@@ -797,7 +764,122 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "status": "not_started",
-      "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image."
+      "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12 and is not a finding here. The exit record lists it as a known defect."
+    },
+    {
+      "id": "WP12",
+      "name": "From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk",
+      "status": "parked",
+      "park_reason": "The owner, 2 December 2026: \"Let's push the cloud, rivers, puddles, water, etc. till last. the hard visual stuff. Let's get the engine setup.\" Under those words the lead stopped work on this look after WP11's third failed review. Reopen it when the lead takes up the hard visual work, after the V1 exit (WP8). If the showcase game has left this repository by then, a planner first points the items' commands at where it lives.",
+      "depends_on": [
+        "ATMOSPHERE:WP18"
+      ],
+      "quality_bar": "The view west from a ledge in Red Dead Redemption 2's New Austin, by day and at dusk: weathered rock at the ledge, whose top breaks into its face through a shoulder with thickness, faces broken along beds and joints, the ground dropping away under it, and mesas and dunes stepping back to the skyline with outlines unlike the rock's. It is the reference for the rock's form at ordinary player distance at noon and at 17.4 h, at the west heading and 20\u00b0 either side, and for the outlines of the banks and the dunes after the Sun has gone behind the far ridge. Judged in words from the running game, never against a target image. The colour, exposure and haze are `ATMOSPHERE`'s and are not judged.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "A research record compares three or more techniques that shipped games or published terrain research use to give desert cliffs, banks and dunes their detail. Each is read from a primary source, and one or more of them is a simulated or layered process, such as erosion or strata. For each technique the record says what it would change in the two faults WP11's third review found, the thin plate caps at the oblique headings and the banks that repeat the dunes' slopes at dusk, and what it costs in generator time, triangles and cook size. It selects the technique this work package builds, with the reason, and shows one trial frame of the rim made with it at `sunset-clear-sun`, yaw -70.",
+          "ask": "Read the research record in the module's evidence folder and the generator's code for the land west of the lookout. 1. Does the record compare three or more techniques, each with a link to a talk, paper or breakdown the builder read, and is one or more of them a simulated or layered process? 2. For each technique, does it say what the technique would change in each of the two faults, and give its cost? 3. Is the selected technique a rule the generator applies along the whole rim and both banks, so that turning the camera shows more rock of the same kind, and not blocks, caps or slopes placed and tuned by hand for the judged views? 4. Does the generator build the rim and the banks by the selected technique? 5. Is the trial frame a fixed engine capture of the exit scene at `sunset-clear-sun`, yaw -70?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "On the Mac, in daylight, the rock west of the lookout reads as weathered desert rock at ordinary player distance, at the west heading, 20\u00b0 either side of it and the headings between. Where a cliff's top meets its face the rock has thickness, and the faces are broken as weathered rock is. The view keeps what WP11 gave it: a broken ledge edge, ground falling away below it, landforms at three or more distances and relief on the far floor. The four authored stops show what the stop table gives them.",
+          "inspect": "Capture the exit scene with the Mac's fixed engine capture, on either recipe: the `sunset-clear-sun` preset, the same again at yaw -70 and at yaw -110, the west view (yaw -90, pitch 0) at 12 h, a pan at 12 h from yaw -70 to yaw -110 in steps of 2\u00b0 or less, and the `sunrise`, `noon`, `twilight` and `night-upslope` presets. Judge each frame whole at player size before any crop, and the pan as a sequence. 1. Seen whole, do the west frames at 12 h and 17.4 h read as the view from a weathered rock ledge over a desert valley, as a ledge view in Red Dead Redemption 2's New Austin does, with nothing that gives away how the rock was made? 2. At yaw -70 and at yaw -110, follow each cliff top to its exposed face. Does the rock have thickness there, breaking or rounding into the face, with no thin plate, lid or lip standing out from it? 3. In the same two frames, do the cliff faces read as weathered rock, broken along beds or joints, and not as flat streaked walls or blocks with long straight edges? 4. Through the pan, is every heading between the stills free of a thin plate, a lid and a straight-edged block? 5. In the four west stills, does the ledge's far edge vary in distance and height across the frame, with no straight level line running the frame's width? 6. At 12 h and at `sunset-clear-sun`, is ground seen falling away below the ledge somewhere in the frame, nearer than the far floor? 7. At 12 h, do landforms at three or more distances overlap in the frame between the ledge and the west ridge? Name them. 8. At 12 h or at `sunset-clear-sun`, does the far floor show crests with a lit side and a shaded side? 9. At `sunrise`, `noon`, `twilight` and `night-upslope`, are the sphere, the rock, their shadows and the ridge line as the design's stop table says, with no new landform in front of them?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "At the `sunset-sun` stop, on each Mac recipe, the land west of the lookout reads as rock banks above a wash with dunes beyond. The outlines of the two banks differ from each other and from the dune crests behind them, and the ground falling away below the ledge and the dune relief can both be read at player size.",
+          "inspect": "Take your own `sunset-sun` frame with the Mac's fixed engine capture on the Apple recipe and on the portable recipe. Judge each frame whole at the size the game window shows it, before any crop or enlargement. The Sun is behind the west ridge and the land is in its shadow, so look for outline, overlap and tone, not for lit and shaded sides. The colour, exposure and haze of the dusk are `ATMOSPHERE`'s and are not judged. 1. Seen whole, does each frame read as the view from a rock ledge onto a desert valley after sunset, as a ledge view in Red Dead Redemption 2's New Austin does at dusk, with nothing that gives away how the land was made? 2. Follow the outline of the bank on each side of the wash from its top down to the wash. Is each broken by steps, ledges or fallen rock, so that neither is one smooth descent, and do the two differ from each other? 3. Do the banks' outlines differ in kind from the dune crests behind them, so that the banks read as rock and the crests as sand? 4. Without enlarging, is ground seen falling away below the ledge's edge, nearer than the far floor? Say where in the frame. 5. Without enlarging, can dune crests on the land beyond the drop be told from the ground between them? Say where in the frame. 6. Does no straight level line run the frame's width?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.4",
+          "statement": "On the reshaped land the exit's data holds as WP11 left it. Running the generator reproduces the exit's terrain, each landform the exit ships, the layout and the surface field byte for byte. The 8,500 still props rest on the surface the exit draws, none stands inside the lookout or the camera's swept path, and every balloon's loop stays clear of the ground and of each shipped landform. The exit's terrain keeps the valley's heights on the ground the design protects. The surface field holds the exit's terrain heights within 1 cm, and Ground weather reads it when the exit scene is selected. From the lookout's eye, at every 0.01 h from 17.2 h to 17.9 h, each of nine sight lines to the Sun's disk is blocked exactly when the valley's terrain blocks it. The valley's source folder is as it was.",
+          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"' && python3 -c 'import hashlib; from pathlib import Path; assert hashlib.sha256(Path(\"examples/v1-game/assets/showcase/surface-field.bin\").read_bytes()).hexdigest()==\"1015a55a13ff6c8b8e9a998920cb244aa3d562a3090f551d568dc43a2ae2f441\", \"the valley surface field changed\"' && python3 scripts/run_v1_showcase.py layout && cargo test --locked --offline -p v1-game --lib exit_ground_field 2>&1 | tee /dev/stderr | grep -qE \"test result: ok\\. [1-9][0-9]* passed\"",
+          "ask": "1. Does `git diff` from the commit this work package started from show no change to the valley's terrain, scene file, textures or surface field, and no change to the six stop presets? 2. Does the exit now ship rock in a form it did not ship before, such as another mesh or a surface displaced when it is drawn? If it does, does the layout command regenerate that form byte for byte and read the surface it draws for footing, balloon clearance and the Sun's sight lines? If it does not, answer yes. 3. Does the layout command still fail each of its controls: a changed vertex in the checked-in terrain, a balloon loop through a shipped landform, and a vertex raised into the 17.5 h sight line? 4. Does the layout command compare the exit's terrain with the valley's over the protected ground, and fail on a difference?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.5",
+          "statement": "On the root the three exit routes pin, the Mac's Apple row and its portable row each run the six stops and the exit flythrough to the end, and each row's report names that root.",
+          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"' && python3 scripts/run_v1_showcase.py exit --row mac-apple && python3 scripts/run_v1_showcase.py exit --row mac-portable",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.6",
+          "statement": "On the root the three exit routes pin, the Chrome row runs the six stops and the exit flythrough to the end, and its report names that root.",
+          "check": "python3 -c 'import json; from pathlib import Path; r=Path(\"examples/v1-game/routes\"); roots={json.loads((r/n).read_text())[\"cooked_root\"] for n in (\"exit-flythrough.json\",\"exit-held.json\",\"exit-fast-yaw.json\")}; assert len(roots)==1, \"the three exit routes pin different roots\"' && python3 scripts/run_v1_showcase.py exit --row chrome",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP13",
+      "name": "The exit's row comparisons and culling receipts are retaken on the reshaped rock's root",
+      "status": "parked",
+      "park_reason": "It follows WP12 and waits with it. Reopen it when WP12 is reopened.",
+      "quality_bar": "The three rows show the same scene on the root WP12 ships, held to the thresholds the existing calibration rule gives, and culling changes no pixel. No threshold is tuned and no comparison is widened.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "The three exit routes and both exit comparisons name the root WP12 shipped. On it the six stops pass the bare-default exit comparison and the three configured rows' comparisons with their controls, and the bare valley's comparison passes at the identity and thresholds it had.",
+          "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")), \"the three exit routes pin different roots\"; assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root, \"the exit comparisons name another root\"'",
+          "ask": "1. Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? 2. Do the staging and repeat records, the six stop cues, and the diagnostic, retinted and no-entities controls follow the existing calibration rule, with the old and new baseline hashes in the log? 3. Does the bare valley's comparison still pass at its existing identity and thresholds?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "On each Mac recipe, Frustum, Occlusion and DirectControl match bucket-ordered Direct on every submitted exit flythrough frame, and each arm draws the manifest hash and generation the flythrough pins. The receipt keeps each arm's observed pair with the equality result, the build and the route identity.",
+          "check": "python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
+          "ask": "For Direct, Frustum, Occlusion and DirectControl on each recipe, does the command take the retained pair from that arm's draw residency report and fail if either value is missing or differs from the exit flythrough's cooked_root or cooked_generation, even when the pixels agree?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "In hardware Chrome, default, Frustum and Occlusion match Direct at all six exit flythrough checkpoints, and each arm draws the manifest hash and generation the flythrough pins. The receipt keeps each arm's observed pair with the equality result, the build and the route identity.",
+          "check": "python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
+          "ask": "For Direct, default, Frustum and Occlusion, does the command take the retained pair from that arm's page-reported draw residency and fail if either value is missing or differs from the exit flythrough's cooked_root or cooked_generation, even when the pixels agree?",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

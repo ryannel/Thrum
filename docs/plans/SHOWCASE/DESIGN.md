@@ -29,7 +29,9 @@ to unblock `ATMOSPHERE` WP18: [the west view from the lookout](#the-west-view-fr
 which gives the exit scene its own terrain west of the lookout. Revised that day for the design review of
 that revision: WP11 judges the 17.9 h stop in WP18's candidate light, the exit's Ground weather reads the
 exit's own heights, the Sun's passage to the ridge is checked by sight line, and the layout command proves
-the terrain the cook draws.
+the terrain the cook draws. Revised later that day for the lead's ruling after WP11's third review: WP11
+closes on its data and row checks, and [the west view's rock](#the-west-views-rock-wp12-and-wp13) moves the
+look of that view to WP12, after the V1 exit, with WP13 to retake the comparisons on its root.
 
 ## The request
 
@@ -83,9 +85,12 @@ a picture.
 5. WP9, built after WP6 and before WP7: the lookout's ground runs to its rim without a bright band at sunset, and
    the sphere and the rock cast long shadows at the sunrise stop. Culling is compared with Direct again on the
    terrain that ships.
-6. WP11, built after WP7 and before `ATMOSPHERE` WP18: from the lookout the west view has a broken rim, a visible
-   drop and land at several depths, in the exit scene alone.
+6. WP11, built after WP7 and before `ATMOSPHERE` WP18: the exit scene alone gets its own terrain west of the
+   lookout, with a broken rim, a visible drop and land at several depths. It closes on its data and row checks.
 7. WP10, built after `ATMOSPHERE` WP18 and before WP8: scatter that reads and balloons adrift in groups.
+8. WP12, parked until after WP8: the cliff and banks west of the lookout read as weathered rock by day and at
+   dusk, shaped by a terrain-detail technique chosen from research.
+9. WP13, after WP12: the row comparisons and culling receipts are retaken on WP12's root.
 
 **Not built here:** level of detail for entities; entities that turn or animate; textures on entities
 (`CONTENT-LOOP` keeps them on the scene's material table); the iPhone simulator as a row; a live culling switch;
@@ -218,9 +223,10 @@ from captures of the two sunset stops.
 behind the west ridge: the handoff found the shelf and the floor both in the ridge's shadow. So at that stop
 the drop and the dunes are read without a lit side and a shaded side. They are read by what shadowed land
 still shows under a bright western sky: one outline in front of another, each farther form paler through the
-air, and a face turned up to the sky lighter than one turned away. The builder sizes and places the drop and
-the dune crests from captures of that stop in the light it will be judged in, and
-[WP11.5](#how-the-west-view-is-proved) holds them to it. Lit and shaded faces are what 12 h and 17.4 h show.
+air, and a face turned up to the sky lighter than one turned away. WP11's builder sized and placed the drop
+and the dune crests from captures of that stop in `ATMOSPHERE` WP18's candidate light.
+[WP12.3](#the-west-views-rock-wp12-and-wp13) judges that stop. Lit and shaded faces are what 12 h and 17.4 h
+show.
 
 **Terrain or mesh.** Dunes, washes and the rim's outline are height, in the generator's one function. A
 steep rock form may instead be a cooked mesh row placed as a still entity, as shipped games set rock on a
@@ -271,16 +277,11 @@ Frustum, the exit configuration's mode, which reads no occluder. WP11 records th
 
 <a id="how-the-west-view-is-proved"></a>
 
-**How it is proved.** Shape is judged by eye on the Mac, in fixed captures of the exit: the two sunset stops,
-views 20° either side, and the west view at noon, where every form is lit and its outline is plain (WP11.1).
-
-The stop that failed is judged in the light it failed in. `ATMOSPHERE` WP18's candidate is
-`build/atmosphere-wp18` at checkpoint `48cfb3650`, unmerged, and it changes light and no land. WP11's
-builder applies it to WP11's tree on a local branch that is never merged, names that commit in the log, and
-shapes the land until the `sunset-sun` frame from it shows the drop and the dunes at player size on both Mac
-recipes. The reviewer takes its own captures from that commit (WP11.5). The quality of the dusk, meaning its
-colour, exposure and haze, is not judged here. `ATMOSPHERE` WP18 judges it next, on all three rows. Chrome
-is first seen in that light there.
+**How it is proved.** WP11 proves data and rows, and judges no look. Its first plan also judged the shape
+of the land by eye, in daylight (WP11.1) and at `sunset-sun` in `ATMOSPHERE` WP18's candidate light (WP11.5).
+Three reviews on 2 December 2026 passed the five data and row items and failed those two, and the lead moved
+them to WP12: [the west view's rock](#the-west-views-rock-wp12-and-wp13). WP11 closes on the terrain as it
+stands on main, at root `b33a5285…`.
 
 One command, `run_v1_showcase.py layout`, proves the data, and says which part failed:
 
@@ -295,6 +296,8 @@ One command, `run_v1_showcase.py layout`, proves the data, and says which part f
   with the valley's.
 - It runs the Sun's sight lines above on the triangles the exit draws, and on a control: a copy with one
   vertex raised into the 17.5 h line, which must be refused.
+- It compares the exit's terrain with the valley's over the ground other things stand on, listed above, and
+  fails on a difference.
 
 Each row runs the six stops and the flythrough on the new root and reports it, by WP7's row command.
 
@@ -302,7 +305,95 @@ Each row runs the six stops and the flythrough on the new root and reports it, b
 WP18 is mended. If WP18.1 or WP18.2 cannot pass because a form in the west view needs a change of land,
 WP18's builder ends `BLOCKED needs_dependency` and names the stop, the row and the form. A planner then
 places a terrain work package of this module ahead of WP18, on this section's mechanism. WP10 takes only a
-change of land that WP18 does not need in order to pass.
+change of land that WP18 does not need in order to pass. The close form of the rock that WP12 owns is not
+such a fault. WP18 judges the light on the land as it stands.
+
+### The west view's rock (WP12 and WP13)
+
+Added 2 December 2026, after [WP11's third review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md).
+
+**What three reviews found.** Every review passed the structure of the view: the ledge's edge is broken, the
+ground falls away below it, land stands at three or more distances, the far floor has relief and no level
+line crosses the frame. Every review failed how the rock reads at ordinary player distance, each time on a
+new giveaway. [The first](../../../.orchestrate/evidence/SHOWCASE/WP11-review-1.md) and
+[the second](../../../.orchestrate/evidence/SHOWCASE/WP11-review-2.md) found straight ramps and pointed
+mounds. The third found thin polygonal plates where the new cliff's tops meet their faces, seen at yaw -70
+and -110 at 17.4 h and through a noon pan, and at `sunset-sun` banks whose outlines repeat the dunes' smooth
+descents on both Mac recipes.
+
+**The ruling.** The owner, 2 December 2026: "Let's push the cloud, rivers, puddles, water, etc. till last. the
+hard visual stuff. Let's get the engine setup." Under those words the lead ruled that day: stop iterating on
+this look now, close WP11 on its data and row checks with the terrain as it stands, and judge the look in a
+new work package after the engine work, with the other hard visual work. So WP12 and WP13 are parked, and
+come after WP8. Until WP12 is Done the close form of this rock is a known defect: how its cliff tops meet
+their faces at the headings 20° either side of west, and the outlines of the banks beside the wash at dusk.
+WP10 and WP8 judge their own subjects on the land as it stands and do not fail on it, and
+[the exit record](#the-exit-record) lists it.
+
+**Why a technique, and not another round.** The three candidates share one method: forms written one at a
+time into the height function or a mesh, and tuned on the frames that would be judged. Each repair held in
+those frames and gave itself away in the next view. Rock reads as rock because one process shaped all of it:
+beds of differing hardness weather back at different rates into steps, caps and fallen rock, water cuts the
+banks, and wind builds the dunes. A rule of that kind applied to the whole landform gives detail that holds at
+every heading. A look that has failed three times on its approach is not mended by a fourth round of tuning.
+So WP12 starts with research into how shipped games and current terrain work reach this look, and selects a
+technique before any land changes (WP12.1).
+
+**Where the research starts.** These are starting points and not a selection. I read their summaries, not the
+full texts, and the builder looks for newer work too.
+
+- [Terrain Amplification with Implicit 3D Features](https://perso.liris.cnrs.fr/aparis/public_html/projects/paris2019_3D.html)
+  (Paris and others, ACM Transactions on Graphics, 2019) adds stratified cliffs, overhangs and hoodoos to a
+  heightfield as implicit surfaces turned into a mesh. The third review's fault sits where a mesh cliff meets
+  the heightfield's tread.
+- [Desertscape Simulation](https://perso.liris.cnrs.fr/aparis/public_html/projects/paris2019_Deserts.html)
+  (Paris and others, Computer Graphics Forum, 2019) moves sand under a wind field to form barchan, longitudinal
+  and anchored dunes, and abrades bedrock. It bears on banks that must not read as dunes.
+- [A Review of Digital Terrain Modeling](https://www.cs.purdue.edu/homes/bbenes/papers/Galin19CGF.pdf)
+  (Galin and others, Computer Graphics Forum, 2019) surveys procedural, simulated and example-based terrain,
+  hydraulic and thermal erosion among them.
+- ['Ghost Recon Wildlands': Terrain Tools and Technology](https://gdcvault.com/play/1024029/) (Werle and
+  Martinez, GDC 2017) is a shipped pipeline that erodes the large landmass once and adds fine erosion detail
+  after. I read coverage of the talk, not the talk.
+
+Detail finer than the terrain's triangles may also belong in the surface's material and not in its shape.
+The record weighs that too.
+
+**What the selected technique must respect.**
+
+- It runs offline in the generator and is deterministic, so the terrain, each landform and the layout still
+  regenerate byte for byte, and the game gets no height function. The layout command regenerates the terrain
+  each time it runs, so generator time is a cost every later check pays. The research record gives it.
+- It is a rule applied along the whole rim and both banks. No block, cap or slope is placed and tuned by hand
+  for the judged views.
+- Everything [the west view](#the-west-view-from-the-lookout-wp11) lists under "What stays" holds: the six
+  presets, the Sun's passage to the ridge, the ground other things stand on, the flythrough's keys and the
+  valley. Props rest on the surface the exit draws, balloons clear it, and the exit's surface field follows it.
+- Rock may be terrain height, a landform mesh in the terrain's cook as today, or a cooked mesh row, within
+  the limits that section gives. A change to how the valley draws, such as its ground material or a shader
+  every terrain uses, moves registered exact sets. It is a proposal in the log and not work here.
+- The exit root changes, so the three exit routes take the new root. WP12 calibrates nothing and runs no
+  culling command. It records the whole-frame GPU time at `sunset-sun` before and after on both Mac recipes,
+  with the load, as a tripwire.
+
+**How it is proved.** WP12.1 is the research record, with one trial frame of the rim. WP12.2 judges daylight on
+the Mac at the west heading, 20° either side and a pan between them, because the plates showed between the
+stills, and keeps the questions about the view's structure that WP11.1 asked, so the new rock cannot cost
+the drop or the depth. WP12.3 judges `sunset-sun` on both Mac recipes in the light main then has, which is
+`ATMOSPHERE` WP18's. The reviewer takes its own captures. WP12.4 holds the data as WP11 left it, through the
+layout command and the Ground weather test, and asks about any new form of rock the exit ships. WP12.5 and
+WP12.6 run the three rows on the root the routes pin. Chrome's look is not judged apart: WP13's row
+comparisons hold Chrome to the Mac rows.
+
+**WP13 retakes the comparisons once.** A review of the look can send WP12 back, and each return changes the
+root. So the exit's calibration and the two culling equality commands run after WP12 is Done, on the root
+that ships, as [WP10](#readable-scatter-and-balloons-wp10) does for WP11's root: by the existing calibration
+rule, with its controls, and with earlier receipts kept as they are. The V1 exit record is of its claimed
+commit and is not rewritten. The maturity ledger's note of the defect is brought up to date.
+
+**Reopening.** A planner sets WP12 and WP13 back to Not Started when the lead takes up the hard visual work.
+If `GAME-SPLIT` has moved the showcase game out of this repository by then, the planner first points the
+items' commands at where the game lives.
 
 ### Readable scatter and balloons (WP10)
 
@@ -817,8 +908,9 @@ an exact comparison is a proposal in this log, and the builder ends `BLOCKED nee
 
 One page, `.orchestrate/evidence/SHOWCASE/V1-EXIT.md`: each clause of the V1 exit and of gate G7 with its evidence at the
 claimed commit, the rows it ran on and its status as implementation, correctness, visuals and device, kept apart;
-the visual digest; platform status, the iPhone simulator's taken from the modules that proved it; known defects;
-and the physical-device runs owed. The maturity ledger and the README are brought to match it. The brief is the
+the visual digest; platform status, the iPhone simulator's taken from the modules that proved it; known defects,
+among them [the close form of the rock west of the lookout](#the-west-views-rock-wp12-and-wp13), which WP12
+owns; and the physical-device runs owed. The maturity ledger and the README are brought to match it. The brief is the
 owner's page and is not edited.
 
 **Mac motion in the exit record.** The exit uses `APPLE-PRESENTATION` WP11's paired proof and WP18's
@@ -878,7 +970,9 @@ before it trusts any frame.
   both again for the new roots, and from then the bare valley's canonical check fails without its baseline.
   [WP11](#the-west-view-from-the-lookout-wp11) changes the exit root and calibrates nothing.
   [WP10](#readable-scatter-and-balloons-wp10) calibrates the new populated root and refreshes the existing
-  bare-valley grids where the reviewed lighting moved them.
+  bare-valley grids where the reviewed lighting moved them. After the exit,
+  [WP12](#the-west-views-rock-wp12-and-wp13) changes the exit root again and calibrates nothing, and WP13
+  calibrates it.
 
 ## Limits for every work package
 
@@ -899,7 +993,7 @@ before it trusts any frame.
 - **WP6 and WP9 change no culling code or comparison.** If equality fails, stop and diagnose. Never widen a
   comparison. A landing that changes the exit root runs the two equality commands on the new root and keeps
   earlier receipts as they are. WP11 is the exception: WP10 runs them on the root that ships, which holds
-  WP11's terrain.
+  WP11's terrain. WP12 is the other: WP13 runs them on WP12's root.
 - **No parity threshold is tuned.** If a control does not fail as it must, the metric comes back to this design.
   The three rows' thresholds come from [their rule](#what-the-three-rows-are-held-to-wp75) in one calibration
   run, and the median is never calibrated.

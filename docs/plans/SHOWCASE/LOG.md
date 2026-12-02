@@ -321,6 +321,17 @@
   conformance row preserves the interrupted take and starts one complete flythrough. Route and timing
   failures remain failures, and measurement commands do not retry. See the
   [verifier follow-up](../../../.orchestrate/evidence/SHOWCASE/WP11/window-retry/README.md).
-  The local branch `review/showcase-wp11-wp18-mixed` at
+- 2026-12-02 The local branch `review/showcase-wp11-wp18-mixed` at
   `f336d4608fce9cc1e408039adc5385ea3263b205` applies the original WP18 lighting delta from
   `48cfb3650`. Both recipes distinguish the shadowed drop and central dune crests. WP18 still judges dusk light and haze.
+- 2026-12-02 Owner, as the lead quoted it: "Let's push the cloud, rivers, puddles, water, etc. till last. the
+  hard visual stuff. Let's get the engine setup."
+- 2026-12-02 Lead's ruling after [WP11's third failed review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md):
+  stop iterating on the look of the west rock. WP11 keeps its five data and row items and loses WP11.1 and
+  WP11.5, so it returns to Not Started and its checks run again on main as it stands, root `b33a5285…`. The
+  look moves to WP12, parked after WP8, which starts with research into terrain-detail techniques. WP13,
+  parked with it, retakes the row comparisons and culling receipts on WP12's root.
+  [Design](DESIGN.md#the-west-views-rock-wp12-and-wp13)
+- 2026-12-02 WP10's and WP8's quality bars now say the rock's close form is not a finding there, and the exit
+  record lists it as a known defect. `ATMOSPHERE`'s plan file still says WP11 closed on WP11.5; its planner
+  owns that line.

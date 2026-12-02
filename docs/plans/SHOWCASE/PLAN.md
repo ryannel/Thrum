@@ -1,7 +1,8 @@
 # SHOWCASE plan
 
 Closes gate G7 and the V1 exit: the exit scene on the Mac's two recipes and in Chrome, reviewed, with its closing
-record. Work packages run in the order WP5, WP6, WP9, WP7, WP11, WP10, WP8. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
+record. Work packages run in the order WP5, WP6, WP9, WP7, WP11, WP10, WP8, then WP12 and WP13, which are
+parked until after the exit. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md)
 
 The launch, the six stops and the route check were built before the loop as work packages M1 to M4
@@ -21,6 +22,7 @@ The launch, the six stops and the route check were built before the loop as work
 - Assumption: prop detail is sized to fit the Mac's 120 Hz refresh interval at 1920×1080. Chrome's frame time is recorded and sizes nothing.
 - Assumption: before WP8 the movers' motion is judged tick by tick, from captures of every tick, and real-time takes are a tripwire record labelled with the machine's load (the lead's reading of the owner's bar of 17 November). Stutter at 1x is judged in WP8, with the other builders paused. A late frame in WP7's records that the load makes impossible to explain is listed as unresolved and answered in that WP8 sitting. The other choice judges real-time takes in WP5 and wants a cause for every late frame in WP7, and each waits for a quiet machine.
 - Assumption: the exit scene is not run on the iPhone simulator, which gate G7 does not name. The exit record reports the simulator's status from the modules that proved it.
+- Assumption: the V1 exit closes with the close form of the rock west of the lookout listed as a known defect, and that look is judged after the exit, in WP12 (the lead's ruling of 2 December 2026, under the owner's words that day to push the hard visual work till last). The other choice holds WP11, `ATMOSPHERE` WP18 and the exit until the rock passes review.
 - Assumption: the land west of the lookout is reshaped in the exit scene alone, which gets its own terrain: a broken rock rim, mesas or buttes in the middle distance and dunes on the far floor. The bare valley, its baselines and the six stops' hours and views stay as they are. The other choice reshapes the valley itself, which moves five registered exact image sets and other modules' data authored on its ground, for a view only the exit is judged on.
 
 ## WP5 The valley is populated: 10,000 props drawn from cooked meshes, 1,500 of them adrift, on Mac and in Chrome: done
@@ -39,19 +41,12 @@ The launch, the six stops and the route check were built before the loop as work
 
 [review](../../../.orchestrate/evidence/SHOWCASE/WP7-review.md)
 
-## WP11 From the lookout the west view has a broken rock rim, a drop below it and land stepping back to the ridge
+## WP11 The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it
 
-`ATMOSPHERE` WP18 waits for this. Read [the west view from the lookout](DESIGN.md#the-west-view-from-the-lookout-wp11)
-first, then the [handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md), its
-[diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP18/diagnosis.md) and the
-[three rows' stills](../../../.orchestrate/evidence/ATMOSPHERE/WP18/stops/) it was judged on.
-
-Judge the whole frame before any part of it. Shape the drop and the dunes on `sunset-sun` frames taken in
-`ATMOSPHERE` WP18's candidate light, where the land is in the ridge's shadow, and keep the commit that
-combines the two on a local branch for WP11.5's reviewer. Merge only WP11's own work. WP11.6 selects its
-test by the name `exit_ground_field`. If `./dev check` fails on a file that pins the old exit root, give
-that file the new pin and change nothing else in it. Log the new root and generation, the combined commit,
-the GPU time record, and anything in the west view that only the light can fix, for `ATMOSPHERE` WP18.
+`ATMOSPHERE` WP18 waits for this. The terrain is built and on main at root `b33a5285…`, and these five items
+passed [the third review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md). Change no land, generator
+or look: [the ruling](DESIGN.md#the-west-views-rock-wp12-and-wp13) moved the look to WP12. Run the five
+items' checks on main as it stands, record their evidence and hand over for review.
 
 ## WP10 Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it
 
@@ -86,3 +81,17 @@ and the two recipes' full-screen cadence at the shipping settings. The exit reco
 Get a fresh opinion
 against WP8.1 to WP8.5, fix what it finds, and repeat while it finds things that matter. Last, write
 [the exit record](DESIGN.md#the-exit-record) and bring the maturity ledger's G7 rows and the README to match it.
+List the close form of the rock west of the lookout among WP8.10's known defects, owned by WP12.
+
+## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
+
+Parked until the lead takes up the hard visual work. Read [the west view's rock](DESIGN.md#the-west-views-rock-wp12-and-wp13)
+and [WP11's third review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md) first. Write WP12.1's
+research record and select a technique before changing any land. Judge the whole frame before any part of it.
+Log the GPU time at `sunset-sun` before and after on both Mac recipes, with the load. Calibrate nothing and
+run no culling command: WP13 does both.
+
+## WP13 The exit's row comparisons and culling receipts are retaken on the reshaped rock's root
+
+Parked with WP12. Follow WP10's calibration and culling steps on the root WP12 shipped, and bring the maturity
+ledger's note of the west rock defect up to date.
