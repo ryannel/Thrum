@@ -46,7 +46,22 @@ def elevation(x, z):
                 for centre, width, setback, reach, depth in (
                     (8.5, 2.6, -16, 5, 3.3), (14.4, 1.7, -13, 5, 2.3),
                     (20.6, 3.5, -17, 7, 4.5), (28.2, 2.8, -20, 7, 2.5)))
-    rim = base + rim_window * (rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips)
+    # The low lip is not one seam. Two weathered slabs project from
+    # the edge with different grain, tilt and setback, leaving the wash
+    # mouth open between their ends.
+    slabs = 0.
+    for cx, cz, width, reach, height, grain in (
+        (-15.5, 9.0, 3.6, 6.0, 2.45, .45),
+        (-18.0, 27.1, 4.9, 7.3, 3.20, -.32),
+        (-21.0, 33.6, 5.2, 4.6, 1.65, .26),
+    ):
+        across = (z - cz) / width
+        along = (x - cx + grain * (z - cz)) / reach
+        face = max(abs(along), abs(across)) + .16 * valley.noise(x + 27, z, 2.7)
+        slabs += height * (1 - smooth(.34, 1.04, face)) * (1 + .24 * along)
+    rim = base + rim_window * (
+        rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs)
+
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
