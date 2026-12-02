@@ -350,3 +350,8 @@
   recipe and asks WP11.1's broken-edge question there (point 7). WP12's quality bar names the ledge's edge at
   dusk. The check commands of WP12 are unchanged, and WP12 stays parked.
 - 2026-12-02 The review made no suggestions. WP11, WP10, WP8 and WP13 are unchanged.
+- 2026-12-02 Retook WP11's five data and row checks on main at `a726b77a0` without changing the
+  terrain, generator, route pin or runtime. Both Mac recipes and hardware Chrome drew all six stops
+  and finished the flythrough at the pinned root. The layout, Ground weather and Sun checks passed,
+  including the changed-vertex refusal. [Target evidence](../../../.orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md).
+  The west view's look remains WP12 work.
