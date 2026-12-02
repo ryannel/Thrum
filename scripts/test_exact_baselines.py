@@ -461,11 +461,20 @@ class CaptureTiers(RepositoryCase):
 
         path = os.environ.get('ORCHESTRATE_SCRIPT')
         if not path:
+            # busy_work calls the 3.5.0 agents_working(root); older caches beside it are incompatible.
+            def version(script):
+                try:
+                    return tuple(int(part) for part in script.parents[4].name.split('.'))
+                except ValueError:
+                    return ()
             candidates = [
-                Path.home() / f'.{host}/plugins/cache/ryannel-skills/orchestrate/3.4.0/skills/orchestration/lead/scripts/agent_loop.py'
+                script
                 for host in ('claude', 'codex')
+                for script in (Path.home() / f'.{host}/plugins/cache/ryannel-skills/orchestrate').glob(
+                    '*/skills/orchestration/lead/scripts/agent_loop.py')
+                if version(script) >= (3, 5, 0)
             ]
-            path = next((str(path) for path in candidates if path.is_file()), None)
+            path = str(max(candidates, key=version)) if candidates else None
         if not path:
             self.skipTest('the orchestrate integration needs ORCHESTRATE_SCRIPT')
         env = patch.dict(os.environ, {'ORCHESTRATE_SCRIPT': path})

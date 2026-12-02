@@ -265,8 +265,8 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_scheduler_verdict_order",
           "ask": "Do barriers establish scheduler exit before M1 release in one run and after terminal success in another, with recovery delayed until verifier exit? Does recovery distinguish the older release record that lacks confirmation?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal (M3 Max), orchestrate 3.5.0: test_quiet_scheduler_verdict_order OK (1 test, 11.3s) on the review fix; .orchestrate/evidence/BASELINE-GUARD/WP5/WP5.1-recheck.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md"
         },
@@ -275,8 +275,8 @@
           "statement": "In the existing quiet-process loss cases, a terminal M2 digest failure keeps its reason, the quiet claim and GPU and merge tickets exclude competing work until cleanup, and a fresh release run can then pass.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_process_loss",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal (M3 Max), orchestrate 3.5.0: test_quiet_process_loss OK (1 test, 14.9s) on the review fix; .orchestrate/evidence/BASELINE-GUARD/WP5/WP5.2-recheck.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md"
         },
@@ -285,8 +285,8 @@
           "statement": "With the installed orchestrate 3.5.0 scheduler, an active checks-only builder defers the motion batch. In the reverse order, a checks-only command requested during an admitted motion run stays unstarted through publication and starts successfully after the batch releases admission.",
           "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal (M3 Max), orchestrate 3.5.0: test_quiet_dispatch_and_verdict OK (1 test, 20.1s); with ORCHESTRATE_SCRIPT unset and 3.4.0 also cached, discovery now picks >=3.5.0 and the case and full suite (28 tests) pass; .orchestrate/evidence/BASELINE-GUARD/WP5/WP5.3-recheck.log, contributor-unset-env.log, suite-unset-env.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP5-review.md"
         }
