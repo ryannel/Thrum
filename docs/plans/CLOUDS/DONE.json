@@ -2123,7 +2123,7 @@
     {
       "id": "WP28",
       "name": "The fair valley updates its weather and cloud shadows within the cloud budget",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "The WP26 seed-39 valley retains its cloud field and the shadows it casts. The 1 December merged-fair release bracket is the timing reference. The three WP17.7 allocations guide the split of the 1.00 ms cloud budget.",
       "items": [
@@ -2134,7 +2134,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP28/fix-round/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP28-review.md"
         },
         {
@@ -2144,33 +2144,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP28/fix-round/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP28-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "A discarded camera move corrupts the next weather map",
-          "item": "WP28.2",
-          "repeat": false
-        },
-        {
-          "name": "Sun cache inventory breaks existing Sky cost checks",
-          "repeat": false
-        },
-        {
-          "name": "Lighting controls compare different march workloads",
-          "item": "WP28.1",
-          "repeat": false
-        },
-        {
-          "name": "Weather map rewrites unchanged columns in rotating strips",
-          "item": "WP28.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP29",

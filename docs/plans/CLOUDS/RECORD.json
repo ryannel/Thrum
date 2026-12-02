@@ -3477,7 +3477,7 @@
         {
           "verdict": "fail",
           "commit": "20cbd9bbd1f5edaba0593f8d68e0ee5b4ab60e72",
-          "review": ".orchestrate/evidence/CLOUDS/WP28-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP28-review-1.md",
           "items": {
             "WP28.1": "fail",
             "WP28.2": "fail"
@@ -3520,6 +3520,32 @@
             "turns": 1
           },
           "at": "2026-12-02T07:42:40Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2d46f3f08b62d54a84d01a28fdd6def2a87f5bfe",
+          "review": ".orchestrate/evidence/CLOUDS/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass"
+          },
+          "summary": "WP28 passes both items, and all four previous Must Fix findings are resolved. In my 2 m Metal window, weather and shadow updates averaged 0.977 ms against the 1.00 ms budget, with a 5.815 ms peak. The fair valley retained its banks, clearings and cast shade, and the matched trace replay identified traversal and compose attachment work for WP29.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 169312,
+            "cached": 8507136,
+            "output": 22577,
+            "turns": 1
+          },
+          "at": "2026-12-02T14:26:33Z"
         }
       ],
       "authorised": {
@@ -3552,6 +3578,13 @@
           "output": 131497,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2d46f3f08b62d54a84d01a28fdd6def2a87f5bfe",
+        "review": ".orchestrate/evidence/CLOUDS/WP28-review.md",
+        "checked": "9b258b28d3fd3db97548d162222c5bf2ddb65ada",
+        "at": "2026-12-02T14:26:33Z"
       }
     },
     "WP29": {
