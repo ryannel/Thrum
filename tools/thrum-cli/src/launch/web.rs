@@ -90,7 +90,8 @@ pub(super) fn serve(
         if changes.ready()? {
             let next = generation + 1;
             let root = session.0.join(next.to_string());
-            let rebuilt = super::reload(cargo, output, true).and_then(|wasm| bind(&wasm, &root));
+            let rebuilt =
+                super::reload(cargo, output, options).and_then(|(wasm, _)| bind(&wasm, &root));
             match rebuilt {
                 Ok(()) => {
                     let mut edition = server.edition.lock().expect("game server edition");

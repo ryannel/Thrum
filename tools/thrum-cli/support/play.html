@@ -45,7 +45,6 @@ size();
 try {
     const wasm = await init();
     window.thrumExports = Object.keys(wasm);
-    if (typeof wasm.main === "function") wasm.main();
 } catch (error) { fail(error); }
 function frame(now) {
     try {

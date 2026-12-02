@@ -104,7 +104,15 @@ try {
   };
   await run('Page.enable');
   await run('Page.bringToFront');
-  await run('Page.addScriptToEvaluateOnNewDocument', { source: 'window.thrumManual = true;' });
+  await run('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.thrumManual = true;
+    window.thrumGameStarts = 0;
+    let api;
+    Object.defineProperty(window, 'thrum', {
+      get: () => api,
+      set: (value) => { ++window.thrumGameStarts; api = value; },
+    });
+  ` });
   await run('Emulation.setDeviceMetricsOverride', { width: 640, height: 360, deviceScaleFactor: 1, mobile: false });
   await run('Page.navigate', { url });
   async function ready(previous = null) {
@@ -168,11 +176,13 @@ try {
     }
     const result = {
       ...raw.meta, world: raw.world, file, magenta, origin: tab.origin,
+      game_starts: await evaluate('window.thrumGameStarts'),
       mode: 'fixed', sample: tab.sample, sample_ms: tab.sample * 1000 / 60,
       rgba_sha256: createHash('sha256').update(rgba).digest('hex'),
     };
     witnesses.push(result);
     await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify(witnesses, null, 2));
+    assert.equal(result.game_starts, 1, 'one game initializes per navigation');
     return result;
   }
 
@@ -216,17 +226,20 @@ try {
     assert.equal(restarted.world.pose[1], -3);
   } else {
     assert.equal(started.world.scene_references[0], 'rooftops');
+    assert.match(started.world.scene_type, /::rules::Level$/);
     await key('KeyF', true);
     await step(6);
     await key('KeyF', false);
     await step(3);
     const before = await picture('before-restart');
+    assert.match(before.world.scene_type, /::bonus::Level$/);
     assert.match(before.world.restart_proof.value, /upgrade: Heal/);
     await change('RESTART_SPEED: i32 = 6', 'RESTART_SPEED: i32 = 9');
     tab = await ready(tab.origin);
     capturing = false;
     await step(4);
     const after = await picture('after-restart');
+    assert.equal(after.world.scene_type, before.world.scene_type);
     const old = before.world.restart_proof;
     const updated = after.world.restart_proof;
     assert.equal(updated.value, old.value);
@@ -238,6 +251,17 @@ try {
     assert.equal(updated.seated[1].status, 'Bot');
     assert.equal(updated.alive.length, 1);
     assert.equal(updated.pieces.length, 1);
+    await change('    Heal,', '    Inserted,\n    Heal,');
+    tab = await ready(tab.origin);
+    capturing = false;
+    await step(4);
+    const fallback = await picture('fallback-after-schema-change');
+    assert.equal(fallback.world.scene_type, started.world.scene_type);
+    const warnings = async () => (await fs.readFile(path.join(output, 'tool.log'), 'utf8'))
+      .split('\n').filter(line => line.startsWith('T0311:'));
+    await waitFor(async () => (await warnings()).length > 0, 'restart fallback warning');
+    assert.deepEqual((await warnings()).map(line =>
+      /::bonus::Level: its fields changed; started in Level instead$/.test(line)), [true]);
   }
   await call('Browser.close').catch(() => {});
 } catch (error) {

@@ -94,9 +94,8 @@ impl Restart {
         let counts = state.entry_counts?;
         let value = state.scene_value.as_ref()?;
         let bytes = encode(value.0.as_ref())?;
-        let name = short_name(value.0.name()).to_owned();
         let data = Self {
-            scene: name,
+            scene: value.0.name().to_owned(),
             schema: format!("{:032x}", value.0.schema()),
             bytes,
             counts,
@@ -111,7 +110,7 @@ impl Restart {
     ) -> std::result::Result<ValueRef, String> {
         let (names, _) = scenes
             .iter()
-            .find(|(_, def)| short_name(def.label) == self.scene)
+            .find(|(_, def)| def.label == self.scene)
             .ok_or("its name is gone")?;
         if format!("{:032x}", names.schema) != self.schema {
             return Err("its fields changed".into());
@@ -189,6 +188,11 @@ mod tests {
     #[derive(crate::Scene, Default)]
     struct First;
 
+    mod bonus {
+        #[derive(crate::Scene)]
+        pub(super) struct First(pub(super) super::Gift);
+    }
+
     #[derive(crate::Data)]
     enum Gift {
         First,
@@ -201,7 +205,19 @@ mod tests {
     fn description() -> Game {
         Game::new("Restart check")
             .scene(|_: &mut Scene<First>| {})
+            .scene(|_: &mut Scene<bonus::First>| {})
             .scene(|_: &mut Scene<Award>| {})
+    }
+
+    #[test]
+    fn another_scene_with_the_same_short_name_is_not_the_entry() {
+        let previous = entered(bonus::First(Gift::Kept));
+        let record = Restart::record(&previous).expect("an entered scene");
+        let next = description()
+            .start_for_tool(None, Restart::read(&record))
+            .expect("restart");
+        assert_eq!(next.scene::<bonus::First>().unwrap().0, Gift::Kept);
+        assert!(next.restart_warning.is_none());
     }
 
     fn entered<S: SceneType>(value: S) -> TestGame {

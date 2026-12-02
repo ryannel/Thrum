@@ -1,5 +1,7 @@
 #!/bin/sh
-if [ "$1" = metadata ]; then
+if [ "$1" = locate-project ]; then
+    printf '%s/Cargo.toml\n' "$THRUM_FIXTURE"
+elif [ "$1" = metadata ]; then
     if [ -f "$THRUM_FIXTURE/stale-lock" ]; then
         case " $* " in
             *' --locked '*) printf '%s\n' 'error: cannot update the lock file because --locked was passed' >&2; exit 31 ;;

@@ -23,12 +23,32 @@ pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> 
     }
     // Let Cargo resolve a missing or stale lockfile outside the game first.
     // A mismatched tool must never rewrite the game's lockfile.
-    let scratch = Scratch::mirror(directory)?;
-    let document = parse(&resolve(&scratch.0, false, false)?)?;
-    source::require_match(&document, package(&document, &scratch.0)?, None)?;
+    let workspace = workspace_root(directory)?;
+    let scratch = Scratch::mirror(&workspace, directory)?;
+    let member = scratch.0.join(directory.strip_prefix(&workspace)?);
+    let document = parse(&resolve(&member, false, false)?)?;
+    source::require_match(&document, package(&document, &member)?, None)?;
     let document = parse(&resolve(directory, false, false)?)?;
     source::require_match(&document, package(&document, directory)?, None)?;
     Ok(document)
+}
+
+fn workspace_root(directory: &Path) -> Result<PathBuf> {
+    let output = Command::new("cargo")
+        .args(["locate-project", "--workspace", "--message-format", "plain"])
+        .current_dir(directory)
+        .output()?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr)
+            .trim()
+            .to_owned()
+            .into());
+    }
+    let manifest = std::str::from_utf8(&output.stdout)?.trim();
+    Ok(Path::new(manifest)
+        .parent()
+        .ok_or("Cargo did not report a workspace root")?
+        .canonicalize()?)
 }
 
 pub(super) fn package<'a>(metadata: &'a Value, directory: &Path) -> Result<&'a Value> {
@@ -49,6 +69,9 @@ fn resolve(directory: &Path, locked: bool, offline: bool) -> Result<Output> {
     let mut cargo = Command::new("cargo");
     cargo
         .args(["metadata", "--format-version", "1"])
+        // Even locked metadata can update target/.rustc_info.json.
+        // The build directory must be untouched until identity is accepted.
+        .env("CARGO_CACHE_RUSTC_INFO", "0")
         .current_dir(directory);
     if locked {
         cargo.arg("--locked");
@@ -72,26 +95,37 @@ fn parse(output: &Output) -> Result<Value> {
 struct Scratch(PathBuf);
 
 impl Scratch {
-    fn mirror(game: &Path) -> Result<Self> {
+    fn mirror(workspace: &Path, game: &Path) -> Result<Self> {
         let root = std::env::temp_dir()
             .canonicalize()?
             .join(format!("thrum-resolve-{}", std::process::id()));
         fs::create_dir(&root)?;
         let scratch = Self(root);
-        for entry in fs::read_dir(game)? {
-            let entry = entry?;
-            let name = entry.file_name();
-            if matches!(name.to_str(), Some("target" | ".git")) {
-                continue;
-            }
-            if name == "Cargo.toml" || name == "Cargo.lock" {
-                fs::copy(entry.path(), scratch.0.join(name))?;
-            } else {
-                link(&entry.path(), &scratch.0.join(name))?;
-            }
-        }
+        mirror_branch(workspace, &scratch.0, game.strip_prefix(workspace)?)?;
         Ok(scratch)
     }
+}
+
+// Keep real directories along the path Cargo searches for the member's
+// workspace. Other members and local dependencies stay available as inputs.
+fn mirror_branch(source: &Path, dest: &Path, member: &Path) -> std::io::Result<()> {
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if matches!(name.to_str(), Some("target" | ".git")) {
+            continue;
+        }
+        let to = dest.join(&name);
+        if let Ok(rest) = member.strip_prefix(&name) {
+            fs::create_dir(&to)?;
+            mirror_branch(&entry.path(), &to, rest)?;
+        } else if name == "Cargo.toml" || name == "Cargo.lock" {
+            fs::copy(entry.path(), to)?;
+        } else {
+            link(&entry.path(), &to)?;
+        }
+    }
+    Ok(())
 }
 
 impl Drop for Scratch {

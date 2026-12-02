@@ -14,6 +14,7 @@ use crate::{
 const PROFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/portable-profile.toml"));
 const LINTS: [&str; 3] = ["float_arithmetic", "disallowed_methods", "disallowed_types"];
 
+#[derive(Clone)]
 pub(crate) struct Cargo<'a> {
     pub(crate) directory: &'a Path,
     pub(crate) game: &'a Value,

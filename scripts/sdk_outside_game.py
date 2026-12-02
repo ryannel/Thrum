@@ -415,6 +415,35 @@ def prove_mac(folder, log):
                 assert "ship-rules/src/lib.rs:" in log.read_text()
                 fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
                 edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
+            else:
+                # The existing watcher publishes the new sheet, but only a
+                # source rebuild needs to generate its Rust constant.
+                executable = Path(subprocess.check_output(
+                    ["ps", "-o", "comm=", "-p", str(pid)], text=True).strip())
+                head = executable.parent.parent / "store" / "HEAD"
+                old_head = head.read_bytes()
+                wing = game / "assets/wing"
+                wing.mkdir()
+                shutil.copyfile(replacement, wing / "wing.png")
+                (wing / "wing.sheet.ron").write_text(
+                    (ship.parent / "ship.sheet.ron").read_text().replace("ship", "wing"))
+                wait_for(lambda: head.read_bytes() != old_head, "published wing sheet")
+                rules = game / "src/rules.rs"
+                art = game / "src/art.rs"
+                original_rules, original_art = rules.read_bytes(), art.read_bytes()
+                try:
+                    edit(rules, "art::ship::SHIP", "art::wing::WING")
+                    pid = ready_window(log, captures, window, activator, previous=pid)
+                    wing_frame = capture_matching(captures, window, "new-wing-after-rule-save",
+                                                  lambda frame: frame["rgba_magenta"] > 10)
+                    assert "pub const WING: ::thrum::SpriteAsset" in art.read_text()
+                    assert wing_frame["rgba_cyan"] == 0
+                    fixed_native(log, game, env, pid, EVIDENCE / "fixed-native" / "wing",
+                                 "newly named sheet in the same tool session", wing_frame, "D")
+                finally:
+                    atomic_write(rules, original_rules)
+                    atomic_write(art, original_art)
+                    shutil.rmtree(wing)
     image = native / "offscreen.png"
     witness = native / "offscreen.json"
     run(log, [tool, "shot", image, "--shot-witness", witness, "--shot-size", "480x270"], game, env)
@@ -463,6 +492,8 @@ def proof_fields(before, after):
     assert len(new["alive"]) == 1 and len(new["pieces"]) == 1
     assert after["world"]["pose"][1] == 3, after
     assert after["world"]["scene_references"] == ["rooftops"]
+    assert before["world"]["scene_type"] == after["world"]["scene_type"]
+    assert after["world"]["scene_type"].endswith("::bonus::Level")
     assert after["tick"] >= 1
 
 
@@ -484,7 +515,7 @@ def prove_restart(folder, log):
         initial = capture(captures, "launch-default", window)
         assert initial["world"]["scene_references"] == ["rooftops", "foundry"]
         fixed_native(log, game, env, pid, fixed / "launch", "original launch", initial)
-        enter_reward(captures, window, "Reward")
+        enter_reward(captures, window)
         before = capture(captures, "before-constant", window)
         fixed_native(log, game, env, pid, fixed / "before-constant", "original Reward entry", before)
         edit(rules, "RESTART_SPEED: i32 = 6", "RESTART_SPEED: i32 = 9")
@@ -500,7 +531,9 @@ def prove_restart(folder, log):
             ("record", rename_record, "record named by field course is gone", "newroofs"),
             ("prefab", lambda: (edit(rules, "RETURN_COIN", "RENAMED_COIN"), edit(rules, '"return coin"', '"other coin"')),
              "prefab named by field prefab is gone", "newroofs"),
-            ("scene", lambda: edit(rules, "Reward", "Prize"), "its name is gone", "newroofs"),
+            ("scene", lambda: (edit(rules, "pub struct Level {\n        pub course:", "pub struct Prize {\n        pub course:"),
+                               edit(rules, "use bonus::Level as Reward;", "use bonus::Prize as Reward;")),
+             "its name is gone", "newroofs"),
         ]
         for change, save, issue, first in changes:
             before = capture(captures, "before-" + change, window)
@@ -509,23 +542,23 @@ def prove_restart(folder, log):
             save()
             pid = ready_window(log, captures, window, activator, previous=pid)
             returned, _ = steering(captures, window, "after-" + change)
-            assert returned["world"]["scene_type"].endswith("::Level")
+            assert returned["world"]["scene_type"].endswith("::rules::Level")
             assert returned["world"]["scene_references"] == [first, "foundry"], returned
             fixed_native(log, game, env, pid, fixed / ("after-" + change), "fallback after " + change, returned, "D")
             errors = log.read_bytes()[old_log:].decode().splitlines()
             warnings = [line for line in errors if line.startswith("T0311:")]
-            assert len(warnings) == 1 and issue in warnings[0] and "Reward" in warnings[0] and "Level" in warnings[0], errors
+            assert len(warnings) == 1 and issue in warnings[0] and "::bonus::Level" in warnings[0] and "Level instead" in warnings[0], errors
             if change != "scene":
-                enter_reward(captures, window, "Reward")
+                enter_reward(captures, window)
 
 
-def enter_reward(folder, window, name):
+def enter_reward(folder, window):
     key(folder, "down F")
     def entered():
         serial = sum(1 for path in folder.glob("transition-*.png"))
         frame = capture(folder, f"transition-{serial}", window)
-        return frame if (frame["world"]["scene_type"] or "").endswith(f"::{name}") else None
-    wait_for(entered, f"played into {name}", timeout=30)
+        return frame if (frame["world"]["scene_type"] or "").endswith("::bonus::Level") else None
+    wait_for(entered, "played into bonus::Level", timeout=30)
     key(folder, "up F")
 
 

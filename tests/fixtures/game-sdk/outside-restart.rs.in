@@ -10,15 +10,20 @@ prefabs! {
     const RETURN_COIN: Prefab = "return coin";
 }
 
-#[derive(Scene)]
-pub struct Reward {
-    pub course: Id<LevelDef>,
-    pub upgrade: Upgrade,
-    pub prefab: Prefab,
-    pub former_entity: Entity,
-    pub former_piece: LevelPiece,
-    pub former_bot: Player,
+mod bonus {
+    use super::*;
+
+    #[derive(Scene)]
+    pub struct Level {
+        pub course: Id<LevelDef>,
+        pub upgrade: Upgrade,
+        pub prefab: Prefab,
+        pub former_entity: Entity,
+        pub former_piece: LevelPiece,
+        pub former_bot: Player,
+    }
 }
+use bonus::Level as Reward;
 
 #[derive(Resource, Default)]
 struct FirstRun {

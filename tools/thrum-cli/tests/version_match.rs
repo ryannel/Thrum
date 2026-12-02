@@ -99,6 +99,140 @@ fn a_stale_lock_is_resolved_without_writing_the_game() {
 }
 
 #[test]
+fn a_nested_workspace_member_resolves_inherited_dependencies_without_writes() {
+    if cfg!(windows) {
+        return;
+    }
+    let fixture = Scratch::new(VERSION, REVISION);
+    let engine = fixture.0.join("engine");
+    let root = fixture.0.join("workspace");
+    let game = root.join("games/ship");
+    let helper = root.join("helper");
+    for package in [&engine, &game, &helper] {
+        fs::create_dir_all(package.join("src")).unwrap();
+        fs::write(package.join("src/lib.rs"), "").unwrap();
+    }
+    fs::write(
+        engine.join("Cargo.toml"),
+        "[package]\nname = \"thrum\"\nversion = \"9.9.9\"\n",
+    )
+    .unwrap();
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "user.name=Thrum",
+                "-c",
+                "user.email=fixture@example.invalid",
+            ])
+            .args(args)
+            .current_dir(&engine)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init"]);
+    git(&["add", "."]);
+    git(&["commit", "-m", "original thrum"]);
+    let original = git(&["rev-parse", "HEAD"]);
+    git(&["commit", "--allow-empty", "-m", "repinned thrum"]);
+    let repinned = git(&["rev-parse", "HEAD"]);
+    fs::write(
+        game.join("Cargo.toml"),
+        r#"
+[package]
+name = "ship"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+thrum.workspace = true
+helper.workspace = true
+"#,
+    )
+    .unwrap();
+    fs::write(
+        helper.join("Cargo.toml"),
+        r#"
+[package]
+name = "helper"
+version.workspace = true
+edition.workspace = true
+"#,
+    )
+    .unwrap();
+    let url = format!("file://{}", engine.display());
+    let workspace_manifest = |revision: &str| {
+        format!(
+            r#"
+[workspace]
+members = ["games/*", "helper"]
+resolver = "3"
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+[workspace.dependencies]
+thrum = {{ git = "{url}", rev = "{revision}" }}
+helper = {{ path = "helper" }}
+"#
+        )
+    };
+    fs::write(root.join("Cargo.toml"), workspace_manifest(&original)).unwrap();
+    fs::create_dir(root.join("target")).unwrap();
+    fs::write(root.join("target/keep"), "original build files").unwrap();
+    let update = Command::new("cargo")
+        .args(["generate-lockfile"])
+        .current_dir(&game)
+        .output()
+        .unwrap();
+    assert!(
+        update.status.success(),
+        "{}",
+        String::from_utf8_lossy(&update.stderr)
+    );
+    fs::write(root.join("Cargo.toml"), workspace_manifest(&repinned)).unwrap();
+    for stale_lock in [true, false] {
+        if !stale_lock {
+            fs::remove_file(root.join("Cargo.lock")).unwrap();
+        }
+        let before = snapshot(&root);
+        for args in COMMANDS {
+            let refused = Command::new(env!("CARGO_BIN_EXE_thrum"))
+                .args(*args)
+                .current_dir(&game)
+                .env("CARGO_TARGET_DIR", root.join("target"))
+                .output()
+                .unwrap();
+            let message = String::from_utf8_lossy(&refused.stderr);
+            assert!(!refused.status.success(), "{args:?}");
+            assert!(
+                message.contains(&format!("tool thrum {VERSION} at {REVISION}")),
+                "{message}"
+            );
+            assert!(
+                message.contains(&format!("game thrum 9.9.9 at {repinned}")),
+                "{message}"
+            );
+            assert!(
+                message.contains(&format!(
+                    "cargo install --locked --git {url} --rev {repinned} thrum-cli"
+                )),
+                "{message}"
+            );
+            assert!(snapshot(&root) == before, "{args:?} wrote workspace files");
+        }
+    }
+}
+
+#[test]
 fn older_store_is_discarded_before_cooking() {
     if cfg!(windows) {
         return;

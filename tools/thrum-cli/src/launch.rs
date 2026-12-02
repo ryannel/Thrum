@@ -69,10 +69,11 @@ pub(crate) fn run(
             };
         }
         if changes.ready()? {
-            let edition = reload(cargo, output, false)
-                .and_then(|path| copy_executable(&path, &session, generation + 1));
+            let edition = reload(cargo, output, command).and_then(|(path, assets)| {
+                Ok((copy_executable(&path, &session, generation + 1)?, assets))
+            });
             match edition {
-                Ok(executable) => {
+                Ok((executable, assets)) => {
                     let entry = session.0.join("entry");
                     let resume = session.0.join("resume");
                     let resume = if fs::copy(&entry, &resume).is_ok() {
@@ -82,7 +83,16 @@ pub(crate) fn run(
                     };
                     child.0.kill()?;
                     child.0.wait()?;
-                    child = Running(native(cargo, command, &executable, Some((&entry, resume)))?);
+                    let rebuilt = Cargo {
+                        assets: &assets,
+                        ..cargo.clone()
+                    };
+                    child = Running(native(
+                        &rebuilt,
+                        command,
+                        &executable,
+                        Some((&entry, resume)),
+                    )?);
                     generation += 1;
                     let _removed = fs::remove_file(session.0.join(format!(
                         "game-{}{}",
@@ -150,9 +160,19 @@ fn native(
     Ok(launch.spawn()?)
 }
 
-pub(super) fn reload(cargo: &Cargo<'_>, output: &Path, wasm: bool) -> Result<PathBuf> {
-    let digest = crate::rules::check(cargo, output)?;
-    build(cargo, &digest, wasm)
+pub(super) fn reload(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    command: &GameCommand,
+) -> Result<(PathBuf, catalog::Assets)> {
+    let assets = cargo.assets.refresh(cargo.directory, command.json)?;
+    let rebuilt = Cargo {
+        assets: &assets,
+        ..cargo.clone()
+    };
+    let digest = crate::rules::check(&rebuilt, output)?;
+    let executable = build(&rebuilt, &digest, command.mode == Mode::Web)?;
+    Ok((executable, assets))
 }
 
 pub(super) fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool) -> Result<PathBuf> {
