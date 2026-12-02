@@ -3333,28 +3333,37 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
 - **What a restart keeps, until [code reloads](#code-that-reloads).** When a source file is saved, the tool
   runs the check and rebuilds. If either fails, the game that is running stays up and the failure is printed
   with its code. Otherwise the game starts again in the scene it was in, where the rebuilt game still
-  has that scene, in the same window on the Mac, by
+  can return to it, in the same window on the Mac, by
   a reload of the page in Chrome and, from WP7, by a relaunch of the app on the simulator.
 - **How the tool knows that scene.** A game the tool started tells it, each time a scene is entered, three
-  things: the scene's name, the layout of its fields, and the value it was entered with. The value is in
-  the portable encoding every `Data` type has, which is how the world itself holds the running scene's
-  value ([section 4](#4-scenes-phases-time-and-pause)) and a save and a match's baseline carry it. It is
-  not written as `--scene` reads one. `--scene` reads RON, for a maker's hand, and only the fields a
-  content file can write, while a rule may enter a scene with any value its fields hold, such as
-  `Reward { chosen: Upgrade::Heal }` with a game's own `Data` enum. The tool keeps the latest of the three
-  as bytes it does not read, and starts the rebuilt game with them. The rebuilt game reads the value with
-  that scene's own `Data` reader. So a restart returns to the level being edited, with every field of the
-  value that level was entered with, whatever kinds they are, and not to the scene the command launched.
-  The scene is entered afresh: its enter functions run, and nothing else of the old run is kept. A game
-  started any other way tells nobody.
-- **Where the edit took that scene away, the game starts in its starting scene and the tool says why.** An
-  edit can rename or remove the scene play was in, or change its fields, and still build. The rebuilt game
-  enters the scene it was handed only where it has a scene of that name whose fields have the layout that
-  came with the value. Otherwise it reads nothing of the value. It enters the scene it declares first,
-  with its `Default` value, as a game started with no `--scene` does
+  things: the scene's name, the layout of its fields, and the value it was entered with. **A type's
+  layout is its declaration with the layout of every type its fields hold, to the bottom.** It is the
+  schema identity every `Data` type already has
+  ([section 2](#2-the-world-entities-components-resources-and-prefabs)), so a scene whose field holds an
+  enum that gained a variant has another layout, though the scene's own lines did not change. The value is
+  in the portable encoding every `Data` type has, which is what the world's digest covers of the running
+  scene's value ([section 4](#4-scenes-phases-time-and-pause)) and what a save and a match's baseline
+  carry it in. It is not written as `--scene` reads one. `--scene` reads RON, for a maker's hand, and
+  only the fields a content file can write, while a rule may enter a scene with any value its fields
+  hold, such as `Reward { chosen: Upgrade::Heal }` with a game's own `Data` enum. The tool keeps the
+  latest of the three as bytes it does not read, and starts the rebuilt game with them. The rebuilt game
+  reads the value with that scene's own `Data` reader. So a restart returns to the level being edited,
+  with every field of the value that level was entered with, whatever kinds they are, and not to the
+  scene the command launched. The scene is entered afresh: its enter functions run, and nothing else of
+  the old run is kept. A game started any other way tells nobody.
+- **Where the rebuilt game cannot return to that scene, it starts in its starting scene and the tool says
+  why.** An edit can rename or remove the scene play was in, change its fields or a type they hold, or
+  take away a content record its value names, and still build. The rebuilt game enters the scene it was
+  handed only where three things hold, asked in this order. It has a scene of that name. That scene's
+  fields have the layout that came with the value, and where they do not it reads nothing of the value.
+  And every content ID the value holds names a record the game has, which is what startup asks of
+  [an ID written in Rust](#10-content-assets-saves-and-settings). Where one does not hold, it enters the
+  scene it declares first, with its `Default` value, as a game started with no `--scene` does
   ([section 4](#4-scenes-phases-time-and-pause)), and the tool prints one line with a code: the scene it
-  could not return to, whether the name is gone or the fields changed, and the scene it started in
-  instead. The old game is not kept running, because the build is good and the maker's edit is in it.
+  could not return to; which of the three stood in the way, the name gone, the fields changed, or a
+  record gone, with the field that names it; and the scene it started in instead. So no edit that builds
+  leaves the restart with a value it misreads or a scene it cannot enter. The old game is not kept
+  running, because the build is good and the maker's edit is in it.
 - **A missing prerequisite is named with the command that provides it**: the wasm target, the tool that
   binds wasm to the page, Xcode for the simulator. The tool installs nothing without being asked.
 
@@ -3375,22 +3384,32 @@ that hands the new program the old program's world.
   installs a baseline, and play goes on from the same tick with the new code. This screen's state, such as a
   camera's ease or an open menu, starts again. A match refuses a baseline from another rule-set identity. A
   reload cannot ask that, since the rules are what changed, so it compares the shape instead. **The shape is
-  everything the image's contents mean**: the name and the layout of every registered component and
-  resource, the layout of each scene's fields, and every name the image holds only as a number the SDK
-  gave it at startup, in the order the numbers were given: the scenes, each scene's phases, and the
-  prefabs with their variants. The image carries its shape, and the new program compares it with its own.
+  everything the image's contents mean**: the name and [the layout](#the-tool), to the bottom, of every
+  registered component and resource, the layout of each scene's fields, and every name the image holds
+  only as a number the SDK gave it at startup, in the order the numbers were given: the scenes, each
+  scene's phases, and the prefabs with their variants. The image carries its shape, and the new program
+  compares it with its own.
 - **Where the shape changed**, the image cannot be installed. A component gained a field, a resource was
   removed, or a phase was written in before another, so that the number the image holds for its phase would
   name a different one. The tool says which type, scene, phase or prefab stood in the way, and the game
   starts again [as a restart does](#the-tool): in the scene it was in, entered afresh with the value it
-  was entered with, or in its starting scene where the edit took that scene away, with that restart's
-  line saying so. A scene entered afresh starts in the phase it declares first, with that phase's clock
+  was entered with, or in its starting scene where it cannot return to that one, with that restart's
+  line saying why. A scene entered afresh starts in the phase it declares first, with that phase's clock
   set fresh and its enter functions run, as [any scene entry does](#4-scenes-phases-time-and-pause). So
   **what the handoff may do with a phase is one of two things**: resume the phase the old program was in
   with its clock, where the shape is the same, or report the mismatch and enter the declared starting
   phase with a fresh clock, where it is not. It never resumes in a phase the number happens to reach.
   Play after the handoff is ordinary play, and may come in time to a phase the edit added. A rule's body
   changed inside the running phase leaves the shape as it was, and resumes in that phase with its clock.
+- **The link stays up across the handoff, so the handoff can be read.** A client is attached to the tool
+  and not to the program ([the dev link](#the-dev-link)), so the tools page stays open through a reload,
+  and what a client was watching is answered by the new program from its first committed tick on. A
+  phase's clock counts whole ticks, so two answers show which handoff was made, however many ticks the
+  new program had committed by its first. After an installed image the game goes on in the phase the old
+  program was in, and for as long as that phase lasts its clock's ticks run have moved on from the old
+  program's answer by exactly as far as the game's tick moved between the two answers. After a scene
+  entered afresh the game's tick counts from that entry, and for as long as the phase the scene declares
+  first lasts, the game stands in it with a clock that has run exactly that many ticks.
 - **A reload is not play that can be replayed as one run.** A recording being made ends at the reload and
   says so, and replays under the rules it was made with. A new one starts at the reload, **from the state
   the rebuilt game actually entered**, which is one of two:
@@ -3570,11 +3589,13 @@ client of it.
   the two committed ticks it was drawn between and how far from the older to the newer. So a client sets
   a picture beside reads of the same session at those ticks. A picture asked for after a step or an edit
   was answered is of a frame encoded after that tick committed. **A frame of a running game lies between
-  two committed poses**, so a thing that moved in the newer tick is drawn part-way, at the place the
-  reply's fraction gives between the two reads, and at neither read's place. **A frame of
-  [a session with no window](#an-agents-connection) is drawn at its newer tick**, with the fraction at
-  one, whenever that session is not running freely: it has no clock to stand between two ticks by, so
-  after a step or an edit the picture shows exactly what a committed read at the tick it names gives.
+  two committed poses**, so a thing that moved in the newer tick is drawn at the place the reply's
+  fraction gives between the two reads, which is the newer read's place only where the fraction is one.
+  A place a dev edit set is drawn the same way: the edit writes the field as a rule's line does, and
+  marks no `teleport`. **A frame of [a session with no window](#an-agents-connection) is drawn at its
+  newer tick**, with the fraction at one, whenever that session is not running freely: it has no clock to
+  stand between two ticks by, so after a step or an edit the picture shows exactly what a committed read
+  at the tick it names gives.
 - **The tick's profile.** Asked for, the SDK times each rule in its written order, by scene and phase, and
   counts entities by prefab. It is two clock reads a rule while a client asks and nothing otherwise. The
   frame's profile is [CREATOR](../CREATOR/DESIGN.md)'s rows, read as built.
@@ -5170,7 +5191,7 @@ work packages of other modules that have not started.
 | WP12 | The rest of section 7 and content: the level's recipe and fixed collision, tile maps, a space that meets the level, the character move and the path a followed move leaves, a contact's depth; typed content, its validator and IDs; and a shared setting as a game resource with its defaults, which rules read and a test sets, with no panel. Example D's rules, proved with no window | Nothing |
 | WP22 | [Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows](#compiler-arguments-for-compile-error-fixtures-wp22) | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
-| WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file into the scene the game had reached, with whatever value a rule entered it with, and into the starting scene with a line that says why where the edit took that scene away; the tool and the crate held to one version at each command's dispatch; every command a message or a guide names, as a maker outside the checkout can run it; and the book's first chapters, from installing to a first sprite on screen | Its own WP3 |
+| WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file into the scene the game had reached, with whatever value a rule entered it with, and into the starting scene with a line that says why where the rebuilt game cannot return to it; the tool and the crate held to one version at each command's dispatch; every command a message or a guide names, as a maker outside the checkout can run it; and the book's first chapters, from installing to a first sprite on screen | Its own WP3 |
 | WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; the tool installed from a registry on this Mac and a game it makes built from that registry, with no path, no git source and no patch, on the Mac and in Chrome, each as the template wrote it and with the one engine line alone; the pinned backend as an opt-in the running game's capability selection shows; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu). The `ui` feature, the `top-down` template and the book's chapter | `GAME-UI:WP4` |
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick | Its own WP6 |
@@ -5604,21 +5625,23 @@ first work package that has everything it uses, so no item waits on a later one.
   which play goes on from the same tick with the new value, every entity where it was; a frame function
   changed, likewise; a component given a field, after which the game starts again in its scene and the tool
   names the component; **the phase at the handoff:** in a scene of three phases that starts in its first,
-  with play standing in the second, part-way through its clock, a rule's body changed inside that phase,
-  after which the new program, read before it steps a tick, stands in the second phase with the clock's
-  two counts as the old program last committed them; and a new phase written into the scene's description
-  before the second, with no component or resource changed, after which the tool names the phase, and the
-  new program, read before it steps a tick, stands in the scene's first phase, with that phase's clock at
-  no ticks run and its whole length left and the scene's enter functions run once. The handoff is all
-  that second proof reads: play is then carried on until the scene reaches the added phase in the
-  ordinary way, and its rules run there, which is correct. **The scene the edit
-  took away:** with play in a scene that is not the game's first, entered by a rule with a game's own
-  `Data` enum among its fields, a component given a field, after which the game starts again in that
-  scene with the enum's value read back; then that scene renamed, with every line that names it, and
-  saved, after which the tool's line names the scene it could not return to and the game's first scene,
-  and the game stands in its first scene with its `Default` value; a save that breaks the check, after
-  which the old game runs on and the finding is
-  printed; **the two recordings of a reload**, made with enemies already spawned and damaged when a rule's
+  with play standing in the second, part-way through its clock, and the scene's phase, that phase's
+  clock and the game's tick watched over the link: a rule's body changed inside that phase, after which
+  the new program's first answer names the second phase, with the clock's ticks run moved on from the old
+  program's last answer by exactly as far as the game's tick moved between the two, and its ticks left
+  down by the same; and a new phase written into the scene's description before the second, with no
+  component or resource changed, after which the tool names the phase, and the new program's first
+  answer names the scene's first phase, with the game's tick counting from the scene's entry, that
+  phase's clock at exactly that many ticks run with the rest of its whole length left, and the scene's
+  enter functions run once. The handoff is all that second proof reads: play is then carried on until
+  the scene reaches the added phase in the ordinary way, and its rules run there, which is correct.
+  **The scene the edit took away:** with play in a scene that is not the game's first, entered by a rule
+  with a game's own `Data` enum among its fields, a component given a field, after which the game starts
+  again in that scene with the enum's value read back; then that scene renamed, with every line that
+  names it, and saved, after which the tool's line names the scene it could not return to and the game's
+  first scene, and the game stands in its first scene with its `Default` value; a save that breaks the
+  check, after which the old game runs on and the finding is printed; **the two recordings of a
+  reload**, made with enemies already spawned and damaged when a rule's
   constant is saved: the first ends at the reload, says so, and replays under the rules it was made with to
   the tick it ended at; the second starts from the image, takes an input after the reload that a rule
   answers, and replays on its own in a test, under the rebuilt rules, from the image through that input to
@@ -5901,10 +5924,13 @@ git source, and the commit being built is not on the remote, so that source is a
 the scratch folder. The templates carry the two `[patch]` lines for the pinned backend, and until WP24 a game
 cannot build without them. `thrum`'s changelog starts here, with what a game can now use. The four SDK
 messages that name `cargo play` today, in `game/assets.rs` and `game/checked.rs`, name the tool's command
-instead, and WP23.5 keeps them so. The restart of WP23.2 and WP23.3 needs a scene that play reaches and the
-command did not launch: the `platformer` template carries two levels, as Skylark does, and the end of the
-first enters the second with its own value. WP23.4 is proved where each command is dispatched, in a game
-folder the test makes, and not on the comparison function alone.
+instead, and WP23.5 keeps them so. The `platformer` template carries two levels, as Skylark does, which
+`thrum run --scene` starts by name. The restart of WP23.2 and WP23.3 needs more than a level: a scene that
+play reaches, that the command did not launch, and whose value no `--scene` argument can write. The proof
+adds that scene to the game it made from the template. A rule enters it from the first level with the
+level's ID and an enum the game derives as `Data`, and the proof's edits are made to that scene, that enum
+and that level's record. WP23.4 is proved where each command is dispatched, in a game folder the test
+makes, and not on the comparison function alone.
 
 **WP24.** WP24.2's build on the released wgpu crates comes first, because [risk 22](#risks) is found there.
 Its game is made by the tool installed from the registry, so the template's engine line for a tool built
