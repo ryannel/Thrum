@@ -702,7 +702,7 @@
         {
           "verdict": "fail",
           "commit": "aeada8b33286ccc91aa526c45cdce2d84bc825eb",
-          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review-2.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "pass",
@@ -735,6 +735,35 @@
             "turns": 1
           },
           "at": "2026-12-02T19:06:03Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2794fac08a35464a05ba26ffa80cc6f090f1939c",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass"
+          },
+          "summary": "All five items pass. The ray and valley fixtures now wait for each cooked warmup submission under one watchdog per requested generation. On the M3 Max, the ray lifecycle case preserved its raster and ray answers through device replacement, and the controlled silent-producer case exited with the pending frame identity.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 150189,
+            "cached": 5141632,
+            "output": 12076,
+            "turns": 1
+          },
+          "at": "2026-12-02T20:03:46Z"
         }
       ],
       "authorised": {
@@ -775,6 +804,13 @@
           "output": 66899,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2794fac08a35464a05ba26ffa80cc6f090f1939c",
+        "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md",
+        "checked": "7dae12b8b07edd747b710c9f6e2b73d665cb5c27",
+        "at": "2026-12-02T20:03:46Z"
       }
     }
   },

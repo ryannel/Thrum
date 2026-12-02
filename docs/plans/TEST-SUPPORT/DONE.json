@@ -401,7 +401,7 @@
     {
       "id": "WP7",
       "name": "The game\u2019s GPU tests wait for submitted work and advance the world on demand",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The same submitted pixels, frame identities and committed ticks decide the GPU correctness cases on a busy Mac. Genuine device errors, overload and hangs remain observable.",
       "items": [
         {
@@ -436,7 +436,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/warmup-fix/WP7.3.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
         {
@@ -465,15 +465,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Cooked warmup frames in the ray and valley fixtures still use a ten-second GPU wait",
-          "item": "WP7.3",
-          "different": "The earlier capture finding concerned mapping pixels from a read-only endpoint. That path is fixed. This wait is inside draw_endpoint for intermediate render-only submissions while cooked content becomes drawable.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     }
   ]
 }
