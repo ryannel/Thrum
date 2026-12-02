@@ -4,24 +4,25 @@ mod config;
 mod http;
 mod invite;
 mod launcher;
+mod log;
 mod rates;
 
 pub use config::{Config, ConfigError, ProxyNetwork};
 
 use std::{
     collections::HashMap,
-    io::{self, Write},
-    net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket},
+    io,
+    net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream, UdpSocket},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
-        mpsc,
     },
     thread,
     time::{Duration, Instant},
 };
 
 use http::{Head, Refusal, Reply, Request};
+use log::Log;
 use rates::Rates;
 use serde::Deserialize;
 use serde_json::json;
@@ -78,12 +79,14 @@ impl Matches {
 
 #[derive(Default)]
 struct Admission {
-    total: usize,
+    sockets: HashMap<u64, TcpStream>,
+    next: u64,
     by_client: HashMap<IpAddr, usize>,
 }
 
 struct Lease<'a> {
     service: &'a Service,
+    id: u64,
     client: Option<IpAddr>,
 }
 
@@ -103,7 +106,7 @@ impl Lease<'_> {
 impl Drop for Lease<'_> {
     fn drop(&mut self) {
         let mut pending = self.service.admission.lock().expect("admission");
-        pending.total -= 1;
+        pending.sockets.remove(&self.id);
         if let Some(client) = self.client {
             let count = pending.by_client.get_mut(&client).expect("leased address");
             *count -= 1;
@@ -122,12 +125,12 @@ struct Service {
     creates: Mutex<Rates>,
     misses: Mutex<Rates>,
     clock: Box<dyn Fn() -> Duration + Send + Sync>,
-    log: mpsc::SyncSender<String>,
+    log: Log,
 }
 
 impl Service {
     fn log(&self, line: String) {
-        drop(self.log.try_send(line));
+        self.log.event(line);
     }
 
     fn stopping(&self) -> bool {
@@ -147,14 +150,16 @@ impl Service {
         }
     }
 
-    fn admit(&self, direct: Option<IpAddr>) -> Result<Lease<'_>, Refusal> {
+    fn admit(&self, socket: &TcpStream, direct: Option<IpAddr>) -> Result<Lease<'_>, Refusal> {
         let mut pending = self.admission.lock().expect("admission");
-        if pending.total >= self.config.unfinished {
+        let total = pending.sockets.len();
+        if total >= self.config.unfinished {
             if self.config.request_logs {
-                self.log(format!("request busy unfinished={}", pending.total));
+                self.log.request(format!("request busy unfinished={total}"));
             }
             return Err(Refusal::Busy);
         }
+        let cancel = socket.try_clone().map_err(|_| Refusal::Busy)?;
         if let Some(client) = direct {
             let count = pending.by_client.entry(client).or_default();
             if *count >= self.config.unfinished_per_ip {
@@ -162,11 +167,23 @@ impl Service {
             }
             *count += 1;
         }
-        pending.total += 1;
+        let id = pending.next;
+        pending.next = id.wrapping_add(1);
+        pending.sockets.insert(id, cancel);
         Ok(Lease {
             service: self,
+            id,
             client: direct,
         })
+    }
+
+    fn stop_requests(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+        for socket in self.admission.lock().expect("admission").sockets.values() {
+            // Shutdown affects both handles and wakes a worker blocked on either
+            // the head or body. The lease still owns admission until it returns.
+            drop(socket.shutdown(Shutdown::Both));
+        }
     }
 
     fn trusted(&self, address: IpAddr) -> bool {
@@ -314,8 +331,9 @@ impl Service {
             self.dispatch(address, &head, &mut request, origin)
         });
         if self.config.request_logs {
-            let unfinished = self.admission.lock().expect("admission").total;
-            self.log(format!("request answered unfinished={unfinished}"));
+            let unfinished = self.admission.lock().expect("admission").sockets.len();
+            self.log
+                .request(format!("request answered unfinished={unfinished}"));
         }
         drop(
             reply
@@ -366,14 +384,7 @@ pub fn serve(
 ) -> io::Result<()> {
     config.validate().map_err(io::Error::other)?;
     listener.set_nonblocking(true)?;
-    let (log, lines) = mpsc::sync_channel::<String>(4096);
-    let (flushed, flush_done) = mpsc::sync_channel(0);
-    let logs = thread::spawn(move || {
-        for line in lines {
-            drop(writeln!(io::stdout().lock(), "{line}"));
-        }
-        let _result = flushed.send(());
-    });
+    let (log, logs) = Log::open();
     let service = Arc::new(Service {
         config,
         clock: Box::new(clock),
@@ -400,7 +411,7 @@ pub fn serve(
                     let accepted = Instant::now();
                     let peer = peer.ip().to_canonical();
                     let direct = (!service.trusted(peer)).then_some(peer);
-                    match service.admit(direct) {
+                    match service.admit(&socket, direct) {
                         Ok(lease) => {
                             let service = &service;
                             drop(thread::Builder::new().spawn_scoped(scope, move || {
@@ -417,17 +428,16 @@ pub fn serve(
                 Err(error) => break Err(error),
             }
         };
-        service.stop.store(true, Ordering::Relaxed);
+        let stopping = Instant::now();
         drop(listener);
-        result
+        service.stop_requests();
+        (result, stopping)
     });
     while !service.matches.lock().expect("matches").by_port.is_empty() {
         thread::sleep(Duration::from_millis(10));
     }
     drop(service);
-    // A caller that stopped reading the service log must not prevent exit.
-    if flush_done.recv_timeout(Duration::from_millis(150)).is_ok() {
-        drop(logs.join());
-    }
+    let (result, stopping) = result;
+    logs.finish(stopping);
     result
 }

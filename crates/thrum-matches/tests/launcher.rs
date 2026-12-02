@@ -1,5 +1,12 @@
 #[cfg(unix)]
-use std::{fs, net::UdpSocket, process::Command, time::Duration};
+use std::{
+    fs,
+    io::{Read, Write},
+    net::UdpSocket,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
 
 #[cfg(unix)]
 use serde_json::json;
@@ -111,9 +118,141 @@ fn no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket() 
         folder.mark(only, "noisy").exists().then_some(())
     });
     server.stop();
-    let log = fs::read_to_string(&server.log).expect("loaded log");
-    assert!(log.contains("stdout 0") && log.contains("stderr 0"));
+    assert_host_log(&fs::read_to_string(&server.log).expect("loaded log"), only);
+}
+
+#[cfg(unix)]
+fn assert_host_log(log: &str, port: u16) {
+    for (stream, fill) in [("stdout", "x"), ("stderr", "y")] {
+        let prefix = format!("host {port} {stream} ");
+        let mut rows = log.lines().filter_map(|line| line.strip_prefix(&prefix));
+        for index in 0..10_000 {
+            let row = format!("{stream} {index}");
+            assert_eq!(rows.next(), Some(row.as_str()));
+        }
+        let row = format!("long {}  ", fill.repeat(24_000));
+        assert_eq!(rows.next(), Some(row.as_str()));
+        assert_eq!(rows.next(), None);
+    }
     assert!(!log.contains("thrum1@"));
+    writeln!(
+        std::io::stdout().lock(),
+        "port {port}: both streams kept 10,000 numbered rows and the full 24,000-byte payload; no ticket leaked"
+    )
+    .expect("record host rows");
+}
+
+#[cfg(unix)]
+#[test]
+fn host_finishes_a_burst_before_the_log_destination_resumes_reading() {
+    let folder = Folder::new();
+    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    cfg.host_logs = true;
+    folder.mode("noisy");
+    let mut server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
+    let live = port(&server.api.create().body);
+    let mut output = server.child.stdout.take().expect("service output");
+    // Nothing reads the service's log until the host has written both streams.
+    wait(Duration::from_secs(3), || {
+        folder.mark(live, "noisy").exists().then_some(())
+    });
+    let reader = thread::spawn(move || {
+        let mut log = String::new();
+        output.read_to_string(&mut log).expect("service log");
+        log
+    });
+    server.stop();
+    assert_host_log(&reader.join().expect("log reader"), live);
+}
+
+#[cfg(unix)]
+#[test]
+fn unresponsive_log_sinks_do_not_hold_the_host_or_service_open() {
+    for close_reader in [false, true] {
+        let folder = Folder::new();
+        let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+        cfg.host_logs = true;
+        folder.mode("noisy");
+        let mut server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
+        let mut reader = server.child.stdout.take();
+        if close_reader {
+            drop(reader.take());
+        }
+        let live = port(&server.api.create().body);
+        let (_, pid) = started(&folder, live);
+        wait(Duration::from_secs(3), || {
+            folder.mark(live, "noisy").exists().then_some(())
+        });
+        server.stop();
+        assert!(folder.mark(live, "stop").exists() && unused(live) && !exists(pid));
+        drop(reader);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_report_is_late_when_only_its_prefix_arrives_before_the_deadline() {
+    let folder = Folder::new();
+    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    let only = *cfg.ports.start();
+    cfg.report_wait = Duration::from_millis(650);
+    cfg.stop_wait = Duration::from_millis(750);
+    folder.mode("partial");
+    let mut server = Process::start(&folder, &cfg, "late-report");
+    server.api.create().refusal("host_did_not_start");
+    assert!(folder.mark(only, "partial").exists());
+    assert_eq!(
+        fs::read_to_string(folder.mark(only, "stop")).expect("late newline witness"),
+        "stdin closed; late newline written"
+    );
+    let (_, pid) = started(&folder, only);
+    assert!(unused(only) && !exists(pid));
+    folder.mode("normal");
+    assert_eq!(port(&server.api.create().body), only);
+    server.stop();
+}
+
+#[cfg(unix)]
+#[test]
+fn service_stop_releases_pending_heads_and_bodies_without_waiting_for_the_deadline() {
+    let folder = Folder::new();
+    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    cfg.request_wait = Duration::from_secs(12);
+    cfg.stop_wait = Duration::from_secs(6);
+    cfg.request_logs = true;
+    let mut server = Process::start(&folder, &cfg, "stop-pending");
+    let live = port(&server.api.create().body);
+    let (_, pid) = started(&folder, live);
+    let mut head = server.api.socket(false).expect("pending head");
+    head.write_all(b"GET /health HTTP/1.1\r\nHost:")
+        .expect("head prefix");
+    let mut body = server.api.socket(false).expect("pending body");
+    let prefix = fixture::Api::headers("/create", 64, "") + "{";
+    body.write_all(prefix.as_bytes()).expect("body prefix");
+    wait(SECOND, || {
+        assert_eq!(server.api.health().status, 200);
+        fs::read_to_string(&server.log)
+            .ok()?
+            .contains("request answered unfinished=3")
+            .then_some(())
+    });
+    let stopping = Instant::now();
+    server.stop();
+    assert!(stopping.elapsed() < Duration::from_secs(10));
+    assert!(folder.mark(live, "stop").exists() && unused(live) && !exists(pid));
+    for mut socket in [head, body] {
+        match socket.read(&mut [0]) {
+            Ok(0) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {}
+            result => panic!("unfinished request was not closed: {result:?}"),
+        }
+    }
+    writeln!(
+        std::io::stdout().lock(),
+        "service exited and both pending sockets closed after {:?}",
+        stopping.elapsed()
+    )
+    .expect("record shutdown time");
 }
 
 #[cfg(unix)]

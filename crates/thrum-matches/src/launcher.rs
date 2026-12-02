@@ -17,13 +17,34 @@ use crate::{Service, http::Refusal};
 
 const HOUSEKEEPING: Duration = Duration::from_millis(10);
 const REPORT_BYTES: usize = 4096;
-const LOG_BYTES: usize = 8192;
+const TICKET_PREFIX: &[u8] = b"thrum1@";
+
+#[cfg(test)]
+#[path = "launcher/tests.rs"]
+mod tests;
 
 #[derive(Deserialize)]
 struct Report {
     event: String,
     ticket: String,
     rule_set: String,
+}
+
+struct ReportLine {
+    arrived: Instant,
+    bytes: Vec<u8>,
+}
+
+impl ReportLine {
+    fn before(self, deadline: Instant) -> Result<Report, Refusal> {
+        if self.arrived >= deadline || !self.bytes.ends_with(b"\n") {
+            return Err(Refusal::HostDidNotStart);
+        }
+        serde_json::from_slice::<Report>(&self.bytes)
+            .ok()
+            .filter(|value| value.event == "host")
+            .ok_or(Refusal::HostDidNotStart)
+    }
 }
 
 fn bounded_line(reader: &mut impl BufRead, storage: &mut Vec<u8>, limit: usize) -> bool {
@@ -48,7 +69,7 @@ fn bounded_line(reader: &mut impl BufRead, storage: &mut Vec<u8>, limit: usize) 
 
 fn drain(
     pipe: impl Read,
-    report: Option<SyncSender<Option<Report>>>,
+    report: Option<SyncSender<Option<ReportLine>>>,
     service: &Service,
     port: u16,
     stream: &str,
@@ -56,20 +77,24 @@ fn drain(
     let mut reader = BufReader::new(pipe);
     let mut bytes = Vec::new();
     if let Some(report) = report {
-        let parsed = bounded_line(&mut reader, &mut bytes, REPORT_BYTES)
-            .then(|| serde_json::from_slice::<Report>(&bytes).ok())
-            .flatten()
-            .filter(|value| bytes.ends_with(b"\n") && value.event == "host");
-        drop(report.try_send(parsed));
+        let complete = bounded_line(&mut reader, &mut bytes, REPORT_BYTES).then(|| ReportLine {
+            arrived: Instant::now(),
+            bytes: std::mem::take(&mut bytes),
+        });
+        drop(report.try_send(complete));
     }
     if service.config.host_logs {
-        while bounded_line(&mut reader, &mut bytes, LOG_BYTES) {
-            let line = String::from_utf8_lossy(&bytes);
+        while let Ok(1..) = reader.read_until(b'\n', &mut bytes) {
+            let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
             // The first stdout line is always consumed above. Ignore any later
             // line that repeats a ticket in its canonical form.
-            if !line.contains("thrum1@") {
-                service.log(format!("host {port} {stream} {}", line.trim_end()));
+            if !line
+                .windows(TICKET_PREFIX.len())
+                .any(|part| part == TICKET_PREFIX)
+            {
+                service.log.host(port, stream, line);
             }
+            bytes.clear();
         }
     } else {
         drop(std::io::copy(&mut reader, &mut std::io::sink()));
@@ -78,7 +103,7 @@ fn drain(
 
 struct ChildLifetime {
     child: Child,
-    started: Instant,
+    report_deadline: Instant,
     live: Option<Instant>,
     stopping: Option<Instant>,
 }
@@ -95,7 +120,7 @@ impl ChildLifetime {
         &mut self,
         service: &Service,
         port: u16,
-        report: &mpsc::Receiver<Option<Report>>,
+        report: &mpsc::Receiver<Option<ReportLine>>,
         expected: &str,
         created: &SyncSender<Result<Ticket, Refusal>>,
     ) -> Refusal {
@@ -123,13 +148,14 @@ impl ChildLifetime {
                     self.stop(now);
                 } else if self.live.is_none() {
                     let result = match report.try_recv() {
-                        Ok(Some(row)) => Some(check_report(&row, service, port, expected)),
+                        Ok(Some(row)) => Some(
+                            row.before(self.report_deadline)
+                                .and_then(|row| check_report(&row, service, port, expected)),
+                        ),
                         Ok(None) | Err(mpsc::TryRecvError::Disconnected) => {
                             Some(Err(Refusal::HostDidNotStart))
                         }
-                        Err(mpsc::TryRecvError::Empty)
-                            if now.duration_since(self.started) >= service.config.report_wait =>
-                        {
+                        Err(mpsc::TryRecvError::Empty) if now >= self.report_deadline => {
                             Some(Err(Refusal::HostDidNotStart))
                         }
                         Err(mpsc::TryRecvError::Empty) => None,
@@ -212,7 +238,7 @@ fn run(
     let (send, report) = mpsc::sync_channel(1);
     let mut lifetime = ChildLifetime {
         child,
-        started,
+        report_deadline: started + config.report_wait,
         live: None,
         stopping: None,
     };

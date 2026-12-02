@@ -8,6 +8,11 @@ use std::{
     time::Duration,
 };
 
+fn ticket_report(bind: &str, mode: &str) -> String {
+    let rule_set = if mode == "wrong" { "f" } else { "1" }.repeat(64);
+    serde_json::json!({"event": "host", "rule_set": rule_set, "ticket": format!("thrum1@{bind}@{}", "a".repeat(64))}).to_string()
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);
     let folder = PathBuf::from(args.next().ok_or("state folder is required")?);
@@ -35,17 +40,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if mode != "silent" {
-        let rule_set = if mode == "wrong" {
-            "f".repeat(64)
-        } else {
-            "1".repeat(64)
-        };
+        let report = ticket_report(&bind, &mode);
         let mut out = io::stdout().lock();
-        writeln!(
-            out,
-            "{}",
-            serde_json::json!({"event": "host", "rule_set": rule_set, "ticket": format!("thrum1@{bind}@{}", "a".repeat(64))})
-        )?;
+        write!(out, "{report}")?;
+        if mode == "partial" {
+            out.flush()?;
+            std::fs::write(
+                folder.join(format!("{port}.partial")),
+                b"report has no newline",
+            )?;
+            if stop.recv().is_ok() {
+                writeln!(out)?;
+                out.flush()?;
+                std::fs::write(
+                    folder.join(format!("{port}.stop")),
+                    b"stdin closed; late newline written",
+                )?;
+            }
+            return Ok(());
+        }
+        writeln!(out)?;
         out.flush()?;
         if mode == "noisy" {
             let mut err = io::stderr().lock();
@@ -53,6 +67,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 writeln!(out, "stdout {index}")?;
                 writeln!(err, "stderr {index}")?;
             }
+            writeln!(out, "long {}  ", "x".repeat(24_000))?;
+            writeln!(err, "long {}  ", "y".repeat(24_000))?;
+            writeln!(err, "{report}")?;
             std::fs::write(folder.join(format!("{port}.noisy")), b"all lines written")?;
         }
     }

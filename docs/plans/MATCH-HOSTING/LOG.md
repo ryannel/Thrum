@@ -39,3 +39,7 @@
   read it and joined on retry with 120 matching digests. Both shutdown paths left no hosted process or UDP
   port. See the [proof index](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/verification.md) for the item logs,
   target receipts and builder's bounds review.
+- 2026-12-02 WP1 review repairs: stop cancels admitted sockets before joining workers, host drains preserve
+  complete rows independently of the log writer, and a report is judged by when the reader got its complete
+  line, not when the supervisor checked its queue. A broken or stalled log destination cannot hold the host
+  or service open. See [the review-fix proof](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/review-fix.md).

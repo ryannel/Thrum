@@ -171,10 +171,20 @@ pub(super) struct Process {
 #[cfg(unix)]
 impl Process {
     pub(super) fn start(folder: &Folder, cfg: &Config, name: &str) -> Self {
+        Self::start_with_stdout(folder, cfg, name, None)
+    }
+
+    pub(super) fn start_with_stdout(
+        folder: &Folder,
+        cfg: &Config,
+        name: &str,
+        stdout: Option<Stdio>,
+    ) -> Self {
         let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("service port");
         let listen = socket.local_addr().expect("service address");
         drop(socket);
         let log = folder.0.join(format!("{name}.out"));
+        let stdout = stdout.unwrap_or_else(|| File::create(&log).expect("stdout log file").into());
         let child = Command::new(env!("CARGO_BIN_EXE_thrum-matches"))
             .args(&cfg.host_args)
             .env("THRUM_MATCH_LISTEN", listen.to_string())
@@ -193,14 +203,19 @@ impl Process {
                 cfg.report_wait.as_millis().to_string(),
             )
             .env("THRUM_MATCH_STOP_MS", cfg.stop_wait.as_millis().to_string())
+            .env(
+                "THRUM_MATCH_REQUEST_MS",
+                cfg.request_wait.as_millis().to_string(),
+            )
             .env("THRUM_MATCH_HOST_LOGS", cfg.host_logs.to_string())
+            .env("THRUM_MATCH_REQUEST_LOGS", cfg.request_logs.to_string())
             .env("THRUM_MATCH_EMPTY_SECONDS", cfg.empty.as_secs().to_string())
             .env(
                 "THRUM_MATCH_LONGEST_SECONDS",
                 cfg.longest.as_secs().to_string(),
             )
             .stdin(Stdio::null())
-            .stdout(File::create(&log).expect("stdout log file"))
+            .stdout(stdout)
             .spawn()
             .expect("service process");
         let api = Api(listen.port());
