@@ -1720,6 +1720,32 @@
         "by": "plan",
         "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests tes",
         "at": "2026-12-01T16:40:42Z"
+      },
+      "ready_for_review": {
+        "commit": "ba547677ab325cd149b1a33b99607a99999c5506",
+        "checked": "ba547677ab325cd149b1a33b99607a99999c5506",
+        "at": "2026-12-02T03:47:35Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 810678,
+          "cached": 103763584,
+          "output": 117054,
+          "turns": 5
+        },
+        "session_usage": {
+          "input": 810678,
+          "cached": 103763584,
+          "output": 117054,
+          "turns": 5
+        }
       }
     },
     "WP20": {
