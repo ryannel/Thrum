@@ -1,5 +1,6 @@
 use std::{
     io::{Read, Write},
+    net::TcpStream,
     process::Command,
     sync::{Arc, Barrier},
     thread,
@@ -8,7 +9,7 @@ use std::{
 
 use serde_json::json;
 
-use crate::fixture::{self, Api, Folder, InProcess, ORIGIN, RULE, read_answer, wait};
+use crate::fixture::{self, Answer, Api, Folder, InProcess, ORIGIN, RULE, read_answer, wait};
 
 #[test]
 fn starting_hosts_count_against_capacity() {
@@ -136,14 +137,32 @@ fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
     );
 }
 
-fn pending(api: Api, v6: bool, extra: &str) -> std::net::TcpStream {
+fn pending(api: Api, v6: bool, extra: &str) -> TcpStream {
     let mut socket = api.socket(v6).expect("pending client");
     if !extra.is_empty() {
-        socket
-            .write_all(Api::headers("/resolve", 90, extra).as_bytes())
-            .expect("send just head");
+        // The global limit can answer before the request even arrives.
+        drop(socket.write_all(Api::headers("/resolve", 90, extra).as_bytes()));
     }
     socket
+}
+
+// Slow probes keep their lease if admitted. Whichever connection is scheduled
+// last must be refused, rather than a quick probe racing the slow requests for
+// the last lease and accidentally causing one of the holders to be refused.
+fn first_answer(mut sockets: Vec<TcpStream>) -> (Answer, Vec<TcpStream>) {
+    for socket in &sockets {
+        socket.set_nonblocking(true).expect("poll response");
+    }
+    let answered = wait(Duration::from_secs(1), || {
+        sockets
+            .iter()
+            .position(|socket| socket.peek(&mut [0]).is_ok_and(|bytes| bytes > 0))
+    });
+    let refused = sockets.swap_remove(answered);
+    for socket in sockets.iter().chain([&refused]) {
+        socket.set_nonblocking(false).expect("read response");
+    }
+    (read_answer(refused), sockets)
 }
 
 #[test]
@@ -197,7 +216,7 @@ fn direct_pending_total_form_and_deadline() {
 fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
-    cfg.request_wait = Duration::from_millis(1500);
+    cfg.request_wait = Duration::from_secs(3);
     cfg.unfinished = 4;
     cfg.unfinished_per_ip = 2;
     cfg.proxy_header = Some("x-forwarded-for".into());
@@ -232,18 +251,20 @@ fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     miss.refusal("no_such_match");
     assert!(miss.head.contains(&allow));
 
-    let held = [pending(api, false, &first), pending(api, false, &first)];
-    let busy = wait(Duration::from_millis(200), || {
-        let answer = api.post(false, "/resolve", &body, &first);
-        (answer.status == 503).then_some(answer)
-    });
+    let (busy, held) = first_answer((0..3).map(|_| pending(api, false, &first)).collect());
     busy.refusal("busy");
     assert!(busy.head.contains(&allow));
     let answer = api.post(false, "/resolve", &body, &second);
     assert_eq!(answer.body["ticket"], live.body["ticket"]);
     assert!(answer.head.contains(&allow));
-    let other = [pending(api, false, &second), pending(api, false, &second)];
-    let busy = api.post(false, "/resolve", &body, &from("192.0.2.3"));
+
+    let third = from("192.0.2.3");
+    let (busy, other) = first_answer(
+        [&second, &second, &third]
+            .into_iter()
+            .map(|from| pending(api, false, from))
+            .collect(),
+    );
     busy.refusal("busy");
     assert!(!busy.head.contains("Access-Control-Allow-Origin:"));
     for socket in held.into_iter().chain(other) {
