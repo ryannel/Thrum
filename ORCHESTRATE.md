@@ -259,7 +259,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **The risk the selection accepts.** Nothing finds a new reader when its Rust test edge or script suite
   input goes undeclared. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
   test and every script suite. A fault missed by the merge selection can sit on main until that check, up to
-  its interval and one run and some hours more to name the commit. Until that commit
+  its interval and one run. Naming the commit can take some hours more. Until that commit
   is fixed or reverted the script still counts main as passing, and two things fail for a fault they did not
   cause. One is a later merge whose selection holds the failing test. The other is every work package's Ready for
   Review: after a builder merges, the script runs the test command once more on main's tip, where nothing
