@@ -20,7 +20,7 @@ def lerp(a, b, t):
 
 def elevation(x, z):
     base = valley.ground(x, z)
-    if x >= -8 or x <= -4800:
+    if x >= -8 or x <= -6900:
         return base
 
     # The edge retreats into the wash in two unequal cuts. Give the
@@ -100,9 +100,21 @@ def elevation(x, z):
              + valley.noise(x, z, 2.0) * 1.1)
     rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
               * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
+    # On the opposite side the last blocks peel back into the shelf at
+    # unequal setbacks. These narrow cuts break the long sunlit bevels.
+    channels = 0.
+    for cx, cz, across, reach, depth, shear in (
+        (-15., 26.4, 2.8, 8.5, 2.9, -.42),
+        (-17., 35.6, 3.9, 9.0, 3.7, .54),
+        (-24., 41.0, 3.0, 8.3, 5.2, -.37),
+        (-27., 49.0, 4.7, 9.0, 4.2, .28),
+    ):
+        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
+        face = math.hypot(u, v) + .27 * valley.noise(x + 83, z, 3.8)
+        channels += depth * (1 - smooth(.17, 1.06, face))
     rim = base + rim_window * (
         rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs + spurs)
+        + rubble * grain - ribs + spurs - channels)
 
 
     # Leave an open wash through the notch. The lower shoulders frame it
@@ -186,7 +198,24 @@ def elevation(x, z):
 
     basin = smooth(-4800, -4000, x) * (1 - smooth(-200, -92, x))
     basin *= smooth(-1930, -1020, z) * (1 - smooth(1080, 1900, z))
-    return rim + basin * (land + dunes)
+    # Long oblique dunes extend across the open western flank before the
+    # original skyline. This broad relief uses the original coarse cells.
+    flank = 0.
+    for depth, centre, span, rise, length, angle in (
+        (3300, 2330, 480, 122, 330, -.31),
+        (4400, 3240, 620, 143, 385, .29),
+        (5070, 1330, 550, 108, 410, -.25),
+        (5640, 2520, 700, 131, 430, .34),
+        (5670, -1170, 490, 97, 355, -.30),
+    ):
+        along = -x - depth
+        side = (z - centre - angle * along) / span
+        if abs(side) >= 1:
+            continue
+        crest = along + .68 * length * side**2
+        width = length * (.74 if crest < 0 else 1.3)
+        flank += rise * (1 - smooth(0, width, abs(crest))) * (1 - side**2)**1.11
+    return rim + basin * (land + dunes) + flank
 
 
 def protected(x, z):
@@ -330,7 +359,7 @@ def mesh():
               if any(protected(base[v][0], base[v][2]) for v in tri) for k in tri}
     offsets = []
     for x, _, z in base:
-        if (x, z) in frozen or not (-4800 < x < -8 and -1930 < z < 1900):
+        if (x, z) in frozen or not (-6900 < x < -8 and -2000 < z < 5000):
             offsets.append(0.)
             continue
         north_clearance = north_edge(z) - x
