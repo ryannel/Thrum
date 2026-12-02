@@ -373,3 +373,9 @@
   the original layer boundaries. The public query and Metal both report full pores on the soaked
   face 37 of boulder row 3801. The dry, soaked and receding comparisons pass for cooked terrain,
   entity rows and the hollows map. [Metal and CPU evidence](../../../.orchestrate/evidence/PUDDLES/WP6/material-query/README.md)
+
+- 2026-12-02 Planner, after `WATERS`' design review. WP7 now depends on `WATERS:WP33` as well as WP10, WP14
+  and WP16: until WP33 the yard in a gale does not submit the same picture twice at one held time and camera,
+  which is what fails `wet_provider_gpu`'s gale case on main. No item of WP7 changed.
+  [Review](../../../.orchestrate/evidence/WATERS/design-review.md) ·
+  [`WATERS` design](../WATERS/DESIGN.md#held-frames-repeat-wp33).

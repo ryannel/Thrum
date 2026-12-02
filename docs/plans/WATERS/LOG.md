@@ -2650,3 +2650,9 @@
   to find. `water-scene::controls field_overlay_restores_the_same_submitted_water_when_disabled` also failed
   in 7 of 112 loaded main runs since 30 November and did not reproduce on a quiet Mac; it is left out of WP33.
   [Planner's probes](../../../.orchestrate/evidence/WATERS/WP33/diagnosis.md).
+
+- 2026-12-02 WP33 after its design review: `PUDDLES` WP7 now depends on WP33, the yard holds compare two
+  independently prepared fixtures, and the record locates one operation for each of three named failures.
+  The hang-guard suggestion was taken.
+  [What changed for each finding](../../../.orchestrate/evidence/WATERS/WP33/design-review-fixes.md) ·
+  [review](../../../.orchestrate/evidence/WATERS/design-review.md).

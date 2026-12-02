@@ -3619,54 +3619,90 @@ keeps its own selection.
 
 The wave field is a function of time, and a repeat frame leaves the wake and foam banks unchanged
 ([time](#time-content-functions-and-state)). So at one held time and camera, with temporal sampling off, every
-submitted frame is the same image. On the island in a gale it is not: single frames differ at random from the
-frames either side. `water-scene::wet_provider_gpu dry_wetness_provider_is_pixel_exact_in_gale` compares one
-settled frame from each of two fixtures and fails on it in main's `workspace-tests`, which holds up every merge
-that reaches it.
+submitted frame is the same image, whichever frame it is and whichever fixture submits it. On the island in a
+gale it is not: single frames differ at random from the frames either side.
+`water-scene::wet_provider_gpu dry_wetness_provider_is_pixel_exact_in_gale` compares one settled frame from each
+of two separately prepared fixtures, one with no provider and one with a dry provider, and fails on it in main's
+`workspace-tests`, which holds up every merge that reaches it.
 
 **What is known.** The fault is older than the commit `workspace-tests` named. The same assertion, pixel and
 colours failed on 27 November, the day the test landed and three days before the first mirror commit, and the
-yard routes have no mirror. On a quiet M3 Max the yard's cost route (no float, rings or footfalls) at 384×216
-flips two pixels of yard camera 7 between two images in 13 to 27 of 61 held frames. It needs the gale's full
-horizontal displacement: choppiness 0 or 0.3 repeats exactly, as does Calm. It needs two or more of the
-surface's draws: each of the 19 alone repeats exactly, and leaving any one out does not cure it. The two pixels
-flip together, and the frame clock, the pass order and the draw list are the same on every frame. It survives
-with the optics off, the hollow tiles undrawn, every water knob at its other end, a strict depth compare and a
-pause between frames. So one frame-wide product differs between frames, below what one draw shows, and tips
-the pixels where two draws nearly tie. Which product was not found. On the route the failing test draws,
-yard camera 6 also flips 100 to 340 lake pixels on one held frame in ten to forty, many in 2×2 blocks, which
-may be a second product.
+yard routes have no mirror. In main's ten retained failures at yard camera 7, six had the dry-provider fixture
+on the second colour and four the fixture with no provider, so either fixture gives either image. On a quiet
+M3 Max the yard's cost route (no float, rings or footfalls) at 384×216 flips two pixels of yard camera 7
+between two images in 13 to 27 of 61 held frames, after cameras 0 and 6 have been held in turn; camera 7 held
+alone at 2 s repeated exactly. It needs the gale's full horizontal displacement: choppiness 0 or 0.3 repeats
+exactly, as does Calm. It needs two or more of the surface's draws: each of the 19 alone repeats exactly, and
+leaving any one out does not cure it. The two pixels flip together, and the frame clock, the pass order and the
+draw list are the same on every frame. It survives with the optics off, the hollow tiles undrawn, every water
+knob at its other end, a strict depth compare and a pause between frames. So one frame-wide difference with two
+outcomes tips the pixels where two draws nearly tie. Whether it lies in something the draws read or arises in
+the draw itself is not known.
 [Planner's probes](../../../.orchestrate/evidence/WATERS/WP33/diagnosis.md) ·
 [PUDDLES planner's probes](../../../.orchestrate/evidence/PUDDLES/main-fix-2026-12-02/README.md)
 
-**The repair.** Find each product that differs between two frames of one hold and make its producer repeat.
-The record names each, with its values on a differing frame and a commonest frame before the repair and on two
-frames after. `thrum-water`, `thrum-sea` and the water scene are this module's to change. If the product is another
-crate's, end `BLOCKED` naming the crate, the product and the record. The water keeps its look: the wave
-profiles, the mesh and what each draw covers stay as they are. The repair may leave the water on either of the
-two images, so refresh any exact baseline it changes under [the baseline rules](../ARCHITECTURE.md#exact-baselines).
-No test gains a tolerance, a vote, a retry or a shorter hold, and `wet_provider_gpu` stays as it is.
+**The observed failures.** There are three, each named with the view that shows it:
+
+1. Sea pixels at yard camera 7. Pixels (117, 99) and (119, 110) flip together, in about a third of the cost
+   route's held frames and about one in twenty on the route the failing test draws. Pixel (117, 99) is main's
+   failing pixel 38133.
+2. Lake patches at yard camera 6 on the route the failing test draws: 100 to 340 pixels on one held frame in
+   ten to forty, many in 2×2 blocks. The cost route's camera 6 never showed it.
+3. Lake pixels on the plain island from `LAKE_HIGH`: 16 to 117 pixels, by one level where sampled, on about
+   one held frame in two hundred.
+
+The one to twenty pixels seen at cameras 0 and 12 of the test's route are not located on their own. Their holds
+passing is their proof.
+
+**The repair.** For each of the three, locate the operation responsible: the earliest operation in the frame,
+a pass, a draw or a stage of one, whose result differs between a differing frame and a commonest frame of one
+hold and is not meant to. The record shows what that operation read and what it produced on both frames. It
+read either the same bits, so the operation itself does not repeat and the repair may be in the draw, or state
+that differs between the frames, so the repair is where that state is produced or where it reaches colour. Two
+failures may have one operation, shown at each one's view. A failure that does not appear in 2,000 held frames
+of its view on the repair's parent commit is recorded with that run, and its hold passing is then its proof.
+
+Change the located operation so that its result follows from the frame's effective inputs alone: the time,
+the camera, the parameters, the prepared scene and the banks' state. The record gives the reason one set of
+effective inputs gave two results and shows the operation's result equal on two frames of one fixture and on a
+frame of a second fixture prepared independently. A repair that keeps, caches or votes on a result from an
+earlier frame does not meet this: it repeats within one fixture and still lets two fixtures settle on different
+images, which is the comparison that fails on main. Either of a view's two observed images may be the one that
+remains, so refresh any exact baseline the repair changes under
+[the baseline rules](../ARCHITECTURE.md#exact-baselines).
+
+State that differs by design between the frames of a hold stays as it is. The surface is told of the history
+reset on a hold's first frame and reports valid history on the frames after it, which
+[WP14's first-frame check](#mirror-views-scenery-the-camera-cannot-see) relies on. With temporal sampling off
+that state changes no submitted pixel. The water keeps its look: the wave profiles and the surface mesh stay
+as they are. No test gains a tolerance, a vote, a retry or a shorter hold, and `wet_provider_gpu` stays as it
+is. `thrum-water`, `thrum-sea` and the water scene are this module's to change. If the operation is another
+crate's, end `BLOCKED` naming the crate, the operation and the record.
 
 **The held views.** Each is Gale with the water drawn, on portable Metal at 384×216 with temporal sampling
-off, held after one history reset. Two frames differ when any submitted pixel does.
+off, held after one history reset. A fixture takes its row's views in the order given. At each view, no pixel
+of any frame of any of the row's fixtures differs from the first frame of the row's first fixture.
 
-| Scene | Views, in order | Held time | Frames each |
-|---|---|---|---|
-| The yard arm `wet_provider_gpu` builds with no provider, prepared as that test prepares it | Its eight views: yard cameras 0, 3, 6, 7, 12, 15, 18, then 7 at pan 155 and tilt 50 | 2 + index/120 s | 120 |
-| The yard's cost route, with no float, rings or footfalls | Yard cameras 0, 6, 7 | 2 + index/120 s | 60 |
-| The plain island, with no yard, rain or provider | `LAKE_HIGH` | 2 s | 120 |
+| Scene | Fixtures | Views, in order | Held time | Frames at each view |
+|---|---|---|---|---|
+| The yard as `wet_provider_gpu` builds it, prepared as that test prepares it | Two, prepared independently: one with no provider, one with a dry provider | Its eight views: yard cameras 0, 3, 6, 7, 12, 15, 18, then 7 at pan 155 and tilt 50 | 2 + index/120 s | 120 from each fixture |
+| The yard's cost route, with no float, rings or footfalls | Two, prepared independently from the same arguments | Yard cameras 0, 6, 7 | 2 + index/120 s | 60 from each fixture |
+| The plain island, with no yard, rain or provider | One | `LAKE_HIGH` | 2 s | 120 |
 
-The cost route's camera 7 is the detector: before the repair about a third of its frames differ. The first
-table row is the route the failing test draws, where about one frame in twenty differs at camera 7 and a few
-at cameras 0, 6 and 12. The lake view differs in about one frame in two hundred. On both yard routes a
-hold's reset frame already equals the frames that follow it, so a hold needs no settling frames. On the first
-row's route, 640 held frames across two fixtures took 28 s in the test profile on a quiet Mac.
+The cost route's camera 7 is the detector: before the repair about a third of its frames differ, and two
+fixtures that each kept their first image would disagree there in a third to a half of runs. The first row is the
+comparison main's failing test makes, held. On both yard routes a hold's reset frame already equals the frames
+that follow it, so a hold needs no settling frames. On the first row's route, 640 held frames across two
+fixtures took 28 s in the test profile on a quiet Mac, so the table's 2,400 frames are under two minutes there.
 
 **The guard.** The holds are long tests in `water-scene`'s `it` binary, in a module `held_frames_gpu` whose
 cases start `gale_`, under the existing `water-scene it release` entry, with the fault they catch written
-beside it. Split the views across cases so each finishes well inside the main tier's hang guard while builders
-load the Mac. WP33 authorises these `long:` tests and the corresponding version and baseline update for the
-`main-tier` rule.
+beside it. The main tier runs that entry through `cargo test --ignored`, which stops no case that hangs; the
+120-second guard is nextest's and covers the feature-test entries only. How the holds are divided into cases is
+a choice about run time. Each case keeps its row's fixtures on the row's views in the row's order, and the cost
+route's cameras 0, 6 and 7 stay in one case in that order, because that sequence is what reproduces the fault.
+WP33 authorises these `long:` tests and the corresponding version and baseline update for the `main-tier` rule.
+`PUDDLES` WP7 waits for WP33, because it draws the yard in a gale.
 
 **Not part of this.** `water-scene::controls field_overlay_restores_the_same_submitted_water_when_disabled`
 also fails now and then on main, in loaded runs only: 60 quiet rounds at Trade and at Gale restored the first

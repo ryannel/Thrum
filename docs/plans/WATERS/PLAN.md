@@ -127,9 +127,10 @@ Use the retained [dawn hold and craft crossing](../../../.orchestrate/evidence/W
 
 Main's `workspace-tests` fails on this now and then, so it goes first. Start from the
 [design](DESIGN.md#held-frames-repeat-wp33) and the [planner's probes](../../../.orchestrate/evidence/WATERS/WP33/diagnosis.md):
-they say what the fault is not, and that the next step is to read back what the surface's vertex stage reads
-on a differing frame and a commonest frame of one hold. Write the held tests first and see them fail at the
-cost route's yard camera 7.
+they say what the fault is not. The next step is to read back, on a differing frame and a commonest frame of
+one hold, what the surface's vertex stage reads and the surface's depth; if those are the same bits, the fault
+arises in the draw. Write the held tests first, with their two fixtures a yard, and see them fail at the cost
+route's yard camera 7. `PUDDLES` WP7 waits for this work package.
 
 ## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
 
@@ -139,7 +140,7 @@ as the baseline. Build the selected treatment into the normal sea route once the
 it. Use the noon 10 m view to compare startup Gale with a settled live selection from Trade, then
 continue the wind turn from that selection. Repeat the low-Sun pan on both hosts. Use the retained
 WP10 checkpoint for body-query answers and WP10.11's same-view measurements for frame cost.
-WP30 follows WP14 so PUDDLES WP7 can proceed on its existing prerequisites.
+PUDDLES WP7 waits for WP33 as well as WP10, WP14 and WP16, and not for WP30.
 
 ## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
 

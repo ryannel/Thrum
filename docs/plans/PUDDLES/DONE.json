@@ -796,7 +796,8 @@
       "depends_on": [
         "WATERS:WP10",
         "WATERS:WP14",
-        "WATERS:WP16"
+        "WATERS:WP16",
+        "WATERS:WP33"
       ],
       "quality_bar": "Rain's water as it passes in a shipped high-end game: the puddles and wet streets of The Last of Us Part II and Red Dead Redemption 2, mirroring what stands round them, stable under reconstruction, lit only by the engine's sky, and of one piece with the lake and the sea beside them.",
       "items": [
