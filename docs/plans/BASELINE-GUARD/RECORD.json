@@ -513,7 +513,34 @@
         "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",
         "at": "2026-12-01T16:55:02Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "208e6316c0f0ef3528eb1467489727a559ed2536",
+        "checked": "208e6316c0f0ef3528eb1467489727a559ed2536",
+        "at": "2026-12-02T02:08:00Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 2644,
+          "cached": 547549,
+          "output": 1169,
+          "cost_usd": 5.202924,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 2644,
+          "cached": 547549,
+          "output": 1169,
+          "cost_usd": 5.202924,
+          "turns": 4
+        }
+      }
     }
   },
   "tasks": [
