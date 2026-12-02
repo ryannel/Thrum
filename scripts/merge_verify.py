@@ -16,7 +16,12 @@ import merge_check_archive
 
 
 GIB = 1024 ** 3
-CAP = 8 * GIB
+# A whole check built up to 14.4 GB in the frozen window. Keep that
+# build plus room for changed units without trimming the test links.
+CAP = 15 * GIB
+# Older launchers still trim merge-cargo to 8 GiB. Keep their lease and
+# retention maintenance away from these products.
+CACHE_DIRECTORY = "merge-cargo-v2"
 FREE_FLOOR = 30_000_000_000
 # The measured full-debug check with draw-probe and the 2D controls used
 # 12.31 GiB. Reserve room for a fresh build even with unrelated warm outputs.
@@ -476,7 +481,7 @@ def cached_check(root, env, common):
     check_environment(root, env)
     env = capacity_environment(common, env)
     state = common / "orchestrate"
-    cache = state / "merge-cargo"
+    cache = state / CACHE_DIRECTORY
     checkout = cache / "checkout"
     if root == checkout or root.is_relative_to(cache):
         raise Unavailable("already in the cache checkout")

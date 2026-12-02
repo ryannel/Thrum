@@ -37,7 +37,7 @@ class MergeVerification(unittest.TestCase):
         self.root.mkdir()
         home = sandbox / "home"
         home.mkdir()
-        self.cache = self.root / ".git/orchestrate/merge-cargo"
+        self.cache = self.root / ".git/orchestrate" / verify.CACHE_DIRECTORY
         self.checkout = self.cache / "checkout"
         self.target = self.checkout / "target"
         # Admission overrides enter these fixtures only through run_check.
