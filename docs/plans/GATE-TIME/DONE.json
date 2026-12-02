@@ -1138,7 +1138,7 @@
     {
       "id": "WP24",
       "name": "A change to test data or a script runs only the Rust tests and script suites that read it",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP24.1",
