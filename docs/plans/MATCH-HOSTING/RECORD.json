@@ -20,6 +20,32 @@
         "by": "plan",
         "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
         "at": "2026-12-02T08:36:43Z"
+      },
+      "ready_for_review": {
+        "commit": "7fbb6ce79d6f8802ea7c340265af07656fa81f58",
+        "checked": "7fbb6ce79d6f8802ea7c340265af07656fa81f58",
+        "at": "2026-12-02T14:38:17Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 158162,
+          "cached": 21917440,
+          "output": 22724,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 158162,
+          "cached": 21917440,
+          "output": 22724,
+          "turns": 1
+        }
       }
     },
     "WP2": {
