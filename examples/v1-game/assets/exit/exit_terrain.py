@@ -23,82 +23,32 @@ def elevation(x, z):
     if x >= -8 or x <= -4800:
         return base
 
-    # The edge retreats into the wash in two unequal cuts. Give the
-    # exposed rock benches and short risers, not one continuous ramp.
-    rim_window = smooth(-43, -15, z) * (1 - smooth(61, 110, z))
-    retreat = (32 + 11 * math.exp(-((z - 17) / 14)**2)
-               - 15 * math.exp(-((z + 11) / 6)**2)
-               - 11 * math.exp(-((z - 38) / 7)**2)
-               + 5.0 * valley.noise(34, z, 8)
-               + 2.4 * valley.noise(11, z, 3.8))
-    fracture = (2.9 * valley.noise(34, z, 4.7) + 1.1 * valley.noise(11, z, 2.3)
-                - 2.1 * math.exp(-((z - 11.5) / 2.4)**2)
-                + 2.5 * math.exp(-((z - 19.8) / 2.9)**2))
-    shift = retreat * smooth(-140, -76, x) * (1 - smooth(-19 + fracture, -8, x))
-    rim_x = x - shift
-    rim = valley.ground(rim_x, z)
-    scarp = math.exp(-((rim_x + 61) / 19)**2)
-    joints = valley.noise(x + .47 * z, z, 5.3) + .36 * valley.noise(x, z, 2.2)
-    seam = rim_x + .48 * z + 7.0 * valley.noise(110, z, 9.0)
-    beds = sum(rise * (smooth(edge, edge + 1.8, seam) - smooth(edge + 6, edge + 13, seam))
-               for edge, rise in ((-86, 5.0), (-72, 6.0), (-59, 3.5), (-46, 2.5)))
-    # Cut the beds into the face. Adding them on top of the shelf can
-    # produce a second foreground ridge that closes the view into the wash.
-    apron = math.exp(-((z - 19) / 16)**2) * math.exp(-((rim_x + 57) / 11)**2)
-    # Local notches extend back onto the tip of the lip, not across the
-    # lookout. Their different depths break the remaining central sill.
-    chips = sum(depth * math.exp(-((z - centre) / width)**2
-                                 - ((x - setback) / reach)**2)
-                for centre, width, setback, reach, depth in (
-                    (8.5, 2.6, -16, 5, 3.3), (14.4, 1.7, -13, 5, 2.3),
-                    (20.6, 3.5, -17, 7, 4.5), (28.2, 2.8, -20, 7, 2.5)))
-    # The low lip is not one seam. Two weathered slabs project from
-    # the edge with different grain, tilt and setback, leaving the wash
-    # mouth open between their ends.
-    slabs = 0.
-    for cx, cz, width, reach, height, grain in (
-        (-15.5, 9.0, 3.6, 6.0, 2.45, .45),
-        (-18.0, 27.1, 4.9, 7.3, 3.20, -.32),
-        (-21.0, 33.6, 5.2, 4.6, 1.65, .26),
-    ):
-        across = (z - cz) / width
-        along = (x - cx + grain * (z - cz)) / reach
-        face = max(abs(along), abs(across)) + .16 * valley.noise(x + 27, z, 2.7)
-        slabs += height * (1 - smooth(.34, 1.04, face)) * (1 + .24 * along)
-    # Fracture the surviving edge where it joins the north shelf.
-    # Detached setbacks break each exposed bed before it can read as a
-    # straight tread, and the troughs spend their depth into the scarp.
-    ribs = 0.
-    for cx, cz, across, reach, relief, shear in (
-        (-30., -3., 4.4, 10., 8.5, .76),
-        (-40., -10., 5.3, 10., 7.4, -.34),
-        (-50., -17., 4.8, 13., 10.1, .53),
-        (-56., -26., 6.7, 11., 6.1, -.62),
-    ):
-        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
-        ribs += relief * (1 - smooth(.15, 1.18, math.hypot(u, v)
-                                   + .28 * valley.noise(x + 7, z, 4.2)))
-    # Remnants on both treads tilt away from the cuts, exposing caps
-    # at staggered heights instead of the intact shelf's single plane.
-    spurs = 0.
-    for cx, cz, across, reach, height, shear in (
-        (-36., -5., 5.2, 9.0, 5.1, .5),
-        (-46., -13., 3.8, 11., 6.4, -.4),
-        (-58., -22., 6.1, 13., 5.6, .35),
-        (-63., 51., 8.3, 11., 4.1, -.33),
-        (-52., 40., 4.3, 10., 4.6, .59),
-    ):
-        u, v = (z - cz) / across, (x - cx + shear * (z - cz)) / reach
-        crown = max(abs(u), abs(v)) + .24 * valley.noise(x - cz, z, 3.7)
-        spurs += height * (1 - smooth(.12, 1.07, crown)) * (1 + .35 * v)
-    grain = (valley.noise(x + 1.1 * z, z, 4.3) * 2.4
-             + valley.noise(x, z, 2.0) * 1.1)
-    rubble = (smooth(-77, -69, x) * (1 - smooth(-22, -13, x))
-              * smooth(-38, -28, z) * (1 - smooth(2, 14, z)))
-    rim = base + rim_window * (
-        rim - base - scarp * (beds + abs(joints) * 2.8) - apron * 7 - chips + slabs
-        + rubble * grain - ribs + spurs)
-
+    # Carve the rock in place. Warping the original shelf replicated its
+    # planar top along successive rows, which read as man-made treads.
+    rim_window = smooth(-54, -23, z) * (1 - smooth(61, 110, z))
+    splay = 1 - math.exp(-((z - 16) / 17)**2)
+    setback = (-15 - 17 * splay + 2.8 * valley.noise(34, z, 5.3)
+               + 2.2 * valley.noise(73, z, 2.8)
+               - 6.0 * math.exp(-((z - 33) / 9)**2)
+               + 8.0 * math.exp(-((z + 3) / 12)**2))
+    down_face = setback - x
+    shear = .44 * valley.noise(x + .8 * z, z, 11)
+    first = smooth(-3, 10 + 3 * shear, down_face)
+    second = smooth(10, 32 + 7 * shear, down_face)
+    talus = smooth(28, 73, down_face)
+    width = smooth(-143, -108, x)
+    amplitude = max(0., min(139., base - valley.ground(-142, z)))
+    strata = (.30 * first + .39 * second + .31 * talus)
+    # Oblique fractures continue down the rock, so a change of heading
+    # reveals shorter ribs and narrow foot slopes instead of the same ramp.
+    joint = (valley.noise(x * .47 + 21, z + .34 * x, 4.8)
+             + .32 * valley.noise(x + 27, z, 2.5))
+    bottom = first * (1 - smooth(44, 80, down_face))
+    cap = math.exp(-((down_face - 2) / 7)**2)
+    rock = joint * (4.8 * bottom + 2.5 * cap)
+    rock += 4.2 * math.exp(-((z - 28) / 5.9)**2 - ((down_face - 11) / 9)**2)
+    rock -= 5.2 * math.exp(-((z - 6) / 4.4)**2 - ((down_face - 8) / 8)**2)
+    rim = base + rim_window * width * (rock - amplitude * strata)
 
     # Leave an open wash through the notch. The lower shoulders frame it
     # asymmetrically, and the higher, eroded mesas overlap behind them.
@@ -313,7 +263,7 @@ def mesh():
     # Break the shading at an abrupt riser rather than interpolating a
     # smooth normal that points behind its face.
     for index, (a, b, c) in enumerate(triangles):
-        if not (offsets[a] or offsets[b] or offsets[c]):
+        if not (incident[a] or incident[b] or incident[c]):
             continue
         face_normal = valley.unit(valley.cross(valley.sub(points[b], points[a]),
                                              valley.sub(points[c], points[a])))

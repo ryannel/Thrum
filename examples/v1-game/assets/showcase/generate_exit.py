@@ -181,11 +181,22 @@ def layout_bytes(layout):
 def verify_layout(layout, terrain, keys):
     entities, loops = layout['entities'], layout['loops']
     assert (len(entities), len(loops)) == COUNTS
-    max_slope = 0.
-    for triangle in terrain.triangles:
+    def slope(triangle):
         a, b, c = (terrain.positions[index] for index in triangle)
         normal = generate.cross(generate.sub(b, a), generate.sub(c, a))
-        max_slope = max(max_slope, math.hypot(normal[0], normal[2]) / abs(normal[1]))
+        return math.hypot(normal[0], normal[2]) / abs(normal[1])
+
+    cols = len(terrain.xs) - 1
+    slopes = [max(map(slope, cell)) for cell in terrain.cells]
+
+    def footprint_slope(center, extent):
+        x0, x1 = (bisect.bisect_right(terrain.xs, center[0] + sign * extent[0]) - 1
+                  for sign in (-1, 1))
+        z0, z1 = (bisect.bisect_right(terrain.depths, -center[2] + sign * extent[2]) - 1
+                  for sign in (-1, 1))
+        return max(max(slopes[row * cols + x0:row * cols + x1 + 1])
+                   for row in range(z0, z1 + 1))
+
     min_sampled, min_guaranteed = math.inf, math.inf
     for index, (mesh, _, x, y, z, _, scale) in enumerate(entities):
         if index < len(loops):
@@ -195,7 +206,9 @@ def verify_layout(layout, terrain, keys):
             assert abs(center[0]) + extent[0] < 7000
             assert -7000 < center[2] - extent[2] and center[2] + extent[2] < 3200
             # Bound height and surface variation from a sample to the midpoint
-            # of its one-degree interval. Terrain is continuous and piecewise planar.
+            # of its one-degree interval. Every intervening point lies
+            # within the loop's footprint. Steep slopes elsewhere are irrelevant.
+            max_slope = footprint_slope(center, extent)
             variation = math.pi / 360 * (extent[1] + max_slope * math.hypot(extent[0], extent[2]))
             assert math.dist((x, y, z), loop_position(*authored, 0)) < .0001
             for step in range(360):
