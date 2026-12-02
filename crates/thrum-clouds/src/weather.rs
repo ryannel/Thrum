@@ -557,8 +557,7 @@ impl WeatherMap {
                 kind,
             )?;
             uniform.generation[2] = u32::from(step == EffectStep::Reset);
-            #[cfg(test)]
-            {
+            if cfg!(test) {
                 let [a, b, c, d, ..] = time.tick.to_le_bytes();
                 uniform.generation[3] = u32::from_le_bytes([a, b, c, d]);
             }
