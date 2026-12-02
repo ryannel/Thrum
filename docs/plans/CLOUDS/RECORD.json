@@ -3473,7 +3473,55 @@
     },
     "WP28": {
       "definitions": "565adccecade99ae7edfdab983d269ffdf63f43837746395108e354c705e81d3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "20cbd9bbd1f5edaba0593f8d68e0ee5b4ab60e72",
+          "review": ".orchestrate/evidence/CLOUDS/WP28-review.md",
+          "items": {
+            "WP28.1": "fail",
+            "WP28.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "A discarded camera move corrupts the next weather map",
+              "item": "WP28.2",
+              "repeat": false
+            },
+            {
+              "name": "Sun cache inventory breaks existing Sky cost checks",
+              "repeat": false
+            },
+            {
+              "name": "Lighting controls compare different march workloads",
+              "item": "WP28.1",
+              "repeat": false
+            },
+            {
+              "name": "Weather map rewrites unchanged columns in rotating strips",
+              "item": "WP28.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28 fails both items. The 2 m valley retains the WP26 cloud silhouettes and ground shade, and the retained release bracket shows a substantial update-cost reduction. A discarded one-metre camera move corrupts the next weather map, the map rewrites unchanged columns, the lighting comparison changes march workloads, and fresh Sky cost measurements fail validation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 283528,
+            "cached": 15389696,
+            "output": 37610,
+            "turns": 1
+          },
+          "at": "2026-12-02T07:42:40Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's ",
