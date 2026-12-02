@@ -413,8 +413,7 @@ def main():
     valley = Terrain(SOURCE)
     verify_surface(terrain, valley, args.write_terrain)
     eye = json.loads((SOURCE / 'scene.json').read_text())['camera']['position_m']
-    with tempfile.TemporaryDirectory(prefix='exit-sun-', dir=Path.cwd() / 'tmp') as scratch:
-        verify_sun(terrain, valley, eye, Path(scratch))
+    verify_sun(terrain, valley, eye)
     print(f'{COUNTS[0]} entities, {COUNTS[1]} loops, minimum sampled terrain clearance {sampled:.2f} m, '
           f'continuous lower bound {bounded:.2f} m')
     print(f'{COUNTS[0] - COUNTS[1]} still props intersect the terrain below their exposed tops')

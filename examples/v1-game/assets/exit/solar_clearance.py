@@ -3,6 +3,7 @@
 import bisect
 from copy import copy
 import math
+import re
 import subprocess
 from pathlib import Path
 
@@ -62,14 +63,15 @@ def blocked(terrain, eye, ray):
     return False
 
 
-def verify_sun(exit_terrain, valley_terrain, eye, scratch):
-    # Read the actual CPU solar direction and the radius shared by the sky
-    # and finite-disk paths, without compiling a game or opening a device.
-    probe = scratch / 'solar-directions'
-    subprocess.run(['rustc', '--edition=2024', Path(__file__).with_name('solar_directions.rs'),
-                    '-o', probe], check=True)
-    radius, *rows = subprocess.check_output([probe], text=True).splitlines()
-    radius = float(radius)
+def verify_sun(exit_terrain, valley_terrain, eye):
+    # Ask the public fixture the game uses for its solar directions. The
+    # angle is authoring data from the renderer's shared shader constant.
+    repo = Path(__file__).resolve().parents[4]
+    rows = subprocess.check_output(
+        ['cargo', 'run', '--quiet', '--locked', '--offline', '-p', 'v1-game',
+         '--example', 'exit_sun_directions'], cwd=repo, text=True).splitlines()
+    source = (repo / 'crates/thrum-render/src/shader_constants.rs').read_text()
+    radius = float(re.search(r'const SUN_ANGULAR_RADIUS: f32 = ([\d._]+);', source)[1])
     directions = {int(hour): tuple(map(float, (x, y, z))) for hour, x, y, z in
                   (row.split() for row in rows)}
     assert list(directions) == list(range(1720, 1791))
