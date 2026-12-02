@@ -465,8 +465,8 @@ Proposed: the planner chose `thrum` for the program and `thrum-cli` for its pack
 ### Dev link
 
 The connection from a running game to the tool that started it, in a game built with the SDK's `dev` feature
-and in no other. The tools page, the MCP server and a code reload all reach the game through it. It reads what
-a frame function could read, and what it changes in the world enters as input at a tick. Defined in
+and in no other. The tools page, the MCP server and a code reload all reach the game through it. It reads the
+world by a committed read, and what it changes in the world enters as input at a tick. Defined in
 [the game SDK's design](GAME-SDK/DESIGN.md#the-dev-link).
 
 - **Source** — coined for the game SDK; the field has a debugger connection (Godot) and a remote protocol (Bevy).
@@ -536,3 +536,14 @@ game SDK, and a tile layer. Defined in [AUDIO](AUDIO/DESIGN.md#13-music-in-layer
 - **Source** — the field's term (vertical layering; stems).
 
 Proposed: the planner chose "layer" over "stem", and "music layer" where a collision layer could be meant.
+
+### Committed read
+
+A copy of world state taken between ticks, from the world as last committed, for a client of the dev link. It
+gives every registered component and resource, including one that only a rule uses and no frame function is
+shown, and says the committed tick it was read at. It runs in no tick and changes nothing. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#the-dev-link).
+
+- **Source** — coined for the game SDK; a save's capture reads the world the same way.
+
+Proposed: the planner chose the name.

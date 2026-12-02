@@ -1977,7 +1977,9 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 - **A recording** is the input a run admitted, with the game's seed, the scene it started in and the value
   each saved resource started with. A profile read before the first tick, which is a lone player's and a
   host's, is such a value and is held the same way, so a run replays alike on a device with another unlock
-  history. A guest's is in the input, as the pieces it was admitted in. Every game that runs has checked rules
+  history. A guest's is in the input, as the pieces it was admitted in. A recording begun at
+  [a code reload](#code-that-reloads) starts from the world image the reload handed on, which it holds in
+  place of the seed, the scene and those values. Every game that runs has checked rules
   ([section 1](#1-a-game-one-crate-one-package-one-value)), so every recording has them behind it, the
   one-file starter's included, and a recording made on one device replays on another (D1).
 - **A recording holds each input at the committed tick that admitted it**
@@ -2686,7 +2688,11 @@ and each has an owner, so nothing leaks:
 - **Music is this screen's state**, `Screen<Music>`: a frame function says what should be playing, a change
   cross-fades, and saying the same track again does nothing. `scene.music(track)` sets it on entry. Volumes
   are a local setting, `Mix`, with `master`, `music` and `effects`, which the SDK registers for every game
-  with sound: it is on the panel, and an options menu sets it through `Screen<Mix>`.
+  with sound: an options menu sets it through `Screen<Mix>`, and it is on the panel. `Mix` is the first
+  local setting built, so WP18 builds what one needs
+  ([section 10](#10-content-assets-saves-and-settings)): its declaration, `Screen<T>` for it, and its value
+  kept on this machine across a restart. The panel's control for a local setting arrives with
+  [the rest of settings](#the-dev-link), in WP28.
 - **Sounds are assets.** A `.wav` or an `.ogg` under `assets/` is cooked into the catalog as a `SoundAsset`,
   `assets/sounds/kick.wav` as `art::sounds::KICK`. One whose small file beside it says `Music(..)`, with
   where it loops from, is a `MusicAsset`, which is streamed. A missing or misnamed one fails
@@ -3250,11 +3256,15 @@ use and what it must change.
   two `[patch]` lines that name the copies in Thrum's repository, which every template writes, so a game
   made by `thrum new` gets the Mac's native paths from its first run. `thrum check` says which backend a build resolved, and refuses the feature without the
   patch with the two lines to add. With the pin, nothing the engine draws changes
-  ([ruling 10](../ARCHITECTURE.md#seam-rulings-for-track-8)).
+  ([ruling 10](../ARCHITECTURE.md#seam-rulings-for-track-8)). **What a build resolved is not what a game
+  selected**, so the proof of the opt-in reads the running game: its capability record admits
+  `metal-shader-passthrough` and `metal-pipeline-archive` with the pin, and neither without it.
 - **The packaged crates are what is proved.** Each published crate is packaged, and a game is built and run
   from the packaged files through a registry on this Mac, with no path, no git source and no patch. That
   finds a file read from outside its package, a path into the checkout and a manifest Cargo would refuse,
-  before the owner publishes.
+  before the owner publishes. **The tool that makes that game is installed from the same registry**, so the
+  engine line its template writes is proved to resolve to the packaged release, and the two commands of a
+  first run, `thrum new` and `thrum run`, are proved as a maker will type them.
 - **docs.rs.** `thrum`'s reference builds as docs.rs builds it, for the Mac and for the browser, with every
   feature's items marked by the feature that brings them.
 
@@ -3289,23 +3299,37 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
   item written against `cargo play` holds and no second tool can drift. Its flags stay as
   [section 14](#14-running-a-game-documentation-and-templates) lists them until WP10 removes the alias with
   the other old routes. Guides, templates and the SDK's own messages name `thrum` from WP23.
-- **Every command a message or a guide names exists.** The game's report found a guide and two of the SDK's
-  errors telling a user to run a command no program provided. A guard reads each command line that the
-  SDK's messages, the templates and the user guides give, and fails one the tool does not accept.
+- **Every command a message or a guide names is one a maker can run where they read it.** The game's report
+  found a guide and two of the SDK's errors telling a user to run a command no program provided. What a
+  maker has is the installed tool, in their game's folder. `cargo play` is not that: Cargo finds the alias
+  only in the engine's checkout, though the tool's parser would take the same arguments. So a guard reads
+  what the SDK's messages, the templates and the user guides tell a maker to run, and fails a `thrum` line
+  the tool does not accept and any mention of `cargo play`. The checkout's own tests go on running the
+  alias.
 - **The tool and the crate agree, or the tool says how to make them.** A cooked store, a recorded pass and a
   catalog are read by the engine the game links, so a tool from another version would write what that engine
   misreads. Before it builds anything, the tool compares its own version with the `thrum` the game resolved.
   Before a release, where both come from the repository, it compares the revision too. On a difference it
-  names both and gives the one command that installs the tool the game needs.
+  names both and gives the one command that installs the tool the game needs. The comparison is the first
+  step of `run`, `check` and `shot` where the tool dispatches a command, so none of them reaches the cook,
+  the catalog or the build without it, and it is proved there, on the commands and not on the comparison
+  alone.
 - **Templates are in the tool**, so `thrum new` needs no network and no checkout: `2d`, a ship you steer,
   and `platformer`, in Skylark's shape, from WP23; `top-down`, a hero among a crowd with a status display,
   with WP6; `multiplayer` with WP5; `3d` with WP4. Each has `src/lib.rs` with `game()`, `src/rules.rs`, a
   sheet, a test and an `AGENTS.md`, and names `thrum` by the source and version the tool itself was built
-  from. `./dev new` is not built.
+  from: a tool built from the repository writes a git source at its revision, and from WP24 a tool built
+  from a packaged release writes the one line with that release's version. `./dev new` is not built.
 - **What a restart keeps, until [code reloads](#code-that-reloads).** When a source file is saved, the tool
   runs the check and rebuilds. If either fails, the game that is running stays up and the failure is printed
-  with its code. Otherwise the game starts again in the scene it was in, in the same window on the Mac and by
-  a reload of the page in Chrome.
+  with its code. Otherwise the game starts again in the scene it was in, in the same window on the Mac, by
+  a reload of the page in Chrome and, from WP7, by a relaunch of the app on the simulator.
+- **How the tool knows that scene.** A game the tool started tells it, each time a scene is entered, the
+  scene's name and the value it was entered with, written as `--scene` reads one: the `Scene` derive writes
+  what it reads. The tool keeps the latest and starts the rebuilt game with it. So a restart returns to the
+  level being edited, with the value that level was entered with, and not to the scene the command
+  launched. The scene is entered afresh: its enter functions run, and nothing else of the old run is kept.
+  A game started any other way tells nobody.
 - **A missing prerequisite is named with the command that provides it**: the wasm target, the tool that
   binds wasm to the page, Xcode for the simulator. The tool installs nothing without being asked.
 
@@ -3325,12 +3349,28 @@ that hands the new program the old program's world.
   function, a look, a setting or a constant, the new program installs the image as a joining machine
   installs a baseline, and play goes on from the same tick with the new code. This screen's state, such as a
   camera's ease or an open menu, starts again. A match refuses a baseline from another rule-set identity. A
-  reload cannot ask that, since the rules are what changed, so it compares the shape instead: the name and
-  the layout of every registered component and resource.
-- **Where the shape changed**, a component gained a field or a resource was removed, the image cannot be
-  installed. The game starts again in the scene it was in, and the tool says which type stood in the way.
-- **A reload is not play that can be replayed.** A recording being made ends at the reload and says so, and
-  a new one starts from the image. No recording spans two sets of rules.
+  reload cannot ask that, since the rules are what changed, so it compares the shape instead. **The shape is
+  everything the image's contents mean**: the name and the layout of every registered component and
+  resource, and every name the image holds only as a number the SDK gave it at startup, in the order the
+  numbers were given: the scenes, each scene's phases, and the prefabs with their variants. The image
+  carries its shape, and the new program compares it with its own.
+- **Where the shape changed**, the image cannot be installed. A component gained a field, a resource was
+  removed, or a phase was written in before another, so that the number the image holds for its phase would
+  name a different one. The game starts again in the scene it was in, [as a restart does](#the-tool), and
+  the tool says which type, scene, phase or prefab stood in the way. It never resumes in a phase the number
+  happens to reach. A rule's body changed inside the running phase leaves the shape as it was, and resumes
+  in that phase with its clock.
+- **A reload is not play that can be replayed as one run.** A recording being made ends at the reload and
+  says so, and replays under the rules it was made with. A new one starts at the reload, and what it starts
+  from is the image: it holds the image whole, with its shape, in place of the seed, the opening scene and
+  the saved resources' starting values that
+  [a recording from the start](#13-tests-without-a-window-recordings-and-pictures) holds. Its replay
+  installs that image as the reload did and then repeats the input from the image's tick, so it replays on
+  its own under the rebuilt rules, through whatever was spawned and damaged before the reload. A program
+  whose shape differs from the image's refuses the recording with what stood in the way. No recording spans
+  two sets of rules.
+- **On all three targets.** The Mac's process, the Chrome page and the simulator's app each hand over and
+  take the image through the dev link. The simulator is proved to function, as the rest of it is.
 - **In a match a reload is refused**, with the reason: every machine must run the same rules. A game played
   alone, and a host with its players' machines restarted, are how multiplayer code is iterated.
 - The time from a save to play going on is recorded for the 2D starter and for the crowd of 10,000, as a
@@ -3347,7 +3387,7 @@ inside it, and holds no path into the game's folder or an engine checkout, so it
 | Export | Gives | Bar |
 |---|---|---|
 | `--mac` | An app bundle with the game and its cooked store inside. It is not signed: signing and notarising need the maker's own Apple developer identity | Double-click and play, on this Mac |
-| `--web` | A folder any static host serves: the page, the wasm, the cooked store, and the sound mix's module. Its addresses are relative, so it works under any path. A page needs HTTPS or `localhost` for WebGPU and for a match | Godot's web export: copy the folder to a host and send the link |
+| `--web` | A folder any static host serves: the page, the wasm, the cooked store and, from WP18, when the game has sound, the sound mix's module. Its addresses are relative, so it works under any path. A page needs HTTPS or `localhost` for WebGPU and for a match | Godot's web export: copy the folder to a host and send the link |
 | `--ios` | An Xcode project around [GAME-UI](../GAME-UI/DESIGN.md)'s one shell, with the game and its store, which builds and runs on the simulator from `xcodebuild`. A device and the App Store are the maker's own, in Xcode | Opens in Xcode and runs with no edit |
 | `--server` | The game's host with no window, built for Linux, with the file that makes its container image. It keeps [`MATCH-HOSTING`'s launch contract](../MATCH-HOSTING/DESIGN.md#2-the-launch-contract), so the match service starts it | Runs under `MATCH-HOSTING`'s recipe with no edit |
 
@@ -3439,35 +3479,60 @@ client of it.
 
 - **It is the game's connection to the tool that started it.** A game built with `dev` connects out to
   `thrum run` on loopback when it starts: the Mac's process, the Chrome page through the tool's own server,
-  and the simulator's app. The tool is the one place clients reach. A game built without `dev` holds none of
+  the simulator's app, and the offscreen game [`thrum mcp`](#an-agents-connection) starts with no window.
+  The tool is the one place clients reach. A game built without `dev` holds none of
   this code and opens nothing, and `thrum export` and `thrum serve` never turn it on.
-- **Reading is a screen's reading.** The link reads what a frame function could: the world as published, by
-  the names the game registered, with every component and resource given as its fields. It reads published
-  pages on the thread that samples the scene and never waits for a rule. With no client asking, the link
-  costs a tick and a frame nothing.
+- **Reading is a committed read.** Publication cannot serve an inspector: a component is published only if
+  a frame function names it ([section 9](#9-frame-functions-looks-and-the-interface)), so an enemy's
+  cooldown that only a rule uses is on no published page. So the link reads the world itself, as
+  [a save's capture](#10-content-assets-saves-and-settings) does: a request is answered between ticks, from
+  the world as last committed, by the names the game registered, with every registered component and
+  resource given as its fields whether or not any frame function names it. The answer copies what was asked
+  for and no more, entities by prefab or component up to the bound the request gives, and says the
+  committed tick it was read at. It runs in no tick, draws nothing from `Random`, changes nothing and is in
+  no digest, and no rule and no picture waits for another's request: it is answered where the next tick
+  would start. A paused game that commits nothing answers at once. An entity a client watches is the same
+  request made again at each committed tick, for as long as it is watched. With no request standing nothing
+  is copied, and the link costs a tick and a frame nothing.
 - **Changing the world is input at a tick**, the third of [the four sentences](#the-game-at-a-glance). The
-  link can do four things, and each is one a recording holds and a replay repeats:
+  link can do four things to the world, and each is one a recording holds and a replay repeats:
 
   | | What it does | How it enters |
   |---|---|---|
-  | A setting | Sets a shared or a local setting | As a panel edit does ([section 10](#10-content-assets-saves-and-settings)) |
+  | A shared setting | Sets a field of a shared setting | As that machine's panel edit does: a command, admitted at a tick ([section 10](#10-content-assets-saves-and-settings)) |
   | Input | Holds, presses and steers a seat's actions | It fills the action map, as a device does. Rules cannot tell |
   | Time | Pauses, resumes, and steps a number of the game's ticks | The pause of [section 4](#4-scenes-phases-time-and-pause), which a step ends for that many ticks |
   | **A dev edit** | Sets a component or a resource, spawns a prefab, takes an entity out | A new kind of admitted input. Refused by a game built without `dev` |
 
-  In a match only the host's machine sends a dev edit or a shared setting, and every machine admits it, as
-  for a panel edit today.
-- **A picture** is the next frame the engine submits, through [T2 capture](../T2-CAPTURE/DESIGN.md), as
-  `thrum shot` takes it.
+- **A local setting is not the world's, and the link leaves it with its owner.** It belongs to one screen
+  ([section 10](#10-content-assets-saves-and-settings)). The link sets it on the screen of the machine the
+  client is attached to, exactly as that screen's panel does: it changes that screen at once, is kept on
+  that machine, enters no tick, is in no recording and no digest, and reaches no other machine. The link
+  and the game's own panel read and write the one value, so they cannot disagree.
+- **In a match the link has the authority of the screen it is attached to, and no more.** A shared setting
+  is sent only from the machine whose screen may send one: the host's, or under
+  [a host with no window](#smaller-entries) the lowest seat's. It goes the way that screen's panel edit
+  goes, to the host, which admits it at a tick on every machine. The link on any other machine refuses it
+  with the reason. A host with no window is never built with `dev` and has no link and no screen, so
+  nothing reaches it but through a player's machine. A dev edit is sent only from a host's own machine and
+  admitted the same way, and a match under a host with no window refuses one, since that host is not a
+  `dev` build.
+- **A picture** is the next frame the engine submits for the game the link is attached to, through
+  [T2 capture](../T2-CAPTURE/DESIGN.md), as `thrum shot` takes it. The reply carries the image, the
+  committed tick the frame's newer tick is, and the submission's identity, so a client sets a picture
+  beside a read made at the same tick. In a game stepped by the link the frame is encoded after the last
+  stepped tick has committed.
 - **The tick's profile.** Asked for, the SDK times each rule in its written order, by scene and phase, and
   counts entities by prefab. It is two clock reads a rule while a client asks and nothing otherwise. The
   frame's profile is [CREATOR](../CREATOR/DESIGN.md)'s rows, read as built.
 - **Network conditions.** A game in a match can put `TRANSPORT`'s conditioner round its own link: a delay, a
   jitter and a loss rate, set over the dev link for that machine, with the link's round trip, loss, ticks
   run ahead and corrections read back ([ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8)).
-- **The rest of settings is built here**: local settings, and a shared setting's edit admitted at a tick,
-  which WP4 was to build with the 3D panel. A 2D game is tuned long before a 3D one runs, so WP4.2 moves to
-  WP28 with its statement and check as approved when WP28 is given its items.
+- **The rest of settings is built here**: a local setting on the panel, and a shared setting's edit admitted
+  at a tick, which WP4 was to build with the 3D panel. A 2D game is tuned long before a 3D one runs, so
+  WP4.2 moves to WP28 with its statement and check as approved when WP28 is given its items. Local settings
+  themselves are built before it, in WP18, for [the mix](#audio): `Game::local_settings`, `Screen<T>` for
+  one, and its value kept in this machine's storage.
 - **Its messages are documented**, in the book, with a version, so a maker can write a client of their own.
 
 ### An agent's connection
@@ -3480,16 +3545,25 @@ same connection the tools page uses, so a person watching sees what the agent do
 
 | Tool | What an agent gets |
 |---|---|
-| Start and stop | The game on the Mac, in Chrome, or with no window at all, which is `game().test()`'s world stepped as fast as it will go |
+| Start and stop | The game on the Mac, in Chrome, or with no window at all |
 | Check | The check's findings, each with its code, span and suggestion |
 | Entities, a resource | Entities by prefab or component, with their fields; a resource's fields |
-| Settings | Each setting's value and range, and a new value |
+| Settings | Each setting's value and range, and a new value, each with [its owner](#the-dev-link) |
 | Input | A seat's actions held, pressed or steered for a number of ticks |
 | Time | Pause, resume, and a number of ticks stepped |
-| Picture | The next submitted frame, as an image |
+| Picture | The next submitted frame, as an image, with the committed tick it shows |
 | Profile | The tick by rule and the frame by pass |
 | Network | The conditions and the link's figures, in a match |
 | Log | Each error since the last read, with its code |
+
+**With no window, the session is the game run offscreen**, which is what [`thrum shot`](#the-tool) starts,
+kept running. It is `run()` with [T2 capture](../T2-CAPTURE/DESIGN.md)'s offscreen target where the window
+would be: the same world, rules, frame functions, extraction and renderer, built with `dev` and joined to
+the tool by the dev link, with no display and no clock. It is not `game().test()`, which has no device and
+so nothing to submit. It starts paused, and time moves only as the link says: a step runs that many ticks,
+and a resume runs as fast as it will go. So the picture an agent is given is drawn from the world it has
+been stepping and editing, at the tick it stands at, and a fresh shot is never started in its place. It
+needs no screen and no permission, as a shot needs none.
 
 The bar is Unity's and Godot's MCP servers of 2026 and Bevy's remote protocol: an agent finds out why a
 swarm stalls without a person reading a screen to it.
@@ -3503,10 +3577,13 @@ with `Game::dev_key(..)`. They open as a page in a browser beside the game, serv
 which `thrum tools` also opens. One page serves a game on the Mac, in Chrome and on the simulator, where no
 panel could. It has four parts:
 
-- **Entities.** Every entity, grouped by prefab with a count, filtered by component. Picking one shows its
-  components' fields at the shown tick, live. Changing a field is a dev edit.
+- **Entities.** Every entity, grouped by prefab with a count, filtered by component. Picking one shows the
+  fields of every component it has, a rule's own among them, at the committed tick the page names, live.
+  Changing a field is a dev edit.
 - **Profile.** The tick, rule by rule, and the frame, pass by pass, with the counts beside them.
-- **Settings.** Every control the game declares, as the panel has them.
+- **Settings.** Every control the game declares, as the panel has them, each with
+  [its owner](#the-dev-link): a shared one is the world's, and a local one is that of the screen the page
+  is attached to. The page and the game's own panel show one value.
 - **Network.** In a match: the three conditions, and the link's figures over time.
 
 The panel CREATOR built, with its settings and its profiler, stays as it is on the Mac and in Chrome. Nothing
@@ -4880,7 +4957,7 @@ that give the core its shape, and what would change each:
 | Events for the frame, effects under way, `Screen<T>` with the input context, `Shown<L>`, bindings with a pad's, the music and the sounds under way, the built collision of each recent level recipe, the path a followed move gave an entity until its tick ends | The SDK, as this screen's or this machine's state. It is not world state and is in no digest | The ring of recent ticks' events, each cursor, the count of this player's predicted emissions shown for each recent tick, the bursts still playing; on each machine, whether its screen shows the pause, which decides what its sampler counts, which `Player` the machine is and what its profile's slot last held |
 | Saves and recordings | The SDK, in each target's storage | Runs the capture on the world as last committed, writes away from the tick, brings a save in as input, and keeps a profile's slot equal to what the world confirms for its own player, after a tick and after a baseline. It records each pass of the rules check against the rule sources' digest, in the game's build folder |
 | Which matches are running, and each one's invite code | [`MATCH-HOSTING`](../MATCH-HOSTING/DESIGN.md)'s match service | Asks it for a match and for a code's ticket. Keeps this machine's ticket and the token of its stay in the target's storage |
-| What a client of [the dev link](#the-dev-link) asked for, and the conditions put on this machine's link | The SDK, as this machine's state, in a game built with `dev` | Not world state, and in no digest. What a client changes in the world enters as input at a tick |
+| What a client of [the dev link](#the-dev-link) asked for, and the conditions put on this machine's link | The SDK, as this machine's state, in a game built with `dev` | Not world state, and in no digest. What a client changes in the world enters as input at a tick, what it reads of the world is copied between ticks from the world as last committed, and a local setting it sets stays that screen's |
 | The game's scenes, rules, looks and content | The game | — |
 
 Rules run on the world's own thread where the shell has one, as today. Frame functions never wait for them:
@@ -4985,7 +5062,7 @@ of entities beyond what the engine does.
 | Sound | Mixed by `AUDIO`, off the frame and off the tick. A frame function's call queues a voice and returns |
 | A pause | A paused tick that admits input runs the rules marked for it. One that admits nothing moves the committed tick and nothing else, so alone it is not stepped, and a recording keeps the count |
 | A capability left out | Nothing: a 2D game compiles no 3D pass, a game with no interface has no stage, a game without the `multiplayer` feature links no network crate |
-| The dev link | Nothing in a game built without `dev`, which holds none of its code. With it and no client asking, nothing in a tick or a frame. A read is a walk over published pages for what was asked, and the tick's profile is two clock reads a rule while a client asks for it |
+| The dev link | Nothing in a game built without `dev`, which holds none of its code. With it and no client asking, nothing in a tick or a frame. A read is one copy of what was asked, made between ticks from the world as last committed, and the tick's profile is two clock reads a rule while a client asks for it |
 | A reload | The check, the compiler's rebuild, and one world image taken and installed, as a joining machine's is |
 
 **Tripwires**, recorded and investigated while building goes on; none is a pass condition beyond a missing
@@ -5024,21 +5101,21 @@ work packages of other modules that have not started.
 | WP12 | The rest of section 7 and content: the level's recipe and fixed collision, tile maps, a space that meets the level, the character move and the path a followed move leaves, a contact's depth; typed content, its validator and IDs; and a shared setting as a game resource with its defaults, which rules read and a test sets, with no panel. Example D's rules, proved with no window | Nothing |
 | WP22 | [Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows](#compiler-arguments-for-compile-error-fixtures-wp22) | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
-| WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file; the tool and the crate held to one version; every command a message or a guide names; and the book's first chapters, from installing to a first sprite on screen | Its own WP3 |
-| WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; a game built from a registry on this Mac with no path, no git source and no patch; the pinned backend as an opt-in; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
+| WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file into the scene the game had reached; the tool and the crate held to one version at each command's dispatch; every command a message or a guide names, as a maker outside the checkout can run it; and the book's first chapters, from installing to a first sprite on screen | Its own WP3 |
+| WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; the tool installed from a registry on this Mac and a game it makes built from that registry, with no path, no git source and no patch; the pinned backend as an opt-in the running game's capability selection shows; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu). The `ui` feature, the `top-down` template and the book's chapter | `GAME-UI:WP4` |
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick | Its own WP6 |
 | WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, and a 3D match rehearsed with no window | `SESSION:WP7` |
-| WP7 | The iPhone simulator: `thrum run --ios`, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome | `GAME-UI:WP6` |
+| WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome | `GAME-UI:WP6` |
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service, *Host* and *Join* by code and by link, a seat kept through a reload, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
-| WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
+| WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux. An exported game's sound is WP18's to prove, and an export free of the dev link's code is WP28's | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, the guard that keeps it clear of the engine's internals, the opening line of the other modules' guides, and `llms.txt` | Its own WP27, for the playable examples |
-| WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers |
-| WP28 | [The dev link](#the-dev-link), with the rest of settings, dev edits, the tick's profile and network conditions, and [`thrum mcp`](#an-agents-connection) as its first client | Its own WP5, for a match to put conditions on |
+| WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; local settings, which `Mix` is the first of, with `Screen<T>` for one and its value kept on this machine; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
+| WP28 | [The dev link](#the-dev-link), with committed reads, the rest of settings over WP18's local settings, dev edits, the tick's profile and network conditions, and [`thrum mcp`](#an-agents-connection) as its first client, with its offscreen session | Its own WP5, for a match to put conditions on, and WP18, for local settings |
 | WP29 | [The tools page](#the-tools-page), opened by a key | Its own WP28 |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept | Its own WP5, for the world image, and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator, and a recording that starts from the image | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
-| WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the local settings and the admitted edits WP28 builds. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
+| WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the local settings WP18 builds and the admitted edits WP28 builds. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
@@ -5359,8 +5436,14 @@ first work package that has everything it uses, so no item waits on a later one.
   near the camera than far and on the side it stands, a thing's `Sound` starting and stopping with its
   entity and with `disable` and `enable`, `Shown<Sound>` turning one down for one screen, music that
   cross-fades on a change and does not restart when the same track is said again, a pause that holds a
-  thing's `Sound` and leaves the music, and `Mix` set through `Screen<Mix>` kept across a restart; the same
-  through the device on the Mac and in Chrome, with function on the simulator; no audio crate in the closure
+  thing's `Sound` and leaves the music; **local settings, built here:** `Mix` at its declared defaults on
+  a machine with nothing stored, set through `Screen<Mix>` by a frame function, read back changed in the
+  same picture, kept in that machine's storage and read back after a restart with no tick's digest
+  changed, a game's own local setting holding an `f32` kept the same way, and a rule that takes
+  `Screen<Mix>` refused by the compiler; the same
+  through the device on the Mac and in Chrome, with function on the simulator; **an exported game heard:**
+  the `--web` export of a game with sound, served by a plain static server under a path that is not the
+  root with the game's folder out of reach, playing a sound through the device in Chrome; no audio crate in the closure
   of a game with `thrum`'s default features off; and no stall of a frame or a tick while a sound loads,
   recorded as a tripwire. How it sounds is WP19's.
 - **WP8:** the guard's refusals; an unfamiliar change made from the guides alone; the guides' pages for a
@@ -5379,6 +5462,9 @@ first work package that has everything it uses, so no item waits on a later one.
   its edge and no further, a second finger on the other half turns the heading while the first still walks, a
   lifted thumb releases the stick, and a touch on a drawn button presses its action and nothing under it. The
   same on the simulator and on a touch screen in Chrome, drawn clear of the safe areas at each rotation.
+  And [the restart](#the-tool) under `thrum run --ios`: with play taken into a scene the command did not
+  launch, a rule's constant saved, after which the simulator's game starts again in that scene with its
+  value and the new constant read back.
 - **WP26:** a `TestMatch` given a match service that runs inside the test: *Host* from one peer gives a code,
   and two more join by it; a code for another rule-set identity is refused before a link is opened, with the
   lobby's words; a peer whose machine is restarted inside the grace returns to its seat with its score, by the
@@ -5393,11 +5479,11 @@ first work package that has everything it uses, so no item waits on a later one.
   is full.
 - **WP27:** each export run in a folder that holds only the export, with the game's folder and the engine's
   checkout out of reach: the app bundle opened and steered; the web folder served by a plain static server
-  under a path that is not the root, opened in Chrome and steered, with sound; the Xcode project built by
+  under a path that is not the root, opened in Chrome and steered; the Xcode project built by
   `xcodebuild` and run on the simulator; the Linux host built and started by `MATCH-HOSTING`'s service under
   its recipe, joined from the web folder's page by an invite link. An export refused for a failing check and
-  for a stale catalog, each with the step to take. No `dev` code in any export's closure. The size of each,
-  recorded.
+  for a stale catalog, each with the step to take. The size of each, recorded. Sound from the web folder
+  is WP18's proof and an export with none of the dev link's code is WP28's, because WP27 comes before both.
 - **WP25:** the site built from `docs/sdk/` into a folder, with every chapter's code compiled and every
   command the tool's; a page that links into `docs/plans/` or `docs/design/` refused by the guard, with a
   control beside it; each of the other modules' guides opening with the line that sends a game maker to the
@@ -5406,18 +5492,33 @@ first work package that has everything it uses, so no item waits on a later one.
   commissioned by the lead, that makes and changes a 2D game in a folder of its own from the book alone, with
   no engine checkout to read.
 - **WP28:** WP4.2, moved here with its statement and check as approved. Then, with no window: a game built
-  without `dev` whose closure holds none of the link's code and which opens no socket; a client that reads a
+  without `dev` whose closure holds none of the link's code and which opens no socket, and each of WP27's
+  four exports of a game that `thrum run` builds with `dev`, whose closure holds none either; a client that reads a
   crowd's entities by prefab and one entity's components by field, equal to what a `TestGame` reads at that
-  tick; a dev edit that sets a component, admitted at a tick, held by a recording and replayed to the same
+  tick, where one of those components is a cooldown that a rule writes and no frame function names, and no
+  sprite or other look is drawn from it; that entity watched for ten ticks, each answer naming its
+  committed tick and holding that tick's value; a read answered while the game is paused and commits
+  nothing; the digest at every committed tick equal with the reads made and without; a dev edit that sets a component, admitted at a tick, held by a recording and replayed to the same
   digest, and refused by a game built without `dev`; input held for a seat through the link, which a rule
   reads as it reads a key; a pause, three ticks stepped and a resume, with the game's tick as
   [section 4](#4-scenes-phases-time-and-pause) says; the tick's profile naming every rule of the scene in its
   written order, asked for and then not, with the allocation count of a warmed tick equal with the link idle
-  and with `dev` off; in a `TestMatch`, a dev edit and a shared setting sent by a guest refused and by the
-  host admitted on every machine; conditions put on one peer's link, after which its measured round trip
+  and with `dev` off, and equal again once a watch has ended; in a `TestMatch`, a dev edit and a shared
+  setting sent by a guest refused and by the
+  host admitted on every machine; **each setting with its owner:** a local setting set over one peer's link,
+  which changes that peer's screen in its next picture, is in that machine's storage, steps no tick, changes
+  no digest, is absent from the match's recording and leaves the other peers' value as it was, and which
+  that peer's panel then reads as the same value; and in a match started with
+  `start_match_with_no_window()`, a shared setting sent over the lowest seat's link, admitted at one tick on
+  every machine and held by the recording exactly as that seat's panel edit is, the same sent over another
+  seat's link refused with the reason, and a dev edit refused; conditions put on one peer's link, after which its measured round trip
   rises by twice the delay and the match stays equal. Then `thrum mcp` driven by a script as an agent would
-  drive it: the 2D starter started with no window, an entity found, input sent, ticks stepped and the entity
-  found moved, a picture returned that shows it, and the same against the Mac window and the Chrome page.
+  drive it: the 2D starter started with no window, the ship found with its place and the committed tick, a
+  picture taken, input sent, ticks stepped and the ship found moved; a second picture, whose reply names
+  the committed tick of that second read and in which the ship is drawn at the place that read gave, where
+  the first picture shows it at the first place; a dev edit that moves the ship with no tick stepped, shown
+  in the next picture, which a shot started afresh could not show; and the same against the Mac window and
+  the Chrome page.
 - **WP29:** `F1` in a game run by `thrum run` opening the page, and `Game::dev_key` changing and removing the
   key; the page against a game on the Mac, in Chrome and on the simulator; an entity picked in a crowd of
   2,000 and a field changed, seen in the game; a slow rule planted in a scene and found from the profile; a
@@ -5426,10 +5527,21 @@ first work package that has everything it uses, so no item waits on a later one.
 - **WP30:** with a game running alone on the Mac and in Chrome: a rule's constant changed and saved, after
   which play goes on from the same tick with the new value, every entity where it was; a frame function
   changed, likewise; a component given a field, after which the game starts again in its scene and the tool
-  names the component; a save that breaks the check, after which the old game runs on and the finding is
-  printed; a recording being made, which ends at the reload and replays to the tick it ended at; a reload
-  asked for in a match, refused with the reason. The time from the save to play going on, for the 2D starter
-  and the crowd of 10,000, recorded.
+  names the component; **the phase the image names:** in a scene of three phases with play standing in the
+  second, part-way through its clock, a rule's body changed inside that phase, after which play goes on in
+  the second phase with its clock where it was; and a new phase written into the scene's description before
+  the second, with no component or resource changed, after which the game starts again in its scene, the
+  tool names the phase, and at no tick does the new program run the rules of a phase the old one was not
+  in; a save that breaks the check, after which the old game runs on and the finding is
+  printed; **the two recordings of a reload**, made with enemies already spawned and damaged when a rule's
+  constant is saved: the first ends at the reload, says so, and replays under the rules it was made with to
+  the tick it ended at; the second starts from the image, takes an input after the reload that a rule
+  answers, and replays on its own in a test, under the rebuilt rules, from the image through that input to
+  the run's digest at every committed tick, with each enemy's place and damage read back equal at its first
+  tick; and the second refused, with what stood in the way, by a program whose shape differs; a reload
+  asked for in a match, refused with the reason. On the simulator, function alone: the constant saved, and
+  play going on from the same tick with the new value. The time from the save to play going on, for the 2D
+  starter and the crowd of 10,000, recorded.
 - **WP18**, beside the proofs above: a `Music(..)` file with four layers cooked into a track and four layer
   constants; `music.layer(..)` read back by `screen.music()`; in the buffer, a layer brought in a minute
   after its track started, sounding from the minute's frame; and, with a game running, a saved `.wav` heard
@@ -5680,6 +5792,13 @@ modes, including JSON diagnostics, metadata-only checks and compilation of a bin
 
 ## What the next work packages start from
 
+**WP3.** Once [RENDER-2D WP7](../RENDER-2D/DESIGN.md#3-sprite-rows) lands, route Skylark's cooked hero through the
+retained world row. For WP3.10, trace the published pair and host alpha from the frame function to the GPU draw.
+Mark the hero for picture transforms at extraction. Submit its selected frame and picture-local appearance,
+including flash colour and amount, scale and offset, through WP7. WP3.10 follows the SDK's flash across a
+dropped picture and checks the restored geometry and black marking after expiry.
+Refresh the affected Mac, Chrome and offscreen T2 captures. Keep the record drivers with the module's evidence.
+
 **WP23.** WP3 left `cargo play` as an alias that runs `scripts/play_game.py` from an engine checkout. What
 that script does moves into the tool's crate, which the checks name `thrum-cli`, with one integration test
 target, `it`. Both are registered when they land, under
@@ -5687,9 +5806,19 @@ target, `it`. Both are registered when they land, under
 the same code, because WP6's and WP4's items run it. The outside games of WP23.1 to WP23.3 name `thrum` by a
 git source, and the commit being built is not on the remote, so that source is a copy of the commit inside
 the scratch folder. The templates carry the two `[patch]` lines for the pinned backend, and until WP24 a game
-cannot build without them. `thrum`'s changelog starts here, with what a game can now use.
+cannot build without them. `thrum`'s changelog starts here, with what a game can now use. The four SDK
+messages that name `cargo play` today, in `game/assets.rs` and `game/checked.rs`, name the tool's command
+instead, and WP23.5 keeps them so. The restart of WP23.2 and WP23.3 needs a scene that play reaches and the
+command did not launch: the `platformer` template carries two levels, as Skylark does, and the end of the
+first enters the second with its own value. WP23.4 is proved where each command is dispatched, in a game
+folder the test makes, and not on the comparison function alone.
 
 **WP24.** WP24.2's build on the released wgpu crates comes first, because [risk 22](#risks) is found there.
+Its game is made by the tool installed from the registry, so the template's engine line for a tool built
+from a packaged release is built here. The two patched wgpu copies are not on the registry: the template's
+two patch lines name them in Thrum's repository, as WP23's do, through a copy of the commit in the scratch
+folder. The capability record that WP24.2 reads is the running game's, which names each hardware feature
+it admitted.
 The change inside `thrum-render`'s capability code is gating only, under
 [ruling 10](../ARCHITECTURE.md#seam-rulings-for-track-8): with the pinned backend nothing the engine draws
 changes. V1 work packages are open in that crate, so the builder integrates on what has landed and keeps
@@ -5706,7 +5835,8 @@ player's hand. WP5 covers the network connection, WP7 the phone shell and WP15 t
 feature, the `top-down` template and the book's chapter.
 
 **WP4, while parked.** When WP28 is given its items, WP4.2 moves there with its statement and check
-unchanged. Example B and [seam ruling 8](../ARCHITECTURE.md#seam-rulings-for-game-sdk) distinguish the rule's
+unchanged. WP18 has by then built local settings and their storage, for the mix, and WP28 adds the panel's
+side of WP4.2 and the admitted edit. Example B and [seam ruling 8](../ARCHITECTURE.md#seam-rulings-for-game-sdk) distinguish the rule's
 turn between ticks from the decorative turn applied for a picture. The existing starter, stones and
 lighthouse supply the authored scenes and parameter files, and their SDK versions live beside them until
 WP10. WP12 supplies the shared settings resource, and panel edits reach it through tick admission.

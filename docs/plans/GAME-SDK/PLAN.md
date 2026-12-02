@@ -37,6 +37,9 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes. The other course is publishing our patched wgpu copies.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
 - Assumption: code hot reload is a rebuild and a restart that keeps the world, not code patched into a running game, and is refused in a match.
+- Assumption: a code reload keeps the world only while scenes, phases and prefabs keep their order. Otherwise the game restarts in its scene.
+- Assumption: an agent's game with no window is drawn offscreen, so it needs the GPU and no screen.
+- Assumption: a host with no window takes no dev edit. Its shared settings come from the lowest seat's machine.
 - Assumption: the inspector, the profiles and the network panel open as a browser page beside the game, from a key.
 - Assumption: an invite code arrives by a link, a paste or a launch argument. Typing one waits for the text field.
 - Assumption: a Mac app export is not signed, the Xcode project runs on the simulator only, and the book's site is built into a folder. Signing and putting the site on the web are yours.
@@ -72,12 +75,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 ## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
 
 Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md).
-Once [RENDER-2D WP7](../RENDER-2D/DESIGN.md#3-sprite-rows) lands, route Skylark's cooked hero through the
-retained world row. For WP3.10, trace the published pair and host alpha from the frame function to the GPU draw.
-Mark the hero for picture transforms at extraction. Submit its selected frame and picture-local appearance,
-including flash colour and amount, scale and offset, through WP7. WP3.10 follows the SDK's flash across a
-dropped picture and checks the restored geometry and black marking after expiry.
-Refresh the affected Mac, Chrome and offscreen T2 captures. Keep the record drivers with the module's evidence.
+Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## WP23 A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout
 

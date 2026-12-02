@@ -791,7 +791,7 @@
         },
         {
           "id": "WP23.2",
-          "statement": "From the outside `2d` game's folder `thrum run` cooks the template's sheet, writes the catalog, opens the Mac window, and the ship answers steering. With the game running, a saved edit to the sheet's image is on screen with no restart. A saved change to a rule's constant rebuilds, and the game starts again in its scene with the new value read back. A saved rule that does float arithmetic leaves the running game up and prints the check's finding with its code and line. `thrum shot` writes the frame the engine submitted with no window opened. In the outside `platformer` game `thrum run --scene` starts the named level. Record: T2 fixed captures before and after each edit with their submitted ticks, the tool's output, and the picture beside its submission's identity.",
+          "statement": "From the outside `2d` game's folder `thrum run` cooks the template's sheet, writes the catalog, opens the Mac window, and the ship answers steering. With the game running, a saved edit to the sheet's image is on screen with no restart. A saved change to a rule's constant rebuilds, and the game starts again in its scene with the new value read back. A saved rule that does float arithmetic leaves the running game up and prints the check's finding with its code and line. `thrum shot` writes the frame the engine submitted with no window opened. In the outside `platformer` game `thrum run --scene` starts the named level. The same game started by plain `thrum run` launches in its first level, and play is taken from there into its second, a scene entered with a value the command did not name. A rule's constant saved then starts the game again in the second level, with that level's value and the new constant read back from the restarted game, and not in the level it launched in. Record: T2 fixed captures before and after each edit with their submitted ticks, the scene and value the tool restarted with beside the ones it launched with, the tool's output, and the picture beside its submission's identity.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
@@ -802,7 +802,7 @@
         },
         {
           "id": "WP23.3",
-          "statement": "From the outside `2d` game's folder `thrum run --web` builds the same `main` for wasm, serves the page and the store on loopback and prints the address, and the ship answers steering in Chrome. A saved edit to the sheet's image is on screen with no reload. A saved change to a rule's constant rebuilds, and the page reloads into its scene with the new value read back. With the wasm binding tool taken off the path, the command names what is missing and the command that provides it, and installs nothing. Record: T2 fixed captures before and after each edit with their submitted ticks, and the tool's output.",
+          "statement": "From the outside `2d` game's folder `thrum run --web` builds the same `main` for wasm, serves the page and the store on loopback and prints the address, and the ship answers steering in Chrome. A saved edit to the sheet's image is on screen with no reload. A saved change to a rule's constant rebuilds, and the page reloads into its scene with the new value read back. The outside `platformer` game, started by plain `thrum run --web` and played from its first level into its second, reloads after a saved rule's constant into the second level, with that level's value and the new constant read back, and not into the level it launched in. With the wasm binding tool taken off the path, the command names what is missing and the command that provides it, and installs nothing. Record: T2 fixed captures before and after each edit with their submitted ticks, the scene and value the page reloaded with beside the ones it launched with, and the tool's output.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
@@ -813,7 +813,7 @@
         },
         {
           "id": "WP23.4",
-          "statement": "`thrum run`, `thrum check` and `thrum shot` refuse, before anything is cooked or built, a game whose resolved `thrum` is another version than the tool's, and a game whose `thrum` comes from another revision of this repository than the tool was built from. Each refusal names both and gives one command that installs the tool the game needs. A game on the tool's own version and revision is not refused. A store cooked under another version of the cooked form is cooked again and never read. Guard: CPU tests of the comparison on Cargo metadata the test supplies, and of the store's version.",
+          "statement": "Started through the tool's own entry point with their arguments, in a game folder the test makes, `thrum run`, `thrum run --web`, `thrum check` and `thrum shot` each refuse a game whose resolved `thrum` is another version than the tool's, and a game whose `thrum` comes from another revision of this repository than the tool was built from. Each refusal names both and gives one command that installs the tool the game needs. Each comes before anything is cooked, written or built: after it the game's folder and its build folder hold the files they held, byte for byte, and the command started no cook and no build. Started the same way in a game on the tool's own version and revision, each of the four goes on to start its cook or its build, which is the control. A store cooked under another version of the cooked form is cooked again and never read. Guard: CPU tests that run each command's dispatch with Cargo metadata the test supplies, and a test of the store's version.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^version_match::/)' --no-tests=fail",
           "target": "mac-metal",
           "reads": [
@@ -829,7 +829,7 @@
         },
         {
           "id": "WP23.5",
-          "statement": "Every command line that starts `thrum` or `cargo play` in the SDK's messages, in the templates' files, in the pages of `docs/sdk/` and in `docs/SPRITE-SHEETS.md` is accepted by the tool's own argument parser, and a planted line the tool does not accept fails. No message of the SDK names a command the installed tool lacks. Guard: a test that gathers the lines from those four places and parses each.",
+          "statement": "Everything that the SDK's messages, the templates' files, the pages of `docs/sdk/` and `docs/SPRITE-SHEETS.md` tell a maker to run of the game commands is a `thrum` command line that the installed tool's own argument parser accepts. None of the four names `cargo play`, which Cargo finds only inside the engine's checkout: the message for a game with no cooked store, T0613, gives the `thrum` command that cooks one. A planted `thrum` line the tool does not accept fails, and a planted `cargo play` line fails although the tool's parser accepts its arguments. Guard: a test that gathers what those four places tell a maker to run and judges each.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^named_commands::/)' --no-tests=fail",
           "target": "mac-metal",
           "reads": [
@@ -883,7 +883,7 @@
         },
         {
           "id": "WP24.2",
-          "statement": "A game whose manifest holds one engine line, the package by its version, resolves it from a registry on this Mac that holds the packaged files, with no path, no git source and no `[patch]`. `thrum check` passes, `cargo test` passes with the default features off, and `thrum run` opens the Mac window on the released wgpu crates, where the ship answers steering and `thrum check` says which backend the build resolved. The same game with the `pinned-metal` feature and the two patch lines runs on the pinned backend, and `thrum check` says so. The feature without the patch lines is refused with the two lines to add. Record: both manifests, Cargo's resolved sources, a T2 fixed capture of each run and the tool's output.",
+          "statement": "`thrum-cli` is installed by `cargo install` from a registry on this Mac that holds the packaged files, with the engine's checkout out of reach. From that tool `thrum new first --template 2d` writes a game whose manifest names the engine package by the packaged version. Cargo's metadata gives `thrum` and every other engine crate that registry as its source, at that version, with no path and no git source among them. As the template wrote it, with the `pinned-metal` feature and the two patch lines, `thrum check` passes and names the pinned backend, `cargo test` passes, and `thrum run` opens the Mac window, where the ship answers steering and the running game's capability record admits `metal-shader-passthrough` and `metal-pipeline-archive`. With the feature and the two patch lines taken out, so that the manifest holds one engine line and no `[patch]`, `thrum check` passes and names the portable backend, `cargo test` passes with the default features off, and `thrum run` opens the Mac window on the released wgpu crates, where the ship answers steering and the running game's capability record admits neither of the two. The feature without the patch lines is refused with the two lines to add. Record: the install's output, the manifest as written and as edited, Cargo's resolved sources for each, each run's capability record, a T2 fixed capture of each run and the tool's output.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
@@ -894,7 +894,7 @@
         },
         {
           "id": "WP24.3",
-          "statement": "From the same game, resolved from the same registry, `thrum run --web` serves the page and the ship answers steering in Chrome. Record: Cargo's resolved sources, a T2 fixed capture and the tool's output.",
+          "statement": "From the game WP24.2's tool wrote, resolved from the same registry with its manifest as the template wrote it, `thrum run --web` serves the page and the ship answers steering in Chrome. Record: Cargo's resolved sources, a T2 fixed capture and the tool's output.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
@@ -1051,8 +1051,8 @@
         },
         {
           "id": "WP6.10",
-          "statement": "With `thrum`'s `ui` feature off, a game that describes an interface still builds, its `TestScreen` tests pass and its closure holds no interface crate. With the default features the interface is drawn. `thrum new --template top-down` writes a game with a hero among a crowd and a status display, whose check and tests pass as written. The book has its chapter on a status display and a menu, with every command the tool's and every code block compiled. Guard: the closure test, the tool's test of its templates, and the guides' script suite.",
-          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^feature_closure::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
+          "statement": "A game that describes an interface builds under three sets of `thrum`'s features, and Cargo's resolved closure is read for each. With the default features off, its `TestScreen` tests pass and the closure holds neither the renderer nor the interface crate. With `play` on and `ui` off, the closure holds the renderer and no interface crate, so a game that draws does not link the interface it turned off. With the default features, the closure holds both. `thrum new --template top-down` writes a game with a hero among a crowd and a status display, whose check and tests pass as written. The book has its chapter on a status display and a menu, with every command the tool's and every code block compiled. Guard: the closure test over the three feature sets, a build of `thrum` with `play` on and `ui` off, the tool's test of its templates, and the guides' script suite.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^feature_closure::/)' --no-tests=fail && cargo check --locked --offline -p thrum --no-default-features --features play && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::/)' --no-tests=fail && python3 scripts/test_sdk_guides.py",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
