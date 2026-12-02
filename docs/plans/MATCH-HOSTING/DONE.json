@@ -22,7 +22,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -35,7 +37,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.3",
@@ -48,7 +52,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.4",
@@ -61,7 +67,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.5",
@@ -91,7 +99,9 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP2/check.py linux-conformance",
           "target": "stand_in:linux-host",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP2.2",
@@ -117,7 +127,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

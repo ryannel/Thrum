@@ -25,21 +25,21 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "0a7935f474402115a58811a36dce6928b5dfc31e5d6b4d3697e029ae7d0e379e",
+      "definitions": "f8b46424427c98a2e388c577183437f64dd1883a00fda9cc1e831d349bfb0152",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan nine game-SDK requirements, R1-R9, found by the first standalone game built on Thrum (the swarm-survival game, its ",
-        "at": "2026-12-02T04:23:19Z"
+        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 9",
+        "at": "2026-12-02T07:26:52Z"
       }
     },
     "WP2": {
-      "definitions": "a603d80a6fb0d190feb4a84d6ed1abb53857e522266da3930b030e1a3a1f0656",
+      "definitions": "5859ec4bc60ca6a43640ad9e6e7e3592d2195959a135985868498b7c4794d56f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan nine game-SDK requirements, R1-R9, found by the first standalone game built on Thrum (the swarm-survival game, its ",
-        "at": "2026-12-02T04:23:19Z"
+        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 9",
+        "at": "2026-12-02T07:26:52Z"
       },
       "ends_stretch": true
     }
@@ -48,10 +48,14 @@
     {
       "task": "Plan nine game-SDK requirements, R1-R9, found by the first standalone game built on Thrum (the swarm-survival game, its own repo). Source, read it whole: /Users/ryannel/Workspace/thrum/tmp/lead/ENGINE-FEEDBACK-78d7bf6.md (snapshot of /Users/ryannel/Workspace/swarm-game/ENGINE-FEEDBACK.md at 78d7bf6). Each entry gives the need, what exists today with file references, and how much it blocks the game. The owner's words (2 Dec, relayed by the game's session): \"when we miss something we'd expect a mature trend leading game engine to provide then we give that as a requirement to thrum to support. We're going to build out and harden thrum through this work. It's a dog fooding exercise.\" and \"We want thrum to have an amazing developer experience for people building games. how should thrum be packaged for them in 2026 if we look towards trend modern leading game engines as examples.\" Priority order R1..R9: R1 one `thrum` crate on crates.io with features (multiplayer, menus, sound through it); R2 one CLI new/run/export/serve/check with cooking and hot reload; R3 self-contained user docs; R4 multiplayer a game turns on, mixed Mac/Chrome/iOS-sim, invite codes, rejoin; R5 in-game inspector/profiler/tweak/network panels; R6 hosting: headless host, lobby, WebTransport certificates; R7 agent DX (llms.txt, MCP into a running game); R8 gamepad and touch stick; R9 adaptive music and audio cooking. The game needs R1 and R2 first (sprites, cooking, Mac/Chrome launch), then R4 and R6 for co-op. Place each in the module that owns it (GAME-SDK and existing modules first; a new module only where nothing owns it), with designs that start from what modern leading engines offer in 2026, and work packages ordered so the game can move its pinned dependency forward as each lands. Publishing to crates.io is the owner's decision: plan up to a publish-ready crate and flag the publish step for the owner.",
       "at": "2026-12-02T04:23:19Z"
+    },
+    {
+      "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 9 Must Fix findings. Revise MATCH-HOSTING and GAME-SDK wherever those findings call for a plan change.",
+      "at": "2026-12-02T07:26:52Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T04:23:19Z"
+    "at": "2026-12-02T07:26:52Z"
   }
 }
