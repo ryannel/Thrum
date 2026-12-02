@@ -6,12 +6,7 @@ pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const REVISION: &str = env!("THRUM_TOOL_REVISION");
 pub(crate) const URL: &str = env!("THRUM_TOOL_SOURCE");
 
-/// Check before any operation that can cook, generate a file or build the game.
-pub(crate) fn require_match(
-    info: &Value,
-    game: &Value,
-    legacy: Option<&Path>,
-) -> Result<(), String> {
+pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, String> {
     let id = game["id"]
         .as_str()
         .ok_or("Cargo metadata omitted the game package ID")?;
@@ -19,7 +14,7 @@ pub(crate) fn require_match(
         .as_array()
         .and_then(|nodes| nodes.iter().find(|node| node["id"] == id))
         .ok_or("Cargo metadata omitted the game's resolution")?;
-    let engine = node["deps"]
+    node["deps"]
         .as_array()
         .into_iter()
         .flatten()
@@ -29,7 +24,16 @@ pub(crate) fn require_match(
                 .iter()
                 .find(|package| package["id"] == dep["pkg"] && package["name"] == "thrum")
         })
-        .ok_or("the game must depend on thrum")?;
+        .ok_or_else(|| "the game must depend on thrum".into())
+}
+
+/// Check before any operation that can cook, generate a file or build the game.
+pub(crate) fn require_match(
+    info: &Value,
+    game: &Value,
+    legacy: Option<&Path>,
+) -> Result<(), String> {
+    let engine = resolved_thrum(info, game)?;
     let version = engine["version"]
         .as_str()
         .ok_or("Cargo metadata omitted the thrum version")?;

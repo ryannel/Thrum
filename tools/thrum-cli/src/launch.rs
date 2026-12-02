@@ -16,6 +16,7 @@ use crate::{
     args::{GameCommand, Mode},
     catalog, metadata,
     rules::{Cargo, has_kind, probe::messages, text},
+    source,
 };
 
 pub(crate) fn run(
@@ -295,6 +296,17 @@ pub(super) fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool) -> Result<PathB
         build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
     }
     let artifacts = messages(&mut build)?;
+    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
+    if !artifacts.iter().any(|artifact| {
+        artifact["reason"] == "compiler-artifact" && artifact["package_id"] == sdk["id"]
+    }) {
+        // A manifest or lockfile save may have raced Cargo's build.
+        // Never start an executable that did not build with the admitted SDK.
+        metadata::matched_locked(cargo.directory, cargo.legacy)?;
+        return Err(
+            "Cargo did not build the game with the checked SDK; save again to rebuild".into(),
+        );
+    }
     let artifact = artifacts
         .iter()
         .find(|artifact| {

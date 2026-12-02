@@ -9,6 +9,7 @@ use syn::{Attribute, Item, Macro, spanned::Spanned, visit::Visit};
 use crate::{
     Result,
     catalog::{self, Assets},
+    source,
 };
 
 const PROFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/portable-profile.toml"));
@@ -473,12 +474,7 @@ fn source_path(root: &Path, name: &str) -> std::path::PathBuf {
 }
 
 fn rules_manifest(cargo: &Cargo<'_>) -> Result<String> {
-    let sdk = cargo.metadata["packages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|package| package["name"] == "thrum")
-        .ok_or("thrum missing from resolved packages")?;
+    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     let (dependency, patches) = if let Some(source) = sdk["source"].as_str() {
         let (git, rev) = source
             .strip_prefix("git+")
