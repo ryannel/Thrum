@@ -517,7 +517,7 @@
     {
       "id": "WP7",
       "name": "Discarded frames leave a partially uploaded edit unchanged",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "On Metal, the host that discards encoded frames and the control that skips rendering switch on the same submission and draw byte-identical pixels, independently of loader scheduling.",
       "items": [
         {
@@ -529,8 +529,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP7/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
