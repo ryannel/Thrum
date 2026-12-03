@@ -173,7 +173,7 @@ impl Display {
             for (index, group) in description.iter().enumerate() {
                 let node = self.group(index, group);
                 if group.place == Place::Modal {
-                    root.children[0].children.push(node);
+                    root.children.last_mut().expect("modal scope").children.push(node);
                 } else if modal {
                     root.children.insert(root.children.len() - 1, node);
                 } else {

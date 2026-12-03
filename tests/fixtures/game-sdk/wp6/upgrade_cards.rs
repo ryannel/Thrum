@@ -11,7 +11,8 @@ fn main() -> Result {
             scene.players().spawn(hero).control(steer);
             scene.on_enter(deal);
             scene.rules(take.even_when_paused());
-            scene.each_frame((score, show));
+            scene.each_frame(score);
+            scene.each_frame(show);
         })
         .run()
 }
