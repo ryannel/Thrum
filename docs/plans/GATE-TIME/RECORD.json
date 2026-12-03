@@ -2626,7 +2626,7 @@
         {
           "verdict": "fail",
           "commit": "98fed413930a995619fb9cde0f700dedb698d63f",
-          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review-1.md",
           "items": {
             "WP25.1": "pass",
             "WP25.2": "fail"
@@ -2659,6 +2659,40 @@
             "turns": 1
           },
           "at": "2026-12-03T01:16:20Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "9b587531465dc2d5785a962370fe43d8ac2ba8c7",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "An unbound batch that restores a build input is classified as plan-only",
+              "item": "WP25.2",
+              "different": "Both previous fixture defects are fixed. The production reader skips an actual unbound push when the endpoint non-plan trees match, even though its Git range touched the xtask README.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25.1 passes. The warm Mac check compiled three workspace packages, all selected, and the old launcher preserved all 299 retained test units. WP25.2 fails because the window reader can award a pass after an unverified batch edits and restores a build input, allowing a later landing to take its slot.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 77701,
+            "cached": 1507456,
+            "output": 9069,
+            "turns": 1
+          },
+          "at": "2026-12-03T01:43:46Z"
         }
       ],
       "authorised": {

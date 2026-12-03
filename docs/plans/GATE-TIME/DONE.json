@@ -1185,7 +1185,7 @@
     {
       "id": "WP25",
       "name": "A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP25.1",
@@ -1204,22 +1204,19 @@
           "check": "(cd scripts && python3 -m unittest test_merge_window) && python3 - <<'PY'\nimport json\nimport subprocess\nimport sys\n\nfrozen = '.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen'\ndone = subprocess.run([sys.executable, '.orchestrate/evidence/GATE-TIME/WP18/verify_window.py',\n                       f'{frozen}/post-WP22', '--archive', f'{frozen}/archive'],\n                      capture_output=True, text=True)\ntry:\n    audit = json.loads(done.stdout)\nexcept ValueError:\n    raise SystemExit(done.stdout + done.stderr)\nprint({key: audit[key] for key in ('verdict', 'count', 'remaining', 'median_seconds', 'over_300', 'gaps')})\nkept = audit['count'] == 14 and audit['over_300'] == 12 and abs(audit['median_seconds'] - 578.4) < 0.05\nraise SystemExit(0 if kept and audit['gaps'] == [] else 1)\nPY",
           "ask": "In the expiry fixture, does each of the three windows reproduce from its own marker while routine records expire? Do the three settings pushes of the post-WP22 window read as excluded, each with a retained diff that changes only `ORCHESTRATE.md`? In the reader's suite, does each of the three unbound ranges the statement names reserve a slot, and does one that changes the configured command? Compare `WP5/post-WP25/activation.json` and the live collector's newest window with the main push that enabled the corrected cache. Do the tip, the UTC time and the command agree?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP25/review-fix/window-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Game UI README fixture also pushes settings changes",
+          "name": "An unbound batch that restores a build input is classified as plan-only",
           "item": "WP25.2",
-          "repeat": false
-        },
-        {
-          "name": "Fetch fixture no longer restores the original non-plan tree",
+          "different": "Both previous fixture defects are fixed. The production reader skips an actual unbound push when the endpoint non-plan trees match, even though its Git range touched the xtask README.",
           "repeat": false
         }
       ]
