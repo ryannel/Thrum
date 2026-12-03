@@ -1,5 +1,10 @@
 # TEST-SUPPORT log
 
+- 2026-12-03 WP8 review fix: a broken startup pipe now reaches the owner's cleanup instead of killing the
+  owner before it can reclaim the root. Verified the deterministic closed-reader guard before and after the
+  fix, the unchanged two-child check, and the reviewer's three startup kills on the Mac.
+  [Fresh proof](../../../.orchestrate/evidence/TEST-SUPPORT/WP8/review-fix/README.md).
+
 - 2026-12-03 WP8 moved the four cooked test roots to opt-in Mac scratch ownership outside each case's
   process group. Verified on the Mac: a killed case's root disappeared after reaping while the live
   case reread its bytes and removed its own root on normal drop. Inspected all four constructor routes.

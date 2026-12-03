@@ -482,8 +482,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(=tests::terminated_cooked_scratch_preserves_live_case)'",
           "ask": "Do the four cooked-root constructors use the same cleanup path exercised by the two-child test, with the directory owner outside the killed process group?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP8/review-fix/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review.md"
         }
