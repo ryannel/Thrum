@@ -12,7 +12,7 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
     let status = json!({"request": "status"});
     let discover = |game: &mut Game| {
         let catalog = game.request(json!({"request": "catalog"}));
-        assert_eq!(catalog["result"]["prefabs"], json!(["enemy"]));
+        assert_eq!(catalog["result"]["prefabs"], json!(["crate", "enemy"]));
         catalog["tick"].clone()
     };
     assert_eq!(discover(&mut game), 0);
@@ -43,7 +43,7 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
         game.oracle("tick");
         let after_tick = game.request(status.clone());
         let now = after_tick["result"]["profile_work"].as_u64().unwrap();
-        assert_eq!(now - work, 7, "two clock reads per rule and a prefab count");
+        assert_eq!(now - work, 8, "two clock reads per rule and a prefab count");
         work = now;
         let reports = std::mem::take(&mut game.events);
         assert_eq!(reports.len(), 3);
@@ -58,11 +58,11 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
                 .map(|value| {
                     assert!(value["nanos"].is_u64(), "{value}");
                     assert!(value.get("phase").is_some(), "{value}");
-                    assert_eq!(value["scene"], "()");
+                    assert!(value["scene"].as_str().unwrap().ends_with("::Room"));
                     value["rule"].as_str().unwrap().rsplit("::").next().unwrap()
                 })
                 .collect();
-            assert_eq!(&names[1..], ["cool", "ordinary", "marked"]);
+            assert_eq!(&names[1..], ["cool", "ordinary", "marked", "exit_room"]);
             assert!(
                 rules[1..]
                     .iter()
@@ -96,4 +96,64 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
     println!(
         "warmed tick allocation counts: plain {baseline}, attached {idle}, unsubscribed {ended}; profile work after last subscription: {stopped}"
     );
+}
+
+#[test]
+fn transition_profile_keeps_both_scenes_in_written_order_and_replays() {
+    let mut game = Game::start(true, None);
+    let subscription = game.request(json!({"request": "watch_profile"}));
+    let transition = game.request(json!({
+        "request": "set_resource", "name": "Travel", "field": ["shopping"], "value": true,
+    }));
+    let status = json!({"request": "status"});
+    let measure = |game: &mut Game| {
+        let reports = game.drain_events();
+        assert_eq!(reports.len(), 1);
+        let report = &reports[0];
+        assert_eq!(report["id"], subscription["id"]);
+        assert_eq!(report["tick"], transition["tick"]);
+        assert_eq!(report["result"]["prefabs"], json!({"crate": 0, "enemy": 0}));
+        let rows = report["result"]["rules"].as_array().unwrap();
+        let names: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                assert!(row["nanos"].is_u64(), "{row}");
+                (
+                    row["scene"].as_str().unwrap().rsplit("::").next().unwrap(),
+                    row["rule"].as_str().unwrap().rsplit("::").next().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            &names[1..],
+            [
+                ("Room", "cool"),
+                ("Room", "ordinary"),
+                ("Room", "marked"),
+                ("Room", "exit_room"),
+                ("Shop", "enter_shop"),
+                ("Shop", "ordinary"),
+            ]
+        );
+        assert_eq!(rows[1]["phase"]["$variant"], "Active");
+        assert_eq!(rows[5]["phase"]["$variant"], "Open");
+        assert!(
+            rows[1..=4]
+                .iter()
+                .any(|row| row["nanos"].as_u64().unwrap() > 0)
+        );
+        assert!(rows[5]["nanos"].as_u64().unwrap() > 0);
+        assert_eq!(rows[6]["nanos"], 0);
+    };
+    measure(&mut game);
+    assert_eq!(game.request(status.clone())["result"]["profile_work"], 12);
+    let travel = game.request(json!({"request": "resource", "name": "Travel"}));
+    assert_eq!(
+        travel["result"],
+        json!({"shopping": false, "exits": 1, "entries": 1})
+    );
+    game.oracle("rewind");
+    game.oracle("replay");
+    measure(&mut game);
+    assert_eq!(game.request(status)["result"]["profile_work"], 24);
 }

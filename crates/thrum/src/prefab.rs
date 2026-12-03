@@ -61,20 +61,35 @@ impl<N: Data> Data for Prefab<N> {
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
         self.declaration.key.write(writer);
     }
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        self.declaration.name.into()
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> Result<Self> {
+        let name: String = crate::dev::scalar(&[], value)?;
+        declaration_for::<N>(|item| item.name == name)
+            .ok_or_else(|| Error::invalid(name, "no declared prefab with that requirement"))
+    }
+
     fn read(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
         let key = u128::read(reader)?;
-        let declaration = DECLARATIONS
-            .lock()
-            .expect("prefab declarations")
-            .iter()
-            .copied()
-            .find(|item| item.key == key && item.requirement == N::SCHEMA_ID)
-            .ok_or_else(|| reader.missing("prefab"))?;
-        Ok(Self {
-            declaration,
-            need: PhantomData,
-        })
+        declaration_for::<N>(|item| item.key == key).ok_or_else(|| reader.missing("prefab"))
     }
+}
+
+fn declaration_for<N: Data>(matches: impl Fn(&Declaration) -> bool) -> Option<Prefab<N>> {
+    let declaration = DECLARATIONS
+        .lock()
+        .expect("prefab declarations")
+        .iter()
+        .copied()
+        .find(|item| item.requirement == N::SCHEMA_ID && matches(item))?;
+    Some(Prefab {
+        declaration,
+        need: PhantomData,
+    })
 }
 
 #[doc(hidden)]

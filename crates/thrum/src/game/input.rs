@@ -55,7 +55,19 @@ impl Sampler {
         player: Player,
         action: &crate::dev::SeatAction,
     ) -> crate::Result {
-        self.maps.dev_control(player, action).map(drop)
+        self.maps
+            .dev_control(player, action, &action.edit)
+            .map(drop)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(super) fn neutralize_dev_control(
+        &mut self,
+        hold: &crate::dev::LinkedAction,
+    ) -> crate::Result {
+        self.maps
+            .dev_control(hold.player, &hold.action, &hold.action.edit.neutral())
+            .map(drop)
     }
 
     #[cfg(feature = "dev")]
@@ -63,8 +75,8 @@ impl Sampler {
         &self,
         player: Player,
         action: &crate::dev::SeatAction,
-    ) -> crate::Result<&'static str> {
-        self.maps.clone().dev_control(player, action)
+    ) -> crate::Result<(&'static str, Option<crate::InputContext>)> {
+        self.maps.clone().dev_control(player, action, &action.edit)
     }
 
     pub(super) fn finish(&mut self) {

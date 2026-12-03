@@ -205,6 +205,14 @@ impl ScreenInput {
         }
     }
 
+    pub(crate) fn binding_epoch(&self, context: Option<InputContext>) -> Option<u64> {
+        match context {
+            None => Some(0),
+            Some(context) if context == self.context => Some(self.epoch),
+            Some(_) => None,
+        }
+    }
+
     pub(crate) const fn accepts_play_presses(&self) -> bool {
         !self.paused
     }
@@ -304,8 +312,7 @@ impl<'a> DeviceInput<'a> {
     }
 
     fn active(&self) -> bool {
-        self.context
-            .is_none_or(|context| context == self.screen.context)
+        self.screen.binding_epoch(self.context).is_some()
     }
 
     fn key(&self, name: &str) -> KeyState {

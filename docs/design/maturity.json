@@ -30,11 +30,11 @@
   },
   "game_sdk_dev_link": {
     "scope": "GAME-SDK WP28 windowless dev link and typed settings",
-    "implementation": "The tool connects to a development game over loopback. Committed reads use registered columns and resources. Dev edits and shared settings enter as retained tick input. Local settings belong to Screen<T> and its machine file. Tick profiling starts and stops with subscriptions.",
-    "correctness": "Windowless guards cover bounded reads and watches, matching digests under observation, replay and resend of edits, admission during pause with its clock held, device-equivalent input, file reopen, and build closures and connection refusal without dev.",
+    "implementation": "The tool connects to a development game over loopback. Committed reads include the read-only scene entry and per-player departures. Dev edits and shared settings enter as retained tick input. Local settings belong to Screen<T> and its machine file. Subscription-driven tick profiles include both scenes on a transition.",
+    "correctness": "Windowless guards cover bounded reads and watches, matching digests under observation, replay and resend of edits, admission during pause with its clock held, device-equivalent input across context and pause changes, settings file reopen, and build closures and connection refusal without dev.",
     "visuals": "No live window, browser or visual claim. WP29 owns attachment to the window and browser.",
-    "device": "Native CPU on the Apple M3 Max. The warmed fixture tick allocated 21 times in each case: plain build, attached-idle dev build and dev build after unsubscribing. The profile did seven counted operations per active tick and none for the twelve measured ticks after the last subscription ended.",
-    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP28/index.md"
+    "device": "Native CPU on the Apple M3 Max. The warmed fixture tick allocated 27 times in each case: plain build, attached-idle dev build and dev build after unsubscribing. Profiling counted eight operations per ordinary subscribed tick, 12 for a subscribed transition tick, and none for the twelve measured ticks after the last subscription ended.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP28/review-3-fix/index.md"
   },
   "game_sdk_2d_play": {
     "scope": "GAME-SDK WP3 checked play, screen state and retained 2D sprites",

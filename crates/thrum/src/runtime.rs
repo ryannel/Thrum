@@ -202,28 +202,6 @@ impl Resources {
         }
     }
 
-    #[cfg(feature = "dev")]
-    pub(crate) fn named(&self, name: &str) -> Result<&dyn Value> {
-        let mut values = self
-            .active()
-            .filter(|slot| crate::dev::names_match(slot.value.name(), name));
-        let found = values
-            .next()
-            .ok_or_else(|| crate::Error::invalid(name, "no active resource by that name"))?;
-        if values.any(|slot| slot.value.id() != found.value.id()) {
-            return Err(crate::Error::invalid(
-                name,
-                "ambiguous resource, use its full name",
-            ));
-        }
-        Ok(found.value.as_ref())
-    }
-
-    #[cfg(feature = "dev")]
-    pub(crate) fn dev_names(&self) -> impl Iterator<Item = &'static str> {
-        self.active().map(|slot| slot.value.name())
-    }
-
     pub(crate) fn admit_setting(&mut self, value: &dyn Value) -> Result {
         let slot = self
             .0
@@ -549,6 +527,37 @@ impl State {
             .as_ref()
             .and_then(|scene| scene.0.any().downcast_ref())
             .or_else(|| self.resources.get::<T>())
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_resources(&self) -> impl Iterator<Item = (&dyn Value, bool)> {
+        let scene = self.scene_value.as_ref().map(|scene| scene.0.as_ref());
+        scene
+            .into_iter()
+            .map(|value| (value, true))
+            .chain(self.resources.active().filter_map(move |slot| {
+                let value = slot.value.as_ref();
+                scene
+                    .is_none_or(|scene| scene.id() != value.id())
+                    .then_some((value, false))
+            }))
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_resource(&self, name: &str) -> Result<(&dyn Value, bool)> {
+        let mut values = self
+            .dev_resources()
+            .filter(|(value, _)| crate::dev::names_match(value.name(), name));
+        let found = values
+            .next()
+            .ok_or_else(|| crate::Error::invalid(name, "no active resource by that name"))?;
+        if values.any(|(value, _)| value.id() != found.0.id()) {
+            return Err(crate::Error::invalid(
+                name,
+                "ambiguous resource, use its full name",
+            ));
+        }
+        Ok(found)
     }
 
     pub(crate) fn count_random_run(&mut self, name: &str) -> u64 {

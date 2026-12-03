@@ -21,6 +21,7 @@ type InspectColumn = fn(
 ) -> Option<Result<crate::dev::FieldValue>>;
 #[cfg(feature = "dev")]
 type PrepareComponentEdit = fn(
+    &crate::content::Catalog,
     &Bindings,
     &thrum_core::sim::WorldRead<'_>,
     thrum_core::Handle,
@@ -70,7 +71,7 @@ impl Column {
                     .ok()
             },
             #[cfg(feature = "dev")]
-            edit: |bindings, world, handle, field, value| {
+            edit: |content, bindings, world, handle, field, value| {
                 if TypeId::of::<T>() == TypeId::of::<crate::Player>()
                     || TypeId::of::<T>() == TypeId::of::<crate::prefab::Origin>()
                 {
@@ -84,6 +85,7 @@ impl Column {
                     .map_err(|error| Error::invalid(type_name::<T>(), error.to_string()))?;
                 next.dev_edit(field, value)?;
                 crate::runtime::check_value(&next)?;
+                content.check_value(&next, || type_name::<T>().to_owned())?;
                 Ok(std::sync::Arc::new(crate::dev::SetComponent(next)))
             },
             schema: || {

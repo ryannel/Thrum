@@ -178,7 +178,7 @@ fn per_player_reads_project_the_committed_value_of_an_occupied_seat() {
     assert_eq!(whole["tick"], 1);
     assert_eq!(
         whole["result"],
-        json!({"0": {"player": {"seat": 0, "stay": 1}, "value": {"points": score}}})
+        json!({"0": {"player": {"seat": 0, "stay": 1}, "value": {"points": score}}, "departed": []})
     );
     let field = game.request(json!({
         "request":"resource", "name":name, "field":["0","value","points"],
@@ -191,4 +191,91 @@ fn per_player_reads_project_the_committed_value_of_an_occupied_seat() {
     assert_eq!(absent["tick"], whole["tick"]);
     assert!(absent["error"].is_string());
     assert_eq!(game.oracle("snapshot")["game"], state["game"]);
+}
+
+#[test]
+fn active_scene_entry_is_discoverable_and_read_only() {
+    let mut game = Game::start(true, None);
+    let initial = game.oracle("scene");
+    let catalog = game.request(json!({"request": "catalog"}));
+    let resources = catalog["result"]["resources"].as_array().unwrap();
+    let room = resources
+        .iter()
+        .find(|name| name.as_str().unwrap().ends_with("::Room"))
+        .unwrap();
+    let field = json!({"request": "resource", "name": room, "field": ["number"]});
+    let read = game.request(field.clone());
+    assert_eq!(read["tick"], 0);
+    assert_eq!(read["result"], initial["room"]);
+    let refused = game.exchange(json!({
+        "request": "set_resource", "name": room, "field": ["number"], "value": 44,
+    }));
+    assert_eq!(refused["tick"], 0);
+    assert!(refused["error"].as_str().unwrap().contains("read-only"));
+    assert_eq!(game.oracle("scene"), initial);
+
+    game.request(json!({
+        "request": "set_resource", "name": "Travel", "field": ["shopping"], "value": true,
+    }));
+    let missing = game.exchange(field);
+    assert_eq!(missing["tick"], 1);
+    assert!(missing["error"].is_string());
+    let active = game.oracle("scene");
+    let read = game.request(json!({"request": "resource", "name": "Shop"}));
+    assert_eq!(read["tick"], 1);
+    assert_eq!(read["result"], json!({"number": active["shop"]}));
+    let catalog = game.request(json!({"request": "catalog"}));
+    let resources = catalog["result"]["resources"].as_array().unwrap();
+    assert!(!resources.contains(room));
+    assert!(
+        resources
+            .iter()
+            .any(|name| name.as_str().unwrap().ends_with("::Shop"))
+    );
+    assert_eq!(game.oracle("scene"), active);
+}
+
+#[test]
+fn departed_value_has_the_typed_lifetime_and_player_identity() {
+    let mut game = Game::start(true, None);
+    let departure = game.oracle("depart");
+    let catalog = game.request(json!({"request":"catalog"}));
+    let name = catalog["result"]["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|name| name.as_str().unwrap().contains("::PerPlayer<"))
+        .unwrap();
+    let whole = json!({"request": "resource", "name": name});
+    let read = game.request(whole.clone());
+    assert_eq!(read["tick"], 2);
+    assert_eq!(
+        read["result"]["departed"],
+        json!([
+            {"player": {"seat": departure["seat"], "stay": 1}, "value": {"points": departure["score"]}}
+        ])
+    );
+    assert_eq!(departure["score"], 31);
+    assert!(read["result"].get("1").is_none());
+    let value = game.request(json!({
+        "request": "resource", "name": name, "field": ["departed", "0", "value", "points"],
+    }));
+    assert_eq!(value["tick"], 2);
+    assert_eq!(value["result"], departure["score"]);
+    let refused = game.exchange(json!({
+        "request": "set_resource", "name": name, "field": ["departed", "0", "value", "points"], "value": 7,
+    }));
+    assert_eq!(refused["tick"], 2);
+    assert!(refused["error"].is_string());
+    assert_eq!(
+        game.request(whole.clone()),
+        json!({
+            "id": refused["id"].as_u64().unwrap() + 1, "tick": 2, "result": read["result"],
+        })
+    );
+
+    game.oracle("tick");
+    let advanced = game.request(whole);
+    assert_eq!(advanced["tick"], 3);
+    assert_eq!(advanced["result"]["departed"], json!([]));
 }

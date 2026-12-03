@@ -1451,3 +1451,9 @@
 - Device and dev-link edges use the presser screen's pause eligibility. A down during pause stays blocked until release, while an edge made in play before pause is retained once.
 - Bounded reads use spawn order after slot reuse. The link projects occupied per-player values without exposing roster edits, admits whole arrays, tuples and tagged enum values, and constructs durations in options and lists. Catalog discovery returns registered names without a census.
 - All four items passed on the windowless Apple M3 Max. The warmed allocation count was 25 in each of the three configurations. [Target checks and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-2-fix/index.md)
+
+### WP28 third review repairs
+
+- Linked controls now obey the same input context and pause eligibility as keys. The loopback guard compares typed snapshots and digests before and after context changes, on explicit paused steps and after resume.
+- Committed resource reads include the active scene entry and the departure-tick player identity and value. Prefab names round-trip through plain, optional and bounded-list fields. Registered world names and referenced content IDs are covered by admission and replay guards.
+- Transition profiles retain the outgoing and incoming rule rows, in each scene's written order and phase. The native CPU guards compare both sides on a live tick and its replay, and measure equal allocation counts across the three warmed cases. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-3-fix/index.md)

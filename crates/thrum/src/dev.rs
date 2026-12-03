@@ -90,11 +90,12 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 pub(crate) struct Profile {
     pub(crate) active: bool,
     rows: Box<[AtomicU64]>,
+    starting_scene: AtomicUsize,
     work: AtomicU64,
 }
 
@@ -102,6 +103,7 @@ impl Profile {
     pub(crate) fn new(slots: usize) -> Self {
         Self {
             active: true,
+            starting_scene: AtomicUsize::default(),
             rows: (0..slots).map(|_| AtomicU64::default()).collect(),
             work: AtomicU64::default(),
         }
@@ -117,10 +119,15 @@ impl Profile {
         self.rows[index].fetch_add(u64::try_from(nanos).unwrap_or(u64::MAX), Relaxed);
     }
 
-    pub(crate) fn begin_tick(&self) {
+    pub(crate) fn begin_tick(&self, scene: usize) {
+        self.starting_scene.store(scene, Relaxed);
         for row in &self.rows {
             row.store(0, Relaxed);
         }
+    }
+
+    pub(crate) fn starting_scene(&self) -> usize {
+        self.starting_scene.load(Relaxed)
     }
 
     pub(crate) fn nanos(&self, index: usize) -> u64 {
@@ -146,7 +153,7 @@ pub(crate) struct RuleTime {
 
 /// Sampled control changes accepted by the dev link.
 #[doc(hidden)]
-#[derive(Clone, Copy, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ActionEdit {
     /// Hold a button. The edge is supplied by the game when the hold begins.
@@ -170,6 +177,17 @@ pub enum ActionEdit {
 }
 
 impl ActionEdit {
+    pub(crate) const fn neutral(self) -> Self {
+        match self {
+            Self::Steer { .. } => Self::Steer { x: 0.0, y: 0.0 },
+            _ => Self::Release,
+        }
+    }
+
+    pub(crate) fn is_neutral(self) -> bool {
+        self == self.neutral()
+    }
+
     pub(crate) fn direction(self) -> Result<(f32, f32)> {
         match self {
             Self::Steer { x, y } if x.is_finite() && y.is_finite() => Ok((x, y)),
@@ -192,6 +210,21 @@ pub(crate) struct SeatAction {
 impl SeatAction {
     pub(crate) fn same_control(&self, other: &Self) -> bool {
         self.seat == other.seat && self.map == other.map && self.field == other.field
+    }
+}
+
+/// A virtual device control, tied to the player's stay and to the screen
+/// binding epoch where its down or steering change began.
+pub(crate) struct LinkedAction {
+    pub(crate) action: SeatAction,
+    pub(crate) player: crate::Player,
+    pub(crate) context: Option<crate::InputContext>,
+    pub(crate) epoch: Option<u64>,
+}
+
+impl LinkedAction {
+    pub(crate) fn eligible(&self, screen: &crate::frame::input::ScreenInput) -> bool {
+        self.epoch.is_some() && self.epoch == screen.binding_epoch(self.context)
     }
 }
 

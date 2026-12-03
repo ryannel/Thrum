@@ -1207,6 +1207,7 @@ impl Program {
         scene: usize,
         profile: &crate::dev::Profile,
     ) -> Vec<crate::dev::RuleTime> {
+        let starting_scene = profile.starting_scene();
         let mut rows: Vec<_> = self
             .slots
             .iter()
@@ -1214,12 +1215,12 @@ impl Program {
             .filter_map(|(index, slot)| {
                 let step = slot.step.lock().expect("rule slot");
                 let (at, phase, rule) = step.profile_rule()?;
-                (scene == at).then(|| {
+                (starting_scene == at || scene == at).then(|| {
                     (
-                        rule.written_order,
+                        (at != starting_scene, rule.written_order),
                         crate::dev::RuleTime {
-                            scene: self.scenes[scene].label,
-                            phase: self.profile_phase(scene, phase, rule),
+                            scene: self.scenes[at].label,
+                            phase: self.profile_phase(at, phase, rule),
                             rule: rule.invoke.name,
                             nanos: profile.nanos(index),
                         },
@@ -1853,7 +1854,7 @@ fn dispatch(
     if world.system_id().0 == 0
         && let Some(profile) = authority.profile.as_ref().filter(|profile| profile.active)
     {
-        profile.begin_tick();
+        profile.begin_tick(candidate.state.scene);
     }
     authority.program.execute(
         authority,

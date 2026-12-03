@@ -230,7 +230,30 @@ fn composite_values_are_validated_admitted_and_replayed() {
         assert!(refused["error"].is_string());
         assert_eq!(state(&mut game), before);
     }
+    let registered = game.request(json!({
+        "request": "resource", "name": "Pack", "field": ["other"],
+    }))["result"]
+        .take();
+    assert_eq!(registered, "crate");
+    let unknown = game.exchange(json!({
+        "request": "set_resource", "name": "Pack", "field": ["next"], "value": "not declared",
+    }));
+    assert_eq!(unknown["tick"], 0);
+    assert!(unknown["error"].is_string());
     for (field, value, typed, expected) in [
+        (
+            json!(["current"]),
+            registered.clone(),
+            "current",
+            json!("crate"),
+        ),
+        (json!(["next"]), registered.clone(), "next", json!("crate")),
+        (
+            json!(["queued"]),
+            json!([registered]),
+            "queued",
+            json!(["crate"]),
+        ),
         (json!(["bonus"]), json!(4), "bonus", json!(4)),
         (json!(["loot"]), json!({"count": 6}), "loot", json!(6)),
         (json!(["slots", "1"]), json!(12), "slots", json!([5, 12])),
@@ -423,4 +446,102 @@ fn per_player_edits_admit_only_the_value_of_an_occupied_seat() {
     assert_eq!(read["result"], 8);
     assert_eq!(game.oracle("rewind")["game"], original);
     assert_eq!(game.oracle("replay")["game"], written);
+}
+
+#[test]
+fn link_and_keys_match_while_inactive_returning_to_play_and_steering_during_pause() {
+    let mut device = Game::start(true, None);
+    let mut linked = Game::start(true, None);
+    let controls = |linked: &mut Game, device: &mut Game, down| {
+        let kind = if down { "hold" } else { "release" };
+        let direction = i32::from(down);
+        for (field, edit) in [
+            ("fire", json!({"kind": kind})),
+            ("move_x", json!({"kind": "steer", "x": direction})),
+        ] {
+            linked.request(json!({
+                "request": "input", "seat": 0, "map": "Pad", "field": field, "edit": edit,
+            }));
+        }
+        device.oracle(if down { "fire_down" } else { "fire_up" });
+        device.oracle(if down { "axis_down" } else { "axis_up" });
+    };
+    let paired = |linked: &mut Game, device: &mut Game, step| {
+        let link = linked.oracle(step)["game"].take();
+        assert_eq!(link, device.oracle(step)["game"], "{step}");
+        link
+    };
+    let check = |sample: &Value, active| {
+        assert_eq!(sample["fire_held"], active);
+        assert_eq!(sample["fire_presses"], u8::from(active));
+        assert_eq!(sample["axis"], f64::from(u8::from(active)));
+    };
+
+    paired(&mut linked, &mut device, "shop");
+    controls(&mut linked, &mut device, true);
+    check(&paired(&mut linked, &mut device, "tick"), false);
+    paired(&mut linked, &mut device, "room");
+    controls(&mut linked, &mut device, true);
+    check(&paired(&mut linked, &mut device, "tick"), false);
+    controls(&mut linked, &mut device, false);
+    controls(&mut linked, &mut device, true);
+    check(&paired(&mut linked, &mut device, "tick"), true);
+    paired(&mut linked, &mut device, "shop");
+    check(&paired(&mut linked, &mut device, "tick"), false);
+    paired(&mut linked, &mut device, "room");
+    check(&paired(&mut linked, &mut device, "tick"), false);
+
+    controls(&mut linked, &mut device, false);
+    for game in [&mut linked, &mut device] {
+        game.request(json!({"request": "pause"}));
+    }
+    controls(&mut linked, &mut device, true);
+    for game in [&mut linked, &mut device] {
+        game.request(json!({"request": "step", "ticks": 1}));
+    }
+    assert_eq!(state(&mut linked), state(&mut device));
+    for game in [&mut linked, &mut device] {
+        game.request(json!({"request": "resume"}));
+    }
+    controls(&mut linked, &mut device, true);
+    check(&paired(&mut linked, &mut device, "tick"), false);
+    controls(&mut linked, &mut device, false);
+    controls(&mut linked, &mut device, true);
+    check(&paired(&mut linked, &mut device, "tick"), true);
+}
+
+#[test]
+fn registered_world_names_round_trip_and_unknown_content_is_refused_before_admission() {
+    let mut game = Game::start(true, None);
+    let read = |field| json!({"request": "resource", "name": "Names", "field": [field]});
+    let edit = |field, value| {
+        json!({
+            "request": "set_resource", "name": "Names", "field": [field], "value": value,
+        })
+    };
+    let before = game.oracle("names");
+    let refused = game.exchange(edit("item", json!(0)));
+    assert_eq!(refused["tick"], 0);
+    assert_eq!(refused["error_code"], "T0602");
+    assert_eq!(game.oracle("names"), before);
+    for (field, source, new) in [
+        ("mark", "other_mark", json!(true)),
+        ("part", "other_part", json!(true)),
+        ("item", "other_item", json!(7)),
+    ] {
+        let baseline = game.oracle("names");
+        let old = game.request(read(field));
+        let copy = game.request(read(source))["result"].take();
+        let reply = game.request(edit(field, copy.clone()));
+        let committed = game.request(read(field));
+        assert_eq!(reply["tick"], old["tick"].as_u64().unwrap() + 1);
+        assert_eq!(committed["tick"], reply["tick"]);
+        assert_eq!(committed["result"], copy);
+        let after = game.oracle("names");
+        assert_eq!(after[field], new);
+        game.oracle("rewind");
+        assert_eq!(game.oracle("names"), baseline);
+        game.oracle("replay");
+        assert_eq!(game.oracle("names"), after);
+    }
 }

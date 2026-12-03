@@ -53,6 +53,7 @@ unsafe impl GlobalAlloc for Allocator {
 
 prefabs! {
     const ENEMY: Prefab = "enemy";
+    const CRATE: Prefab = "crate";
 }
 
 #[derive(Component)]
@@ -120,6 +121,10 @@ struct Pack {
     wait: Option<Seconds>,
     pauses: List<Seconds, 4>,
     pair: (u32, Seconds),
+    current: Prefab,
+    other: Prefab,
+    next: Option<Prefab>,
+    queued: List<Prefab, 2>,
 }
 
 mod display {
@@ -136,6 +141,49 @@ mod difficulty {
         #[toggle]
         pub(super) assist: bool,
     }
+}
+
+#[derive(Content)]
+struct Item {
+    value: u32,
+}
+
+#[derive(Resource)]
+struct Names {
+    mark: Mark,
+    part: Part,
+    item: Id<Item>,
+    other_mark: Mark,
+    other_part: Part,
+    other_item: Id<Item>,
+}
+
+#[derive(Scene)]
+struct Room {
+    number: u32,
+}
+
+impl Default for Room {
+    fn default() -> Self {
+        Self { number: 23 }
+    }
+}
+
+#[derive(Scene)]
+struct Shop {
+    number: u32,
+}
+
+#[derive(Resource, Default)]
+struct Travel {
+    shopping: bool,
+    exits: u32,
+    entries: u32,
+}
+
+#[derive(Phase)]
+enum Market {
+    Open,
 }
 
 #[derive(Phase)]
@@ -168,7 +216,12 @@ fn ordinary(
     tick: Tick,
     mut clock: ResMut<'_, Clock>,
     mut scores: ResMut<'_, PerPlayer<Score>>,
+    travel: Res<'_, Travel>,
+    mut scenes: Scenes<'_>,
 ) {
+    if travel.shopping {
+        scenes.go_to(Shop { number: 91 });
+    }
     scores[Player::FIRST].points += 1;
     clock.ordinary += 1;
     clock.left = clock.timer.left(tick);
@@ -191,6 +244,15 @@ fn marked(feel: Res<'_, Feel>, tick: Tick, mut clock: ResMut<'_, Clock>) {
     clock.left = clock.timer.left(tick);
 }
 
+fn exit_room(mut travel: ResMut<'_, Travel>) {
+    travel.exits += 1;
+}
+
+fn enter_shop(mut travel: ResMut<'_, Travel>) {
+    travel.shopping = false;
+    travel.entries += 1;
+}
+
 fn describe(picture: Arc<Mutex<f32>>) -> Game {
     Game::new("Dev link fixture")
         .max_entities(16)
@@ -205,6 +267,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
                 },
             ),
         )
+        .prefab(CRATE, ())
         .local_settings::<Sun>()
         .local_settings::<display::Options>()
         .settings::<difficulty::Options>()
@@ -218,8 +281,21 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             wait: None,
             pauses: List::default(),
             pair: (3, seconds(1)),
+            current: ENEMY,
+            other: CRATE,
+            next: None,
+            queued: List::default(),
         })
         .resource(PerPlayer::<Score>::default())
+        .resource(Travel::default())
+        .resource(Names {
+            mark: Mark::new("start"),
+            part: Part::new("left"),
+            item: test_id("old"),
+            other_mark: Mark::new("finish"),
+            other_part: Part::new("right"),
+            other_item: test_id("new"),
+        })
         .resource(Clock {
             edited: 0,
             seen_edited: 0,
@@ -234,7 +310,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             fire_presses: 0,
             axis: Num::ZERO,
         })
-        .scene(move |scene: &mut Scene| {
+        .scene(move |scene: &mut Scene<Room>| {
             scene.on_enter(|mut entities: Entities<'_>| {
                 for points in 10_i32..14 {
                     entities.spawn(ENEMY.at(points - 10, 0).with((Health {
@@ -245,10 +321,26 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             scene.phases(Stage::Active);
             scene.rules((cool.during(Stage::Active), ordinary));
             scene.phase(Stage::Active).rules(marked.even_when_paused());
+            scene.on_exit(exit_room);
             scene.each_frame(move |sun: Screen<'_, Sun>| {
                 *picture.lock().expect("picture probe") = sun.angle;
             });
         })
+        .scene(|scene: &mut Scene<Shop>| {
+            scene.input_context(InputContext::new("shop"));
+            scene.phases(Market::Open);
+            scene.phase(Market::Open).on_enter(enter_shop);
+            scene.rules(ordinary);
+        })
+}
+
+fn prefab_name(prefab: Prefab) -> &'static str {
+    if prefab == ENEMY {
+        "enemy"
+    } else {
+        assert_eq!(prefab, CRATE);
+        "crate"
+    }
 }
 
 fn snapshot(game: &thrum::TestGame) -> Result<Value> {
@@ -289,6 +381,8 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
         "wait": pack.wait.map(|duration| duration.num().to_float()),
         "pauses": pack.pauses.iter().map(|duration| duration.num().to_float()).collect::<Vec<_>>(),
         "pair": [json!(pack.pair.0), json!(pack.pair.1.num().to_float())],
+        "current": prefab_name(pack.current), "next": pack.next.map(prefab_name),
+        "queued": pack.queued.iter().copied().map(prefab_name).collect::<Vec<_>>(),
     }))
 }
 
@@ -320,6 +414,38 @@ fn fixture_command(
             game.screen().key(Key::F, true);
             game.screen().key(Key::D, true);
             game.step()?;
+        }
+        "axis_down" => game.screen().key(Key::D, true),
+        "axis_up" => game.screen().key(Key::D, false),
+        "shop" => game.go_to(Shop { number: 91 })?,
+        "room" => game.go_to(Room::default())?,
+        "scene" => {
+            return Ok(json!({
+                "room": game.resource::<Room>().ok().map(|value| value.number),
+                "shop": game.resource::<Shop>().ok().map(|value| value.number),
+                "digest": format!("{:016x}", game.digest()),
+            }));
+        }
+        "names" => {
+            let names = game.resource::<Names>()?;
+            return Ok(json!({
+                "mark": names.mark == names.other_mark,
+                "part": names.part == names.other_part,
+                "item": game.content(names.item)?.value,
+                "digest": format!("{:016x}", game.digest()),
+            }));
+        }
+        "depart" => {
+            let player = game.join()?;
+            game.step()?;
+            game.run(move |mut scores: ResMut<'_, PerPlayer<Score>>| scores[player].points = 31)?;
+            game.leave(player);
+            game.step()?;
+            let score = game
+                .resource::<PerPlayer<Score>>()?
+                .departed(player)
+                .map(|score| score.points);
+            return Ok(json!({"seat": player.index(), "score": score}));
         }
         "fire_down" => game.screen().key(Key::F, true),
         "fire_up" => game.screen().key(Key::F, false),
@@ -353,12 +479,18 @@ pub(super) fn run(
     mut service: impl FnMut(&mut thrum::TestGame),
 ) -> Result {
     let picture = Arc::default();
-    let mut setup = describe(Arc::clone(&picture)).test_setup();
+    let setup_game = |picture| {
+        describe(picture)
+            .test_setup()
+            .with_content("old", Item { value: 5 })
+            .with_content("new", Item { value: 7 })
+    };
+    let mut setup = setup_game(Arc::clone(&picture));
     if let Some(path) = std::env::args_os().nth(1) {
         setup = setup.settings_file(path);
     }
     let mut game = setup.start()?;
-    let mut twin = describe(Arc::default()).test()?;
+    let mut twin = setup_game(Arc::default()).start()?;
     let attached = connect(&mut game)?;
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {

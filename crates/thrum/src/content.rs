@@ -110,6 +110,21 @@ impl<T: ContentType> Data for Id<T> {
         out.content_id(TypeId::of::<T>(), self.key);
         self.key.write(out);
     }
+
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        self.key.dev_read()
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> Result<Self> {
+        let key = u128::dev_decode(value)?;
+        Ok(Self {
+            key,
+            marker: PhantomData,
+        })
+    }
+
     fn read(input: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
         let key = u128::read(input)?;
         input.record(TypeId::of::<T>(), key)?;

@@ -99,6 +99,17 @@ impl Data for Mark {
         self.id.write(writer);
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        self.id.dev_read()
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> Result<Self> {
+        let id = u128::dev_decode(value)?;
+        Ok(Self { id, label: None })
+    }
+
     fn read(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
         Ok(Self {
             id: u128::read(reader)?,

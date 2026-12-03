@@ -778,11 +778,12 @@ impl TestGame {
                 .unwrap_or_else(|| self.authority.state.paused());
         #[cfg(feature = "dev")]
         let poll = poll || (self.screen.input.physical && self.inputs.time_step);
+        #[cfg(not(feature = "dev"))]
         if poll {
             self.sampler.poll_devices(&self.screen.input);
         }
         #[cfg(feature = "dev")]
-        self.sample_dev_actions()?;
+        self.sample_dev_actions(poll)?;
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
         self.inputs.command = self
             .screen

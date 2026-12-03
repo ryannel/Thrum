@@ -584,19 +584,20 @@ impl<T: Data + Default> Data for PerPlayer<T> {
 
     #[cfg(feature = "dev")]
     fn dev_read(&self) -> crate::dev::FieldValue {
-        serde_json::Value::Object(
-            self.iter()
-                .map(|(player, value)| {
-                    (
-                        player.seat().to_string(),
-                        crate::dev::fields_value([
-                            ("player", player.dev_read()),
-                            ("value", value.dev_read()),
-                        ]),
-                    )
-                })
-                .collect(),
-        )
+        let mut fields: serde_json::Map<_, _> = self
+            .iter()
+            .map(|(player, value)| (player.seat().to_string(), player_value(player, value)))
+            .collect();
+        fields.insert(
+            "departed".to_owned(),
+            serde_json::Value::Array(
+                self.departed
+                    .iter()
+                    .map(|(player, value)| player_value(*player, value))
+                    .collect(),
+            ),
+        );
+        serde_json::Value::Object(fields)
     }
 
     #[cfg(feature = "dev")]
@@ -604,15 +605,29 @@ impl<T: Data + Default> Data for PerPlayer<T> {
         let Some((seat, rest)) = field.split_first() else {
             return Ok(self.dev_read());
         };
-        let player = self
-            .dev_player(seat)
-            .ok_or_else(|| crate::dev::field_missing(field))?;
-        let value = &self[player];
+        let (player, value, rest) = if seat == "departed" {
+            let Some((index, path)) = rest.split_first() else {
+                return Ok(serde_json::Value::Array(
+                    self.departed
+                        .iter()
+                        .map(|(player, value)| player_value(*player, value))
+                        .collect(),
+                ));
+            };
+            let (player, value) = index
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| self.departed.get(index))
+                .ok_or_else(|| crate::dev::field_missing(field))?;
+            (*player, value, path)
+        } else {
+            let player = self
+                .dev_player(seat)
+                .ok_or_else(|| crate::dev::field_missing(field))?;
+            (player, &self[player], rest)
+        };
         match rest.split_first() {
-            None => Ok(crate::dev::fields_value([
-                ("player", player.dev_read()),
-                ("value", value.dev_read()),
-            ])),
+            None => Ok(player_value(player, value)),
             Some((name, path)) if name == "value" => value.dev_field(path),
             Some((name, path)) if name == "player" => player.dev_field(path),
             _ => Err(crate::dev::field_missing(field)),
@@ -646,6 +661,11 @@ impl<T: Data + Default> Data for PerPlayer<T> {
             self.seats.players[seat] = current;
         }
     }
+}
+
+#[cfg(feature = "dev")]
+fn player_value<T: Data>(player: Player, value: &T) -> crate::dev::FieldValue {
+    crate::dev::fields_value([("player", player.dev_read()), ("value", value.dev_read())])
 }
 
 impl<T: Data> PerPlayer<T> {

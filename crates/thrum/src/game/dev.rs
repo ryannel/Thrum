@@ -7,7 +7,8 @@ use super::TestGame;
 use crate::{
     Entity, Error, Result,
     dev::{
-        self, ActionEdit, Address, Connection, EntityWatch, Envelope, Group, Request, WorldEdit,
+        self, ActionEdit, Address, Connection, EntityWatch, Envelope, Group, LinkedAction, Request,
+        WorldEdit,
     },
     prefab::Origin,
     rule::access::Column,
@@ -68,7 +69,14 @@ impl TestGame {
         let link = self.dev_link.as_mut().expect("attached tool");
         link.flush();
         if link.closed() {
-            self.dev_link = None;
+            let link = self.dev_link.take().expect("attached tool");
+            for hold in link.actions {
+                if hold.epoch.is_some() && self.authority.state.roster.get(hold.player).is_some() {
+                    self.sampler
+                        .neutralize_dev_control(&hold)
+                        .expect("validated dev action");
+                }
+            }
             if let Some(profile) = &mut self.authority.profile {
                 profile.active = false;
             }
@@ -115,10 +123,31 @@ impl TestGame {
         link.flush();
     }
 
-    pub(super) fn sample_dev_actions(&mut self) -> Result {
+    pub(super) fn sample_dev_actions(&mut self, poll: bool) -> Result {
         let Some(link) = &mut self.dev_link else {
+            if poll {
+                self.sampler.poll_devices(&self.screen.input);
+            }
             return Ok(());
         };
+        let screen = &self.screen.input;
+        let roster = &self.authority.state.roster;
+        link.actions
+            .retain(|hold| roster.get(hold.player).is_some());
+
+        // Like a key held across a change of input context, an old down
+        // becomes idle, but must still be released before it can re-arm.
+        // Clear it before physical device sampling so we do not erase a new
+        // key press for the same action.
+        for hold in &mut link.actions {
+            if hold.epoch.is_some() && !hold.eligible(screen) {
+                self.sampler.neutralize_dev_control(hold)?;
+                hold.epoch = None;
+            }
+        }
+        if poll {
+            self.sampler.poll_devices(screen);
+        }
         if self
             .inputs
             .pause
@@ -127,69 +156,65 @@ impl TestGame {
         {
             return Ok(());
         }
-        let roster = &self.authority.state.roster;
-        link.actions
-            .retain(|action| roster.occupant(action.seat).is_some());
-        link.blocked_holds
-            .retain(|action| roster.occupant(action.seat).is_some());
-        for action in &link.actions {
-            if let Some(entry) = roster.occupant(action.seat) {
-                self.sampler.dev_control(entry.player, action)?;
+        for hold in &link.actions {
+            if hold.eligible(screen) {
+                self.sampler.dev_control(hold.player, &hold.action)?;
             }
         }
-        // Sample button transitions in arrival order with the eligibility
-        // they had at the screen. A down during pause stays blocked until up,
-        // including if the game steps or resumes before that up arrives.
-        for (mut action, accepts_press) in link.pending_actions.drain(..) {
-            let Some(entry) = roster.occupant(action.seat) else {
+        for mut pending in link.pending_actions.drain(..) {
+            if roster.get(pending.player).is_none() {
                 continue;
-            };
-            let previous = link.actions.iter().position(|old| action.same_control(old));
-            let blocked = link
-                .blocked_holds
-                .iter()
-                .position(|old| action.same_control(old));
-            match &mut action.edit {
-                ActionEdit::Hold { edge } => {
-                    if blocked.is_some() {
-                        continue;
-                    }
-                    if !accepts_press && previous.is_none() {
-                        link.blocked_holds.push(action);
-                        continue;
-                    }
-                    *edge = previous.is_none();
-                }
-                ActionEdit::Press if !accepts_press || blocked.is_some() => continue,
-                ActionEdit::Release => {
-                    if let Some(index) = blocked {
-                        link.blocked_holds.swap_remove(index);
-                    }
-                }
-                _ => {}
             }
-            self.sampler.dev_control(entry.player, &action)?;
-            match &mut action.edit {
-                ActionEdit::Hold { edge } => {
-                    *edge = false;
-                    if previous.is_none() {
-                        link.actions.push(action);
+            let previous = link.actions.iter().position(|hold| {
+                hold.player == pending.player && pending.action.same_control(&hold.action)
+            });
+            let eligible = pending.eligible(screen);
+            if pending.action.edit.is_neutral() {
+                if let Some(index) = previous {
+                    let hold = link.actions.swap_remove(index);
+                    if hold.eligible(screen) {
+                        self.sampler.neutralize_dev_control(&hold)?;
                     }
+                }
+                continue;
+            }
+            match pending.action.edit {
+                ActionEdit::Press => {
+                    let blocked =
+                        previous.is_some_and(|index| !link.actions[index].eligible(screen));
+                    if eligible && !blocked {
+                        self.sampler.dev_control(pending.player, &pending.action)?;
+                    }
+                    continue;
+                }
+                ActionEdit::Hold { .. } if previous.is_some() => continue,
+                ActionEdit::Hold { .. } if eligible => {
+                    pending.action.edit = ActionEdit::Hold { edge: true };
+                    self.sampler.dev_control(pending.player, &pending.action)?;
+                    pending.action.edit = ActionEdit::Hold { edge: false };
                 }
                 ActionEdit::Steer { .. } => {
                     if let Some(index) = previous {
-                        link.actions[index] = action;
-                    } else {
-                        link.actions.push(action);
+                        let hold = &link.actions[index];
+                        if !hold.eligible(screen) || hold.action.edit == pending.action.edit {
+                            continue;
+                        }
+                        if !eligible {
+                            self.sampler.neutralize_dev_control(hold)?;
+                        }
+                        link.actions.swap_remove(index);
+                    }
+                    if eligible {
+                        self.sampler.dev_control(pending.player, &pending.action)?;
                     }
                 }
-                ActionEdit::Release => {
-                    if let Some(index) = previous {
-                        link.actions.remove(index);
-                    }
-                }
-                ActionEdit::Press => {}
+                ActionEdit::Hold { .. } => {}
+                ActionEdit::Release => unreachable!("neutral action already handled"),
             }
+            if !eligible {
+                pending.epoch = None;
+            }
+            link.actions.push(pending);
         }
         Ok(())
     }
@@ -214,11 +239,16 @@ impl TestGame {
                 let (entity, handle) = self.dev_entity(&entity)?;
                 self.dev_entity_read(&self.runtime.read(), handle, entity, &components, &field)
             }
-            Request::Resource { name, field } => self.dev_resource(&name)?.read_field(&field),
+            Request::Resource { name, field } => self
+                .authority
+                .state
+                .dev_resource(&name)?
+                .0
+                .read_field(&field),
             Request::Catalog => Ok(json!({
                 "prefabs": self.authority.program.prefabs.keys_and_names().map(|(_, name)| name).collect::<Vec<_>>(),
                 "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
-                "resources": self.authority.state.resources.dev_names().collect::<Vec<_>>(),
+                "resources": self.authority.state.dev_resources().map(|(value, _)| value.name()).collect::<Vec<_>>(),
             })),
             Request::Settings => {
                 let panel = self.settings_panel(true)?;
@@ -297,6 +327,7 @@ impl TestGame {
                 let (entity, handle) = self.dev_entity(&entity)?;
                 let program = &self.authority.program;
                 let replace = (self.dev_column(&name)?.edit)(
+                    &program.content,
                     program.spatial_bindings(),
                     &self.runtime.read(),
                     handle,
@@ -306,21 +337,7 @@ impl TestGame {
                 self.dev_admit(WorldEdit::Component(entity, replace))
             }
             Request::SetResource { name, field, value } => {
-                let current = self.dev_resource(&name)?;
-                if self
-                    .shared_settings
-                    .iter()
-                    .any(|entry| entry.kind == current.id())
-                {
-                    return Err(Error::invalid(
-                        name,
-                        "use the setting control for a shared setting",
-                    ));
-                }
-                let mut next = current.copy_box();
-                next.edit_field(&field, &value)?;
-                crate::runtime::check_value(next.as_ref())?;
-                self.dev_admit(WorldEdit::Resource(next.into()))
+                self.dev_set_resource(name, &field, &value)
             }
             Request::Spawn { prefab } => self.dev_admit(WorldEdit::Spawn(
                 self.authority.program.prefabs.spawn_named(&prefab)?,
@@ -334,33 +351,7 @@ impl TestGame {
                 }
                 Ok(Value::Null)
             }
-            Request::Input { mut action } => {
-                if action.seat >= crate::player::SEAT_COUNT {
-                    return Err(Error::invalid("dev input", "seat is out of range"));
-                }
-                let player = self
-                    .authority
-                    .state
-                    .roster
-                    .occupant(action.seat)
-                    .ok_or_else(|| Error::invalid("dev input", "no player in that seat"))?
-                    .player;
-                let name = self.sampler.validate_dev_control(player, &action)?;
-                name.clone_into(&mut action.map);
-                let pending = &mut self
-                    .dev_link
-                    .as_mut()
-                    .expect("attached tool")
-                    .pending_actions;
-                if pending.len() >= MAX_PENDING_ACTIONS {
-                    return Err(Error::invalid(
-                        "dev input",
-                        "too many events before the next sample",
-                    ));
-                }
-                pending.push((action, self.screen.input.accepts_play_presses()));
-                Ok(Value::Null)
-            }
+            Request::Input { action } => self.queue_dev_action(action),
             Request::Pause => {
                 if !self.authority.state.paused() {
                     self.pause();
@@ -393,14 +384,73 @@ impl TestGame {
         }
     }
 
+    fn dev_set_resource(&mut self, name: String, field: &[String], value: &Value) -> Result<Value> {
+        let (current, read_only) = self.authority.state.dev_resource(&name)?;
+        if read_only {
+            return Err(Error::invalid(name, "the running scene value is read-only"));
+        }
+        if self
+            .shared_settings
+            .iter()
+            .any(|entry| entry.kind == current.id())
+        {
+            return Err(Error::invalid(
+                name,
+                "use the setting control for a shared setting",
+            ));
+        }
+        let mut next = current.copy_box();
+        next.edit_field(field, value)?;
+        crate::runtime::check_value(next.as_ref())?;
+        self.authority
+            .program
+            .content
+            .check_value(next.as_ref(), || name.clone())?;
+        self.dev_admit(WorldEdit::Resource(next.into()))
+    }
+
+    fn queue_dev_action(&mut self, mut action: dev::SeatAction) -> Result<Value> {
+        if action.seat >= crate::player::SEAT_COUNT {
+            return Err(Error::invalid("dev input", "seat is out of range"));
+        }
+        let player = self
+            .authority
+            .state
+            .roster
+            .occupant(action.seat)
+            .ok_or_else(|| Error::invalid("dev input", "no player in that seat"))?
+            .player;
+        let (name, context) = self.sampler.validate_dev_control(player, &action)?;
+        name.clone_into(&mut action.map);
+        let pending = &mut self
+            .dev_link
+            .as_mut()
+            .expect("attached tool")
+            .pending_actions;
+        if pending.len() >= MAX_PENDING_ACTIONS {
+            return Err(Error::invalid(
+                "dev input",
+                "too many events before the next sample",
+            ));
+        }
+        let screen = &self.screen.input;
+        let epoch = screen
+            .accepts_play_presses()
+            .then(|| screen.binding_epoch(context))
+            .flatten();
+        pending.push(LinkedAction {
+            action,
+            player,
+            context,
+            epoch,
+        });
+        Ok(Value::Null)
+    }
+
     fn dev_admit(&mut self, edit: WorldEdit) -> Result<Value> {
         self.inputs.edit = Some(edit);
         self.step()?;
         Ok(Value::Null)
-    }
-
-    fn dev_resource(&self, name: &str) -> Result<&dyn crate::runtime::Value> {
-        self.authority.state.resources.named(name)
     }
 
     fn dev_column(&self, name: &str) -> Result<Column> {
