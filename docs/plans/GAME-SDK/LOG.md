@@ -1428,3 +1428,8 @@
 
 - The original WP6.4 deadline case admitted at paused tick 0, awarded once at resumed tick 1 and did not repeat at tick 2. The original WP6.6 modal case opened Settings successfully, blocked the backdrop and delivered only the modal Confirm.
 - All eight WP6 commands passed on the WP33 checkout. WP6.7–WP6.9 retain the passing Metal and Chrome evidence under the approved resume scope. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/wp33-revalidation/index.md)
+
+### WP6 fifth review repairs
+
+- Offer IDs now use the scene-entry count restored by the tool. A live Mac source save rebuilt Results with the same carried ID and a distinct current ID. Separate attempts awarded zero for the carried ID and 41 once for the current ID.
+- An offer opened at or after its deadline cannot create or block a hand. A future deadline still accepts a bot on the opening tick, and a reply already admitted during pause still arrives once on resume. The first-entry digest kept the retained crowd trace unchanged. [WP6.2 target evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review5/WP6.2.md)

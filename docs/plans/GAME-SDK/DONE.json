@@ -906,8 +906,8 @@
           "statement": "Read the accepted player, offer ID, choice and award for a person and a rule answering for a bot in one tick, in seat order. A duplicate, an unlisted choice, a reply from an unaddressed player and a reply after expiry award nothing. A late joiner sees an open to_each_player offer. A default offer crosses a phase boundary and takes its answer there. An until_phase_ends offer closes at that boundary. An ID from the previous scene entry cannot answer a new offer. For a to_all vote, read the counts, waiting players and first-listed leader on a tie. Guard: windowless roster changes and explicit ticks for admission, phase change and expiry.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^offer_answers::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review5/WP6.2.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
