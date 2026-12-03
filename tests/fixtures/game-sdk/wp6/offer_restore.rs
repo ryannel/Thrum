@@ -2,6 +2,10 @@ use crate::rules::{Results, Score, Start, carry, claim, deal};
 use thrum::prelude::*;
 
 fn main() -> Result {
+    game().run()
+}
+
+pub fn game() -> Game {
     Game::new("Offer restore")
         .add(rules_module!(crate::rules))
         .scene(|scene: &mut Scene<Start>| {
@@ -13,7 +17,6 @@ fn main() -> Result {
             scene.rules(claim);
             scene.each_frame(status);
         })
-        .run()
 }
 
 fn status(mut ui: Ui<'_>, here: Res<'_, Results>, score: Res<'_, Score>) {
