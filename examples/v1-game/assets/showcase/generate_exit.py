@@ -166,18 +166,18 @@ LOOKOUT_PROPS = (
 # the central departure. Use positions from the seeded scatter and leave all
 # the smaller neighbours, bare gaps and population counts in place.
 DEPARTURE_ANCHORS = {
-    (-204.7715, -456.5843): (2, 3.98, -0.25),
-    (-206.4813, -450.9679): (2, 3.08, 0.41),
+    (-204.7715, -456.5843): (2, 6.10, -0.25),
+    (-206.4813, -450.9679): (2, 4.40, 0.41),
     (-206.8025, -465.8725): (1, 3.56, 0.61),
     (-200.5524, -465.6763): (0, 4.27, None),
-    (-84.0939, -484.8579): (2, 4.43, -0.26),
+    (-84.0939, -484.8579): (2, 6.55, -0.26),
     (-90.8872, -479.6249): (1, 3.26, None),
     (-79.6596, -475.4592): (0, 3.86, None),
     (-75.4847, -511.8918): (2, 3.58, 0.44),
     (88.6264, -484.3086): (1, 3.43, 0.68),
-    (80.3403, -501.5552): (0, 4.23, None),
-    (86.1313, -531.1971): (1, 2.77, 0.17),
-    (-238.7872, -603.2432): (2, 4.14, -0.11),
+    (80.3403, -501.5552): (0, 6.25, None),
+    (86.1313, -531.1971): (1, 4.70, 0.17),
+    (-238.7872, -603.2432): (2, 6.90, -0.11),
     (-240.2443, -584.4175): (1, 3.69, None),
     (-238.9648, -596.7014): (0, 4.35, None),
     (179.7356, -691.1723): (2, 4.06, 0.31),
@@ -575,7 +575,13 @@ def standing_rock():
                 -.09, .08, .16, .01, -.02, 0., 0., 0.,
             )[ring]
             fracture = .72 + .28*math.sin(4*theta + 6*height)
-            edge += face * (tread * fracture - .23*max(0., height-.54))
+            edge += face * (tread * fracture - .49*max(0., height-.45))
+            # The widest face is the exposed top of a slanted bed. Its
+            # broken edge interrupts the shoulder rather than forming a
+            # uniform ring around the outcrop.
+            fissure = max(0., 1-abs(math.remainder(theta-.36-.40*height, math.tau))/.42)
+            edge -= .16 * fissure * max(0., 1-abs(height-.92)/.60)
+            edge = max(edge, .38*radius)
             x, z = edge*c+shift, .78*edge*s
             worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
             broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
