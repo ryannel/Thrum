@@ -19,7 +19,9 @@ impl PreparedSynthetic {
                 &self.surface.material_layout,
             );
         }
-        if switched {
+        // A colour-only switch still resets history, but its instance table
+        // and visibility/caster geometry are already current.
+        if rows.geometry_switched() {
             self.refresh_mesh_rows(queue)?;
         }
         Ok(switched)

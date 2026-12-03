@@ -134,6 +134,10 @@ impl LiveRows {
         self.switching
     }
 
+    pub(super) fn geometry_switched(&self) -> bool {
+        self.switching && !self.rows.is_empty()
+    }
+
     fn retire(&mut self, row: MeshRow) {
         self.vertices.release(row.base_vertex, row.vertex_count);
         self.indices.release(row.first_index, row.index_count);
