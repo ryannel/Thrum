@@ -57,8 +57,12 @@ impl TestGame {
     }
 
     fn submit_screen_picture(&mut self) {
+        self.screen.looks.get_mut().submitted(self.screen.seconds);
+        self.submit_screen_interface();
+    }
+
+    fn submit_screen_interface(&mut self) {
         let screen = &mut self.screen;
-        screen.looks.get_mut().submitted(screen.seconds);
         let interface = screen.interface.get_mut();
         let pause = interface.draft_pause;
         interface.submit();
@@ -326,7 +330,8 @@ impl TestScreen<'_> {
         self.0.submit_screen_picture();
     }
 
-    /// Draw a picture at the given interval on the screen's own clock.
+    /// Draw a picture at the given interval on the screen's own clock and update the
+    /// available controls. Picture effects still wait for an explicit submission.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -338,7 +343,7 @@ impl TestScreen<'_> {
     /// A frame parameter could not be read.
     pub fn advance(&mut self, time: Seconds) -> Result {
         self.0.draw(time.num().float())?;
-        self.0.submit_screen_picture();
+        self.0.submit_screen_interface();
         self.0.test_picture_current = true;
         Ok(())
     }
@@ -362,11 +367,12 @@ impl TestScreen<'_> {
     }
 
     fn ensure_picture(&mut self) -> Result {
-        if self.0.test_picture_current {
-            Ok(())
-        } else {
-            self.picture(true)
+        if !self.0.test_picture_current {
+            self.0.draw(0.0)?;
+            self.0.submit_screen_interface();
+            self.0.test_picture_current = true;
         }
+        Ok(())
     }
 
     /// Activate an enabled control by its label.
