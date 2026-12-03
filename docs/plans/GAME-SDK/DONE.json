@@ -853,7 +853,7 @@
     {
       "id": "WP33",
       "name": "A test clicks what its screen shows, and a choice made under a pause is kept",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Windowless behaviour only, held to sections 6, 12 and 13 of the design as written. Nothing here is judged by eye.",
       "items": [
         {
