@@ -34,7 +34,7 @@ use thrum_render::{
         SyntheticScene, SyntheticView,
     },
 };
-use thrum_test_support::{Restriction, readback, wait};
+use thrum_test_support::{readback, wait};
 
 const EXTENT: [u32; 2] = [128, 128];
 const SURFACE: SurfaceProfile = SurfaceProfile {
@@ -792,10 +792,11 @@ fn check_refused_restore(fail_fill: bool) {
     } else {
         thrum_test_support::Profile::Native
     };
-    let (device, queue) = gpu.device(profile, &Restriction::default());
+    let (device, queue) = gpu.device(profile, &thrum_test_support::Restriction::default());
     let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
     let next_gpu = gpu.fresh_adapter();
-    let (replacement, next_queue) = next_gpu.device(portable, &Restriction::default());
+    let (replacement, next_queue) =
+        next_gpu.device(portable, &thrum_test_support::Restriction::default());
     let next_caps = DeviceCapabilities::capture(&next_gpu.adapter, &replacement, 2);
     pollster::block_on(async {
         for fetched in [false, true] {
