@@ -1406,3 +1406,9 @@
 - Must Fix 1. Sections 4 and 6 tie delivery to the first eligible reader that calls `accept`. Section 12 explains how phase blocks, `during`, `every` and `when` affect a marked reader too. WP33.2 checks the unfiltered scene reader in case 3, the loss diagnostic in case 4 and a scene reader filtered to Intermission in case 6.
 - Must Fix 2. Section 6 and WP33.2 cases 4 and 5 follow the same reply past the same missed reader tick. A phase-bound hand closes and reports the loss once. A default-duration hand stays pending and awards its original choice once when Intermission returns, without another reply.
 - Must Fix 3. Section 6 applies the hold when the phase actually ends. WP33.2 case 6 observes Wave and the answered hand after the paused tick lands a request held from Intermission's entry function. Case 2 retains the two-player observations for a transition requested by a marked rule.
+
+### 2026-12-03 · WP33 builder proof
+
+- Named presses now resolve from the last complete observation and reach only the matching control in the next picture. Pending physical input runs separately.
+- An admitted answer holds only its player's hand through the due tick. Expired and phase-bound unread hands close with one diagnostic. Open default-duration hands retain the original answer.
+- Verified WP33.1 and WP33.2 without a window on the Apple M3 Max. The [builder evidence](../../../.orchestrate/evidence/GAME-SDK/WP33/index.md) includes the 16 passing tests and the three answers on named-press routing. No live-window or performance claim.
