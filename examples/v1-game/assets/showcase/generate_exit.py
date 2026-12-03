@@ -411,8 +411,7 @@ def scrub():
         # A tapered ribbon from each base to its tip, fanning out and
         # splitting again above the lip. Keep the larger forks and omit the
     # shortest secondary twigs to reserve detail for exposed stone faces.
-    # Widths are for the widest section
-        # of each stem, not the span between neighbouring stems.
+        # Widths are for the widest section of each stem, not the spread of the brush.
         branches = (
             ((-.05, -.24), (.14, 1.70), .13),
             ((.01, .38), (-1.09, 1.53), .13),
@@ -515,7 +514,7 @@ def standing_rock():
     points = []
     for ring, (height, radius, shift) in enumerate(profile):
         for i in range(sides):
-            theta = math.tau*(i + .23*(ring % 2))/sides
+            theta = math.tau*i/sides
             c, s = math.cos(theta), math.sin(theta)
             corner = .12*math.cos(3*theta+.6) + .065*math.sin(5*theta+height)
             # A sheared shoulder above an off-centre break. The deep beds
@@ -525,7 +524,12 @@ def standing_rock():
             x, z = edge*c+shift, .78*edge*s
             worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
             broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
-            bedding = .030*math.sin(55*(height+.17*x-.11*z)+.92*math.sin(5*z+7*x))
+            # Stepped beds terminate at joints instead of sweeping the full
+            # circumference. Their outer lips break at different bearings.
+            joint = max(0., 1 - abs(math.remainder(theta - .54 - .36*height, math.tau)) / .36)
+            bed_cut = max(0., .37 + .42*math.cos(3*theta + .9*height) + .25*broken)
+            bedding = (.102*math.sin(23*height+.74*math.sin(2*theta)) * bed_cut -
+                       .112*joint*max(0., min(1., 1.55-height)))
             relief = min(1., radius*3)
             displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
             x += c*displacement
