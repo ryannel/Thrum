@@ -2697,7 +2697,7 @@
         {
           "verdict": "fail",
           "commit": "760395bd6eddfe573b902f8a8f2146eb05f2a2c7",
-          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review-3.md",
           "items": {
             "WP25.1": "pass",
             "WP25.2": "fail"
@@ -2727,6 +2727,32 @@
             "turns": 1
           },
           "at": "2026-12-03T02:17:09Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "804834aaecdb74a10779564636b7f263c44cafae",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "pass"
+          },
+          "summary": "Both items pass. On the M3 Max, the warm check compiled three workspace packages before its first test dispatch, all within its selection, and the old launcher preserved all 299 retained test units. The reader now reserves a slot for each unverified push that changes and restores the test command, while the three administrative pushes in the frozen window retain their exclusions.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 84922,
+            "cached": 1672320,
+            "output": 9564,
+            "turns": 1
+          },
+          "at": "2026-12-03T02:37:21Z"
         }
       ],
       "authorised": {
@@ -2759,6 +2785,13 @@
           "output": 17927,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "804834aaecdb74a10779564636b7f263c44cafae",
+        "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+        "checked": "cfb190a37f4670c3f2607791da3174d5f812bc1d",
+        "at": "2026-12-03T02:37:21Z"
       }
     }
   },
