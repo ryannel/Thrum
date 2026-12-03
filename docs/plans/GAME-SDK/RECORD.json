@@ -2769,7 +2769,7 @@
         {
           "verdict": "fail",
           "commit": "d70ef7112c65e882dcb513ac985440928085a457",
-          "review": ".orchestrate/evidence/GAME-SDK/WP33-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP33-review-2.md",
           "items": {
             "WP33.1": "pass",
             "WP33.2": "pass"
@@ -2797,6 +2797,32 @@
             "turns": 1
           },
           "at": "2026-12-03T12:03:31Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "ff4a186c37e4117a614cd7564c8169da1b53002f",
+          "review": ".orchestrate/evidence/GAME-SDK/WP33-review.md",
+          "items": {
+            "WP33.1": "pass",
+            "WP33.2": "pass"
+          },
+          "summary": "Both items pass. A named press reaches only the control selected from the submitted picture, and the SDK now tells the game maker when a modal blocks that control. Across a pause and phase change, each player's admitted answer reaches its eligible reader once or produces the specified loss diagnostic when the hand closes unread.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 95536,
+            "cached": 2216064,
+            "output": 7368,
+            "turns": 1
+          },
+          "at": "2026-12-03T12:27:13Z"
         }
       ],
       "authorised": {
@@ -2833,6 +2859,13 @@
           "output": 62097,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ff4a186c37e4117a614cd7564c8169da1b53002f",
+        "review": ".orchestrate/evidence/GAME-SDK/WP33-review.md",
+        "checked": "bb9ca286d34efee3898d9631dffe7c6c63f3b946",
+        "at": "2026-12-03T12:27:13Z"
       }
     }
   },

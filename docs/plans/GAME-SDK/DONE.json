@@ -853,7 +853,7 @@
     {
       "id": "WP33",
       "name": "A test clicks what its screen shows, and a choice made under a pause is kept",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Windowless behaviour only, held to sections 6, 12 and 13 of the design as written. Nothing here is judged by eye.",
       "items": [
         {
@@ -880,13 +880,7 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1,
-      "findings": [
-        {
-          "name": "A control behind a modal is reported as absent from the picture",
-          "repeat": false
-        }
-      ]
+      "diagnoses": 1
     },
     {
       "id": "WP6",
