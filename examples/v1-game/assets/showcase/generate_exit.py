@@ -141,10 +141,10 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, .55),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, -1.32),
     # A broken upright behind a low, weathered boulder. The small block
     # beside the scrub shows the other end of the standing-rock profile.
-    (-39.9, -58.2, 3, 5.38, .32), (-35.3, -54.4, 0, 4.42, 1.46),
+    (-39.9, -58.2, 3, 5.38, .05), (-33.9, -54.0, 0, 3.85, 1.46),
     (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 3, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
@@ -476,29 +476,29 @@ def balloon():
 
 
 def standing_rock():
-    # The foot spreads under the slope. Above it a tilted cap breaks around
-    # a chipped shoulder (11), with an exposed cleft between two faces.
-    # Keep one normal per fracture, not one smoothed across the crest or
-    # one per tessellation triangle on the same broad face.
+    # Bury the foot under the slope. The exposed mass has two high points
+    # (7 and 12), a chipped shoulder (9) and a buckled front face (13).
+    # Share normals within the broader faces, but split across fractures.
     points = (
-        (-.94, -.48, -.35), (-.46, -.48, -.79), (.47, -.48, -.71),
-        (1.14, -.48, -.22), (.99, -.48, .36), (.25, -.48, .72),
-        (-.86, -.48, .55),
-        (-.90, 1.10, -.45), (-.34, 1.39, -.70), (.46, 1.72, -.60),
-        (.92, 1.83, -.11), (.44, 1.27, .19), (-.02, 1.47, .64),
-        (-.69, .91, .44),
+        (-.79, -.52, -.58), (.41, -.52, -.77), (1.07, -.52, .04),
+        (.49, -.52, .68), (-.90, -.52, .57),
+        (-.88, .75, -.53), (-.29, 1.32, -.81), (.47, 1.71, -.54),
+        (.96, 1.34, .10), (.57, 1.04, .53), (.15, 1.36, .74),
+        (-.77, 1.08, .46), (-.15, 1.78, -.15), (.74, .52, .71),
     )
-    planes = (
-        (0, 1, 2, 3, 4, 5, 6),  # buried sole
-        (13, 12, 8, 7), (12, 10, 9, 8), (12, 11, 10),
-        (1, 0, 7, 8), (2, 1, 8, 9), (3, 2, 9, 10),
-        (4, 3, 11), (3, 10, 11),  # chipped edge below the cap
-        (5, 4, 11), (5, 11, 12),  # exposed cleft
-        (6, 5, 12, 13), (0, 6, 13, 7),
+    surfaces = (
+        (0, 1, 2, 3, 4),  # buried sole
+        (12, 7, 6, 5), (12, 8, 7), (12, 9, 8),
+        (12, 10, 9), (12, 5, 11, 10),
+        (1, 6, 7), (1, 0, 5, 6),
+        (2, 1, 7, 8),
+        (13, 8, 9), (13, 9, 10), (13, 10, 3),
+        (13, 3, 2, 8),
+        (4, 3, 10, 11), (0, 4, 11, 5),
     )
     result = []
-    for plane in planes:
-        corners = [points[index] for index in plane]
+    for surface in surfaces:
+        corners = [points[index] for index in surface]
         faces = [(0, i, i+1) for i in range(1, len(corners)-1)]
         result.append((corners, [(0., 0.)]*len(corners), faces))
     return result
