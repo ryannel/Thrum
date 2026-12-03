@@ -3128,7 +3128,7 @@
         {
           "verdict": "fail",
           "commit": "99567e636c6dccc8376a89950c123041999f691f",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-8.md",
           "items": {
             "WP28.1": "pass",
             "WP28.2": "pass",
@@ -3160,6 +3160,34 @@
             "turns": 1
           },
           "at": "2026-12-03T18:47:47Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "cb8fea82ae9b00ab765b0c558d9aa7b9c77feaf4",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass",
+            "WP28.3": "pass",
+            "WP28.4": "pass"
+          },
+          "summary": "All four WP28 items pass. On the first tick back from the shop, a rule read the same 90\u00b0 heading and the same committed digest from a link-only player and a mouse-driven player. The windowless client also read live entity fields, changed a running game at a named tick, and stopped profiling while the game continued to advance.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 107205,
+            "cached": 2086528,
+            "output": 7531,
+            "turns": 1
+          },
+          "at": "2026-12-03T19:03:44Z"
         }
       ],
       "authorised": {
@@ -3207,7 +3235,14 @@
         }
       ],
       "counted_from": "2026-12-03T17:29:57Z",
-      "counted_after": 4
+      "counted_after": 4,
+      "done": {
+        "by": "review",
+        "commit": "cb8fea82ae9b00ab765b0c558d9aa7b9c77feaf4",
+        "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+        "checked": "d68296a87eb84c9376f341f8b51c269a45d6d6ac",
+        "at": "2026-12-03T19:03:44Z"
+      }
     },
     "WP29": {
       "definitions": "a933989a28f9e1297903e11369188670527309f4d73b19064558f02282e97d45",

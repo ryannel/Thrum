@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1052,7 +1052,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-7-fix/WP28.3.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
         {
@@ -1074,14 +1074,6 @@
       ],
       "failed_reviews": 3,
       "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "A linked heading is lost while its input context is inactive",
-          "item": "WP28.3",
-          "different": "Fresh steering after a context change or pause now matches the mouse. With no fresh input or release, the previously admitted heading disappears on the first tick back in play.",
-          "repeat": false
-        }
-      ],
       "diagnoses": 1
     },
     {
