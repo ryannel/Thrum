@@ -1106,7 +1106,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP29/mac-metal/20261203-212728/transcript.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP29/mac-metal/20261203-220428/transcript.log",
           "verdict": "",
           "review": ""
         },

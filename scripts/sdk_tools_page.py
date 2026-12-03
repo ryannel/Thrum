@@ -37,6 +37,19 @@ def game_pid(tool):
     return wait_for(child, "native game process", tool)
 
 
+def wake_display(log, sender=None):
+    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    if sender is None or run(log, [sender, "console"], ROOT).strip() == "awake":
+        return
+    # A user-activity assertion alone can leave this Mac's session idle.
+    # Cycle the display before taking the longer assertion for the run.
+    run(log, ["/usr/bin/pmset", "displaysleepnow"], ROOT)
+    time.sleep(3)
+    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    if run(log, [sender, "console"], ROOT).strip() != "awake":
+        raise RuntimeError("The Mac did not return to its console session after waking the display")
+
+
 def proof_key_bindings(tool, sender, opener, game, env, output, log):
     for binding, expected in (("F2", ("F2",)), ("none", ())):
         work = output / f"key-{binding.lower()}"
@@ -46,7 +59,7 @@ def proof_key_bindings(tool, sender, opener, game, env, output, log):
         with process(log, [tool, "run", "--proof-window", work], game,
                      dict(env, THRUM_WP29_KEY=binding)) as game_tool:
             pid = game_pid(game_tool)
-            run(log, [sender, pid, "activate"], game)
+            run(log, [sender, pid, "prepare"], game)
             wait_for((work / "ready.json").is_file, "native game submitted its first frame", game_tool)
             marker = (game / "target/.thrum-tools").read_text() + "/"
             for key in ("F1", "F2"):
@@ -99,6 +112,7 @@ def proof(target, output, folder, keys_only):
     launch_env = dict(env)
     chrome_profile = folder / "chrome"
     chrome_pid = folder / "chrome.pid"
+    sender = None
     if target == "mac-metal":
         (captures / "fixed-step-nanos").write_text("16666667\n")
         (captures / "capture.request").write_text("settled-window")
@@ -111,7 +125,7 @@ def proof(target, output, folder, keys_only):
             THRUM_CHROME_LOG=str(output / "chrome.log"),
         )
     launch_log = output / "game.log"
-    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    wake_display(log, sender)
     with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
         marker = game / "target/.thrum-tools"
         if keys_only:
@@ -123,9 +137,8 @@ def proof(target, output, folder, keys_only):
             if target == "mac-metal":
                 pid = game_pid(launched)
                 driver_args.append(pid)
-                run(log, [sender, pid, "activate"], game)
+                run(log, [sender, pid, "prepare"], game)
                 wait_for((captures / "settled-window.json").is_file, "native game submitted its first frame", launched)
-                run(log, [sender, pid, "position"], game)
 
                 def healthy():
                     try:
