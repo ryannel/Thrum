@@ -904,8 +904,8 @@
           "statement": "A scene request from a pause menu enters an accepted target with the supplied scene fields and ends the pause at admission. An unaccepted target reports the scene and the acceptance to add. Read back the original scene and its resource after the refusal. Guard: two scenes, a pausing modal and an explicitly stepped admitting tick.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^menu_requests::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review2/WP6.5.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
@@ -914,8 +914,8 @@
           "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, show keyed cards A and B, describe them in order B, A, then choose B by key and read back B's value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review2/WP6.6.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },

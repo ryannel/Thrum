@@ -1371,3 +1371,8 @@
 
 - Commands now wait for a fresh sender frame, and a waiting command warns once if no rule reads it under pause. TestScreen preserves discarded pictures, submits ordinary screen-clock pictures, and matches live modal edge navigation. Camera easing interpolates visible fit as well as centre.
 - Chrome now routes hover and held-pointer motion. Verified hover then Enter awards Bloom once, dragging away cancels the press, and touch and pointer lock still work. The native HUD read both physical cursor positions, and shot captured a modal that paused at tick one without changing the ordinary shot tick. [Repair evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review1/index.md)
+
+### WP6 second review repairs
+
+- A scene entry has one pending screen request. Repeated activations before admission keep the first request, and the next scene cannot inherit it. Verified the pausing-menu guards and the two-Enter Metal trace through further ticks in Room 17.
+- Ordinary TestScreen queries redraw frame-local state without arming picture effects or replacing an explicitly discarded observation. Camera easing blends the visible views resolved for the viewport. The Metal framing replay retained the edge actor in all 68 pixel-identical submissions, and the height zoom still passed through intermediate sizes. [Repair evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review2/index.md)
