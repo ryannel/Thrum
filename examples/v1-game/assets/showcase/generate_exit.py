@@ -139,13 +139,13 @@ NEAR_PATCHES = (
 # groups. Set the cactus yaw to expose the elbows, not stack them edge-on.
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
-    (-42.9, -49.2, 1, 1.65, None), (-38.1, -48.7, 2, 1.75, -.64),
-    (-35.5, -50.5, 2, 2.57, -.31), (-31.5, -48.1, 1, 1.44, None),
+    (-41.1, -49.7, 1, 2.18, -.82), (-38.1, -48.7, 2, 1.75, -.64),
+    (-35.5, -50.5, 2, 2.57, -.31), (-32.8, -49.4, 1, 2.05, .61),
     (-30.1, -49.0, 3, 1.85, .55), (-27.4, -47.7, 3, 1.17, 1.46),
-    (20.6, -49.4, 2, 2.10, .37), (24.3, -48.1, 1, 1.44, None),
-    (27.5, -48.8, 3, 1.74, -.33), (29.4, -47.4, 3, 1.10, .98),
+    (20.6, -49.4, 2, 2.10, .37), (24.3, -49.2, 1, 2.01, -.28),
+    (28.0, -49.0, 3, 1.80, -.13), (29.4, -47.4, 3, 1.10, .98),
     (35.2, -54.4, 1, 1.50, None),
-    (41.7, -49.1, 1, 1.88, None), (43.8, -49.1, 2, 1.78, -.21),
+    (40.4, -48.8, 1, 1.72, .53), (43.0, -48.6, 2, 1.67, -.32),
     (-31.7, -61.1, 1, 1.91, None), (-46.3, -62.4, 0, 1.93, None),
     (-40.3, -61.9, 2, 1.55, None), (39.3, -59.1, 3, 1.91, None),
     (46.6, -61.4, 1, 2.10, None),
@@ -468,13 +468,15 @@ def balloon():
 
 
 def standing_rock(x, y, z):
-    # A broken slab with a long slanted shoulder and a short opposing face.
-    # Give the upper section an uneven perimeter, not a single pointed cap.
+    # The buried point pins the rock to the slope. The broad fractured
+    # shoulder sits above it, tapering to a lopsided crest in two planes.
+    if y < -.7:
+        return -.09, -.27, .02
     if y < 0:
-        return 1.06*x, .68*y + .24, .81*z
+        return 1.12*x, .76 + .13*x - .14*z, .93*z
     if y < .9:
-        return .92*x + .18, 1.43 + .26*y - .24*x + .22*z, .70*z
-    return .42, 1.82, .02
+        return .72*x + .25, 1.48 + .41*x + .21*z, .64*z - .05
+    return .58, 1.92, -.17
 
 
 def write_props(output):
