@@ -50,10 +50,12 @@ items' checks on main as it stands, record their evidence and hand over for revi
 
 ## WP10 Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it
 
-Use the [exit content design](DESIGN.md#readable-scatter-and-balloons-wp10) on the reviewed ATMOSPHERE WP18
-lighting and on WP11's exit terrain. Keep the saved WP8 day-sweep change available for the sitting. WP10
-supplies the new-root comparisons and culling receipts that WP8.8 will cite. WP11's root already differs from
-the one WP10.4 to WP10.6 name, so take the calibration and receipts on the root the new layout gives.
+After CONTENT-LOOP WP9, resume the restored `51602ec83382` checkpoint on `build/showcase-7006581c`.
+Use the two-slot material binding and ordinary departure A/B in the [exit content design](DESIGN.md#readable-scatter-and-balloons-wp10).
+The checkpoint and its [handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md) retain the
+geometry, layout, loops and diagnostics. Take the six stops, flythrough, held motion, calibration and
+per-arm culling receipts on the selected textured cook. WP8.8 needs that publication's receipts.
+Keep the saved WP8 day-sweep change available for the sitting.
 
 ## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
 

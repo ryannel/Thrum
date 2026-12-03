@@ -557,6 +557,30 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP9",
+      "name": "A cooked entity row draws its authored base colour with its geometry",
+      "status": "not_started",
+      "depends_on": [
+        "CULLING:WP3",
+        "APPLE-TILE:WP3"
+      ],
+      "quality_bar": "A bound row shows the cooked colour at its UVs. Geometry, colour and drawn publication identity agree on every submitted frame.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "An opaque cooked row samples the named base colour at varying UVs. An adjacent unbound row retains its default pixels. A texture-only edit changes only the bound surface. A coupled geometry and colour edit draws all-old or all-new with the corresponding observed manifest hash and generation, including after a discarded switch or a refused texture.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^cooked_rows_gpu::authored_base_colour/)' --no-tests=fail",
+          "ask": "Do the small submitted-frame controls distinguish a spatial texture from a flat tint or the typed default, and catch a mixed publication even when its reported identity is correct? Do mapped and fetched products feed the same row reader, using the existing buckets and shared forward material binding?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

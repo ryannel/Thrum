@@ -439,3 +439,8 @@
   [Target evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/foreground-repair/README.md)
   Exit fixture SHA-256 moved from 4401131ba178dfdaed6dc05e8d887dbbe3c8187a978598af92fb47c85b8aea0e
   to 1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a. The bare valley fixture and registered exact baselines did not move.
+
+- 2026-12-03 WP10 resumes after CONTENT-LOOP WP9 supplies the cooked row binding. The
+  [three trials](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md) motivate an ordinary-departure
+  comparison of identical fracture geometry with and without authored base colour. Judge the full view
+  before yaw and crops, then renew the target captures and culling receipts on the chosen publication.

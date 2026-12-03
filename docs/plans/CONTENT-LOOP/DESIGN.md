@@ -78,10 +78,12 @@ describes; where it and this design disagree, this design wins, and WP3 brings i
 4. **The drawn publication's identity** (WP6, added 26 November 2026 for `SHOWCASE` WP7): residency reports
    the manifest hash of the publication it is drawing beside the generation, so a game can say which content
    its frames showed.
+5. **Base colour on a cooked mesh row** (WP9): the row can name one opaque base-colour product. The
+   renderer samples it through the row's UVs in the frame that publishes its geometry.
 
 **Not built.** CAS garbage collection and reader leases; layered EAC volumes; any iPhone volume encoding (owed,
 see [open questions](#open-questions)); parameter files as a product kind; sprite-sheet and font products (track
-3 adds them when it starts); cooked textures on entity materials (entities keep the scene's material table); a
+3 adds them when it starts); further texture channels on entity rows; a
 mesh-shader meshlet path; source admission, and with it a boundary for an external save and build provenance in
 the manifest (both wait for T1; see [what a publication promises](#what-a-publication-promises-wp3)); a browser
 client that verifies and stages off the page's thread. None of these is needed by the exit or by the first sea or cloud
@@ -200,8 +202,8 @@ scene's mesh selection. Today those rows are authored in code and "changing a sl
 - **The same rows either way.** Preparation takes rows from the store's current generation; later publications
   replace them live. A live-edited scene draws exactly what a scene prepared fresh from the edited store draws.
   That equality, byte for byte in Direct, Frustum and Occlusion, is the oracle.
-- **A row keeps its identity.** The row's number, each slot's choice and bucket membership do not change. Only
-  the row's geometry, index range, base vertex and bounds do.
+- **A row keeps its identity.** The row's number, each slot's choice and bucket membership stay fixed across edits to geometry or base colour.
+  A geometry edit updates the row's vertices, index range, base vertex and bounds.
 - **Write, then switch.** The new geometry is written into arena space no drawn row uses, at most a fixed number
   of bytes per frame. The write is the row's part of preparing a publication, and the route reports it done once
   the frame carrying its last bytes is submitted. The row does not switch then. It switches in the publication's
@@ -238,13 +240,45 @@ The arena, its rows and the route belong to `CULLING`. By
 buckets, three per selected mesh, so a scene selects at most 21 distinct meshes; `SHOWCASE` sizes its entity
 meshes inside that.
 
+### Base colour on a cooked mesh row (WP9)
+
+The game can associate a cooked mesh row with one named opaque, mipmapped 2D base-colour product.
+The association applies to every slot drawing that row. The slot still selects its tint from the scene's
+material table. Residency resolves the name from the mesh's manifest using the device's existing texture
+profile selection and portable fallback. Both the mapped store and the fetched generation use this seam.
+
+At a forward draw, the existing (mesh row, pipeline class) bucket selects a prepared material bind group.
+For a bound row its base view is the cooked sRGB texture seen as a one-layer array. The existing surface
+shader samples layer zero at the mesh UV with its usual filtering and mip bias, and combines decoded linear
+colour with the slot's base factor. The other channels use their typed defaults. An unbound bucket selects
+the ordinary default group, including when it follows a textured bucket. Scenes without bindings retain
+their ordinary draws and exact output. This fits the existing sampled-texture limit and layer-zero admission.
+The graph accounts for the bound resource. There is one prepared binding per distinct view and material
+table it uses, shared across slots. No extra pass, draw, per-slot upload or steady-frame allocation is needed.
+
+A row's texture joins its geometry in the [publication](#one-publication-one-switch-wp1-wp2). Residency
+stages changed texels under the existing copy budget, reuses unchanged products and retains the old view
+through its last submitted use. Geometry, view and drawn manifest hash/generation switch on the same
+submission, including a texture-only edit. During initial load the game may show its loading scene until
+the complete publication is ready. A discarded switch retries, a missing or inadmissible requested texture
+refuses the whole candidate, and device replacement restores the committed pair. Use the existing row
+history reset for a changed binding. This is a render-side reader of residency's decision. The game wires
+the reader without introducing an asset or cooker dependency into the renderer.
+
+The [shared-files ruling](../ARCHITECTURE.md#row-base-colour) assigns this change. Prove it with a small
+row with varying UVs beside an unbound row. A patterned texture and a spatially different control expose
+a default-only, constant-UV or leaked binding. Through a coupled mesh and texture edit, compare submitted
+frames with fresh all-old and all-new draws and read each frame's drawn identity. A discarded switch and
+a refused product must preserve the last committed pair. SHOWCASE supplies the production art and the
+three-target route proofs.
+
 ### One publication, one switch (WP1, WP2)
 
 A **publication** is one generation of the store as residency resolves it for the scene: every product that
 differs from what a reader shows, for every reader the scene has. There are three kinds of reader: the placement
 set (the cooked meshes and the diagnostic volume residency draws, with their textures), each lease, and each
-cooked mesh row. This is the "entire affected presentation closure" of C05's qualified visual preview. The rules
-below are that clause as this module builds it: prepare the replacements, publish at extraction, change no
+cooked mesh row, including its optional base colour under WP9. This is the "entire affected presentation closure" of C05's
+qualified visual preview. The rules below are that clause as this module builds it: prepare the replacements, publish at extraction, change no
 gameplay. WP1 builds them for placements and leases, and WP2 adds rows as a third reader.
 
 1. **One owner.** Residency owns the publication: what it contains and whether it is preparing, ready or shown.

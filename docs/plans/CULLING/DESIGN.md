@@ -242,6 +242,11 @@ Two visibility systems exist: instance culling here, and per-meshlet culling of 
 - Nothing is in both. Chaining instance culling into meshlet culling for instanced cooked meshes is not built for
   V1; a few thousand triangles per prop do not need it.
 
+A bound row may select its resident base colour at its existing forward bucket draw. Its logical slots,
+bucket key and order, camera visibility, depth and shadow draws are identical to the unbound row's.
+CONTENT-LOOP WP9 connects that binding to the same submitted publication as the row geometry.
+[Shared-files ruling](../ARCHITECTURE.md#row-base-colour)
+
 `CONTENT-LOOP` supplies cooked meshes as mesh rows for the exit scene. This module does not wait for that: it
 proves the valley's entities on the meshes that exist, and `SHOWCASE` reruns the same commands on its scene.
 

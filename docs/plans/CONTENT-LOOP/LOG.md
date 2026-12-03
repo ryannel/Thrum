@@ -256,3 +256,5 @@
   before Scratch drops, without making retirement wait in the host or changing any cooked-content assertion.
   Verified all 14 cases and an empty temporary folder on Mac Metal, plus the kit's unwind check.
   Runner termination remains TEST-SUPPORT WP8.1. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP8/README.md)
+
+- 2026-12-03 Planned WP9 for the two close SHOWCASE rocks. One optional base-colour view participates in the cooked row publication. The shared renderer and content ownership is recorded in the [ruling](../ARCHITECTURE.md#row-base-colour).

@@ -328,6 +328,14 @@ A scene with no provider compiles the graph it compiles today and draws the same
 files where MetalFX needs something this section did not foresee, keeping WP13's tests passing and the
 segment's seven duties above where they are.
 
+## Cooked base colour on an entity row
+
+CONTENT-LOOP WP9 may extend the shared forward material binding and host preparation under the
+[row base-colour ruling](../ARCHITECTURE.md#row-base-colour). Apple Metal and Portable Metal consume
+the same committed row binding as Chrome. The surface step uses the existing UV sample, material factor,
+lighting and coverage rules. An unbound row uses the current default textures. Selection happens in the
+existing bucket draw and the host commits it with residency on submission.
+
 ## Worked execution and creator cases
 
 1. Cook the unchanged valley, capture its root and prepare device/recipe/variants. Attach the cooked contribution

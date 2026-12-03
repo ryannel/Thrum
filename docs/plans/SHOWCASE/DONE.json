@@ -533,13 +533,14 @@
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
       "status": "blocked",
       "depends_on": [
-        "ATMOSPHERE:WP18"
+        "ATMOSPHERE:WP18",
+        "CONTENT-LOOP:WP9"
       ],
-      "quality_bar": "Desert scatter readable at the player's distance as in Red Dead Redemption 2, and hot-air balloons with the silhouettes, spacing and sense of drift seen over Mexico in Forza Horizon 5. Judge the whole vista on each exit row. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12 and is not a finding here.",
+      "quality_bar": "Desert scatter readable at the player's distance as in Red Dead Redemption 2, and hot-air balloons with the silhouettes, spacing and sense of drift seen over Mexico in Forza Horizon 5. Judge the whole ordinary departure first on each exit row. The two exposed standing rocks should read as weathered desert stone among cactus and scrub, with surface variation at the scale of Forza Horizon 5\u2019s canyon and living desert. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12 and is not a finding here.",
       "items": [
         {
           "id": "WP10.1",
-          "statement": "The generator reproduces the shipped layout of 8,500 grounded still props and 1,500 balloons on bounded loops with the lookout and camera path clear. Guard: the existing exit layout check.",
+          "statement": "The generator reproduces 8,500 grounded still props and the 1,500 retained balloon loops within the original lookout and swept-camera clearances and 480,000-triangle budget. Exactly the two close standing-rock slots select the authored base-colour row. The Ground weather witnesses keep their transforms and surfaces. Guard: the exit layout check.",
           "check": "python3 scripts/run_v1_showcase.py layout",
           "target": "mac-metal",
           "builder_result": "pass",
@@ -549,8 +550,8 @@
         },
         {
           "id": "WP10.2",
-          "statement": "On each Mac recipe, the six stops and flythrough show recognisable near-ground scatter and distinct balloon groups at several depths. The groups visibly drift against the terrain from the held camera.",
-          "inspect": "On each Mac recipe, inspect the revised populated exit at the six stops, in the fixed flythrough sequence and in the 20-second fixed-pose stretch of exit-held.json after its opening pitch adjustment. 1. At ordinary playback size, does the whole vista read as a desert valley with balloons adrift? 2. In the held sequence at 1\u00d7 and ordinary size, can you follow balloon groups changing position smoothly relative to the same fixed terrain landmark? Identify the groups and landmark in the frames. 3. Across the stops and flythrough, do the six stop cues remain visible, with distinct scrub, cactus and rock silhouettes nearby and patches separated by open ground into the middle distance in daylight? 4. Do nearby balloons have rounded envelopes tapering to hanging baskets and do groups remain distinct at several depths? Inspect native-size crops for silhouette detail.",
+          "statement": "On each Mac recipe, the two exposed standing rocks read as weathered desert stone in the ordinary departing view among cactus and scrub. The six stop cues, patch spacing, balloon silhouettes and visible drift hold on the selected cook.",
+          "inspect": "On each Mac recipe, judge the selected publication in fixed submitted captures. 1. Watch the whole ordinary departure at 1\u00d7 and playback size through ticks 144\u2013216 first. Would this pass as a shipped desert scene, with exposed weathered stone beside the cactus and scrub as the camera clears the lip? 2. Compare the retained, matched material-off/on departure on the same fracture geometry. Can you see variation across the exposed faces at player distance? Use the fast-yaw frames at ticks 180 and 210 and native-size crops to diagnose soft shelves, stretched detail or repeated faces. 3. Across the six stops and fixed flythrough, do the original cues hold, with legible plants and open ground between patches into the middle distance? 4. In the 20-second fixed-pose stretch of exit-held.json after the pitch settles, can you follow distinct groups drifting smoothly against an identifiable terrain landmark at 1\u00d7? Name the groups and landmark. Do the nearby envelopes taper to hanging baskets?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -559,8 +560,8 @@
         },
         {
           "id": "WP10.3",
-          "statement": "In hardware Chrome, the six stops and flythrough show recognisable near-ground scatter and distinct balloon groups at several depths. The groups visibly drift against the terrain from the held camera.",
-          "inspect": "In hardware Chrome, inspect the revised populated exit at the six stops, in the fixed flythrough sequence and in the 20-second fixed-pose stretch of exit-held.json after its opening pitch adjustment. 1. At ordinary playback size, does the whole vista read as a desert valley with balloons adrift? 2. In the held sequence at 1\u00d7 and ordinary size, can you follow balloon groups changing position smoothly relative to the same fixed terrain landmark? Identify the groups and landmark in the frames. 3. Across the stops and flythrough, do the six stop cues remain visible, with distinct scrub, cactus and rock silhouettes nearby and patches separated by open ground into the middle distance in daylight? 4. Do nearby balloons have rounded envelopes tapering to hanging baskets and do groups remain distinct at several depths? Inspect native-size crops for silhouette detail.",
+          "statement": "In hardware Chrome, the two exposed standing rocks read as weathered desert stone in the ordinary departing view among cactus and scrub. The six stop cues, patch spacing, balloon silhouettes and visible drift hold on the selected cook.",
+          "inspect": "In hardware Chrome, judge the selected publication in fixed submitted captures. 1. Watch the whole ordinary departure at 1\u00d7 and playback size through ticks 144\u2013216 first. Would this pass as a shipped desert scene, with exposed weathered stone beside the cactus and scrub as the camera clears the lip? 2. Compare the retained, matched material-off/on departure on the same fracture geometry. Can you see variation across the exposed faces at player distance? Use the fast-yaw frames at ticks 180 and 210 and native-size crops to diagnose soft shelves, stretched detail or repeated faces. 3. Across the six stops and fixed flythrough, do the original cues hold, with legible plants and open ground between patches into the middle distance? 4. In the 20-second fixed-pose stretch of exit-held.json after the pitch settles, can you follow distinct groups drifting smoothly against an identifiable terrain landmark at 1\u00d7? Name the groups and landmark. Do the nearby envelopes taper to hanging baskets?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -569,7 +570,7 @@
         },
         {
           "id": "WP10.4",
-          "statement": "The three exit routes and both exit comparisons name the new cooked root. The six stops pass the bare-default exit and the three configured rows' comparisons with their controls. Record: root pins and calibration runs.",
+          "statement": "The three exit routes and both exit comparisons name the selected textured publication. The six stops pass the bare-default exit and the three configured rows' comparisons with their controls. Record: root pins and calibration runs.",
           "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert len(root)==64 and root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"; assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")); assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root'",
           "ask": "Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? Check the staging and repeat records, all six stop cues, the diagnostic, retinted and no-entities controls, and the logged baseline hashes against the existing calibration rules. Does the bare valley comparison still pass at its existing identity and thresholds?",
           "target": "mac-metal",
@@ -580,7 +581,7 @@
         },
         {
           "id": "WP10.5",
-          "statement": "On each Mac recipe, Frustum, Occlusion and DirectControl match bucket-ordered Direct on every submitted exit flythrough frame. Each arm draws the manifest hash and generation pinned by the flythrough. The compact WP8.8 receipt retains each arm's observed pair with the equality result, build and route identity.",
+          "statement": "On each Mac recipe, Frustum, Occlusion and DirectControl match bucket-ordered Direct on every submitted exit flythrough frame. Each arm draws the manifest hash and generation of the selected textured publication pinned by the flythrough. The compact WP8.8 receipt retains each arm's observed pair with the equality result, build and route identity.",
           "ask": "For Direct, Frustum, Occlusion and DirectControl on each recipe, does the command take the retained pair from that arm\u2019s draw residency report and fail if either value is missing or differs from the exit flythrough\u2019s cooked_root or cooked_generation, even when the pixels agree?",
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
           "lock": "gpu",
@@ -592,7 +593,7 @@
         },
         {
           "id": "WP10.6",
-          "statement": "In hardware Chrome, default, Frustum and Occlusion match Direct at all six exit flythrough checkpoints. Each arm draws the manifest hash and generation pinned by the flythrough. The compact WP8.8 receipt retains each arm's observed pair with the equality result, build and route identity.",
+          "statement": "In hardware Chrome, default, Frustum and Occlusion match Direct at all six exit flythrough checkpoints. Each arm draws the manifest hash and generation of the selected textured publication pinned by the flythrough. The compact WP8.8 receipt retains each arm's observed pair with the equality result, build and route identity.",
           "ask": "For Direct, default, Frustum and Occlusion, does the command take the retained pair from that arm\u2019s page-reported draw residency and fail if either value is missing or differs from the exit flythrough\u2019s cooked_root or cooked_generation, even when the pixels agree?",
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
           "lock": "chrome",

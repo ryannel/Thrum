@@ -15,7 +15,6 @@ Read [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselin
 - Assumption: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target.
 - Assumption: leases (WP1) are built now, ahead of the owner's decision on when the sea and cloud port starts; the port decision says to keep the foundation converging on readiness, and no sea or cloud pass is built here.
 - Assumption: "edited meshes" includes meshes the instance field's entities draw, so an edit replaces them live (WP2) instead of asking for a restart. The narrower reading drops WP2's live replacement and keeps only cooked meshes as rows at launch.
-- Assumption: entities drawn from cooked mesh rows keep the scene's material table. Cooked textures reach placements and leases, not entity materials, so the exit scene's 10,000 entities are coloured by material as today.
 - Assumption: "without a stall" is judged by bounds asserted in the game, the existing tripwires against their load-class history and the game's own frame records, not by a frame-time budget (brief decision 3) and not by panel cadence, which the Mac qualification owns.
 - Assumption: in Chrome, "without a stall" is claimed for products of the size the valley and a twelve-volume cloud library use. The browser client verifies and stages on the page's one thread; WP3 records the size at which a frame is first lost, and a client that works off that thread is built only if the record shows a need.
 - Assumption: gate G5 closes after TAAU (WP3 waits for `APPLE-PRESENTATION:WP3`), so an edit is judged once on the image the exit shows. The other choice closes G5 earlier and leaves the reconstructed look of an edit to `SHOWCASE`.
@@ -65,3 +64,9 @@ and retain the control host that advances without rendering.
 Read [test folders left behind](DESIGN.md#test-folders-left-behind-wp8). Convert the four creation sites in the two test files
 to the existing scratch guard. This can land on its own. [TEST-SUPPORT WP8](../TEST-SUPPORT/DONE.json)
 then extends those sites to cover runner termination. Its item WP8.1 checks cleanup while a second case is live.
+
+## WP9 A cooked entity row draws its authored base colour with its geometry
+
+Deliver the [row base-colour binding](DESIGN.md#base-colour-on-a-cooked-mesh-row-wp9) for SHOWCASE WP10.
+Use the renderer and residency interfaces named in the [ruling](../ARCHITECTURE.md#row-base-colour).
+Generic fixture content is sufficient to prove the binding before SHOWCASE resumes on its retained branch.

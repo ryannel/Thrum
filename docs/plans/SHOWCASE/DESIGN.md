@@ -87,13 +87,12 @@ a picture.
    terrain that ships.
 6. WP11, built after WP7 and before `ATMOSPHERE` WP18: the exit scene alone gets its own terrain west of the
    lookout, with a broken rim, a visible drop and land at several depths. It closes on its data and row checks.
-7. WP10, built after `ATMOSPHERE` WP18 and before WP8: scatter that reads and balloons adrift in groups.
+7. WP10, built after `ATMOSPHERE` WP18 and `CONTENT-LOOP` WP9 and before WP8: scatter that reads and balloons adrift in groups.
 8. WP12, parked until after WP8: the cliff and banks west of the lookout read as weathered rock by day and at
    dusk, shaped by a terrain-detail technique chosen from research.
 9. WP13, after WP12: the row comparisons and culling receipts are retaken on WP12's root.
 
-**Not built here:** level of detail for entities; entities that turn or animate; textures on entities
-(`CONTENT-LOOP` keeps them on the scene's material table); the iPhone simulator as a row; a live culling switch;
+**Not built here:** level of detail for entities; entities that turn or animate; the iPhone simulator as a row; a live culling switch;
 sea or clouds; anything published to the website. Performance tuning belongs to the phase the brief puts after
 the exit.
 
@@ -166,8 +165,9 @@ root. So:
 
 Entities draw whole mesh rows on `CULLING`'s bucket route, and `CONTENT-LOOP:WP2` supplies cooked meshes as rows.
 The route allows 64 buckets, three per mesh, so the scene uses at most 21 meshes. Turn and scale come from each
-slot's basis, fixed when the scene is prepared, so a few meshes give varied scatter. Entities are coloured by
-material and carry no texture.
+slot's basis, fixed when the scene is prepared, so a few meshes give varied scatter. Each slot takes its tint
+from the scene's material table. The two close standing rocks share one authored base-colour texture through their cooked row. Every other entity uses the typed defaults.
+[Row base colour](../CONTENT-LOOP/DESIGN.md#base-colour-on-a-cooked-mesh-row-wp9)
 
 There is no entity level of detail, so triangle count is the cost lever. **Sizing rule:** before the final meshes
 are made, sweep triangles per prop on the exit scene at 1920×1080 with Sun shadows, at the stop with the most
@@ -424,10 +424,38 @@ at the player's camera on the actual stops and flythrough. Keep the sphere, rock
 in view at the authored stops. Sample the triangles of
 [the exit's terrain](#the-west-view-from-the-lookout-wp11) for footing, and keep WP11's landforms and its west view.
 
-Vary the positions and heights of the bounded balloon loops in loose groups with clear sky between them.
-Give the closest envelopes enough curvature and a legible hanging basket at the ordinary view distance.
-Choose loop travel and spacing so a player can follow groups drifting smoothly relative to a fixed
-terrain landmark at ordinary playback size. Judge this on all three rows of the revised exit scene
+**The two standing rocks on departure.** In the retained fracture-repair, fractured-shale and
+departure-patches trials, the larger silhouettes read but the exposed faces still looked like clay
+at the player's distance. The restored checkpoint spends 1,248 triangles on each of the two rocks,
+479,448 across the whole population before culling. Its standing-rock generator assigns (0, 0) to
+every UV. Keep the two grounded slots and use their dedicated mesh row on the existing instance
+route. A separate cooked placement draws under meshlet visibility and cannot stand in for either slot.
+[Builder handoff and trial comparisons](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md)
+
+Author a usable UV unwrap and one opaque, mipmapped base-colour texture for the asymmetric fracture
+geometry. Let broken edges and undercuts carry the silhouette and cast shadows. Across the lit and
+shaded faces, vary exposed bedding, chipped stone and dust accumulation at a scale the moving camera
+can resolve. Keep directional light in the scene lighting. Use the existing cook and provenance rules.
+Only the two close rocks select this binding. Keep the whole population within its 480,000-triangle
+lightest-tier budget. This uses the separation of modeled erosion and baked surface variation in
+The Last of Us Part I, with Forza Horizon 5's desert stone and plants as the landscape reference.
+[Erosion breakdown](https://jaredsobotta.artstation.com/projects/8brNkO) · [Forza biome notes](https://forza.net/news/exploring-forza-horizon-5-biomes-and-seasons)
+
+First compare matched fixed captures of the ordinary departure, ticks 144–216, at 1× and playback
+size, with cactus, scrub and open ground in context. Keep shape, UVs, transforms, tint, lighting and
+camera identical and enable only the authored base colour in the candidate. Keep both takes and their
+identities. The whole view must plausibly belong in a shipped game, with exposed weathered stone
+visible as the camera passes the lip. Use the fast-yaw samples at ticks 180 and 210 and native-size
+crops to diagnose facets, repeated shelves, stretched texels or a surface hidden by the lip. Screen
+the material on Portable Metal before retaking the selected cook on both Mac recipes and hardware
+Chrome. Keep the original route cameras, six stop cues, weather witness boulders and Ground surface
+field, and leave the west cliff and wash banks to WP12.
+
+The retained WP10 layout already groups the bounded balloon loops with clear sky between them.
+Preserve the 1,500 loop records and their motion during the material repair.
+Check that the closest envelopes taper to a legible hanging basket and that a player can follow
+groups drifting smoothly relative to a fixed terrain landmark at ordinary playback size. Judge this
+on all three rows of the revised exit scene
 using the 20 seconds of `exit-held.json` after the camera settles. Use the six stops and flythrough
 to judge silhouettes, spacing and the stop cues along the route.
 Distance, backlight and darkness come from the shared environment. Keep the 1,500 translating movers,
@@ -1008,8 +1036,8 @@ before it trusts any frame.
   the verifier. Do not run it before a merge.
 - **The game gets no height function.** Anything that needs the ground's height is decided in the generator,
   so that two copies cannot disagree.
-- **Entities stay as V1 has them.** A mover that needs to turn, or a prop that needs a texture or a level of
-  detail, is a proposal in the log and not work here.
+- **Entity scope.** WP10 may use the cooked base-colour binding on the two departure rocks. Propose
+  additional material channels, turning movers or entity level of detail in the log.
 - **WP6 and WP9 change no culling code or comparison.** If equality fails, stop and diagnose. Never widen a
   comparison. A landing that changes the exit root runs the two equality commands on the new root and keeps
   earlier receipts as they are. WP11 is the exception: WP10 runs them on the root that ships, which holds
