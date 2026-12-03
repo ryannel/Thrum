@@ -581,7 +581,7 @@
       }
     },
     "WP10": {
-      "definitions": "99c37db34ea35834fb36adbc9e84f89fe6a004b1094e13594147e8489be3ab25",
+      "definitions": "1d4377d6a792bfd77551956d427d60ff798d01c2f8e66d7533e009bd4e0089b9",
       "reviews": [
         {
           "verdict": "fail",
@@ -791,8 +791,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP10 is Blocked: Needs Context. After three failed close-rock trials (fracture-repair, fractured-shale, departu",
-        "at": "2026-12-03T12:29:23Z"
+        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-03T12:56:38Z"
       }
     },
     "WP11": {
@@ -1140,11 +1140,15 @@
     {
       "task": "SHOWCASE WP10 is Blocked: Needs Context. After three failed close-rock trials (fracture-repair, fractured-shale, departure-patches), the two standing rocks on the ordinary departure view still read as broad clay-like modeled faces. Read the builder handoff at .orchestrate/evidence/SHOWCASE/WP10-handoff.md on branch build/showcase-7006581c (51602ec83382) and its linked evidence. Decide the approved path for authored stone surface detail on those two close rocks: the existing cooked placement material route if it keeps the still-prop and culling residency contracts, otherwise a scoped material seam on the mesh rows agreed with the render and content owners. Amend the SHOWCASE design (it currently says entities carry no texture) and WP10 items as needed. Keep the 10,000-entity and culling contract, cameras and route cues, weather witnesses, balloon motion, and WP12 west landforms untouched. Bar: a plausible shipped-game look on the ordinary departing view, judged on the whole view first.\n\nA planner limited to SHOWCASE stopped. The end of its report:\nING/DESIGN.md#one-visibility-authority-per-entity)\n\nThe mesh-row material requires a cross-module change. The rows already carry UVs, but the renderer binds 1\u00d71 defaults and rejects nonzero texture layers. `CONTENT-LOOP` explicitly excludes cooked textures on entity materials. The owners need to agree how the two rocks sample authored base colour and how that texture becomes visible in the same submitted publication as their geometry. WP10 must still prove each culling arm drew the pinned manifest hash and generation. I left the SHOWCASE plan files untouched pending that agreement. [Renderer admission](crates/thrum-render/src/synthetic/preparation.rs:198) \u00b7 [Content contract](docs/plans/CONTENT-LOOP/DESIGN.md#cooked-mesh-rows-wp2)\n\nFor WP10.2 and WP10.3, the first judgment should be the whole ordinary departure at playback size, ticks 144\u2013216, with the cactus and scrub in frame. Compare the same fracture geometry with and without the authored material. The exposed faces must read as weathered desert stone at that distance. Use yaw 180/210 and native-size crops to diagnose what gives the surface away. Verify the selected cook on both Mac recipes and hardware Chrome, preserving the cameras, route cues, weather witnesses, balloon motion and WP12 west landforms. [Builder handoff](.orchestrate/evidence/SHOWCASE/WP10-handoff.md)\n\nBLOCKED: needs CONTENT-LOOP's files and a shared mesh-row material ruling with CULLING and APPLE-TILE before SHOWCASE WP10 can adopt the two-rock binding.",
       "at": "2026-12-03T12:29:23Z"
+    },
+    {
+      "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-03T12:56:38Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-03T12:29:23Z"
+    "at": "2026-12-03T12:56:38Z"
   },
   "design_history": [
     {
