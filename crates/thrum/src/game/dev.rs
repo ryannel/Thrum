@@ -136,16 +136,15 @@ impl TestGame {
             if roster.get(hold.player).is_none() {
                 return false;
             }
-            // Clear controls that lost their context before sampling devices.
-            // Keys and axes must re-arm, but a heading has no held direction
-            // to release. Drop that expired sample instead of keeping a latch.
+            // Sample idle when a context goes away, even without physical
+            // device polling. Keys and axes need a release to re-arm.
             if hold.epoch.is_some() && !hold.eligible(screen) {
                 self.sampler
                     .neutralize_dev_control(hold, None)
                     .expect("validated dev action");
                 hold.epoch = None;
             }
-            hold.epoch.is_some() || !matches!(hold.action.edit, ActionEdit::Heading { .. })
+            true
         });
         if poll {
             self.sampler.poll_devices(screen);
@@ -159,7 +158,12 @@ impl TestGame {
             return Ok(());
         }
         let sampled = poll.then_some(screen);
-        for hold in &link.actions {
+        for hold in &mut link.actions {
+            if matches!(hold.action.edit, ActionEdit::Heading { .. }) {
+                // Like the captured mouse, retain the last angle but only
+                // offer it when the screen can sample this context again.
+                hold.epoch = screen.binding_epoch(hold.context);
+            }
             if hold.eligible(screen) {
                 self.sampler.dev_control(hold.player, &hold.action, None)?;
             }
@@ -204,15 +208,22 @@ impl TestGame {
                     pending.action.edit = ActionEdit::Hold { edge: false };
                 }
                 ActionEdit::Heading { .. } => {
-                    if !eligible {
+                    if pending.epoch.is_none() {
                         continue;
                     }
-                    self.sampler
-                        .dev_control(pending.player, &pending.action, None)?;
+                    // A turn made in context updates the device angle even
+                    // if the next sample is in a different context.
+                    pending.epoch = screen.binding_epoch(pending.context);
+                    if pending.epoch.is_some() {
+                        self.sampler
+                            .dev_control(pending.player, &pending.action, None)?;
+                    }
                     if let Some(index) = previous {
                         link.actions[index] = pending;
-                        continue;
+                    } else {
+                        link.actions.push(pending);
                     }
+                    continue;
                 }
                 ActionEdit::Steer { .. } => {
                     if let Some(index) = previous {

@@ -721,9 +721,8 @@ fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
         assert_eq!(linked, mouse.oracle(command)["game"], "{command}");
         linked
     };
-    for game in [&mut mouse, &mut linked] {
-        game.oracle("pointer_right");
-    }
+    // The linked game must have no physical heading to fall back to.
+    mouse.oracle("pointer_right");
     aim(&mut linked, 0.25);
     assert_eq!(
         paired(&mut linked, &mut mouse, "tick")["facing"],
@@ -732,7 +731,11 @@ fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
     paired(&mut linked, &mut mouse, "shop");
     // Requests received while this map has no active binding must not reappear.
     aim(&mut linked, 0.0);
-    paired(&mut linked, &mut mouse, "tick");
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([1, 0]),
+        "the heading is sampled as idle outside its context"
+    );
     paired(&mut linked, &mut mouse, "room");
     assert_eq!(
         paired(&mut linked, &mut mouse, "tick")["facing"],
@@ -769,4 +772,42 @@ fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
     assert_eq!(committed["facing"], json!([1, 0]));
     linked.oracle("rewind");
     assert_eq!(linked.oracle("replay")["game"], committed);
+
+    mouse.oracle("pointer_right");
+    aim(&mut linked, 0.25);
+    paired(&mut linked, &mut mouse, "tick");
+    for game in [&mut mouse, &mut linked] {
+        game.request(json!({"request": "pause"}));
+    }
+    mouse.oracle("pointer_right");
+    aim(&mut linked, 0.5);
+    paired(&mut linked, &mut mouse, "shop");
+    for game in [&mut mouse, &mut linked] {
+        game.request(json!({"request": "resume"}));
+    }
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([1, 0])
+    );
+    paired(&mut linked, &mut mouse, "room");
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([-1, 0]),
+        "a turn made during pause is still the latest heading after the shop"
+    );
+
+    paired(&mut linked, &mut mouse, "shop");
+    paired(&mut linked, &mut mouse, "tick");
+    linked.request(json!({
+        "request": "input", "seat": 0, "map": "Pad", "field": "aim",
+        "edit": {"kind": "release"},
+    }));
+    paired(&mut linked, &mut mouse, "room");
+    mouse.oracle("pointer_left");
+    mouse.oracle("pointer_left");
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([1, 0]),
+        "an explicit release while inactive clears the saved heading"
+    );
 }
