@@ -1164,7 +1164,7 @@
     {
       "id": "WP18",
       "name": "The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [
         "SHOWCASE:WP7",
         "SHOWCASE:WP11"
@@ -1204,7 +1204,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "A planner-approved lighting approach is needed to restore depth at ridge cover, and GAME-UI must reconcile the graph witnesses if the Exit keeps variable aerosol.",
+        "work": {
+          "commit": "2905cb95b4d1eabb0fa6113573eb02706cfa80cc",
+          "branch": "build/showcase-f0db5a7d",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/ATMOSPHERE/WP18-handoff.md"
+      }
     }
   ]
 }
