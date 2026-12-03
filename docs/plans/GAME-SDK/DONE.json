@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-4-fix/WP28.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1072,19 +1072,14 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }
       ],
-      "failed_reviews": 0,
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "Releasing a linked button releases a still-held physical binding",
+          "name": "Steering a heading to zero turns restores the previous mouse heading",
           "item": "WP28.3",
-          "different": "Both former input-context and pause failures are fixed. This release overwrites a physical key sampled in the same active play context.",
+          "different": "The earlier button-release and asset-decoding cases pass. This case uses a Heading field alone: zero turns is treated as a release even though it names a direction.",
           "repeat": false
-        },
-        {
-          "name": "Valid edits to optional and bounded-list fields are refused",
-          "item": "WP28.3",
-          "repeat": true
         }
       ],
       "diagnoses": 1

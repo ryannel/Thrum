@@ -3015,7 +3015,7 @@
         {
           "verdict": "fail",
           "commit": "e1149eb643bd7c485da8f7ca18e6be36744e604a",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-5.md",
           "items": {
             "WP28.1": "pass",
             "WP28.2": "pass",
@@ -3052,6 +3052,42 @@
             "turns": 1
           },
           "at": "2026-12-03T17:27:39Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "09ee4fedca16a1e57120db6ea1bdaf21fd32b2ff",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass",
+            "WP28.3": "fail",
+            "WP28.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Steering a heading to zero turns restores the previous mouse heading",
+              "item": "WP28.3",
+              "different": "The earlier button-release and asset-decoding cases pass. This case uses a Heading field alone: zero turns is treated as a release even though it names a direction.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28.3 fails because a rule can distinguish a dev-link request to face zero turns from the same turn made with the mouse. Both Must Fix findings from the previous review are resolved. WP28.1, WP28.2 and WP28.4 pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 119570,
+            "cached": 2692224,
+            "output": 10302,
+            "turns": 1
+          },
+          "at": "2026-12-03T18:11:27Z"
         }
       ],
       "authorised": {
