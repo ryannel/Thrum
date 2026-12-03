@@ -1439,3 +1439,9 @@
 - Built the tool and game ends of the loopback link. Committed reads use registered values, and the same tick input path admits shared settings and dev edits into the rewindable world. Local settings use the typed controls model and a machine settings file.
 - Passed all four item commands on the Mac windowless target. The allocation counter read 21 in all three warmed cases. Profile work rose only while a request was active. [Target logs and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/index.md)
 - The Mac window and browser attachment remain WP29. This run made no visual or GPU performance claim.
+
+### WP28 review repairs
+
+- Bound each control key to its registered settings owner. Local readouts reopen with machine settings, integer readouts display through the panel, and the public `Settings::validate` call remains available from the prelude.
+- Added typed entity field projections, indexed list reads and edits, and construction of optional values. The link keeps ordered button edges until sampling, refuses out-of-range seats, and labels profiles for rules registered with `.during(..)`.
+- All four items passed on the windowless Apple M3 Max, including the reviewer’s independent loopback probe. The warmed tick counted 23 allocations with `dev` off, attached and idle, and after the subscriptions ended. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-fix/index.md)
