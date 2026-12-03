@@ -11,11 +11,12 @@ pub(super) struct SceneView {
 
 impl TestGame {
     pub(super) fn sync_input_state(&mut self) {
-        self.test_picture_current = false;
+        self.test_picture_discarded = false;
         let state = &self.authority.state;
         self.screen.input.paused(state.paused());
         let scene = (state.scene, state.scene_entered);
         if self.input_scene != Some(scene) {
+            self.screen.requested_scene.get_mut().take();
             *self.screen.interface.get_mut() = crate::frame::ui::Interface::default();
             let context = self.views[state.scene].context;
             self.screen.set_value(context);
@@ -86,7 +87,7 @@ impl TestGame {
                 "no current publication is available",
             ));
         }
-        self.draw_sample(dt, None)
+        self.draw_sample(dt, None, None)
     }
 
     #[expect(
@@ -152,7 +153,12 @@ impl TestGame {
             .publish_current_if_available(&mut self.authority, &mut self.candidate)
     }
 
-    pub(super) fn draw_sample(&mut self, dt: f32, sample_alpha: Option<f32>) -> Result {
+    pub(super) fn draw_sample(
+        &mut self,
+        dt: f32,
+        sample_alpha: Option<f32>,
+        viewport: Option<[f32; 2]>,
+    ) -> Result {
         self.record_pending_input_waits();
         let state = &self.authority.state;
         let world = self.runtime.read();
@@ -165,8 +171,17 @@ impl TestGame {
         let scene = (state.scene, state.scene_entered);
         if self.shown_scene != Some(scene) {
             let view = self.views[state.scene];
-            screen.set_value(view.camera);
+            let mut camera = view.camera;
+            if let Some(viewport) = viewport {
+                camera.observe_viewport(viewport);
+            }
+            screen.set_value(camera);
             self.shown_scene = Some(scene);
+        } else if let Some(viewport) = viewport
+            && let Some(mut camera) = screen.value::<crate::Camera2d>()
+            && camera.observe_viewport(viewport)
+        {
+            screen.set_value(camera);
         }
         let page = self.runtime.latest().expect("published SDK world");
         let committed = page.id().tick;
@@ -199,9 +214,6 @@ impl TestGame {
         if let Some(mut camera) = screen.value::<crate::Camera2d>() {
             camera.advance(dt);
             screen.set_value(camera);
-        }
-        if self.inputs.scene.is_none() {
-            self.inputs.scene = screen.requested_scene.get_mut().take();
         }
         if let Some(pause) = screen.requested_pause.take() {
             self.inputs.pause = Some(pause);
@@ -344,7 +356,7 @@ impl TestScreen<'_> {
     pub fn advance(&mut self, time: Seconds) -> Result {
         self.0.draw(time.num().float())?;
         self.0.submit_screen_interface();
-        self.0.test_picture_current = true;
+        self.0.test_picture_discarded = false;
         Ok(())
     }
 
@@ -362,15 +374,16 @@ impl TestScreen<'_> {
             self.0.submit_screen_picture();
         }
         // An explicitly discarded observation must keep the previous submitted controls.
-        self.0.test_picture_current = true;
+        self.0.test_picture_discarded = !submitted;
         Ok(())
     }
 
-    fn ensure_picture(&mut self) -> Result {
-        if !self.0.test_picture_current {
+    fn observe_interface(&mut self) -> Result {
+        if !self.0.test_picture_discarded {
+            // Frame-local values can change while a picture is being described. The
+            // last description is not necessarily current even at the same tick.
             self.0.draw(0.0)?;
             self.0.submit_screen_interface();
-            self.0.test_picture_current = true;
         }
         Ok(())
     }
@@ -404,7 +417,7 @@ impl TestScreen<'_> {
         label: &str,
         matches: impl Fn(&crate::frame::ui::Control) -> bool,
     ) -> Result {
-        self.ensure_picture()?;
+        self.observe_interface()?;
         let interface = self.0.screen.interface.get_mut();
         let mut matches = interface.controls().filter(|control| matches(control));
         let control = matches.next().ok_or_else(|| {
@@ -436,7 +449,7 @@ impl TestScreen<'_> {
     /// ```
     pub fn has_text(&mut self, text: &str) -> bool {
         use crate::frame::ui::Element;
-        if self.ensure_picture().is_err() {
+        if self.observe_interface().is_err() {
             return false;
         }
         self.0

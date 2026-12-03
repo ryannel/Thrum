@@ -1,19 +1,78 @@
 use crate::{Entity, Seconds, Vec2};
 
 #[derive(Clone, Copy, PartialEq)]
-struct Fit {
-    width: f32,
+enum Fit {
+    Rectangle {
+        width: f32,
+        height: f32,
+        exact: bool,
+    },
+    Height(f32),
+    // A changed target starts from the actual view of the interrupted ease.
+    Observed(View),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct View {
     height: f32,
-    clip: f32,
+    visible: [f32; 2],
 }
 
 impl Fit {
+    fn resolve(self, extent: [f32; 2]) -> View {
+        match self {
+            Self::Observed(view) => view,
+            Self::Height(height) => View {
+                height,
+                visible: [1.0; 2],
+            },
+            fit @ Self::Rectangle { .. } => {
+                let (density, clip) = fit.bounds(extent);
+                let visible = clip.map_or([1.0; 2], |size| {
+                    std::array::from_fn(|axis| (size[axis] / (extent[axis] / density)).min(1.0))
+                });
+                View {
+                    height: extent[1] / density,
+                    visible,
+                }
+            }
+        }
+    }
+
+    fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
+        match self {
+            Self::Observed(view) => view.bounds(extent),
+            Self::Height(height) => (extent[1] / height, None),
+            Self::Rectangle {
+                width,
+                height,
+                exact,
+            } => (
+                (extent[0] / width).min(extent[1] / height),
+                exact.then_some([width, height]),
+            ),
+        }
+    }
+}
+
+impl View {
     fn between(self, to: Self, fraction: f32) -> Self {
         Self {
-            width: interpolate(self.width, to.width, fraction),
             height: interpolate(self.height, to.height, fraction),
-            clip: interpolate(self.clip, to.clip, fraction),
+            visible: std::array::from_fn(|axis| {
+                interpolate(self.visible[axis], to.visible[axis], fraction)
+            }),
         }
+    }
+
+    fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
+        let density = extent[1] / self.height;
+        let clip = self
+            .visible
+            .iter()
+            .any(|&axis| axis < 1.0)
+            .then(|| std::array::from_fn(|axis| extent[axis] / density * self.visible[axis]));
+        (density, clip)
     }
 }
 
@@ -46,6 +105,7 @@ pub struct Camera2d {
     /// ```
     pub damping: Seconds,
     ease: Option<Ease>,
+    viewport: Option<[f32; 2]>,
 }
 
 #[derive(Clone, Copy)]
@@ -53,7 +113,6 @@ struct Ease {
     from: [f32; 2],
     to: [f32; 2],
     from_fit: Fit,
-    to_fit: Fit,
     duration: f32,
     elapsed: f32,
 }
@@ -72,15 +131,16 @@ impl Camera2d {
     /// ```
     pub const fn fit(width: f32, height: f32) -> Self {
         Self {
-            fit: Fit {
+            fit: Fit::Rectangle {
                 width,
                 height,
-                clip: 0.0,
+                exact: false,
             },
             centre: [0.0; 2],
             target: Target::Point,
             damping: Seconds::ZERO,
             ease: None,
+            viewport: None,
         }
     }
 
@@ -91,10 +151,10 @@ impl Camera2d {
     /// ```
     pub const fn exactly(width: f32, height: f32) -> Self {
         Self {
-            fit: Fit {
+            fit: Fit::Rectangle {
                 width,
                 height,
-                clip: 1.0,
+                exact: true,
             },
             ..Self::fit(width, height)
         }
@@ -107,11 +167,7 @@ impl Camera2d {
     /// ```
     pub const fn fit_height(height: f32) -> Self {
         Self {
-            fit: Fit {
-                width: 0.0,
-                height,
-                clip: 0.0,
-            },
+            fit: Fit::Height(height),
             ..Self::fit(height, height)
         }
     }
@@ -183,8 +239,7 @@ impl Camera2d {
     /// }
     /// ```
     pub fn ease_to(&mut self, other: Self, duration: Seconds) {
-        let to_fit = self.ease.map_or(self.fit, |ease| ease.to_fit);
-        if to_fit == other.fit
+        if self.fit == other.fit
             && self.target == other.target
             && self
                 .ease
@@ -195,20 +250,24 @@ impl Camera2d {
             return;
         }
         let from = self.centre;
-        let from_fit = self.fit;
+        let viewport = self.viewport;
+        let from_fit = match (self.ease, viewport) {
+            (Some(ease), _) if ease.elapsed <= 0.0 => ease.from_fit,
+            (Some(_), Some(extent)) => Fit::Observed(self.view_at(extent)),
+            _ => self.fit,
+        };
         *self = other;
+        self.viewport = viewport;
         self.ease = None;
         let duration = duration.num().float();
         if duration > 0.0
             && (from.map(f32::to_bits) != other.centre.map(f32::to_bits) || from_fit != other.fit)
         {
             self.centre = from;
-            self.fit = from_fit;
             self.ease = Some(Ease {
                 from,
                 to: other.centre,
                 from_fit,
-                to_fit: other.fit,
                 duration,
                 elapsed: 0.0,
             });
@@ -229,15 +288,12 @@ impl Camera2d {
         ease.elapsed += dt.max(0.0);
         if ease.elapsed >= ease.duration {
             self.centre = ease.to;
-            self.fit = ease.to_fit;
             self.ease = None;
         } else {
-            let t = ease.elapsed / ease.duration;
-            let smooth = t * t * (3.0 - 2.0 * t);
+            let smooth = ease.progress();
             for (index, current) in self.centre.iter_mut().enumerate() {
                 *current = interpolate(ease.from[index], ease.to[index], smooth);
             }
-            self.fit = ease.from_fit.between(ease.to_fit, smooth);
             self.ease = Some(ease);
         }
     }
@@ -251,6 +307,22 @@ impl Camera2d {
     /// ```
     pub fn follow(&mut self, entity: Entity) {
         self.target = Target::Entity(entity);
+    }
+
+    pub(crate) fn observe_viewport(&mut self, extent: [f32; 2]) -> bool {
+        if self.viewport == Some(extent) {
+            false
+        } else {
+            self.viewport = Some(extent);
+            true
+        }
+    }
+
+    fn view_at(self, extent: [f32; 2]) -> View {
+        let to = self.fit.resolve(extent);
+        self.ease.map_or(to, |ease| {
+            ease.from_fit.resolve(extent).between(to, ease.progress())
+        })
     }
 
     #[cfg(any(
@@ -275,24 +347,18 @@ impl Camera2d {
         all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
     ))]
     pub(crate) fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
-        let height_scale = extent[1] / self.fit.height;
-        let scale = if self.fit.width == 0.0 {
-            height_scale
-        } else {
-            (extent[0] / self.fit.width).min(height_scale)
-        };
-        let clip = if self.fit.clip == 0.0 {
-            None
-        } else if self.fit.clip >= 1.0 {
-            Some([self.fit.width, self.fit.height])
-        } else {
-            let from = extent.map(|pixels| pixels / scale);
-            Some([
-                interpolate(from[0], self.fit.width, self.fit.clip),
-                interpolate(from[1], self.fit.height, self.fit.clip),
-            ])
-        };
-        (scale, clip)
+        match self.ease {
+            None => self.fit.bounds(extent),
+            Some(ease) if ease.elapsed <= 0.0 => ease.from_fit.bounds(extent),
+            Some(_) => self.view_at(extent).bounds(extent),
+        }
+    }
+}
+
+impl Ease {
+    fn progress(self) -> f32 {
+        let t = self.elapsed / self.duration;
+        t * t * (3.0 - 2.0 * t)
     }
 }
 
@@ -316,9 +382,39 @@ mod tests {
     }
 
     #[test]
+    fn easing_between_equal_visible_views_keeps_the_whole_playfield() {
+        let extent = [640.0, 360.0];
+        let exact = Camera2d::exactly(16.0, 9.0);
+        let height = Camera2d::fit_height(9.0);
+        let wide = Camera2d::fit(16.0, 8.0);
+        for (mut camera, target) in [(exact, height), (height, exact), (wide, height)] {
+            camera.observe_viewport(extent);
+            for _ in 0..3 {
+                camera.ease_to(target, crate::seconds(1));
+                camera.advance(0.25);
+                assert_eq!(camera.bounds(extent), (40.0, None));
+            }
+        }
+    }
+
+    #[test]
+    fn real_side_bars_open_gradually_without_a_scale_change() {
+        let extent = [800.0, 360.0];
+        let mut camera = Camera2d::exactly(16.0, 9.0);
+        camera.observe_viewport(extent);
+        camera.ease_to(Camera2d::fit_height(9.0), crate::seconds(1));
+        assert_eq!(camera.bounds(extent), (40.0, Some([16.0, 9.0])));
+        camera.advance(0.5);
+        assert_eq!(camera.bounds(extent), (40.0, Some([18.0, 9.0])));
+        camera.advance(0.5);
+        assert_eq!(camera.bounds(extent), (40.0, None));
+    }
+
+    #[test]
     fn a_new_target_uses_the_current_zoom_and_clip_as_its_start() {
         let extent = [640.0, 360.0];
         let mut camera = Camera2d::fit_height(10.0);
+        camera.observe_viewport(extent);
         camera.ease_to(Camera2d::exactly(8.0, 5.0), crate::seconds(1));
         camera.advance(0.5);
         let midpoint = camera.bounds(extent);

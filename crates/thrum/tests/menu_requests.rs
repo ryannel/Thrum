@@ -14,6 +14,9 @@ fn menu(mut ui: Ui<'_>, mut request: Request<'_>) {
         if ui.button("Enter room").clicked() {
             request.scene(Play(17));
         }
+        if ui.button("Enter other room").clicked() {
+            request.scene(Play(23));
+        }
     })
     .pausing();
 }
@@ -68,5 +71,36 @@ fn a_refused_request_names_the_acceptance_and_keeps_the_world() -> Result {
     assert!(game.in_scene::<Menu>());
     assert_eq!(game.resource::<Room>()?.0, 4);
     assert_eq!(game.digest(), digest);
+    game.step()?;
+    assert!(game.in_scene::<Menu>());
+    Ok(())
+}
+
+#[test]
+fn the_first_request_wins_and_already_pending_activations_do_not_reach_the_destination() -> Result {
+    let mut game = game(true)?;
+    game.screen().picture(true)?;
+    game.step()?;
+    game.screen().click("Enter room")?;
+    game.screen().click("Enter room")?;
+    game.screen().click("Enter other room")?;
+    game.step()?;
+    assert_eq!(game.scene::<Play>()?.0, 17);
+    assert!(game.screen().has_text("Room 17"));
+    game.step_ticks(2)?;
+    assert_eq!(game.scene::<Play>()?.0, 17);
+    assert!(game.screen().has_text("Room 17"));
+    Ok(())
+}
+
+#[test]
+fn a_manual_scene_entry_retires_the_previous_screens_pending_request() -> Result {
+    let mut game = game(true)?;
+    game.screen().click("Enter room")?;
+    game.go_to(Play(99))?;
+    assert!(game.screen().has_text("Room 99"));
+    game.step()?;
+    assert_eq!(game.scene::<Play>()?.0, 99);
+    assert!(game.screen().has_text("Room 99"));
     Ok(())
 }

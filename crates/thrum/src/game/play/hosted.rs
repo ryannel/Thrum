@@ -809,7 +809,7 @@ impl FrameWorld for World {
         if !self.host_paused
             && (request
                 || (paused
-                    && (game.inputs.scene.is_some()
+                    && (game.screen.requested_scene.borrow().is_some()
                         || !game.screen.outbox.borrow().is_empty()
                         || !game.screen.replies.borrow().is_empty()
                         || !game.inputs.roster.is_empty())))
@@ -1067,7 +1067,8 @@ impl Source {
         // through a dropped picture until a submission actually shows it.
         let screen = &mut game.screen;
         screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
-        game.draw_sample(dt, Some(alpha))
+        let extent = extent.map(|axis| axis as f32);
+        game.draw_sample(dt, Some(alpha), Some(extent))
             .map_err(|error| error.to_string())?;
         let mut camera = game.screen.value::<Camera2d>().unwrap_or_default();
         let target = match camera.target {
@@ -1100,7 +1101,6 @@ impl Source {
             );
         }
         game.screen.set_value(camera);
-        let extent = extent.map(|axis| axis as f32);
         let (density, exact) = camera.bounds(extent);
         let centre = camera.centre.map(f64::from);
         let mut rows = std::mem::take(&mut self.rows);

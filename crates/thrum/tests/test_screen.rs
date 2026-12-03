@@ -155,3 +155,53 @@ fn ordinary_queries_and_clicks_see_current_world_but_a_discard_keeps_the_old_sub
     assert!(observed.screen().has_text("A"));
     Ok(())
 }
+
+#[derive(LocalActions)]
+struct LocalMenu {
+    #[bind(Key::Escape)]
+    toggle: Button,
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies this frame parameter by value"
+)]
+fn local_menu(mut ui: Ui<'_>, keys: MyInput<'_, LocalMenu>, mut open: Screen<'_, bool>) {
+    if keys.toggle.pressed {
+        *open = !*open;
+    }
+    if *open {
+        ui.modal("Paused", |ui| {
+            if ui.button("Resume").clicked() {
+                *open = false;
+            }
+        })
+        .pausing();
+    } else {
+        ui.text("Playing");
+    }
+}
+
+#[test]
+fn ordinary_queries_and_actions_observe_local_changes_without_a_world_tick() -> Result {
+    let mut game = Game::new("Menu")
+        .scene(|scene: &mut Scene| scene.each_frame(local_menu))
+        .test()?;
+    let digest = game.digest();
+    let mut screen = game.screen();
+    assert!(screen.has_text("Playing"));
+    screen.key(Key::Escape, true);
+    screen.key(Key::Escape, false);
+    assert!(screen.has_text("Paused"));
+    screen.click("Resume")?;
+    assert!(screen.has_text("Playing"));
+    assert!(!screen.has_text("Paused"));
+
+    // A direct click also refreshes controls, not just a preceding text query.
+    screen.key(Key::Escape, true);
+    screen.key(Key::Escape, false);
+    screen.click("Resume")?;
+    assert!(screen.has_text("Playing"));
+    assert_eq!(game.digest(), digest);
+    Ok(())
+}

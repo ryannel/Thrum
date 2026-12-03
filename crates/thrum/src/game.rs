@@ -409,7 +409,7 @@ impl Game {
             views,
             shown_scene: None,
             input_scene: None,
-            test_picture_current: false,
+            test_picture_discarded: false,
             frames_events: events,
             hosted: false,
             screen: crate::frame::ScreenState::default(),
@@ -615,7 +615,7 @@ pub struct TestGame {
     views: Vec<screen::SceneView>,
     shown_scene: Option<(usize, u64)>,
     input_scene: Option<(usize, u64)>,
-    test_picture_current: bool,
+    test_picture_discarded: bool,
     frames_events: Option<crate::frame::EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
@@ -744,6 +744,7 @@ impl TestGame {
         self.inputs
             .replies
             .clone_from(self.screen.replies.get_mut());
+        self.inputs.scene = self.screen.requested_scene.get_mut().take();
         let stepped = self.history.step(
             &mut self.runtime,
             &mut self.authority,
@@ -1070,6 +1071,7 @@ impl TestGame {
         self.inputs.roster.clear();
         self.inputs.pause = None;
         self.inputs.scene = None;
+        *self.screen.requested_scene.get_mut() = None;
         self.sampler.resume(&self.authority.state.input);
         self.sync_input_state();
         Ok(())
@@ -1402,6 +1404,9 @@ impl TestGame {
         self.candidate.reserved_seats.fill(false);
         let changed = result.map_err(operation_result)?;
         if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
+            *self.screen.requested_scene.get_mut() = None;
+            self.screen.requested_pause.set(None);
+            self.inputs.pause = None;
             self.collect_frame_events();
         }
         self.authority.events.collect(&mut self.candidate.events);
