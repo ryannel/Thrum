@@ -550,7 +550,10 @@ fn scene_capture_request(
     let scene = text("THRUM_SCENE")?;
     let source = text("THRUM_CAPTURE_SOURCE")?;
     let still_governor = (scene.as_deref() == Some("exit")
-        && source.as_deref() == Some("submitted-sdr")
+        && matches!(
+            source.as_deref(),
+            Some("submitted-sdr" | "submitted-settled-sdr")
+        )
         && governor_enabled()?)
     .then_some(thrum_render::governor::DisplayRecord {
         interval: std::time::Duration::ZERO,

@@ -7,7 +7,9 @@ use std::{
     time::Duration,
 };
 use thrum_render::{
-    capabilities::DeviceCapabilities, runtime::CaptureLimits, synthetic::CaptureSource,
+    capabilities::{AmbientOcclusionMethod, DeviceCapabilities},
+    runtime::CaptureLimits,
+    synthetic::CaptureSource,
 };
 
 pub(super) fn record(
@@ -37,11 +39,19 @@ pub(super) fn record(
         .set_display_headroom(headroom.unwrap_or(1.0));
     let mut records = Vec::new();
     for path in files {
-        super::apply_still(driver.host_mut(), path)?;
+        let (_, applied) = super::apply_still(driver.host_mut(), path)?;
         if source == CaptureSource::Sdr {
             driver
                 .host_mut()
                 .set_display_overlay(thrum_render::synthetic::DisplayOverlay::Undithered);
+        }
+        let settled_occlusion = request.source.as_deref() == Some("submitted-settled-sdr")
+            && driver.host().ambient_occlusion_selection().method
+                == Some(AmbientOcclusionMethod::ScreenSpace);
+        if settled_occlusion {
+            // The overlay edit resets view history. Prime the ordinary surface
+            // only after it and the preset have both been applied.
+            super::super::settle_still_occlusion(driver)?;
         }
         let name = path
             .file_name()
@@ -54,9 +64,12 @@ pub(super) fn record(
             CaptureLimits::default(),
             source,
         )?;
-        let report = driver
-            .step_at(Duration::ZERO)
-            .map_err(|error| error.to_string())?;
+        let report = if settled_occlusion {
+            driver.step()
+        } else {
+            driver.step_at(Duration::ZERO)
+        }
+        .map_err(|error| error.to_string())?;
         if !report.surface_presented || report.dropped_view {
             return Err(format!("still route refused {name}: {report:?}"));
         }
@@ -85,6 +98,9 @@ pub(super) fn record(
             "submission": submission, "presenter_generation": image.presenter_generation,
             "exposure": image.exposure_gpu_words, "headroom": host.display_headroom(),
             "time_of_day": host.time_of_day(), "pitch": pitch, "yaw": yaw,
+            "changed": applied.changed, "unchanged": applied.unchanged,
+            "occlusion_settle_frames": settled_occlusion.then_some(
+                thrum_render::synthetic::SCREEN_OCCLUSION_SETTLE_FRAMES),
             "surface_presented": image.sample.surface_presented, "source": format!("{:?}", image.pixel_source),
             "cooked_generation": cooked_generation, "cooked_root": cooked_root,
         }));

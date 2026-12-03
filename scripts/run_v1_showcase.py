@@ -434,7 +434,7 @@ def exit_showcase(args):
 def native_exit_stops(run, store, row, stops, *, keys=ROUTE, empty=False, lock=False):
     presets = [PARAMS / f'showcase-{stop}.params.json' for stop in keys]
     env = dict(native_exit_environment(store, row), THRUM_CAPTURE_SCENE=str(run),
-               THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_SOURCE='submitted-sdr',
+               THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_SOURCE='submitted-settled-sdr',
                THRUM_CAPTURE_PARAMS=os.pathsep.join(map(str, presets)))
     if row['select']['display'] != 'sdr':
         env['THRUM_CAPTURE_EDR_HEADROOM'] = '1'
@@ -1142,6 +1142,30 @@ def solid_texture(rgb):
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
 
 
+def read_native_sdr_stops(directory, stops, publication):
+    """Read the actual submitted SDR frames and the residency covering their draws."""
+    manifest = json.loads((directory / 'stills.json').read_text())
+    width, height = manifest['extent']
+    frames, drawn = {}, {}
+    for key, frame in zip(stops, manifest['stills'], strict=True):
+        if (frame['name'] != f'showcase-{key}' or frame['source'] != 'Sdr'
+                or not frame['surface_presented'] or frame['headroom'] != 1
+                or not frame.get('occlusion_settle_frames')):
+            raise Failure(f'{directory.name} {key}: not a settled submitted SDR stop')
+        drawn[key] = {'cooked_root': frame.get('cooked_root'), 'generation': frame.get('cooked_generation')}
+        require_drawn_exit_publication(drawn[key], publication, f'{directory.name} {key}')
+        path = directory / frame['file']
+        frames[key] = (frame, pixel_grid(path, width, height, 4, path.read_bytes()))
+    return frames, drawn
+
+
+def native_stop_pose(frame, preset):
+    return (frame['unchanged'] + frame['changed'] == len(KEYS)
+            and close(frame['time_of_day'] * 24, preset['sky.solar_time'], 0.0051)
+            and close(math.degrees(frame['yaw']), preset['camera.yaw'], 1e-3)
+            and close(math.degrees(frame['pitch']), preset['camera.pitch'], 1e-3))
+
+
 def check(args):
     if args.exit:
         return check_exit(args)
@@ -1182,7 +1206,8 @@ def check(args):
         native = run / 'native'
         presets = [PARAMS / f'showcase-{stop}.params.json' for stop in ROUTE]
         env = dict(os.environ, THRUM_CAPTURE_SCENE=str(native), THRUM_ASSET_STORE=str(run / 'store'), THRUM_SCENE='valley',
-                   THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_PARAMS=os.pathsep.join(str(path) for path in presets))
+                   THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_SOURCE='submitted-settled-sdr',
+                   THRUM_CAPTURE_PARAMS=os.pathsep.join(str(path) for path in presets))
         launched = time.time()
         started = time.monotonic()
         with open(run / 'native.log', 'w') as log:
@@ -1190,17 +1215,13 @@ def check(args):
         timings['native_capture_run'] = time.monotonic() - started
         if code:
             raise Failure(f'native capture refused or failed (exit {code}; see {run / "native.log"})')
-        manifest = json.loads((native / 'captures.json').read_text())
-        poses = {record['file']: record for record in manifest['route']}
-        first = min((native / 'route' / file).stat().st_mtime for file in poses)
+        native_frames, report['native_publication'] = read_native_sdr_stops(
+            native, ROUTE, {'cooked_root': root, 'cooked_generation': 1})
+        first = min((native / frame['file']).stat().st_mtime for frame, _ in native_frames.values())
         timings['native_cold_start_proxy'] = first - launched
-        for stop, values in stops.items():
-            pose = poses.get(f'showcase-{stop}.ppm')
-            # The controls snap solar time to the 0.01 h slider stop, as on every target.
-            if not pose or pose['unchanged'] + pose['changed'] != len(KEYS) or not (
-                    close(pose['hours'], values['sky.solar_time'], 0.0051) and close(pose['yaw_degrees'], values['camera.yaw'], 1e-3)
-                    and close(pose['pitch_degrees'], values['camera.pitch'], 1e-3)):
-                failures.append(f'native pose drift at {stop}: {pose} vs {values}')
+        for stop, preset in stops.items():
+            if not native_stop_pose(native_frames[stop][0], preset):
+                failures.append(f'native pose drift at {stop}')
 
         # Chrome: the route presets on the cooked valley; the valley case for its live texture edit (the positive
         # control); and the diagnostic scene without ?assets as the negative control.
@@ -1243,7 +1264,7 @@ def check(args):
             raise Failure('pose drift')
 
         # Compare matched stops.
-        grids = {'native': {stop: grid(native / 'route' / f'showcase-{stop}.ppm') for stop in ROUTE},
+        grids = {'native': {stop: native_frames[stop][1] for stop in ROUTE},
                  'chrome': {stop: grid(run / 'chrome-route' / f'route-{stop}.png') for stop in ROUTE}}
         statistics = report['statistics'] = {}
         for stop in ROUTE:
@@ -1352,7 +1373,8 @@ def check_exit(args):
             raise Failure('exit parity cook does not match the flythrough pin')
         presets = [PARAMS / f'showcase-{stop}.params.json' for stop in ROUTE]
         env = dict(os.environ, THRUM_ASSET_STORE=str(store), THRUM_SCENE='exit', THRUM_RECIPE='portable',
-                   THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_PARAMS=os.pathsep.join(map(str, presets)))
+                   THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_SOURCE='submitted-settled-sdr',
+                   THRUM_CAPTURE_PARAMS=os.pathsep.join(map(str, presets)))
         env.pop('THRUM_EXIT_NO_ENTITIES', None)
         execute([str(GAME)], 'native', resource='gpu', env=dict(env, THRUM_CAPTURE_SCENE=str(run / 'native')))
         execute([str(GAME)], 'empty', resource='gpu', env=dict(env, THRUM_CAPTURE_SCENE=str(run / 'empty'), THRUM_EXIT_NO_ENTITIES='1'))
@@ -1385,34 +1407,34 @@ def check_exit(args):
             raise Failure('Chrome and native cooked roots differ')
         chrome = json.loads((run / 'chrome/run.json').read_text())['results']
         chrome = {result['case'].removeprefix('exit-stop-'): result['route'] for result in chrome}
-        poses = json.loads((run / 'native/captures.json').read_text())['route']
-        poses = {pose['file']: pose for pose in poses}
-        publications = report['publications'] = {}
+        native, native_drawn = read_native_sdr_stops(run / 'native', ROUTE, route_file)
+        empty, empty_drawn = read_native_sdr_stops(run / 'empty', ROUTE, route_file)
+        retinted, retinted_drawn = read_native_sdr_stops(
+            run / 'retinted', ['noon'], dict(route_file, cooked_root=report['retinted_root']))
+        browser_drawn = {}
         for stop, preset in stops.items():
-            pose = poses[f'showcase-{stop}.ppm']
             cooked = chrome[stop]['cooked']
-            chrome_drawn = {'cooked_root': cooked.get('cooked_root'), 'generation': cooked.get('drawn')}
-            publications[stop] = {'native': pose.get('drawn'), 'chrome': chrome_drawn}
-            for target, drawn in publications[stop].items():
-                require_drawn_exit_publication(drawn, route_file, f'{target} {stop}')
-            if not (close(pose['hours'], preset['sky.solar_time'], 0.0051)
-                    and close(pose['yaw_degrees'], preset['camera.yaw'], 1e-3)
-                    and close(pose['pitch_degrees'], preset['camera.pitch'], 1e-3)):
+            browser_drawn[stop] = {'cooked_root': cooked.get('cooked_root'), 'generation': cooked.get('drawn')}
+            require_drawn_exit_publication(browser_drawn[stop], route_file, f'Chrome {stop}')
+            if not native_stop_pose(native[stop][0], preset) or not native_stop_pose(empty[stop][0], preset):
                 raise Failure(f'native pose differs from the preset at {stop}')
             if chrome[stop]['exit']['in_view'] < 1:
                 raise Failure(f'Chrome saw no entities at {stop}')
-        grids = {'native': {stop: grid(run / 'native/route' / f'showcase-{stop}.ppm') for stop in ROUTE},
+        if not native_stop_pose(retinted['noon'][0], stops['noon']):
+            raise Failure('retinted native pose differs from the noon preset')
+        report['publications'] = {'native': native_drawn, 'chrome': browser_drawn,
+                                  'empty': empty_drawn, 'retinted': retinted_drawn}
+        grids = {'native': {stop: native[stop][1] for stop in ROUTE},
                  'chrome': {stop: grid(run / 'chrome' / f'exit-stop-{stop}.png') for stop in ROUTE}}
         stats = report['statistics'] = {}
         for stop, native in grids['native'].items():
             row = stats[stop] = {'parity': difference(grids['chrome'][stop], native),
-                                 'empty': difference(grid(run / 'empty/route' / f'showcase-{stop}.ppm'), native),
+                                 'empty': difference(empty[stop][1], native),
                                  'in_view': chrome[stop]['exit']['in_view']}
             if stop in DIAGNOSTIC_STOPS:
                 diagnostic = run / 'diagnostic' / f'route-diagnostic-{stop}.png'
                 row['diagnostic'] = difference(grid(diagnostic), native)
-        edit = report['positive_control'] = difference(grids['native']['noon'],
-            grid(run / 'retinted/route/showcase-noon.ppm'))
+        edit = report['positive_control'] = difference(grids['native']['noon'], retinted['noon'][1])
         worst = [max(row['parity'][i] for row in stats.values()) for i in range(3)]
         identity = baseline_identity(root)
         if args.save_baseline:

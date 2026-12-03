@@ -2106,7 +2106,13 @@ async function qualifyRoute(cdp, sessionId, poll, timeout, output, mode, file, f
   };
   // The page may drain already accepted ticks as it pauses; record how far the clock moved.
   if (!(drawn.value.time >= expected.hours / 24 - 1e-6 && drawn.value.time < expected.hours / 24 + 30 / 18000)) throw new Error(`${mode}: game clock ignored the preset: ${drawn.value.time}`);
-  const settled = await until(async () => { await poll(); const value = await read(); return field(value.report, 'presented') >= field(drawn.value.report, 'presented') + 3 ? value : undefined; }, `${mode} three presents after the cooked valley drew`);
+  const occlusion = await game.invoke('return JSON.parse(game.route_report(game.committed_tick())).ambient_occlusion;');
+  const settleFrames = Math.max(3, occlusion?.settle_frames ?? 0);
+  const settled = await until(async () => {
+    await poll();
+    const value = await read();
+    return field(value.report, 'presented') >= field(drawn.value.report, 'presented') + settleFrames ? value : undefined;
+  }, `${mode} ${settleFrames} presents after the cooked valley drew`);
   const exit = mode.startsWith('exit-stop-') ? await game.invoke('return JSON.parse(game.exit_status());') : undefined;
   if (exit && (exit.row_generation !== 1 || exit.active !== 10000 || exit.culling !== 'Frustum' || exit.in_view < 1)) {
     throw new Error(`${mode}: exit scene did not draw the cooked rows: ${JSON.stringify(exit)}`);
@@ -2151,7 +2157,7 @@ async function qualifyRoute(cdp, sessionId, poll, timeout, output, mode, file, f
     await fs.writeFile(path.join(output, name), pixels);
     submitted = { file: name, sha256: sha(pixels), mode: 'fixed', width: frame.width, height: frame.height, ...frame.metadata };
   }
-  return { file, preset, sha256: source.sha256, expected, applied, settled, after, cooked, startup, exit, submitted, backing, image: { ...image, clip },
+  return { file, preset, sha256: source.sha256, expected, applied, settled, after, cooked, startup, exit, submitted, backing, occlusion, settleFrames, image: { ...image, clip },
     scope: 'Fresh page launched with ?assets and ?params; preset applied with nothing refused, world paused at one tick and the cooked valley drawn before a canvas capture; startup records a polled bracket for navigation to the first cooked draw, not first-paint latency; no frame-time claim' };
 }
 
