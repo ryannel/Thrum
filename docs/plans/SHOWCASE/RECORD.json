@@ -646,7 +646,7 @@
         {
           "verdict": "fail",
           "commit": "42718420c686c07141aa392e4587df54150b5250",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review-2.md",
           "items": {
             "WP10.1": "fail",
             "WP10.2": "fail",
@@ -701,6 +701,48 @@
             "turns": 1
           },
           "at": "2026-12-03T05:48:17Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d2233a066ace6c3e136f433c1b5c471c27bb8965",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "fail",
+            "WP10.3": "fail",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Lookout lip hides the near scatter on Metal",
+              "item": "WP10.2",
+              "repeat": true
+            },
+            {
+              "name": "Lookout lip hides the near scatter on Chrome",
+              "item": "WP10.3",
+              "repeat": true
+            }
+          ],
+          "summary": "WP10 fails the two visual items on both Metal recipes and hardware Chrome. The balloon groups now have rounded envelopes, hanging baskets and visible drift, but the lookout lip cuts through the nearest cacti and rocks, making the daylight foreground read as a row of posts and caps. The protected footprint, calibration and culling items pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 157896,
+            "cached": 6785152,
+            "output": 18770,
+            "turns": 1
+          },
+          "at": "2026-12-03T07:14:08Z"
         }
       ],
       "authorised": {
