@@ -1551,3 +1551,11 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   comparisons) and all four hardware Chrome sets (481 submissions each) byte for byte.
   [Verifier record](../../../.orchestrate/evidence/ATMOSPHERE/WP18/exact-full/record.json) ·
   [Guard and registry audit](../../../.orchestrate/evidence/ATMOSPHERE/WP18/registry-audit.txt)
+
+- WP18 builder inspection on Apple tile, portable Metal and hardware Chrome: the six original
+  stops and adjacent fixed sunset frames show the shaded air following the land, with a round clear
+  Sun that disappears behind the ridge. The covered ground stays in one shade. Per-pass GPU
+  timings are a tripwire under load, not a physical cadence qualification.
+  [Target captures](../../../.orchestrate/evidence/ATMOSPHERE/WP18/final-fixed/ASSESSMENT.md) ·
+  [Cost](../../../.orchestrate/evidence/ATMOSPHERE/WP18/performance-screen.md) ·
+  [Package check](../../../.orchestrate/evidence/ATMOSPHERE/WP18/package-check.log)
