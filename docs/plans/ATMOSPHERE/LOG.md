@@ -1509,3 +1509,11 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-03 WP18.3 passed on the selected source. Both native fixed matrices and all four 481-record
   hardware Chrome sets reproduced exactly. The checkout-local guard passed, all 55 reference hashes
   are unchanged, and no APPLE-TILE registry pin or reference was refreshed. [Exact proof](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/exact-proof.md)
+- 2026-12-03 WP18 restored the view-volume TAAU source splice in `bbba742011bd`. The repaired variant
+  reached fixed submitted frames on Metal portable and hardware Chrome. Its additional far haze does
+  not separate the shaded wash and its near slopes, so it was not promoted. The current covered source
+  again passed both native exact matrices and all four registered Chrome sets, without refreshing any
+  reference. The earlier full package check also found the exit's variable-aerosol graph divergence in
+  five exact 3D graph witnesses. Those witnesses are unchanged. [Current exact proof](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/compatibility/exact-proof.md) ·
+  [Compatibility replay](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/compatibility/README.md) ·
+  [Graph check](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/package-check-assessment.md)
