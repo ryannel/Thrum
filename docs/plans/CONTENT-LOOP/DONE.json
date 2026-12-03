@@ -539,7 +539,7 @@
     {
       "id": "WP8",
       "name": "The four cooked test roots are removed on return or panic",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Each cooked root lives through its last reader and is removed when its case returns or unwinds.",
       "items": [
         {
@@ -551,8 +551,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP8/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP8-review.md"
         }
       ],
       "failed_reviews": 0,

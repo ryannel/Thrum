@@ -733,7 +733,33 @@
     },
     "WP8": {
       "definitions": "bf7a54684cae2363a7fcc50dfaa4db7f9fd2c56d0f20e58b3edfef7fe81a3e14",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "2f7af5dad9894a073bad4f4de5fceb6febad5f30",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP8-review.md",
+          "items": {
+            "WP8.1": "pass"
+          },
+          "summary": "WP8 passes. All 14 Metal cases exercised their original cooked-content assertions and left the temporary directory empty. At all four creation sites, the hosts retire their store loaders and the test joins those loaders before the scratch folder is removed, including during panic unwind.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 81553,
+            "cached": 755456,
+            "output": 5278,
+            "turns": 1
+          },
+          "at": "2026-12-03T11:15:11Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its Mus",
@@ -768,6 +794,13 @@
           "output": 22293,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2f7af5dad9894a073bad4f4de5fceb6febad5f30",
+        "review": ".orchestrate/evidence/CONTENT-LOOP/WP8-review.md",
+        "checked": "8349d097e2c70576cf6d740b300e9d038ea3f9de",
+        "at": "2026-12-03T11:15:11Z"
       }
     }
   },
