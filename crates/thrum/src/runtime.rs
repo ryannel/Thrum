@@ -524,7 +524,12 @@ impl StateEncode for State {
             value.0.encode_value(digest);
         }
         self.scene_entered.encode(digest);
-        self.scene_entry.encode(digest);
+        // A first entry carries no additional identity information. Keep its
+        // encoding unchanged for retained traces that never leave that entry.
+        if self.scene_entry > 1 {
+            digest.bytes(b"thrum scene re-entry");
+            self.scene_entry.encode(digest);
+        }
         self.phase
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
