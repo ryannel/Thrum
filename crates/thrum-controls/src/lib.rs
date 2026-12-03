@@ -127,6 +127,9 @@ pub enum Value {
     Rows(Vec<(String, String)>),
 }
 
+/// The shared browser view for a page that packages its controls with the game.
+pub const WEB_VIEW_JS: &str = include_str!("../web/thrum-controls.js");
+
 /// One declared control.
 #[derive(Clone, Debug)]
 pub struct Spec {
@@ -658,6 +661,21 @@ impl Controls {
     #[must_use]
     pub fn clamped_edits(&self) -> u64 {
         self.clamped_edits
+    }
+
+    /// Publish current values from another instance of the same declarations, without
+    /// admitting a panel edit. Extra controls such as shell-owned rows are left alone.
+    pub fn publish_from(&mut self, snapshot: &Self) {
+        for (index, (spec, value)) in snapshot.specs.iter().zip(&snapshot.values).enumerate() {
+            if self
+                .specs
+                .get(index)
+                .is_some_and(|target| target.key == spec.key && target.kind == spec.kind)
+                && let Ok(index) = u16::try_from(index)
+            {
+                self.store(ControlId(index), value.clone());
+            }
+        }
     }
 
     /// Set a slider from code.

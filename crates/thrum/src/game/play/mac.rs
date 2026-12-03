@@ -32,7 +32,7 @@ pub(super) fn measure(
         ..
     } = pollster::block_on(DeviceRecipe::default().open(&instance, None))
         .map_err(|error| invalid(&error))?;
-    let hosted = Hosted::new(game.test()?, super::super::assets::Assets::default(), None);
+    let hosted = Hosted::new(game.test()?, super::super::assets::Assets::default(), None)?;
     let input = hosted.input();
     let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, [480, 360])
         .map_err(|error| invalid(&error))?;
@@ -103,7 +103,7 @@ pub(super) fn launch(game: Game) -> Result {
         let _reported = writeln!(std::io::stderr().lock(), "{warning}");
     }
     let source = assets.store.clone().map(Into::into);
-    let mut hosted = Hosted::new(game, assets, source);
+    let mut hosted = Hosted::new(game, assets, source)?;
     if let Some(output) = output {
         hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
             super::scene_entry::write(&output, record);

@@ -138,7 +138,7 @@ pub(super) fn record(
             if report.submitted || !report.dropped_view {
                 return Err("the scheduled picture did not drop".into());
             }
-            let _ = Hosted::readback(host);
+            drop(Hosted::readback(host));
             discarded.push(host.world().witness());
         } else {
             let report = offscreen.step_at(now)?;

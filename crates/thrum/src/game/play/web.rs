@@ -68,7 +68,7 @@ pub(super) fn launch(game: Game) -> Result {
                 None
             };
             let mut warning = game.restart_warning.clone();
-            let mut hosted = Hosted::new(game, assets, source);
+            let mut hosted = Hosted::new(game, assets, source).map_err(js)?;
             #[cfg(feature = "dev")]
             hosted.tools_url(tools_url);
             if let Some(entry) = entry {
@@ -258,6 +258,25 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         move |visible, now| PageRuntime::set_visible(&mut *state.borrow_mut(), visible, now),
     );
     set(&api, "visible", &visible.into_js_value());
+    let state = Rc::clone(&page);
+    let controls =
+        Closure::<dyn FnMut() -> String>::new(move || state.borrow_mut().controls_json());
+    set(&api, "controls_json", &controls.into_js_value());
+    let state = Rc::clone(&page);
+    let changes =
+        Closure::<dyn FnMut() -> Option<String>>::new(move || state.borrow_mut().control_changes());
+    set(&api, "control_changes", &changes.into_js_value());
+    let state = Rc::clone(&page);
+    let edit =
+        Closure::<dyn FnMut(String, JsValue, f64) -> std::result::Result<bool, JsValue>>::new(
+            move |key: String, value, now| state.borrow_mut().edit_control(&key, &value, now),
+        );
+    set(&api, "edit_control", &edit.into_js_value());
+    set(
+        &api,
+        "controlsView",
+        &JsValue::from_str(thrum_controls::WEB_VIEW_JS),
+    );
     let state = Rc::clone(&page);
     let begin = Closure::<dyn FnMut() -> std::result::Result<(), JsValue>>::new(move || {
         state

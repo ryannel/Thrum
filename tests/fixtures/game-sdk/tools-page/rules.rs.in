@@ -1,0 +1,102 @@
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Keys::ARROWS)]
+    direction: Stick,
+}
+
+#[derive(Component)]
+struct Follower;
+
+#[derive(Component)]
+struct Health {
+    points: u32,
+}
+
+#[derive(Component)]
+struct Cooldown {
+    ticks: u32,
+}
+
+#[derive(Resource, Default)]
+pub(super) struct Crowd {
+    pub count: u16,
+    pub observed_speed: Num,
+    checksum: u32,
+    pub observed_at: TickNumber,
+}
+
+#[derive(Settings)]
+pub(super) struct Tuning {
+    #[slider(0.0..=8.0, default = 1.0, step = 1.0, label = "Crowd speed")]
+    pub speed: Num,
+}
+
+prefabs! {
+    const ENEMY: Prefab = "enemy";
+    const HERO: Prefab = "hero";
+}
+
+pub(super) fn prefabs(game: Game) -> Game {
+    game.prefab(
+        ENEMY,
+        (
+            Follower,
+            Health { points: 100 },
+            Cooldown { ticks: 0 },
+            Shape2d::circle(0.11).color(Color::rgb(0.92, 0.43, 0.29)),
+        ),
+    )
+    .prefab(HERO, (Shape2d::triangle(0.85).color(Color::rgb(0.22, 0.91, 0.79)),))
+}
+
+pub(super) fn arena(scene: &mut Scene) {
+    scene.resource(Crowd::default());
+    scene.players().spawn(hero).control(steer);
+    scene.on_enter(populate);
+    scene.rules((follow, redundant_scan, sample_speed));
+}
+
+fn hero() -> impl Spawn {
+    HERO.at(0, 0)
+}
+
+fn steer(at: &mut Transform2d, walk: &Walk, tick: Tick) {
+    let next = at.position + walk.direction * (Num::from(7) * tick.dt());
+    at.position = vec2(next.x.clamp(-11, 11), next.y.clamp(-8, 8));
+}
+
+fn populate(mut entities: Entities<'_>, mut crowd: ResMut<'_, Crowd>) {
+    for index in 0..2000_u32 {
+        let points = if index == 1817 { 1000 } else { 51 + index % 50 };
+        let x = num(-11.0) + Num::from(index % 40) * num(0.205);
+        let y = num(-7.0) + Num::from(index / 40) * num(0.275);
+        entities.spawn(ENEMY.at(x, y).with(Health { points }));
+        crowd.count += 1;
+    }
+}
+
+fn follow(mut followers: Query<'_, (&mut Transform2d, &mut Cooldown), With<Follower>>, tuning: Res<'_, Tuning>, tick: Tick) {
+    for (follower, cooldown) in &mut followers {
+        cooldown.ticks += 1;
+        if follower.position.x < num(-2.0) {
+            follower.position.x += tuning.speed * num(0.015) * tick.dt();
+        }
+    }
+}
+
+fn redundant_scan(mut crowd: ResMut<'_, Crowd>) {
+    let mut residue = crowd.checksum;
+    for _ in 0..1_000_000 {
+        residue ^= residue << 13;
+        residue ^= residue >> 17;
+        residue ^= residue << 5;
+    }
+    crowd.checksum = residue.wrapping_add(1);
+}
+
+fn sample_speed(mut crowd: ResMut<'_, Crowd>, tuning: Res<'_, Tuning>, tick: Tick) {
+    crowd.observed_speed = tuning.speed;
+    crowd.observed_at = tick.number();
+}

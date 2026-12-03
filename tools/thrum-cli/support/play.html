@@ -7,8 +7,12 @@
 html, body { margin: 0; width: 100%; height: 100%; background: #080c16; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 output { color: white; position: absolute; top: 1rem; left: 1rem; }
+#game-settings { position: absolute; right: .6rem; bottom: .6rem; padding: .3rem .6rem; background: #101417e8; color: #e9eee9; font: 13px system-ui; max-height: 65vh; overflow: auto; }
+#game-settings output { position: static; color: inherit; }
+#game-settings summary { cursor: pointer; }
 </style>
 <canvas id="game" __THRUM_SCENE__ aria-label="Game"></canvas><output id="error"></output>
+<details id="game-settings" hidden><summary>Game settings</summary><div id="game-controls"></div></details>
 <script type="module">
 import init from "./game.js";
 window.thrumStore = __THRUM_ASSET_ORIGIN__;
@@ -64,11 +68,25 @@ try {
     const wasm = await init();
     window.thrumExports = Object.keys(wasm);
 } catch (error) { fail(error); }
+let panel, mounting = false;
+async function mountPanel(game) {
+    if (mounting) return;
+    if (!JSON.parse(game.controls_json()).controls.length) return;
+    mounting = true;
+    const script = URL.createObjectURL(new Blob([game.controlsView], {type: "text/javascript"}));
+    try {
+        const { bindControls } = await import(script);
+        panel = bindControls(document.querySelector("#game-controls"), game, {onError: fail});
+        document.querySelector("#game-settings").hidden = false;
+    } finally { URL.revokeObjectURL(script); }
+}
 function frame(now) {
     try {
         size();
         if (window.thrumError) throw window.thrumError;
         if (!window.thrumManual) window.thrum?.frame(now);
+        if (!panel && window.thrum) mountPanel(window.thrum).catch(fail);
+        panel?.refresh();
         if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {
             document.exitPointerLock();
         }

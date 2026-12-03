@@ -221,7 +221,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     println!("device={}", capabilities.adapter().name);
     let mut host = Offscreen::new(
-        Hosted::new(game, assets, cooked),
+        Hosted::new(game, assets, cooked)?,
         &device,
         &capabilities,
         &queue,
@@ -238,7 +238,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     Hosted::apply(frame_host, ScreenEdits::default())?;
     let dropped = frame_host.advance(drop_time)?.encode_scene()?.skip();
     assert!(dropped.dropped_view && !dropped.submitted);
-    let _ = Hosted::readback(frame_host);
+    drop(Hosted::readback(frame_host));
     assert_eq!(host.last_submission(), Some(prior));
     let witness = observed(&host);
     assert_eq!((witness.flashes, witness.transforms), (1, 0));
@@ -334,7 +334,7 @@ fn prove_replacement_camera(
         .test()?;
     let original = game.character(Player::FIRST)?;
     let mut host = Offscreen::new(
-        Hosted::new(game, Assets::load(module)?, None),
+        Hosted::new(game, Assets::load(module)?, None)?,
         device,
         capabilities,
         queue,
@@ -448,7 +448,7 @@ fn prove_sparse_extraction(
         .start()?;
     assets.verify(&game)?;
     let mut host = Offscreen::new(
-        Hosted::new(game, assets, cooked),
+        Hosted::new(game, assets, cooked)?,
         device,
         capabilities,
         queue,

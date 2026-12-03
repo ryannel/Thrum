@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Run the 2,000-entity tools-page proof on the Mac or Chrome."""
+import argparse
+from pathlib import Path
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+
+from sdk_outside_game import ROOT, installed, process, run
+
+EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP29"
+FIXTURE = ROOT / "tests/fixtures/game-sdk/tools-page"
+
+
+def wait_for(fn, label, launched=None, seconds=480):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and (launched is None or launched.poll() is None):
+        result = fn()
+        if result:
+            return result
+        time.sleep(0.15)
+    raise RuntimeError(f"Could not observe {label}")
+
+
+def game_pid(tool):
+    def child():
+        listing = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
+        for row in listing.splitlines():
+            pid, parent, command = row.split(maxsplit=2)
+            if int(parent) == tool.pid and "/game-0" in command:
+                return pid
+        return None
+    return wait_for(child, "native game process", tool)
+
+
+def proof(target, output, folder):
+    log = output / "transcript.log"
+    tool, revision, env, wasm = installed(folder, log)
+    (output / "revision.txt").write_text(revision + "\n")
+    env["PATH"] += os.pathsep + os.pathsep.join(
+        item for item in (str(Path(wasm).parent), "/usr/bin", "/bin") if item
+    )
+    game = folder / "crowd"
+    run(log, [tool, "new", game, "--template", "top-down"], folder, env)
+    for name in ("lib", "rules"):
+        shutil.copyfile(FIXTURE / f"{name}.rs.in", game / "src" / f"{name}.rs")
+    opener = folder / "opened"
+    helper = folder / "opener"
+    helper.write_text('#!/bin/sh\nprintf "%s\\n" "$1" >> "$THRUM_OPEN_RECORD"\n')
+    helper.chmod(0o700)
+    env.update(THRUM_BROWSER=str(helper), THRUM_OPEN_RECORD=str(opener))
+    captures = output / "submitted"
+    captures.mkdir(exist_ok=True)
+    capture_args = ["--proof-window", captures] if target == "mac-metal" else ["--web"]
+    driver_args = []
+    if target == "mac-metal":
+        sender = folder / "post-f1"
+        run(log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift", "-o", sender], folder)
+        driver_args.extend([str(sender), str(opener)])
+    launch_log = output / "game.log"
+    run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
+    with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
+        with process(launch_log, [tool, "run", *capture_args], game, env) as launched:
+            marker = game / "target/.thrum-tools"
+            wait_for(marker.is_file, "the loopback tools server", launched)
+            url = marker.read_text() + "/"
+            if target == "mac-metal":
+                driver_args.append(game_pid(launched))
+            else:
+                def web_address():
+                    return next((line.split("=", 1)[1] for line in launch_log.read_text().splitlines()
+                                 if line.startswith("THRUM_GAME_URL=")), None)
+                driver_args.append(wait_for(web_address, "Chrome game URL", launched))
+            command = ["node", ROOT / "scripts/sdk_tools_page_chrome.mjs", target, url, output,
+                       folder / "chrome", *driver_args]
+            run(log, command, folder)
+            opener.unlink(missing_ok=True)
+            run(log, [tool, "tools"], game, env)
+            assert opener.read_text().splitlines() == [url]
+            if launched.poll() is None:
+                os.killpg(launched.pid, signal.SIGINT)
+                launched.wait(timeout=10)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=("mac-metal", "chrome-webgpu"))
+    args = parser.parse_args()
+    output = EVIDENCE / args.target
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="thrum-wp29-") as directory:
+        proof(args.target, output, Path(directory))
+
+
+if __name__ == "__main__":
+    main()

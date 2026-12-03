@@ -76,6 +76,8 @@ pub(super) struct Hosted {
     cooked: Option<CookedSource>,
     input: SharedInput,
     controls: Controls,
+    settings_revision: u64,
+    settings_count: usize,
     #[cfg(feature = "dev")]
     tools_key: Option<(Key, bool)>,
     #[cfg(feature = "dev")]
@@ -121,10 +123,20 @@ impl Hosted {
         Arc::clone(&self.input)
     }
 
-    pub(super) fn new(mut game: TestGame, assets: Assets, cooked: Option<CookedSource>) -> Self {
+    pub(super) fn new(
+        mut game: TestGame,
+        assets: Assets,
+        cooked: Option<CookedSource>,
+    ) -> crate::Result<Self> {
         game.hosted = true;
         game.authority.events.clear();
-        Self {
+        let mut controls = game.settings_panel(true)?.controls;
+        let settings_count = controls.specs().len();
+        if settings_count != 0 {
+            thrum_app::profile::declare(&mut controls)
+                .map_err(|error| crate::Error::invalid("game panel", error.to_string()))?;
+        }
+        Ok(Self {
             #[cfg(feature = "ui")]
             has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui),
             #[cfg(feature = "dev")]
@@ -142,7 +154,9 @@ impl Hosted {
             assets,
             cooked,
             input: Arc::default(),
-            controls: Controls::new(),
+            settings_revision: controls.revision(),
+            controls,
+            settings_count,
             capture: false,
             queue_pointer: true,
             scene_entry: None,
@@ -154,7 +168,7 @@ impl Hosted {
             interface_script: None,
             #[cfg(all(feature = "ui", target_os = "macos"))]
             window_interface: Arc::default(),
-        }
+        })
     }
 
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
@@ -347,17 +361,19 @@ impl Hosted {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(super) struct ScreenEdits {
+    settings: Vec<(String, serde_json::Value)>,
     #[cfg(feature = "ui")]
     output: Option<thrum_app::OutputMetrics>,
 }
 
 impl Edits for ScreenEdits {
     fn merge(self, newer: Self) -> Self {
-        #[cfg(not(feature = "ui"))]
-        let _ = newer;
+        let mut settings = self.settings;
+        settings.extend(newer.settings);
         Self {
+            settings,
             #[cfg(feature = "ui")]
             output: newer.output.or(self.output),
         }
@@ -366,11 +382,11 @@ impl Edits for ScreenEdits {
     fn is_empty(&self) -> bool {
         #[cfg(feature = "ui")]
         {
-            self.output.is_none()
+            self.output.is_none() && self.settings.is_empty()
         }
         #[cfg(not(feature = "ui"))]
         {
-            true
+            self.settings.is_empty()
         }
     }
 }
@@ -379,7 +395,7 @@ impl Game for Hosted {
     type World = World;
     type Scene = Source;
     type Edits = ScreenEdits;
-    type Readback = bool;
+    type Readback = Readback;
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
@@ -492,7 +508,34 @@ impl Game for Hosted {
     }
 
     fn take_edits(&mut self) -> (ScreenEdits, Option<bool>) {
-        (ScreenEdits::default(), None)
+        (self.frame_edits(), None)
+    }
+
+    fn frame_edits(&mut self) -> ScreenEdits {
+        let changes = self
+            .controls
+            .changed_since(self.settings_revision)
+            .filter(|id| id.index() < self.settings_count)
+            .filter_map(|id| {
+                let spec = &self.controls.specs()[id.index()];
+                let value = match (spec.kind(), self.controls.value(id)) {
+                    (
+                        thrum_controls::Kind::Slider { display, .. },
+                        thrum_controls::Value::Number(n),
+                    ) => serde_json::json!(display.to_display(*n)),
+                    (thrum_controls::Kind::Toggle, thrum_controls::Value::Flag(on)) => {
+                        serde_json::json!(on)
+                    }
+                    _ => return None,
+                };
+                Some((spec.key().to_owned(), value))
+            })
+            .collect();
+        self.settings_revision = self.controls.revision();
+        ScreenEdits {
+            settings: changes,
+            ..ScreenEdits::default()
+        }
     }
     fn replay(&self) -> ScreenEdits {
         ScreenEdits::default()
@@ -512,6 +555,7 @@ impl Game for Hosted {
     fn interface_output(&mut self, output: thrum_app::OutputMetrics) -> ScreenEdits {
         ScreenEdits {
             output: Some(output),
+            ..ScreenEdits::default()
         }
     }
 
@@ -567,12 +611,16 @@ impl Game for Hosted {
     }
 
     fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
-        #[cfg(not(feature = "ui"))]
-        let _ = edits;
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
         source.prior_submission.set(prior);
         source.recycle_picture();
+        if !edits.settings.is_empty() {
+            let mut game = source.game.lock().expect("SDK world");
+            for (key, value) in edits.settings {
+                game.panel_edit(&key, &value).map_err(rejected)?;
+            }
+        }
         #[cfg(feature = "ui")]
         if let Some(interface) = &source.interface
             && let Some(output) = edits.output
@@ -582,7 +630,7 @@ impl Game for Hosted {
         Ok(())
     }
 
-    fn readback(host: &FrameHost<World, Source>) -> bool {
+    fn readback(host: &FrameHost<World, Source>) -> Readback {
         let latest = host.last_submission();
         let source = host.source();
         let mut game = source.game.lock().expect("SDK world");
@@ -601,6 +649,9 @@ impl Game for Hosted {
             game.screen.submitted_camera_character = picture.followed_character;
         }
         let wants_pointer = game.wants_pointer();
+        let settings = game
+            .has_settings()
+            .then(|| game.settings_panel(true).map(|panel| panel.controls));
         drop(game);
         #[cfg(target_os = "macos")]
         if submitted && let Some(mut file) = host.world().window_record.as_ref() {
@@ -625,12 +676,29 @@ impl Game for Hosted {
                 "wants_pointer": wants_pointer,
             }));
         }
-        wants_pointer
+        Readback {
+            wants_pointer,
+            settings: settings.and_then(crate::Result::ok),
+        }
     }
 
-    fn observe(&mut self, capture: bool) {
-        self.capture = capture;
+    fn observe(&mut self, readback: Readback) {
+        self.capture = readback.wants_pointer;
+        if let Some(settings) = readback.settings
+            && !self
+                .controls
+                .changed_since(self.settings_revision)
+                .any(|id| id.index() < self.settings_count)
+        {
+            self.controls.publish_from(&settings);
+            self.settings_revision = self.controls.revision();
+        }
     }
+}
+
+pub(super) struct Readback {
+    wants_pointer: bool,
+    settings: Option<Controls>,
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {
@@ -970,7 +1038,8 @@ impl FrameWorld for World {
                     && (game.screen.requested_scene.borrow().is_some()
                         || !game.screen.outbox.borrow().is_empty()
                         || !game.screen.replies.borrow().is_empty()
-                        || !game.inputs.roster.is_empty())))
+                        || !game.inputs.roster.is_empty()
+                        || !game.inputs.settings.is_empty())))
         {
             game.step()
                 .map_err(|error| FrameError::World(error.to_string()))?;

@@ -1,17 +1,11 @@
-use std::{
-    fs,
-    io::{BufRead as _, BufReader, Write as _},
-    net::{Ipv4Addr, TcpListener},
-    path::PathBuf,
-    process::Command,
-};
+use std::{fs, path::PathBuf, process::Command};
 
 struct Folder(PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Self {
         let path = std::env::temp_dir().join(format!("thrum-tools-{name}-{}", std::process::id()));
-        fs::create_dir_all(path.join("target")).unwrap();
+        fs::create_dir_all(path.join("target")).expect("create test project folder");
         Self(path)
     }
 
@@ -24,7 +18,7 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
+        fs::remove_dir_all(&self.0).expect("remove test project folder");
     }
 }
 
@@ -41,7 +35,11 @@ fn no_running_game_explains_how_to_start_one() {
 #[cfg(unix)]
 #[test]
 fn tools_opens_the_running_loopback_address() {
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::{
+        io::{BufRead as _, BufReader, Write as _},
+        net::{Ipv4Addr, TcpListener},
+        os::unix::fs::PermissionsExt as _,
+    };
     let folder = Folder::new("attached");
     let health = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let socket = health.local_addr().unwrap();
@@ -58,7 +56,15 @@ fn tools_opens_the_running_loopback_address() {
     let server = std::thread::spawn(move || {
         let (mut client, _) = health.accept().unwrap();
         let mut first = String::new();
-        BufReader::new(&mut client).read_line(&mut first).unwrap();
+        let mut reader = BufReader::new(&mut client);
+        reader.read_line(&mut first).unwrap();
+        let mut line = String::new();
+        loop {
+            line.clear();
+            if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                break;
+            }
+        }
         assert_eq!(first, "GET /health HTTP/1.1\r\n");
         client
             .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 17\r\n\r\nThrum tools ready")
