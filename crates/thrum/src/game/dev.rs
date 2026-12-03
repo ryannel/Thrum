@@ -6,10 +6,15 @@ use thrum_core::{Handle, sim::WorldRead};
 use super::TestGame;
 use crate::{
     Entity, Error, Result,
-    dev::{self, ActionEdit, Address, Connection, Envelope, Group, Request, WorldEdit},
+    dev::{
+        self, ActionEdit, Address, Connection, EntityWatch, Envelope, Group, Request, WorldEdit,
+    },
     prefab::Origin,
     rule::access::Column,
+    settings::Owner,
 };
+
+const MAX_PENDING_ACTIONS: usize = 1024;
 
 impl TestGame {
     /// Connect a windowless development game to the tool's loopback address.
@@ -51,7 +56,7 @@ impl TestGame {
             let response = match self.dev_request(id, request) {
                 Ok(result) => json!({"id": id, "tick": self.runtime.tick(), "result": result}),
                 Err(error) => {
-                    json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string()})
+                    json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()})
                 }
             };
             self.dev_link
@@ -80,13 +85,13 @@ impl TestGame {
         }
         let tick = self.runtime.tick();
         let world = self.runtime.read();
-        let mut messages: Vec<_> = link.watches.iter().map(|(id, (entity, names))| {
-            let result = self.dev_entity_columns(names).map(|columns| {
-                world.handle(entity.stable()).map(|handle| self.dev_row(&world, handle, *entity, &columns))
+        let mut messages: Vec<_> = link.watches.iter().map(|(id, watch)| {
+            let result = world.handle(watch.entity.stable()).map_or(Ok(Value::Null), |handle| {
+                self.dev_entity_read(&world, handle, watch.entity, &watch.components, &watch.field)
             });
             match result {
                 Ok(result) => json!({"id": id, "event": "entity", "tick": tick, "result": result}),
-                Err(error) => json!({"id": id, "event": "entity", "tick": tick, "error": error.to_string()}),
+                Err(error) => json!({"id": id, "event": "entity", "tick": tick, "error": error.to_string(), "error_code": error.code()}),
             }
         }).collect();
 
@@ -113,25 +118,55 @@ impl TestGame {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
-        if self.authority.state.paused()
+        if self
+            .inputs
+            .pause
+            .unwrap_or_else(|| self.authority.state.paused())
             && !self.inputs.time_step
-            && self.inputs.pause != Some(false)
         {
             return Ok(());
         }
         let roster = &self.authority.state.roster;
-        for action in &mut link.actions {
+        link.actions
+            .retain(|action| roster.occupant(action.seat).is_some());
+        for action in &link.actions {
             if let Some(entry) = roster.occupant(action.seat) {
                 self.sampler.dev_control(entry.player, action)?;
-                if let ActionEdit::Hold { edge } = &mut action.edit {
-                    *edge = false;
-                }
             }
         }
-        link.actions.retain(|action| {
-            roster.occupant(action.seat).is_some()
-                && !matches!(action.edit, ActionEdit::Release | ActionEdit::Press)
-        });
+        // Keep button events in arrival order until a tick samples them. Only
+        // sustained controls carry forward, and a carried hold adds no edge.
+        for mut action in link.pending_actions.drain(..) {
+            let Some(entry) = roster.occupant(action.seat) else {
+                continue;
+            };
+            let previous = link.actions.iter().position(|old| action.same_control(old));
+            if let ActionEdit::Hold { edge } = &mut action.edit {
+                *edge = previous.is_none();
+            }
+            self.sampler.dev_control(entry.player, &action)?;
+            match &mut action.edit {
+                ActionEdit::Hold { edge } => {
+                    *edge = false;
+                    if previous.is_none() {
+                        link.actions.push(action);
+                    }
+                }
+                ActionEdit::Steer { .. } => {
+                    if let Some(index) = previous {
+                        link.actions[index] = action;
+                    } else {
+                        link.actions.push(action);
+                    }
+                }
+                ActionEdit::Release => {
+                    if let Some(index) = previous {
+                        link.actions.remove(index);
+                    }
+                }
+                ActionEdit::Press => {}
+            }
+        }
         Ok(())
     }
 
@@ -147,14 +182,13 @@ impl TestGame {
                 components,
                 limit,
             } => self.dev_entities(group, &components, limit),
-            Request::Entity { entity, components } => {
+            Request::Entity {
+                entity,
+                components,
+                field,
+            } => {
                 let (entity, handle) = self.dev_entity(&entity)?;
-                Ok(self.dev_row(
-                    &self.runtime.read(),
-                    handle,
-                    entity,
-                    &self.dev_entity_columns(&components)?,
-                ))
+                self.dev_entity_read(&self.runtime.read(), handle, entity, &components, &field)
             }
             Request::Resource { name, field } => self.dev_resource(&name)?.read_field(&field),
             Request::Catalog => Ok(json!({
@@ -163,27 +197,48 @@ impl TestGame {
                 "resources": self.authority.state.resources.dev_names().collect::<Vec<_>>(),
             })),
             Request::Settings => {
-                let mut document: Value =
-                    serde_json::from_str(&self.settings_panel(true)?.0.describe_json())
-                        .map_err(|error| Error::invalid("settings panel", error.to_string()))?;
+                let panel = self.settings_panel(true)?;
+                let mut document: Value = serde_json::from_str(&panel.controls.describe_json())
+                    .map_err(|error| Error::invalid("settings panel", error.to_string()))?;
                 for control in document["controls"]
                     .as_array_mut()
                     .expect("typed controls array")
                 {
-                    let group = control["group"].as_str().expect("typed controls group");
-                    let local = crate::settings::local_named(&self.local_settings, group).is_some();
+                    let key = control["key"].as_str().expect("typed control key");
+                    let local = matches!(panel.owner(key), Some(Owner::Local(_)));
                     control["owner"] = Value::from(if local { "local" } else { "shared" });
                 }
                 Ok(document)
             }
-            Request::WatchEntity { entity, components } => {
-                let (entity, _) = self.dev_entity(&entity)?;
-                self.dev_entity_columns(&components)?;
+            Request::WatchEntity {
+                entity,
+                components,
+                field,
+            } => {
+                let (entity, handle) = self.dev_entity(&entity)?;
+                if field.is_empty() {
+                    self.dev_entity_columns(&components)?;
+                } else {
+                    self.dev_entity_read(
+                        &self.runtime.read(),
+                        handle,
+                        entity,
+                        &components,
+                        &field,
+                    )?;
+                }
                 self.dev_link
                     .as_mut()
                     .expect("attached tool")
                     .watches
-                    .insert(id, (entity, components));
+                    .insert(
+                        id,
+                        EntityWatch {
+                            entity,
+                            components,
+                            field,
+                        },
+                    );
                 Ok(Value::Null)
             }
             Request::WatchProfile => {
@@ -250,14 +305,15 @@ impl TestGame {
                 self.dev_admit(WorldEdit::Despawn(self.dev_entity(&entity)?.0))
             }
             Request::SetSetting { key, value } => {
-                self.panel_edit(&key, &value)?;
-                let (group, _) = crate::settings::split(&key)?;
-                if crate::settings::shared_named(&self.shared_settings, group).is_some() {
+                if matches!(self.panel_edit(&key, &value)?, Owner::Shared(_)) {
                     self.step()?;
                 }
                 Ok(Value::Null)
             }
             Request::Input { mut action } => {
+                if action.seat >= crate::player::SEAT_COUNT {
+                    return Err(Error::invalid("dev input", "seat is out of range"));
+                }
                 let player = self
                     .authority
                     .state
@@ -265,21 +321,20 @@ impl TestGame {
                     .occupant(action.seat)
                     .ok_or_else(|| Error::invalid("dev input", "no player in that seat"))?
                     .player;
-                self.sampler.validate_dev_control(player, &action)?;
-                let actions = &mut self.dev_link.as_mut().expect("attached tool").actions;
-                let previous = actions.iter_mut().find(|old| {
-                    old.seat == action.seat && old.map == action.map && old.field == action.field
-                });
-                if let ActionEdit::Hold { edge } = &mut action.edit {
-                    *edge = !previous
-                        .as_ref()
-                        .is_some_and(|old| matches!(old.edit, ActionEdit::Hold { edge: false }));
+                let name = self.sampler.validate_dev_control(player, &action)?;
+                name.clone_into(&mut action.map);
+                let pending = &mut self
+                    .dev_link
+                    .as_mut()
+                    .expect("attached tool")
+                    .pending_actions;
+                if pending.len() >= MAX_PENDING_ACTIONS {
+                    return Err(Error::invalid(
+                        "dev input",
+                        "too many events before the next sample",
+                    ));
                 }
-                if let Some(previous) = previous {
-                    *previous = action;
-                } else {
-                    actions.push(action);
-                }
+                pending.push(action);
                 Ok(Value::Null)
             }
             Request::Pause => {
@@ -398,6 +453,35 @@ impl TestGame {
         Ok(Value::Array(rows))
     }
 
+    fn dev_entity_read(
+        &self,
+        world: &WorldRead<'_>,
+        handle: Handle,
+        entity: Entity,
+        components: &[String],
+        field: &[String],
+    ) -> Result<Value> {
+        if field.is_empty() {
+            return Ok(self.dev_row(world, handle, entity, &self.dev_entity_columns(components)?));
+        }
+        // A field path applies to one requested component, just as a
+        // resource field path applies to one named resource.
+        let [name] = components else {
+            return Err(Error::invalid(
+                "dev entity",
+                "select exactly one component with a field path",
+            ));
+        };
+        let column = self.dev_column(name)?;
+        (column.inspect)(
+            self.authority.program.spatial_bindings(),
+            world,
+            handle,
+            field,
+        )
+        .ok_or_else(|| Error::invalid(name, "entity does not have that component"))?
+    }
+
     fn dev_row(
         &self,
         world: &WorldRead<'_>,
@@ -410,7 +494,12 @@ impl TestGame {
         let fields: BTreeMap<_, _> = selected
             .iter()
             .filter_map(|(name, column)| {
-                (column.inspect)(bindings, world, handle).map(|fields| (*name, fields))
+                (column.inspect)(bindings, world, handle, &[]).map(|fields| {
+                    (
+                        *name,
+                        fields.expect("an empty path reads the whole component"),
+                    )
+                })
             })
             .collect();
         json!({"entity": format!("{:032x}", id.0), "components": fields})

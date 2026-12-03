@@ -1219,8 +1219,7 @@ impl Program {
                         rule.written_order,
                         crate::dev::RuleTime {
                             scene: self.scenes[scene].label,
-                            phase: phase
-                                .map(|phase| self.names.0[scene].phase_values[phase].read_fields()),
+                            phase: self.profile_phase(scene, phase, rule),
                             rule: rule.invoke.name,
                             nanos: profile.nanos(index),
                         },
@@ -1230,6 +1229,38 @@ impl Program {
             .collect();
         rows.sort_unstable_by_key(|row| row.0);
         rows.into_iter().map(|(_, row)| row).collect()
+    }
+
+    #[cfg(feature = "dev")]
+    fn profile_phase(
+        &self,
+        scene: usize,
+        phase: Option<usize>,
+        rule: &Rule,
+    ) -> Option<crate::dev::FieldValue> {
+        let phases = &self.names.0[scene].phase_values;
+        if let Some(index) = phase {
+            return Some(phases[index].read_fields());
+        }
+        if rule.phases.is_empty() {
+            return None;
+        }
+        let mut selected = phases
+            .iter()
+            .filter(|phase| {
+                rule.phases
+                    .iter()
+                    .all(|selection| selection.has(phase.any()))
+            })
+            .map(|phase| phase.read_fields());
+        let first = selected.next()?;
+        if let Some(second) = selected.next() {
+            Some(serde_json::Value::Array(
+                [first, second].into_iter().chain(selected).collect(),
+            ))
+        } else {
+            Some(first)
+        }
     }
 
     #[cfg(feature = "dev")]

@@ -169,3 +169,146 @@ fn sampled_actions_match_a_device_and_local_controls_stay_on_the_screen() {
     assert_eq!(reopened, json!({"angle": 37.5, "panel": 37.5}));
     std::fs::remove_file(settings).expect("clean the settings fixture");
 }
+
+#[test]
+fn shared_and_local_link_edits_use_the_owner_of_each_control() {
+    let source = Game::start(true, None);
+    let path = source.settings_path();
+    let mut game = Game::start(true, Some(&path));
+    let owners = game.request(json!({ "request": "settings" }))["result"]["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|control| {
+            (
+                control["key"].as_str().unwrap().to_owned(),
+                control["owner"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(owners["options.labels"], "local");
+    assert_eq!(owners["options.assist"], "shared");
+
+    let before = state(&mut game);
+    let local =
+        game.request(json!({"request":"set_setting", "key":"options.labels", "value":true}));
+    assert_eq!(local["tick"], 0);
+    assert_eq!(
+        state(&mut game),
+        before,
+        "the local edit must not advance any world state"
+    );
+    let shared =
+        game.request(json!({"request":"set_setting", "key":"options.assist", "value":true}));
+    assert_eq!(shared["tick"], 1);
+    assert_eq!(state(&mut game)["assist"], true);
+    let stored: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(stored["options.labels"], true);
+    assert!(!stored.as_object().unwrap().contains_key("options.assist"));
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn optional_and_list_values_are_validated_admitted_and_replayed() {
+    let mut game = Game::start(true, None);
+    for (field, value) in [
+        (json!(["bonus"]), json!(-4)),
+        (json!(["loot"]), json!({"unknown": 1})),
+        (json!(["slots", "2"]), json!(4)),
+        (json!(["slots"]), json!([1, 2, 3, 4, 5])),
+    ] {
+        let before = state(&mut game);
+        let refused = game.exchange(json!({
+            "request": "set_resource", "name": "Pack", "field": field, "value": value,
+        }));
+        assert_eq!(refused["tick"], 0);
+        assert!(refused["error"].is_string());
+        assert_eq!(state(&mut game), before);
+    }
+    for (field, value, typed, expected) in [
+        (json!(["bonus"]), json!(4), "bonus", json!(4)),
+        (json!(["loot"]), json!({"count": 6}), "loot", json!(6)),
+        (json!(["slots", "1"]), json!(12), "slots", json!([5, 12])),
+        (json!(["bonus"]), Value::Null, "bonus", Value::Null),
+        (
+            json!(["slots"]),
+            json!([2, 4, 6]),
+            "slots",
+            json!([2, 4, 6]),
+        ),
+    ] {
+        let read = json!({"request": "resource", "name": "Pack", "field": field});
+        let earlier = game.request(read.clone());
+        let before = state(&mut game);
+        let admitted = game.request(json!({
+            "request": "set_resource", "name": "Pack", "field": field, "value": value,
+        }));
+        let committed = game.request(read.clone());
+        assert_ne!(earlier["result"], value);
+        assert_eq!(admitted["tick"], earlier["tick"].as_u64().unwrap() + 1);
+        assert_eq!(committed["tick"], admitted["tick"]);
+        assert_eq!(committed["result"], value);
+        let after = state(&mut game);
+        assert_eq!(after[typed], expected);
+        assert_eq!(game.oracle("rewind")["game"], before);
+        assert_eq!(game.oracle("replay")["game"], after);
+        assert_eq!(game.request(read)["result"], value);
+    }
+}
+
+#[test]
+fn quick_taps_and_repeated_presses_match_device_edges_and_bad_seats_are_refused() {
+    let mut device = Game::start(true, None);
+    let mut game = Game::start(true, None);
+    let input = |seat: usize, kind| {
+        json!({
+            "request": "input", "seat": seat, "map": "Pad", "field": "fire", "edit": {"kind": kind},
+        })
+    };
+    let baseline = state(&mut game);
+    let rejected = game.exchange(input(usize::MAX, "hold"));
+    assert_eq!(rejected["tick"], 0);
+    assert_eq!(rejected["error_code"], "T0401");
+    assert!(
+        rejected["error"]
+            .as_str()
+            .unwrap()
+            .contains("seat is out of range")
+    );
+    assert_eq!(state(&mut game), baseline);
+    for kind in ["hold", "hold", "release"] {
+        assert_eq!(game.request(input(0, kind))["tick"], 0);
+    }
+    let linked = game.oracle("tick");
+    let sampled = device.oracle("tap");
+    for key in ["pressed", "fire_held", "fire_presses"] {
+        assert_eq!(linked["game"][key], sampled["game"][key], "{key}");
+    }
+    assert_eq!(linked["game"]["pressed"], true);
+    assert_eq!(linked["game"]["fire_held"], false);
+    assert_eq!(linked["game"]["fire_presses"], 1);
+    game.oracle("tick");
+    device.oracle("tick");
+    for kind in ["press", "press"] {
+        game.request(input(0, kind));
+    }
+    let linked = game.oracle("tick");
+    let sampled = device.oracle("double_tap");
+    assert_eq!(linked["game"]["fire_presses"], 2);
+    assert_eq!(
+        linked["game"]["fire_presses"],
+        sampled["game"]["fire_presses"]
+    );
+    assert_eq!(linked["game"]["fire_held"], true);
+    let expired = game.oracle("tick");
+    assert_eq!(expired["game"]["fire_held"], false);
+    assert_eq!(expired["game"]["fire_presses"], 0);
+
+    let paused = game.request(json!({"request":"pause"}));
+    assert_eq!(game.request(input(0, "hold"))["tick"], paused["tick"]);
+    assert_eq!(game.request(input(0, "release"))["tick"], paused["tick"]);
+    game.request(json!({"request":"step", "ticks":1}));
+    let sampled = state(&mut game);
+    assert_eq!(sampled["fire_held"], false);
+    assert_eq!(sampled["fire_presses"], 1);
+}

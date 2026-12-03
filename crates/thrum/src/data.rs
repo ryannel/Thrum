@@ -89,6 +89,15 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
         Err(crate::dev::field_missing(field))
     }
 
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_decode(_: &crate::dev::FieldValue) -> crate::Result<Self> {
+        Err(crate::Error::invalid(
+            Self::SCHEMA,
+            "cannot construct this field from a dev value",
+        ))
+    }
+
     /// Synchronize seat-indexed resource fields with the current roster.
     #[doc(hidden)]
     ///
@@ -401,12 +410,18 @@ macro_rules! profile_data {
 
             #[cfg(feature = "dev")]
             fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
-                *self = crate::dev::scalar(field, value).or_else(|error| {
-                    if field.is_empty() {
-                        value.as_str().and_then(|value| value.parse::<Self>().ok()).ok_or(error)
-                    } else { Err(error) }
-                })?;
+                if !field.is_empty() {
+                    return Err(crate::dev::field_missing(field));
+                }
+                *self = Self::dev_decode(value)?;
                 Ok(())
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+                crate::dev::scalar(&[], value).or_else(|error| {
+                    value.as_str().and_then(|value| value.parse::<Self>().ok()).ok_or(error)
+                })
             }
 
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
@@ -425,6 +440,15 @@ impl Data for () {
         true
     }
     fn write(&self, _: &mut DataWriter<'_, '_>) {}
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+        if value.is_null() || value.as_str() == Some("()") {
+            Ok(())
+        } else {
+            Err(crate::Error::invalid("dev field", "expected unit"))
+        }
+    }
+
     fn read(_: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         Ok(())
     }
@@ -475,13 +499,28 @@ impl<T: Data> Data for Option<T> {
 
     #[cfg(feature = "dev")]
     fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
-        if field.is_empty() && value.is_null() {
-            *self = None;
-            return Ok(());
+        if field.is_empty() {
+            if value.is_null() {
+                *self = None;
+                return Ok(());
+            }
+            if self.is_none() {
+                *self = Self::dev_decode(value)?;
+                return Ok(());
+            }
         }
         self.as_mut()
             .ok_or_else(|| crate::dev::field_missing(field))?
             .dev_edit(field, value)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+        if value.is_null() {
+            Ok(None)
+        } else {
+            T::dev_decode(value).map(Some)
+        }
     }
 
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
@@ -547,6 +586,16 @@ impl<T: Data, const N: usize> Data for [T; N] {
             .dev_edit(rest, value)
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+        let values = crate::dev::array(value, N..=N)?;
+        let mut items = [const { None }; N];
+        for (item, value) in items.iter_mut().zip(values) {
+            *item = Some(T::dev_decode(value)?);
+        }
+        Ok(items.map(|item| item.expect("one value per array item")))
+    }
+
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         for value in self {
             value.update_players(players, new_tick);
@@ -592,6 +641,13 @@ macro_rules! tuple_data {
                     $(Some((index, rest)) if index == stringify!($index) => self.$index.dev_edit(rest, value),)+
                     _ => Err(crate::dev::field_missing(field)),
                 }
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+                let count = [$(stringify!($index)),+].len();
+                let values = crate::dev::array(value, count..=count)?;
+                Ok(($($ty::dev_decode(&values[$index])?,)+))
             }
 
             fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {

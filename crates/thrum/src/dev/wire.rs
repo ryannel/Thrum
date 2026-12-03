@@ -59,6 +59,8 @@ pub(crate) enum Request {
         entity: String,
         #[serde(default)]
         components: Vec<String>,
+        #[serde(default)]
+        field: Vec<String>,
     },
     Resource {
         name: String,
@@ -69,6 +71,8 @@ pub(crate) enum Request {
         entity: String,
         #[serde(default)]
         components: Vec<String>,
+        #[serde(default)]
+        field: Vec<String>,
     },
     WatchProfile,
     Stop {
@@ -107,13 +111,20 @@ pub(crate) enum Request {
     },
 }
 
+pub(crate) struct EntityWatch {
+    pub(crate) entity: crate::Entity,
+    pub(crate) components: Vec<String>,
+    pub(crate) field: Vec<String>,
+}
+
 pub(crate) struct Connection {
     stream: TcpStream,
     input: Vec<u8>,
     output: VecDeque<u8>,
-    pub(crate) watches: BTreeMap<u64, (crate::Entity, Vec<String>)>,
+    pub(crate) watches: BTreeMap<u64, EntityWatch>,
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<SeatAction>,
+    pub(crate) pending_actions: Vec<SeatAction>,
     closed: bool,
 }
 
@@ -129,6 +140,7 @@ impl Connection {
             watches: BTreeMap::new(),
             profiles: BTreeSet::new(),
             actions: Vec::new(),
+            pending_actions: Vec::new(),
             closed: false,
         })
     }

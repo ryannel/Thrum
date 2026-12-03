@@ -40,6 +40,19 @@ pub(crate) fn select_field(mut fields: Value, field: &[String]) -> Result<Value>
     Ok(fields)
 }
 
+pub(crate) fn array(value: &Value, length: std::ops::RangeInclusive<usize>) -> Result<&[Value]> {
+    value
+        .as_array()
+        .filter(|values| length.contains(&values.len()))
+        .map(Vec::as_slice)
+        .ok_or_else(|| {
+            Error::invalid(
+                "dev field",
+                format!("expected an array with {length:?} values"),
+            )
+        })
+}
+
 pub(crate) fn scalar<T: serde::de::DeserializeOwned>(field: &[String], value: &Value) -> Result<T> {
     if !field.is_empty() {
         return Err(field_missing(field));
@@ -176,6 +189,12 @@ pub(crate) struct SeatAction {
     pub(crate) edit: ActionEdit,
 }
 
+impl SeatAction {
+    pub(crate) fn same_control(&self, other: &Self) -> bool {
+        self.seat == other.seat && self.map == other.map && self.field == other.field
+    }
+}
+
 mod wire;
 
-pub(crate) use wire::{Address, Connection, Envelope, Group, Request};
+pub(crate) use wire::{Address, Connection, EntityWatch, Envelope, Group, Request};

@@ -55,7 +55,7 @@ impl Sampler {
         player: Player,
         action: &crate::dev::SeatAction,
     ) -> crate::Result {
-        self.maps.dev_control(player, action)
+        self.maps.dev_control(player, action).map(drop)
     }
 
     #[cfg(feature = "dev")]
@@ -63,7 +63,7 @@ impl Sampler {
         &self,
         player: Player,
         action: &crate::dev::SeatAction,
-    ) -> crate::Result {
+    ) -> crate::Result<&'static str> {
         self.maps.clone().dev_control(player, action)
     }
 

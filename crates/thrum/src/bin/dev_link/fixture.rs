@@ -63,6 +63,7 @@ struct Health {
 #[derive(Component)]
 struct Cooldown {
     left: u32,
+    limit: u32,
 }
 
 #[derive(Settings)]
@@ -88,7 +89,37 @@ struct Clock {
     left: Seconds,
     held: bool,
     pressed: bool,
+    fire_held: bool,
+    fire_presses: u8,
     axis: Num,
+}
+
+#[derive(Data)]
+struct Loot {
+    count: u32,
+}
+
+#[derive(Resource)]
+struct Pack {
+    bonus: Option<u32>,
+    loot: Option<Loot>,
+    slots: List<u32, 4>,
+}
+
+mod display {
+    #[derive(thrum::Settings)]
+    pub(super) struct Options {
+        #[toggle]
+        pub(super) labels: bool,
+    }
+}
+
+mod difficulty {
+    #[derive(thrum::Settings)]
+    pub(super) struct Options {
+        #[toggle]
+        pub(super) assist: bool,
+    }
 }
 
 #[derive(Phase)]
@@ -122,6 +153,8 @@ fn ordinary(input: Inputs<'_, Pad>, tick: Tick, mut clock: ResMut<'_, Clock>) {
     let sample = input.of(Player::FIRST);
     clock.held = sample.hold.held;
     clock.pressed = sample.fire.pressed;
+    clock.fire_held = sample.fire.held;
+    clock.fire_presses = sample.fire.presses;
     clock.axis = *sample.move_x;
 }
 
@@ -140,9 +173,25 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
     Game::new("Dev link fixture")
         .max_entities(16)
         .tick_rate(10)
-        .prefab(ENEMY, (Health { points: 10 }, Cooldown { left: 80 }))
+        .prefab(
+            ENEMY,
+            (
+                Health { points: 10 },
+                Cooldown {
+                    left: 80,
+                    limit: 150,
+                },
+            ),
+        )
         .local_settings::<Sun>()
+        .local_settings::<display::Options>()
+        .settings::<difficulty::Options>()
         .settings::<Feel>()
+        .resource(Pack {
+            bonus: None,
+            loot: None,
+            slots: List::from([5, 9]),
+        })
         .resource(Clock {
             edited: 0,
             seen_edited: 0,
@@ -153,6 +202,8 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             left: seconds(10),
             held: false,
             pressed: false,
+            fire_held: false,
+            fire_presses: 0,
             axis: Num::ZERO,
         })
         .scene(move |scene: &mut Scene| {
@@ -164,7 +215,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
                 }
             });
             scene.phases(Stage::Active);
-            scene.rules((cool, ordinary));
+            scene.rules((cool.during(Stage::Active), ordinary));
             scene.phase(Stage::Active).rules(marked.even_when_paused());
             scene.each_frame(move |sun: Screen<'_, Sun>| {
                 *picture.lock().expect("picture probe") = sun.angle;
@@ -180,18 +231,24 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
             Ok(json!({
                 "points": game.get::<Health>(entity)?.points,
                 "left": game.get::<Cooldown>(entity)?.left,
+                "limit": game.get::<Cooldown>(entity)?.limit,
+                "x": game.get::<Transform2d>(entity)?.position.x.to_float(),
             }))
         })
         .collect::<Result<_>>()?;
     let clock = game.resource::<Clock>()?;
     let feel = game.resource::<Feel>()?;
+    let pack = game.resource::<Pack>()?;
     Ok(json!({
         "digest": format!("{:016x}", game.digest()),
         "entities": entities, "edited": clock.edited, "seen_edited": clock.seen_edited,
         "ordinary": clock.ordinary, "marked": clock.marked,
         "left": clock.left.num().to_float(), "seen_speed": clock.speed.to_float(),
         "speed": feel.speed.to_float(), "axis": clock.axis.to_float(),
-        "held": clock.held, "pressed": clock.pressed,
+        "held": clock.held, "pressed": clock.pressed, "fire_held": clock.fire_held,
+        "fire_presses": clock.fire_presses, "bonus": pack.bonus,
+        "loot": pack.loot.map(|loot| loot.count), "slots": pack.slots.iter().collect::<Vec<_>>(),
+        "assist": game.resource::<difficulty::Options>()?.assist,
     }))
 }
 
@@ -222,6 +279,13 @@ fn fixture_command(
             game.screen().key(Key::Space, true);
             game.screen().key(Key::F, true);
             game.screen().key(Key::D, true);
+            game.step()?;
+        }
+        "tap" | "double_tap" => {
+            for _ in 0..if code == "tap" { 1 } else { 2 } {
+                game.screen().key(Key::F, true);
+                game.screen().key(Key::F, false);
+            }
             game.step()?;
         }
         "twin_pause" => {

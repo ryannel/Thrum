@@ -62,6 +62,8 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
                     .iter()
                     .any(|rule| rule["nanos"].as_u64().unwrap() > 0)
             );
+            assert_eq!(rules[1]["phase"]["$variant"], "Active");
+            assert_eq!(rules[2]["phase"], serde_json::Value::Null);
             assert_eq!(rules[3]["phase"]["$variant"], "Active");
         }
     }

@@ -329,7 +329,7 @@ impl Maps {
         &mut self,
         player: Player,
         action: &crate::dev::SeatAction,
-    ) -> Result {
+    ) -> Result<&'static str> {
         let seat = player.seat();
         if self.players[seat] != Some(player) {
             self.reset_seat(seat, Some(player));
@@ -338,13 +338,14 @@ impl Maps {
             .maps
             .iter_mut()
             .filter(|(map, _)| crate::dev::names_match(map.name, &action.map));
-        let (_, values) = maps
+        let (map, values) = maps
             .next()
             .ok_or_else(|| Error::invalid(&action.map, "no action map by that name"))?;
         if maps.next().is_some() {
             return Err(Error::invalid(&action.map, "action map name is ambiguous"));
         }
-        values.dev_control(seat, action)
+        values.dev_control(seat, action)?;
+        Ok(map.name)
     }
     pub(crate) fn capture(&self, player: Player) -> Frame {
         let seat = player.seat();

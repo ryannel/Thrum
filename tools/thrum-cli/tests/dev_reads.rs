@@ -42,9 +42,37 @@ fn groups_fields_and_watches_read_only_the_last_committed_world() {
     assert_eq!(
         read["result"]["components"],
         json!({
-            "Cooldown": {"left": start["game"]["entities"][0]["left"]},
+            "Cooldown": {"left": start["game"]["entities"][0]["left"], "limit": start["game"]["entities"][0]["limit"]},
         })
     );
+    let selected = game.request(json!({
+        "request": "entity", "entity": entity, "components": ["Cooldown"], "field": ["limit"],
+    }));
+    assert_eq!(selected["tick"], 0);
+    assert_eq!(selected["result"], start["game"]["entities"][0]["limit"]);
+    let nested = game.request(json!({
+        "request": "entity", "entity": crowd[1]["entity"], "components": ["Transform2d"],
+        "field": ["position", "x"],
+    }));
+    assert_eq!(nested["tick"], 0);
+    assert_eq!(nested["result"], start["game"]["entities"][1]["x"]);
+    let bad_path = game.exchange(json!({
+        "request": "entity", "entity": entity, "components": ["Cooldown"], "field": ["missing"],
+    }));
+    assert_eq!(bad_path["tick"], 0);
+    assert!(bad_path["error"].is_string());
+    for (field, expected) in [
+        (json!(["slots"]), &start["game"]["slots"]),
+        (json!(["slots", "1"]), &start["game"]["slots"][1]),
+    ] {
+        let read = game.request(json!({"request": "resource", "name": "Pack", "field": field}));
+        assert_eq!(read["tick"], 0);
+        assert_eq!(&read["result"], expected);
+    }
+    let missing =
+        game.exchange(json!({"request":"resource", "name": "Pack", "field": ["slots", "2"]}));
+    assert_eq!(missing["tick"], 0);
+    assert!(missing["error"].is_string(), "capacity is not occupancy");
     let resource =
         game.request(json!({"request": "resource", "name": "Clock", "field": ["ordinary"]}));
     assert_eq!(resource["tick"], 0);
@@ -55,10 +83,17 @@ fn groups_fields_and_watches_read_only_the_last_committed_world() {
         "request": "watch_entity", "entity": entity, "components": ["Cooldown"],
     }));
     assert_eq!(watch["tick"], 0);
+    let field_watch = game.request(json!({
+        "request": "watch_entity", "entity": entity, "components": ["Cooldown"], "field": ["left"],
+    }));
+    assert_eq!(field_watch["tick"], 0);
     for tick in 1..=10 {
         let state = game.oracle("tick");
         let events = game.drain_events();
-        assert_eq!(events.len(), 1);
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[1]["id"], field_watch["id"]);
+        assert_eq!(events[1]["tick"], tick);
+        assert_eq!(events[1]["result"], state["game"]["entities"][0]["left"]);
         assert_eq!(events[0]["id"], watch["id"]);
         assert_eq!(events[0]["event"], "entity");
         assert_eq!(events[0]["tick"], tick);
@@ -69,6 +104,7 @@ fn groups_fields_and_watches_read_only_the_last_committed_world() {
         assert_eq!(state["game"]["digest"], state["twin"]["digest"]);
     }
     game.request(json!({"request": "stop", "subscription": watch["id"]}));
+    game.request(json!({"request": "stop", "subscription": field_watch["id"]}));
     let state = game.oracle("tick");
     assert_eq!(game.drain_events(), Vec::<serde_json::Value>::new());
     assert_eq!(state["game"]["digest"], state["twin"]["digest"]);

@@ -505,7 +505,7 @@ macro_rules! settings {
 
             #[doc = example!("Register a setting owned by this screen.", "# #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_settings::<Sun>();")]
             pub fn local_settings<T: crate::settings::SettingFields>(mut self) -> Self {
-                self.$description.settings.push(T::default().validate());
+                self.$description.settings.push(T::default().validate_fields());
                 self.$description.local_settings.push(crate::settings::Local::of::<T>());
                 self
             }

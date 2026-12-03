@@ -2,9 +2,9 @@ use serde_json::Value as Json;
 
 use super::{TestGame, TestScreen};
 use crate::{
-    Error, Result,
+    Result,
     runtime::ValueRef,
-    settings::{self, Panel, SettingValue},
+    settings::{self, Owner, Panel, SettingValue},
 };
 
 impl TestGame {
@@ -18,11 +18,15 @@ impl TestGame {
     pub(super) fn settings_panel(&self, shared: bool) -> Result<Panel> {
         let mut panel = Panel::default();
         for setting in &self.local_settings {
-            setting.declare(&self.screen, &mut panel)?;
+            panel.register(Owner::Local(*setting), |panel| {
+                setting.declare(&self.screen, panel)
+            })?;
         }
         if shared {
             for setting in &self.shared_settings {
-                setting.declare(&self.authority.state.resources, &mut panel)?;
+                panel.register(Owner::Shared(*setting), |panel| {
+                    setting.declare(&self.authority.state.resources, panel)
+                })?;
             }
         }
         Ok(panel)
@@ -30,21 +34,13 @@ impl TestGame {
 
     pub(super) fn use_settings_file(&mut self, path: std::path::PathBuf) -> Result {
         self.settings_storage.path = Some(path);
+        let panel = self.settings_panel(false)?;
         for (key, value) in self.settings_storage.read()? {
-            let (group, field) = settings::split(&key)?;
-            let Some(setting) = settings::local_named(&self.local_settings, group) else {
+            let Some(Owner::Local(setting)) = panel.owner(&key) else {
                 continue;
             };
-            let value = match value {
-                Json::Number(value) => {
-                    let parsed = serde_json::from_value(Json::Number(value))
-                        .map_err(|error| Error::invalid(&key, error.to_string()))?;
-                    SettingValue::Number(parsed)
-                }
-                Json::Bool(value) => SettingValue::Toggle(value),
-                _ => continue,
-            };
-            setting.edit(&mut self.screen, field, value)?;
+            let (_, field) = settings::split(&key)?;
+            setting.restore(&mut self.screen, field, &panel, &key, &value)?;
         }
         self.persist_settings()
     }
@@ -55,7 +51,7 @@ impl TestGame {
             .changed(&self.local_settings, &self.screen)
         {
             let panel = self.settings_panel(false)?;
-            self.settings_storage.sync(&panel.0)?;
+            self.settings_storage.sync(&panel)?;
             self.settings_storage
                 .checkpoint(&self.local_settings, &self.screen);
         }
@@ -75,24 +71,27 @@ impl TestGame {
         }
     }
 
-    pub(super) fn panel_edit(&mut self, key: &str, value: &Json) -> Result {
-        let (group, field) = settings::split(key)?;
-        let value = settings::edit_value(&mut self.settings_panel(true)?, key, value)?;
-        if let Some(setting) = settings::local_named(&self.local_settings, group) {
-            setting.edit(&mut self.screen, field, value)?;
-            self.persist_settings()
-        } else if let Some(setting) = settings::shared_named(&self.shared_settings, group) {
-            let value = (setting.edit)(
-                &self.authority.state.resources,
-                &self.inputs.settings,
-                field,
-                value,
-            )?;
-            self.queue_setting(value);
-            Ok(())
-        } else {
-            Err(Error::invalid(key, "setting is not registered"))
+    pub(super) fn panel_edit(&mut self, key: &str, value: &Json) -> Result<Owner> {
+        let (_, field) = settings::split(key)?;
+        let mut panel = self.settings_panel(true)?;
+        let value = settings::edit_value(&mut panel, key, value)?;
+        let owner = panel.owner(key).expect("registered control");
+        match owner {
+            Owner::Local(setting) => {
+                setting.edit(&mut self.screen, field, value)?;
+                self.persist_settings()?;
+            }
+            Owner::Shared(setting) => {
+                let value = (setting.edit)(
+                    &self.authority.state.resources,
+                    &self.inputs.settings,
+                    field,
+                    value,
+                )?;
+                self.queue_setting(value);
+            }
         }
+        Ok(owner)
     }
 }
 
@@ -122,6 +121,6 @@ impl TestScreen<'_> {
     /// # Errors
     /// The control or value is invalid, or the machine's settings could not be saved.
     pub fn edit_setting(&mut self, key: &str, value: impl Into<SettingValue>) -> Result {
-        self.0.panel_edit(key, &value.into().json())
+        self.0.panel_edit(key, &value.into().json()).map(drop)
     }
 }

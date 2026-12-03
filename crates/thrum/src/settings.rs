@@ -28,14 +28,28 @@ use crate::{
     message = "T0101: `{Self}` cannot be a shared setting",
     note = "Use deterministic world fields such as Num for Game::settings; f32 belongs in Game::local_settings."
 )]
-pub trait Settings: Resource + SettingFields {}
+pub trait Settings: Resource + SettingFields {
+    /// Refuse a value outside its authored slider range.
+    ///
+    /// # Errors
+    /// A slider is outside its authored range.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Settings)] struct Feel { #[slider(4.0..=14.0, default = 9.0)] speed: Num }
+    /// assert!(Feel::default().validate().is_ok());
+    /// ```
+    fn validate(&self) -> Result {
+        self.validate_fields()
+    }
+}
 
 /// Settings derive adapter for screen-local and shared values.
 ///
 /// ```
 /// use thrum::{Settings, __derive::SettingFields};
 /// #[derive(Settings)] struct Feel { #[toggle] assist: bool }
-/// assert!(Feel::default().validate().is_ok());
+/// assert!(Feel::default().validate_fields().is_ok());
 /// ```
 #[doc(hidden)]
 pub trait SettingFields: Clone + Default + PartialEq + Send + 'static {
@@ -70,12 +84,15 @@ pub trait SettingFields: Clone + Default + PartialEq + Send + 'static {
     /// ```
     /// use thrum::{Settings, __derive::SettingFields};
     /// #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }
-    /// assert!(Sun { angle: 150.0 }.validate().is_err());
+    /// assert!(Sun { angle: 150.0 }.validate_fields().is_err());
     /// ```
     ///
     /// # Errors
     /// A slider is outside its authored range.
-    fn validate(&self) -> Result;
+    fn validate_fields(&self) -> Result;
+
+    /// Restore a readout from this screen's machine file, not from a panel edit.
+    fn restore_readout(&mut self, field: &str, value: &Json) -> Result;
 }
 
 /// An editable value in the settings panel.
@@ -152,9 +169,43 @@ impl SettingValue {
 /// ```
 #[doc(hidden)]
 #[derive(Default)]
-pub struct Panel(pub(crate) Controls);
+pub struct Panel {
+    pub(crate) controls: Controls,
+    owners: Vec<Owner>,
+    readouts: Map<String, Json>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Owner {
+    Local(Local),
+    Shared(Shared),
+}
 
 impl Panel {
+    pub(crate) fn register(
+        &mut self,
+        owner: Owner,
+        declare: impl FnOnce(&mut Self) -> Result,
+    ) -> Result {
+        declare(self)?;
+        self.owners.resize(self.controls.specs().len(), owner);
+        Ok(())
+    }
+
+    pub(crate) fn owner(&self, key: &str) -> Option<Owner> {
+        self.controls
+            .find(key)
+            .and_then(|id| self.owners.get(id.index()).copied())
+    }
+
+    /// Declare a readout and retain its exact value for the machine file.
+    #[doc(hidden)]
+    pub fn stored_readout(&mut self, key: &str, label: &str, value: &impl ReadoutField) -> Result {
+        self.readout(key, label, value.display_value())?;
+        self.readouts.insert(key.to_owned(), value.stored_value());
+        Ok(())
+    }
+
     /// The canonical number or toggle associated with a control key.
     ///
     /// ```
@@ -162,9 +213,9 @@ impl Panel {
     /// assert!(Panel::default().value("missing").is_none());
     /// ```
     pub fn value(&self, key: &str) -> Option<SettingValue> {
-        self.0
+        self.controls
             .find(key)
-            .and_then(|id| SettingValue::from_control(self.0.value(id)))
+            .and_then(|id| SettingValue::from_control(self.controls.value(id)))
     }
 
     /// The caption of a declared control.
@@ -174,9 +225,9 @@ impl Panel {
     /// assert!(Panel::default().label("missing").is_none());
     /// ```
     pub fn label(&self, key: &str) -> Option<&str> {
-        self.0
+        self.controls
             .find(key)
-            .map(|id| self.0.specs()[id.index()].label())
+            .map(|id| self.controls.specs()[id.index()].label())
     }
 
     /// Declare a slider in the shared typed controls model.
@@ -198,7 +249,7 @@ impl Panel {
         step: f32,
         unit: &'static str,
     ) -> Result {
-        self.0
+        self.controls
             .slider(key, label, range)
             .default(value)
             .step(step)
@@ -219,7 +270,7 @@ impl Panel {
     /// # Errors
     /// The key or label is invalid.
     pub fn toggle(&mut self, key: &str, label: &str, value: bool) -> Result {
-        self.0
+        self.controls
             .toggle(key, label, value)
             .map(drop)
             .map_err(|error| control_error(&error))
@@ -237,10 +288,10 @@ impl Panel {
     /// The key or label is invalid.
     pub fn readout(&mut self, key: &str, label: &str, value: f32) -> Result {
         let handle = self
-            .0
+            .controls
             .readout(key, label, thrum_controls::Display::plain(2, ""))
             .map_err(|error| control_error(&error))?;
-        self.0.show(handle, value);
+        self.controls.show(handle, value);
         Ok(())
     }
 }
@@ -287,6 +338,60 @@ impl SliderField for Num {
     }
 }
 
+/// Numeric settings readouts use the panel's display precision and their own storage precision.
+#[doc(hidden)]
+pub trait ReadoutField: Sized {
+    /// Numeric value shown by the typed controls model.
+    fn display_value(&self) -> f32;
+    /// Exact value to write to the machine file.
+    fn stored_value(&self) -> Json;
+    /// Decode the stored value without treating it as a user edit.
+    fn from_stored(value: &Json) -> Result<Self>;
+}
+
+macro_rules! readout_field {
+    ($($ty:ty => $display:expr),+ $(,)?) => {$(
+        impl ReadoutField for $ty {
+            fn display_value(&self) -> f32 { $display(*self) }
+
+            fn stored_value(&self) -> Json {
+                serde_json::to_value(self).unwrap_or_else(|_| Json::String(self.to_string()))
+            }
+
+            fn from_stored(value: &Json) -> Result<Self> {
+                if let Some(text) = value.as_str() {
+                    return text.parse().map_err(|error: <$ty as std::str::FromStr>::Err|
+                        Error::invalid("readout", error.to_string()));
+                }
+                serde_json::from_value(value.clone())
+                    .map_err(|error| Error::invalid("readout", error.to_string()))
+            }
+        }
+    )+};
+}
+
+readout_field!(
+    f32 => std::convert::identity,
+    bool => |value| f32::from(u8::from(value)),
+    u8 => f32::from, u16 => f32::from, i8 => f32::from, i16 => f32::from,
+    u32 => |value| value as f32, u64 => |value| value as f32, u128 => |value| value as f32,
+    i32 => |value| value as f32, i64 => |value| value as f32, i128 => |value| value as f32,
+);
+
+impl ReadoutField for Num {
+    fn display_value(&self) -> f32 {
+        self.float()
+    }
+
+    fn stored_value(&self) -> Json {
+        self.float().stored_value()
+    }
+
+    fn from_stored(value: &Json) -> Result<Self> {
+        Ok(f32::from_stored(value)?.into())
+    }
+}
+
 fn control_error(error: &ControlError) -> Error {
     Error::invalid("settings panel", error.to_string())
 }
@@ -300,6 +405,7 @@ pub(crate) struct Local {
     unchanged: fn(&dyn Any, &dyn Any) -> bool,
     declare: fn(&dyn Any, &str, &mut Panel) -> Result,
     edit: fn(&mut dyn Any, &str, SettingValue) -> Result,
+    restore_readout: fn(&mut dyn Any, &str, &Json) -> Result,
 }
 
 #[derive(Clone, Copy)]
@@ -336,6 +442,12 @@ impl Local {
                     .expect("local setting")
                     .declare(group, panel)
             },
+            restore_readout: |value, field, stored| {
+                value
+                    .downcast_mut::<T>()
+                    .expect("local setting")
+                    .restore_readout(field, stored)
+            },
             edit: |value, field, edit| {
                 let current = value.downcast_mut::<T>().expect("local setting");
                 // Try the proposed edit on a separate value before replacing the
@@ -345,6 +457,29 @@ impl Local {
                 *current = next;
                 Ok(())
             },
+        }
+    }
+
+    pub(crate) fn restore(
+        self,
+        screen: &mut ScreenState,
+        field: &str,
+        panel: &Panel,
+        key: &str,
+        value: &Json,
+    ) -> Result {
+        if panel.readouts.contains_key(key) {
+            (self.restore_readout)(screen.setting_mut(self.kind), field, value)
+        } else {
+            let value = match value {
+                Json::Number(_) => SettingValue::Number(
+                    serde_json::from_value(value.clone())
+                        .map_err(|error| Error::invalid(key, error.to_string()))?,
+                ),
+                Json::Bool(value) => SettingValue::Toggle(*value),
+                _ => return Ok(()),
+            };
+            self.edit(screen, field, value)
         }
     }
 
@@ -395,43 +530,26 @@ fn missing<T>() -> Error {
     Error::invalid(type_name::<T>(), "shared setting is not registered")
 }
 
-fn entry<'a>(panel: &'a Controls, spec: &'a thrum_controls::Spec) -> (&'a str, &'a Value) {
-    let key = spec.key().split_once('.').expect("grouped setting key").1;
-    (
-        key,
-        panel.value(panel.find(spec.key()).expect("declared setting")),
-    )
-}
-
 pub(crate) fn edit_value(panel: &mut Panel, key: &str, value: &Json) -> Result<SettingValue> {
-    let id = panel.0.lookup(key).map_err(|error| control_error(&error))?;
+    let id = panel
+        .controls
+        .lookup(key)
+        .map_err(|error| control_error(&error))?;
     match value {
-        Json::Number(value) => panel.0.edit_display(id, value.as_f64().unwrap_or(f64::NAN)),
-        Json::Bool(value) => panel.0.edit_value(id, Value::Flag(*value)),
+        Json::Number(value) => panel
+            .controls
+            .edit_display(id, value.as_f64().unwrap_or(f64::NAN)),
+        Json::Bool(value) => panel.controls.edit_value(id, Value::Flag(*value)),
         _ => return Err(Error::invalid(key, "expected a number or toggle")),
     }
     .map_err(|error| control_error(&error))?;
-    SettingValue::from_control(panel.0.value(id))
+    SettingValue::from_control(panel.controls.value(id))
         .ok_or_else(|| Error::invalid(key, "not a setting control"))
 }
 
 pub(crate) fn split(key: &str) -> Result<(&str, &str)> {
     key.split_once('.')
         .ok_or_else(|| Error::invalid(key, "use a setting name and field separated by a dot"))
-}
-
-pub(crate) fn local_named(locals: &[Local], group: &str) -> Option<Local> {
-    locals
-        .iter()
-        .copied()
-        .find(|setting| (setting.group)() == group)
-}
-
-pub(crate) fn shared_named(shared: &[Shared], group: &str) -> Option<Shared> {
-    shared
-        .iter()
-        .copied()
-        .find(|setting| (setting.group)() == group)
 }
 
 #[derive(Default)]
@@ -471,23 +589,22 @@ impl Storage {
         }
     }
 
-    pub(crate) fn sync(&mut self, panel: &Controls) -> Result {
+    pub(crate) fn sync(&mut self, panel: &Panel) -> Result {
         let Some(path) = &self.path else {
             return Ok(());
         };
         let values = panel
+            .controls
             .specs()
             .iter()
             .filter_map(|spec| {
-                if matches!(spec.kind(), thrum_controls::Kind::Readout { .. }) {
-                    return None;
-                }
-                let value = match entry(panel, spec).1 {
-                    Value::Number(number) => Json::from(*number),
-                    Value::Flag(flag) => Json::from(*flag),
-                    _ => return None,
-                };
-                Some((spec.key().to_owned(), value))
+                let key = spec.key();
+                let value = panel
+                    .readouts
+                    .get(key)
+                    .cloned()
+                    .or_else(|| panel.value(key).map(SettingValue::json))?;
+                Some((key.to_owned(), value))
             })
             .collect();
         if self.written != values {

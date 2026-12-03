@@ -82,6 +82,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     let mut checks = Vec::new();
     let mut controls = Vec::new();
     let mut replacements = Vec::new();
+    let mut readouts = Vec::new();
     let mut local_only = false;
     for field in &fields.named {
         let key = field.ident.as_ref().expect("named setting");
@@ -157,8 +158,10 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             local_only |= matches!(ty, syn::Type::Path(path) if path.path.segments.last().is_some_and(|part| part.ident == "f32"));
             defaults.push(quote!(#key: ::core::default::Default::default()));
             controls.push(quote! {
-                panel.readout(&format!("{group}.{}", #label), #label,
-                    <#ty as ::thrum::__derive::SliderField>::to_float(self.#key))?;
+                panel.stored_readout(&format!("{group}.{}", #label), #label, &self.#key)?;
+            });
+            readouts.push(quote! {
+                (#label, value) => { self.#key = <#ty as ::thrum::__derive::ReadoutField>::from_stored(value)?; Ok(()) },
             });
         } else {
             return Err(syn::Error::new(
@@ -190,6 +193,16 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             impl #generics ::thrum::Settings for #name #args #where_clause {}
         }
     };
+    let restore = if readouts.is_empty() {
+        quote! { Err(::thrum::Error::invalid(field, "no readout with that name")) }
+    } else {
+        quote! {
+            match (field, _value) {
+                #(#readouts)*
+                _ => Err(::thrum::Error::invalid(field, "no readout with that name")),
+            }
+        }
+    };
     Ok(quote! {
         #data
         impl #generics ::core::default::Default for #name #args #where_clause {
@@ -206,10 +219,14 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                     #(#replacements)*
                     _ => return Err(::thrum::Error::invalid(field, "no writable setting of that type")),
                 }
-                self.validate()
+                ::thrum::__derive::SettingFields::validate_fields(self)
             }
 
-            fn validate(&self) -> ::thrum::Result {
+            fn restore_readout(&mut self, field: &str, _value: &::thrum::__derive::SettingJson) -> ::thrum::Result {
+                #restore
+            }
+
+            fn validate_fields(&self) -> ::thrum::Result {
                 #(#checks)*
                 Ok(())
             }

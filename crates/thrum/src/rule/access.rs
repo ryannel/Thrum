@@ -17,7 +17,8 @@ type InspectColumn = fn(
     &Bindings,
     &thrum_core::sim::WorldRead<'_>,
     thrum_core::Handle,
-) -> Option<crate::dev::FieldValue>;
+    &[String],
+) -> Option<Result<crate::dev::FieldValue>>;
 #[cfg(feature = "dev")]
 type PrepareComponentEdit = fn(
     &Bindings,
@@ -57,9 +58,15 @@ impl Column {
             name: type_name::<T>(),
             stage: crate::prefab::staging::Values::<T>::allocate,
             #[cfg(feature = "dev")]
-            inspect: |bindings, world, handle| {
+            inspect: |bindings, world, handle, field| {
                 world
-                    .with(bindings.read::<T>(), handle, |stored| stored.0.dev_read())
+                    .with(bindings.read::<T>(), handle, |stored| {
+                        if field.is_empty() {
+                            Ok(stored.0.dev_read())
+                        } else {
+                            stored.0.dev_field(field)
+                        }
+                    })
                     .ok()
             },
             #[cfg(feature = "dev")]

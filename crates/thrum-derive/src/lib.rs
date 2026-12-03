@@ -350,6 +350,38 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
             _ => Err(::thrum::__derive::field_missing(field)),
         })
     });
+    let decode = variants.iter().map(|(path, fields)| {
+        let keys = members(fields);
+        let variant = has_variants.then(|| {
+            let path: syn::Path = syn::parse2(path.clone()).expect("generated variant path");
+            let name = &path.segments.last().expect("variant name").ident;
+            quote!(Some(stringify!(#name)) =>)
+        });
+        let count = keys.len() + usize::from(has_variants);
+        let value = construct(path.clone(), fields, &keys, keys.iter().map(|key| quote! {
+            ::thrum::Data::dev_decode(fields.get(stringify!(#key)).ok_or_else(||
+                ::thrum::Error::invalid(stringify!(#key), "missing field in dev value")
+            )?)?
+        }));
+        quote! {
+            #variant {
+                if fields.len() != #count {
+                    return Err(::thrum::Error::invalid(stringify!(#path), "wrong number of fields in dev value"));
+                }
+                Ok(#value)
+            }
+        }
+    });
+    let decoded = if has_variants {
+        quote! {
+            match fields.get("$variant").and_then(|value| value.as_str()) {
+                #(#decode,)*
+                _ => Err(::thrum::Error::invalid(Self::SCHEMA, "expected a known `$variant` in dev value")),
+            }
+        }
+    } else {
+        quote!(#(#decode)*)
+    };
     quote! {
             ::thrum::__derive::dev_fields! {
                 fn dev_read(&self) -> ::thrum::__derive::FieldValue {
@@ -359,6 +391,12 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
                 fn dev_field(&self, field: &[::std::string::String]) -> ::thrum::Result<::thrum::__derive::FieldValue> {
                     let Some((key, rest)) = field.split_first() else { return Ok(self.dev_read()); };
                     match self { #(#pick_fields,)* }
+                }
+
+                fn dev_decode(value: &::thrum::__derive::FieldValue) -> ::thrum::Result<Self> {
+                    let fields = value.as_object()
+                        .ok_or_else(|| ::thrum::Error::invalid(Self::SCHEMA, "expected an object in dev value"))?;
+                    #decoded
                 }
 
                 fn dev_edit(&mut self, field: &[::std::string::String], value: &::thrum::__derive::FieldValue) -> ::thrum::Result {

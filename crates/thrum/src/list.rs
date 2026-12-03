@@ -308,6 +308,48 @@ impl<T: Data, const N: usize> Data for List<T, N> {
         Ok(list)
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::Value::Array(self.iter().map(Data::dev_read).collect())
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_field(&self, field: &[String]) -> crate::Result<crate::dev::FieldValue> {
+        let Some((index, rest)) = field.split_first() else {
+            return Ok(self.dev_read());
+        };
+        index
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| self.get(index))
+            .ok_or_else(|| crate::dev::field_missing(field))?
+            .dev_field(rest)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        let Some((index, rest)) = field.split_first() else {
+            *self = Self::dev_decode(value)?;
+            return Ok(());
+        };
+        index
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| self.items.get_mut(index))
+            .and_then(Option::as_mut)
+            .ok_or_else(|| crate::dev::field_missing(field))?
+            .dev_edit(rest, value)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+        let mut list = Self::new();
+        for value in crate::dev::array(value, 0..=N)? {
+            list.push(T::dev_decode(value)?);
+        }
+        Ok(list)
+    }
+
     fn update_players(&mut self, players: Players<'_>, new_tick: bool) {
         for item in self.iter_mut() {
             item.update_players(players, new_tick);

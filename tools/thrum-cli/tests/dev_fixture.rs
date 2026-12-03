@@ -70,7 +70,13 @@ impl Game {
         serde_json::from_str(&line).expect("fixture report")
     }
 
-    pub(super) fn request(&mut self, mut request: Value) -> Value {
+    pub(super) fn request(&mut self, request: Value) -> Value {
+        let reply = self.exchange(request);
+        assert!(reply.get("error").is_none(), "{reply}");
+        reply
+    }
+
+    pub(super) fn exchange(&mut self, mut request: Value) -> Value {
         self.next_id += 1;
         request["id"] = self.next_id.into();
         let wire = self.wire.as_mut().expect("dev connection");
@@ -80,7 +86,6 @@ impl Game {
                 .receive()
                 .expect("read a wire reply")
                 .expect("game still running");
-            assert!(frame.get("error").is_none(), "{request}: {frame}");
             if frame.get("event").is_none() {
                 assert_eq!(frame["id"], self.next_id, "{frame}");
                 return frame;

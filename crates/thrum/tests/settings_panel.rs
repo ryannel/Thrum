@@ -7,12 +7,18 @@ use thrum_test_support::Scratch;
 struct Sun {
     #[slider(-8.0..=60.0, default = 25.0, step = 0.5, label = "Sun elevation", unit = "°")]
     elevation: f32,
+    #[readout]
+    measured: f32,
+    #[readout]
+    frames: u64,
 }
 
 #[derive(Settings)]
 struct Feel {
     #[slider(0.0..=9.0, default = 2.0)]
     speed: Num,
+    #[readout]
+    count: u32,
 }
 
 #[derive(Resource, Default)]
@@ -39,8 +45,9 @@ fn ordinary(mut seen: ResMut<'_, Seen>, feel: Res<'_, Feel>) {
     clippy::needless_pass_by_value,
     reason = "typed SDK rule parameters are passed by value"
 )]
-fn marked(mut seen: ResMut<'_, Seen>, feel: Res<'_, Feel>) {
+fn marked(mut seen: ResMut<'_, Seen>, mut feel: ResMut<'_, Feel>) {
     seen.marked = feel.speed;
+    feel.count += 1;
 }
 
 fn describe(probe: Arc<Mutex<Picture>>) -> Game {
@@ -55,6 +62,8 @@ fn describe(probe: Arc<Mutex<Picture>>) -> Game {
                 probe.seen = sun.elevation;
                 if let Some(value) = probe.edit.take() {
                     sun.elevation = value;
+                    sun.measured = 46.0;
+                    sun.frames = (1_u64 << 40) + 1;
                 }
             });
         })
@@ -98,6 +107,17 @@ fn local_panel_frame_and_storage_share_one_value_without_a_world_change() {
     game.screen().picture(true).unwrap();
     assert_eq!(probe.lock().expect("picture probe").seen, 42.0);
     assert_eq!(elevation(&mut game), 31.125);
+    let measured = Some(thrum::__derive::SettingValue::Number(46.0));
+    assert_eq!(
+        game.screen()
+            .settings_panel()
+            .unwrap()
+            .value("sun.measured"),
+        measured
+    );
+    assert!(game.screen().edit_setting("sun.measured", 1.0).is_err());
+    let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(saved["sun.frames"], (1_u64 << 40) + 1);
     assert_eq!(game.digest(), digest);
 
     let mut reopened = describe(Arc::clone(&probe))
@@ -106,6 +126,17 @@ fn local_panel_frame_and_storage_share_one_value_without_a_world_change() {
         .start()
         .unwrap();
     assert_eq!(elevation(&mut reopened), 31.125);
+    assert_eq!(
+        reopened
+            .screen()
+            .settings_panel()
+            .unwrap()
+            .value("sun.measured"),
+        measured
+    );
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(scratch.join("settings.json")).unwrap()).unwrap();
+    assert_eq!(saved["sun.frames"], (1_u64 << 40) + 1);
     reopened.screen().picture(true).unwrap();
     assert_eq!(probe.lock().expect("picture probe").seen, 31.125);
     assert_eq!(reopened.digest(), digest);
@@ -113,12 +144,18 @@ fn local_panel_frame_and_storage_share_one_value_without_a_world_change() {
 
 #[test]
 fn shared_panel_edits_are_tick_inputs_even_under_pause_and_replay() {
+    assert!(Feel::default().validate().is_ok());
     let mut game = describe(Arc::default()).test().unwrap();
     game.screen().edit_setting("feel.speed", 4.0).unwrap();
     assert_eq!(game.resource::<Feel>().unwrap().speed, 2);
     game.step().unwrap();
     assert_eq!(game.resource::<Seen>().unwrap().ordinary, 4);
     assert_eq!(game.resource::<Seen>().unwrap().marked, 4);
+    assert_eq!(
+        game.screen().settings_panel().unwrap().value("feel.count"),
+        Some(thrum::__derive::SettingValue::Number(1.0))
+    );
+    assert!(game.screen().edit_setting("feel.count", 20.0).is_err());
 
     game.pause();
     game.step().unwrap();
@@ -167,4 +204,64 @@ fn the_compiler_keeps_screen_state_and_raw_floats_out_of_shared_rules() {
         assert!(!output.status.success());
         assert!(diagnostic.contains(expected), "{diagnostic}");
     }
+}
+
+mod display {
+    #[derive(thrum::Settings)]
+    pub(super) struct Options {
+        #[toggle]
+        pub(super) labels: bool,
+    }
+}
+
+mod diagnostic {
+    // Same short group name, with a different control belonging to another local type.
+    #[derive(thrum::Settings)]
+    pub(super) struct Options {
+        #[toggle]
+        pub(super) warnings: bool,
+    }
+}
+
+mod difficulty {
+    #[derive(thrum::Settings)]
+    pub(super) struct Options {
+        #[toggle]
+        pub(super) assist: bool,
+    }
+}
+
+#[test]
+fn settings_with_the_same_group_keep_the_owner_of_each_control() {
+    let scratch = Scratch::new("sdk-control-owners");
+    let file = scratch.join("settings.json");
+    let open = || {
+        Game::new("Control owners")
+            .local_settings::<display::Options>()
+            .local_settings::<diagnostic::Options>()
+            .settings::<difficulty::Options>()
+            .scene(|_: &mut Scene| {})
+            .test_setup()
+            .settings_file(&file)
+            .start()
+            .unwrap()
+    };
+    let mut game = open();
+    let digest = game.digest();
+    for key in ["options.labels", "options.warnings", "options.assist"] {
+        game.screen().edit_setting(key, true).unwrap();
+    }
+    assert_eq!(game.digest(), digest);
+    assert!(!game.resource::<difficulty::Options>().unwrap().assist);
+    game.step().unwrap();
+    assert!(game.resource::<difficulty::Options>().unwrap().assist);
+
+    let mut reopened = open();
+    for key in ["options.labels", "options.warnings"] {
+        assert_eq!(
+            reopened.screen().settings_panel().unwrap().value(key),
+            Some(thrum::__derive::SettingValue::Toggle(true))
+        );
+    }
+    assert!(!reopened.resource::<difficulty::Options>().unwrap().assist);
 }
