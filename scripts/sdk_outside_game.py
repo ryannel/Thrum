@@ -15,6 +15,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP23"
+FORBIDDEN_FLOAT = "let _forbidden = 2.0_f32 * 8.0;\n    "
 
 
 def run(log, command, folder, env=None, expect=0):
@@ -323,11 +324,17 @@ def mac_live_repin(log, captures, window, activator, pid, fixture, ship, origina
         assert current_pid(captures / "pid.txt") == pid and retained["world"]["pose"][1] == -3
         assert retained["rgba_magenta"] > 10 and moved["rgba_magenta"] > 10
         assert moved["tick"] > retained["tick"] > before_frame["tick"]
-        assert build_fingerprint(fixture["fingerprint"]) == unchanged
+        after = build_fingerprint(fixture["fingerprint"])
+        changed = [path for path, old, new in zip(fixture["fingerprint"], unchanged, after)
+                   if old != new]
+        assert not changed, f"build files changed while the {lock} SDK pin was refused: {changed}"
         assert snapshot(store) == before_store
         refused[lock] = {"head": before_store["HEAD"], "retained": retained, "steered": moved}
-    save_pin(fixture, "original")
+    # Keep the refused rule until after both observations. Fixing it before
+    # the repin can start a valid rebuild while the old SDK is still selected.
+    edit(rules, FORBIDDEN_FLOAT, "")
     edit(rules, "SHIP_START_Y: i32 = -2", "SHIP_START_Y: i32 = -4")
+    save_pin(fixture, "original")
     game_pid = ready_window(log, captures, window, activator, previous=pid)
     restored = capture_matching(captures, window, "live-repin-restored",
                                 lambda frame: frame["rgba_cyan"] > 10 and frame["rgba_magenta"] == 0)
@@ -506,14 +513,13 @@ def prove_mac(folder, log):
                 assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
                 assert (game / "src/lib.rs").read_bytes() == parent
                 fixed_native(log, game, env, pid, fixed / "after-rule", "after rule / before refused rule", after_rule, "D")
-                edit(rules, "at.position.x =", "let _forbidden = 2.0_f32 * 8.0;\n    at.position.x =")
+                edit(rules, "at.position.x =", FORBIDDEN_FLOAT + "at.position.x =")
                 wait_for(lambda: "float_arithmetic" in log.read_text(), "portable-rule refusal")
                 invalid = capture_matching(captures, window, "after-refused-rule",
                                            lambda frame: frame["rgba_magenta"] > 10)
                 assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
                 assert "ship-rules/src/lib.rs:" in log.read_text()
                 fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
-                edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
                 mac_live_repin(log, captures, window, activator, pid, repin, ship, original_ship)
             else:
                 # The existing watcher publishes the new sheet, but only a
