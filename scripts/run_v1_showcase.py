@@ -545,7 +545,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row,
                  for name in ('mac-apple', 'mac-portable')}
         chrome_dir = run / ('chrome' + suffix)
         grids['chrome'], publications['chrome' + suffix] = {}, {}
-        for key, result in chrome_exit_stops(chrome_dir, source, rows['chrome'], lock=lock_captures).items():
+        for key, result in chrome_exit_stops(chrome_dir, source, rows['chrome']).items():
             cooked = result['cooked']
             drawn = {'cooked_root': cooked.get('cooked_root'), 'generation': cooked.get('drawn')}
             publications['chrome' + suffix][key] = drawn
@@ -575,7 +575,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row,
     command = ['node', str(CHECKER), '--case', 'route-diagnostic', '--cook', str(COOK),
                '--web-root', str(WEB), '--assets-source', str(source), '--output', str(diagnostic)]
     with (run / 'diagnostic.log').open('w') as log:
-        if bounded_capture('chrome' if lock_captures else None, command, log, 120, cwd=REPO):
+        if bounded_capture('chrome', command, log, 120, cwd=REPO):
             raise Failure('Chrome diagnostic control failed')
     phases = json.loads((diagnostic / 'run.json').read_text())['results'][0]['sky']['phases']
     report = {'builds': builds, 'identity': identity, 'encoding': 'submitted 8-bit sRGB',
@@ -2226,7 +2226,7 @@ def main():
                               help='refresh only this row and check the other rows against their retained grids')
     exit_command.add_argument('--baseline', help='comparison baseline path (defaults to the checked-in fixture)')
     exit_command.add_argument('--lock-captures', action='store_true',
-                              help='take the GPU lock per native capture in a standalone comparison')
+                              help='take the GPU lock per native capture as well as the Chrome capture locks')
     exit_command.add_argument('--no-build', action='store_true',
                               help='compare using the existing release and proving web builds')
     exit_command.add_argument('--target', choices=['mac-metal', 'chrome-webgpu'])
