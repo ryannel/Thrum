@@ -456,3 +456,11 @@
 - 2026-12-03 Approved one forward soil base-colour trial on the retained WP10 layout. A whole-departure
   failure sends the remaining visual items behind WP8. The exit still needs comparison and culling
   evidence for the build it ships. [Ruling](DESIGN.md#readable-scatter-and-balloons-wp10)
+
+- 2026-12-03 WP10 screened the one forward soil treatment on Portable Metal. The broad patches
+  improved colour separation, but the center and right at ticks 192–216 still looked like smooth
+  islands rather than stony ground grading into sand. An independent visual read agreed. The
+  retained textured checkpoint is selected. Park WP10.2 and WP10.3 after WP8 under the approved
+  failure path, leaving WP8.8's culling receipts and WP8.12's closure dependency intact.
+  [Trial and build identity](../../../.orchestrate/evidence/SHOWCASE/WP10/soil-trial/README.md) ·
+  [Refreshed retained checkpoint proofs](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/README.md)

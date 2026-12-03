@@ -132,14 +132,14 @@
   },
   "showcase_wp10": {
     "scope": "Readable scatter and drifting balloon flights in the populated exit",
-    "implementation": "The deterministic exit generator places 8,500 grounded props and 1,500 balloons on bounded flights. Mixed pockets occupy the shallow fall beyond the full protected lookout, with the flight lane clear. Forked scrub and upright cactus are distinct from rock. Aligned envelope rings round the balloon shoulder above the tapered throat and suspended basket. The five mesh rows total 478,704 prop triangles, below the 480,000-triangle lightest uniform tier. All three exit routes pin the revised generation-one publication, with the terrain, Ground weather field and six presets retained.",
-    "functional_validation": "The shipped layout and meshes regenerate byte for byte with camera and terrain clearance. Each of four culling arms on both Metal recipes observes the pinned draw residency and matches Direct at every submitted flythrough frame. All four Chrome arms observe the same pair and match at six submitted checkpoints.",
-    "experienced_quality": "Both Metal recipes and hardware Chrome show forked scrub, upright cactus and rock at sunrise and noon beyond the lookout lip and as separated patches through the flythrough. Near balloons read round above a tapered throat and visible basket suspension. The nearest red and middle amber balloons drift about 48 and 51 pixels relative to fixed terrain in the 20-second held take. An independent visual read found no blocker. Formal review and WP8 display qualification remain separate.",
+    "implementation": "The retained exit candidate places 8,500 grounded props and preserves 1,500 bounded balloon loops. Only the two close standing rocks sample the authored row base colour. The five mesh rows total 479,448 prop triangles within the 480,000-triangle tier. The three exit routes pin the selected generation-one publication. The terrain, Ground weather witnesses and six presets are unchanged.",
+    "functional_validation": "The layout and meshes reproduce with camera and terrain clearance. Missing and extended base-colour bindings are refused. The retained target records cover parity, stop comparisons and draw-residency equality with Direct.",
+    "experienced_quality": "Both close rocks, the material control, stop cues and balloon drift have retained fixed submitted evidence. The final forward soil trial failed the Portable Metal whole-departure screen: broad smooth islands replace uniform sand but do not read as stony ground grading downslope. The retained textured checkpoint is selected. WP10.2 and WP10.3 remain open for the planner to move to a post-WP8 package. The near-slope defect is separate from WP12's west views. No WP8 display qualification is claimed.",
     "platform_cost_baselines": {
-      "mac-metal": "Two capture-off 1920 × 1080 sunrise pairs with the same layout and a uniform 48-triangle control, under the exclusive GPU lock but a shared host. Neither set stayed below 8.33 ms p95 on both recipes in both runs. The lighter mixed set showed Portable p50/p95 8.13/11.13 ms and Apple Tile 8.11/12.08 ms over 120 samples each in the second pair. Not a speed-ranking or display-cadence claim.",
-      "chrome-webgpu": "The same capture-off 1920 × 1080 stop under shared GPU load with 5,253 in-view props had p50/p95 of 38.86/80.61 ms over 497 timestamped samples. This is a tripwire, not a sizing or timing-win claim."
+      "mac-metal": "Capture-off 1920 × 1080 sunrise, 5,312 in-view props under load. Portable p50/p95 30.505/52.197 ms and Apple Tile 27.188/56.076 ms over 120 samples each. Sizing tripwires, not cadence or a speed ranking.",
+      "chrome-webgpu": "The same capture-off sunrise stop under load gave p50/p95 29.032/69.272 ms across 500 GPU samples. A sizing tripwire, not a timing-win claim."
     },
-    "evidence": ".orchestrate/evidence/SHOWCASE/WP10/shape-repair/README.md"
+    "evidence": ".orchestrate/evidence/SHOWCASE/WP10/retained-current/README.md"
   },
   "showcase_wp11": {
     "scope": "West lookout relief in the authored exit scene",
