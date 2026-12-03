@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1017,10 +1017,10 @@
           "statement": "A local Sun setting starts at its declared default. A panel edit and a frame function's edit through Screen<Sun> each reach the other view immediately and persist when reopened with the same machine's settings. The world digest stays equal. A shared panel edit leaves Res<T> at its old value until admission. A rule reads the new value at the admitting tick, including a marked rule under pause. Rewind and readmit the edit to reproduce both the value and the committed digest. A local setting may hold an f32. The compiler refuses a rule taking Screen<Sun> and a shared setting holding an f32. Guard: typed controls, the focused compiler diagnostics, isolated settings storage and explicitly stepped ticks and pictures.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/WP28.1.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
         {
           "id": "WP28.2",
@@ -1033,10 +1033,10 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/WP28.2.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
         {
           "id": "WP28.3",
@@ -1050,10 +1050,10 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/admission-audit.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
         {
           "id": "WP28.4",
@@ -1066,14 +1066,68 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/WP28.4.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Shared controls can be routed to a local settings type",
+          "item": "WP28.1",
+          "repeat": false
+        },
+        {
+          "name": "Frame-written local readouts are lost on reopen",
+          "item": "WP28.1",
+          "repeat": false
+        },
+        {
+          "name": "Committed reads return debug text for bounded lists",
+          "item": "WP28.2",
+          "repeat": false
+        },
+        {
+          "name": "Single-entity reads cannot select a component field",
+          "item": "WP28.2",
+          "repeat": false
+        },
+        {
+          "name": "A local link edit can commit a world tick",
+          "item": "WP28.3",
+          "repeat": false
+        },
+        {
+          "name": "Button events before one tick overwrite one another",
+          "item": "WP28.3",
+          "repeat": false
+        },
+        {
+          "name": "Valid edits to optional and bounded-list fields are refused",
+          "item": "WP28.3",
+          "repeat": false
+        },
+        {
+          "name": "A phase-filtered rule is profiled without its phase",
+          "item": "WP28.4",
+          "repeat": false
+        },
+        {
+          "name": "An invalid seat can terminate the game",
+          "repeat": false
+        },
+        {
+          "name": "The SDK's documented settings validation call no longer compiles",
+          "repeat": false
+        },
+        {
+          "name": "Integer settings readouts no longer compile",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP29",

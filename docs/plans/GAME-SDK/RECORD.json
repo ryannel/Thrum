@@ -2793,7 +2793,90 @@
     },
     "WP28": {
       "definitions": "8339efce42feb0ec36d7d8b2bc6038e05d81e218ba6bde23832bfcfb91a697e3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "3b19958ba20b892138750de4f0d715ebb350c90c",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "fail",
+            "WP28.2": "fail",
+            "WP28.3": "fail",
+            "WP28.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "Shared controls can be routed to a local settings type",
+              "item": "WP28.1",
+              "repeat": false
+            },
+            {
+              "name": "Frame-written local readouts are lost on reopen",
+              "item": "WP28.1",
+              "repeat": false
+            },
+            {
+              "name": "Committed reads return debug text for bounded lists",
+              "item": "WP28.2",
+              "repeat": false
+            },
+            {
+              "name": "Single-entity reads cannot select a component field",
+              "item": "WP28.2",
+              "repeat": false
+            },
+            {
+              "name": "A local link edit can commit a world tick",
+              "item": "WP28.3",
+              "repeat": false
+            },
+            {
+              "name": "Button events before one tick overwrite one another",
+              "item": "WP28.3",
+              "repeat": false
+            },
+            {
+              "name": "Valid edits to optional and bounded-list fields are refused",
+              "item": "WP28.3",
+              "repeat": false
+            },
+            {
+              "name": "A phase-filtered rule is profiled without its phase",
+              "item": "WP28.4",
+              "repeat": false
+            },
+            {
+              "name": "An invalid seat can terminate the game",
+              "repeat": false
+            },
+            {
+              "name": "The SDK's documented settings validation call no longer compiles",
+              "repeat": false
+            },
+            {
+              "name": "Integer settings readouts no longer compile",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28 fails all four items. On the M3 Max, turning on a screen-local option could advance the world and change its digest, a quick tap over the dev link disappeared before admission, and the inspector could neither read a bounded list by index nor identify the phase of a timed rule. The checked paths for scalar edits, paused admission, replay and idle profiling worked.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 137762,
+            "cached": 3914112,
+            "output": 14868,
+            "turns": 1
+          },
+          "at": "2026-12-03T14:52:19Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
