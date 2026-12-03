@@ -552,8 +552,8 @@
           "statement": "On each Mac recipe, the six stops and flythrough show recognisable near-ground scatter and distinct balloon groups at several depths. The groups visibly drift against the terrain from the held camera.",
           "inspect": "On each Mac recipe, inspect the revised populated exit at the six stops, in the fixed flythrough sequence and in the 20-second fixed-pose stretch of exit-held.json after its opening pitch adjustment. 1. At ordinary playback size, does the whole vista read as a desert valley with balloons adrift? 2. In the held sequence at 1\u00d7 and ordinary size, can you follow balloon groups changing position smoothly relative to the same fixed terrain landmark? Identify the groups and landmark in the frames. 3. Across the stops and flythrough, do the six stop cues remain visible, with distinct scrub, cactus and rock silhouettes nearby and patches separated by open ground into the middle distance in daylight? 4. Do nearby balloons have rounded envelopes tapering to hanging baskets and do groups remain distinct at several depths? Inspect native-size crops for silhouette detail.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/README.md",
           "verdict": "",
           "review": ""
         },
