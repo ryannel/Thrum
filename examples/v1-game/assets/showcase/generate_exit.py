@@ -141,7 +141,7 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, -1.32),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.52, -1.32),
     # A broken upright behind a low, weathered boulder. The small block
     # beside the scrub shows the other end of the standing-rock profile.
     (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 3.85, 1.46),
@@ -482,45 +482,50 @@ def standing_rock():
     points = (
         (-.63, -.65, -.49), (.65, -.65, -.53), (.57, -.65, .55), (-.69, -.65, .45),
         (-1.02, .38, -.62), (.92, .60, -.50), (.79, .46, .74), (-.86, .75, .55),
-        (-.78, 1.37, -.53), (.02, 1.88, -.67), (.72, 1.19, -.19), (.36, 1.53, .51),
-        (-.62, 1.13, .47), (-.27, 1.98, -.02),
+        (-.72, 1.45, -.53), (.16, 1.68, -.67), (.77, .96, -.13), (.40, 1.39, .59),
+        (-.62, 1.13, .47), (-.31, 1.98, -.27),
     )
-    # Triangulate each surface in outward winding. Share the vertices of
-    # worn edges inside a surface and keep the exposed fracture joins sharp.
+    # Triangulate in outward winding. Round the worn outer shoulders into
+    # their neighbours and leave the stepped break and ledge sharp. A
+    # single hard edge across every triangle looks like cut stone.
     surfaces = (
-        ((0, 1, 2), (0, 2, 3)),  # buried sole
-        ((13, 9, 8), (13, 10, 9)),
-        ((13, 11, 10),),
-        ((13, 12, 11), (13, 8, 12)),
-        ((1, 0, 4), (1, 4, 5), (2, 1, 5), (2, 5, 6)),
-        ((3, 2, 6), (3, 6, 7), (0, 3, 7), (0, 7, 4)),
-        ((5, 4, 9), (4, 8, 9), (5, 9, 10)),
-        ((6, 5, 10), (6, 10, 11)),
-        ((7, 6, 11), (7, 11, 12)),
-        ((4, 7, 12), (4, 12, 8)),
+        (0., ((0, 1, 2), (0, 2, 3))),  # buried sole
+        (.76, ((13, 9, 8), (13, 10, 9))),
+        (.52, ((13, 11, 10),)),
+        (.78, ((13, 12, 11), (13, 8, 12))),
+        (.80, ((1, 0, 4), (1, 4, 5), (2, 1, 5), (2, 5, 6))),
+        (.80, ((3, 2, 6), (3, 6, 7), (0, 3, 7), (0, 7, 4))),
+        (.68, ((5, 4, 9), (4, 8, 9), (5, 9, 10))),
+        (0., ((6, 5, 10), (6, 10, 11))),
+        (.15, ((7, 6, 11), (7, 11, 12))),
+        (.69, ((4, 7, 12), (4, 12, 8))),
     )
-    result = []
-    for surface in surfaces:
+    rounded = generate.normals_from_faces(points, [face for _, patch in surfaces for face in patch])
+    vertices, normals, faces = [], [], []
+    for weathering, surface in surfaces:
         indices = list(dict.fromkeys(i for face in surface for i in face))
         corners = [points[i] for i in indices]
-        faces = [tuple(indices.index(i) for i in face) for face in surface]
-        result.append((corners, [(0., 0.)]*len(corners), faces))
-    return result
+        patch_faces = [tuple(indices.index(i) for i in face) for face in surface]
+        for i, face_normal in zip(indices, generate.normals_from_faces(corners, patch_faces), strict=True):
+            normals.append(generate.unit(tuple(a + (b-a)*weathering
+                                               for a, b in zip(face_normal, rounded[i], strict=True))))
+        faces.extend(tuple(i + len(vertices) for i in face) for face in patch_faces)
+        vertices.extend(corners)
+    return vertices, normals, [(0., 0.)]*len(vertices), faces
 
 
 def write_props(output):
     generate.ROOT = output
     output.mkdir(parents=True, exist_ok=True)
-    parts = (
-        [lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)],
-        scrub(),
-        cactus(),
+    meshes = (
+        assemble([lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)]),
+        assemble(scrub()),
+        assemble(cactus()),
         standing_rock(),
-        balloon(),
+        assemble(balloon()),
     )
     material = {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .9}
-    for name, components, triangles in zip(MESH_NAMES, parts, PROP_TRIANGLES, strict=True):
-        mesh = assemble(components)
+    for name, mesh, triangles in zip(MESH_NAMES, meshes, PROP_TRIANGLES, strict=True):
         assert len(mesh[-1]) == triangles
         result = generate.write_mesh(name, mesh, material)
         print(f'{name}: {result["triangles"]} triangles')
