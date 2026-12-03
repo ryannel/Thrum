@@ -1827,7 +1827,33 @@
         "task": "Unblock ATMOSPHERE WP18. The builder wrote: A planner-approved lighting approach is needed to restore depth at ridge cov",
         "at": "2026-12-03T01:05:58Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "bd29c01f61a6141e2b00db8da98553ce4d586f29",
+        "checked": "bd29c01f61a6141e2b00db8da98553ce4d586f29",
+        "at": "2026-12-03T03:15:39Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 749942,
+          "cached": 107098368,
+          "output": 100716,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 749942,
+          "cached": 107098368,
+          "output": 100716,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
