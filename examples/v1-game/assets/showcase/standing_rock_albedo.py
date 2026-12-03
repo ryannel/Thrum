@@ -23,7 +23,7 @@ def unwrap(points, faces, sides, levels):
         # Area-weight shallow adjacencies, but let a chipped ledge keep a
         # discontinuity in shading instead of rounding across its break.
         group = tuple(i for i in incident[index]
-                      if generate.dot(directions[face], directions[i]) >= .76)
+                      if generate.dot(directions[face], directions[i]) >= .70)
         key = index, group, island, cut
         if key not in chart:
             x, y, z = points[index]
@@ -63,7 +63,7 @@ def sandstone_sampler(source):
 
     def sandstone(x, y, z):
         angle = math.atan2(z + .11*max(0., y), x + .13*y)
-        u = .17 + angle / math.pi + .035*math.sin(4*y)
+        u = .26 + angle / math.pi + .028*math.sin(4*y)
         bed = y + .17*x - .10*z
         v = .66 - .29*bed + .026*math.sin(2*angle)
         # Fill the little top island with a planar sample that fades into
@@ -82,10 +82,11 @@ def sandstone_sampler(source):
         values = [3*((b % size)*size+(a % size)) for b in (y,y+1) for a in (x,x+1)]
         levels = [sum(pixels[i+c]*w for i,w in zip(
             values, ((1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy))) for c in range(3)]
-        # Keep the mineral colours, but bring this scan into the cooler,
-        # lighter desert palette before the slot tint and directional light.
+        # Regrade the scan for a shaded face occupying only a few dozen pixels
+        # on departure. Keep broad mineral contrast and narrow dark joints.
         luminance = .21*levels[0]+.72*levels[1]+.07*levels[2]
-        return tuple(round(max(0,min(255,87+1.02*(.69*luminance+.31*c)))) for c in levels)
+        contrast = 180 + 71*math.tanh((luminance - 111) / 26)
+        return tuple(round(max(0,min(255,contrast+.39*(c-luminance)))) for c in levels)
 
     return sandstone
 
