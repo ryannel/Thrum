@@ -31,8 +31,18 @@ pub trait Command: Data {}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Delivery {
     /// The command will be offered to the game.
+    ///
+    /// ```
+    /// let delivery = thrum::Delivery::Queued;
+    /// assert_eq!(delivery, thrum::Delivery::Queued);
+    /// ```
     Queued,
     /// The command cannot be sent.
+    ///
+    /// ```
+    /// let delivery = thrum::Delivery::Closed;
+    /// assert_eq!(delivery, thrum::Delivery::Closed);
+    /// ```
     Closed,
 }
 
@@ -134,6 +144,12 @@ impl<T: Command> Commands<'_, T> {
 
 #[doc(hidden)]
 /// The prepared command loan for one rule invocation.
+///
+/// ```
+/// use thrum::{Command, __derive::CommandRead};
+/// #[derive(Command)] struct Buy(u16);
+/// let _ = CommandRead::<Buy>::default();
+/// ```
 pub struct CommandRead<T> {
     messages: Vec<Message>,
     read: bool,

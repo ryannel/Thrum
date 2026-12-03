@@ -36,8 +36,16 @@ pub struct OfferId {
 #[derive(Clone, Copy)]
 pub struct Asked {
     /// This player's stay in the seat.
+    ///
+    /// ```
+    /// fn seat(asked: thrum::Asked) -> u32 { asked.player.index() }
+    /// ```
     pub player: Player,
     /// The offer that asks for this hand.
+    ///
+    /// ```
+    /// fn id(asked: thrum::Asked) -> thrum::OfferId { asked.offer }
+    /// ```
     pub offer: OfferId,
 }
 
@@ -201,6 +209,10 @@ impl<T: Data> Offer<T> {
 /// ```
 pub struct Pending<T> {
     /// The question being answered.
+    ///
+    /// ```
+    /// fn id(open: thrum::Pending<u32>) -> thrum::OfferId { open.offer }
+    /// ```
     pub offer: OfferId,
     choices: Vec<T>,
 }
@@ -224,10 +236,22 @@ impl<T> Pending<T> {
 #[derive(Clone, Debug)]
 pub struct Answer<T> {
     /// The player who was asked.
+    ///
+    /// ```
+    /// fn seat(answer: thrum::Answer<u32>) -> u32 { answer.player.index() }
+    /// ```
     pub player: Player,
     /// The question they answered.
+    ///
+    /// ```
+    /// fn id(answer: thrum::Answer<u32>) -> thrum::OfferId { answer.offer }
+    /// ```
     pub offer: OfferId,
     /// The accepted choice.
+    ///
+    /// ```
+    /// fn value(answer: thrum::Answer<u32>) -> u32 { answer.choice }
+    /// ```
     pub choice: T,
 }
 
@@ -623,6 +647,10 @@ pub struct Offers<'a, T>(&'a mut OfferScratch<T>);
 
 #[doc(hidden)]
 /// The prepared offer loan for one rule invocation.
+///
+/// ```
+/// let _ = thrum::__derive::OfferScratch::<u32>::default();
+/// ```
 pub struct OfferScratch<T> {
     book: Book,
     allowed: Arc<[(&'static str, TypeId)]>,
@@ -893,10 +921,22 @@ unsafe impl<T: Data> Param for Offers<'_, T> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OfferStatus {
     /// Ready to choose.
+    ///
+    /// ```
+    /// assert_eq!(thrum::OfferStatus::Waiting.to_string(), "Waiting");
+    /// ```
     Waiting,
     /// A reply is on its way.
+    ///
+    /// ```
+    /// assert!(thrum::OfferStatus::Sending.to_string().starts_with("Sending"));
+    /// ```
     Sending,
     /// No reply remains to be made.
+    ///
+    /// ```
+    /// assert_eq!(thrum::OfferStatus::Taken.to_string(), "Taken");
+    /// ```
     Taken,
 }
 
@@ -1002,6 +1042,14 @@ pub struct Deal(pub(crate) Invocation<Vec<ValueRef>>);
 #[doc(hidden)]
 pub trait Deals<M> {
     /// Prepare the functions without calling them.
+    ///
+    /// ```
+    /// use thrum::__derive::Deals;
+    /// fn cards() -> [u32; 1] { [2] }
+    /// let mut deals = Vec::new();
+    /// cards.collect(&mut deals);
+    /// assert_eq!(deals.len(), 1);
+    /// ```
     fn collect(self, deals: &mut Vec<Deal>);
 }
 

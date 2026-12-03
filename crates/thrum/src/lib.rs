@@ -73,6 +73,11 @@ pub use space::{
     Space2d, SpaceLoan, Swept,
 };
 /// Derive a portable screen command.
+///
+/// ```
+/// #[derive(thrum::Command)] struct Buy(u16);
+/// assert_eq!(Buy(1).0, 1);
+/// ```
 pub use thrum_derive::Command;
 pub use time::{Cooldown, PhaseClock, Seconds, Tick, TickNumber, Timer, seconds};
 pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};

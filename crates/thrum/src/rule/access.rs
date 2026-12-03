@@ -15,6 +15,10 @@ type ErasedPermit = Box<dyn Any + Send + Sync>;
 #[derive(Clone, Copy)]
 #[doc(hidden)]
 /// A registered component storage column.
+///
+/// ```
+/// let _column: Option<thrum::__derive::Column> = None;
+/// ```
 pub struct Column {
     pub(crate) key: ComponentKey,
     pub(crate) type_id: TypeId,

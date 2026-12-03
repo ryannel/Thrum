@@ -264,6 +264,10 @@ type Value = Box<dyn std::any::Any + Send>;
 type Values = HashMap<std::any::TypeId, RefCell<Value>>;
 #[doc(hidden)]
 /// An initializer for one screen-local value.
+///
+/// ```
+/// let _initializer: Option<thrum::__derive::MakeValue> = None;
+/// ```
 pub type MakeValue = (std::any::TypeId, fn() -> RefCell<Value>);
 type FrameCall = dyn FnMut(&FrameContext<'_>, &mut EventCursor) -> Result + Send;
 
@@ -309,6 +313,10 @@ pub trait FrameFunction<M> {
 
 #[doc(hidden)]
 /// Published state and screen-local outputs for one frame invocation.
+///
+/// ```
+/// fn view(_: &thrum::__derive::FrameContext<'_>) {}
+/// ```
 pub struct FrameContext<'a> {
     pub(crate) frame: Frame,
     pub(crate) world: &'a State,
@@ -331,6 +339,10 @@ pub struct FrameContext<'a> {
 #[derive(Default)]
 #[doc(hidden)]
 /// One frame function's place in the event stream.
+///
+/// ```
+/// let _ = thrum::__derive::EventCursor::default();
+/// ```
 pub struct EventCursor {
     last_tick: Option<u64>,
     branch: u64,
@@ -339,30 +351,80 @@ pub struct EventCursor {
 
 #[doc(hidden)]
 /// An argument lent to a frame function for one picture.
+///
+/// ```
+/// use thrum::__derive::FrameArgument;
+/// assert!(!<thrum::Frame as FrameArgument>::READS_EVENTS);
+/// ```
 pub trait FrameArgument {
     /// Storage kept by the invocation.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let _: <thrum::Frame as FrameArgument>::Scratch = ();
+    /// ```
     type Scratch: Default + Send;
     /// The argument with the lifetime of the invocation.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// fn frame(_: <thrum::Frame as FrameArgument>::Item<'_>) {}
+    /// ```
     type Item<'a>;
 
     /// Whether this parameter reads the event ring.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// fn uses_events<A: FrameArgument>() -> bool { A::READS_EVENTS }
+    /// ```
     const READS_EVENTS: bool = false;
     /// Whether this parameter describes the interface.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// fn draws_ui<A: FrameArgument>() -> bool { A::USES_UI }
+    /// assert!(draws_ui::<thrum::Ui>());
+    /// ```
     const USES_UI: bool = false;
     /// A pointer capture binding, if any.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// assert_eq!(<thrum::Frame as FrameArgument>::CAPTURE, (None, false));
+    /// ```
     const CAPTURE: (Option<InputContext>, bool) = (None, false);
 
     /// One screen value required by an individual parameter.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// assert!(<thrum::Frame as FrameArgument>::screen().is_none());
+    /// ```
     fn screen() -> Option<MakeValue> {
         None
     }
 
     /// Screen values required by the parameter.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut values = Vec::new();
+    /// <thrum::Frame as FrameArgument>::screens(&mut values);
+    /// assert!(values.is_empty());
+    /// ```
     fn screens(values: &mut Vec<MakeValue>) {
         values.extend(Self::screen());
     }
 
     /// Pointer capture bindings required by the parameter.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut bindings = Vec::new();
+    /// <thrum::Frame as FrameArgument>::captures(&mut bindings);
+    /// assert!(bindings.is_empty());
+    /// ```
     fn captures(bindings: &mut Vec<(Option<InputContext>, bool)>) {
         if Self::CAPTURE.1 {
             bindings.push(Self::CAPTURE);
@@ -370,9 +432,23 @@ pub trait FrameArgument {
     }
 
     /// Columns this argument reads from the published world.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut columns = Vec::new();
+    /// <thrum::Frame as FrameArgument>::columns(&mut columns);
+    /// assert!(columns.is_empty());
+    /// ```
     fn columns(_: &mut Vec<crate::rule::access::Column>) {}
 
     /// Prepare and lend the argument.
+    ///
+    /// ```
+    /// use thrum::__derive::{FrameArgument, FrameContext, EventCursor};
+    /// fn take_frame(context: &FrameContext, cursor: &EventCursor) -> thrum::Result<thrum::Frame> {
+    ///     thrum::Frame::item(&mut (), context, cursor)
+    /// }
+    /// ```
     ///
     /// # Errors
     /// The requested view could not be prepared.
@@ -477,6 +553,12 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
 
 #[doc(hidden)]
 /// Reusable event scratch for a frame function.
+///
+/// ```
+/// use thrum::{Event, Events, __derive::FrameArgument};
+/// #[derive(Event)] struct Point;
+/// let _: <Events<'static, Point> as FrameArgument>::Scratch = Default::default();
+/// ```
 pub struct FrameEvents<E> {
     events: Vec<E>,
     tick: Option<u64>,
