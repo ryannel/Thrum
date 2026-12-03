@@ -2721,7 +2721,52 @@
     },
     "WP33": {
       "definitions": "57c6e0725197f98daa3a98511195bfad82746fbe7ee08e59188d02587e4b1977",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f917ba71e6e2cb4a0d16a81d3172a41d36081caa",
+          "review": ".orchestrate/evidence/GAME-SDK/WP33-review.md",
+          "items": {
+            "WP33.1": "pass",
+            "WP33.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Unmarked phase entry awards a choice under pause",
+              "repeat": false
+            },
+            {
+              "name": "A later paused tick delivers a reply its reader missed on admission",
+              "repeat": false
+            },
+            {
+              "name": "The next queued hand is dealt one tick after the held hand closes",
+              "repeat": false
+            },
+            {
+              "name": "A filtered marked reader suppresses the waiting notice",
+              "repeat": false
+            }
+          ],
+          "summary": "WP33 fails on four verified offer behaviors outside its two enumerated items. Both items pass, including all 16 named tests. In the most consequential case, an unmarked Wave entry callback awards the player's upgrade at paused game tick 0, before the scene reader is due to receive it on resume.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 97695,
+            "cached": 2332544,
+            "output": 8925,
+            "turns": 1
+          },
+          "at": "2026-12-03T11:21:42Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",

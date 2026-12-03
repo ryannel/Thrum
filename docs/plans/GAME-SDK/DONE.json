@@ -853,7 +853,7 @@
     {
       "id": "WP33",
       "name": "A test clicks what its screen shows, and a choice made under a pause is kept",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Windowless behaviour only, held to sections 6, 12 and 13 of the design as written. Nothing here is judged by eye.",
       "items": [
         {
@@ -862,25 +862,43 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_actions::/)' --no-tests=fail",
           "ask": "Follow `click` and `choose` from the call to the control's `clicked()` or `chosen()`. 1. Is the target chosen only once the first picture is complete, from the controls it shows, with a modal's controls alone in reach while one is shown, so that no control takes the named press by matching the label or key while the first picture is being described? 2. As the second picture is described, is the named press given only to the control with the chosen control's identity, and only where its label or key still matches? 3. On every path that returns an error, has the named press reached no control? Judge 3 by the named press alone: what a key or other input given before the call does in the first picture is that input's own, and stands whether the call succeeds or fails.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP33/WP33.1-ask.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP33-review.md"
         },
         {
           "id": "WP33.2",
           "statement": "In windowless games a rule calls `accept` and records the player, offer ID, choice and game tick for each award. The reader is unmarked. In cases 1\u20136 the first player's reply is admitted under a pausing modal at game tick 0 and their screen shows Sending. 1. With one choice expiring at game tick 1, an unfiltered scene reader records it once at resumed tick 1. Its record is unchanged at tick 2. Repeat with the deadline at tick 2 and expect the same record. 2. Intermission offers each of two players a hand with `until_phase_ends`. The first answers and a marked rule requests Wave under the pause. Once Wave is active, before resume, the first player's pending offer keeps its ID and cards, and their screen shows those cards with Sending. The second player has no pending hand or cards on screen. A reply for that player sent then earns nothing through resumed tick 2. 3. In case 2 with `scene.rules(take_upgrades)` as the sole reader, resumed tick 1 records the first player's original choice once and closes their hand. The record is unchanged at tick 2. 4. Use case 2's phase change with the same reader registered only in Intermission's phase block. Only the first player sends a reply. Resumed tick 1 records no award and closes the answered hand. The screen reports its choice type lost unread once. The diagnostic directs the maker to call `accept` in an unfiltered scene rule on resume or an eligible marked reader on admission, and explains that phase blocks, `during`, `every` and `when` still apply with `.even_when_paused()`. After Intermission returns and the reader runs again, the award count is zero and the loss count is one. 5. Repeat case 4 with only the duration changed to the default. After resumed tick 1 the first player's original hand is pending, with no award or loss diagnostic. Without a second reply, the first reader tick back in Intermission records that player's original offer ID and choice once and closes their hand. One more reader tick leaves that single award and no loss diagnostic. 6. On entry, Intermission opens one phase-bound hand and requests Wave. The next tick admits the pause and the reply together, with no marked rule. At its end Wave is active and the original hand is still pending with its cards and Sending. The only reader is `scene.rules(take_upgrades.during(Stage::Intermission))`. At the end of resumed tick 1 the hand is closed with zero awards and the one loss diagnostic described in case 4. 7. A first reply at the deadline, one after the deadline, and one after a phase-bound hand's phase ends each leave the unfiltered reader's award count at zero on the admitting tick and the next tick.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^held_answers::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP33/WP33.2.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP33-review.md"
         }
       ],
-      "failed_reviews": 0,
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1
+      "diagnoses": 1,
+      "findings": [
+        {
+          "name": "Unmarked phase entry awards a choice under pause",
+          "repeat": false
+        },
+        {
+          "name": "A later paused tick delivers a reply its reader missed on admission",
+          "repeat": false
+        },
+        {
+          "name": "The next queued hand is dealt one tick after the held hand closes",
+          "repeat": false
+        },
+        {
+          "name": "A filtered marked reader suppresses the waiting notice",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP6",
