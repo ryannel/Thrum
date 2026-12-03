@@ -561,7 +561,7 @@
     {
       "id": "WP9",
       "name": "A cooked entity row draws its authored base colour with its geometry",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CULLING:WP3",
         "APPLE-TILE:WP3"
