@@ -420,3 +420,9 @@
   genuine plan-only push did not use a slot. The proof and both outcomes survived routine expiry. Frozen
   post-WP22 retained its existing result.
   [Mac full-range proof](../../../.orchestrate/evidence/GATE-TIME/WP25/range-review-fix/window-proof.md)
+
+- 2026-12-03 WP25 settings review repair. The collector records the configured command at every commit in an
+  excludable settings push. The reader rebuilds endpoint-only proofs from Git when possible and leaves a gap
+  when it cannot. On the Mac, two batches that restored a changed command reserved slots, leaving 18 counted
+  landings after expiry. The original activation and frozen post-WP22 result were unchanged.
+  [Mac settings range proof](../../../.orchestrate/evidence/GATE-TIME/WP25/command-range-review-fix/window-proof.md)

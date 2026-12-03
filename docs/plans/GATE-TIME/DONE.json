@@ -1204,8 +1204,8 @@
           "check": "(cd scripts && python3 -m unittest test_merge_window) && python3 - <<'PY'\nimport json\nimport subprocess\nimport sys\n\nfrozen = '.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen'\ndone = subprocess.run([sys.executable, '.orchestrate/evidence/GATE-TIME/WP18/verify_window.py',\n                       f'{frozen}/post-WP22', '--archive', f'{frozen}/archive'],\n                      capture_output=True, text=True)\ntry:\n    audit = json.loads(done.stdout)\nexcept ValueError:\n    raise SystemExit(done.stdout + done.stderr)\nprint({key: audit[key] for key in ('verdict', 'count', 'remaining', 'median_seconds', 'over_300', 'gaps')})\nkept = audit['count'] == 14 and audit['over_300'] == 12 and abs(audit['median_seconds'] - 578.4) < 0.05\nraise SystemExit(0 if kept and audit['gaps'] == [] else 1)\nPY",
           "ask": "In the expiry fixture, does each of the three windows reproduce from its own marker while routine records expire? Do the three settings pushes of the post-WP22 window read as excluded, each with a retained diff that changes only `ORCHESTRATE.md`? In the reader's suite, does each of the three unbound ranges the statement names reserve a slot, and does one that changes the configured command? Compare `WP5/post-WP25/activation.json` and the live collector's newest window with the main push that enabled the corrected cache. Do the tip, the UTC time and the command agree?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP25/command-range-review-fix/window-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md"
         }
