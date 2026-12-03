@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-6-fix/WP28.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1072,13 +1072,13 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Fresh linked headings are ignored after returning to play",
+          "name": "A linked heading is lost while its input context is inactive",
           "item": "WP28.3",
-          "different": "Zero turns and explicit release now match the mouse in continuous play. A stale input-context or pause entry suppresses a newly requested nonzero heading after play resumes.",
+          "different": "Fresh steering after a context change or pause now matches the mouse. With no fresh input or release, the previously admitted heading disappears on the first tick back in play.",
           "repeat": false
         }
       ],

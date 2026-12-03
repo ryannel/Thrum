@@ -3092,7 +3092,7 @@
         {
           "verdict": "fail",
           "commit": "a46358afddf882e4585502f43184ef97b5207ad0",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-7.md",
           "items": {
             "WP28.1": "pass",
             "WP28.2": "pass",
@@ -3124,6 +3124,42 @@
             "turns": 1
           },
           "at": "2026-12-03T18:28:43Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "99567e636c6dccc8376a89950c123041999f691f",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass",
+            "WP28.3": "fail",
+            "WP28.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "A linked heading is lost while its input context is inactive",
+              "item": "WP28.3",
+              "different": "Fresh steering after a context change or pause now matches the mouse. With no fresh input or release, the previously admitted heading disappears on the first tick back in play.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28.3 fails because a rule reads a different heading after a shop visit depending on whether the player turned with the mouse or through the dev link. Fresh steering now works after both a context change and a pause, resolving the previous Must Fix. WP28.1, WP28.2 and WP28.4 pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 88986,
+            "cached": 2043776,
+            "output": 7671,
+            "turns": 1
+          },
+          "at": "2026-12-03T18:47:47Z"
         }
       ],
       "authorised": {
