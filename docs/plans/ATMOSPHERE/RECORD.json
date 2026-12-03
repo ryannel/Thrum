@@ -1820,12 +1820,12 @@
       }
     },
     "WP18": {
-      "definitions": "44c26c9ee4d967863ee9383b750602ac581b464ab165b7c17e54df69d59486ff",
+      "definitions": "ffbb528eada0218d194c88cf0ca113ac3a060dc2f83fd83197c25153f1b2ced4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "ATMOSPHERE WP18 is Blocked: Needs Dependency: SHOWCASE needs to make the west lookout's drop and the dune relief visible",
-        "at": "2026-12-02T03:15:02Z"
+        "task": "Unblock ATMOSPHERE WP18. The builder wrote: A planner-approved lighting approach is needed to restore depth at ridge cov",
+        "at": "2026-12-03T01:05:58Z"
       },
       "ends_stretch": true
     }
@@ -2002,11 +2002,15 @@
     {
       "task": "ATMOSPHERE WP18 is Blocked: Needs Dependency: SHOWCASE needs to make the west lookout's drop and the dune relief visible at the sunset stop. The builder's handoff is .orchestrate/evidence/ATMOSPHERE/WP18-handoff.md: the hard horizontal edge at the sunset stop is a depth discontinuity between the near shelf (55 m) and the distant floor (1,958 m), not lighting. Place the terrain relief or an approved west-stop composition in SHOWCASE (likely beside WP10's scatter and balloons), and requeue ATMOSPHERE WP18 behind it. Owner's bar: gorgeous sunsets, shipped-game look.",
       "at": "2026-12-02T03:15:02Z"
+    },
+    {
+      "task": "Unblock ATMOSPHERE WP18. The builder wrote: A planner-approved lighting approach is needed to restore depth at ridge cover, and GAME-UI must reconcile the graph witnesses if the Exit keeps variable aerosol. The builder's handoff, .orchestrate/evidence/ATMOSPHERE/WP18-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/showcase-f0db5a7d at 2905cb95b4d1, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ATMOSPHERE WP18: builder: <where the plan provides it>`. The bar is a plausible shipped-game look judged on the whole view, not a match to a reference. Several lighting trials have already failed on this one cue, so choose one bounded, well-established method, or say plainly if the sunset-at-ridge-cover relief should move to a later work package.",
+      "at": "2026-12-03T01:05:58Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T03:15:02Z"
+    "at": "2026-12-03T01:05:58Z"
   },
   "design_history": [
     {
