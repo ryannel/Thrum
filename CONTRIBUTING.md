@@ -108,25 +108,27 @@ is how to work with them.
 
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
-| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, build and lints, the selected script suites, and the fast tests of the packages the change can reach | Planned at about five minutes for a typical landing. The 30 merges before `14a4a7c83` (22 November 2026) had a median of 6.4 minutes; the four that ran tests from `b69c9812f` took 3.3 to 4.4 |
-| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast test and script suite | Six to eight minutes |
-| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
+| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, build and lints, the selected script suites, and the fast tests of the packages the change can reach | The target is a five-minute median. In the 3 December 2026 snapshot after WP25 activation, the first eligible Mac landing took 13.5 minutes. Nineteen of the 20 measurements were still needed, so this is not a verdict |
+| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast test and script suite | 25.6 minutes in the successful Mac run at `f6471cbe5cfc` on 3 December 2026 |
+| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | 57.8 minutes in the successful Mac run at `65a9a3023b23` on 3 December 2026 |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
 **What `./dev check` runs.** After selection, the guards and selected script suites can run alongside the
 workspace build and lints. The 2D profile, game SDK surface, exact-baseline and repository guards run on every
 merge. So do rustfmt and the Clippy checks for the workspace, the V1 game's Wasm build and the tests behind a
 Cargo feature. Those feature tests are built and linted before a merge and run on main. The check runs the
-selected Rust tests side by side with cargo-nextest, every doc test, and the game's draw-probe tests when
-`v1-game` is selected. An unchanged crate's build is reused.
+selected Rust tests side by side with cargo-nextest, then all workspace doc tests, and the game's draw-probe
+tests when `v1-game` is selected. Cargo reuses fresh build products.
 
 **Merge Cargo cache on macOS.** Orchestrate's configured command can check an equivalent committed candidate in
-one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge-cargo/checkout`. Cargo keeps its
+one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge-cargo-v2/checkout`. This is
+separate from the older launcher's cache and its cleanup. Cargo keeps its
 normal `target/` there. The cache holds an exclusive lease through the check and cleanup, with one candidate
 at a time. Every check reruns its guards and selected tests. Cargo decides which builds are fresh.
 
 Admission reserves 14 GiB for build growth above a 30 GB free-space floor, with room for a measured full-debug
-check alongside any retained artifacts. When the cache exceeds 8 GiB, cleanup
+check alongside any retained artifacts. The 15 GiB cache cap leaves room for a measured whole test build.
+Above that cap, cleanup
 first drops expendable outputs and retains common Cargo products where they fit. An interrupted run or
 disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
 the reason for cleanup or fallback. A busy cache, insufficient space, local changes or different checkout
@@ -142,12 +144,14 @@ timed row while its log paths exist and retains the push, merge and success memo
 remains incomplete. Routine compressed output is retained for up to 28 days or 512 MiB, with recent active runs
 excluded from eviction.
 
-For the GATE-TIME acceptance window, save the activation push's full commit, UTC Unix timestamp in `pushed_s`,
-and configured command in `.orchestrate/evidence/GATE-TIME/WP5/post-WP21/activation.json`. Keep that marker through
-WP5 review to protect the window's evidence. Run
-`python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP21`
-from the checkout. The reader uses the ledger's wall time, reports unresolved pushes and remaining observations,
-and counts each timed invocation once. A missing or ambiguous binding prevents the window from passing.
+The GATE-TIME acceptance window starts at the main push that enabled WP25's corrected cache, after WP24's
+selection was on main. Its pushed tip, UTC Unix timestamp in `pushed_s` and configured command are in
+`.orchestrate/evidence/GATE-TIME/WP5/post-WP25/activation.json`. Keep that marker through review. Run
+`python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP25`
+from the checkout. The reader uses the ledger's configured-command wall time, including admission and cleanup
+but not the external merge queue. It counts only successful pre-push checks that started after activation and
+selected at least one Rust test binary, and counts each invocation once. It reports excluded pushes, unresolved
+pushes and observations still needed. A missing or ambiguous binding prevents the window from passing.
 
 **How it selects.** The change is every path that differs from the merge base with `origin/main`, including
 uncommitted and untracked paths. The check runs the Rust tests of each package that holds a changed file and
@@ -170,25 +174,26 @@ on main for up to an hour and one run of `workspace-tests`, which runs every fas
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with
 another test, and a mutex in a test file no longer makes tests take turns. A test that needs a device to itself
 joins a test group in `.config/nextest.toml`, and one that starts a thread pool is given `threads-required`
-there, in the landing that adds it. A failed test is never run again, so a test that fails one time in ten
-fails the check.
+there, in the landing that adds it. An assertion failure fails the check. The runner retries only tests
+stopped at the time limit.
 
 **Overlapping Mac merge checks share 14 slots during their first test passes.** The configured
 merge command uses the same admission on the shared-cache and caller-local routes, for package,
 whole-workspace and draw-probe tests. Nextest keeps its groups and local thread count. Each test
 waits for its configured weight before it starts, and a wait for a heavier case may leave slots
 idle until enough are free. Admission counts toward the command's wall time. The ten-second
-limit starts at launch. Serial retries, standalone checks and scheduled main-branch checks use
-their usual scheduling.
+limit starts at launch. A configured serial retry reserves thirteen of the fourteen slots before
+its execution and overlap clocks start. Standalone and scheduled main-branch checks do not use
+this shared admission.
 
 **A test takes about ten seconds or less, or is a long test.** Ten seconds is measured with the test run alone,
 in the build the check uses. The check stops a test still running at ten seconds, runs each stopped test once
 more alone after the others, and requires a pass within ten seconds. On the Mac, observing another run
 executing a test during that retry's first ten seconds extends the same attempt to thirty seconds.
 In `./dev check-all`, the initial limit is also ten seconds and every serial rerun has thirty seconds.
-The report gives both attempt times, the retry limit and any observation that extended it. A test that can't be made fast
-is a long test: it is marked `#[ignore = "long: …"]`, its binary is listed in `.config/long-tests.txt` with the
-fault it leaves unguarded before a merge written beside it, and only `./dev long-tests` runs it. A new long test
+The report gives both attempt times, the retry limit and any observation that extended it. A test that can't be
+made fast becomes a long test with `#[ignore = "long: …"]`. List its binary in `.config/long-tests.txt` alongside
+the fault it leaves unguarded before merge. The scheduled `./dev long-tests` command runs it. A new long test
 needs a plan's done-when item that asks for it, and no shortened copy of it stays in the merge tier.
 
 **A test proves its behaviour on the smallest world that shows it, and tests logic without a device.** The world

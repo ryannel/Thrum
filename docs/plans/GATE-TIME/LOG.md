@@ -426,3 +426,11 @@
   when it cannot. On the Mac, two batches that restored a changed command reserved slots, leaving 18 counted
   landings after expiry. The original activation and frozen post-WP22 result were unchanged.
   [Mac settings range proof](../../../.orchestrate/evidence/GATE-TIME/WP25/command-range-review-fix/window-proof.md)
+
+- 2026-12-03 WP5 resumed against the WP25 activation. The Mac reader binds one
+  ordinary Rust landing at 812.4 s, with no gaps and 19 observations still needed.
+  Refreshed the contributor guide for the WP24 selection and WP25 cache, retained
+  the Mac hand-run proof, and passed the documentation check. The timing window
+  remains open.
+  [Window record](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/record.md) ·
+  [Guide proof](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/contributor-guide.md)
