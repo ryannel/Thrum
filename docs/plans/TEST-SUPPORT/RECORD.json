@@ -21,7 +21,10 @@
       "output": 4029,
       "turns": 1
     },
-    "at": "2026-12-01T19:05:57Z"
+    "at": "2026-12-01T19:05:57Z",
+    "items_owed": [
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -812,6 +815,16 @@
         "checked": "7dae12b8b07edd747b710c9f6e2b73d665cb5c27",
         "at": "2026-12-02T20:03:46Z"
       }
+    },
+    "WP8": {
+      "definitions": "6d28859c737f5c7782e70fc8e8ac00764b614caa7b839ae26a2aacb091935ced",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its Mus",
+        "at": "2026-12-03T10:36:14Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -854,11 +867,15 @@
     {
       "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-01T19:03:21Z"
+    },
+    {
+      "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its Must Fix findings. Revise CONTENT-LOOP and TEST-SUPPORT wherever those findings call for a plan change.",
+      "at": "2026-12-03T10:36:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T19:03:21Z"
+    "at": "2026-12-03T10:36:14Z"
   },
   "design_history": [
     {
