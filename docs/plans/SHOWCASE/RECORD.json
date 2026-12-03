@@ -586,7 +586,7 @@
         {
           "verdict": "fail",
           "commit": "6397ba1c2672f819eb9a9a8a1995919ab69a5bfb",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review-1.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "fail",
@@ -642,6 +642,65 @@
             "turns": 1
           },
           "at": "2026-12-03T05:03:53Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "42718420c686c07141aa392e4587df54150b5250",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "items": {
+            "WP10.1": "fail",
+            "WP10.2": "fail",
+            "WP10.3": "fail",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Eighteen still props stand inside the protected lookout",
+              "item": "WP10.1",
+              "repeat": false
+            },
+            {
+              "name": "Near balloon crowns look faceted and baskets detached on Metal",
+              "item": "WP10.2",
+              "repeat": true
+            },
+            {
+              "name": "Exposed scrub reads as angular fragments on Metal",
+              "item": "WP10.2",
+              "different": "The lookout lip no longer hides these plants. At player size the fully exposed scrub has a handful of pointed, blocky segments that do not read as a branching shrub.",
+              "repeat": false
+            },
+            {
+              "name": "Near balloon crowns look faceted and baskets detached on Chrome",
+              "item": "WP10.3",
+              "repeat": true
+            },
+            {
+              "name": "Exposed scrub reads as angular fragments on Chrome",
+              "item": "WP10.3",
+              "different": "The lookout lip no longer hides these plants. At player size the fully exposed scrub has a handful of pointed, blocky segments that do not read as a branching shrub.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails three of six items. The layout now puts 18 still props inside the protected lookout, and its check exempts precisely those rows. On both Metal recipes and hardware Chrome the balloon groups drift smoothly and their baskets hang visibly, but the angular envelopes and shard-like foreground scrub fall short of the shipped-game visual bar.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 184441,
+            "cached": 6526208,
+            "output": 17168,
+            "turns": 1
+          },
+          "at": "2026-12-03T05:48:17Z"
         }
       ],
       "authorised": {
