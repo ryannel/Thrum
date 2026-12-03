@@ -379,3 +379,20 @@
   grids and their controls. The canonical bare valley check passed on its retained grids,
   with a worst baseline cell difference of 0.024 at its unchanged thresholds.
   [Calibration and retained receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/README.md#wp104--root-pins-and-comparisons)
+- 2026-12-03 WP10 review repair. The lookout's two visible shoulder pockets now show cactus,
+  low branching scrub and rocks from base to tip. The lane and the two cue props stay clear.
+  Staggered slope patches continue the scatter below the shelf. The nearest envelopes now taper
+  into strap-hung baskets within the existing 48-triangle budget. Terrain and weather witnesses
+  did not move. The 1,500 authored loops and all six presets are unchanged.
+- Both Metal recipes and hardware Chrome show the stop cues, readable daylight patches and
+  continuous fixed-time drift against the ridge. Retaken sizing records are capture-off tripwires under
+  shared load, not a claim about the display. Explicitly locked captures now fail closed without
+  the manager and enforce their own deadline after admission. The live probe verified queueing,
+  timeout and slot release. [Review repair proof](../../../.orchestrate/evidence/SHOWCASE/WP10/review-fix/README.md)
+- The three routes and both comparison identities pin generation 1,
+  `69b0052d0c9808b91c0b54c2d3bc6e3df77218fcf319c7bc00d0e55c4a12a3a8`. Both staged and
+  retained comparisons pass the existing calibration rules and controls. The exit fixture SHA-256
+  moved from `d3eb7f20279948b5b45238bd2a7b69268f93b73fe4f2d54162f08a509a3f74e0` to
+  `f7a3628977e865bf8c0f5e7bd8064ae6d0701fe89ea83634c6e7dc7ebf3605cf`. The bare valley stayed
+  byte-identical at `812041c72ac3bd240c98ec2a00ee0ce82c81821f0b9501e6a21af1d6129a8c75` and
+  its retained comparison passed at [1, 1, 1]. No exact baseline was refreshed.

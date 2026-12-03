@@ -116,14 +116,14 @@
   },
   "showcase_wp10": {
     "scope": "Readable scatter and drifting balloon flights in the populated exit",
-    "implementation": "The deterministic exit generator places 8,500 grounded props in patches and 1,500 balloons on bounded flights. Changed silhouettes stay within 48 triangles per mesh row. The three exit routes pin the regenerated generation-one publication, with the terrain, Ground weather field and six presets retained.",
+    "implementation": "The deterministic exit generator places 8,500 grounded props in patches and 1,500 balloons on bounded flights. Mixed pockets occupy the two visible shelf shoulders with the centre and flight lane clear. Rounded balloon envelopes taper to baskets on visible straps. The five 48-triangle mesh rows are unchanged in budget. All three exit routes pin the revised generation-one publication, with the terrain, Ground weather field and six presets retained.",
     "functional_validation": "The shipped layout and meshes regenerate byte for byte with camera and terrain clearance. Each of four culling arms on both Metal recipes observes the pinned draw residency and matches Direct at every submitted flythrough frame. All four Chrome arms observe the same pair and match at six submitted checkpoints.",
-    "experienced_quality": "Builder inspection of six authored stops, the fixed flythrough and 20 settled seconds of held-camera motion on both Metal recipes and hardware Chrome. Distinct balloon groups move relative to one fixed ridge crest, and the flythrough shows mixed patches with sand between them. Independent still-and-checkpoint visual opinion retained. Reviewer and WP8 display qualification remain separate.",
+    "experienced_quality": "Both Metal recipes and hardware Chrome show the two grounded shoulder pockets at sunrise and noon, separate patch shapes through the flythrough and tapered balloons with suspended baskets in native-size crops. The nearest red and middle amber balloons drift about 48 and 51 pixels relative to fixed terrain in the 20-second held take. An independent visual read found no blocker. Formal review and WP8 display qualification remain separate.",
     "platform_cost_baselines": {
-      "mac-metal": "Capture-off 1920 × 1080 sunrise under shared load, with 5,267 visible props. Portable p50/p95 8.21/17.53 ms and Apple Tile 15.39/42.48 ms over 120 samples each. These separate takes are a tripwire, not a speed ranking or a display-cadence claim.",
-      "chrome-webgpu": "The same capture-off 1920 × 1080 stop under shared load with 5,267 visible props reports p50/p95 12.06/24.64 ms over 478 timestamped samples."
+      "mac-metal": "Capture-off 1920 × 1080 sunrise under shared load, with 5,282 in-view props. Portable p50/p95 17.46/33.70 ms and Apple Tile 15.51/29.71 ms over 120 samples each. These separate takes are a tripwire, not a speed ranking or a display-cadence claim.",
+      "chrome-webgpu": "The same capture-off 1920 × 1080 stop under shared load with 5,282 in-view props reports p50/p95 12.91/33.69 ms over 500 timestamped samples."
     },
-    "evidence": ".orchestrate/evidence/SHOWCASE/WP10/README.md"
+    "evidence": ".orchestrate/evidence/SHOWCASE/WP10/review-fix/README.md"
   },
   "showcase_wp11": {
     "scope": "West lookout relief in the authored exit scene",
