@@ -485,6 +485,10 @@ impl Display {
         })
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "window pixels fit the SDK's f32 pointer precision"
+    )]
     pub(super) fn route(&mut self, event: Event<KeyCode>, now: Duration, game: &mut TestGame) {
         let raw_key = match &event {
             Event::Press {
