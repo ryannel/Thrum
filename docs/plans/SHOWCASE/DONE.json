@@ -605,7 +605,7 @@
           "statement": "On the Mac's Apple recipe, at each of the six stops the showcase reads as one place under one light: props and movers are lit, shadowed and hazed like the terrain around them, nothing looks pasted on, floats or glows, and no stop shows banding, a highlight clipped flat or a hard edge in the scatter.",
           "inspect": "Capture the six stops on the Apple recipe row with T2 engine capture in `fixed` mode, from the exit configuration. Judge each frame whole and in native-size crops of the near props, a mover, the middle distance, the far slopes and the horizon.",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/fixed/README.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -615,7 +615,7 @@
           "statement": "On the Mac's Apple recipe, along the exit flythrough and through one full day cycle the image is stable: no shimmer on distant props, no trail or smear behind a mover, no pop, no flash at a change of hour, and no stutter visible at 1x.",
           "inspect": "Capture the exit flythrough and a held view through one full day cycle on the Apple recipe row with T2 engine capture in `realtime` mode. Judge consecutive frames at 1x, whole and in native-size crops of distant props, single movers and shadow edges.",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/rehearsal/README.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -625,7 +625,7 @@
           "statement": "The Mac's portable recipe passes the same stills and motion lists, and any difference from the Apple recipe beyond its named features is recorded.",
           "inspect": "Capture the same stops, flythrough and day cycle on the portable recipe row, in `fixed` and `realtime` mode. Judge the lists of WP8.1 and WP8.2, then compare crops with the Apple row's at the same stop.",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/fixed/README.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -635,7 +635,7 @@
           "statement": "In Chrome, at each of the six stops the showcase reads as one place under one light: props and movers are lit, shadowed and hazed like the terrain around them, nothing looks pasted on, floats or glows, and no stop shows banding, a highlight clipped flat or a hard edge in the scatter.",
           "inspect": "Capture the six stops in Chrome with T2 engine capture in `fixed` mode, from the exit configuration. Judge each frame whole and in native-size crops of the near props, a mover, the middle distance, the far slopes and the horizon.",
           "target": "chrome-webgpu",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/fixed/README.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -645,7 +645,7 @@
           "statement": "In Chrome, along the exit flythrough and through one full day cycle the image is stable: no shimmer on distant props, no trail or smear behind a mover, no pop, no flash at a change of hour, and no stutter visible at 1x.",
           "inspect": "Capture the exit flythrough and a held view through one full day cycle in Chrome with T2 engine capture in `realtime` mode. Judge consecutive frames at 1x, whole and in native-size crops of distant props, single movers and shadow edges.",
           "target": "chrome-webgpu",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/rehearsal/README.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -683,7 +683,7 @@
           "statement": "For each clause of the V1 exit and G7, the exit record identifies the evidence at the claimed commit, the rows it covers and the separate implementation, correctness, visual and device status. Its motion record gives the windowed 120 Hz result, the full-screen cadence and extents observed on both Mac recipes, and the outstanding post-V1 full-screen 120 Hz run on the Apple recipe.",
           "ask": "Does each clause cite evidence at the claimed commit for its rows, with any iPhone stand-in labelled `proxy:iphone`? Do the culling equality receipts for both Mac recipes and hardware Chrome identify the claimed build, layout and flythrough, with every arm observing the manifest hash and generation pinned by the flythrough for the exit root that commit cooks? Does the windowed claim match WP8.6? For each full-screen row, do the rate, output scale and backing and drawable extents match WP8.14? Does the record distinguish the governor\u2019s render scale from output scale and explain whether the layer enlarged the drawable to fill the panel? Does it list APPLE-PRESENTATION WP17 as owed after V1 at the 67% output floor?",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/V1-EXIT.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -693,28 +693,28 @@
           "statement": "The visual digest shows the six stops on all three rows and frames from the flythrough as contact sheets, small enough to read inside the owner's report.",
           "ask": "Were the digest's images cut from the captures this review judged, at the claimed commit, and does each name its row and stop?",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/visual-digest.md",
           "verdict": "",
           "review": "",
-          "builder_result": "open"
+          "builder_result": "pass"
         },
         {
           "id": "WP8.10",
           "statement": "The record lists the physical-device runs owed and every known defect, and the maturity ledger and the README say what V1 delivered and what it did not.",
           "ask": "Do the exit record and the maturity ledger identify both visual defects and their post-exit owners? WP14 owns the strings of isolated stones on nearly uniform sand on the lower slope during ordinary departure. WP12 owns the close form of the rock west of the lookout. Does the list name a physical iPhone, a display other than the built-in panel, a sustained thermal run and hardware that is not Apple's, each with the claim it leaves unqualified? Do the ledger's G7 rows and the README match the record, with nothing claimed for a device that was not run?",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/exit-scope-audit.md",
           "verdict": "",
           "review": "",
-          "builder_result": "open"
+          "builder_result": "pass"
         },
         {
           "id": "WP8.12",
           "statement": "The closing records mark these V1 exit prerequisites Done: PLATFORM-RUNTIME-IOS WP7, PLATFORM-RUNTIME-MAC WP3, T2-CAPTURE WP2, COOKED-DRAW WP1, APPLE-TILE WP12, CREATOR WP3, APPLE-PRESENTATION WP11 (the paired proof) and WP18 (output-scale reporting), ATMOSPHERE WP6 (G3s), BASELINE-GUARD WP1, CULLING WP3, CONTENT-LOOP WP3, ATMOSPHERE WP18 (exit lighting), SHOWCASE WP10 (exit content) and BASELINE-GUARD WP5 (main check repair).",
           "check": "python3 -c 'import json,sys; L=lambda m,f: json.load(open(\"docs/plans/\"+m+\"/\"+f)); need=[(\"PLATFORM-RUNTIME-IOS\",\"WP7\"),(\"PLATFORM-RUNTIME-MAC\",\"WP3\"),(\"T2-CAPTURE\",\"WP2\"),(\"COOKED-DRAW\",\"WP1\"),(\"APPLE-TILE\",\"WP12\"),(\"CREATOR\",\"WP3\"),(\"APPLE-PRESENTATION\",\"WP11\"),(\"APPLE-PRESENTATION\",\"WP18\"),(\"ATMOSPHERE\",\"WP6\"),(\"BASELINE-GUARD\",\"WP1\"),(\"CULLING\",\"WP3\"),(\"CONTENT-LOOP\",\"WP3\"),(\"ATMOSPHERE\",\"WP18\"),(\"SHOWCASE\",\"WP10\"),(\"BASELINE-GUARD\",\"WP5\")]; ok=lambda m,i: any(x[\"id\"]==i and x.get(\"status\")==\"done\" for x in L(m,\"DONE.json\")[\"work_packages\"]) and bool((L(m,\"RECORD.json\")[\"work_packages\"].get(i) or {}).get(\"done\")); bad=[m+\":\"+i for m,i in need if not ok(m,i)]; print(\"not Done:\",bad); sys.exit(1 if bad else 0)'",
           "target": "mac-metal",
-          "evidence": "",
-          "builder_result": "open",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/prerequisites.log",
+          "builder_result": "pass",
           "verdict": "",
           "review": ""
         },
@@ -723,7 +723,7 @@
           "statement": "The paused sitting accounts for late frames and long intervals over the complete exit flythrough and day cycle on all three rows. Each recoverable WP7 carry is matched by row and route position. Where the original entries were pruned, the record identifies the gap and accounts for every miss in the replacement coverage.",
           "ask": "Do the capture-off records cover startup where WP7 carried it, and every flythrough and day-cycle interval on each row, with the exit root, route span and load? Does each surviving carry have a matching quiet interval? For each miss in those records is the cause fixed, proposed to its owner or shown to lie outside the game or page? Does the record identify the historical entries it could not recover and limit recurrence claims to identifiable entries?",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP8/wp7-carry.md",
           "verdict": "",
           "review": "",
           "builder_result": "open"
@@ -746,7 +746,7 @@
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12. WP14 judges the stony ground grading into open sand on the lower slope during ordinary departure. WP8 records both as known defects and judges its other stills, lighting, motion and cadence on the retained scene."
     },
     {

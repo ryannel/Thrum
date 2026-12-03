@@ -470,3 +470,9 @@
   Exit baseline SHA-256 moved from `1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a`
   to `696d4f72dd87bc1341500b533a0da7fbcada80d6abdbd5d20c3101db2f139648`. The bare valley baseline was unchanged.
   WP14 owns the lower-slope look after WP8. [Closeout evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/closeout/README.md)
+
+- 2026-12-03 WP8 carried forward the native and Chrome day sweep and rebuilt the retained exit.
+  The closing prerequisites and culling equality passed on both Metal recipes and hardware Chrome.
+  Fixed review found hard noon scatter edges on all three rows and night steps in Portable SDR.
+  The README and maturity ledger record the open visual and device scope. The capture-on rehearsals
+  do not qualify cadence. Evidence is in `.orchestrate/evidence/SHOWCASE/WP8/`.
