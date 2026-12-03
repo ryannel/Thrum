@@ -531,7 +531,7 @@
     {
       "id": "WP10",
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [
         "ATMOSPHERE:WP18",
         "CONTENT-LOOP:WP9"
@@ -607,7 +607,17 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1
+      "diagnoses": 1,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "Apply the approved fallback by moving WP10.2 and WP10.3 after WP8 before merging WP10.",
+        "work": {
+          "commit": "381164862ff321d28999d224a2755fd6eac67338",
+          "branch": "build/showcase-960859df",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/SHOWCASE/WP10-handoff.md"
+      }
     },
     {
       "id": "WP8",
