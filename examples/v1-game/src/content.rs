@@ -18,11 +18,12 @@ pub(crate) fn selected_rows(
 ) -> Result<thrum_asset_gpu::rows::CookedRows, thrum_asset_gpu::rows::CookedRowError> {
     let store = launch_value("THRUM_ASSET_STORE")
         .map_err(|_| thrum_asset_gpu::rows::CookedRowError::Missing("THRUM_ASSET_STORE".into()))?;
-    thrum_asset_gpu::rows::CookedRows::from_store(
+    let rows = thrum_asset_gpu::rows::CookedRows::from_store(
         &thrum_asset::AssetStore::new(store),
         crate::showcase::entity_mesh_names(content),
         max_binding,
-    )
+    )?;
+    crate::showcase::bind_entity_base_colours(content, rows)
 }
 
 #[cfg(target_os = "macos")]

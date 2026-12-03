@@ -63,6 +63,12 @@ pub struct CookedValley {
 #[wasm_bindgen]
 pub async fn fetch_cooked_valley(origin: String) -> Result<CookedValley, JsValue> {
     let mut client = DevClient::new(BrowserFetch, &origin).map_err(js_error)?;
+    for name in crate::exit_scene::entity_rows()
+        .iter()
+        .filter_map(|row| row.base_colour)
+    {
+        client.retain_portable_texture(name);
+    }
     let generation = client
         .poll()
         .await
@@ -1197,8 +1203,10 @@ impl BrowserGame {
                 crate::showcase::entity_mesh_names(self.content),
                 self.page.shell.host().mesh_row_binding_limit(),
             )
-            .map_err(js_error)?
-            .with_reader(reader);
+            .map_err(js_error)?;
+            let rows = crate::showcase::bind_entity_base_colours(self.content, rows)
+                .map_err(js_error)?
+                .with_reader(reader);
             assets.with_rows(rows).map_err(js_error)?
         } else {
             assets

@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import generate
+import standing_rock_albedo
 
 GAME = Path(__file__).resolve().parents[2]
 SOURCE = Path(__file__).resolve().parent
@@ -26,7 +27,8 @@ COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 40, 48, 24, 82)
+PROP_TRIANGLES = (48, 32, 48, 1248, 82)
+STANDING_ROCK_ALBEDO = 'exit-standing-rock-albedo'
 
 
 def read_mesh(source, name):
@@ -141,19 +143,21 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, .55),
-    (-39.9, -58.2, 3, 5.38, .32), (-35.3, -54.4, 3, 4.42, 1.46),
-    (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
-    (33.4, -48.3, 3, 1.50, -1.0),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .87, -1.32),
+    # A low fractured bed behind smaller detached talus. The talus does
+    # not repeat the bed's scar, or hide the cactus when seen from the lane.
+    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.13, 1.46),
+    (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
+    (33.4, -48.3, 0, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
     # downslope pocket, including in the side-on view of the shoulder.
     (31.0, -68.5, 0, 2.40, -.72), (30.5, -62.2, 1, 2.26, -.61),
-    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 3, 2.53, -.44),
+    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 0, 2.53, -.44),
     (37.4, -67.7, 1, 2.07, 1.19), (34.0, -66.7, 2, 1.65, .35),
-    (-538.0, -1234.0, 3, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
+    (-538.0, -1234.0, 0, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
     (-505.0, -1230.0, 2, 4.29, -.47), (-553.0, -1226.0, 1, 3.19, 1.1),
-    (594.0, -1425.0, 3, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
+    (594.0, -1425.0, 0, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
     (605.0, -1422.0, 2, 5.18, -.35),
 )
 
@@ -286,7 +290,10 @@ def generate_layout(terrain, keys):
                    for a, b, other in occupied.get((ix, iz), ())):
                 continue
             occupied.setdefault((cell_x, cell_z), []).append((x, z, scale))
-            entities.append([mesh, rng.randrange(4), x, round(y, 4), z,
+            # Only the authored outcrops need stone relief at player distance.
+            # Keep the distribution, sizes and RNG sequence for the small stones.
+            row = 0 if mesh == 3 else mesh
+            entities.append([row, rng.randrange(4), x, round(y, 4), z,
                              round(rng.uniform(-math.pi, math.pi), 6), scale])
             break
     return {'entities': entities, 'loops': loops}
@@ -350,6 +357,21 @@ def verify_layout(layout, terrain, keys):
     return min_sampled, min_guaranteed
 
 
+def verify_standing_rock_binding(layout):
+    rows = json.loads((EXIT / 'entity-rows.json').read_text())
+    assert tuple(row['mesh'] for row in rows) == MESH_NAMES, 'unexpected exit mesh row order'
+    textured_slots = {
+        slot for slot, entity in enumerate(layout['entities'])
+        if rows[entity[0]].get('base_colour') == STANDING_ROCK_ALBEDO
+    }
+    expected = {1504, 1506}
+    extra, missing = sorted(textured_slots - expected), sorted(expected - textured_slots)
+    assert not (extra or missing), (
+        f'{STANDING_ROCK_ALBEDO} slot mismatch: {len(extra)} unexpected slots '
+        f'(first five: {extra[:5]}), missing {missing}')
+    print(f'{STANDING_ROCK_ALBEDO} resolves to slots {sorted(textured_slots)} only')
+
+
 def write_stand_ins(output, tier):
     generate.ROOT = output
     output.mkdir(parents=True, exist_ok=True)
@@ -387,7 +409,9 @@ def scrub():
     for angle, turn in ((.22, 1.), (1.84, -1.)):
         cs, sn = math.cos(angle), math.sin(angle)
         # A tapered ribbon from each base to its tip, fanning out and
-        # splitting again above the lip. Widths are for the widest section
+        # splitting again above the lip. Keep the larger forks and omit the
+    # shortest secondary twigs to reserve detail for exposed stone faces.
+    # Widths are for the widest section
         # of each stem, not the span between neighbouring stems.
         branches = (
             ((-.05, -.24), (.14, 1.70), .13),
@@ -398,8 +422,6 @@ def scrub():
             ((.44, .87), (.52, 1.62), .10),
             ((.60, 1.03), (1.16, 1.24), .095),
             ((.10, 1.12), (-.25, 1.64), .10),
-            ((.08, .74), (.76, 1.05), .095),
-            ((-.81, 1.25), (-.98, 1.62), .095),
         )
         for i, ((x0, y0), (x1, y1), width) in enumerate(branches):
             dx, dy = x1-x0, y1-y0
@@ -473,34 +495,77 @@ def balloon():
             (basket, [(0., 0.)] * len(basket), sides), *straps]
 
 
-def standing_rock(x, y, z):
-    # The buried point pins the rock to the slope. The broad fractured
-    # shoulder sits above it, tapering to a lopsided crest in two planes.
-    if y < -.7:
-        return -.09, -.27, .02
-    if y < 0:
-        return 1.12*x, .76 + .13*x - .14*z, .93*z
-    if y < .9:
-        return .72*x + .25, 1.48 + .41*x + .21*z, .64*z - .05
-    return .58, 1.92, -.17
+def standing_rock():
+    # A few authored outcrops fill a substantial part of the frame on the
+    # lookout departure. Spend geometry on their shoulders and eroded bedding,
+    # not on the distant stones that project to a few pixels.
+    sides = 26
+    # Uneven cross sections join a broad sloping foot to an oblique fracture
+    # across the crown. Each entry is height, radius and lateral offset.
+    profile = (
+        (-.69, .50, .00), (-.43, .73, .00), (-.21, .94, .00),
+        (-.02, .94, -.05), (.13, .99, -.05), (.23, 1.03, -.06),
+        (.31, .99, -.07), (.40, .93, -.10), (.49, .96, -.10),
+        (.57, 1.01, -.10), (.64, 1.02, -.10), (.71, .98, -.13),
+        (.78, .92, -.17), (.87, .92, -.18), (.93, .97, -.18),
+        (1.01, .94, -.20), (1.10, .89, -.21), (1.20, .84, -.23),
+        (1.31, .77, -.23), (1.40, .64, -.26), (1.47, .50, -.26),
+        (1.51, .38, -.28), (1.54, .24, -.25), (1.55, .11, -.22),
+    )
+    points = []
+    for ring, (height, radius, shift) in enumerate(profile):
+        for i in range(sides):
+            theta = math.tau*(i + .23*(ring % 2))/sides
+            c, s = math.cos(theta), math.sin(theta)
+            corner = .12*math.cos(3*theta+.6) + .065*math.sin(5*theta+height)
+            # A sheared shoulder above an off-centre break. The deep beds
+            # peter out along it, so they do not form stripes around a lump.
+            split = max(0., math.cos(theta-.88))**12
+            edge = radius*(1+corner) - split*min(.15, radius*.18)*max(0., height)
+            x, z = edge*c+shift, .78*edge*s
+            worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
+            broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
+            bedding = .030*math.sin(55*(height+.17*x-.11*z)+.92*math.sin(5*z+7*x))
+            relief = min(1., radius*3)
+            displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
+            x += c*displacement
+            z += s*displacement
+            y = height+relief*(.15*x-.10*z+.053*worn+.073*broken)
+            points.append((x, y, z-.12*max(0.,height)))
+    sole = len(points)
+    crown = sole+1
+    points.extend(((0., -.74, 0.), (-.24, 1.54, -.18)))
+    top = (len(profile)-1)*sides
+    faces = []
+    for i in range(sides):
+        j = (i+1) % sides
+        faces.extend(((sole, i, j), (crown, top+j, top+i)))
+        for ring in range(len(profile)-1):
+            a, b = ring*sides, (ring+1)*sides
+            if ring % 2:
+                faces.extend(((a+i, b+i, b+j), (a+i, b+j, a+j)))
+            else:
+                faces.extend(((a+i, b+i, a+j), (a+j, b+i, b+j)))
+    return standing_rock_albedo.unwrap(points, faces, sides, len(profile))
 
 
 def write_props(output):
     generate.ROOT = output
     output.mkdir(parents=True, exist_ok=True)
-    parts = (
-        [lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)],
-        scrub(),
-        cactus(),
-        [lobe(6, 3, standing_rock, rock=True)],
-        balloon(),
+    meshes = (
+        assemble([lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)]),
+        assemble(scrub()),
+        assemble(cactus()),
+        standing_rock(),
+        assemble(balloon()),
     )
     material = {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .9}
-    for name, components, triangles in zip(MESH_NAMES, parts, PROP_TRIANGLES, strict=True):
-        mesh = assemble(components)
+    for name, mesh, triangles in zip(MESH_NAMES, meshes, PROP_TRIANGLES, strict=True):
         assert len(mesh[-1]) == triangles
         result = generate.write_mesh(name, mesh, material)
         print(f'{name}: {result["triangles"]} triangles')
+        if name == 'exit-standing-rock':
+            standing_rock_albedo.bake(mesh, output / (STANDING_ROCK_ALBEDO + '.png'))
 
 
 def verify_footing(entities, terrain):
@@ -767,17 +832,17 @@ def main():
     if args.write_layout:
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(layout_bytes(layout))
-    sampled, bounded = verify_layout(json.loads(destination.read_bytes()), terrain, keys)
+    shipped_layout = json.loads(destination.read_bytes())
+    verify_standing_rock_binding(shipped_layout)
+    sampled, bounded = verify_layout(shipped_layout, terrain, keys)
     assert destination.read_bytes() == layout_bytes(layout), 'exit layout does not regenerate byte for byte'
     verify_footing(layout['entities'], terrain)
     with tempfile.TemporaryDirectory(prefix='exit-props-', dir=Path.cwd() / 'tmp') as scratch:
         path = Path(scratch)
         write_props(path)
-        for mesh in MESH_NAMES:
-            for suffix in ('.gltf', '.bin'):
-                name = mesh + suffix
-                assert (path / name).read_bytes() == (EXIT / name).read_bytes(), (
-                    f'{name} does not regenerate byte for byte')
+        for asset in sorted(path.iterdir()):
+            assert asset.read_bytes() == (EXIT / asset.name).read_bytes(), (
+                f'{asset.name} does not regenerate byte for byte')
     valley = Terrain(SOURCE)
     verify_terrain_edges(terrain)
     verify_protected_ground(terrain, valley)

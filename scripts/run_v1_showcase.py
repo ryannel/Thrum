@@ -184,9 +184,9 @@ def copy_source(run, origin=SOURCE, exit_assets=None, *, rain=None):
     if exit_assets is not None:
         for name in ('terrain.gltf', 'terrain.bin'):
             shutil.copyfile(exit_assets / name, source / name)
-        for mesh in sorted(exit_assets.glob('exit-*.*')):
-            if mesh.suffix in ('.bin', '.gltf'):
-                shutil.copyfile(mesh, source / mesh.name)
+        for asset in sorted(exit_assets.glob('exit-*.*')):
+            if asset.suffix in ('.bin', '.gltf', '.png'):
+                shutil.copyfile(asset, source / asset.name)
         if rain in ('shower', 'soaked', 'half-dry'):
             for mesh in sorted(RAIN_SOURCE.iterdir()):
                 if mesh.suffix in ('.bin', '.gltf'):

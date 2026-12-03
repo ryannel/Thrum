@@ -7,16 +7,32 @@ use thrum_asset_gpu::{
 
 use crate::SceneCamera;
 
-/// The valley's three stable entity rows; repeated products share publication identity.
+/// The selected scene's stable entity rows; repeated products share publication identity.
 pub(crate) fn entity_mesh_names(content: crate::GameContent) -> Vec<String> {
-    let valley = &["rock", "sphere", "rock"];
-    let names = match content {
-        crate::GameContent::Exit => crate::exit_scene::MESH_NAMES.as_slice(),
-        crate::GameContent::Grid => valley,
-        #[cfg(feature = "proving")]
-        crate::GameContent::Field => valley,
-    };
-    names.iter().map(|name| (*name).to_owned()).collect()
+    if content == crate::GameContent::Exit {
+        crate::exit_scene::entity_rows()
+            .iter()
+            .map(|row| row.mesh.to_owned())
+            .collect()
+    } else {
+        ["rock", "sphere", "rock"].map(str::to_owned).into()
+    }
+}
+
+pub(crate) fn bind_entity_base_colours(
+    content: crate::GameContent,
+    rows: thrum_asset_gpu::rows::CookedRows,
+) -> Result<thrum_asset_gpu::rows::CookedRows, thrum_asset_gpu::rows::CookedRowError> {
+    if content == crate::GameContent::Exit {
+        rows.with_base_colours(
+            crate::exit_scene::entity_rows()
+                .iter()
+                .map(|row| row.base_colour.map(str::to_owned))
+                .collect(),
+        )
+    } else {
+        Ok(rows)
+    }
 }
 
 #[derive(Deserialize)]

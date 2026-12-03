@@ -40,3 +40,7 @@ are authored in [generate_exit.py](../../examples/v1-game/assets/showcase/genera
 The generator uses the shipped terrain's indexed triangles to place the props.
 WP10's visual references guide the arrangement and silhouettes. No external meshes,
 textures or captures are embedded in these products.
+
+The two standing rocks share an original [sandstone atlas recipe](../../examples/v1-game/assets/showcase/standing_rock_albedo.py).
+It unwraps the retained fracture geometry and bakes object-space bedding, mineral rind, chipped faces
+and dust into `exit-standing-rock-albedo.png`. No lighting or third-party image is baked into the atlas.
