@@ -34,7 +34,7 @@ use thrum_render::{
         SyntheticScene, SyntheticView,
     },
 };
-use thrum_test_support::{readback, wait};
+use thrum_test_support::{Restriction, readback, wait};
 
 const EXTENT: [u32; 2] = [128, 128];
 const SURFACE: SurfaceProfile = SurfaceProfile {
@@ -774,6 +774,10 @@ fn failed_restore_fill_releases_both_sources() {
     check_refused_restore(true);
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "nextest evidence retains each refused and recovered publication identity"
+)]
 fn check_refused_restore(fail_fill: bool) {
     let _one_at_a_time = super::CASES
         .lock()
@@ -788,10 +792,10 @@ fn check_refused_restore(fail_fill: bool) {
     } else {
         thrum_test_support::Profile::Native
     };
-    let (device, queue) = gpu.device(profile, &Default::default());
+    let (device, queue) = gpu.device(profile, &Restriction::default());
     let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
     let next_gpu = gpu.fresh_adapter();
-    let (replacement, next_queue) = next_gpu.device(portable, &Default::default());
+    let (replacement, next_queue) = next_gpu.device(portable, &Restriction::default());
     let next_caps = DeviceCapabilities::capture(&next_gpu.adapter, &replacement, 2);
     pollster::block_on(async {
         for fetched in [false, true] {
@@ -813,7 +817,13 @@ fn check_refused_restore(fail_fill: bool) {
             )
             .expect("open fixture client");
             client.retain_portable_texture("pattern");
-            let feed = RemoteFeed::new(client.poll().await.unwrap().expect("initial fetched head"));
+            let feed = RemoteFeed::new(
+                client
+                    .poll()
+                    .await
+                    .expect("fetch initial generation")
+                    .expect("initial fetched head"),
+            );
             let source = if fetched {
                 CookedSource::Remote(feed.clone())
             } else {
@@ -919,7 +929,13 @@ async fn publish_correction(
 ) -> Head {
     paint(config, 1, 255);
     let fixed = publish(cooker, config);
-    feed.publish(client.poll().await.unwrap().expect("fetched correction"));
+    feed.publish(
+        client
+            .poll()
+            .await
+            .expect("fetch corrected generation")
+            .expect("fetched correction"),
+    );
     fixed
 }
 
