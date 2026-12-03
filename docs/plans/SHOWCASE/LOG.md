@@ -458,3 +458,7 @@
   Independent reads still find molded-looking close rocks during the departure. The next design should decide
   how the two close rocks can carry authored surface detail before investing in another geometry-only pass.
   [Trial, target captures and receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/fractured-shale/README.md)
+  The workspace test command passed. The two Metal recipes matched Direct on all 1,351 frames per
+  comparison arm, and hardware Chrome matched Direct at all six checkpoints after an isolated retry.
+  Each arm reported the pinned cook. [Metal receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/fractured-shale/culling-metal.json)
+  · [Chrome receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/fractured-shale/culling-chrome.json)
