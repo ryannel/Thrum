@@ -1346,3 +1346,8 @@
 
 - Native and web source reloads resolve the current SDK before refreshing the catalog. They use that graph for the isolated rules check, check it again before the build, and require the expected SDK in Cargo's build artifacts. The watcher follows the workspace lockfile and refreshes the selected local rules package after an accepted manifest edit.
 - Verified all seven WP23 items. Real alternate pins and lockfiles were refused on Metal and Chrome WebGPU before a replacement build. The last good edition still steered, and restoring the matching revision allowed the changed rule to appear. The repository check passed. [Evidence index](../../../.orchestrate/evidence/GAME-SDK/WP23/review4-index.md)
+
+### WP23.4 readiness timeout follow-up
+
+- The matching control ran four installed-tool dispatches under one ten-second deadline. Each command now has its own test in the same binary, with the same matching, mismatching and lockfile assertions. The old-store test seeds the unsupported HEAD directly and checks that one dispatch publishes the portable sheet and drops the stale file.
+- The unchanged item command passed three times in a clean Mac checkout with a stripped environment. All 15 cases passed on each run. WP23.5 also passed. [Clean-checkout evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/version-match-per-command-final.log)

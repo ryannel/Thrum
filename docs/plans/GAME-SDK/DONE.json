@@ -797,7 +797,7 @@
             "Cargo.lock"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-guards.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/version-match-per-command-final.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
