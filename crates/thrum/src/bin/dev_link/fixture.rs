@@ -438,7 +438,6 @@ fn fixture_command(
             game.step()?;
         }
         "pointer_right" => {
-            game.screen().key(Key::J, false);
             game.screen().pointer_captured(true);
             game.screen().move_pointer(600.0, 0.0);
         }

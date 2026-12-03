@@ -244,6 +244,7 @@ impl ScreenInput {
     pub(crate) fn pointer(&mut self, position: [f32; 2], dx: f32) {
         self.position = position;
         if self.captured {
+            self.physical = true;
             self.heading = self.heading + Angle::degrees(num_or_zero(dx * 0.15));
         }
     }

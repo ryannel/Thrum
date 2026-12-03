@@ -422,6 +422,7 @@ pub trait LocalActions: crate::frame::input::ScreenActions + Default {}
 pub trait ActionField: Clone + Default {
     #[cfg(feature = "dev")]
     #[doc(hidden)]
+    // Returns the typed edit for the queue. An idle axis or stick is a release.
     fn dev_control(&mut self, _: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         Err(crate::Error::invalid(
             "dev input",
