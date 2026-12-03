@@ -352,6 +352,16 @@ fn quick_taps_and_repeated_presses_match_device_edges_and_bad_seats_are_refused(
     let expired = game.oracle("tick");
     assert_eq!(expired["game"]["fire_held"], false);
     assert_eq!(expired["game"]["fire_presses"], 0);
+
+    // Releasing a pulse still leaves its edge, but the sampled button is up.
+    device.oracle("tick");
+    game.request(input(0, "press"));
+    game.request(input(0, "release"));
+    let linked = game.oracle("tick");
+    let keys = device.oracle("tap");
+    assert_eq!(linked["game"], keys["game"]);
+    assert_eq!(linked["game"]["fire_presses"], 1);
+    assert_eq!(linked["game"]["fire_held"], false);
 }
 
 #[test]

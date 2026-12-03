@@ -175,6 +175,10 @@ impl TestGame {
                     if hold.eligible(screen) {
                         self.sampler.neutralize_dev_control(&hold)?;
                     }
+                } else if eligible {
+                    // A release can follow a one-sample press in the same
+                    // batch without a persistent hold. Keep its edge, not its down.
+                    self.sampler.dev_control(pending.player, &pending.action)?;
                 }
                 continue;
             }
@@ -434,8 +438,7 @@ impl TestGame {
             ));
         }
         let screen = &self.screen.input;
-        let epoch = screen
-            .accepts_play_presses()
+        let epoch = (action.edit.is_neutral() || screen.accepts_play_presses())
             .then(|| screen.binding_epoch(context))
             .flatten();
         pending.push(LinkedAction {
