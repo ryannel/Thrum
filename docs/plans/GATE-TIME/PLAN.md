@@ -109,10 +109,12 @@ evidence folder. This landing's push opens WP5's window, so the collector must a
 
 ## WP5 The first 20 Rust landings after the speedups meet the five-minute target
 
-WP5.2 is already verified on Mac Metal at the unmerged `16c167f35f50` on `build/gate-time-wp5-dec02`, in
-`.claude/worktrees/gate-time-wp5-dec02`. Resume from it and keep the guide and its
-[Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/contributor-guide.md). Bring the guide's
-selection, cache and timing text up to what WP24 and WP25 shipped. The post-WP21 window is complete and the
-post-WP22 window stays frozen at its 14 rows, both in `WP5/dec02-frozen`, so collect nothing more for either.
-Score the [window that opens at WP25's push](DESIGN.md#the-goal) once. Report how many landings remain or,
-if the completed window misses, where the time went.
+Resume from the guide checkpoint `a17c1f9d3d78`, which is unmerged on `build/gate-time-wp24`; use the commit, not
+the branch. It carries the guide with WP24's selection and WP25's cache, and WP5.2's
+[Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/contributor-guide.md). The post-WP21 window is
+complete and the post-WP22 window stays frozen at its 14 rows, both in `WP5/dec02-frozen`, so collect nothing more
+for either. Score the [window that opens at WP25's push](DESIGN.md#the-goal) once, when WP5.1's check reports all
+20 landings. Other modules' ordinary merges supply them, so never manufacture a landing or replay one to fill the
+window. Then finish the attribution and refresh the guide's provisional times. If the completed window misses,
+keep its boundary and report where the time went.
+[WP5 handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md)

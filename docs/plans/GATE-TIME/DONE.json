@@ -1216,7 +1216,8 @@
     {
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
-      "status": "blocked",
+      "status": "parked",
+      "park_reason": "It waits for main to accrue the 20 ordinary Rust landings of the window that opened at WP25's push 87c9ab352 on 3 December; other modules' merges supply them and no work package can. At f2ad03aef the window held 1 of 20 with no gaps. Reopen it when `python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP25` prints `remaining` 0, or a gap that needs repair. The builder then resumes from a17c1f9d3d78.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
