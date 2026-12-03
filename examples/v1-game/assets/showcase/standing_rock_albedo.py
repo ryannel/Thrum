@@ -82,8 +82,12 @@ def sandstone_sampler(source):
             * (.5+.5*math.sin(4*z+phase)**2)
             for centre, phase, width in ((.28, 1.2, .07), (.63, .3, .11), (.97, 2.4, .09), (1.29, 2.8, .055))
         )
-        colour = tuple(min(255, a + shoulder * b) for a, b in zip(colour, (15, 11, 6)))
-        return tuple(round(a+(b-a)*shoulder*vein*.78) for a,b in zip(colour,(254,238,211)))
+        # Put the contrast in the mineral breaks, so the blue cast of
+        # skylight does not flatten the bedding into a single dark colour.
+        joint = max(0., 1-abs(across-(.76+.06*math.sin(5*z)))/.05)
+        colour = tuple(min(255, a + shoulder * (b-34*joint))
+                       for a, b in zip(colour, (16, 8, 0)))
+        return tuple(round(a+(b-a)*shoulder*vein*.89) for a,b in zip(colour,(255,239,210)))
 
     def sample(u, v):
         ix, iy = u*size, v*size
