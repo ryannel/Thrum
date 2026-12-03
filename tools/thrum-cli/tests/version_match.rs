@@ -17,85 +17,117 @@ const COMMANDS: &[&[&str]] = &[
 ];
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-#[test]
-fn rejects_both_mismatches_before_cook_and_build() {
-    if cfg!(windows) {
-        return;
-    }
-    for args in COMMANDS {
-        for (version, rev) in [
-            (VERSION, "0000000000000000000000000000000000000000"),
-            ("9.9.9", REVISION),
-        ] {
-            let game = Scratch::new(version, rev);
-            let before = snapshot(&game.0);
-            let result = game.dispatch(args);
-            assert!(!result.status.success(), "{args:?}");
-            let diagnostic = String::from_utf8_lossy(&result.stderr);
-            assert!(
-                diagnostic.contains(&format!("tool thrum {VERSION} at {REVISION}")),
-                "{diagnostic}"
-            );
-            assert!(
-                diagnostic.contains(&format!("game thrum {version} at {rev}")),
-                "{diagnostic}"
-            );
-            assert!(diagnostic.contains(&format!("cargo install --locked --git https://example.invalid/Thrum --rev {rev} thrum-cli")), "{diagnostic}");
-            assert_eq!(snapshot(&game.0), before, "{args:?} wrote a file");
+// Each command has its own nextest deadline. The check still launches the real
+// binary for every case, but one case no longer pays for four command pipelines.
+macro_rules! version_match_cases {
+    ($module:ident, $($arg:literal),+) => {
+        mod $module {
+            const ARGS: &[&str] = &[$($arg),+];
+
+            #[test]
+            fn refuses_version_and_revision_mismatches_before_cook_and_build() {
+                super::rejects_both_mismatches(ARGS);
+            }
+
+            #[test]
+            fn matching_identity_reaches_cook_then_build() {
+                super::matching_identity_reaches_cook_then_build(ARGS);
+            }
+
+            #[test]
+            fn stale_and_absent_locks_are_resolved_without_writes() {
+                super::refuses_stale_and_absent_locks(ARGS);
+            }
         }
-    }
+    };
 }
 
-#[test]
-fn matching_identity_reaches_cook_then_build_for_each_dispatch() {
+version_match_cases!(run, "run");
+version_match_cases!(web, "run", "--web");
+version_match_cases!(check, "check");
+version_match_cases!(shot, "shot", "frame.png");
+
+fn rejects_both_mismatches(args: &[&str]) {
     if cfg!(windows) {
         return;
     }
-    for args in COMMANDS {
-        let game = Scratch::new(VERSION, REVISION);
+    for (version, rev) in [
+        (VERSION, "0000000000000000000000000000000000000000"),
+        ("9.9.9", REVISION),
+    ] {
+        let game = Scratch::new(version, rev);
+        let before = snapshot(&game.0);
         let result = game.dispatch(args);
+        assert!(!result.status.success(), "{args:?}");
+        let diagnostic = String::from_utf8_lossy(&result.stderr);
         assert!(
-            game.0.join("target/sdk/game/store/HEAD").is_file(),
-            "{args:?}: {}",
-            String::from_utf8_lossy(&result.stderr)
+            diagnostic.contains(&format!("tool thrum {VERSION} at {REVISION}")),
+            "{diagnostic}"
         );
         assert!(
-            game.0.join("started-build").is_file(),
-            "{args:?}: {}",
-            String::from_utf8_lossy(&result.stderr)
+            diagnostic.contains(&format!("game thrum {version} at {rev}")),
+            "{diagnostic}"
         );
+        assert!(
+            diagnostic.contains(&format!(
+                "cargo install --locked --git https://example.invalid/Thrum --rev {rev} thrum-cli"
+            )),
+            "{diagnostic}"
+        );
+        assert_eq!(snapshot(&game.0), before, "{args:?} wrote a file");
     }
 }
 
-#[test]
-fn a_stale_lock_is_resolved_without_writing_the_game() {
+fn matching_identity_reaches_cook_then_build(args: &[&str]) {
+    if cfg!(windows) {
+        return;
+    }
+    let game = Scratch::new(VERSION, REVISION);
+    let result = game.dispatch(args);
+    assert!(
+        game.0.join("target/sdk/game/store/HEAD").is_file(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(
+        game.0.join("started-build").is_file(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+fn refuses_stale_and_absent_locks(args: &[&str]) {
     if cfg!(windows) {
         return;
     }
     let revision = "0000000000000000000000000000000000000000";
-    for args in COMMANDS {
-        let game = Scratch::new(VERSION, revision);
-        game.write("stale-lock", b"old manifest resolution");
-        let before = snapshot(&game.0);
-        let refused = game.dispatch(args);
-        assert!(!refused.status.success(), "{args:?}");
-        let message = String::from_utf8_lossy(&refused.stderr);
-        assert!(
-            message.contains(&format!("tool thrum {VERSION} at {REVISION}")),
-            "{message}"
-        );
-        assert!(
-            message.contains(&format!("game thrum {VERSION} at {revision}")),
-            "{message}"
-        );
-        assert!(message.contains(&format!("cargo install --locked --git https://example.invalid/Thrum --rev {revision} thrum-cli")), "{message}");
-        assert_eq!(snapshot(&game.0), before);
-        fs::remove_file(game.0.join("stale-lock")).unwrap();
-        let refused = game.dispatch(args);
-        assert!(!refused.status.success());
-        assert_eq!(refused.stderr, message.as_bytes());
-        assert!(!game.0.join("started-build").exists());
-    }
+    let game = Scratch::new(VERSION, revision);
+    game.write("stale-lock", b"old manifest resolution");
+    let before = snapshot(&game.0);
+    let refused = game.dispatch(args);
+    assert!(!refused.status.success(), "{args:?}");
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        message.contains(&format!("tool thrum {VERSION} at {REVISION}")),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!("game thrum {VERSION} at {revision}")),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "cargo install --locked --git https://example.invalid/Thrum --rev {revision} thrum-cli"
+        )),
+        "{message}"
+    );
+    assert_eq!(snapshot(&game.0), before);
+    fs::remove_file(game.0.join("stale-lock")).unwrap();
+    let before = snapshot(&game.0);
+    let refused = game.dispatch(args);
+    assert!(!refused.status.success());
+    assert_eq!(refused.stderr, message.as_bytes());
+    assert_eq!(snapshot(&game.0), before);
 }
 
 #[test]
