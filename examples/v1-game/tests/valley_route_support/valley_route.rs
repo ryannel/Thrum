@@ -2,8 +2,10 @@
 
 use std::{
     io::{Read, Write},
+    sync::{Arc, Mutex},
     time::Duration,
 };
+use thrum_asset_gpu::CookedStats;
 use thrum_render::runtime::{FrameConfig, FrameHost, FrameSample, SurfaceOutput};
 use thrum_render::{
     capabilities::{DeviceRecipe, OpenedDevice},
@@ -14,6 +16,7 @@ use thrum_render::{
 use v1_game::{CameraRoute, GameHost, GameScene, GameWorld, RouteOverlay, SceneCamera};
 
 type Host = FrameHost<GameWorld, GameScene>;
+type Residency = Arc<Mutex<CookedStats>>;
 
 fn complete(host: &mut Host, tick: u64) -> FrameSample {
     thrum_test_support::progress::Pending::new("valley route frame", format_args!("tick {tick}"))
@@ -118,7 +121,7 @@ fn surface_texture(device: &wgpu::Device, extent: [u32; 2]) -> wgpu::Texture {
     })
 }
 
-fn load_valley(host: &mut Host) {
+fn load_valley(host: &mut Host) -> Residency {
     let stats = v1_game::attach_cooked_scene(host)
         .expect("attach")
         .expect("cooked valley");
@@ -126,6 +129,7 @@ fn load_valley(host: &mut Host) {
     crate::support::cooked_endpoint::await_cooked_endpoint(host, &stats, 1, false)
         .unwrap_or_else(|error| panic!("valley residency: {error}"));
     host.world_mut().resume(Duration::ZERO).expect("resume");
+    stats
 }
 
 fn parse_route(text: &str, camera: SceneCamera) -> CameraRoute {
@@ -209,7 +213,7 @@ async fn prepare_hosts(
     overlay: RouteOverlay,
     timing: bool,
     exit_arm: Option<&ExitArm>,
-) -> (Vec<CullMode>, Vec<Host>) {
+) -> (Vec<CullMode>, Vec<(Host, Residency)>) {
     let mut modes = vec![CullMode::Direct, CullMode::Frustum, CullMode::Occlusion];
     if let Some(arm) = exit_arm {
         modes = vec![arm.mode];
@@ -242,8 +246,8 @@ async fn prepare_hosts(
             .await
             .expect("host");
         assert_eq!(host.camera_culling(), mode, "resolved mode must match");
-        load_valley(&mut host);
-        hosts.push(host);
+        let residency = load_valley(&mut host);
+        hosts.push((host, residency));
     }
     (modes, hosts)
 }
@@ -266,8 +270,9 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
         .open_admitted(&gpu.instance, &gpu.adapter)
         .await
         .expect("Metal device for valley culling");
-    let (modes, mut hosts) =
+    let (modes, prepared) =
         prepare_hosts(&opened, extent, overlay, timing, exit_arm.as_ref()).await;
+    let (mut hosts, residency): (Vec<_>, Vec<_>) = prepared.into_iter().unzip();
     let (device, caps) = (opened.device, opened.capabilities);
     let texture = surface_texture(&device, extent);
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -281,6 +286,8 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
     std::fs::create_dir_all(&output).expect("output directory");
     let mut log = std::fs::File::create(output.join("rows.jsonl")).expect("rows");
     writeln!(log, "{}", serde_json::json!({"adapter":caps.adapter().name,"recipe":format!("{:?}",caps.recipe()),"extent":extent,"contended":true,"mode":"fixed","capture_source":format!("{capture_source:?}"),"timing_only":timing,"default":format!("{:?}",v1_game::GameSetup::valley_default_culling()),"load":std::process::Command::new("sysctl").args(["-n","vm.loadavg"]).output().ok().map(|o|String::from_utf8_lossy(&o.stdout).into_owned())})).expect("header");
+    let mut observed = None::<(thrum_asset::ContentHash, u64)>;
+    let mut publication_frames = 0;
     let mut hidden = [0_u64; 2];
     let mut last_times = vec![Duration::ZERO; modes.len()];
     for tick in 1..=last {
@@ -309,6 +316,29 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
             let sample = complete(host, frame.tick);
             if tick < route.origin_tick {
                 continue;
+            }
+            if exit_arm.is_some() {
+                let stats = residency[index].lock().expect("draw residency");
+                let root = stats.drawn_manifest_hash.expect("drawn manifest hash");
+                let generation = stats.drawn.expect("drawn generation");
+                assert_eq!(
+                    generation, route.cooked_generation,
+                    "drawn generation at {tick}"
+                );
+                let identity = observed.get_or_insert_with(|| {
+                    assert_eq!(
+                        root.to_string(),
+                        route.cooked_root,
+                        "drawn manifest at {tick}"
+                    );
+                    (root, generation)
+                });
+                assert_eq!(
+                    (root, generation),
+                    *identity,
+                    "changed draw residency at {tick}"
+                );
+                publication_frames += 1;
             }
             let mut capture_identity = None;
             if !timing {
@@ -406,7 +436,16 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
     let frames = last - route.origin_tick + 1;
     if let Some(arm) = &mut exit_arm {
         let compared = arm.finish(frames);
-        writeln!(log, "{}", serde_json::json!({"frames":frames,"compared":compared,"timed":false,"hidden_ticks":hidden,"hosts":1,"differing_ticks":0,"equal":true})).expect("exit arm result");
+        let (root, generation) = observed.expect("submitted exit draws");
+        writeln!(
+            log,
+            "{}",
+            serde_json::json!({"frames":frames,"compared":compared,"timed":false,
+            "hidden_ticks":hidden,"hosts":1,"differing_ticks":0,"equal":true,
+            "drawn": {"cooked_root":root.to_string(),"generation":generation},
+            "publication_frames":publication_frames})
+        )
+        .expect("exit arm result");
         return;
     }
     assert!(

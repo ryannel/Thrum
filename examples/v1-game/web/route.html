@@ -218,6 +218,12 @@
                 await wait(1);
               }
               checkpoint.submitted = JSON.parse(image.metadata);
+              // The page has not stepped again. Read the residency committed by
+              // this draw, not the route declaration or the server's HEAD.
+              if (exit) {
+                const drawn = JSON.parse(game.cooked_status());
+                checkpoint.drawn = { cooked_root: drawn?.cooked_root, generation: drawn?.drawn };
+              }
               checkpoint.bytes = image.pixels.length;
               checkpoint.sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', image.pixels)), b => b.toString(16).padStart(2, '0')).join('');
               const png = document.createElement('canvas');

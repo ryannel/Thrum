@@ -4,10 +4,12 @@
 
 use std::{
     path::{Path, PathBuf},
+    sync::Mutex,
     time::Duration,
 };
 
 use thrum_app::offscreen::Offscreen;
+use thrum_asset_gpu::CookedStats;
 use thrum_render::{
     capabilities::{FIRST_DEVICE_GENERATION, HardwareRequest},
     present::SurfaceProfile,
@@ -312,7 +314,8 @@ pub(in crate::window) async fn run(
         capture_diagnostics(host, request, output, &mut manifest)?;
     }
     if let Some(params) = params {
-        manifest["route"] = serde_json::Value::Array(route(host, output, params)?);
+        manifest["route"] =
+            serde_json::Value::Array(route(host, output, params, content.as_deref())?);
     }
     manifest["world_tick"] = serde_json::json!(host.world().tick());
     std::fs::write(
@@ -436,6 +439,7 @@ fn route(
     host: &mut Runtime,
     output: &Path,
     files: &[PathBuf],
+    residency: Option<&Mutex<CookedStats>>,
 ) -> Result<Vec<serde_json::Value>, String> {
     if files.is_empty() || files.iter().any(|file| file.as_os_str().is_empty()) {
         return Err("THRUM_CAPTURE_PARAMS needs one or more parameter file paths".to_owned());
@@ -457,7 +461,14 @@ fn route(
         }
         save(host, &route.join(&file))?;
         let [pitch, yaw] = host.camera_orientation();
+        let drawn = residency.and_then(|stats| stats.lock().ok()).map(|stats| {
+            serde_json::json!({
+                "cooked_root": stats.drawn_manifest_hash.map(|hash| hash.to_string()),
+                "generation": stats.drawn,
+            })
+        });
         records.push(serde_json::json!({
+            "drawn":drawn,
             "file":file,
             "parameters":path.display().to_string(),
             "changed":report.changed,

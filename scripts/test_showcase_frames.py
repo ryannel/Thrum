@@ -5,9 +5,22 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+from run_v1_showcase import Failure, require_drawn_exit_publication
 from showcase_cost_capture import iostat_idle_samples, verify_observer_host, verify_paired_host
 from showcase_frames import (MacWindowInterrupted, chrome_callback_misses, chrome_present_gaps,
                              mac_opportunities, mac_row_window, wait_for_route_record)
+
+
+class ExitPublicationTests(unittest.TestCase):
+    def test_requires_both_draw_residency_values_even_after_pixel_equality(self):
+        route = {'cooked_root': 'ab' * 32, 'cooked_generation': 1}
+        drawn = {'cooked_root': route['cooked_root'], 'generation': 1}
+        require_drawn_exit_publication(drawn, route, 'control arm')
+        for bad in (None, {}, {'cooked_root': drawn['cooked_root']},
+                    {'generation': 1}, {**drawn, 'generation': 2},
+                    {**drawn, 'cooked_root': 'cd' * 32}):
+            with self.subTest(drawn=bad), self.assertRaisesRegex(Failure, 'control arm: drawn publication'):
+                require_drawn_exit_publication(bad, route, 'control arm')
 
 
 class ShowcaseCostHostTests(unittest.TestCase):

@@ -429,7 +429,7 @@ def exit_showcase(args):
     print(f'PASS: {run / "run.json"}')
 
 
-def native_exit_stops(run, store, row, stops, *, keys=ROUTE, empty=False):
+def native_exit_stops(run, store, row, stops, *, keys=ROUTE, empty=False, lock=False):
     presets = [PARAMS / f'showcase-{stop}.params.json' for stop in keys]
     env = dict(native_exit_environment(store, row), THRUM_CAPTURE_SCENE=str(run),
                THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_SOURCE='submitted-sdr',
@@ -438,8 +438,9 @@ def native_exit_stops(run, store, row, stops, *, keys=ROUTE, empty=False):
         env['THRUM_CAPTURE_EDR_HEADROOM'] = '1'
     if empty:
         env['THRUM_EXIT_NO_ENTITIES'] = '1'
+    command = [str(GAME)]
     with run.with_suffix('.log').open('w') as log:
-        if bounded([str(GAME)], log, 120, cwd=REPO, env=env):
+        if bounded(locked_capture('gpu', command) if lock else command, log, 120, cwd=REPO, env=env):
             raise Failure(f'{run.name}: native submitted stills failed')
     manifest = json.loads((run / 'stills.json').read_text())
     expected = row['expect']
@@ -495,7 +496,8 @@ def exit_row(name, row, stops):
 def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row):
     from apple_display_proof import half_components, HALF, srgb
 
-    root = json.loads(EXIT_FLYTHROUGH.read_text())['cooked_root']
+    route_file = json.loads(EXIT_FLYTHROUGH.read_text())
+    root = route_file['cooked_root']
     identity = {**baseline_identity(root), 'exit_rows': rows}
     baseline_bytes = baseline_path.read_bytes()
     baseline = json.loads(baseline_bytes)
@@ -514,15 +516,17 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row)
     source = copy_source(run, exit_assets=EXIT_SOURCE)
     store = cook_exit(run, source, root)
     transfer = bytes(srgb(value) for value in HALF)
+    publications = {}
 
     def capture_native(name, row, *, path=store, keys=ROUTE, empty=False):
         target = run / name
-        manifest = native_exit_stops(target, path, row, stops, keys=keys, empty=empty)
-        expected_root = store_root(path)
-        values = {}
+        manifest = native_exit_stops(target, path, row, stops, keys=keys, empty=empty, lock=True)
+        expected = dict(route_file, cooked_root=store_root(path))
+        values, publications[name] = {}, {}
         for frame, key in zip(manifest['stills'], keys, strict=True):
-            if frame['cooked_root'] != expected_root:
-                raise Failure(f'{name} {key}: captured another cooked publication')
+            drawn = publications[name][key] = {'cooked_root': frame.get('cooked_root'),
+                                                'generation': frame.get('cooked_generation')}
+            require_drawn_exit_publication(drawn, expected, f'{name} {key}')
             extent = manifest['extent']
             filename = target / frame['file']
             if frame['source'] == 'Edr':
@@ -536,10 +540,12 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row)
         grids = {name: capture_native(name + suffix, rows[name])
                  for name in ('mac-apple', 'mac-portable')}
         chrome_dir = run / ('chrome' + suffix)
-        grids['chrome'] = {}
+        grids['chrome'], publications['chrome' + suffix] = {}, {}
         for key, result in chrome_exit_stops(chrome_dir, source, rows['chrome']).items():
-            if result['cooked']['cooked_root'] != root:
-                raise Failure(f'Chrome {key}: captured another cooked publication')
+            cooked = result['cooked']
+            drawn = {'cooked_root': cooked.get('cooked_root'), 'generation': cooked.get('drawn')}
+            publications['chrome' + suffix][key] = drawn
+            require_drawn_exit_publication(drawn, route_file, f'Chrome{suffix} {key}')
             frame = result['submitted']
             path = chrome_dir / frame['file']
             grids['chrome'][key] = pixel_grid(path, frame['width'], frame['height'], 4, path.read_bytes())
@@ -571,7 +577,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row)
     report = {'builds': builds, 'identity': identity, 'encoding': 'submitted 8-bit sRGB',
               'sources': {'mac-apple': 'EDR at headroom 1, converted from float to sRGB',
                           'mac-portable': 'SDR at headroom 1', 'chrome': 'SDR'},
-              'baseline_sha256': baseline_hash,
+              'baseline_sha256': baseline_hash, 'publications': publications,
               'texture_control': {'source': 'ground.png', 'before_sha256': original_ground,
                                   'after_sha256': sha256(ground), 'cooked_root': store_root(edited_store)},
               'cross_row_thresholds': {}, 'pairs': {}, 'controls': {}, 'baselines': {}, 'failures': []}
@@ -1312,11 +1318,13 @@ def check(args):
 
 def check_exit(args):
     stops = route()
-    if args.source != str(SOURCE) or args.baseline != str(BASELINE) or args.recalibrate:
-        raise Failure('exit parity uses its own pinned source and baseline')
-    if args.save_baseline == EXIT_BASELINE.exists():
-        raise Failure('use --save-baseline exactly once to calibrate the exit check')
-    if args.refresh_baseline is not None and (args.save_baseline or not args.refresh_baseline.strip()):
+    if args.source != str(SOURCE) or args.recalibrate:
+        raise Failure('exit parity uses its own pinned source')
+    baseline_path = EXIT_BASELINE if args.baseline == str(BASELINE) else Path(args.baseline).resolve()
+    if args.save_baseline == baseline_path.exists():
+        raise Failure('use --save-baseline with a new staging path to calibrate the exit check')
+    if args.refresh_baseline is not None and (baseline_path != EXIT_BASELINE or args.save_baseline
+                                               or not args.refresh_baseline.strip()):
         raise Failure('--refresh-baseline requires a calibrated baseline and a nonempty cause')
     run = new_run('exit-check')
     source = copy_source(run, exit_assets=EXIT_SOURCE)
@@ -1327,7 +1335,9 @@ def check_exit(args):
             build(run, web=True)
         report['builds'] = identities(web=True, built=not args.no_build)
 
-        def execute(command, label, seconds=300, **options):
+        def execute(command, label, seconds=300, resource=None, **options):
+            if resource and os.environ.get('ORCHESTRATE_SCRIPT'):
+                command = locked_capture(resource, command)
             with open(run / f'{label}.log', 'w') as log:
                 if bounded(command, log, seconds, cwd=REPO, **options):
                     raise Failure(f'{label} failed (see {run / f"{label}.log"})')
@@ -1335,12 +1345,15 @@ def check_exit(args):
         store = run / 'store'
         execute([str(COOK), 'cook', str(source), str(store)], 'cook')
         root = report['source_root'] = store_root(store)
+        route_file = json.loads(EXIT_FLYTHROUGH.read_text())
+        if root != route_file['cooked_root']:
+            raise Failure('exit parity cook does not match the flythrough pin')
         presets = [PARAMS / f'showcase-{stop}.params.json' for stop in ROUTE]
         env = dict(os.environ, THRUM_ASSET_STORE=str(store), THRUM_SCENE='exit', THRUM_RECIPE='portable',
                    THRUM_CAPTURE_ROUTE_ONLY='1', THRUM_CAPTURE_PARAMS=os.pathsep.join(map(str, presets)))
         env.pop('THRUM_EXIT_NO_ENTITIES', None)
-        execute([str(GAME)], 'native', env=dict(env, THRUM_CAPTURE_SCENE=str(run / 'native')))
-        execute([str(GAME)], 'empty', env=dict(env, THRUM_CAPTURE_SCENE=str(run / 'empty'), THRUM_EXIT_NO_ENTITIES='1'))
+        execute([str(GAME)], 'native', resource='gpu', env=dict(env, THRUM_CAPTURE_SCENE=str(run / 'native')))
+        execute([str(GAME)], 'empty', resource='gpu', env=dict(env, THRUM_CAPTURE_SCENE=str(run / 'empty'), THRUM_EXIT_NO_ENTITIES='1'))
         retinted_source = run / 'retinted-source'
         shutil.copytree(source, retinted_source)
         (retinted_source / 'white.png').write_bytes(solid_texture([214, 150, 96]))
@@ -1349,12 +1362,12 @@ def check_exit(args):
         report['retinted_root'] = store_root(retinted_store)
         if report['retinted_root'] == root:
             raise Failure('the retinted texture did not change the publication')
-        execute([str(GAME)], 'retinted', env=dict(env, THRUM_ASSET_STORE=str(retinted_store),
+        execute([str(GAME)], 'retinted', resource='gpu', env=dict(env, THRUM_ASSET_STORE=str(retinted_store),
                 THRUM_CAPTURE_SCENE=str(run / 'retinted'),
                 THRUM_CAPTURE_PARAMS=str(PARAMS / 'showcase-noon.params.json')))
         for case, name in [('exit-stops', 'chrome'), ('route-diagnostic', 'diagnostic')]:
             execute(['node', str(CHECKER), '--case', case, '--cook', str(COOK), '--web-root', str(WEB),
-                     '--assets-source', str(source), '--output', str(run / name)], name, seconds=900)
+                     '--assets-source', str(source), '--output', str(run / name)], name, seconds=900, resource='chrome')
             results = json.loads((run / name / 'run.json').read_text())['results']
             if any(result['actualWasmSha256'] != report['builds']['wasm_sha256'] for result in results):
                 raise Failure(f'{name}: stale Wasm')
@@ -1369,8 +1382,14 @@ def check_exit(args):
         chrome = {result['case'].removeprefix('exit-stop-'): result['route'] for result in chrome}
         poses = json.loads((run / 'native/captures.json').read_text())['route']
         poses = {pose['file']: pose for pose in poses}
+        publications = report['publications'] = {}
         for stop, preset in stops.items():
             pose = poses[f'showcase-{stop}.ppm']
+            cooked = chrome[stop]['cooked']
+            chrome_drawn = {'cooked_root': cooked.get('cooked_root'), 'generation': cooked.get('drawn')}
+            publications[stop] = {'native': pose.get('drawn'), 'chrome': chrome_drawn}
+            for target, drawn in publications[stop].items():
+                require_drawn_exit_publication(drawn, route_file, f'{target} {stop}')
             if not (close(pose['hours'], preset['sky.solar_time'], 0.0051)
                     and close(pose['yaw_degrees'], preset['camera.yaw'], 1e-3)
                     and close(pose['pitch_degrees'], preset['camera.pitch'], 1e-3)):
@@ -1394,7 +1413,8 @@ def check_exit(args):
         if args.save_baseline:
             thresholds = [max(1.0, 3 * value) for value in worst]
         else:
-            fixed, unmatched = read_baseline(EXIT_BASELINE, identity)
+            fixed, unmatched = read_baseline(baseline_path, identity)
+            report['baseline_sha256'] = sha256(baseline_path)
             if unmatched:
                 raise Failure('exit baseline identity changed')
             thresholds = fixed['thresholds']
@@ -1412,7 +1432,8 @@ def check_exit(args):
         if not any(value > limit for value, limit in zip(edit, thresholds)):
             failures.append('retinted texture passed the comparison')
         if args.save_baseline and not failures:
-            save_baseline(EXIT_BASELINE, grids, identity, report, run)
+            save_baseline(baseline_path, grids, identity, report, run)
+            report['baseline_sha256'] = sha256(baseline_path)
         elif not args.save_baseline:
             baseline = report['baseline'] = compare_baseline((fixed, unmatched), grids, thresholds)
             if args.refresh_baseline is not None and not failures:
@@ -1861,6 +1882,12 @@ def moving(args):
         raise SystemExit(1)
 
 
+def require_drawn_exit_publication(observed, route, label):
+    expected = {'cooked_root': route['cooked_root'], 'generation': route['cooked_generation']}
+    if observed != expected:
+        raise Failure(f'{label}: drawn publication {observed}, expected {expected}')
+
+
 def metal_exit_oracle(run, recipe, env, route, command):
     """Run complete fresh worlds in order, retaining one lossless Direct stream per recipe."""
     origin = route['origin_tick']
@@ -1890,6 +1917,9 @@ def metal_exit_oracle(run, recipe, env, route, command):
                     or [row['tick'] for row in samples] != ticks
                     or any(row['mode'] != name for row in samples)):
                 raise Failure(f'{recipe} {name}: incomplete submitted route')
+            require_drawn_exit_publication(result.get('drawn'), route, f'{recipe} {name}')
+            if result.get('publication_frames') != len(ticks):
+                raise Failure(f'{recipe} {name}: incomplete draw-residency coverage')
             arms[name] = {'header': header, **result, 'elapsed_seconds': time.monotonic() - started}
             if name in ('Frustum', 'Occlusion'):
                 if any((row['counts'] or {}).get('active') != 10_000 for row in samples):
@@ -1911,7 +1941,8 @@ def culling(args):
     run = new_run(f'culling-{args.target}-{"exit" if args.exit else "meshes" if args.meshes else "cubes"}')
     report = {'command': 'culling', 'target': args.target, 'meshes': args.meshes,
               'scene': scene, 'commit': git('rev-parse', 'HEAD'), 'route_sha256': sha256(route_path),
-              'passed': False}
+              'route_publication': {'cooked_root': route_file['cooked_root'],
+                                    'generation': route_file['cooked_generation']}, 'passed': False}
     print(run, flush=True)
     write_json(run / 'run.json', report)
     try:
@@ -1926,17 +1957,21 @@ def culling(args):
             report['cooked_root'] = store_root(run / 'store')
             if report['cooked_root'] != route_file['cooked_root']:
                 raise Failure(f'the cooked {scene} does not match the moving route root')
-            with open(run / 'test-build.log', 'w') as log:
+            test_build = run / 'test-build.log'
+            with test_build.open('w') as log:
                 command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'v1-game',
-                           '--test', 'valley_culling_gpu', '--no-run']
+                           '--test', 'valley_culling_gpu', '--no-run', '--message-format=json']
                 if bounded(command, log, 1200, cwd=REPO):
-                    raise Failure(f'valley test build failed: {run / "test-build.log"}')
-            report['oracle_binaries'] = {str(path.relative_to(REPO)): sha256(path)
-                                        for path in (REPO / 'target/release/deps').glob('valley_culling_gpu-*')
-                                        if path.is_file() and os.access(path, os.X_OK)}
+                    raise Failure(f'valley test build failed: {test_build}')
+            artifacts = (json.loads(line) for line in test_build.read_text().splitlines()
+                         if line.startswith('{'))
+            executable, = (REPO / row['executable'] for row in artifacts
+                           if row['reason'] == 'compiler-artifact' and row.get('executable')
+                           and row['target']['name'] == 'valley_culling_gpu'
+                           and row['target']['kind'] == ['test'])
+            report['oracle_binaries'] = {str(executable.relative_to(REPO)): sha256(executable)}
             report['recipes'] = {}
-            command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'v1-game',
-                       '--test', 'valley_culling_gpu', '--', '--ignored', '--nocapture']
+            command = [str(executable), '--ignored', '--nocapture']
             for recipe in ('portable', 'apple-tile'):
                 output = run / recipe
                 env = dict(os.environ, THRUM_SCENE=scene, THRUM_ASSET_STORE=str(run / 'store'),
@@ -1965,12 +2000,16 @@ def culling(args):
                                 '--web-root', str(WEB), '--assets-source', str(source),
                                 '--output', str(output)], log, 600, env=env, cwd=REPO):
                         raise Failure(f'Chrome {mode} oracle failed: {run / f"{mode}.log"}')
+                actual, = json.loads((output / 'run.json').read_text())['results']
+                if actual['actualWasmSha256'] != report['builds']['wasm_sha256']:
+                    raise Failure(f'Chrome {mode} ran a different Wasm build')
                 record = json.loads((output / 'moving-route.record.json').read_text())
                 direct_record = json.loads((run / 'direct/moving-route.record.json').read_text())
                 resolved = 'Direct' if mode == 'direct' else 'Occlusion' if mode == 'occlusion' else 'Frustum'
                 if f'culling={resolved}' not in record['header']['culling']:
                     raise Failure(f'Chrome {mode} did not resolve to {resolved}')
-                report['modes'][mode] = {'resolved': resolved, 'header': record['header'], 'checkpoints': []}
+                report['modes'][mode] = {'resolved': resolved, 'header': record['header'],
+                                         'actual_wasm_sha256': actual['actualWasmSha256'], 'checkpoints': []}
                 if args.exit:
                     report['modes'][mode]['exit'] = record['exit']
                     if (record['exit']['row_generation'] != route_file['cooked_generation']
@@ -1981,6 +2020,11 @@ def culling(args):
                     name = checkpoint['name']
                     captured = record['checkpoints'][index]
                     oracle = direct_record['checkpoints'][index]
+                    if args.exit:
+                        require_drawn_exit_publication(captured.get('drawn'), route_file,
+                                                       f'Chrome {mode} at {name}')
+                        if index == 0:
+                            report['modes'][mode]['drawn'] = captured['drawn']
                     if not captured.get('sha256') or captured['bytes'] != expected_bytes or captured['sha256'] != oracle.get('sha256'):
                         raise Failure(f'Chrome {mode} submitted bytes differ from Direct at {name}')
                     image = read_png(output / 'moving-route-checkpoints' / f'{name}.png')
@@ -1988,6 +2032,7 @@ def culling(args):
                     if image != direct:
                         raise Failure(f'Chrome {mode} differs from Direct at {name}')
                     report['modes'][mode]['checkpoints'].append(captured if args.exit else name)
+                report['modes'][mode]['equal'] = True
         report['passed'] = True
     except Exception as error:
         report['error'] = str(error)

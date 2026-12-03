@@ -120,62 +120,141 @@ def loop_position(center, extent, period, offset, tick):
             center[2] + extent[2] * math.sin(angle))
 
 
+# Coordinates are in the exit's world space. Small near patches sit outside
+# the lookout, west wash and flythrough lane. Broader patches follow the floor.
+NEAR_PATCHES = (
+    (-32, -50, 5), (28, -50, 5), (-46, -52, 4), (44, -54, 6),
+    (-38, -61, 8), (31, -64, 9), (-63, -61, 8), (70, -81, 11),
+    (-74, -143, 12), (44, -163, 13), (-104, -218, 15), (3, -246, 17),
+    (-189, -316, 17), (-58, -355, 14), (-215, -460, 16), (-91, -499, 18),
+    (-251, -592, 17), (-121, -671, 18), (-58, -787, 21), (-160, -838, 22),
+    (-85, -12, 9), (-110, 31, 11), (-165, -26, 13), (-213, 37, 17),
+    (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
+)
+
+# Retain the populated Ground weather witnesses on the same boulder faces.
+RAIN_BOULDERS = {
+    3801: (-19.4358, -125.8275, 2.222451, 1.965, 3),
+    7899: (-112.5905, -411.7874, -2.008691, 2.094, 1),
+}
+
+
+def balloon_flights(rng, terrain):
+    # Near flights have individually readable baskets. More distant flights
+    # occupy separate bearings and elevation bands, not a uniform sky field.
+    # x, z, altitude, horizontal spread, count, starting phase
+    near = (
+        (-178, -485, 317, 61, 7, .23),
+        (95, -705, 373, 78, 8, .18),
+        (491, -1150, 353, 115, 11, .68),
+        (-456, -1230, 442, 122, 12, .72),
+        (-516, -194, 351, 62, 7, .04),
+        (-820, 263, 385, 84, 8, .52),
+        (-1450, -485, 418, 125, 12, .55),
+    )
+    count = sum(group[4] for group in near)
+    flights = [(group, True) for group in near]
+    while count < COUNTS[1]:
+        angle, distance = rng.uniform(-math.pi, math.pi), rng.uniform(2300, 6300)
+        size = min(COUNTS[1] - count, rng.randrange(13, 30))
+        flights.append(((distance * math.sin(angle), min(2580, distance * math.cos(angle)),
+                         rng.uniform(230, 585), rng.uniform(92, 163), size,
+                         rng.random()), False))
+        count += size
+    for (x, z, altitude, spread, size, starting_phase), nearby in flights:
+        extent_x = rng.uniform(32, 54)
+        extent_z = rng.uniform(25, 55)
+        period = rng.randrange(7600, 12400)
+        # During the held take start near the broadside of the ellipse. The
+        # shared phase keeps the members drifting together, with small offsets.
+        phase = round(starting_phase * period)
+        distance = math.hypot(x, z - 16)
+        rx, rz = x / distance, (z - 16) / distance
+        palette = rng.randrange(4)
+        offsets = []
+        for index in range(size):
+            while True:
+                u, v = rng.uniform(-1, 1), rng.uniform(-1, 1)
+                separation = .44 if nearby else .24
+                if u*u + v*v > 1 or any(math.hypot(u-a, v-b) < separation for a, b in offsets):
+                    continue
+                offsets.append((u, v))
+                break
+            if nearby:
+                # Spread across the view from the lookout, not just on the
+                # ground plane where the closest silhouettes would overlap.
+                depth = rng.uniform(-.72, .72)
+                px = x + spread * (-rz*u + rx*depth)
+                pz = z + spread * (rx*u + rz*depth)
+                height = altitude + spread * (.66*v + .14*u)
+            else:
+                px, pz = x + spread*u, z + spread*v
+                height = altitude + rng.uniform(-.26, .26) * spread
+            extent = (extent_x, rng.uniform(9, 17), extent_z)
+            offset = (phase + rng.randrange(-125, 126)) % period
+            scale = round(rng.uniform(7.5, 12.5) if nearby else rng.uniform(3.1, 7.5), 3)
+            top = max(terrain.height(px + u, pz + v)
+                      for u in (-extent[0], 0, extent[0]) for v in (-extent[2], 0, extent[2]))
+            center = tuple(round(v, 4) for v in (px, max(top + 108, height), pz))
+            extent = tuple(round(v, 3) for v in extent)
+            authored = [center, extent, period, offset]
+            color = palette if index % 3 == 0 else rng.randrange(4)
+            position = (round(v, 4) for v in loop_position(*authored, 0))
+            yield [4, color, *position, 0, scale], authored
+
+
 def generate_layout(terrain, keys):
     rng = random.Random(0x76A11E7)
-    uniform = rng.uniform
-    entities, loops = [], []
-    for _ in range(COUNTS[1]):
-        # Broad, uneven altitude bands with a smaller group over each near slope.
-        x = rng.gauss(0, 1390)
-        z = rng.gauss(-2280, 1390)
-        if rng.random() < .2:
-            x, z = rng.gauss(-320, 260), rng.gauss(-650, 310)
-        x, z = min(6700, max(-6700, x)), min(2800, max(-6700, z))
-        extent = tuple(round(value, 3) for value in (uniform(15, 80), uniform(6, 18), uniform(15, 80)))
-        period, offset = rng.randrange(16_000, 36_000), rng.randrange(36_000)
-        scale = round(uniform(3.5, 10), 3)
-        top = max(terrain.height(x + dx, z + dz)
-                  for dx in (-extent[0], 0, extent[0]) for dz in (-extent[2], 0, extent[2]))
-        center = tuple(round(value, 4) for value in (x, top + uniform(65, 295), z))
-        loops.append([center, extent, period, offset])
-        position = loop_position(center, extent, period, offset, 0)
-        entities.append([4, rng.randrange(4), *map(lambda v: round(v, 4), position), 0, scale])
-    for _ in range(COUNTS[0] - COUNTS[1]):
-        # Smooth falloff around the lookout and route. Patch weights give the small
-        # scrub and cacti different scatter from the much wider rock distribution.
-        while True:
-            mesh = rng.choices(range(4), weights=(26, 43, 20, 11))[0]
-            reach = (1200, 125, 240, 1800)[mesh]
-            scale = round(uniform(.56, 1.8) * (2.4, .55, .85, 2.1)[mesh], 3)
-            key = rng.choice(keys)
-            sigma = reach * uniform(.35, 1.1)
-            x = round(rng.gauss(key[0], sigma), 4)
-            z = round(rng.gauss(key[2], sigma), 4)
-            if not clear_still_position(x, z, scale, keys):
-                continue
-            if rng.random() < .48 + .46 * generate.noise(x, z, reach * .28):
-                break
-        y = round(terrain.height(x, z), 4)
-        entities.append([mesh, rng.randrange(4), x, y, z, round(uniform(-math.pi, math.pi), 6), scale])
-
-    # Relocate the candidates on the lookout without changing the identity,
-    # appearance or positions of the rest of the measured population.
-    relocation = random.Random(0xC1EA2)
-    for prop in entities[COUNTS[1]:]:
-        mesh, _, x, _, z, _, scale = prop
-        if lookout_distance(x, z) >= 2 * scale:
+    entities, loops = map(list, zip(*balloon_flights(rng, terrain), strict=True))
+    broad = [(rng.uniform(-1800, 1350), rng.uniform(-3000, 300),
+              rng.uniform(23, 86)) for _ in range(118)]
+    witnesses = [(row[0], row[1]) for row in RAIN_BOULDERS.values()]
+    # Give close silhouettes room to read without a uniform minimum spacing
+    # on the broader floor. Query adjacent bins only.
+    occupied = {}
+    for index in range(len(entities), COUNTS[0]):
+        if index in RAIN_BOULDERS:
+            x, z, yaw, scale, color = RAIN_BOULDERS[index]
+            entities.append([0, color, x, round(terrain.height(x, z), 4), z, yaw, scale])
             continue
-        spacing = 2 * scale + relocation.uniform(1, 17)
-        reach = (1200, 125, 240, 1800)[mesh]
+        close = index < COUNTS[1] + 680
         while True:
-            key = relocation.choice(keys)
-            sigma = reach * relocation.uniform(.35, 1.1)
-            x = round(relocation.gauss(key[0], sigma), 4)
-            z = round(relocation.gauss(key[2], sigma), 4)
-            if (lookout_distance(x, z) >= spacing and clear_still_position(x, z, scale, keys)
-                    and relocation.random() < .48 + .46 * generate.noise(x, z, reach * .28)):
-                prop[2:5] = x, round(terrain.height(x, z), 4), z
-                break
+            if close:
+                px, pz, radius = rng.choice(NEAR_PATCHES)
+            elif rng.random() < .83:
+                px, pz, radius = rng.choice(broad)
+            else:
+                px, pz, radius = rng.uniform(-2250, 1950), rng.uniform(-3520, 490), 90
+            angle = rng.uniform(-math.pi, math.pi)
+            r = radius * math.sqrt(rng.random())
+            x, z = round(px + r*math.cos(angle), 4), round(pz + r*math.sin(angle), 4)
+            mesh = rng.choices(range(4), weights=(27, 38, 22, 13))[0]
+            at_rim = -58 < pz < -46 and abs(px) < 52
+            if at_rim:
+                sizes = (1.45, 1.42, 1.65, 1.63)
+            elif close:
+                sizes = (2.85, 2.20, 2.30, 2.42)
+            else:
+                sizes = (2.25, 1.21, 1.44, 2.22)
+            scale = round(sizes[mesh] * rng.uniform(.68, 1.63), 3)
+            if (not clear_still_position(x, z, scale, keys)
+                    or lookout_distance(x, z) < 2 * scale
+                    or any(math.hypot(x-a, z-b) < 8 for a, b in witnesses)):
+                continue
+            # Avoid the near-vertical fractures. They are rock, not soil.
+            y = terrain.height(x, z)
+            if any(abs(terrain.height(x+dx, z+dz) - y) > 1.12 * scale
+                   for dx, dz in ((scale, 0), (-scale, 0), (0, scale), (0, -scale))):
+                continue
+            cell_x, cell_z = math.floor(x / 8), math.floor(z / 8)
+            if any(math.hypot(x-a, z-b) < .91 * (scale + other)
+                   for ix in range(cell_x-1, cell_x+2) for iz in range(cell_z-1, cell_z+2)
+                   for a, b, other in occupied.get((ix, iz), ())):
+                continue
+            occupied.setdefault((cell_x, cell_z), []).append((x, z, scale))
+            entities.append([mesh, rng.randrange(4), x, round(y, 4), z,
+                             round(rng.uniform(-math.pi, math.pi), 6), scale])
+            break
     return {'entities': entities, 'loops': loops}
 
 
@@ -299,16 +378,19 @@ def cactus():
 
 def balloon():
     def envelope(x, y, z):
-        radius = .77 + .36 * y
-        return radius*x, .91*y + .34, radius*z
+        # High shoulder and a broad continuous crown above the narrow
+        # throat. Keep the hanging basket outside the envelope profile.
+        radius = .89 + .12 * y
+        height = (1.22 if y > .75 else .96 * y + .17)
+        return radius*x, height, radius*z
 
     basket = [
-        (-.13,-.87,-.11), (.13,-.87,-.11), (.13,-.87,.11), (-.13,-.87,.11),
-        (-.15,-.67,-.13), (.15,-.67,-.13), (.15,-.67,.13), (-.15,-.67,.13),
+        (-.15,-1.16,-.13), (.15,-1.16,-.13), (.15,-1.16,.13), (-.15,-1.16,.13),
+        (-.18,-.93,-.15), (.18,-.93,-.15), (.18,-.93,.15), (-.18,-.93,.15),
     ]
     sides = [(0,1,2),(0,2,3),(4,6,5),(4,7,6), (0,4,5),(0,5,1),
              (1,5,6),(1,6,2),(2,6,7),(2,7,3),(3,7,4),(3,4,0)]
-    neck = [(-.044,-.72,-.026), (.044,-.72,-.026), (0,-.72,.05), (0,-.54,0)]
+    neck = [(-.052,-.98,-.033), (.052,-.98,-.033), (0,-.98,.056), (0,-.75,0)]
     return [
         lobe(8, 3, envelope),
         (basket, [(0., 0.)] * len(basket), sides),
