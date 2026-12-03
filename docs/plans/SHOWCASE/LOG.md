@@ -462,3 +462,10 @@
   comparison arm, and hardware Chrome matched Direct at all six checkpoints after an isolated retry.
   Each arm reported the pinned cook. [Metal receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/fractured-shale/culling-metal.json)
   · [Chrome receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/fractured-shale/culling-chrome.json)
+- 2026-12-03 WP10 follow-up visual studies, not merged. Tested angular talus, the already retained
+  CC0 sandstone scan in the existing row, and separately authored silhouette sizes in the first
+  pockets visible beyond the rim. Independent Portable Metal reads still rejected the smooth
+  close surfaces. The scene and open patch gaps remained legible. Retained the trial commits and
+  restored the prior comparison-proved publication as the active checkpoint. Proposed a focused
+  planner decision on authored close-stone surface detail without changing the route, population,
+  or residency contract. [Trial images and diagnostic](../../../.orchestrate/evidence/SHOWCASE/WP10/departure-patches/README.md)

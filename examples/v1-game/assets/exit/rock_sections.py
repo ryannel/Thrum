@@ -211,19 +211,14 @@ def cliff_mesh(valley, north_edge):
             uv.append(valley.ground_uv(px + .63 * (py - y), pz + .34 * (py - y)))
         indices.extend(tuple(base + v for v in tri) for tri in scan['triangles'])
 
-    return weathered_mesh(valley, points, uv, indices)
-
-
-def weathered_mesh(geometry, points, uv, indices):
-    """Preserve creases where a smooth normal would turn into a fracture face."""
     # Weathered transitions shade smoothly. Retain the bedding breaks
     # where that smoothed vector does not point out of the triangle.
-    normals = geometry.normals_from_faces(points, indices)
+    normals = valley.normals_from_faces(points, indices)
     for i, triangle in enumerate(indices):
         a, b, c = (points[k] for k in triangle)
-        normal = geometry.unit(geometry.cross(geometry.sub(b, a), geometry.sub(c, a)))
+        normal = valley.unit(valley.cross(valley.sub(b, a), valley.sub(c, a)))
         average = tuple(sum(normals[k][axis] for k in triangle) for axis in range(3))
-        if geometry.dot(normal, geometry.unit(average)) > .26:
+        if valley.dot(normal, valley.unit(average)) > .26:
             continue
         indices[i] = tuple(range(len(points), len(points) + 3))
         for k in triangle:

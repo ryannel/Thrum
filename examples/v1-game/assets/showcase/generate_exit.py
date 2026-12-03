@@ -19,14 +19,14 @@ EXIT = GAME / 'assets/exit'
 sys.path.insert(0, str(EXIT))
 import exit_terrain
 from solar_clearance import verify_sun
-from rock_sections import cliff_mesh, weathered_mesh
+from rock_sections import cliff_mesh
 
 ROUTE = GAME / 'routes/exit-flythrough.json'
 COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 32, 48, 1450, 82)
+PROP_TRIANGLES = (48, 32, 48, 1248, 82)
 
 
 def read_mesh(source, name):
@@ -141,11 +141,11 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .58, .48),
-    # A weathered sandstone shoulder behind detached talus. Keep both
-    # visible above the rim without closing the space around the cactus.
-    (-39.9, -58.2, 3, 4.90, -.94), (-33.9, -54.0, 0, 1.53, 1.46),
-    (31.0, -51.8, 3, 3.21, 1.87), (26.4, -49.2, 1, 1.95, .36),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .87, -1.32),
+    # A low fractured bed behind smaller detached talus. The talus does
+    # not repeat the bed's scar, or hide the cactus when seen from the lane.
+    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.13, 1.46),
+    (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 0, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
@@ -159,29 +159,6 @@ LOOKOUT_PROPS = (
     (605.0, -1422.0, 2, 5.18, -.35),
 )
 
-
-# Keep readable anchors in the first patches that show above the rim during
-# the central departure. Use positions from the seeded scatter and leave all
-# the smaller neighbours, bare gaps and population counts in place.
-DEPARTURE_ANCHORS = {
-    (-204.7715, -456.5843): (2, 3.98, -0.25),
-    (-206.4813, -450.9679): (2, 3.08, 0.41),
-    (-206.8025, -465.8725): (1, 3.56, 0.61),
-    (-200.5524, -465.6763): (0, 4.27, None),
-    (-84.0939, -484.8579): (2, 4.43, -0.26),
-    (-90.8872, -479.6249): (1, 3.26, None),
-    (-79.6596, -475.4592): (0, 3.86, None),
-    (-75.4847, -511.8918): (2, 3.58, 0.44),
-    (88.6264, -484.3086): (1, 3.43, 0.68),
-    (80.3403, -501.5552): (0, 4.23, None),
-    (86.1313, -531.1971): (1, 2.77, 0.17),
-    (-238.7872, -603.2432): (2, 4.14, -0.11),
-    (-240.2443, -584.4175): (1, 3.69, None),
-    (-238.9648, -596.7014): (0, 4.35, None),
-    (179.7356, -691.1723): (2, 4.06, 0.31),
-    (176.1971, -690.6397): (1, 3.28, None),
-    (172.5013, -698.2162): (0, 4.41, None),
-}
 
 # Retain the populated Ground weather witnesses on the same boulder faces.
 RAIN_BOULDERS = {
@@ -317,18 +294,6 @@ def generate_layout(terrain, keys):
             entities.append([row, rng.randrange(4), x, round(y, 4), z,
                              round(rng.uniform(-math.pi, math.pi), 6), scale])
             break
-    anchors = DEPARTURE_ANCHORS.copy()
-    for prop in entities[COUNTS[1]:]:
-        mesh, _, x, y, z, _, _ = prop
-        anchor = anchors.pop((x, z), None)
-        if anchor is None:
-            continue
-        row, scale, yaw = anchor
-        assert mesh == row and clear_still_position(x, z, scale, keys), (x, z, anchor)
-        prop[-1] = scale
-        if yaw is not None:
-            prop[-2] = yaw
-    assert not anchors, anchors
     return {'entities': entities, 'loops': loops}
 
 
@@ -514,12 +479,57 @@ def balloon():
 
 
 def standing_rock():
-    # The existing closed sandstone scan also gives close scatter natural
-    # changes in face direction. Keep it at the two patches that can read
-    # its fractures. No texture or new cooked mesh row is needed.
-    scanned = json.loads((EXIT / 'authored/namaqualand-boulder-05.json').read_text())
-    points = [(2.12*x, 1.93*y-.43, 1.54*z) for x,y,z in scanned['points']]
-    return weathered_mesh(generate, points, [(0., 0.)]*len(points), scanned['triangles'])
+    # A few authored outcrops fill a substantial part of the frame on the
+    # lookout departure. Spend geometry on their shoulders and eroded bedding,
+    # not on the distant stones that project to a few pixels.
+    sides = 26
+    # Uneven cross sections join a broad sloping foot to an oblique fracture
+    # across the crown. Each entry is height, radius and lateral offset.
+    profile = (
+        (-.69, .50, .00), (-.43, .73, .00), (-.21, .94, .00),
+        (-.02, .94, -.05), (.13, .99, -.05), (.23, 1.03, -.06),
+        (.31, .99, -.07), (.40, .93, -.10), (.49, .96, -.10),
+        (.57, 1.01, -.10), (.64, 1.02, -.10), (.71, .98, -.13),
+        (.78, .92, -.17), (.87, .92, -.18), (.93, .97, -.18),
+        (1.01, .94, -.20), (1.10, .89, -.21), (1.20, .84, -.23),
+        (1.31, .77, -.23), (1.40, .64, -.26), (1.47, .50, -.26),
+        (1.51, .38, -.28), (1.54, .24, -.25), (1.55, .11, -.22),
+    )
+    points = []
+    for ring, (height, radius, shift) in enumerate(profile):
+        for i in range(sides):
+            theta = math.tau*(i + .23*(ring % 2))/sides
+            c, s = math.cos(theta), math.sin(theta)
+            corner = .12*math.cos(3*theta+.6) + .065*math.sin(5*theta+height)
+            # A sheared shoulder above an off-centre break. The deep beds
+            # peter out along it, so they do not form stripes around a lump.
+            split = max(0., math.cos(theta-.88))**12
+            edge = radius*(1+corner) - split*min(.15, radius*.18)*max(0., height)
+            x, z = edge*c+shift, .78*edge*s
+            worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
+            broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
+            bedding = .030*math.sin(55*(height+.17*x-.11*z)+.92*math.sin(5*z+7*x))
+            relief = min(1., radius*3)
+            displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
+            x += c*displacement
+            z += s*displacement
+            y = height+relief*(.15*x-.10*z+.053*worn+.073*broken)
+            points.append((x, y, z-.12*max(0.,height)))
+    sole = len(points)
+    crown = sole+1
+    points.extend(((0., -.74, 0.), (-.24, 1.54, -.18)))
+    top = (len(profile)-1)*sides
+    faces = []
+    for i in range(sides):
+        j = (i+1) % sides
+        faces.extend(((sole, i, j), (crown, top+j, top+i)))
+        for ring in range(len(profile)-1):
+            a, b = ring*sides, (ring+1)*sides
+            if ring % 2:
+                faces.extend(((a+i, b+i, b+j), (a+i, b+j, a+j)))
+            else:
+                faces.extend(((a+i, b+i, a+j), (a+j, b+i, b+j)))
+    return assemble([(points, [(0., 0.)]*len(points), faces)])
 
 
 def write_props(output):
