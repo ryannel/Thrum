@@ -864,8 +864,8 @@
           "statement": "Two commands with distinct values retain their sender and order when admission is deferred. Drop the picture that sent the first command, then submit the next picture. A rule reads each once and its next read is empty. Under a modal's pause, a button's command reaches its .even_when_paused() rule once at the paused game tick. The rule's world change dismisses the modal and releases the pause. A command with only an unmarked reader waits and is read once on the first resumed tick. An oversized command type fails startup with its encoded size and the limit. Guard: frame functions and rules in small prebuilt games, with explicit submission outcomes, tick numbers and received values.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_commands::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review3/WP6.1.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
@@ -914,8 +914,8 @@
           "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, show keyed cards A and B, describe them in order B, A, then choose B by key and read back B's value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review3/WP6.6.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },

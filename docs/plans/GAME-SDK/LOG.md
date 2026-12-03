@@ -1376,3 +1376,8 @@
 
 - A scene entry has one pending screen request. Repeated activations before admission keep the first request, and the next scene cannot inherit it. Verified the pausing-menu guards and the two-Enter Metal trace through further ticks in Room 17.
 - Ordinary TestScreen queries redraw frame-local state without arming picture effects or replacing an explicitly discarded observation. Camera easing blends the visible views resolved for the viewport. The Metal framing replay retained the edge actor in all 68 pixel-identical submissions, and the height zoom still passed through intermediate sizes. [Repair evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review2/index.md)
+
+### WP6 third review repairs
+
+- Waiting commands now survive a paused scene request until the ordinary rules can read them. A committed scene-entry identity resets the screen even when the same scene type re-enters at the same game tick.
+- TestScreen resolves and consumes a named action in one picture. Verified delivery and rewind in the windowless game, and replayed the two scene-transition cases and equivalent camera framing on Metal. [Repair evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review3/index.md)
