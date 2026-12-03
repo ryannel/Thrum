@@ -2731,12 +2731,12 @@
       }
     },
     "WP33": {
-      "definitions": "646c5c7501a0dc1578fe2429aae4cfbb765650c997a5a16dc5b79169c1dcadb3",
+      "definitions": "1f7ba3e2fa234cdd4e9a7f04547d10452ca6c04070232c7989b81bfad60d239f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Diagnose GAME-SDK WP6. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so ",
-        "at": "2026-12-03T07:38:56Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-12-03T08:08:25Z"
       }
     }
   },
@@ -2912,11 +2912,15 @@
     {
       "task": "Diagnose GAME-SDK WP6. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/GAME-SDK/WP6-review-1.md, .orchestrate/evidence/GAME-SDK/WP6-review-2.md, .orchestrate/evidence/GAME-SDK/WP6-review-3.md, .orchestrate/evidence/GAME-SDK/WP6-review.md. What failed in each review: review 1 (2026-12-03): Chrome omits pointer moves from interface routing (WP6.9), new; Screen commands bypass stalled input frames (WP6.1), new; A Mac status display stops game pointer positions from updating (outside the items), new; TestScreen wraps direction keys at modal edges (WP6.4), new; TestScreen reads stale controls until an explicit submission (WP6.6), new; A camera ease snaps to a new view height (WP6.6), new; A command waiting under a modal pause gives no diagnostic (outside the items), new; The shot command fails on a game that opens a pausing modal (outside the items), new | review 2 (2026-12-03): A second menu request is admitted from the destination scene (WP6.5), new; TestScreen reads stale controls until an explicit submission (WP6.6), repeated; A camera ease clips the playfield between identical visible views (WP6.6), new | review 3 (2026-12-03): A scene request drops commands waiting for the first resumed tick (WP6.1), new; A new pausing modal fails to stop the clock after same-tick scene re-entry (outside the items), new; TestScreen can acknowledge a different or missing control during activation (WP6.6), new | review 4 (2026-12-03): An admitted offer answer is lost when its deadline falls on the first resumed tick (WP6.4), new; TestScreen routes named clicks through the backdrop of a modal (WP6.6), new. A plan you keep ends with `KEEP GAME-SDK WP6: ...`.",
       "at": "2026-12-03T07:38:56Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-12-03T08:08:25Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-03T07:38:56Z"
+    "at": "2026-12-03T08:08:25Z"
   },
   "design_history": [
     {
