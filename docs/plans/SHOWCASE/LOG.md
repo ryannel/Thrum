@@ -416,3 +416,7 @@
   moved from `f7a3628977e865bf8c0f5e7bd8064ae6d0701fe89ea83634c6e7dc7ebf3605cf` to
   `4401131ba178dfdaed6dc05e8d887dbbe3c8187a978598af92fb47c85b8aea0e`. The bare valley
   stayed byte-identical and passed at [1, 1, 1]. No exact baseline was refreshed.
+- The new-root culling proofs observed the pinned publication in all eight native arms
+  and all 24 Chrome checkpoints. Each native comparison matched Direct byte for byte
+  over 1,351 submissions per recipe. Chrome matched submitted and canvas images at all
+  six checkpoints in each arm.
