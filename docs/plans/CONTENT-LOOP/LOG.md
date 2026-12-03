@@ -274,3 +274,10 @@
   mapped and fetched fixtures verified expected UV colours in both views, no geometry writes on a texture-only
   edit, stale-device refusal, first visible frame recovery, and exact old/new pixels through a discarded switch.
   Production art and other device routes remain unqualified here. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/README.md)
+
+- 2026-12-03 WP9 review fix. A committed restore keeps priority until it draws or is refused.
+  A refusal releases the mapped and fetched loaders to follow the live source without retrying the
+  failed publication. On Metal, both sources drew the first correction after device texture-limit
+  refusal and an injected staging-fill failure. Both views matched a fresh host on that device,
+  with the correction's drawn identity, and the original switch and recovery cases still pass.
+  [Metal evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/fix-1/README.md)
