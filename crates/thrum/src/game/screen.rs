@@ -395,7 +395,7 @@ impl TestScreen<'_> {
     /// fn resume(screen: &mut thrum::TestScreen) -> thrum::Result { screen.click("Resume") }
     /// ```
     /// # Errors
-    /// The control is absent, ambiguous, or disabled, or the picture could not be drawn.
+    /// The control is absent, blocked by a modal, ambiguous, or disabled, or the picture could not be drawn.
     pub fn click(&mut self, label: &str) -> Result {
         self.activate(TestTarget::Label(label.to_owned()))
     }
@@ -406,7 +406,7 @@ impl TestScreen<'_> {
     /// fn select(screen: &mut thrum::TestScreen) -> thrum::Result { screen.choose("heal") }
     /// ```
     /// # Errors
-    /// The key is absent, ambiguous, or disabled, or the picture could not be drawn.
+    /// The keyed control is absent, blocked by a modal, ambiguous, or disabled, or the picture could not be drawn.
     pub fn choose(&mut self, key: impl std::fmt::Debug) -> Result {
         let key = format!("{key:?}");
         let id = crate::frame::ui::key_id(&key);
@@ -417,7 +417,7 @@ impl TestScreen<'_> {
         self.observe_interface()?;
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
-        let id = target.resolve(interface.controls())?;
+        let id = target.resolve(interface)?;
         interface.test_activation = Some(TestActivation {
             target,
             id,

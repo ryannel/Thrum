@@ -115,10 +115,13 @@ fn received(game: &mut TestGame, expected: &[u32]) -> Result {
     Ok(())
 }
 
-fn missing(result: Result, target: &str) {
+fn refused(result: Result, target: &str, cause: &str) {
     let error = result.expect_err("the named action must fail").to_string();
-    assert!(error.contains(target), "{error}");
-    assert!(error.contains("no such control"), "{error}");
+    assert!(error.contains(target) && error.contains(cause), "{error}");
+}
+
+fn missing(result: Result, target: &str) {
+    refused(result, target, "no such control");
 }
 
 #[test]
@@ -134,10 +137,64 @@ fn status_button_opens_a_modal_and_succeeds() -> Result {
 fn modal_blocks_a_button_behind_it() -> Result {
     let mut game = game(controls)?;
     tap(&mut game, Key::Escape);
-    missing(game.screen().click("Behind"), "Behind");
+    refused(
+        game.screen().click("Behind"),
+        "Behind",
+        "blocked by the modal",
+    );
     assert!(game.screen().has_text("Menu"));
     observed(&mut game, 0, 0);
     received(&mut game, &[])
+}
+
+fn modal_lookup<const BACKGROUND: bool, const DISABLED: bool>(mut parts: ScreenParts<'_>) {
+    if BACKGROUND {
+        parts.ui.top_left(|ui| {
+            if ui.button("Inventory").clicked() {
+                pressed(&mut parts.local, &mut parts.out, 6);
+            }
+            if ui.card("A shield", "Upgrade").key("Shield").chosen() {
+                pressed(&mut parts.local, &mut parts.out, 7);
+            }
+        });
+    }
+    parts.ui.modal("Pause", |ui| {
+        if DISABLED {
+            let _ = ui.button("Inventory").enabled(false).clicked();
+            let _ = ui
+                .card("Locked shield", "Upgrade")
+                .key("Shield")
+                .enabled(false)
+                .chosen();
+        }
+    });
+    show_readback(&mut parts.ui, &parts.local);
+}
+
+fn refuses_button_and_card(game: &mut TestGame, cause: &str) -> Result {
+    refused(game.screen().click("Inventory"), "Inventory", cause);
+    refused(game.screen().choose("Shield"), "Shield", cause);
+    observed(game, 0, 0);
+    received(game, &[])
+}
+
+#[test]
+fn modal_lookup_distinguishes_blocked_and_absent_labels_and_keys() -> Result {
+    let mut behind = game(modal_lookup::<true, false>)?;
+    assert!(behind.screen().has_text("Inventory"));
+    assert!(behind.screen().has_text("A shield"));
+    refuses_button_and_card(&mut behind, "blocked by the modal")?;
+
+    let mut absent = game(modal_lookup::<false, false>)?;
+    assert!(!absent.screen().has_text("Inventory"));
+    assert!(!absent.screen().has_text("A shield"));
+    refuses_button_and_card(&mut absent, "no such control")
+}
+
+#[test]
+fn a_disabled_modal_match_is_not_replaced_by_an_enabled_background_match() -> Result {
+    let mut game = game(modal_lookup::<true, true>)?;
+    refuses_button_and_card(&mut game, "the control is disabled")
 }
 
 #[test]

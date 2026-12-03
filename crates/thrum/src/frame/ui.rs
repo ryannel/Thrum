@@ -66,11 +66,22 @@ impl TestTarget {
         }
     }
 
-    pub(crate) fn resolve<'a>(&self, controls: impl Iterator<Item = &'a Control>) -> Result<u64> {
-        let mut matches = controls.filter(|control| self.matches(control));
-        let control = matches
-            .next()
-            .ok_or_else(|| crate::Error::invalid(self.label(), "no such control in the picture"))?;
+    pub(crate) fn resolve(&self, interface: &Interface) -> Result<u64> {
+        let mut matches = interface.controls().filter(|control| self.matches(control));
+        let Some(control) = matches.next() else {
+            // Search behind the modal only to explain a refusal. A background
+            // match never participates in selection or ambiguity.
+            let blocked = interface.modal()
+                && interface
+                    .controls_where(|place| place != Place::Modal)
+                    .any(|control| self.matches(control));
+            let cause = if blocked {
+                "the control is blocked by the modal"
+            } else {
+                "no such control in the picture"
+            };
+            return Err(crate::Error::invalid(self.label(), cause));
+        };
         if matches.next().is_some() {
             return Err(crate::Error::invalid(
                 self.label(),
@@ -129,9 +140,16 @@ impl Interface {
 
     pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {
         let modal = self.modal();
+        self.controls_where(move |place| !modal || place == Place::Modal)
+    }
+
+    fn controls_where(
+        &self,
+        mut includes: impl FnMut(Place) -> bool,
+    ) -> impl Iterator<Item = &Control> {
         self.submitted
             .iter()
-            .filter(move |group| !modal || group.place == Place::Modal)
+            .filter(move |group| includes(group.place))
             .flat_map(|group| &group.elements)
             .filter_map(|element| match element {
                 Element::Control(control) => Some(control),
