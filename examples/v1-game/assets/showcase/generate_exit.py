@@ -132,6 +132,20 @@ NEAR_PATCHES = (
     (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
 )
 
+# A few mixed islands on the near lip, placed for the four north-facing
+# authored stops. Empty gaps in screen space flank the two stop-cue props.
+# x, z, mesh, scale; all are beyond the lookout's outline and route lane.
+LIP_PROPS = (
+    (-37, -49.1, 2, 1.94), (-32, -49.1, 1, 1.74), (-28, -48.9, 0, 1.71),
+    (-35, -53.1, 1, 1.85), (-32, -55.6, 3, 2.45), (-41, -52.8, 1, 2.07),
+    (-48, -50.1, 3, 1.89), (-44, -49.0, 1, 1.73),
+    (16, -49.2, 1, 1.87), (20, -49.2, 3, 1.87), (25, -49.5, 2, 2.16),
+    (29, -49.7, 0, 1.92), (32, -52.1, 1, 2.22),
+    (39, -49.9, 0, 2.03), (43, -49.9, 2, 2.31), (48, -50.6, 1, 2.15),
+    (39, -55.5, 3, 2.55), (48, -57.0, 2, 2.86),
+)
+
+
 # Retain the populated Ground weather witnesses on the same boulder faces.
 RAIN_BOULDERS = {
     3801: (-19.4358, -125.8275, 2.222451, 1.965, 3),
@@ -212,6 +226,10 @@ def generate_layout(terrain, keys):
     # Give close silhouettes room to read without a uniform minimum spacing
     # on the broader floor. Query adjacent bins only.
     occupied = {}
+    for x, z, mesh, scale in LIP_PROPS:
+        occupied.setdefault((math.floor(x / 8), math.floor(z / 8)), []).append((x, z, scale))
+        entities.append([mesh, rng.randrange(4), x, round(terrain.height(x, z), 4), z,
+                         round(rng.uniform(-math.pi, math.pi), 6), scale])
     for index in range(len(entities), COUNTS[0]):
         if index in RAIN_BOULDERS:
             x, z, yaw, scale, color = RAIN_BOULDERS[index]
@@ -349,7 +367,7 @@ def scrub():
         angle = index * 2.399963229728653
         dx, dz = math.cos(angle), math.sin(angle)
         height = (.88, .71, .54)[index % 3]
-        lean = (.58, .75, .9)[index % 3]
+        lean = (.73, .92, 1.13)[index % 3]
 
         def stem(x, y, z):
             t = (y + 1) * .5
@@ -371,31 +389,35 @@ def cactus():
 
     return [
         lobe(4, 3, trunk),
-        lobe(4, 3, lambda x, y, z: (.15*x - .42*math.sqrt((y+1)*.5), .54*y + .93, .14*z)),
-        lobe(4, 3, lambda x, y, z: (.14*x + .40*math.sqrt((y+1)*.5), .45*y + 1.09, .15*z)),
+        lobe(4, 3, lambda x, y, z: (.17*x - .74*((y+1)*.5)**.59, .54*y + .90, .14*z)),
+        lobe(4, 3, lambda x, y, z: (.16*x + .67*((y+1)*.5)**.57, .51*y + 1.05, .15*z)),
     ]
 
 
 def balloon():
-    def envelope(x, y, z):
-        # High shoulder and a broad continuous crown above the narrow
-        # throat. Keep the hanging basket outside the envelope profile.
-        radius = .89 + .12 * y
-        height = (1.22 if y > .75 else .96 * y + .17)
-        return radius*x, height, radius*z
+    # Put more vertices into the daylight silhouette than the lower throat.
+    # Eight sides on both shoulder rings, four at the neck. 40 envelope
+    # triangles leave eight for the basket without leaving the measured tier.
+    envelope = [(0., 1.29, 0.)]
+    for count, height, radius in ((8, 1.02, .54), (8, .52, .87), (4, -.40, .49)):
+        envelope.extend((radius*math.cos(math.tau*i/count), height,
+                         radius*math.sin(math.tau*i/count)) for i in range(count))
+    envelope.append((0., -.79, 0.))
+    faces = []
+    for i in range(8):
+        j = (i + 1) % 8
+        faces.extend(((0, 1+j, 1+i), (1+i, 1+j, 9+i), (1+j, 9+j, 9+i)))
+    for i in range(4):
+        a, b, c = 9+2*i, 9+2*i+1, 9+(2*i+2)%8
+        u, v = 17+i, 17+(i+1)%4
+        faces.extend(((a, b, u), (b, v, u), (b, c, v), (21, u, v)))
 
-    basket = [
-        (-.15,-1.16,-.13), (.15,-1.16,-.13), (.15,-1.16,.13), (-.15,-1.16,.13),
-        (-.18,-.93,-.15), (.18,-.93,-.15), (.18,-.93,.15), (-.18,-.93,.15),
-    ]
-    sides = [(0,1,2),(0,2,3),(4,6,5),(4,7,6), (0,4,5),(0,5,1),
-             (1,5,6),(1,6,2),(2,6,7),(2,7,3),(3,7,4),(3,4,0)]
-    neck = [(-.052,-.98,-.033), (.052,-.98,-.033), (0,-.98,.056), (0,-.75,0)]
-    return [
-        lobe(8, 3, envelope),
-        (basket, [(0., 0.)] * len(basket), sides),
-        (neck, [(0., 0.)] * len(neck), [(0,1,2),(0,3,1),(1,3,2),(2,3,0)]),
-    ]
+    basket = [(-.18, -.89, -.14), (.18, -.89, -.14), (0., -.89, .20),
+              (-.15, -1.14, -.12), (.15, -1.14, -.12), (0., -1.14, .16)]
+    sides = [(0,2,1), (3,4,5), (0,1,3), (1,4,3),
+             (1,2,4), (2,5,4), (2,0,5), (0,3,5)]
+    return [(envelope, [(0., 0.)] * len(envelope), faces),
+            (basket, [(0., 0.)] * len(basket), sides)]
 
 
 def standing_rock(x, y, z):
@@ -690,6 +712,14 @@ def main():
     sampled, bounded = verify_layout(json.loads(destination.read_bytes()), terrain, keys)
     assert destination.read_bytes() == layout_bytes(layout), 'exit layout does not regenerate byte for byte'
     verify_footing(layout['entities'], terrain)
+    with tempfile.TemporaryDirectory(prefix='exit-props-', dir=Path.cwd() / 'tmp') as scratch:
+        path = Path(scratch)
+        write_props(path)
+        for mesh in MESH_NAMES:
+            for suffix in ('.gltf', '.bin'):
+                name = mesh + suffix
+                assert (path / name).read_bytes() == (EXIT / name).read_bytes(), (
+                    f'{name} does not regenerate byte for byte')
     valley = Terrain(SOURCE)
     verify_terrain_edges(terrain)
     verify_protected_ground(terrain, valley)
