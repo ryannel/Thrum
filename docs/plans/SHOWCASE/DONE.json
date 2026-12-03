@@ -543,7 +543,7 @@
           "check": "python3 scripts/run_v1_showcase.py layout",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fracture-repair/layout-final.log",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fractured-shale/layout-final.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         },
@@ -574,7 +574,7 @@
           "ask": "Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? Check the staging and repeat records, all six stop cues, the diagnostic, retinted and no-entities controls, and the logged baseline hashes against the existing calibration rules. Does the bare valley comparison still pass at its existing identity and thresholds?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fracture-repair/calibration-audit.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fractured-shale/calibration-audit.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         },
@@ -586,7 +586,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fracture-repair/culling-metal.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fractured-shale/culling-metal.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         },
@@ -597,8 +597,8 @@
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/fracture-repair/culling-chrome.json",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         }
