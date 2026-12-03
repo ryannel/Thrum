@@ -912,14 +912,18 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         let interface = self.interface.as_ref()?;
         let game = self.game.lock().expect("SDK world");
         let draft = game.screen.interface.borrow();
-        match interface
-            .lock()
-            .expect("SDK interface")
-            .paint(extent, &draft.draft)
-        {
-            Ok(paint) => Some(paint),
+        let mut interface = interface.lock().expect("SDK interface");
+        match interface.paint(extent, &draft.draft) {
+            Ok(paint) => {
+                interface.error = None;
+                Some(paint)
+            }
             Err(error) => {
-                eprintln!("interface layout refused: {error}");
+                let error = error.to_string();
+                if interface.error.as_ref() != Some(&error) {
+                    eprintln!("interface layout refused: {error}");
+                    interface.error = Some(error);
+                }
                 None
             }
         }

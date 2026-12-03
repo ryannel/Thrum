@@ -255,6 +255,9 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     });
     set(&api, "capture", &begin.into_js_value());
     let state = Rc::clone(&page);
+    let end = Closure::<dyn FnMut()>::new(move || state.borrow_mut().shell.end_submitted_capture());
+    set(&api, "endCapture", &end.into_js_value());
+    let state = Rc::clone(&page);
     let poll = Closure::<dyn FnMut() -> std::result::Result<JsValue, JsValue>>::new(move || {
         let mut page = state.borrow_mut();
         page.shell.poll_completed().map_err(js)?;

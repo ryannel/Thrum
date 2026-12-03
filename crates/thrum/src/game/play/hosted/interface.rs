@@ -2,7 +2,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use thrum_app::{GameError, KeyCode, OutputMetrics};
 use thrum_asset::{FontProduct, ProductBytes};
-use thrum_render::sprite::{EmbeddedSheet, NamedSheet, SpriteRect};
+use thrum_render::sprite::{EmbeddedSheet, NamedSheet, SpriteRect, SpriteRow};
 use thrum_ui::{
     Alignment, Anchor, Axis, Button, ButtonState, Contact, Elision, Event, Font, Image,
     InputLayout, InterfaceConfig, Node, NodeId, NodeKind, PaintInputs, PaintList, Routed, Router,
@@ -47,6 +47,13 @@ pub(super) struct Display {
     scale: u32,
     open: bool,
     activation: Option<NodeId>,
+    adjusted: Option<AdjustedPaint>,
+    pub(super) error: Option<String>,
+}
+
+struct AdjustedPaint {
+    layout_rows: Arc<[SpriteRow]>,
+    rows: Arc<[SpriteRow]>,
 }
 
 struct Draft {
@@ -119,6 +126,8 @@ impl Display {
             scale: 1,
             open: false,
             activation: None,
+            adjusted: None,
+            error: None,
         })
     }
 
@@ -173,7 +182,11 @@ impl Display {
             for (index, group) in description.iter().enumerate() {
                 let node = self.group(index, group);
                 if group.place == Place::Modal {
-                    root.children.last_mut().expect("modal scope").children.push(node);
+                    root.children
+                        .last_mut()
+                        .expect("modal scope")
+                        .children
+                        .push(node);
                 } else if modal {
                     root.children.insert(root.children.len() - 1, node);
                 } else {
@@ -263,7 +276,44 @@ impl Display {
             has_modal: modal,
             scale,
         });
-        Ok(paint)
+        Ok(self.place_embedded_glyphs(paint))
+    }
+
+    fn place_embedded_glyphs(&mut self, mut paint: PaintList) -> PaintList {
+        // Tree text rows carry baseline pens. A cooked sheet applies trim/pivot
+        // while resolving the row. The embedded sheet has raw rectangles, so
+        // apply the same placement here and keep the adjusted list by allocation.
+        if self
+            .adjusted
+            .as_ref()
+            .is_none_or(|old| !Arc::ptr_eq(&old.layout_rows, &paint.rows))
+        {
+            let rows = paint
+                .rows
+                .iter()
+                .copied()
+                .map(|mut row| {
+                    if let Some(frame) = self
+                        .font
+                        .sheet(row.sheet)
+                        .and_then(|sheet| sheet.frame_at(row.frame))
+                    {
+                        for axis in 0..2 {
+                            row.position[axis] += (f64::from(frame.trim[axis])
+                                - f64::from(frame.pivot[axis]))
+                                * f64::from(row.scale[axis]);
+                        }
+                    }
+                    row
+                })
+                .collect();
+            self.adjusted = Some(AdjustedPaint {
+                layout_rows: Arc::clone(&paint.rows),
+                rows,
+            });
+        }
+        paint.rows = Arc::clone(&self.adjusted.as_ref().expect("adjusted paint cache").rows);
+        paint
     }
 
     fn group(&mut self, index: usize, group: &Group) -> Node {
@@ -421,6 +471,7 @@ impl Display {
         serde_json::json!({
             "scope": self.open.then_some(MODAL),
             "scale": self.scale,
+            "error": self.error,
             "focused": focused,
             "activation": self.activation,
             "layout": keys.iter().map(|(node, key, at)| {
