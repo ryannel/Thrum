@@ -9,12 +9,22 @@ WIDTH, HEIGHT = 1024, 512
 
 
 def unwrap(points, faces, sides, levels):
-    """Keep welded normals across a cut side chart and two planar cap charts."""
-    normals = generate.normals_from_faces(points, faces)
-    vertices, uv, indices, chart = [], [], [], {}
+    """Keep normals welded across UV cuts, but split them at sharp fractures."""
+    face_normals = [generate.cross(generate.sub(points[b], points[a]),
+                                   generate.sub(points[c], points[a])) for a, b, c in faces]
+    directions = list(map(generate.unit, face_normals))
+    incident = [[] for _ in points]
+    for face, vertices in enumerate(faces):
+        for index in vertices:
+            incident[index].append(face)
+    positions, normals, uv, indices, chart = [], [], [], [], {}
 
-    def vertex(index, island, cut=False):
-        key = index, island, cut
+    def vertex(index, face, island, cut=False):
+        # Area-weight shallow adjacencies, but let a chipped ledge keep a
+        # discontinuity in shading instead of rounding across its break.
+        group = tuple(i for i in incident[index]
+                      if generate.dot(directions[face], directions[i]) >= .76)
+        key = index, group, island, cut
         if key not in chart:
             x, y, z = points[index]
             angle = sides if cut else index % sides
@@ -25,21 +35,24 @@ def unwrap(points, faces, sides, levels):
                 u, v = 188 + 200 * (x + .22), 442 + 200 * (z + .18)
             else:
                 u, v = 630 + 88 * x, 442 + 88 * z
-            chart[key] = len(vertices)
-            vertices.append(index)
+            chart[key] = len(positions)
+            positions.append(points[index])
+            normals.append(generate.unit(tuple(sum(face_normals[i][axis] for i in group)
+                                               for axis in range(3))))
             uv.append((u / WIDTH, v / HEIGHT))
         return chart[key]
 
     sole, crown = sides * levels, sides * levels + 1
-    for face in faces:
+    for face_index, face in enumerate(faces):
         if sole in face:
-            indices.append(tuple(vertex(i, 'sole') for i in face))
+            indices.append(tuple(vertex(i, face_index, 'sole') for i in face))
         elif crown in face:
-            indices.append(tuple(vertex(i, 'crown') for i in face))
+            indices.append(tuple(vertex(i, face_index, 'crown') for i in face))
         else:
             wrap = any(i % sides == sides - 1 for i in face)
-            indices.append(tuple(vertex(i, 'side', wrap and i % sides == 0) for i in face))
-    return [points[i] for i in vertices], [normals[i] for i in vertices], uv, indices
+            indices.append(tuple(vertex(i, face_index, 'side', wrap and i % sides == 0)
+                                 for i in face))
+    return positions, normals, uv, indices
 
 
 _lattice = random.Random(431)
@@ -72,15 +85,18 @@ def sandstone(x, y, z):
     bed = y + .17*x - .11*z + .065*weather + .014*joint + .007*grain
     layer = noise(1.7*x, 13*bed, 1.7*z + 8)
     lamina = noise(2.1*x - 3, 43*bed, 2.1*z)
-    seam = max(0., .21 - abs(math.sin(77*bed + 1.6*layer))) * 3.9
-    seam *= min(1., max(0., .46 + .90*joint + .37*lamina))
-    chip = max(0., joint + .29*grain + .24*lamina - .23)
-    rind = max(0., weather + .22*layer - .25)
+    # Fine, interrupted seams lie between thicker pale lenses. An angular
+    # chip mask breaks the lenses rather than running stripes around the rock.
+    seam = max(0., .37 - abs(math.sin(61*bed + 1.3*layer))) / .37
+    seam *= min(1., max(0., .70 + .90*joint + .60*lamina))
+    chip = min(1., max(0., (joint + .23*grain + .26*lamina - .15)*5.8))
+    lens = min(1., max(0., (layer + .16*lamina - .14)*5.2))
+    rind = min(1., max(0., (weather + .22*layer - .21)*3.2))
     dust = max(0., min(1., (.18 - y + .35*weather)*1.3))
-    value = 185 + 34*layer + 17*lamina + 17*grain + 9*fleck
-    value += 53*chip - 34*rind - 36*seam + 19*dust
+    value = 190 + 25*layer + 16*lamina + 18*grain + 12*fleck
+    value += 30*chip + 20*lens - 25*rind - 53*seam + 14*dust
     # Sandstone grains, iron-rich beds and dust are material colour, not occlusion.
-    iron = 9 + 12*rind + 4*layer
+    iron = 10 + 16*rind - 5*chip + 5*layer
     return tuple(round(max(0, min(255, v))) for v in
                  (value + iron, value, value - .85*iron))
 
