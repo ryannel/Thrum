@@ -276,10 +276,10 @@ impl Camera2d {
     ))]
     pub(crate) fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
         let height_scale = extent[1] / self.fit.height;
-        let scale = if self.fit.width != 0.0 {
-            (extent[0] / self.fit.width).min(height_scale)
-        } else {
+        let scale = if self.fit.width == 0.0 {
             height_scale
+        } else {
+            (extent[0] / self.fit.width).min(height_scale)
         };
         let clip = if self.fit.clip == 0.0 {
             None
