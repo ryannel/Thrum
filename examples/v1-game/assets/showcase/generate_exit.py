@@ -146,7 +146,7 @@ LOOKOUT_PROPS = (
     (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .62, -1.32),
     # A low fractured bed behind smaller detached talus. The talus does
     # not repeat the bed's scar, or hide the cactus when seen from the lane.
-    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 1.23, 1.86),
+    (-39.9, -58.2, 3, 4.90, -.56), (-33.9, -54.0, 0, 1.23, 1.86),
     (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 0, 1.05, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
@@ -190,6 +190,61 @@ RAIN_BOULDERS = {
     3801: (-19.4358, -125.8275, 2.222451, 1.965, 3),
     7899: (-112.5905, -411.7874, -2.008691, 2.094, 1),
 }
+
+# A saguaro stand on the lower shoulder, a broken scrub apron and a
+# stone fan. The centres progress along the valley rather than forming
+# regularly spaced islands. The listed extents run across and down the fan.
+DEPARTURE_PATCHES = (
+    (-125., -287., 37., 55., {2: 15, 1: 8}),
+    (10., -368., 47., 29., {1: 21, 2: 3}),
+    (142., -490., 32., 66., {0: 19, 1: 9, 2: 4}),
+)
+
+
+def shape_departure_patches(entities, terrain, keys):
+    """Rehome existing stills without changing row counts or the retained loops."""
+    rng = random.Random(0xDAE573)
+    cells = {}
+    for i, prop in enumerate(entities[COUNTS[1]:], COUNTS[1]):
+        _, _, x, _, z, _, _ = prop
+        cells.setdefault((math.floor(x/16), math.floor(z/16)), []).append(i)
+    # Draw from the broad east scatter well outside the ordinary departure,
+    # leaving both the lookout and the existing planted pockets in place.
+    pool = {0: [], 1: [], 2: []}
+    for i in range(COUNTS[1]+680, len(entities)):
+        mesh, _, x, _, z, _, _ = entities[i]
+        if x > 620 and -850 < z < -50 and i not in RAIN_BOULDERS:
+            pool[mesh].append(i)
+    for px, pz, width, length, mix in DEPARTURE_PATCHES:
+        for mesh, count in mix.items():
+            for _ in range(count):
+                i = pool[mesh].pop()
+                old = entities[i]
+                scale = round(rng.uniform(*((1.7, 4.7), (1.3, 3.8), (2.1, 5.7))[mesh]), 3)
+                for _ in range(400):
+                    u, v = rng.uniform(-1, 1), rng.uniform(-1, 1)
+                    if u*u + v*v >= 1:
+                        continue
+                    x = round(px+width*u+.31*length*v, 4)
+                    z = round(pz+length*v, 4)
+                    if not clear_still_position(x, z, scale, keys):
+                        continue
+                    y = terrain.height(x, z)
+                    if any(abs(terrain.height(x+dx, z+dz)-y) > 1.12*scale
+                           for dx,dz in ((scale, 0), (-scale, 0), (0, scale), (0, -scale))):
+                        continue
+                    cx, cz = math.floor(x/16), math.floor(z/16)
+                    neighbours = (entities[j] for ax in range(cx-1, cx+2)
+                                  for az in range(cz-1, cz+2) for j in cells.get((ax, az), ()))
+                    if any(math.hypot(x-a, z-b) < .91*(scale+size)
+                           for _, _, a, _, b, _, size in neighbours):
+                        continue
+                    cells[math.floor(old[2]/16), math.floor(old[4]/16)].remove(i)
+                    cells.setdefault((cx, cz), []).append(i)
+                    entities[i] = [mesh, old[1], x, round(y, 4), z, old[5], scale]
+                    break
+                else:
+                    raise ValueError(f'no departure patch footing for slot {i} near {(px, pz)}')
 
 
 def balloon_flights(rng, terrain):
@@ -331,6 +386,7 @@ def generate_layout(terrain, keys):
         if yaw is not None:
             prop[-2] = yaw
     assert not anchors, anchors
+    shape_departure_patches(entities, terrain, keys)
     return {'entities': entities, 'loops': loops}
 
 
@@ -445,17 +501,17 @@ def scrub():
         cs, sn = math.cos(angle), math.sin(angle)
         # A tapered ribbon from each base to its tip, fanning out and
         # splitting again above the lip. Keep the larger forks and omit the
-    # shortest secondary twigs to reserve detail for exposed stone faces.
+        # shortest secondary twigs to reserve detail for exposed stone faces.
         # Widths are for the widest section of each stem, not the spread of the brush.
         branches = (
-            ((-.05, -.24), (.14, 1.70), .13),
-            ((.01, .38), (-1.09, 1.53), .13),
-            ((.06, .48), (.95, 1.38), .13),
-            ((-.44, .85), (-.70, 1.68), .11),
-            ((-.62, 1.04), (-1.24, 1.25), .10),
-            ((.44, .87), (.52, 1.62), .10),
-            ((.60, 1.03), (1.16, 1.24), .095),
-            ((.10, 1.12), (-.25, 1.64), .10),
+            ((-.05, -.24), (.23, 1.43), .12),
+            ((.01, .38), (-1.13, 1.09), .16),
+            ((.06, .48), (1.18, 1.14), .14),
+            ((-.44, .74), (-.78, 1.52), .18),
+            ((-.62, .83), (-1.24, .91), .13),
+            ((.44, .75), (.61, 1.48), .15),
+            ((.60, .87), (1.24, 1.03), .11),
+            ((.13, 1.02), (-.25, 1.35), .15),
         )
         for i, ((x0, y0), (x1, y1), width) in enumerate(branches):
             dx, dy = x1-x0, y1-y0
@@ -474,7 +530,9 @@ def cactus():
         # A long upright with a short rounded cap rather than a pointed fan.
         height = -.22 if y < -.75 else .10 if y < 0 else 2.70 if y < .75 else 2.83
         taper = .86 if y > 0 else 1.
-        return taper*.29*x, height, taper*.28*z
+        # Turn the section so the route sees the rounded shoulder rather
+        # than looking square onto a trunk face.
+        return taper*.24*(x-z), height, taper*.22*(x+z)
 
     def arm(sign, up, bend):
         def branch(x, y, z):
@@ -583,6 +641,20 @@ def standing_rock():
             edge -= .16 * fissure * max(0., 1-abs(height-.92)/.60)
             edge = max(edge, .38*radius)
             x, z = edge*c+shift, .78*edge*s
+            # Cut an oblique, folded bedding plane into the shoulder.
+            # Its strata have different break lines along the face rather
+            # than all being cut on one radial seam.
+            normal_x, normal_z = .92, .392
+            along = normal_x*z-normal_z*x
+            cut = (
+                .95, .95, .92, .87, .83, .91, .73, .67,
+                .66, .75, .59, .54, .52, .48, .57, .41,
+                .36, .34, .41, .32, .35, .37, .42, .47,
+            )[ring]
+            cut += .24*along + .08*math.sin(5.5*along+1.6*height)
+            trim = max(0., normal_x*x + normal_z*z - cut)
+            x -= normal_x*trim
+            z -= normal_z*trim
             worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
             broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
             # Stepped beds terminate at joints instead of sweeping the full
