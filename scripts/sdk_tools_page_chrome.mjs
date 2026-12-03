@@ -383,9 +383,11 @@ try {
     } else {
         panel = await wait(() => {
             const rows = JSON.parse(execFileSync(args[0], [args[2], "panel"], {encoding: "utf8"}));
-            const slider = rows.find(row => row.AXRole === "AXSlider" && row.AXMinValue === 0 && row.AXMaxValue === 8);
-            return slider?.AXValue === speed && rows.some(row => row.AXRole === "AXCheckBox" && row.AXValue === 1)
-                && rows.some(row => row.AXValue === "Bright status") ? rows : null;
+            const afterLabel = label => rows[rows.findIndex(row => row.AXValue === label) + 1];
+            const slider = afterLabel("Crowd speed"), toggle = afterLabel("Bright status");
+            return slider?.AXRole === "AXSlider" && slider.AXValue === speed &&
+                slider.AXMinValue === 0 && slider.AXMaxValue === 8 &&
+                toggle?.AXRole === "AXCheckBox" && toggle.AXValue === 1 ? rows : null;
         }, "native panel shows the same shared and local settings");
     }
     await screenshot(tools, "settings");

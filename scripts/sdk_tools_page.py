@@ -100,15 +100,19 @@ def proof(target, output, folder):
     launch_log = output / "game.log"
     run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
     with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
+        marker = game / "target/.thrum-tools"
         if target == "mac-metal":
             proof_key_bindings(tool, sender, opener, game, env, output, log)
             opener.unlink(missing_ok=True)
+            # An interrupted launcher can leave its address receipt behind.
+            marker.unlink(missing_ok=True)
         with process(launch_log, [tool, "run", *capture_args], game, launch_env) as launched:
-            marker = game / "target/.thrum-tools"
             wait_for(marker.is_file, "the loopback tools server", launched)
             url = marker.read_text() + "/"
             if target == "mac-metal":
-                driver_args.append(game_pid(launched))
+                pid = game_pid(launched)
+                driver_args.append(pid)
+                run(log, [sender, pid, "activate"], game)
 
                 def healthy():
                     try:
