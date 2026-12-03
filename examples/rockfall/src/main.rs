@@ -132,3 +132,31 @@ mod rules {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_score_travels_to_the_result_and_play_again_starts_at_zero() -> Result {
+        let mut game = game().test()?;
+        // Sail away from the first falling cluster, then wait near the middle.
+        game.screen().key(Key::D, true);
+        game.step_ticks(60)?;
+        game.screen().key(Key::D, false);
+        game.step_ticks(130)?;
+        game.screen().key(Key::A, true);
+        game.step_ticks(58)?;
+        game.screen().key(Key::A, false);
+        game.step_until(seconds(18), |game| Ok(game.in_scene::<GameOver>()))?;
+        assert!(game.scene::<GameOver>()?.dodged > 0);
+        game.screen().picture(true)?;
+        game.screen().key(Key::Enter, true);
+        game.screen().key(Key::Enter, false);
+        game.screen().picture(true)?;
+        game.step()?;
+        assert!(game.in_scene::<Play>());
+        assert_eq!(game.resource::<Score>()?.0, 0);
+        Ok(())
+    }
+}
