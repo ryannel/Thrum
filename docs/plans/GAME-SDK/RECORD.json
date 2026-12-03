@@ -2290,7 +2290,7 @@
         {
           "verdict": "fail",
           "commit": "439d20ef8debb9fed6df66776250f087126fda1e",
-          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review-4.md",
           "items": {
             "WP23.1": "pass",
             "WP23.2": "pass",
@@ -2323,6 +2323,43 @@
             "turns": 1
           },
           "at": "2026-12-02T23:08:35Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "894ddec145d8e6d25a38c3efdad2827fdb61b679",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass",
+            "WP23.3": "pass",
+            "WP23.4": "pass",
+            "WP23.5": "pass",
+            "WP23.6": "pass",
+            "WP23.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "A running tool publishes cooked assets after refusing an SDK revision change",
+              "repeat": false
+            }
+          ],
+          "summary": "All seven WP23 items pass, and the previous defect that launched a game against a different SDK revision is fixed. WP23 still fails the tool design\u2019s version agreement requirement. After the running tool reported that the game needed another revision, it continued cooking saved art into the game\u2019s store and displayed it on both Metal and Chrome WebGPU.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 122073,
+            "cached": 6073728,
+            "output": 20006,
+            "turns": 1
+          },
+          "at": "2026-12-03T01:03:35Z"
         }
       ],
       "authorised": {

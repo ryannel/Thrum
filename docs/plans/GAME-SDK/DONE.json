@@ -749,7 +749,7 @@
     {
       "id": "WP23",
       "name": "A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Bevy's CLI (`bevy new`, `bevy run web`) and Flutter's `flutter create` and `flutter run`: from an empty folder to a game on screen in two commands, a save that shows without a restart, and a message for every missing piece that names its next step. Godot's one download, for needing nothing else of the engine on the machine. The look of the template's game is WP3's and is not judged again.",
       "items": [
         {
@@ -758,8 +758,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py new",
           "ask": "Follow `cargo play --check` in the engine's checkout and `thrum check` in the outside game down to the code that runs the rules check, the cook and the catalog writer. Is it one implementation? Does the installed tool run any Python, or read any file of an engine checkout, at any step of `new`, `run`, `check` or `shot`?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-candidate/new.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -769,8 +769,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-index.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -780,8 +780,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-index.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -796,8 +796,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/version-match-per-command-final.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -814,8 +814,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-guards.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -830,8 +830,8 @@
             "crates/thrum/",
             "README.md"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-docs.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -841,17 +841,17 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py restart",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review4-index.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         }
       ],
-      "failed_reviews": 4,
+      "failed_reviews": 5,
       "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "A running tool rebuilds a game against a different SDK revision",
+          "name": "A running tool publishes cooked assets after refusing an SDK revision change",
           "repeat": false
         }
       ]
