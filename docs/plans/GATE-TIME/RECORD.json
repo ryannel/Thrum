@@ -2915,11 +2915,15 @@
     {
       "task": "Diagnose GATE-TIME WP24. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/GATE-TIME/WP24-review-1.md, .orchestrate/evidence/GATE-TIME/WP24-review-2.md, .orchestrate/evidence/GATE-TIME/WP24-review-3.md, .orchestrate/evidence/GATE-TIME/WP24-review.md. What failed in each review: review 1 (2026-12-02): The external game rules suite misses the portable Clippy profile (WP24.2), new; A dotted Python import can hide a failing suite from merge selection (WP24.2), new; Fixture filenames select suites that never read those files (WP24.2), new; The check drops the names and reasons for explicitly excluded suites (outside the items), new | review 2 (2026-12-02): A helper command returned by a function can hide a failing suite (WP24.2), new | review 3 (2026-12-02): A checkout script copied through an imported root can skip the suite that reads it (WP24.2), new | review 4 (2026-12-02): The collector fixture can lose a script dependency copied beside an imported module (WP24.2), new. A plan you keep ends with `KEEP GATE-TIME WP24: ...`.",
       "at": "2026-12-02T22:32:10Z"
+    },
+    {
+      "task": "GATE-TIME WP5 needs something no plan provides yet. The builder wrote: WP5.1 needs 19 more ordinary Rust landings after the pinned WP25 activation before the timing window can be scored. The builder's handoff, .orchestrate/evidence/GATE-TIME/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/gate-time-wp24 at a17c1f9d3d78, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GATE-TIME WP5: builder: <where the plan provides it>`. This is a wait for ordinary landings to accrue on main, not missing work. Keep it cheap: record the wait so WP5 resumes when the landings exist (or park it until then), and say whether anything else in GATE-TIME can build meanwhile.",
+      "at": "2026-12-03T02:48:01Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T22:32:10Z"
+    "at": "2026-12-03T02:48:01Z"
   },
   "design_history": [
     {
