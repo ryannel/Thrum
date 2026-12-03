@@ -399,3 +399,20 @@
 - On the new root all Metal comparison arms matched Direct over 1,351 submissions per
   recipe, and the four Chrome arms agreed at all six named checkpoints. Every arm
   reported the pinned residency pair on the submissions being compared.
+- 2026-12-03 WP10 second review repair. Restored the full lookout rectangle and each prop’s
+  original clearance margin in both authoring and validation. All 8,500 still props clear the
+  lookout and swept camera path. The audited baseline had 18 violations. The two nearest
+  patches sit beyond the lip and show forked scrub, upright cacti and separate rocks. The new
+  balloon profile rounds the shoulder while retaining visible suspension and the same loops.
+- Both Metal recipes and hardware Chrome showed the six stop cues, clear scatter shapes
+  and smooth fixed-time drift against the ridge. The five existing rows trade triangle detail
+  within the lightest tier’s population budget: 478,704 before culling versus 480,000.
+  Two paired native takes compare with the uniform control on the same layout. Neither fit
+  8.33 ms p95 in both recipes and runs. Chrome was recorded separately, and display cadence
+  remains WP8’s. [Target evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/shape-repair/README.md)
+- The three routes and both comparison identities pin generation 1,
+  `321cd89eafec092ae0aeb2e030e64d1e8803e8093960809aa496b83738f5e061`. The two staged and
+  retained comparisons pass the existing calibration and controls. The exit fixture SHA-256
+  moved from `f7a3628977e865bf8c0f5e7bd8064ae6d0701fe89ea83634c6e7dc7ebf3605cf` to
+  `4401131ba178dfdaed6dc05e8d887dbbe3c8187a978598af92fb47c85b8aea0e`. The bare valley
+  stayed byte-identical and passed at [1, 1, 1]. No exact baseline was refreshed.
