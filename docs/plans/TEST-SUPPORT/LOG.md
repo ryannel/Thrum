@@ -1,5 +1,10 @@
 # TEST-SUPPORT log
 
+- 2026-12-03 WP8 moved the four cooked test roots to opt-in Mac scratch ownership outside each case's
+  process group. Verified on the Mac: a killed case's root disappeared after reaping while the live
+  case reread its bytes and removed its own root on normal drop. Inspected all four constructor routes.
+  [Proof](../../../.orchestrate/evidence/TEST-SUPPORT/WP8/README.md).
+
 - 2026-11-21 Built M4: the kit's `records` module holds the renderer's, sea's, asset crate's, water's and clouds' WGSL
   records to their Rust structs in member name, offset, size and scalar kind; the renderer's walk and the sea's own
   layout type are gone. Every record passed the stricter check, so none was left on its old comparison. The
