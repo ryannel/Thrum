@@ -258,3 +258,13 @@
   Runner termination remains TEST-SUPPORT WP8.1. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP8/README.md)
 
 - 2026-12-03 Planned WP9 for the two close SHOWCASE rocks. One optional base-colour view participates in the cooked row publication. The shared renderer and content ownership is recorded in the [ruling](../ARCHITECTURE.md#row-base-colour).
+
+- 2026-12-03 WP9 design review, Must Fix 1. The shared ruling and both designs assign row binding
+  selection in the main and secondary bucket draws to WP9. WP9.1 compares one row from the same
+  camera before a texture edit and on its submitted switch frame. Took the filtering suggestion so
+  the SHOWCASE builder has a specific sampling reference for the rocks, linear within and between mips
+  as on cooked placements. [Review](../../../.orchestrate/evidence/CONTENT-LOOP/design-review.md)
+- 2026-12-03 WP9 design review, Must Fix 2. Device preparation resolves the row binding from the
+  committed manifest for the new device. Takeover validates that snapshot even when geometry is
+  unchanged. WP9.1 distinguishes the two patterns and checks the drawn identity after stale-candidate
+  refusal and on the first row drawn by the fresh replacement.

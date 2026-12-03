@@ -247,9 +247,11 @@ The association applies to every slot drawing that row. The slot still selects i
 material table. Residency resolves the name from the mesh's manifest using the device's existing texture
 profile selection and portable fallback. Both the mapped store and the fetched generation use this seam.
 
-At a forward draw, the existing (mesh row, pipeline class) bucket selects a prepared material bind group.
+In both the main forward draw and the secondary opaque draw, each (mesh row, pipeline class) bucket
+selects its prepared material bind group from the publication chosen for that frame.
 For a bound row its base view is the cooked sRGB texture seen as a one-layer array. The existing surface
-shader samples layer zero at the mesh UV with its usual filtering and mip bias, and combines decoded linear
+shader samples layer zero at the mesh UV with linear filtering within and between mips, as on a cooked
+placement. It applies the scene's existing mip bias and combines decoded linear
 colour with the slot's base factor. The other channels use their typed defaults. An unbound bucket selects
 the ordinary default group, including when it follows a textured bucket. Scenes without bindings retain
 their ordinary draws and exact output. This fits the existing sampled-texture limit and layer-zero admission.
@@ -260,17 +262,32 @@ A row's texture joins its geometry in the [publication](#one-publication-one-swi
 stages changed texels under the existing copy budget, reuses unchanged products and retains the old view
 through its last submitted use. Geometry, view and drawn manifest hash/generation switch on the same
 submission, including a texture-only edit. During initial load the game may show its loading scene until
-the complete publication is ready. A discarded switch retries, a missing or inadmissible requested texture
-refuses the whole candidate, and device replacement restores the committed pair. Use the existing row
-history reset for a changed binding. This is a render-side reader of residency's decision. The game wires
+the complete publication is ready. A discarded switch retries. A missing or inadmissible requested texture
+refuses the whole candidate. A changed binding uses the existing row history reset.
+This is a render-side reader of residency's decision. The game wires
 the reader without introducing an asset or cooker dependency into the renderer.
 
+Device preparation snapshots the route's committed geometry together with the row's base-colour name
+and residency's drawn manifest hash and generation. Residency resolves the named product from that
+manifest for the replacement device's texture profile and stages its texels under the existing budget.
+The row reader prepares the binding on that device. Before installing the candidate,
+the frame host checks its snapshot identity against the active committed publication along with the
+existing reader and geometry checks. A texture-only commit between snapshot and takeover makes the candidate
+stale. Refusal leaves the active host drawing the committed pattern. A fresh candidate may show the
+loading scene while staging. Its first submitted frame showing the row uses the restored binding and
+reports the publication it drew.
+
 The [shared-files ruling](../ARCHITECTURE.md#row-base-colour) assigns this change. Prove it with a small
-row with varying UVs beside an unbound row. A patterned texture and a spatially different control expose
-a default-only, constant-UV or leaked binding. Through a coupled mesh and texture edit, compare submitted
-frames with fresh all-old and all-new draws and read each frame's drawn identity. A discarded switch and
-a refused product must preserve the last committed pair. SHOWCASE supplies the production art and the
-three-target route proofs.
+row with varying UVs beside an unbound row. With the geometry fixed, switch between two distinguishable
+patterns. Compare the bound surface in the main and secondary opaque targets at matching camera, extent
+and lighting before the edit and on its submitted switch frame, using the secondary view's stored-step
+allowance. Check each against the expected pattern. Prepare a replacement on the first pattern, commit
+the second, and attempt takeover. Read the bound pixels and drawn hash and generation on the active host
+after refusal and on the first submitted frame showing the row after a fresh takeover. Both must match
+the second pattern and publication. Through a coupled mesh and texture edit, compare submitted frames
+with fresh all-old and all-new draws and their drawn identities, including the retry after a discarded
+switch. A refused texture preserves the last committed pair. SHOWCASE supplies the production art and
+the three-target route proofs.
 
 ### One publication, one switch (WP1, WP2)
 

@@ -570,9 +570,9 @@
       "items": [
         {
           "id": "WP9.1",
-          "statement": "An opaque cooked row samples the named base colour at varying UVs. An adjacent unbound row retains its default pixels. A texture-only edit changes only the bound surface. A coupled geometry and colour edit draws all-old or all-new with the corresponding observed manifest hash and generation, including after a discarded switch or a refused texture.",
+          "statement": "With one UV-patterned cooked row beside an unbound row, a texture-only edit changes only the bound surface. Same-camera main and secondary opaque draws show the first pattern before the edit and the second on the submitted switch frame. A device candidate prepared before that commit is refused. The active host after refusal and the first submitted frame showing the row on a freshly prepared replacement both show the second pattern with its drawn manifest hash and generation. For a coupled mesh and colour edit, submitted frames match fresh all-old or all-new pixels and the corresponding drawn identity, including on retry after a discarded switch. A refused texture keeps the last committed pixels and identity.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^cooked_rows_gpu::authored_base_colour/)' --no-tests=fail",
-          "ask": "Do the small submitted-frame controls distinguish a spatial texture from a flat tint or the typed default, and catch a mixed publication even when its reported identity is correct? Do mapped and fetched products feed the same row reader, using the existing buckets and shared forward material binding?",
+          "ask": "Do the GPU comparisons sample varying UVs against the two expected patterns in both views and distinguish the second pattern from the first on the first recovered frame showing the row, independently of the reported identity? Do mapped and fetched products feed the same row reader used by both bucket draws?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",

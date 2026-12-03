@@ -328,3 +328,7 @@
   directions, the stored-step allowances and every negative control. All five passed on their
   first attempt in the focused Metal batch under builder load, with a 0.862 s maximum.
   [Coverage and timing record](../../../.orchestrate/evidence/SCENE-VIEWS/M4/README.md)
+
+- 2026-12-03 CONTENT-LOOP WP9 design review, Must Fix 1. The secondary entity draw shares the main
+  draw's row binding for the selected publication. CONTENT-LOOP WP9.1 proves this for a patterned row
+  from the same camera on the texture switch frame. [Ruling](../ARCHITECTURE.md#row-base-colour)

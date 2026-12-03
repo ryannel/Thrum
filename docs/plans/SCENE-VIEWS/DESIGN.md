@@ -186,6 +186,10 @@ The forward shader is shared text. What it reads splits by whether the quantity 
 | The aerial volume | The frame's exposure sample and storage scale |
 | Colour with coverage, and depth | |
 
+- **Entity materials.** The secondary bucket draw selects the same material binding for each cooked row
+  as the main forward draw in that frame. Both see its authored base colour on the submitted switch frame,
+  and both select the default binding for an unbound row. CONTENT-LOOP WP9 owns this selection and the
+  same-camera comparison for a patterned row under the [shared ruling](../ARCHITECTURE.md#row-base-colour).
 - **Visibility.** One more compaction for each asked view, over the same instances, against the view's six
   frustum planes, its clip plane and its least size, into the view's own lists and indirect records: the
   shape of `CULLING`'s Sun-caster culling. It keeps slot order within a bucket, as Frustum does. A scene in

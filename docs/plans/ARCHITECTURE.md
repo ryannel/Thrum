@@ -418,7 +418,9 @@ or overlaying the slot with a placement would break the one-visibility-authority
 slots on CULLING's bucket route. CONTENT-LOOP WP9 owns the optional named base-colour product,
 its residency and its switch with the cooked row. Its builder may extend CULLING's row reader and
 bucket draw in `thrum-render` and APPLE-TILE's shared scene preparation, forward material binding and
-frame host for both Mac recipes and portable WebGPU. The feature uses the existing material ABI, row
+frame host for both Mac recipes and portable WebGPU. WP9 also owns the change to SCENE-VIEWS' secondary
+entity draw. Both the main and secondary bucket draws select the row's material binding from the
+publication chosen for that frame, including its switch frame. The feature uses the existing material ABI, row
 UVs and lighting, keeps depth and Sun casters on the same slot geometry, and preserves bucket order and
 every culling oracle. The game's only part in WP10 is the binding declaration, authored rock assets
 and proof on the selected cook. The parked SDK model work can consume this seam on its own schedule.
