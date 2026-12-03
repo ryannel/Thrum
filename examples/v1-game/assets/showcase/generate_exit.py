@@ -26,7 +26,7 @@ COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 32, 48, 1248, 82)
+PROP_TRIANGLES = (48, 32, 48, 594, 82)
 
 
 def read_mesh(source, name):
@@ -141,17 +141,18 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .87, -1.32),
-    # A low fractured bed behind smaller detached talus. The talus does
-    # not repeat the bed's scar, or hide the cactus when seen from the lane.
-    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.13, 1.46),
-    (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
-    (33.4, -48.3, 0, 1.50, -1.0),
+    (-32.8, -49.4, 1, 2.05, .61),
+    # Talus collects at the foot of the scrub. The largest exposed stone
+    # sits behind the smaller fragments rather than forming an upright wall.
+    (-39.9, -58.2, 3, 3.57, -.52), (-33.9, -54.0, 3, 1.77, 1.66),
+    (-34.3, -57.0, 3, 1.24, -.97),
+    (31.0, -51.8, 3, 2.71, 2.11), (26.4, -49.2, 1, 1.95, .36),
+    (33.4, -48.3, 0, 1.16, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
     # downslope pocket, including in the side-on view of the shoulder.
     (31.0, -68.5, 0, 2.40, -.72), (30.5, -62.2, 1, 2.26, -.61),
-    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 0, 2.53, -.44),
+    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 3, 2.03, .37),
     (37.4, -67.7, 1, 2.07, 1.19), (34.0, -66.7, 2, 1.65, .35),
     (-538.0, -1234.0, 0, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
     (-505.0, -1230.0, 2, 4.29, -.47), (-553.0, -1226.0, 1, 3.19, 1.1),
@@ -479,57 +480,69 @@ def balloon():
 
 
 def standing_rock():
-    # A few authored outcrops fill a substantial part of the frame on the
-    # lookout departure. Spend geometry on their shoulders and eroded bedding,
-    # not on the distant stones that project to a few pixels.
-    sides = 26
-    # Uneven cross sections join a broad sloping foot to an oblique fracture
-    # across the crown. Each entry is height, radius and lateral offset.
-    profile = (
-        (-.69, .50, .00), (-.43, .73, .00), (-.21, .94, .00),
-        (-.02, .94, -.05), (.13, .99, -.05), (.23, 1.03, -.06),
-        (.31, .99, -.07), (.40, .93, -.10), (.49, .96, -.10),
-        (.57, 1.01, -.10), (.64, 1.02, -.10), (.71, .98, -.13),
-        (.78, .92, -.17), (.87, .92, -.18), (.93, .97, -.18),
-        (1.01, .94, -.20), (1.10, .89, -.21), (1.20, .84, -.23),
-        (1.31, .77, -.23), (1.40, .64, -.26), (1.47, .50, -.26),
-        (1.51, .38, -.28), (1.54, .24, -.25), (1.55, .11, -.22),
+    # Irregular intersecting fracture planes make chips and a sloping crest.
+    # No contour repeats from the ground to the cap. The face relief is
+    # geometric, not a separate texture or a change to the material path.
+    cuts = (
+        ((1., .07, .19), .94), ((-1., .21, -.12), .87),
+        ((.23, .05, 1.), .68), ((-.31, -.09, -1.), .70),
+        ((-.14, -1., -.06), .61), ((.40, 1., -.24), 1.28),
+        ((.32, .91, .61), 1.15), ((-.76, .69, .23), 1.13),
+        ((.62, .60, -.59), .98), ((-.62, .83, -.57), 1.37),
+        ((.73, -.19, .72), .96), ((-.59, -.40, .78), .91),
+        ((.66, -.45, -.74), .88), ((-.59, -.21, -.71), .92),
+        ((-.17, .99, .13), 1.42),
     )
+    from itertools import combinations
+    dot, cross, unit = generate.dot, generate.cross, generate.unit
     points = []
-    for ring, (height, radius, shift) in enumerate(profile):
-        for i in range(sides):
-            theta = math.tau*(i + .23*(ring % 2))/sides
-            c, s = math.cos(theta), math.sin(theta)
-            corner = .12*math.cos(3*theta+.6) + .065*math.sin(5*theta+height)
-            # A sheared shoulder above an off-centre break. The deep beds
-            # peter out along it, so they do not form stripes around a lump.
-            split = max(0., math.cos(theta-.88))**12
-            edge = radius*(1+corner) - split*min(.15, radius*.18)*max(0., height)
-            x, z = edge*c+shift, .78*edge*s
-            worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
-            broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
-            bedding = .030*math.sin(55*(height+.17*x-.11*z)+.92*math.sin(5*z+7*x))
-            relief = min(1., radius*3)
-            displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
-            x += c*displacement
-            z += s*displacement
-            y = height+relief*(.15*x-.10*z+.053*worn+.073*broken)
-            points.append((x, y, z-.12*max(0.,height)))
-    sole = len(points)
-    crown = sole+1
-    points.extend(((0., -.74, 0.), (-.24, 1.54, -.18)))
-    top = (len(profile)-1)*sides
-    faces = []
-    for i in range(sides):
-        j = (i+1) % sides
-        faces.extend(((sole, i, j), (crown, top+j, top+i)))
-        for ring in range(len(profile)-1):
-            a, b = ring*sides, (ring+1)*sides
-            if ring % 2:
-                faces.extend(((a+i, b+i, b+j), (a+i, b+j, a+j)))
-            else:
-                faces.extend(((a+i, b+i, a+j), (a+j, b+i, b+j)))
-    return assemble([(points, [(0., 0.)]*len(points), faces)])
+    for (a, ka), (b, kb), (c, kc) in combinations(cuts, 3):
+        bc, ca, ab = cross(b, c), cross(c, a), cross(a, b)
+        det = dot(a, bc)
+        if abs(det) < 1e-8:
+            continue
+        point = tuple((ka*x+kb*y+kc*z)/det for x,y,z in zip(bc,ca,ab))
+        if all(dot(n, point) <= limit + 1e-8 for n, limit in cuts):
+            points.append(point)
+
+    parts = []
+    for side, (normal, limit) in enumerate(cuts):
+        corners = [p for p in points if abs(dot(normal, p)-limit) < 1e-7]
+        if len(corners) < 3:
+            continue
+        n = unit(normal)
+        center = tuple(sum(axis)/len(axis) for axis in zip(*corners))
+        e = unit(generate.sub(corners[0], center))
+        f = cross(n, e)
+        corners.sort(key=lambda p: math.atan2(dot(p,f),dot(p,e)))
+        local, faces, indices = [], [], {}
+
+        def corner(a, b, i, j):
+            u, v = i/3, j/3
+            p = tuple(x*(1-u-v)+y*u+z*v for x,y,z in zip(center,a,b))
+            key = tuple(round(axis, 9) for axis in p)
+            if key not in indices:
+                x,y,z = p
+                # Fade to the continuous broken edge. Vary relief within
+                # individual planes so their weathering does not align.
+                distance = min((k-dot(m,p))/math.sqrt(dot(m,m))
+                               for other,(m,k) in enumerate(cuts) if other != side)
+                roughness = (.090*generate.noise(x+.41*z, y-.7*z+side, .25)
+                             + .049*generate.noise(z+.5*x+side, y-.34*x, .12))
+                relief = min(1., max(0.,distance)*8)*roughness
+                indices[key] = len(local)
+                local.append(tuple(axis+d*relief for axis,d in zip(p,n)))
+            return indices[key]
+
+        for a,b in zip(corners, corners[1:]+corners[:1]):
+            for i in range(3):
+                for j in range(3-i):
+                    v0, v1, v2 = corner(a,b,i,j), corner(a,b,i+1,j), corner(a,b,i,j+1)
+                    faces.append((v0,v1,v2))
+                    if i+j < 2:
+                        faces.append((v1,corner(a,b,i+1,j+1),v2))
+        parts.append((local,[(0.,0.)]*len(local),faces))
+    return assemble(parts)
 
 
 def write_props(output):
