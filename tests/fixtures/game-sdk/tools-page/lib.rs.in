@@ -29,7 +29,7 @@ fn status(mut ui: Ui<'_>, frame: Frame, crowd: Res<'_, rules::Crowd>,
           tuning: Res<'_, rules::Tuning>, display: Screen<'_, Display>) {
     ui.top_left(|ui| {
         ui.text(format!("Crowd {}", crowd.count));
-        ui.text(format!("Speed {} · {}", tuning.speed.to_i32(),
+        ui.text(format!("Speed {} / {}", tuning.speed.to_i32(),
             if display.bright { "Bright" } else { "Dark" }));
         ui.bar(f32::from(crowd.count) / 2000.0);
         ui.time(frame.in_scene());

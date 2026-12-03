@@ -11,7 +11,8 @@ const chromeLog = await fs.open(path.join(output, "chrome.log"), "w");
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run",
     "--no-default-browser-check", "--disable-backgrounding-occluded-windows",
-    "--disable-renderer-backgrounding", "--window-size=760,720", "about:blank",
+    "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
+    "--window-size=760,720", "about:blank",
 ], {stdio: ["ignore", chromeLog.fd, chromeLog.fd]});
 await chromeLog.close();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -30,6 +31,58 @@ async function readFile(file) {
         if (error.code === "ENOENT") return null;
         throw error;
     });
+}
+const origin = new URL(url).origin;
+const pollDev = async (client, requests = [], close = false) => {
+    const response = await fetch(new URL("poll", url), {
+        method: "POST", headers: {Origin: origin},
+        body: JSON.stringify({client, requests, close}),
+    });
+    if (!response.ok) throw new Error(`Dev poll returned ${response.status}`);
+    return (await response.json()).events;
+};
+const observedPoses = new Map();
+let watchTimer, watchError, watchBusy = false;
+function remember(events) {
+    for (const event of events) {
+        if (event.error) throw new Error(event.error);
+        if (event.event === "entity" && event.result) {
+            observedPoses.set(event.tick, Object.values(event.result.components)[0].position);
+        }
+    }
+}
+async function watchPoses(entity) {
+    remember(await pollDev("pose-oracle", [{id: 1, request: "watch_entity", entity, components: ["Transform2d"]}]));
+    watchTimer = setInterval(async () => {
+        if (watchBusy) return;
+        watchBusy = true;
+        try { remember(await pollDev("pose-oracle")); }
+        catch (error) { watchError = error; }
+        finally { watchBusy = false; }
+    }, 40);
+    await wait(() => observedPoses.size >= 3, "independent committed poses before capture");
+}
+async function verifyPose(image, checkPixel) {
+    const {record, pixels, extent: [width, height]} = image;
+    const [older, newer] = await wait(() => {
+        if (watchError) throw watchError;
+        const older = observedPoses.get(record.previous);
+        const newer = observedPoses.get(record.tick);
+        return older && newer && [older, newer];
+    }, `committed reads at ${record.previous} and ${record.tick}`);
+    record.committed = [older, newer];
+    const expected = {x: older.x + (newer.x - older.x) * record.alpha, y: older.y + (newer.y - older.y) * record.alpha};
+    record.expected = expected;
+    if (!checkPixel) return;
+    const scale = Math.min(width / 24, height / 17);
+    const point = [Math.round(width / 2 + expected.x * scale), Math.round(height / 2 - expected.y * scale)];
+    let found = false;
+    for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
+        const offset = ((point[1] + dy) * width + point[0] + dx) * 4;
+        const [r, g, b] = pixels.subarray(offset, offset + 3);
+        found ||= r > 165 && r > g * 1.25 && g > b;
+    }
+    assert(found, `enemy at ${point} in submission ${record.submission}`);
 }
 let ws;
 let sequence = 0;
@@ -88,37 +141,34 @@ const nativeCapture = async name => {
     return {record: {...record, previous: witness.previous_tick, witness}, pixels, extent: record.capture_extent};
 };
 async function browserCapture(game) {
-    const capture = await game.evaluate(`(async () => {
-      window.thrumManual = true;
-      const origin = performance.now();
-      thrum.capture();
-      try {
-        let frame = 0;
-        for (let tries = 0; tries < 240; tries++) {
-          const now = origin + frame * (1000 / 60);
-          if (performance.now() >= now) {
-            window.thrumManualTime = now;
-            thrum.frame(now);
-            frame++;
-          }
-          const image = thrum.poll();
-          if (image) {
+    await game.command("Page.bringToFront");
+    await wait(() => game.evaluate("!document.hidden"), "the game window visible for capture");
+    const now = await game.evaluate(`(() => {
+        window.thrumManual = true;
+        thrum.capture();
+        return Math.max(performance.now(), window.thrumManualTime ?? 0) + 1000 / 60;
+    })()`);
+    try {
+        await wait(() => game.evaluate(
+            `window.thrumManualTime = ${now}; thrum.frame(${now})`), "fixed WebGPU submission");
+        const capture = await wait(() => game.evaluate(`(() => {
+            const image = thrum.poll();
+            if (!image) return null;
             const {pixels, width, height, ...record} = image;
             const witness = JSON.parse(thrum.witness());
-            // The adjacent committed tick is the preceding tick in this fixture.
+            if (witness.commit_tick !== record.tick) throw new Error("capture and committed witness diverged");
             let encoded = "";
             for (let start = 0; start < pixels.length; start += 8192) {
-              encoded += String.fromCharCode(...pixels.subarray(start, start + 8192));
+                encoded += String.fromCharCode(...pixels.subarray(start, start + 8192));
             }
-            return {record: {...record, mode: "fixed", previous: record.tick - 1, witness},
-              pixels: btoa(encoded), extent: [width, height]};
-          }
-          await new Promise(resolve => setTimeout(resolve, 12));
-        }
-      } finally { thrum.endCapture(); window.thrumManual = false; }
-    })()`);
-    assert(capture, "a submitted browser image");
-    return {...capture, pixels: Buffer.from(capture.pixels, "base64")};
+            return {record: {...record, mode: "fixed", previous: witness.previous_tick, witness},
+                pixels: btoa(encoded), extent: [width, height]};
+        })()`), "completed WebGPU capture");
+        return {...capture, pixels: Buffer.from(capture.pixels, "base64")};
+    } finally {
+        await sleep(20);
+        await game.evaluate("thrum.endCapture(); window.thrumManual = false");
+    }
 }
 
 try {
@@ -145,6 +195,9 @@ try {
     let game, tools;
     if (web) {
         game = await page((await call("Target.createTarget", {url: "about:blank", newWindow: true})).targetId);
+        await game.command("Emulation.setDeviceMetricsOverride", {
+            width: 640, height: 360, deviceScaleFactor: 1, mobile: false,
+        });
         await game.command("Page.navigate", {url: args[0]});
         await wait(() => game.evaluate("!!window.thrum?.exchangeDev"), "running WebGPU game", 150_000);
         await game.command("Page.bringToFront");
@@ -160,9 +213,15 @@ try {
         assert.equal(targetInfos.filter(info => info.type === "page" && info.url === url).length, 1);
         tools = await page(opened.targetId);
     } else {
+        for (const info of (await call("Target.getTargets")).targetInfos.filter(info => info.type === "page")) {
+            const {windowId} = await call("Browser.getWindowForTarget", {targetId: info.targetId});
+            await call("Browser.setWindowBounds", {windowId, bounds: {left: 806, top: 90, width: 730, height: 710}});
+        }
+        execFileSync(args[0], [args[2], "activate"]);
         await nativeCapture("settled-window");
+        execFileSync(args[0], [args[2], "position"]);
         execFileSync(args[0], [args[2]]);
-        const opened = await wait(() => readFile(args[1]), "one F1 open");
+        await wait(() => readFile(args[1]), "one F1 open");
         await sleep(150);
         assert.equal(String(await fs.readFile(args[1])), url + "\n");
         const openedTarget = await wait(async () => {
@@ -212,14 +271,23 @@ try {
     const values = data.result.map(row => Object.values(row.components)[0].points);
     assert.deepEqual(values, Array.from({length: 2000}, (_, index) => index === 1817 ? 1000 : 51 + index % 50));
     const planted = data.result[1817].entity;
+    const tuningStarted = performance.now();
     await inspect(`const component = document.querySelector('#filter');
         component.value = [...component.options].find(option => option.value.endsWith('::Player')).value;
         component.dispatchEvent(new Event('change'));`);
     await find('document.querySelector("#table-tick").textContent.startsWith("0 rows")');
     await inspect(`const healthFilter = document.querySelector('#filter');
         healthFilter.value = [...healthFilter.options].find(option => option.value.endsWith('::Health')).value;
-        healthFilter.dispatchEvent(new Event('change'));
-        document.querySelector('#entity-head th:nth-child(2) button').click();`);
+        healthFilter.dispatchEvent(new Event('change'));`);
+    await find('document.querySelector("#table-tick").textContent.startsWith("2,000")');
+    await inspect("document.querySelector('#entity-head th:nth-child(2) button').click()");
+    await find(`document.querySelector('#entity-body .entity')?.dataset.entity === '${planted}' &&
+        document.querySelector('#entity-body .entity td:nth-child(2)')?.textContent === '1000'`);
+    const foundOutlierMs = Math.round(performance.now() - tuningStarted);
+    // Visit the far end of the sort and return to the outlier, using the table as displayed.
+    await inspect("document.querySelector('#grid').scrollTop = 60000");
+    await find("document.querySelector('#entity-body .entity:last-of-type td:nth-child(2)')?.textContent === '51'");
+    await inspect("document.querySelector('#grid').scrollTop = 0");
     await find(`document.querySelector('#entity-body .entity')?.dataset.entity === '${planted}'`);
     await find('toolsProof.some(message => message.request?.has?.endsWith("::Health"))');
     await inspect("document.querySelector('#entity-body .entity button').click()");
@@ -227,61 +295,53 @@ try {
     const reads = await all("message.event === 'entity' && !!message.result");
     const ten = reads.slice(-10);
     const component = (message, name) => Object.entries(message.result.components).find(([key]) => key.endsWith(`::${name}`))?.[1];
-    const pose = read => component(read, "Transform2d").position;
     for (let i = 1; i < ten.length; i++) {
         assert.equal(ten[i].tick, ten[i - 1].tick + 1);
         assert.equal(component(ten[i], "Cooldown").ticks, component(ten[i - 1], "Cooldown").ticks + 1);
     }
     assert(Object.keys(ten[0].result.components).length >= 5);
-    console.log("Census tick", census.tick, "sorted HP table tick", data.tick, "selected live ticks", ten.map(read => read.tick));
+    console.log("Found health outlier in", foundOutlierMs, "ms; census tick", census.tick,
+        "HP table tick", data.tick, "selected live ticks", ten.map(read => read.tick));
     await json("committed-table.json", {census, health: data, selected: ten});
     await screenshot(tools, "entities");
 
+    await watchPoses(planted);
+    const submitted = [];
+    let edit;
     async function capture(name) {
+        if (!web) execFileSync(args[0], [args[2], "activate"]);
         const image = web ? await browserCapture(game) : await nativeCapture(name);
         await writePng(name, image.pixels, ...image.extent);
+        if (edit) assert(image.record.tick >= edit.tick, "capture taken after committing the edit");
+        await verifyPose(image, Boolean(edit));
+        submitted.push({name, ...image.record});
+        await json("submissions.json", {edit, samples: submitted});
         return image;
     }
     const before = await capture("before-edit");
     assert.equal(before.record.mode, "fixed");
     await inspect(`const x = document.querySelector('[aria-label="Transform2d.position.x"]');
         x.focus(); x.value = "8"; x.dispatchEvent(new Event('change')); x.blur();`);
-    const edit = await wait(async () => {
+    edit = await wait(async () => {
         const update = await latest("message.request?.request === 'set_component'");
         return update && latest(`message.id === ${update.request.id} && !message.request && !message.event`);
     }, "edit committed");
     assert.equal(edit.error, undefined);
-    const after = await capture("after-edit");
+    await capture("after-edit");
     const second = await capture("after-edit-next");
-    const poses = await all("message.event === 'entity' && !!message.result");
-    const at = tick => poses.find(read => read.tick === tick);
-    assert.equal(pose(at(edit.tick)).x, 8);
+    assert.equal(observedPoses.get(edit.tick).x, 8);
     assert(second.record.previous >= edit.tick);
-    for (const image of [before, after, second]) {
-        const {record, pixels, extent: [width, height]} = image;
-        const older = pose(at(record.previous)), newer = pose(at(record.tick));
-        record.committed = [older, newer];
-        const expected = {x: older.x + (newer.x - older.x) * record.alpha, y: older.y + (newer.y - older.y) * record.alpha};
-        record.expected = expected;
-        const scale = Math.min(width / 24, height / 17);
-        const point = [Math.round(width / 2 + expected.x * scale), Math.round(height / 2 - expected.y * scale)];
-        let found = false;
-        for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
-            const [r, g, b] = pixels.subarray(((point[1] + dy) * width + point[0] + dx) * 4,
-                ((point[1] + dy) * width + point[0] + dx) * 4 + 3);
-            found ||= r > 165 && r > g * 1.25 && g > b;
-        }
-        assert(found, `enemy at ${point} in submission ${record.submission}`);
-    }
-    await json("submissions.json", {edit, samples: [before.record, after.record, second.record]});
 
     const started = performance.now();
     await view("profile");
     await find('document.querySelector("#rules .slow")?.textContent.includes("redundant_scan")');
     const profileTick = await latest("message.event === 'profile'");
     const names = profileTick.result.rules.map(rule => rule.rule.split("::").at(-1));
-    assert.deepEqual(names.filter(name => ["steer", "follow", "redundant_scan", "sample_speed"].includes(name)),
-        ["steer", "follow", "redundant_scan", "sample_speed"]);
+    assert.deepEqual(names, ["steer", "populate", "follow", "redundant_scan", "sample_speed"]);
+    const ruleTimes = profileTick.result.rules.map(rule => rule.nanos);
+    assert(ruleTimes.every(time => Number.isFinite(time) && time >= 0));
+    assert(ruleTimes[3] > Math.max(...ruleTimes.filter((_, index) => index !== 3)));
+    await find('document.querySelector("#profile-counts").textContent.includes("enemy2,000")');
     await find('document.querySelector("#passes tr")');
     const frame = await latest("message.event === 'frame'");
     const openFrame = await capture("profile-frame-open");
@@ -295,6 +355,8 @@ try {
     await find('document.querySelector(\'[aria-label="Crowd speed"]\')');
     const settings = await latest("message.result?.controls");
     assert.deepEqual(settings.result.controls.map(({owner}) => owner).sort(), ["local", "shared"]);
+    const sharedControl = settings.result.controls.find(control => control.owner === "shared");
+    assert.deepEqual([sharedControl.min, sharedControl.max, sharedControl.step], [0, 8, 1]);
     const rect = await inspect(`const slider = document.querySelector('[aria-label="Crowd speed"]');
       const b = slider.getBoundingClientRect();
       ({x: b.left + b.width * 0.15, y: b.top + b.height / 2, end: b.left + b.width * 0.75});`);
@@ -310,25 +372,28 @@ try {
     const speed = updated.result.controls.find(control => control.owner === "shared").value;
     assert(speed > 1);
     const bright = await capture("local-setting");
-    assert(bright.record.witness.ui_text.some(text => text.includes(`Speed ${speed} · Bright`)));
+    assert(bright.record.witness.ui_text.some(text => text.includes(`Speed ${speed} / Bright`)));
+    let panel;
     if (web) {
-        const panel = await game.evaluate(`JSON.parse(thrum.controls_json())`);
+        panel = await game.evaluate(`JSON.parse(thrum.controls_json())`);
         assert.equal(panel.controls.find(control => control.label === "Crowd speed").value, speed);
         assert.equal(panel.controls.find(control => control.label === "Bright status").value, true);
         await game.evaluate("document.querySelector('#game-settings').open = true");
         await screenshot(game, "game-panel");
+    } else {
+        panel = await wait(() => {
+            const rows = JSON.parse(execFileSync(args[0], [args[2], "panel"], {encoding: "utf8"}));
+            const slider = rows.find(row => row.AXRole === "AXSlider" && row.AXMinValue === 0 && row.AXMaxValue === 8);
+            return slider?.AXValue === speed && rows.some(row => row.AXRole === "AXCheckBox" && row.AXValue === 1)
+                && rows.some(row => row.AXValue === "Bright status") ? rows : null;
+        }, "native panel shows the same shared and local settings");
     }
     await screenshot(tools, "settings");
     await json("settings.json", {settings, updated, settled: bright.record});
     const status = async (id, request, extra) => {
-        const body = {client: "verification", requests: [{id, request, ...extra}]};
-        const poll = async requests => fetch(new URL("poll", url), {
-            method: "POST", headers: {Origin: new URL(url).origin},
-            body: JSON.stringify({...body, requests}),
-        }).then(response => response.json());
-        const initial = await poll(body.requests);
-        return initial.events.find(event => event.id === id) || wait(async () =>
-            (await poll([])).events.find(event => event.id === id), request);
+        const initial = await pollDev("verification", [{id, request, ...extra}]);
+        return initial.find(event => event.id === id) || wait(async () =>
+            (await pollDev("verification")).find(event => event.id === id), request);
     };
     const observed = await status(1, "resource", {name: "Crowd"});
     assert.equal(observed.result.observed_speed, speed);
@@ -336,7 +401,7 @@ try {
     const admission = await latest(`message.id === ${shared.request.id} && !message.request && !message.event`);
     assert.equal(observed.result.observed_at?.[0] ?? observed.result.observed_at, admission.tick);
     console.log("Shared speed read by the rule at its admission tick", admission.tick, "and drawn beside the local setting");
-    await json("settings.json", {settings, updated, admission, observed, settled: bright.record});
+    await json("settings.json", {settings, updated, admission, observed, panel, settled: bright.record});
     await call("Target.closeTarget", {targetId: tools.targetId});
     await sleep(3500);
     const closedA = await status(2, "status");
@@ -348,6 +413,7 @@ try {
     assert.equal(closed.record.timing_requested, false);
     await json("profile-closed.json", {closedA, closedB, frame: closed.record});
 } finally {
+    clearInterval(watchTimer);
     ws?.close();
     chrome.kill("SIGTERM");
 }

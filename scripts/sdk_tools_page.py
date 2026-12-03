@@ -8,6 +8,7 @@ import signal
 import subprocess
 import tempfile
 import time
+import urllib.request
 
 from sdk_outside_game import ROOT, installed, process, run
 
@@ -45,6 +46,7 @@ def proof_key_bindings(tool, sender, opener, game, env, output, log):
         with process(log, [tool, "run", "--proof-window", work], game,
                      dict(env, THRUM_WP29_KEY=binding)) as game_tool:
             pid = game_pid(game_tool)
+            run(log, [sender, pid, "activate"], game)
             wait_for((work / "ready.json").is_file, "native game submitted its first frame", game_tool)
             marker = (game / "target/.thrum-tools").read_text() + "/"
             for key in ("F1", "F2"):
@@ -98,12 +100,26 @@ def proof(target, output, folder):
     launch_log = output / "game.log"
     run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
     with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
+        if target == "mac-metal":
+            proof_key_bindings(tool, sender, opener, game, env, output, log)
+            opener.unlink(missing_ok=True)
         with process(launch_log, [tool, "run", *capture_args], game, launch_env) as launched:
             marker = game / "target/.thrum-tools"
             wait_for(marker.is_file, "the loopback tools server", launched)
             url = marker.read_text() + "/"
             if target == "mac-metal":
                 driver_args.append(game_pid(launched))
+
+                def healthy():
+                    try:
+                        with urllib.request.urlopen(url + "health", timeout=1) as status:
+                            return status.read() == b"Thrum tools ready"
+                    except OSError:
+                        return False
+                wait_for(healthy, "game attached for thrum tools", launched)
+                run(log, [tool, "tools"], game, env)
+                assert opener.read_text().splitlines() == [url]
+                opener.unlink()
             else:
                 def web_address():
                     return next((line.split("=", 1)[1] for line in launch_log.read_text().splitlines()
@@ -111,8 +127,6 @@ def proof(target, output, folder):
                 driver_args.append(wait_for(web_address, "Chrome game URL", launched))
             command = ["node", driver, target, url, output,
                        folder / "chrome", *driver_args]
-            if target == "mac-metal" and (runner := os.environ.get("ORCHESTRATE_SCRIPT")):
-                command = ["python3", runner, "lock", "--worktree", ROOT, "chrome", "--", *command]
             run(log, command, folder)
             opener.unlink(missing_ok=True)
             run(log, [tool, "tools"], game, env)
@@ -120,9 +134,6 @@ def proof(target, output, folder):
             if launched.poll() is None:
                 os.killpg(launched.pid, signal.SIGINT)
                 launched.wait(timeout=10)
-
-        if target == "mac-metal":
-            proof_key_bindings(tool, sender, opener, game, env, output, log)
 
 
 def main():
