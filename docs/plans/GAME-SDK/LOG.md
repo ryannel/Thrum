@@ -1457,3 +1457,9 @@
 - Linked controls now obey the same input context and pause eligibility as keys. The loopback guard compares typed snapshots and digests before and after context changes, on explicit paused steps and after resume.
 - Committed resource reads include the active scene entry and the departure-tick player identity and value. Prefab names round-trip through plain, optional and bounded-list fields. Registered world names and referenced content IDs are covered by admission and replay guards.
 - Transition profiles retain the outgoing and incoming rule rows, in each scene's written order and phase. The native CPU guards compare both sides on a live tick and its replay, and measure equal allocation counts across the three warmed cases. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-3-fix/index.md)
+
+### WP28 fourth review repairs
+
+- Releasing a linked control restores its sampled device field without discarding linked press edges or counting physical edges twice. The windowless loopback guard compares rule-visible edges and committed digests with two physical bindings, including each release order.
+- The shared asset-handle decoder round-trips the stable identity shown by committed reads. The guard copies a sprite frame and clip into plain, optional and bounded-list fields, checks malformed edits are refused without admission, and verifies the typed values and digests on rewind, retained replay and resending.
+- All four check commands passed on the windowless Apple M3 Max, including the feature closure and equal warmed allocation counts. No visual or device timing claim. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-4-fix/index.md)
