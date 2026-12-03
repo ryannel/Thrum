@@ -449,3 +449,12 @@
   higher-detail close rock rows and measure their cost. The synthetic rows currently bind 1×1 defaults.
   The terrain and separate WP12 west rock remain out of scope.
   [Target evidence and next repair notes](../../../.orchestrate/evidence/SHOWCASE/WP10/fracture-repair/README.md)
+- 2026-12-03 WP10 two-outcrop trial, unmerged. Reallocated detail within the existing five mesh rows.
+  The two close rocks have 1,248 triangles each; the scene has 479,448 before culling against the 480,000
+  lightest-tier ceiling. The layout, lookout clearance, 1,500 unchanged loops and weather witnesses were
+  verified. Staged and retained exit comparisons and controls passed on generation 1 with all six stops
+  intact. The exit fixture SHA-256 moved from `91add63aaa1c7da21cbd09ac0dd947931bce413edee6d7cef8e0119c9ef5f2ab`
+  to `13a645880d17dbd8d5519d6e3d856e1cce3ea532137d844d2396336f811e5cd0`. The bare valley fixture did not change.
+  Independent reads still find molded-looking close rocks during the departure. The next design should decide
+  how the two close rocks can carry authored surface detail before investing in another geometry-only pass.
+  [Trial, target captures and receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/fractured-shale/README.md)
