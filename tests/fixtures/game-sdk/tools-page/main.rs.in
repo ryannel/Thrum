@@ -1,0 +1,9 @@
+fn main() -> thrum::Result {
+    let game = crowd::game();
+    match std::env::var("THRUM_WP29_KEY").as_deref() {
+        Ok("F2") => game.dev_key(Some(thrum::Key::F2)),
+        Ok("none") => game.dev_key(None),
+        _ => game,
+    }
+    .run()
+}

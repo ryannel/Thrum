@@ -206,9 +206,9 @@ try {
         component.value = [...component.options].find(option => option.value.endsWith('::Player')).value;
         component.dispatchEvent(new Event('change'));`);
     await find('document.querySelector("#table-tick").textContent.startsWith("0 rows")');
-    await inspect(`const component = document.querySelector('#filter');
-        component.value = [...component.options].find(option => option.value.endsWith('::Health')).value;
-        component.dispatchEvent(new Event('change'));
+    await inspect(`const healthFilter = document.querySelector('#filter');
+        healthFilter.value = [...healthFilter.options].find(option => option.value.endsWith('::Health')).value;
+        healthFilter.dispatchEvent(new Event('change'));
         document.querySelector('#entity-head th:nth-child(2) button').click();`);
     await find(`document.querySelector('#entity-body .entity')?.dataset.entity === '${planted}'`);
     await find('toolsProof.some(message => message.request?.has?.endsWith("::Health"))');

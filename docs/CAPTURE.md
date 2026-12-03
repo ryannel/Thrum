@@ -428,3 +428,14 @@ Cases include disabled capture, three held-world cooked pans, running semantic a
 The simulator uses six GPU slots, 32 CPU buffers and a 1 GiB pixel allowance, plus the shared finite 256 MiB encoded reserve and codec scratch. Writer output is bounded at 8 GiB, 1,024 records, 16 seconds and ten seconds to finalize. The complete driver preflights 20 GiB. Exhaustion/cancellation refuses continuous evidence. Callback dispositions and exact source extent, adjacent endpoint, alpha, history, surface/device identity and original hashes accompany every session. Source images retain native resolution.
 
 `python3 scripts/package_v1_simulator.py --session <output>/01-pan` independently decodes every original, verifies PNG round trips and packages a VFR 1x viewing aid from actual submission time. Selected full-native PNGs and native crops accompany the preview. Keep full local spools through review. The driver restarts IconServices only in its owned simulator before app launch to recover headless fresh-device startup. See [M2 qualification](../.orchestrate/evidence/render/t2-capture-m2/qualified/README.md) for measured results, exact provenance, exceptions and retention.
+
+## SDK tools page crowd proof
+
+Run `python3 scripts/sdk_tools_page.py mac-metal` under the GPU lock, or use
+`chrome-webgpu` under the Chrome lock. This installs the candidate from a local
+Git source, generates a game outside the checkout, and drives the real game
+and its separate tools page. The windowed Metal take uses the submitted-output
+tap with a fixed observation step. Chrome advances its capture at fixed samples
+through the ordinary WebGPU page. The proof writes the browser screenshots,
+committed reads and submitted-image records together under the GAME-SDK
+working evidence folder.

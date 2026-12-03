@@ -36,6 +36,29 @@ def game_pid(tool):
     return wait_for(child, "native game process", tool)
 
 
+def proof_key_bindings(tool, sender, opener, game, env, output, log):
+    for binding, expected in (("F2", ("F2",)), ("none", ())):
+        work = output / f"key-{binding.lower()}"
+        work.mkdir()
+        opener.unlink(missing_ok=True)
+        (work / "capture.request").write_text("ready")
+        with process(log, [tool, "run", "--proof-window", work], game,
+                     dict(env, THRUM_WP29_KEY=binding)) as game_tool:
+            pid = game_pid(game_tool)
+            wait_for((work / "ready.json").is_file, "native game submitted its first frame", game_tool)
+            marker = (game / "target/.thrum-tools").read_text() + "/"
+            for key in ("F1", "F2"):
+                run(log, [sender, pid, key], game)
+                time.sleep(0.25)
+                opened = opener.read_text().splitlines() if opener.exists() else []
+                assert opened == ([marker] if key in expected else []), (binding, key, opened)
+            (work / "ready.rgba").unlink(missing_ok=True)
+            with log.open("a") as sink:
+                sink.write(f"binding={binding}, expected presses={expected}, observed opens={opened}\n")
+            os.killpg(game_tool.pid, signal.SIGINT)
+            game_tool.wait(timeout=10)
+
+
 def proof(target, output, folder):
     log = output / "transcript.log"
     tool, revision, env, wasm = installed(folder, log)
@@ -45,7 +68,7 @@ def proof(target, output, folder):
     )
     game = folder / "crowd"
     run(log, [tool, "new", game, "--template", "top-down"], folder, env)
-    for name in ("lib", "rules"):
+    for name in ("lib", "rules", "main"):
         shutil.copyfile(FIXTURE / f"{name}.rs.in", game / "src" / f"{name}.rs")
     opener = folder / "opened"
     helper = folder / "opener"
@@ -77,6 +100,8 @@ def proof(target, output, folder):
                 driver_args.append(wait_for(web_address, "Chrome game URL", launched))
             command = ["node", ROOT / "scripts/sdk_tools_page_chrome.mjs", target, url, output,
                        folder / "chrome", *driver_args]
+            if target == "mac-metal" and (runner := os.environ.get("ORCHESTRATE_SCRIPT")):
+                command = ["python3", runner, "lock", "--worktree", ROOT, "chrome", "--", *command]
             run(log, command, folder)
             opener.unlink(missing_ok=True)
             run(log, [tool, "tools"], game, env)
@@ -84,6 +109,9 @@ def proof(target, output, folder):
             if launched.poll() is None:
                 os.killpg(launched.pid, signal.SIGINT)
                 launched.wait(timeout=10)
+
+        if target == "mac-metal":
+            proof_key_bindings(tool, sender, opener, game, env, output, log)
 
 
 def main():

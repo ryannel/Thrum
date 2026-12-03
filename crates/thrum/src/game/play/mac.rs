@@ -89,10 +89,7 @@ pub(super) fn launch(game: Game) -> Result {
     #[cfg(feature = "dev")]
     let game = {
         let mut game = game;
-        if let Ok(address) = std::env::var("THRUM_DEV_LINK") {
-            let address = address.parse().map_err(|error: std::net::AddrParseError| {
-                Error::invalid("dev link", error.to_string())
-            })?;
+        if let Some(address) = options.dev_link {
             game.__dev_connect(address)?;
         }
         game
@@ -159,6 +156,8 @@ pub(super) fn launch(game: Game) -> Result {
 
 #[derive(Default)]
 struct LaunchOptions {
+    #[cfg(feature = "dev")]
+    dev_link: Option<std::net::SocketAddr>,
     #[cfg(feature = "ui")]
     interface_script: Option<std::path::PathBuf>,
     proof_window: Option<std::path::PathBuf>,
@@ -190,6 +189,15 @@ impl LaunchOptions {
                 #[cfg(feature = "ui")]
                 "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
                 "--thrum-proof-window" => options.proof_window = Some(value.into()),
+                #[cfg(feature = "dev")]
+                "--thrum-dev-link" => {
+                    let address = value.to_string_lossy().parse().map_err(
+                        |error: std::net::AddrParseError| {
+                            Error::invalid("dev link", error.to_string())
+                        },
+                    )?;
+                    options.dev_link = Some(address);
+                }
                 "--thrum-entry-in" => options.entry_input = Some(value.into()),
                 "--thrum-entry-out" => options.entry_output = Some(value.into()),
                 "--thrum-fixed" => options.capture = Some(value.into()),

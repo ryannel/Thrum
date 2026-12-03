@@ -24,6 +24,7 @@ pub(crate) fn run(
     command: &GameCommand,
     output: &Path,
     digest: &str,
+    browser: Option<&std::ffi::OsStr>,
 ) -> Result<()> {
     let dev = development(cargo, command);
     if command.mode == Mode::Web {
@@ -52,7 +53,7 @@ pub(crate) fn run(
     }
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, false)?;
     let tools = dev
-        .then(|| tools_page::Server::start(cargo.directory, false))
+        .then(|| tools_page::Server::start(cargo.directory, false, browser))
         .transpose()?;
     let link = tools.as_ref().and_then(|server| server.link.as_ref());
     let session = Session::new(output)?;
@@ -159,9 +160,10 @@ fn native(
     let mut launch = Command::new(path);
     launch.args(&command.game_args).current_dir(cargo.directory);
     cargo.assets.apply(&mut launch);
-    launch.env_remove("THRUM_DEV_LINK");
     if let Some(link) = link {
-        link.attach(&mut launch)?;
+        launch
+            .arg("--thrum-dev-link")
+            .arg(link.address()?.to_string());
     }
     if let Some((output, resume)) = entry {
         launch.arg("--thrum-entry-out").arg(output);

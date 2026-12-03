@@ -25,6 +25,7 @@ pub struct ProcessEnvironment {
     rustc: Option<std::ffi::OsString>,
     path: Option<std::ffi::OsString>,
     fixture: Option<std::ffi::OsString>,
+    browser: Option<std::ffi::OsString>,
 }
 
 impl ProcessEnvironment {
@@ -38,6 +39,7 @@ impl ProcessEnvironment {
                 Some("RUSTC") => selected.rustc = Some(value),
                 Some("PATH") => selected.path = Some(value),
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
+                Some("THRUM_BROWSER") => selected.browser = Some(value),
                 _ => (),
             }
         }
@@ -70,7 +72,9 @@ pub fn entry(
         }
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| tools_page::open_running(&directory)),
+            .and_then(|directory| {
+                tools_page::open_running(&directory, environment.browser.as_deref())
+            }),
         Action::Game(game) => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| dispatch(&directory, &game, legacy, environment)),
@@ -135,7 +139,13 @@ fn dispatch(
         }
         Ok(())
     } else {
-        launch::run(&cargo, command, &output, &digest)
+        launch::run(
+            &cargo,
+            command,
+            &output,
+            &digest,
+            environment.browser.as_deref(),
+        )
     }
 }
 

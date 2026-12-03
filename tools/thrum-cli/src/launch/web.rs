@@ -59,7 +59,7 @@ pub(super) fn serve(
 ) -> Result<()> {
     let origin = watch.origin();
     let tools = dev
-        .then(|| tools_page::Server::start(cargo.directory, true))
+        .then(|| tools_page::Server::start(cargo.directory, true, None))
         .transpose()?;
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;

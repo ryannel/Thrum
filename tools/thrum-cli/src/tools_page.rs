@@ -3,6 +3,7 @@
 mod broker;
 
 use std::{
+    ffi::OsStr,
     fs,
     io::{self, BufRead as _, BufReader, Read as _, Write as _},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
@@ -62,7 +63,7 @@ pub(super) struct Server {
 }
 
 impl Server {
-    pub(super) fn start(game: &Path, web: bool) -> Result<Self> {
+    pub(super) fn start(game: &Path, web: bool, browser: Option<&OsStr>) -> Result<Self> {
         let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let socket = http.local_addr()?;
         let address = format!("http://{socket}");
@@ -88,7 +89,8 @@ impl Server {
                         let bridge = server.bridge.clone();
                         let stop = Arc::clone(&server.stop);
                         let address = server.address.clone();
-                        move || native(&link, &bridge, &address, &stop)
+                        let browser = browser.map(OsStr::to_owned);
+                        move || native(&link, &bridge, &address, &stop, browser.as_deref())
                     })?,
             );
             server.link = Some(link);
@@ -125,7 +127,7 @@ impl Drop for Server {
     }
 }
 
-pub(super) fn open_running(game: &Path) -> Result<()> {
+pub(super) fn open_running(game: &Path, browser: Option<&OsStr>) -> Result<()> {
     let absent = || "no game running here; start one with thrum run";
     let address = fs::read_to_string(game.join(MARKER)).map_err(|_| absent())?;
     let socket = address
@@ -148,12 +150,11 @@ pub(super) fn open_running(game: &Path) -> Result<()> {
     if !response.ends_with(HEALTH) {
         return Err(absent().into());
     }
-    open(&format!("{address}/"))
+    open(&format!("{address}/"), browser)
 }
 
-fn open(address: &str) -> Result<()> {
-    let custom = std::env::var_os("THRUM_BROWSER");
-    let mut command = if let Some(program) = custom {
+fn open(address: &str, browser: Option<&OsStr>) -> Result<()> {
+    let mut command = if let Some(program) = browser {
         Command::new(program)
     } else if cfg!(target_os = "macos") {
         Command::new("open")
@@ -177,13 +178,14 @@ fn native(
     bridge: &Bridge,
     address: &str,
     stop: &AtomicBool,
+    browser: Option<&OsStr>,
 ) -> io::Result<()> {
     while !stop.load(Ordering::Relaxed) {
         let Some(mut client) = listener.try_accept()? else {
             thread::sleep(TICK);
             continue;
         };
-        if let Err(error) = native_session(&mut client, bridge, address, stop) {
+        if let Err(error) = native_session(&mut client, bridge, address, stop, browser) {
             let _reported = writeln!(io::stderr().lock(), "tools game link: {error}");
         }
         bridge.0.lock().expect("tools broker").disconnect();
@@ -196,6 +198,7 @@ fn native_session(
     bridge: &Bridge,
     address: &str,
     stop: &AtomicBool,
+    browser: Option<&OsStr>,
 ) -> io::Result<()> {
     client.set_timeouts(TICK)?;
     let mut line = Vec::new();
@@ -210,7 +213,7 @@ fn native_session(
         }
         match client.read_line(&mut line) {
             Ok(Some(message)) if message["event"] == "open_tools" => {
-                if let Err(error) = open(&format!("{address}/")) {
+                if let Err(error) = open(&format!("{address}/"), browser) {
                     let _reported = writeln!(io::stderr().lock(), "tools browser: {error}");
                 }
             }
