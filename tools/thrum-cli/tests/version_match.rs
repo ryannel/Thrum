@@ -123,7 +123,7 @@ fn refuses_stale_and_absent_locks(args: &[&str]) {
         "{message}"
     );
     assert_eq!(snapshot(&game.0), before);
-    fs::remove_file(game.0.join("stale-lock")).unwrap();
+    fs::remove_file(game.0.join("stale-lock")).expect("remove the stale-lock marker");
     let before = snapshot(&game.0);
     let refused = game.dispatch(args);
     assert!(!refused.status.success());
