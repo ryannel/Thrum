@@ -2622,7 +2622,45 @@
     },
     "WP25": {
       "definitions": "8af740416925e54029b2febfd0552834701edb7ff20de7eb711988e37ffed0e7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "98fed413930a995619fb9cde0f700dedb698d63f",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Game UI README fixture also pushes settings changes",
+              "item": "WP25.2",
+              "repeat": false
+            },
+            {
+              "name": "Fetch fixture no longer restores the original non-plan tree",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25.1 passes. The warm Mac check compiled three workspace packages, all selected, and the old launcher preserved all 299 retained test units. WP25.2 fails because the suite never pushes the game UI README alone, and the same fixture edit also removes earlier coverage of a settings change reverted during a fetch.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 75952,
+            "cached": 1128960,
+            "output": 9728,
+            "turns": 1
+          },
+          "at": "2026-12-03T01:16:20Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
