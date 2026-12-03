@@ -58,7 +58,7 @@ fn staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers() {
     ) else {
         return;
     };
-    let root = Scratch::new("lent-fault");
+    let root = Scratch::with_runner_cleanup("lent-fault");
     let loaders = LoaderDrain::default();
     let source = root.join("source");
     std::fs::create_dir_all(&source).expect("source");

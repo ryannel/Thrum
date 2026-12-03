@@ -382,7 +382,7 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
     else {
         return;
     };
-    let root = Scratch::new("lent-overlap");
+    let root = Scratch::with_runner_cleanup("lent-overlap");
     let loaders = LoaderDrain::default();
     let cook = fixture(root.path());
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
@@ -525,7 +525,7 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
     ) else {
         return;
     };
-    let root = Scratch::new("lent-texels");
+    let root = Scratch::with_runner_cleanup("lent-texels");
     let loaders = LoaderDrain::default();
     let cook = fixture(root.path());
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
@@ -715,7 +715,7 @@ fn placement_and_lease_switch_together_in_both_contribution_orders() {
         return;
     };
     for consumer_first in [false, true] {
-        let root = Scratch::new("lent-coupled");
+        let root = Scratch::with_runner_cleanup("lent-coupled");
         let loaders = LoaderDrain::default();
         let source = root.join("source");
         std::fs::create_dir_all(source.join("meshes")).expect("source");

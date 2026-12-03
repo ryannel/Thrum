@@ -211,3 +211,12 @@ fn open_admits_on_the_asked_backend_and_opens_the_restricted_profile() {
     );
     assert_eq!(opened.capabilities.generation(), 1);
 }
+
+#[cfg(target_os = "macos")]
+mod cooked_scratch;
+
+#[cfg(target_os = "macos")]
+#[test]
+fn terminated_cooked_scratch_preserves_live_case() {
+    cooked_scratch::run();
+}
