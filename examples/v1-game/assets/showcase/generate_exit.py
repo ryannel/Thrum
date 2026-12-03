@@ -134,18 +134,21 @@ NEAR_PATCHES = (
     (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
 )
 
-# Mixed pockets beyond the front of the lookout. On the first shallow
-# fall, the lip can mask the roots but not the splayed crowns. Keep taller
-# shapes there, leaving bare space between the two pockets and lower groups.
-# x, z, mesh, scale
-LIP_PROPS = (
-    (-34.2, -49.8, 1, 2.31), (-30.3, -48.6, 0, 1.66), (-39.5, -48.7, 2, 1.67),
-    (-43.2, -50.2, 1, 2.46), (-47.6, -48.9, 3, 1.67), (-43.4, -59.9, 1, 1.91),
-    (-46.3, -62.4, 0, 1.93), (-40.3, -61.9, 2, 1.55),
-    (17.8, -49.9, 1, 2.39), (22.1, -48.5, 0, 1.60), (25.8, -48.8, 2, 1.83),
-    (29.2, -50.2, 1, 2.46), (34.3, -48.6, 3, 1.72),
-    (39.0, -50.4, 1, 2.54), (44.0, -49.0, 2, 1.85), (41.0, -48.7, 0, 1.72),
-    (39.3, -59.1, 3, 1.91), (46.6, -61.4, 1, 2.10),
+# Hand place the first scatter where the lookout sees it. The taller
+# silhouettes are paired with lower companions, with open ground between
+# groups. Set the cactus yaw to expose the elbows, not stack them edge-on.
+# x, z, mesh, scale, optional authored yaw
+LOOKOUT_PROPS = (
+    (-43.3, -48.6, 1, 1.65, None), (-40.1, -49.0, 3, 1.87, .31),
+    (-35.5, -50.5, 2, 2.57, -.31), (-31.5, -48.1, 1, 1.44, None),
+    (-28.5, -48.4, 3, 1.56, 1.16), (-27.0, -47.6, 1, 1.23, None),
+    (20.6, -49.4, 2, 2.10, .37), (24.3, -48.1, 1, 1.44, None),
+    (26.8, -49.4, 3, 2.09, -.39), (31.7, -48.5, 0, 1.60, None),
+    (36.2, -48.2, 1, 1.50, None),
+    (45.7, -49.1, 1, 1.88, None), (48.5, -48.4, 2, 1.56, -.03),
+    (-31.7, -61.1, 1, 1.91, None), (-46.3, -62.4, 0, 1.93, None),
+    (-40.3, -61.9, 2, 1.55, None), (39.3, -59.1, 3, 1.91, None),
+    (46.6, -61.4, 1, 2.10, None),
 )
 
 
@@ -229,11 +232,13 @@ def generate_layout(terrain, keys):
     # Give close silhouettes room to read without a uniform minimum spacing
     # on the broader floor. Query adjacent bins only.
     occupied = {}
-    for x, z, mesh, scale in LIP_PROPS:
+    for x, z, mesh, scale, yaw in LOOKOUT_PROPS:
         assert clear_still_position(x, z, scale, keys), (x, z, scale)
         occupied.setdefault((math.floor(x / 8), math.floor(z / 8)), []).append((x, z, scale))
-        entities.append([mesh, rng.randrange(4), x, round(terrain.height(x, z), 4), z,
-                         round(rng.uniform(-math.pi, math.pi), 6), scale])
+        color = rng.randrange(4)
+        sampled_yaw = round(rng.uniform(-math.pi, math.pi), 6)
+        entities.append([mesh, color, x, round(terrain.height(x, z), 4), z,
+                         sampled_yaw if yaw is None else yaw, scale])
     for index in range(len(entities), COUNTS[0]):
         if index in RAIN_BOULDERS:
             x, z, yaw, scale, color = RAIN_BOULDERS[index]
@@ -405,23 +410,23 @@ def scrub():
 def cactus():
     def trunk(x, y, z):
         # A long upright with a short rounded cap rather than a pointed fan.
-        height = -.22 if y < -.75 else .10 if y < 0 else 1.81 if y < .75 else 2.01
+        height = -.22 if y < -.75 else .10 if y < 0 else 2.62 if y < .75 else 2.83
         return .29*x, height, .28*z
 
     def arm(sign, up, bend):
         def branch(x, y, z):
             if y < -.75:
-                stem, height = .14, .55
+                stem, height = .14, 1.26
             elif y < 0:
-                stem, height = bend, .75
+                stem, height = bend, 1.51
             elif y < .75:
-                stem, height = bend+.04, 1.43
+                stem, height = bend+.04, 2.11
             else:
-                stem, height = bend+.04, 1.56
+                stem, height = bend+.04, 2.27
             return sign*stem + .18*x, height+up, .20*z
         return lobe(4, 3, branch)
 
-    return [lobe(4, 3, trunk), arm(-1, .0, .60), arm(1, .17, .50)]
+    return [lobe(4, 3, trunk), arm(-1, .0, .70), arm(1, .24, .58)]
 
 
 def balloon():
@@ -463,10 +468,13 @@ def balloon():
 
 
 def standing_rock(x, y, z):
-    # Widen the section just below grade so the standing face continues
-    # through the terrain instead of resting on a narrow point.
-    height = .53*y + .21 if y < 0 else 1.51*y + .21
-    return .55*x + .19*max(y, 0), height, .56*z
+    # Keep a broad face above the sand. The upper ring carries the crest
+    # rather than narrowing to a spear tip. Offset the summit over one slab.
+    if y < 0:
+        return .72*x, .68*y + .23, .62*z
+    if y < .9:
+        return .87*x + .04, 1.38 + .29*y - .22*x + .15*z, .70*z
+    return .28, 1.88, -.16
 
 
 def write_props(output):
