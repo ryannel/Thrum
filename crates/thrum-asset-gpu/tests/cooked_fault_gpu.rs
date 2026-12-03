@@ -14,6 +14,7 @@ use thrum_asset_gpu::{
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::runtime::{FrameConfig, FrameHost};
 use thrum_render::synthetic::{SyntheticScene, SyntheticView};
+use thrum_test_support::Scratch;
 
 type Host = FrameHost<World, Source>;
 
@@ -57,8 +58,7 @@ fn staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers() {
     ) else {
         return;
     };
-    let root = std::env::temp_dir().join(format!("thrum-lent-fault-{}", std::process::id()));
-    std::fs::remove_dir_all(&root).ok();
+    let root = Scratch::new("lent-fault");
     let source = root.join("source");
     std::fs::create_dir_all(&source).expect("source");
     std::fs::create_dir_all(source.join("meshes")).expect("meshes");
@@ -243,5 +243,4 @@ fn staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers() {
         assert!(stats.staging_peak_bytes <= COPY_UNIT * STAGING_CHUNKS);
         assert!(stats.max_frame_copy_bytes <= COPY_UNIT);
     });
-    std::fs::remove_dir_all(root).expect("cleanup");
 }

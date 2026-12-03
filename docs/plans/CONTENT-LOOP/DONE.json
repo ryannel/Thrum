@@ -539,7 +539,7 @@
     {
       "id": "WP8",
       "name": "The four cooked test roots are removed on return or panic",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Each cooked root lives through its last reader and is removed when its case returns or unwinds.",
       "items": [
         {

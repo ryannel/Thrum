@@ -10,6 +10,7 @@ use thrum_asset_gpu::{
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::runtime::{FrameConfig, FrameHost, SurfaceOutput};
 use thrum_render::{capabilities::DeviceCapabilities, contribution::SceneContributions};
+use thrum_test_support::Scratch;
 use v1_game::{
     GameHost, GameScene, GameSetup, GameWorld,
     lent::{LentDiagnostic, LentWitness},
@@ -379,12 +380,8 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
     else {
         return;
     };
-    let root = std::env::temp_dir().join(format!(
-        "thrum-lent-overlap-{}-{compressed}-{remote}-{consumer_first}",
-        std::process::id()
-    ));
-    std::fs::remove_dir_all(&root).ok();
-    let cook = fixture(&root);
+    let root = Scratch::new("lent-overlap");
+    let cook = fixture(root.path());
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
     pollster::block_on(async {
@@ -491,7 +488,6 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
                 .all(|changed| !changed)
         );
     });
-    std::fs::remove_dir_all(root).expect("cleanup");
 }
 
 // Leased texels through commit, edit, capture, discard and recovery: each texture format and
@@ -526,12 +522,8 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
     ) else {
         return;
     };
-    let root = std::env::temp_dir().join(format!(
-        "thrum-lent-{}-{compressed}-{consumer_first}",
-        std::process::id()
-    ));
-    std::fs::remove_dir_all(&root).ok();
-    let cook = fixture(&root);
+    let root = Scratch::new("lent-texels");
+    let cook = fixture(root.path());
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
     pollster::block_on(async {
@@ -708,7 +700,6 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
         );
         assert_texels(&cook, &new_device, &new_queue, &witness, compressed);
     });
-    std::fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]
@@ -720,11 +711,7 @@ fn placement_and_lease_switch_together_in_both_contribution_orders() {
         return;
     };
     for consumer_first in [false, true] {
-        let root = std::env::temp_dir().join(format!(
-            "thrum-lent-coupled-{}-{consumer_first}",
-            std::process::id()
-        ));
-        std::fs::remove_dir_all(&root).ok();
+        let root = Scratch::new("lent-coupled");
         let source = root.join("source");
         std::fs::create_dir_all(source.join("meshes")).expect("source");
         std::fs::create_dir_all(source.join("textures")).expect("source");
@@ -847,6 +834,5 @@ fn placement_and_lease_switch_together_in_both_contribution_orders() {
             assert!(stats.max_frame_copy_bytes <= COPY_UNIT);
             assert!(stats.staging_peak_bytes <= COPY_UNIT * STAGING_CHUNKS);
         });
-        std::fs::remove_dir_all(root).expect("cleanup");
     }
 }
