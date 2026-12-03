@@ -22,11 +22,11 @@
   },
   "game_sdk_authoring_tool": {
     "scope": "GAME-SDK WP23 standalone authoring and scene restart",
-    "implementation": "The installed Rust tool creates and cooks games outside the engine checkout and shares its checked launch path with the checkout alias. A successful source rebuild returns to the running scene with its entry value when it can. On Mac this may reopen the native window. Keeping the original AppKit window belongs to WP30.",
-    "correctness": "Outside-game proofs cover Git-resolved templates, typed scene and value restoration, and stale carried names that remain dead after restart. The scene proof distinguishes two scene types named Level in different modules. Chrome starts once per navigation and the Mac proof covers four diagnosed fallbacks. Command guards cover version and revision refusals before cooking or building, including in a nested Cargo workspace.",
-    "visuals": "Submitted frames show steering and live sheet edits on both targets, continued Mac rendering after a refused source edit, and a newly named sheet rendered after a source rebuild within the same Mac tool session. The templates' look is outside this proof.",
+    "implementation": "The installed Rust tool creates and cooks games outside the engine checkout and shares its checked launch path with the checkout alias. The live watcher checks SDK agreement before each cook and retries work refused during a pin change. A successful source rebuild returns to the running scene with its entry value when it can. On Mac this may reopen the native window. Keeping the original AppKit window belongs to WP30.",
+    "correctness": "Outside-game proofs cover Git-resolved templates, typed scene and value restoration, and stale carried names that remain dead after restart. The scene proof distinguishes two scene types named Level in different modules. Chrome starts once per navigation and the Mac proof covers four diagnosed fallbacks. Command guards cover version and revision refusals before cooking or building, including in a nested Cargo workspace. Both targets retained the store HEAD under stale and Cargo-generated alternate locks, and Chrome retained its served generation.",
+    "visuals": "Submitted frames show steering and live sheet edits on both targets. Under a refused SDK pin the same game kept steering with the last accepted sprite and drew the pending edit after pin restoration. The templates' look is outside this proof.",
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU for function. No device performance measurements were taken.",
-    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP23/review2-index.md"
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md"
   },
   "game_sdk_levels": {
     "scope": "GAME-SDK WP12 typed content, fixed collision, followed 2D moves and Skylark's windowless rules",

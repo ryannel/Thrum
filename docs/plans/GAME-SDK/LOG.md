@@ -1351,3 +1351,8 @@
 
 - The matching control ran four installed-tool dispatches under one ten-second deadline. Each command now has its own test in the same binary, with the same matching, mismatching and lockfile assertions. The old-store test seeds the unsupported HEAD directly and checks that one dispatch publishes the portable sheet and drops the stale file.
 - The unchanged item command passed three times in a clean Mac checkout with a stripped environment. All 15 cases passed on each run. WP23.5 also passed. [Clean-checkout evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/version-match-per-command-final.log)
+
+### WP23 live asset cook review repair
+
+- The installed tool now admits each live cook against the current SDK. A refused cook leaves the existing store and server serving the last accepted generation, and reconciliation retries the pending art when the SDK matches again. Idle sweeps do not ask Cargo to resolve the game.
+- All seven item checks passed. On Metal and Chrome WebGPU, both stale and Cargo-generated alternate locks kept steering and retained the accepted sprite and HEAD after an art save. Chrome kept the same asset generation and page. Restoring the matching resolution published and displayed the pending art on both targets. [Target and CPU evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md)
