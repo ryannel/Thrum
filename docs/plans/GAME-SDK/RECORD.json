@@ -3090,7 +3090,17 @@
           "output": 41663,
           "turns": 1
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "Fix the shared asset-handle decoder and preserve a held physical binding when linked input releases. Both defects violate WP28.3 as written.",
+          "host": "codex",
+          "at": "2026-12-03T17:29:57Z"
+        }
+      ],
+      "counted_from": "2026-12-03T17:29:57Z",
+      "counted_after": 4
     },
     "WP29": {
       "definitions": "a933989a28f9e1297903e11369188670527309f4d73b19064558f02282e97d45",
