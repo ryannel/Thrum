@@ -220,3 +220,28 @@ mod cooked_scratch;
 fn terminated_cooked_scratch_preserves_live_case() {
     cooked_scratch::run();
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn scratch_owner_removes_root_when_case_never_reads_its_path() {
+    use std::{fs, io, process::Stdio};
+
+    let parent = super::Scratch::new("closed-startup-pipe");
+    let (reader, writer) = io::pipe().unwrap();
+    // Make the lost-reader case deterministic. The owner has no reader even before mktemp.
+    drop(reader);
+    let status = super::scratch::owner_command(parent.path(), "unclaimed")
+        .stdin(Stdio::null())
+        .stdout(writer)
+        .status()
+        .unwrap();
+    let remaining: Vec<_> = fs::read_dir(parent.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert!(
+        remaining.is_empty(),
+        "scratch owner exited with {status} and left {remaining:?}"
+    );
+    assert!(status.code().is_some_and(|code| code != 0), "{status}");
+}

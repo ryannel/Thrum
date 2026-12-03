@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(target_os = "macos")]
 mod runner;
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use runner::owner_command;
 
 /// A new, empty folder under the system's temporary folder, removed with its contents when dropped, including
 /// when the test panics.
