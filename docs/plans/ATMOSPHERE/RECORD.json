@@ -1821,7 +1821,35 @@
     },
     "WP18": {
       "definitions": "ffbb528eada0218d194c88cf0ca113ac3a060dc2f83fd83197c25153f1b2ced4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "1efb5ae8a6f7bab098604a7acb596f0466ee9649",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP18-review.md",
+          "items": {
+            "WP18.1": "pass",
+            "WP18.2": "pass",
+            "WP18.3": "pass"
+          },
+          "summary": "WP18 passes all three items. On Apple MetalFX, portable Metal TAAU and hardware Chrome, the balloons and land share the changing light, the low Sun casts shadows that follow the dunes, and its filled disk disappears behind the ridge. Both native matrices and all four Chrome exact comparisons passed. A thin, intermittent outline on the far ridge merits a separate reconstruction follow-up.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 188535,
+            "cached": 11422720,
+            "output": 25266,
+            "turns": 1
+          },
+          "at": "2026-12-03T03:32:26Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock ATMOSPHERE WP18. The builder wrote: A planner-approved lighting approach is needed to restore depth at ridge cov",
@@ -1853,6 +1881,13 @@
           "output": 100716,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1efb5ae8a6f7bab098604a7acb596f0466ee9649",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP18-review.md",
+        "checked": "bd29c01f61a6141e2b00db8da98553ce4d586f29",
+        "at": "2026-12-03T03:32:26Z"
       }
     }
   },
