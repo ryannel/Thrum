@@ -92,7 +92,7 @@ pub trait SettingFields: Clone + Default + PartialEq + Send + 'static {
     fn validate_fields(&self) -> Result;
 
     /// Restore a readout from this screen's machine file, not from a panel edit.
-    fn restore_readout(&mut self, field: &str, value: &Json) -> Result;
+    fn restore_readout(&mut self, field: &str, value: &StoredReadout) -> Result;
 }
 
 /// An editable value in the settings panel.
@@ -202,7 +202,7 @@ impl Panel {
     #[doc(hidden)]
     pub fn stored_readout(&mut self, key: &str, label: &str, value: &impl ReadoutField) -> Result {
         self.readout(key, label, value.display_value())?;
-        self.readouts.insert(key.to_owned(), value.stored_value());
+        self.readouts.insert(key.to_owned(), value.stored_value().0);
         Ok(())
     }
 
@@ -338,15 +338,19 @@ impl SliderField for Num {
     }
 }
 
+/// A stored readout passed between the settings owner and its derive.
+#[doc(hidden)]
+pub struct StoredReadout(Json);
+
 /// Numeric settings readouts use the panel's display precision and their own storage precision.
 #[doc(hidden)]
 pub trait ReadoutField: Sized {
     /// Numeric value shown by the typed controls model.
     fn display_value(&self) -> f32;
     /// Exact value to write to the machine file.
-    fn stored_value(&self) -> Json;
+    fn stored_value(&self) -> StoredReadout;
     /// Decode the stored value without treating it as a user edit.
-    fn from_stored(value: &Json) -> Result<Self>;
+    fn from_stored(value: &StoredReadout) -> Result<Self>;
 }
 
 macro_rules! readout_field {
@@ -354,16 +358,16 @@ macro_rules! readout_field {
         impl ReadoutField for $ty {
             fn display_value(&self) -> f32 { $display(*self) }
 
-            fn stored_value(&self) -> Json {
-                serde_json::to_value(self).unwrap_or_else(|_| Json::String(self.to_string()))
+            fn stored_value(&self) -> StoredReadout {
+                StoredReadout(serde_json::to_value(self).unwrap_or_else(|_| Json::String(self.to_string())))
             }
 
-            fn from_stored(value: &Json) -> Result<Self> {
-                if let Some(text) = value.as_str() {
+            fn from_stored(value: &StoredReadout) -> Result<Self> {
+                if let Some(text) = value.0.as_str() {
                     return text.parse().map_err(|error: <$ty as std::str::FromStr>::Err|
                         Error::invalid("readout", error.to_string()));
                 }
-                serde_json::from_value(value.clone())
+                serde_json::from_value(value.0.clone())
                     .map_err(|error| Error::invalid("readout", error.to_string()))
             }
         }
@@ -383,11 +387,11 @@ impl ReadoutField for Num {
         self.float()
     }
 
-    fn stored_value(&self) -> Json {
+    fn stored_value(&self) -> StoredReadout {
         self.float().stored_value()
     }
 
-    fn from_stored(value: &Json) -> Result<Self> {
+    fn from_stored(value: &StoredReadout) -> Result<Self> {
         Ok(f32::from_stored(value)?.into())
     }
 }
@@ -405,7 +409,7 @@ pub(crate) struct Local {
     unchanged: fn(&dyn Any, &dyn Any) -> bool,
     declare: fn(&dyn Any, &str, &mut Panel) -> Result,
     edit: fn(&mut dyn Any, &str, SettingValue) -> Result,
-    restore_readout: fn(&mut dyn Any, &str, &Json) -> Result,
+    restore_readout: fn(&mut dyn Any, &str, &StoredReadout) -> Result,
 }
 
 #[derive(Clone, Copy)]
@@ -466,17 +470,17 @@ impl Local {
         field: &str,
         panel: &Panel,
         key: &str,
-        value: &Json,
+        value: Json,
     ) -> Result {
         if panel.readouts.contains_key(key) {
-            (self.restore_readout)(screen.setting_mut(self.kind), field, value)
+            (self.restore_readout)(screen.setting_mut(self.kind), field, &StoredReadout(value))
         } else {
             let value = match value {
                 Json::Number(_) => SettingValue::Number(
-                    serde_json::from_value(value.clone())
+                    serde_json::from_value(value)
                         .map_err(|error| Error::invalid(key, error.to_string()))?,
                 ),
-                Json::Bool(value) => SettingValue::Toggle(*value),
+                Json::Bool(value) => SettingValue::Toggle(value),
                 _ => return Ok(()),
             };
             self.edit(screen, field, value)

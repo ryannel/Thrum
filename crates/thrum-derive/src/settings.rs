@@ -222,7 +222,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 ::thrum::__derive::SettingFields::validate_fields(self)
             }
 
-            fn restore_readout(&mut self, field: &str, _value: &::thrum::__derive::SettingJson) -> ::thrum::Result {
+            fn restore_readout(&mut self, field: &str, _value: &::thrum::__derive::StoredReadout) -> ::thrum::Result {
                 #restore
             }
 

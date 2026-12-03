@@ -249,7 +249,6 @@ pub mod __derive {
     pub use crate::dev::{ActionEdit, FieldValue, field_missing, fields_value};
     pub use crate::level::{GlyphSpawn, TileSpawn};
     pub use crate::rule::PhaseSelection;
-    pub use serde_json::Value as SettingJson;
     #[cfg(feature = "dev")]
     pub use serde_json::Value as DevValue;
 
@@ -280,6 +279,8 @@ pub mod __derive {
     pub use crate::scene::authored::{ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
-    pub use crate::settings::{Panel, ReadoutField, SettingFields, SettingValue, SliderField};
+    pub use crate::settings::{
+        Panel, ReadoutField, SettingFields, SettingValue, SliderField, StoredReadout,
+    };
     pub use thrum_derive::{rules_dependency, rules_sources};
 }

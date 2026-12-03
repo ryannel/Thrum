@@ -40,7 +40,7 @@ impl TestGame {
                 continue;
             };
             let (_, field) = settings::split(&key)?;
-            setting.restore(&mut self.screen, field, &panel, &key, &value)?;
+            setting.restore(&mut self.screen, field, &panel, &key, value)?;
         }
         self.persist_settings()
     }
