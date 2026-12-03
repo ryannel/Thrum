@@ -122,7 +122,7 @@ pub(crate) fn scene() -> Result<SyntheticScene, thrum_render::error::RenderError
             [0.63, 0.58, 0.52],
             [0.60, 0.55, 0.49],
             [0.57, 0.53, 0.49],
-            [0.65, 0.60, 0.54],
+            [0.87, 0.78, 0.66],
         ],
         [
             [0.60, 0.101, 0.039],
