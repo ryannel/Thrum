@@ -86,6 +86,12 @@ enum Duration {
     Until(TickNumber),
 }
 
+impl Duration {
+    fn expired_at(self, tick: TickNumber) -> bool {
+        matches!(self, Self::Until(deadline) if tick >= deadline)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct DealName {
     name: &'static str,
@@ -535,10 +541,7 @@ impl Book {
     ) {
         let seated = |player| players.iter().any(|current| current == player);
         self.waiting.retain(|waiting| seated(waiting.reply.player));
-        self.end_parts(
-            |entry| matches!(entry.duration, Duration::Until(deadline) if tick >= deadline),
-            notices,
-        );
+        self.end_parts(|entry| entry.duration.expired_at(tick), notices);
         self.entries.retain_mut(|entry| {
             entry.hands.retain(|hand| seated(hand.player));
             if entry.ended {
@@ -746,6 +749,7 @@ pub struct OfferScratch<T> {
     roster: crate::player::Roster,
     away: crate::Away,
     entry: u64,
+    tick: TickNumber,
     error: Option<Error>,
     kind: PhantomData<T>,
 }
@@ -759,6 +763,7 @@ impl<T> Default for OfferScratch<T> {
             roster: crate::player::Roster::default(),
             away: crate::Away::default(),
             entry: 0,
+            tick: TickNumber(0),
             error: None,
             kind: PhantomData,
         }
@@ -766,7 +771,8 @@ impl<T> Default for OfferScratch<T> {
 }
 
 impl<T: Data> Offers<'_, T> {
-    /// Open a question and return its identity.
+    /// Open a question and return its identity. If its deadline has already been
+    /// reached, the identity is still distinct but no hand is opened.
     ///
     /// ```
     /// fn ask(mut offers: thrum::Offers<u32>) { offers.open(thrum::Offer::to_all().choices([1, 2])); }
@@ -803,6 +809,9 @@ impl<T: Data> Offers<'_, T> {
             common = Some(values);
         }
         self.0.book.next = self.0.book.next.saturating_add(1);
+        if offer.duration.expired_at(self.0.tick) {
+            return id;
+        }
         let mut active = Active {
             id,
             audience: offer.audience,
@@ -990,7 +999,8 @@ unsafe impl<T: Data> Param for Offers<'_, T> {
         state.allowed.clone_from(&context.candidate.deal_names);
         state.roster.clone_from(&context.candidate.state.roster);
         state.away = context.candidate.state.away;
-        state.entry = context.candidate.state.scene_entered;
+        state.entry = context.candidate.state.scene_entry;
+        state.tick = context.tick.number();
         state.error = None;
         Ok(())
     }

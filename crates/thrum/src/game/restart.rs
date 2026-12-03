@@ -23,20 +23,19 @@ pub(crate) struct EntryCounts {
 }
 
 impl EntryCounts {
-    pub(crate) fn at_entry(self, state: &State) -> Self {
+    pub(crate) fn at_entry(state: &State) -> Self {
         Self {
             entity: state.next_entity,
             piece: state.level.identity_count(),
-            scene: self.scene.checked_add(1).expect("scene identity exhausted"),
+            scene: state.scene_entry,
             stays: state.roster.identity_counts(),
         }
     }
 
     pub(super) fn restore(self, state: &mut State) {
-        state.entry_counts = Some(Self {
-            scene: self.scene.saturating_sub(1),
-            ..self
-        });
+        state.entry_counts = Some(self);
+        // Installation advances the count for the entry that is being rebuilt.
+        state.scene_entry = self.scene.saturating_sub(1);
         state.next_entity = self.entity;
         Arc::make_mut(&mut state.level).restore_identity_count(self.piece);
         state.roster = crate::player::Roster::restarting(self.stays);
@@ -183,6 +182,9 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::prelude::{
+        Offer, OfferId, Offers, PlayerStatus, Players, PlayersMut, Res, ResMut, Scenes,
+    };
     use crate::{Scene, SceneType};
 
     #[derive(crate::Scene, Default)]
@@ -262,5 +264,77 @@ mod tests {
             line.contains("Award: its fields changed") && line.contains("First instead"),
             "{line}"
         );
+    }
+
+    #[test]
+    fn a_carried_offer_id_stays_dead_through_tool_restore() -> Result {
+        #[derive(crate::Scene)]
+        struct Results(OfferId);
+
+        #[derive(crate::Resource, Default)]
+        struct Score(OfferId, u32);
+
+        fn carry(mut offers: Offers<'_, u32>, mut scenes: Scenes<'_>) {
+            scenes.go_to(Results(offers.open(Offer::to_each_player().choices([41]))));
+        }
+
+        fn deal(
+            mut offers: Offers<'_, u32>,
+            mut players: PlayersMut<'_>,
+            mut score: ResMut<'_, Score>,
+        ) {
+            players.add_bot();
+            score.0 = offers.open(Offer::to_each_player().choices([41]));
+        }
+
+        fn game() -> Game {
+            Game::new("Offer IDs across tool restore")
+                .scene(|scene: &mut Scene<First>| {
+                    scene.on_enter(carry);
+                })
+                .scene(|scene: &mut Scene<Results>| {
+                    scene.resource(Score::default());
+                    scene.on_enter(deal);
+                })
+        }
+
+        let mut previous = game().start_for_tool(None, None)?;
+        previous.step()?;
+        let carried = previous.scene::<Results>()?.0;
+        let entry = previous.authority.state.scene_entry;
+        let record = Restart::record(&previous).expect("an entered Results scene");
+        let mut restored = game().start_for_tool(None, Restart::read(&record))?;
+        assert_eq!(restored.scene::<Results>()?.0, carried);
+        restored.step()?;
+
+        let (stale, awards) = restored.run(
+            |mut offers: Offers<'_, u32>, players: Players<'_>, value: Res<'_, Results>| {
+                let bot = players
+                    .iter()
+                    .find(|&p| players.status(p) == PlayerStatus::Bot)
+                    .unwrap();
+                let accepted = offers.answer_for(bot, value.0, 41);
+                (accepted, offers.accept().count())
+            },
+        )?;
+        assert_eq!((stale, awards), (false, 0));
+        assert_eq!(restored.authority.state.scene_entry, entry);
+        assert_ne!(restored.resource::<Score>()?.0, carried);
+
+        let accepted = restored.run(
+            |mut offers: Offers<'_, u32>, players: Players<'_>, mut score: ResMut<'_, Score>| {
+                let bot = players
+                    .iter()
+                    .find(|&p| players.status(p) == PlayerStatus::Bot)
+                    .unwrap();
+                let accepted = offers.answer_for(bot, score.0, 41);
+                score.1 += offers.accept().map(|answer| answer.choice).sum::<u32>();
+                assert_eq!(offers.accept().count(), 0);
+                accepted
+            },
+        )?;
+        assert!(accepted);
+        assert_eq!(restored.resource::<Score>()?.1, 41);
+        Ok(())
     }
 }

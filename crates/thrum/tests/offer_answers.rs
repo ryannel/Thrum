@@ -173,3 +173,54 @@ fn a_tied_vote_reports_the_first_listed_choice_and_the_waiting_seat() -> Result 
     assert!(!tally.everyone_answered());
     Ok(())
 }
+
+#[test]
+fn expired_at_opening_neither_accepts_a_bot_answer_nor_blocks_the_next_hand() -> Result {
+    fn offer_on_tick_three(
+        tick: Tick,
+        mut offers: Offers<'_, Card>,
+        players: Players<'_>,
+        mut board: ResMut<'_, Board>,
+    ) {
+        if tick.number() != Tick::test(3).number() {
+            return;
+        }
+        let bot = players
+            .iter()
+            .find(|&player| players.status(player) == PlayerStatus::Bot)
+            .expect("seated bot");
+        for deadline in [Tick::test(2).number(), tick.number()] {
+            let expired = offers.open(
+                Offer::to_each_player()
+                    .choices([Card::First])
+                    .expires(deadline),
+            );
+            assert!(!offers.answer_for(bot, expired, Card::First));
+            assert!(offers.pending(bot).is_none());
+            assert!(offers.pending(Player::FIRST).is_none());
+        }
+        board.each = offers.open(
+            Offer::to_each_player()
+                .choices([Card::First, Card::Second])
+                .expires(Tick::test(4).number()),
+        );
+        assert!(offers.answer_for(bot, board.each, Card::Second));
+    }
+
+    let mut game = Game::new("Offer deadline")
+        .resource(Board::default())
+        .scene(|scene: &mut Scene| {
+            scene.rules((offer_on_tick_three, award));
+        })
+        .test()?;
+    let bot = game.add_bot()?;
+    game.step_ticks(3)?;
+    let live = game.resource::<Board>()?.each;
+    game.screen().reply(live, Card::First);
+    game.step()?;
+    assert_eq!(
+        game.resource::<Board>()?.wins,
+        List::from([(bot, live, Card::Second, Tick::test(3).number())])
+    );
+    Ok(())
+}
