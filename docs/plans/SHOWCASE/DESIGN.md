@@ -87,10 +87,12 @@ a picture.
    terrain that ships.
 6. WP11, built after WP7 and before `ATMOSPHERE` WP18: the exit scene alone gets its own terrain west of the
    lookout, with a broken rim, a visible drop and land at several depths. It closes on its data and row checks.
-7. WP10, built after `ATMOSPHERE` WP18 and `CONTENT-LOOP` WP9 and before WP8: scatter that reads and balloons adrift in groups.
+7. WP10, built after `ATMOSPHERE` WP18 and `CONTENT-LOOP` WP9 and before WP8, proves the retained textured
+   exit's prop layout, standing-rock bindings, row comparisons and culling equality.
 8. WP12, parked until after WP8: the cliff and banks west of the lookout read as weathered rock by day and at
    dusk, shaped by a terrain-detail technique chosen from research.
 9. WP13, after WP12: the row comparisons and culling receipts are retaken on WP12's root.
+10. WP14, parked after WP8, owns the near slope on ordinary departure and the two visual inspections moved from WP10.
 
 **Not built here:** level of detail for entities; entities that turn or animate; the iPhone simulator as a row; a live culling switch;
 sea or clouds; anything published to the website. Performance tuning belongs to the phase the brief puts after
@@ -442,10 +444,10 @@ empty set. Binding the boulder row as well includes the weather witness boulders
 comparison. CONTENT-LOOP WP9 proves the renderer samples the bound row and restores the default on
 an unbound row. [Cooked row material](../CONTENT-LOOP/DESIGN.md#base-colour-on-a-cooked-mesh-row-wp9)
 
-On each row, watch the whole ordinary departure first, ticks 144–216 at 1× and playback size.
+For WP14's inspections on each row, watch the whole ordinary departure first, ticks 144–216 at 1× and playback size.
 Judge the exposed stone at the left edge, cactus, scrub and open ground together as the camera clears
 the lip. Compare the matched material-off/on takes there for weathering visible at player distance.
-Keep shape, UVs, transforms, tint, lighting and camera identical and retain both takes and their
+Keep the soil, shape, UVs, transforms, tint, lighting and camera identical and retain both takes and their
 identities. Then judge each rock in its full fast-yaw frame at playback size. At tick 180, does the
 face of slot 1504 beside the cactus read as weathered desert stone? At tick 210, does the face of
 slot 1506 on the opposite shoulder also read as weathered stone? Look for exposed bedding and chipped
@@ -454,45 +456,31 @@ the material on Portable Metal before retaking the selected cook on both Mac rec
 Chrome. Keep the original route cameras, six stop cues, weather witness boulders and Ground surface
 field, and leave the west cliff and wash banks to WP12.
 
-**Final departure trial, 3 December.** Resume `build/showcase-14c99807` at `8c83c0145673`.
+**Final departure trial, 3 December.** The trial started from `build/showcase-14c99807` at `8c83c0145673`.
 The ordinary rock material comparison and both fast-yaw faces read on that checkpoint. At tick 216
 the centre and right of the lower slope still show strings of isolated stones on nearly uniform sand.
 Moving the stones into broken strands and changing the plant silhouettes were separate failed
-diagnostics. Use the retained checkpoint's layout. [Graded-scatter comparison](../../../.orchestrate/evidence/SHOWCASE/WP10/graded-scatter/README.md)
+diagnostics. The trial kept the retained checkpoint's layout. [Graded-scatter comparison](../../../.orchestrate/evidence/SHOWCASE/WP10/graded-scatter/README.md)
 
-Author one change to the forward exit terrain's base colour. Use the existing offline scatter layout
-to place broad, irregular patches of stony soil that grade into sand across the foreground and lower
-slope. Soil should carry from stone groups through scrub margins into open ground. A line or halo
-under each prop would repeat the fault. The rocky desert in Horizon Forbidden West shows terrain
-materials varying with the rocks around them. Bake this relationship into exit content through the
-existing cooked terrain material. Keep the variation local in world space so the repeating ground
-texture cannot repeat it across the valley. Scene lighting supplies all light and shadow.
+The trial baked the existing scatter layout into the forward terrain's cooked base colour. The aim was
+for stony soil to carry from stone groups through scrub margins into open sand down the slope, as
+terrain materials vary with the rocks around them in Horizon Forbidden West. The variation was local
+in world space and scene lighting supplied the light and shadow.
 [Terrain artist's breakdown](https://tomjacobs101.artstation.com/projects/PeBY5Z)
 
-The trial spends no geometry. Preserve terrain and prop geometry, all 8,500 still placements and
-1,500 balloon loops, the existing entity rows and visibility paths, and the 480,000-triangle
-population ceiling before culling. Keep the authored standing-rock texture bound to exactly 1504
-and 1506. Preserve both Ground weather witnesses and their surface field, the bare valley, WP12's
-west views, the three route cameras and the six stop cues. Further plant variants and scatter edits
-are outside this trial.
+The full fixed Portable Metal departure on the trial build `e924accd2` fell short. At ticks 192–216,
+smooth brown patches covered the centre and right of the lower slope. Independent review agreed.
+That result ended pre-exit visual trials on this slope. [Trial take and build identity](../../../.orchestrate/evidence/SHOWCASE/WP10/soil-trial/README.md)
 
-Screen the full fixed departure (ticks 144–216, 1×, playback size) on Portable Metal against the
-retained take with the same layout and rock material. If it reads as a plausible shipped desert
-scene, judge the same candidate on Apple Tile Metal and hardware Chrome. Keep the soil identical
-in both arms of the standing-rock material comparison. A whole-departure failure at the screen,
-on either other row, or in independent review ends pre-exit visual work on this slope. Save the
-failing take, row, ticks and build identity and return the finding to the planner.
+V1 retains the textured checkpoint on `build/showcase-960859df` at `381164862ff3`. WP10 closes on
+WP10.1 and WP10.4–WP10.6 using the selected build's layout, binding, comparison and culling proofs.
+WP8.12 still requires that closure. WP8.8 joins the per-arm receipts to the build, layout, flythrough
+and publication it claims because the layout is embedded in the game binary.
+[Selected build's captures, sizing and receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/README.md)
 
-On failure, select the retained textured checkpoint for the exit. Following the WP11/WP12 split,
-the planner moves the outstanding WP10.2/WP10.3 visual inspections into a parked SHOWCASE package
-after WP8. WP10 closes on its layout, binding, comparison and culling proofs on the selected
-build. WP8.12 still requires that WP10 closure. WP8.8 needs the per-arm receipts for the build,
-layout, route and publication it claims. WP8.10 and the maturity ledger name the near-slope defect
-and its post-exit owner alongside the west-rock defect. WP8 judges its other stills, lighting,
-motion and cadence on the selected scene. If the trial passes all three rows, finish WP10 on the
-new cook under its existing six items. In either case renew affected captures, sizing, calibration
-and culling evidence for the selected build. The cooked root alone cannot identify a layout embedded
-in the game binary.
+WP14 owns the retained build's near-slope defect. Its two parked inspections carry WP10.2 and WP10.3
+in full after WP8. WP8 records the defect and judges its other stills, lighting, motion and cadence
+on the selected scene.
 
 The retained WP10 layout already groups the bounded balloon loops with clear sky between them.
 Preserve the 1,500 loop records and their motion during the material repair.
@@ -1000,9 +988,10 @@ an exact comparison is a proposal in this log, and the builder ends `BLOCKED nee
 One page, `.orchestrate/evidence/SHOWCASE/V1-EXIT.md`: each clause of the V1 exit and of gate G7 with its evidence at the
 claimed commit, the rows it ran on and its status as implementation, correctness, visuals and device, kept apart;
 the visual digest; platform status, the iPhone simulator's taken from the modules that proved it; known defects,
-among them [the close form of the rock west of the lookout](#the-west-views-rock-wp12-and-wp13), which WP12
-owns; and the physical-device runs owed. The maturity ledger and the README are brought to match it. The brief is the
-owner's page and is not edited.
+and the physical-device runs owed. The exit record and maturity ledger identify WP12 as the owner of
+[the close form of the rock west of the lookout](#the-west-views-rock-wp12-and-wp13) and WP14 as the owner of
+[the isolated stones on nearly uniform sand on the lower departure slope](#readable-scatter-and-balloons-wp10).
+Bring the maturity ledger and README into line with the exit record. The brief is the owner's page and is not edited.
 
 **Mac motion in the exit record.** The exit uses `APPLE-PRESENTATION` WP11's paired proof and WP18's
 output-scale reporting. Cite WP8.6 for windowed 120 Hz and WP8.14 for the cadence achieved at full screen.
@@ -1118,6 +1107,8 @@ before it trusts any frame.
   the review moves to Claude.
 - **Attended setup.** Three items in WP8 need the built-in display unlocked and awake. The agent runs and reviews;
   the owner does nothing else. Console state is recorded and is never a pass condition elsewhere.
+- **WP8 day sweep.** Exercise the sweep through native and browser capture on the selected exit root.
+  Gather fixed stills ahead of the quiet sitting and use the sitting for real-time takes and capture-off timing.
 - **Storage.** Scratch in `tmp/showcase-<work-package>/`; selected evidence in `.orchestrate/evidence/SHOWCASE/`.
 
 ## Open questions

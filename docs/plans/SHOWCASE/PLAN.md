@@ -1,29 +1,21 @@
 # SHOWCASE plan
 
-Closes gate G7 and the V1 exit: the exit scene on the Mac's two recipes and in Chrome, reviewed, with its closing
-record. Work packages run in the order WP5, WP6, WP9, WP7, WP11, WP10, WP8, then WP12 and WP13, which are
-parked until after the exit. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
-[module list](../ARCHITECTURE.md)
+WP10 supplies the retained textured exit for WP8 to review on both Mac recipes and in hardware Chrome.
+WP8 closes G7 and V1. WP12, WP13 and WP14 are parked after the exit.
 
-The launch, the six stops and the route check were built before the loop as work packages M1 to M4
-([record](../../../.orchestrate/evidence/SHOWCASE/ROUTE-SLICE-RECORD.md)), so this plan starts at WP5. Read
-[Mechanisms](DESIGN.md#mechanisms), [Limits for every work package](DESIGN.md#limits-for-every-work-package),
-[Proof and builder handoff](DESIGN.md#proof-and-builder-handoff) and
-[Exact baselines](../ARCHITECTURE.md#exact-baselines) before starting any work package.
+Use the [done-when file](DONE.json) for each package's criteria and the [module list](../ARCHITECTURE.md)
+for its interfaces. Before building, read the [mechanisms](DESIGN.md#mechanisms),
+[limits](DESIGN.md#limits-for-every-work-package), [proof and builder handoff](DESIGN.md#proof-and-builder-handoff)
+and [exact baselines](../ARCHITECTURE.md#exact-baselines). Previous decisions and reviews are in the [log](LOG.md).
 
 ## Open for the human
 
-- Assumption: the exit closes on the agents' reviews and the records taken on the built-in display, as brief decisions 2 and 4 say, and the owner's own acceptance of the showcase's look is not an item. The other choice adds one item to WP8 that waits for the owner to walk the route and say yes.
-- Assumption: the 8,500 still entities are desert props (boulders, scrub, cacti and standing rocks) and the 1,500 movers are hot-air balloons adrift over the valley. No entity is a character or an animal, because an entity cannot turn or animate in V1. The layout is generated data, so another concept that only translates swaps in by regenerating.
-- Assumption: the exit scene holds exactly 10,000 entities and 1,500 movers, the counts the game already steps, inside the brief's "1,000–2,000 movers".
-- Assumption: "MetalFX, EDR and a quality governor" stay in the exit, so WP7 and WP8 wait for `APPLE-PRESENTATION`'s paired proof, WP11, and through it for WP4 to WP12. Closing V1 without them would change the exit, which is the owner's call.
-- Assumption: "the same scene in Chrome" means the same cooked publication, layout, route and controls. Texture variant, reconstructor and display range differ by row, and the exit record says how.
-- Assumption: the three rows are held to showing the same scene and looking alike, not to the same pixels (the lead's ruling of 26 November 2026, on the owner's bar of 17 November). Between rows the median grid cell stays within one 8-bit code, and edges and fine detail may differ by three times what the reconstructors were measured to differ by at that stop. Each row is also held to its own baseline at one code. The other choice corrects MetalFX and TAAU until every row fits one code.
-- Assumption: prop detail is sized to fit the Mac's 120 Hz refresh interval at 1920×1080. Chrome's frame time is recorded and sizes nothing.
-- Assumption: before WP8 the movers' motion is judged tick by tick, from captures of every tick, and real-time takes are a tripwire record labelled with the machine's load (the lead's reading of the owner's bar of 17 November). Stutter at 1x is judged in WP8, with the other builders paused. A late frame in WP7's records that the load makes impossible to explain is listed as unresolved and answered in that WP8 sitting. The other choice judges real-time takes in WP5 and wants a cause for every late frame in WP7, and each waits for a quiet machine.
-- Assumption: the exit scene is not run on the iPhone simulator, which gate G7 does not name. The exit record reports the simulator's status from the modules that proved it.
-- Assumption: the V1 exit closes with the close form of the rock west of the lookout listed as a known defect, and that look is judged after the exit, in WP12 (the lead's ruling of 2 December 2026, under the owner's words that day to push the hard visual work till last). The other choice holds WP11, `ATMOSPHERE` WP18 and the exit until the rock passes review.
-- Assumption: the land west of the lookout is reshaped in the exit scene alone, which gets its own terrain: a broken rock rim, mesas or buttes in the middle distance and dunes on the far floor. The bare valley, its baselines and the six stops' hours and views stay as they are. The other choice reshapes the valley itself, which moves five registered exact image sets and other modules' data authored on its ground, for a view only the exit is judged on.
+- Assumption: agent reviews and records from the built-in display close the exit under brief decisions 2 and 4.
+- Assumption: the exit has 8,500 desert props and 1,500 drifting hot-air balloons. Prop detail is sized for the Mac's 120 Hz interval at 1920×1080. Chrome's frame time is recorded separately.
+- Assumption: MetalFX, EDR and the quality governor remain part of the exit, with the paired proof from APPLE-PRESENTATION WP11.
+- Assumption: all three rows share the publication, layout, route and controls. The exit record identifies each row's texture variant, reconstructor and display range. Apply the [row comparison criteria](DESIGN.md#what-the-three-rows-are-held-to-wp75).
+- Assumption: WP8 judges real-time stutter at 1× in the quiet sitting and resolves the identifiable late frames carried from WP7.
+- Assumption: the exit record takes the iPhone simulator's status from the modules that proved it.
 
 ## WP5 The valley is populated: 10,000 props drawn from cooked meshes, 1,500 of them adrift, on Mac and in Chrome: done
 
@@ -41,49 +33,40 @@ The launch, the six stops and the route check were built before the loop as work
 
 [review](../../../.orchestrate/evidence/SHOWCASE/WP7-review.md)
 
-## WP11 The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it
+## WP11 The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it: done
 
-`ATMOSPHERE` WP18 waits for this. The terrain is built and on main at root `b33a5285…`, and these five items
-passed [the third review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md). Change no land, generator
-or look: [the ruling](DESIGN.md#the-west-views-rock-wp12-and-wp13) moved the look to WP12. Run the five
-items' checks on main as it stands, record their evidence and hand over for review.
+[review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md)
 
-## WP10 Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it
+## WP10 The retained textured exit passes its layout, binding, comparison and culling checks
 
-Resume `8c83c0145673` on `build/showcase-14c99807`. Author one forward soil base-colour treatment
-from the retained layout. Screen ordinary departure on Portable Metal first. A whole-view failure
-on any row ends the trial. Return the evidence for the planner to park the remaining visual items
-after WP8. [Decision and proof on the selected build](DESIGN.md#readable-scatter-and-balloons-wp10) ·
-[Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md)
+Resume the retained textured checkpoint on `build/showcase-960859df` at `381164862ff3`, generation 1
+of `3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08`. Carry forward the
+builder's proofs for WP10.1 and WP10.4–WP10.6. Use the successful locked Chrome retry for WP10.6.
+Verify those four items and the branch checks before handing WP10 back for merge and review.
+[Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md) ·
+[Selected build's receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/README.md)
 
 ## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
 
-Resume the useful day-sweep implementation from `347e88f58` on `build/showcase` (saved tip
-`97e0be2b93c2`) on top of the landed plan and fixes. Preserve the sweep through integration and exercise
-both native and browser captures on the new exit root. The 18 earlier stills and the storage record are
-available in the builder worktree under `tmp/showcase-WP8/evidence/`. The stills document the failed look.
+Integrate the day sweep from `347e88f58` on `build/showcase` (saved tip `97e0be2b93c2`).
+Confirm BASELINE-GUARD WP5 has landed and `THRUM_MERGE_VERIFY=1 ./dev check` passes on integrated
+main with the sweep, lighting and content. Capture fresh fixed stills on all three rows. Before the
+first day-cycle take, update the builder worktree's storage record in `tmp/showcase-WP8/evidence/`
+with the new cook, capture extents and [storage allowance](DESIGN.md#open-questions).
 
-The handoff identifies main's failing `scripts/test_exact_baselines.py` bisect fixture at `52b6e34e4`.
-BASELINE-GUARD WP5 already carries the repair. Before taking exit evidence, confirm its landing and the
-passing `THRUM_MERGE_VERIFY=1 ./dev check` on integrated main, including the sweep, lighting and content.
-Use the ordinary merge and release checks in the project settings. Start with fixed stills on the three rows
-and the other work that needs neither a quiet machine nor the display.
-Then request the one `BLOCKED needs_access` sitting from the lead for WP8.6, WP8.7 and WP8.14.
-Wake the built-in display and hold it awake for the sitting, with the other builders paused.
-In that one sitting take the real-time captures of WP8.2, WP8.3 and WP8.5, the three attended records of WP8.6,
-WP8.7 and WP8.14 on the unlocked built-in display, and WP8.13's complete capture-off timing records.
-Match surviving WP7 entries by row and route position. The WP7 evidence folder was pruned. State the gap as
-[the frame-record design](DESIGN.md#frame-records-startup-and-hitches) describes. Read
-[motion on the built-in display](DESIGN.md#motion-on-the-built-in-display) for the windowed 120 Hz proof
-and the two recipes' full-screen cadence at the shipping settings. The exit record lists the full-screen
-120 Hz run owed after V1. Update the existing storage record with the new cook, capture extents and
-[storage allowance](DESIGN.md#open-questions) before the first day-cycle take.
+Request one `BLOCKED needs_access` sitting from the lead for WP8.6, WP8.7 and WP8.14. With the
+other builders paused and the built-in display awake, take those three attended records, the real-time
+captures for WP8.2, WP8.3 and WP8.5, and WP8.13's capture-off timings. Match surviving WP7 entries by
+row and route position and document the [gap in the frame records](DESIGN.md#frame-records-startup-and-hitches).
+Record [windowed 120 Hz and both recipes' full-screen cadence](DESIGN.md#motion-on-the-built-in-display),
+including the full-screen 120 Hz run owed after V1.
 
-Get a fresh opinion
-against WP8.1 to WP8.5, fix what it finds, and repeat while it finds things that matter. Last, write
-[the exit record](DESIGN.md#the-exit-record) and bring the maturity ledger's G7 rows and the README to match it.
-List the close form of the rock west of the lookout among WP8.10's known defects, owned by WP12.
-If the near slope is parked, record its defect and owner too. WP8.8 needs the selected build's culling receipts.
+Get an independent review against WP8.1–WP8.5 and repeat after fixes until the findings are resolved.
+Write [the exit record](DESIGN.md#the-exit-record) and bring the G7 ledger rows and README into line.
+In WP8.10's exit record and the maturity ledger, name WP12 for the close form of the west rock and WP14
+for the strings of isolated stones on nearly uniform sand on the lower slope during ordinary departure.
+WP8.12 still requires WP10 to be Done. For WP8.8, match the claimed build, layout, flythrough and
+publication to the [per-arm culling receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json).
 
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
 
@@ -97,3 +80,10 @@ run no culling command: WP13 does both.
 
 Parked with WP12. Follow WP10's calibration and culling steps on the root WP12 shipped, and bring the maturity
 ledger's note of the west rock defect up to date.
+
+## WP14 The near slope reads as stony desert ground throughout the ordinary departure on both Mac recipes and in hardware Chrome
+
+Parked after WP8 with the west-rock work. WP14.1 and WP14.2 carry the former WP10.2 and WP10.3
+inspections in full. Judge the whole ordinary departure at playback size first on each row.
+[Design and trial result](DESIGN.md#readable-scatter-and-balloons-wp10) ·
+[Retained three-row evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/final/README.md)

@@ -456,3 +456,10 @@
 - 2026-12-03 Approved one forward soil base-colour trial on the retained WP10 layout. A whole-departure
   failure sends the remaining visual items behind WP8. The exit still needs comparison and culling
   evidence for the build it ships. [Ruling](DESIGN.md#readable-scatter-and-balloons-wp10)
+- 2026-12-03 The soil trial failed whole-departure review on Portable Metal. V1 retains the textured
+  checkpoint at `381164862ff3`. WP10 closes on WP10.1 and WP10.4–WP10.6. Parked WP14 takes both
+  visual inspections after WP8. WP8 records the near slope under WP14 alongside the west rock under WP12.
+  [Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md)
+- 2026-12-03 WP8 handoff history. The builder kept the 18 stills from the failed look review and
+  the storage record in `tmp/showcase-WP8/evidence/`. The bisect fixture in
+  `scripts/test_exact_baselines.py` failed at `52b6e34e4`. BASELINE-GUARD WP5 owns the repair.
