@@ -1433,3 +1433,9 @@
 
 - Offer IDs now use the scene-entry count restored by the tool. A live Mac source save rebuilt Results with the same carried ID and a distinct current ID. Separate attempts awarded zero for the carried ID and 41 once for the current ID.
 - An offer opened at or after its deadline cannot create or block a hand. A future deadline still accepts a bot on the opening tick, and a reply already admitted during pause still arrives once on resume. The first-entry digest kept the retained crowd trace unchanged. [WP6.2 target evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review5/WP6.2.md)
+
+## WP28 Windowless dev link and typed settings
+
+- Built the tool and game ends of the loopback link. Committed reads use registered values, and the same tick input path admits shared settings and dev edits into the rewindable world. Local settings use the typed controls model and a machine settings file.
+- Passed all four item commands on the Mac windowless target. The allocation counter read 21 in all three warmed cases. Profile work rose only while a request was active. [Target logs and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/index.md)
+- The Mac window and browser attachment remain WP29. This run made no visual or GPU performance claim.

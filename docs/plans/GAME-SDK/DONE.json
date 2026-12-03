@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1017,8 +1017,8 @@
           "statement": "A local Sun setting starts at its declared default. A panel edit and a frame function's edit through Screen<Sun> each reach the other view immediately and persist when reopened with the same machine's settings. The world digest stays equal. A shared panel edit leaves Res<T> at its old value until admission. A rule reads the new value at the admitting tick, including a marked rule under pause. Rewind and readmit the edit to reproduce both the value and the committed digest. A local setting may hold an f32. The compiler refuses a rule taking Screen<Sun> and a shared setting holding an f32. Guard: typed controls, the focused compiler diagnostics, isolated settings storage and explicitly stepped ticks and pictures.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/WP28.1.log",
           "verdict": "",
           "review": ""
         },
@@ -1033,8 +1033,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/WP28.2.log",
           "verdict": "",
           "review": ""
         },
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/admission-audit.md",
           "verdict": "",
           "review": ""
         },
@@ -1066,8 +1066,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/WP28.4.log",
           "verdict": "",
           "review": ""
         }
