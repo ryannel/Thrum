@@ -2663,7 +2663,7 @@
         {
           "verdict": "fail",
           "commit": "9b587531465dc2d5785a962370fe43d8ac2ba8c7",
-          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review-2.md",
           "items": {
             "WP25.1": "pass",
             "WP25.2": "fail"
@@ -2693,6 +2693,40 @@
             "turns": 1
           },
           "at": "2026-12-03T01:43:46Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "760395bd6eddfe573b902f8a8f2146eb05f2a2c7",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "The settings exclusion accepts a batch that changes and restores the test command",
+              "item": "WP25.2",
+              "different": "The plan-only classifier now detects a restored build input. This defect is in the settings-only classifier, which compares the command at the two tips and accepts an intervening command change even when the endpoint tree keys differ.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25.1 passes. The warm Mac check compiled three workspace packages, all selected, and the old launcher preserved all 299 retained test units. WP25.2 fails because the window reader awarded a pass after excluding two unverified batches whose Git ranges changed and restored the configured test command.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 87124,
+            "cached": 1318784,
+            "output": 8556,
+            "turns": 1
+          },
+          "at": "2026-12-03T02:17:09Z"
         }
       ],
       "authorised": {
