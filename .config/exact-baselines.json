@@ -35,12 +35,11 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-exact-images-and-realtime-motion",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP5",
-        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
+        "anchor": "ruling-on-the-exit-light",
+        "module": "ATMOSPHERE",
+        "milestone": "WP18"
       },
-      "pin": "2ae9b0181f269ebf7be3fc8ebae2596f047cd833c4b0638bb958886e066da73c"
+      "pin": "245c186f5d3787f2d6338b8fb08a1cb1d849a0ed808cbeb0f10da9a77c6ee7d1"
     },
     {
       "id": "chrome-day-sdr",
@@ -56,12 +55,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-exact-images-and-realtime-motion",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP5",
-        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
+        "anchor": "ruling-on-the-exit-light",
+        "module": "ATMOSPHERE",
+        "milestone": "WP18"
       },
-      "pin": "780e2f2417bf85be0cd5269677c0200d6f2c2671f96493f6f648637b0fcd98dd"
+      "pin": "34258d258a2136a998c9fc8b379546dd8ad9b2b65bdb6aebd9e7e578b09a6fc0"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -77,12 +75,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-exact-images-and-realtime-motion",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP5",
-        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
+        "anchor": "ruling-on-the-exit-light",
+        "module": "ATMOSPHERE",
+        "milestone": "WP18"
       },
-      "pin": "5c2a749f5b90142e9bad155dcda3f65949b86f79ebb1db75d786146e1b923ade"
+      "pin": "ed104f2769f88c84928849a9fba7f1ff3058719310318ffacfe3d0c393703cb4"
     },
     {
       "id": "chrome-night-sdr",
