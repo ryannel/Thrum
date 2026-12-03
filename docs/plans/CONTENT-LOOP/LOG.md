@@ -281,3 +281,10 @@
   refusal and an injected staging-fill failure. Both views matched a fresh host on that device,
   with the correction's drawn identity, and the original switch and recovery cases still pass.
   [Metal evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/fix-1/README.md)
+
+- 2026-12-03 WP9 second review fix. When a same-device route starts with empty residency, the bound row
+  no longer draws inherited material while its identity is absent. Returning to Maps keeps both when
+  residency retains them. If a geometry edit wins while a new ray arena is prepared, takeover
+  refreshes that arena from committed geometry. Metal verified both delivery routes and matched the
+  first visible edited frame on the ray route to a fresh host in both views.
+  [Metal evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/fix-2/README.md)
