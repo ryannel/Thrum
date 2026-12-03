@@ -2060,7 +2060,7 @@
         {
           "verdict": "fail",
           "commit": "c2919dd44dba12e5b1f1d6f6add9e1fffd85bea9",
-          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review-1.md",
           "items": {
             "WP6.1": "fail",
             "WP6.2": "pass",
@@ -2130,6 +2130,59 @@
             "turns": 1
           },
           "at": "2026-12-03T05:17:28Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "fe7d828e01617b479f68ef7066be479c99d64811",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "fail",
+            "WP6.6": "fail",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "pass",
+            "WP6.10": "pass",
+            "WP6.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "A second menu request is admitted from the destination scene",
+              "item": "WP6.5",
+              "repeat": false
+            },
+            {
+              "name": "TestScreen reads stale controls until an explicit submission",
+              "item": "WP6.6",
+              "repeat": true
+            },
+            {
+              "name": "A camera ease clips the playfield between identical visible views",
+              "item": "WP6.6",
+              "different": "The earlier height-only zoom now passes through the expected intermediate scale. This defect adds side bars and hides an actor during a transition between two framing modes with identical visible endpoints and constant scale.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails two of eleven items, including a scene transition that stops the game when Play is activated twice before admission. The windowless harness also reports stale controls after local input, and a camera ease can hide an actor between two identical visible views. Rockfall, Skylark and the upgrade-card example passed their live interface inspections on Mac and Chrome.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 198431,
+            "cached": 14672000,
+            "output": 33156,
+            "turns": 1
+          },
+          "at": "2026-12-03T06:00:28Z"
         }
       ],
       "authorised": {
