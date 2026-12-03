@@ -413,3 +413,10 @@
   still leaves a gap. On the Mac all 11 window tests passed, including three-window expiry. In-memory controls
   confirmed that both reviewer regressions fail the repaired suite. The original activation is unchanged.
   [Mac review repair proof](../../../.orchestrate/evidence/GATE-TIME/WP25/review-fix/window-proof.md)
+
+- 2026-12-03 WP25 second review repair. Equal non-plan tree keys no longer prove a push was plan-only.
+  The collector retains the full range, including changes restored before publication. On the Mac an unbound
+  three-commit batch restoring a shared build input reserved a slot, so only 19 later landings counted. A
+  genuine plan-only push did not use a slot. The proof and both outcomes survived routine expiry. Frozen
+  post-WP22 retained its existing result.
+  [Mac full-range proof](../../../.orchestrate/evidence/GATE-TIME/WP25/range-review-fix/window-proof.md)
