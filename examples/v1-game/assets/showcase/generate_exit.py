@@ -26,7 +26,7 @@ COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 40, 48, 24, 82)
+PROP_TRIANGLES = (48, 32, 48, 48, 82)
 
 
 def read_mesh(source, name):
@@ -141,12 +141,12 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.52, -1.32),
-    # A broken upright behind a low, weathered boulder. The small block
-    # beside the scrub shows the other end of the standing-rock profile.
-    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 3.85, 1.46),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, 1.35, -1.32),
+    # A low fractured bed behind smaller detached talus. The talus does
+    # not repeat the bed's scar, or hide the cactus when seen from the lane.
+    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.50, 1.46),
     (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
-    (33.4, -48.3, 3, 1.50, -1.0),
+    (33.4, -48.3, 0, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
     # downslope pocket, including in the side-on view of the shoulder.
@@ -389,7 +389,9 @@ def scrub():
     for angle, turn in ((.22, 1.), (1.84, -1.)):
         cs, sn = math.cos(angle), math.sin(angle)
         # A tapered ribbon from each base to its tip, fanning out and
-        # splitting again above the lip. Widths are for the widest section
+        # splitting again above the lip. Keep the larger forks and omit the
+    # shortest secondary twigs to reserve detail for exposed stone faces.
+    # Widths are for the widest section
         # of each stem, not the span between neighbouring stems.
         branches = (
             ((-.05, -.24), (.14, 1.70), .13),
@@ -400,8 +402,6 @@ def scrub():
             ((.44, .87), (.52, 1.62), .10),
             ((.60, 1.03), (1.16, 1.24), .095),
             ((.10, 1.12), (-.25, 1.64), .10),
-            ((.08, .74), (.76, 1.05), .095),
-            ((-.81, 1.25), (-.98, 1.62), .095),
         )
         for i, ((x0, y0), (x1, y1), width) in enumerate(branches):
             dx, dy = x1-x0, y1-y0
@@ -476,40 +476,51 @@ def balloon():
 
 
 def standing_rock():
-    # A buried foot and a broad, weathered belly support the narrower,
-    # broken cap. The shoulder turns in two steps, at 10 and 11, instead
-    # of tracing a single straight flank from crown to ground.
-    points = (
-        (-.63, -.65, -.49), (.65, -.65, -.53), (.57, -.65, .55), (-.69, -.65, .45),
-        (-1.02, .38, -.62), (.92, .60, -.50), (.79, .46, .74), (-.86, .75, .55),
-        (-.72, 1.45, -.53), (.16, 1.68, -.67), (.77, .96, -.13), (.40, 1.39, .59),
-        (-.62, 1.13, .47), (-.31, 1.98, -.27),
+    # Bed ends spall at different heights. Four irregular contours describe
+    # a buried foot, an exposed lower face, the undercut of a harder bed,
+    # and its weathered edge. There is no common apex or level ring.
+    rings = (
+        ((-.82, -.62, -.31), (-.40, -.61, -.76), (.73, -.65, -.63),
+         (1.01, -.61, .10), (.42, -.63, .73), (-.71, -.61, .64)),
+        ((-1.10, .35, -.39), (-.54, .48, -.82), (.78, .29, -.73),
+         (1.06, .48, .23), (.31, .68, .76), (-.84, .56, .64)),
+        ((-.91, .59, -.35), (-.34, .71, -.69), (.74, .49, -.62),
+         (.86, .73, .13), (.27, .88, .61), (-.76, .78, .55)),
+        ((-.96, 1.18, -.31), (-.43, 1.37, -.68), (.62, .94, -.54),
+         (.72, .99, .08), (.21, 1.40, .53), (-.68, 1.25, .48)),
     )
-    # Triangulate in outward winding. Round the worn outer shoulders into
-    # their neighbours and leave the stepped break and ledge sharp. A
-    # single hard edge across every triangle looks like cut stone.
-    surfaces = (
-        (0., ((0, 1, 2), (0, 2, 3))),  # buried sole
-        (.76, ((13, 9, 8), (13, 10, 9))),
-        (.52, ((13, 11, 10),)),
-        (.78, ((13, 12, 11), (13, 8, 12))),
-        (.80, ((1, 0, 4), (1, 4, 5), (2, 1, 5), (2, 5, 6))),
-        (.80, ((3, 2, 6), (3, 6, 7), (0, 3, 7), (0, 7, 4))),
-        (.68, ((5, 4, 9), (4, 8, 9), (5, 9, 10))),
-        (0., ((6, 5, 10), (6, 10, 11))),
-        (.15, ((7, 6, 11), (7, 11, 12))),
-        (.69, ((4, 7, 12), (4, 12, 8))),
-    )
-    rounded = generate.normals_from_faces(points, [face for _, patch in surfaces for face in patch])
+    sides = len(rings[0])
+    points = [point for ring in rings for point in ring]
+    points.extend(((.0, -.67, .0), (-.17, 1.36, -.04)))
+
+    bands = []
+    for layer in range(len(rings)-1):
+        a, b = layer*sides, (layer+1)*sides
+        faces = []
+        for i in range(sides):
+            j = (i+1) % sides
+            if (i+layer) % 2:
+                faces.extend(((a+i, b+i, b+j), (a+i, b+j, a+j)))
+            else:
+                faces.extend(((a+i, b+i, a+j), (a+j, b+i, b+j)))
+        bands.append(faces)
+    sole = len(points)-2
+    roof = sole+1
+    top = (len(rings)-1)*sides
+    bands.extend(([(sole, i, (i+1) % sides) for i in range(sides)],
+                  [(roof, top+(i+1) % sides, top+i) for i in range(sides)]))
+    rounded = generate.normals_from_faces(points, [face for band in bands for face in band])
     vertices, normals, faces = [], [], []
-    for weathering, surface in surfaces:
-        indices = list(dict.fromkeys(i for face in surface for i in face))
+    # Keep the undercut light transition, but soften the exposed band and
+    # the crest into their neighbours. Do not shade the triangulation grid.
+    for band, weathering in zip(bands, (.46, .18, .46, .0, .45), strict=True):
+        indices = list(dict.fromkeys(i for face in band for i in face))
         corners = [points[i] for i in indices]
-        patch_faces = [tuple(indices.index(i) for i in face) for face in surface]
-        for i, face_normal in zip(indices, generate.normals_from_faces(corners, patch_faces), strict=True):
+        local = [tuple(indices.index(i) for i in face) for face in band]
+        for i, face_normal in zip(indices, generate.normals_from_faces(corners, local), strict=True):
             normals.append(generate.unit(tuple(a + (b-a)*weathering
                                                for a, b in zip(face_normal, rounded[i], strict=True))))
-        faces.extend(tuple(i + len(vertices) for i in face) for face in patch_faces)
+        faces.extend(tuple(i + len(vertices) for i in face) for face in local)
         vertices.extend(corners)
     return vertices, normals, [(0., 0.)]*len(vertices), faces
 
