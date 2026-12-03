@@ -470,7 +470,7 @@
     {
       "id": "WP8",
       "name": "A runner timeout reclaims its cooked root while another case keeps using its own",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP8"
       ],

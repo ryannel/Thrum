@@ -856,9 +856,9 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "3b83061f71b75ece652b2d897a93d03b0703f50f",
-        "checked": "3b83061f71b75ece652b2d897a93d03b0703f50f",
-        "at": "2026-12-03T11:44:49Z",
+        "commit": "d61cbd3bf9f895d46cfb3c99b667a31076fd46b4",
+        "checked": "e1a46af7c8567973c4e65801212011d8f5a37907",
+        "at": "2026-12-03T12:32:27Z",
         "reused": [
           "WP8.1"
         ],
@@ -872,16 +872,16 @@
         "cli": "codex-cli 0.171.0-alpha.13.2",
         "path": "headless",
         "usage": {
-          "input": 113192,
-          "cached": 8061056,
-          "output": 18501,
-          "turns": 2
+          "input": 57995,
+          "cached": 15724928,
+          "output": 16136,
+          "turns": 1
         },
         "session_usage": {
-          "input": 113192,
-          "cached": 8061056,
-          "output": 18501,
-          "turns": 2
+          "input": 171187,
+          "cached": 23785984,
+          "output": 34637,
+          "turns": 3
         }
       }
     }
