@@ -99,6 +99,7 @@ function activate() {
                 if (!message.result) return;
                 catalog = message.result;
                 options($("prefab"), catalog.prefabs);
+                $("prefab").add(new Option("No prefab", ""));
                 options($("filter"), catalog.components, "Any component");
                 options($("projection"), catalog.components);
                 const health = [...$("projection").options].find(option => /health/i.test(option.textContent));
@@ -148,14 +149,20 @@ function readTable() {
         if (!message.result || view !== "entities") return;
         $("census").setAttribute("aria-label", `Prefab counts at tick ${message.tick}`);
         $("census").title = `Prefab counts at tick ${message.tick}`;
-        counts($("census"), message.result, true);
+        counts($("census"), message.result.prefabs, true);
+        if (message.result.unassigned) {
+            const badge = el("button", "No prefab");
+            badge.append(el("b", message.result.unassigned.toLocaleString()));
+            badge.onclick = () => { $("prefab").value = ""; reread(); };
+            $("census").append(badge);
+        }
         $("census").append(el("span", tick(message.tick)));
     });
-    if (!name) return;
     reading = true;
     const components = [...$("projection").selectedOptions].map(option => option.value);
     const has = $("filter").value || null;
-    send("entities", { group: { by: "prefab", name }, has, components, limit: 4294967295 }, message => {
+    const group = name ? { by: "prefab", name } : { by: "unassigned" };
+    send("entities", { group, has, components, limit: 4294967295 }, message => {
         reading = false;
         if (current !== generation) { readTable(); return; }
         if (!message.result || view !== "entities") return;

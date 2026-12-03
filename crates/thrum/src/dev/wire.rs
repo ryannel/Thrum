@@ -41,6 +41,7 @@ pub(crate) struct Envelope {
 #[serde(tag = "by", rename_all = "snake_case")]
 pub(crate) enum Group {
     Prefab { name: String },
+    Unassigned,
     Component { name: String },
 }
 

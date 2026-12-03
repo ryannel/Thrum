@@ -177,6 +177,12 @@ impl Hosted {
     }
 
     #[cfg(feature = "dev")]
+    pub(super) fn is_tools_key(&self, code: thrum_app::KeyCode) -> bool {
+        self.tools_key
+            .is_some_and(|(binding, _)| key(code) == Some(binding))
+    }
+
+    #[cfg(feature = "dev")]
     fn tools_key(&mut self, code: thrum_app::KeyCode, pressed: bool) -> bool {
         let Some((binding, held)) = &mut self.tools_key else {
             return false;
@@ -422,6 +428,15 @@ impl Game for Hosted {
     }
     fn controls_mut(&mut self) -> &mut Controls {
         &mut self.controls
+    }
+
+    #[cfg(feature = "dev")]
+    fn shortcut_key(&mut self, code: thrum_app::KeyCode, pressed: bool, repeat: bool) -> bool {
+        if repeat {
+            self.is_tools_key(code)
+        } else {
+            self.tools_key(code, pressed)
+        }
     }
 
     fn key(
@@ -1595,3 +1610,41 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
 
 #[cfg(test)]
 mod appearance_tests;
+
+#[cfg(all(test, feature = "dev", target_os = "macos"))]
+mod tools_key_tests {
+    use super::*;
+    use thrum_app::KeyCode;
+
+    fn opened(game: crate::Game, keys: &[KeyCode]) -> Vec<usize> {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind fixture link");
+        let mut game = game.test().expect("start fixture game");
+        game.__dev_connect(listener.local_addr().expect("fixture address"))
+            .expect("attach fixture game");
+        let mut host = Hosted::new(game, Assets::default(), None).expect("host fixture game");
+        let mut observations = Vec::new();
+        for &key in keys {
+            host.shortcut_key(key, true, false);
+            host.shortcut_key(key, true, true);
+            host.shortcut_key(key, false, false);
+            observations.push(
+                host.input()
+                    .lock()
+                    .expect("fixture platform input")
+                    .iter()
+                    .filter(|event| matches!(event, DeviceEvent::OpenTools))
+                    .count(),
+            );
+        }
+        observations
+    }
+
+    #[test]
+    fn tools_key_only_opens_on_the_selected_fresh_press() {
+        let keys = [KeyCode::F1, KeyCode::F2, KeyCode::F1];
+        let game = || crate::Game::new("Tools").scene(|_: &mut crate::Scene| {});
+        assert_eq!(opened(game(), &keys), [1, 1, 2]);
+        assert_eq!(opened(game().dev_key(Some(Key::F2)), &keys), [0, 1, 1]);
+        assert_eq!(opened(game().dev_key(None), &keys), [0, 0, 0]);
+    }
+}

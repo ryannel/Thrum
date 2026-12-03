@@ -2069,6 +2069,13 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                         } else {
                             Ok(())
                         }
+                    } else if self.game.shortcut_key(
+                        code,
+                        event.state == ElementState::Pressed,
+                        event.repeat,
+                    ) {
+                        self.input_changed();
+                        Ok(())
                     } else if self.window_interface_input() {
                         #[cfg(feature = "interface")]
                         let result = self.interface_key(code, event.state, event.repeat, false);

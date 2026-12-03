@@ -325,6 +325,11 @@ pub trait Game {
     fn observe_paused(&mut self, paused: bool) {
         let _ = paused;
     }
+    /// Handle a game-owned shortcut before the platform's stock bindings.
+    fn shortcut_key(&mut self, _code: crate::KeyCode, _pressed: bool, _repeat: bool) -> bool {
+        false
+    }
+
     /// Handle a game key.
     /// # Errors
     /// A refused input, which ends the run.

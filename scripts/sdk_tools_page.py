@@ -57,6 +57,7 @@ def proof(target, output, folder):
     capture_args = ["--proof-window", captures] if target == "mac-metal" else ["--web"]
     driver_args = []
     if target == "mac-metal":
+        (captures / "fixed-step-nanos").write_text("16666667\n")
         sender = folder / "post-f1"
         run(log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift", "-o", sender], folder)
         driver_args.extend([str(sender), str(opener)])
@@ -89,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=("mac-metal", "chrome-webgpu"))
     args = parser.parse_args()
-    output = EVIDENCE / args.target
+    output = EVIDENCE / args.target / time.strftime("%Y%m%d-%H%M%S")
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="thrum-wp29-") as directory:
         proof(args.target, output, Path(directory))

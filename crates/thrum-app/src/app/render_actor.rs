@@ -596,6 +596,16 @@ impl<G: Game> Actor<G> {
             proof.end_slot_wait();
         }
         let (observation, status) = self.observe_display_target(target, ready && !interval_served);
+        let observation = if let Some(fixed) = self
+            .extent_capture
+            .as_mut()
+            .and_then(super::qualification::ExtentCapture::fixed_observation)
+        {
+            self.host.set_presentation_lead(Duration::ZERO);
+            fixed
+        } else {
+            observation
+        };
         reply.target_status = Some(status);
         let refusal = frame_admission(fixed_rate, interval_served, status);
         reply.platform.retire_target =

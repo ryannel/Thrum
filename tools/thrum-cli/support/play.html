@@ -96,6 +96,10 @@ function frame(now) {
 requestAnimationFrame(frame);
 for (const [name, down] of [["keydown", true], ["keyup", false]]) {
     addEventListener(name, (event) => {
+        if (down && event.repeat && window.thrum?.isToolsKey?.(event.code)) {
+            event.preventDefault();
+            return;
+        }
         const now = window.thrumManual ? (window.thrumManualTime ?? 0) : event.timeStamp;
         if (window.thrum?.key(event.code, down, now)) event.preventDefault();
     });

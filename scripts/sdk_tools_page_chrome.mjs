@@ -82,14 +82,25 @@ const nativeCapture = async name => {
     await fs.writeFile(path.join(root, "capture.request"), name);
     const record = JSON.parse(await wait(() => readFile(path.join(root, `${name}.json`)), `submitted ${name}`));
     const witness = JSON.parse(await fs.readFile(path.join(root, `${name}.world-${record.tick}.json`)));
-    const pixels = await fs.readFile(path.join(root, `${name}.rgba`));
+    const raw = path.join(root, `${name}.rgba`);
+    const pixels = await fs.readFile(raw);
+    await fs.unlink(raw);
     return {record: {...record, previous: witness.previous_tick, witness}, pixels, extent: record.capture_extent};
 };
 async function browserCapture(game) {
     const capture = await game.evaluate(`(async () => {
+      window.thrumManual = true;
+      const origin = performance.now();
       thrum.capture();
       try {
+        let frame = 0;
         for (let tries = 0; tries < 240; tries++) {
+          const now = origin + frame * (1000 / 60);
+          if (performance.now() >= now) {
+            window.thrumManualTime = now;
+            thrum.frame(now);
+            frame++;
+          }
           const image = thrum.poll();
           if (image) {
             const {pixels, width, height, ...record} = image;
@@ -99,12 +110,12 @@ async function browserCapture(game) {
             for (let start = 0; start < pixels.length; start += 8192) {
               encoded += String.fromCharCode(...pixels.subarray(start, start + 8192));
             }
-            return {record: {...record, previous: record.tick - 1, witness},
+            return {record: {...record, mode: "fixed", previous: record.tick - 1, witness},
               pixels: btoa(encoded), extent: [width, height]};
           }
           await new Promise(resolve => setTimeout(resolve, 12));
         }
-      } finally { thrum.endCapture(); }
+      } finally { thrum.endCapture(); window.thrumManual = false; }
     })()`);
     assert(capture, "a submitted browser image");
     return {...capture, pixels: Buffer.from(capture.pixels, "base64")};
@@ -137,8 +148,8 @@ try {
         await game.command("Page.navigate", {url: args[0]});
         await wait(() => game.evaluate("!!window.thrum?.exchangeDev"), "running WebGPU game", 150_000);
         await game.command("Page.bringToFront");
-        for (const type of ["rawKeyDown", "rawKeyDown", "keyUp"]) {
-            await game.command("Input.dispatchKeyEvent", {type, code: "F1", key: "F1", windowsVirtualKeyCode: 112});
+        for (const [type, autoRepeat] of [["rawKeyDown", false], ["rawKeyDown", true], ["keyUp", false]]) {
+            await game.command("Input.dispatchKeyEvent", {type, autoRepeat, code: "F1", key: "F1", windowsVirtualKeyCode: 112});
         }
         const opened = await wait(async () => {
             const {targetInfos} = await call("Target.getTargets");
@@ -149,6 +160,7 @@ try {
         assert.equal(targetInfos.filter(info => info.type === "page" && info.url === url).length, 1);
         tools = await page(opened.targetId);
     } else {
+        await nativeCapture("settled-window");
         execFileSync(args[0], [args[2]]);
         const opened = await wait(() => readFile(args[1]), "one F1 open");
         await sleep(150);
@@ -179,13 +191,21 @@ try {
     const all = expression => inspect(`toolsProof.filter(message => ${expression})`);
     const latest = async expression => (await all(expression)).at(-1);
 
+    await find('Array.from(document.querySelector("#prefab").options).some(option => option.value === "enemy")');
+    await inspect(`const prefab = document.querySelector('#prefab');
+      prefab.value = 'enemy'; prefab.dispatchEvent(new Event('change'));`);
     await find('document.querySelector("#table-tick").textContent.startsWith("2,000")');
-    const census = await latest("message.result?.enemy === 2000");
-    assert.deepEqual(census.result, {enemy: 2000, hero: 1});
+    const census = await latest("message.result?.prefabs?.enemy === 2000 || message.result?.enemy === 2000");
+    assert.deepEqual(census.result.prefabs ?? census.result, {enemy: 2000, hero: 1});
+    assert.equal(census.result.unassigned ?? 0, 0);
     const data = await latest("message.result?.length === 2000 && !!message.result[0]?.components");
     const values = data.result.map(row => Object.values(row.components)[0].points);
     assert.deepEqual(values, Array.from({length: 2000}, (_, index) => index === 1817 ? 1000 : 51 + index % 50));
     const planted = data.result[1817].entity;
+    await inspect(`const component = document.querySelector('#filter');
+        component.value = [...component.options].find(option => option.value.endsWith('::Player')).value;
+        component.dispatchEvent(new Event('change'));`);
+    await find('document.querySelector("#table-tick").textContent.startsWith("0 rows")');
     await inspect(`const component = document.querySelector('#filter');
         component.value = [...component.options].find(option => option.value.endsWith('::Health')).value;
         component.dispatchEvent(new Event('change'));
@@ -213,6 +233,7 @@ try {
         return image;
     }
     const before = await capture("before-edit");
+    assert.equal(before.record.mode, "fixed");
     await inspect(`const x = document.querySelector('[aria-label="Transform2d.position.x"]');
         x.focus(); x.value = "8"; x.dispatchEvent(new Event('change')); x.blur();`);
     const edit = await wait(async () => {
@@ -253,9 +274,11 @@ try {
         ["steer", "follow", "redundant_scan", "sample_speed"]);
     await find('document.querySelector("#passes tr")');
     const frame = await latest("message.event === 'frame'");
+    const openFrame = await capture("profile-frame-open");
+    assert.equal(openFrame.record.timing_requested, true);
     assert(frame.result.frame.rows.some(([name]) => name.includes("sprite")));
     console.log("Found planted slow rule in", Math.round(performance.now() - started), "ms", names);
-    await json("profile-open.json", {tick: profileTick, frame});
+    await json("profile-open.json", {tick: profileTick, frame, submitted: openFrame.record});
     await screenshot(tools, "profile");
 
     await view("settings");
@@ -297,9 +320,13 @@ try {
         return initial.events.find(event => event.id === id) || wait(async () =>
             (await poll([])).events.find(event => event.id === id), request);
     };
-    const observed = await status(1, "resource", {name: "Crowd", field: ["observed_speed"]});
-    assert.equal(observed.result, speed);
-    console.log("Shared speed read by the rule and drawn beside the local setting", observed);
+    const observed = await status(1, "resource", {name: "Crowd"});
+    assert.equal(observed.result.observed_speed, speed);
+    const shared = await latest("message.request?.key === 'tuning.speed'");
+    const admission = await latest(`message.id === ${shared.request.id} && !message.request && !message.event`);
+    assert.equal(observed.result.observed_at?.[0] ?? observed.result.observed_at, admission.tick);
+    console.log("Shared speed read by the rule at its admission tick", admission.tick, "and drawn beside the local setting");
+    await json("settings.json", {settings, updated, admission, observed, settled: bright.record});
     await call("Target.closeTarget", {targetId: tools.targetId});
     await sleep(3500);
     const closedA = await status(2, "status");
@@ -308,6 +335,7 @@ try {
     assert.equal(closedA.result.profile_work, closedB.result.profile_work);
     assert(closedB.tick > closedA.tick);
     const closed = await capture("profile-closed");
+    assert.equal(closed.record.timing_requested, false);
     await json("profile-closed.json", {closedA, closedB, frame: closed.record});
 } finally {
     ws?.close();

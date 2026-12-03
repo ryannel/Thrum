@@ -302,11 +302,23 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
             ("alpha", f64::from(image.sample.presentation_alpha)),
             ("submission", image.sample.submission_order as f64),
             ("observed_seconds", image.sample.observation.as_secs_f64()),
+            ("tick_cpu_ms", image.sample.tick_cpu.as_secs_f64() * 1e3),
+            (
+                "extract_cpu_ms",
+                image.sample.extract_cpu.as_secs_f64() * 1e3,
+            ),
+            ("upload_cpu_ms", image.sample.upload_cpu.as_secs_f64() * 1e3),
+            ("encode_cpu_ms", image.sample.encode_cpu.as_secs_f64() * 1e3),
             ("width", f64::from(image.extent[0])),
             ("height", f64::from(image.extent[1])),
         ] {
             set(&result, name, &JsValue::from_f64(value));
         }
+        set(
+            &result,
+            "timing_requested",
+            &JsValue::from_bool(image.sample.timing_requested),
+        );
         set(&result, "pixels", &Uint8Array::from(&*image.rgba));
         page.shell.recycle_submitted_image(image);
         Ok(result.into())
@@ -314,6 +326,12 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     set(&api, "poll", &poll.into_js_value());
     #[cfg(feature = "dev")]
     {
+        let state = Rc::clone(&page);
+        let is_tools_key = Closure::<dyn FnMut(String) -> bool>::new(move |code: String| {
+            thrum_app::KeyCode::from_code(&code)
+                .is_some_and(|code| state.borrow().game.is_tools_key(code))
+        });
+        set(&api, "isToolsKey", &is_tools_key.into_js_value());
         let exchange = Closure::<dyn FnMut(String) -> String>::new(move |input: String| {
             page.borrow().shell.host().world().exchange_dev(&input)
         });

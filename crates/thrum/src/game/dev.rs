@@ -129,7 +129,7 @@ impl TestGame {
         if !link.profiles.is_empty() {
             let profile = self.authority.profile.as_ref().expect("active profile");
             let program = &self.authority.program;
-            let prefabs = self.dev_prefab_counts(Some(profile));
+            let (prefabs, _) = self.dev_prefab_counts(Some(profile));
             let rules = program.profile_rows(self.authority.state.scene, profile);
             let result = json!({"rules": rules, "prefabs": prefabs});
             messages.extend(
@@ -301,7 +301,10 @@ impl TestGame {
                 .dev_resource(&name)?
                 .0
                 .read_field(&field),
-            Request::Census => Ok(json!(self.dev_prefab_counts(None))),
+            Request::Census => {
+                let (prefabs, unassigned) = self.dev_prefab_counts(None);
+                Ok(json!({"prefabs": prefabs, "unassigned": unassigned}))
+            }
             Request::Catalog => Ok(json!({
                 "prefabs": self.authority.program.prefabs.keys_and_names().map(|(_, name)| name).collect::<Vec<_>>(),
                 "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
@@ -572,6 +575,7 @@ impl TestGame {
     ) -> Result<Value> {
         enum Selection {
             Prefab(u128),
+            Unassigned,
             Component(thrum_core::sim::ComponentKey),
         }
         let world = self.runtime.read();
@@ -580,6 +584,7 @@ impl TestGame {
             Group::Prefab { name } => {
                 Selection::Prefab(self.authority.program.prefabs.named(&name)?.dev_key())
             }
+            Group::Unassigned => Selection::Unassigned,
             Group::Component { name } => Selection::Component(self.dev_column(&name)?.key),
         };
         let has = has
@@ -593,6 +598,7 @@ impl TestGame {
             .into_iter()
             .filter(|&(_, handle)| match selection {
                 Selection::Prefab(key) => self.dev_origin(&world, handle) == Some(key),
+                Selection::Unassigned => self.dev_origin(&world, handle).is_none(),
                 Selection::Component(key) => world.has_component(handle, key),
             })
             .filter(|&(_, handle)| has.is_none_or(|key| world.has_component(handle, key)))
@@ -654,7 +660,10 @@ impl TestGame {
         json!({"entity": format!("{:032x}", id.0), "components": fields})
     }
 
-    fn dev_prefab_counts(&self, profile: Option<&dev::Profile>) -> BTreeMap<&'static str, usize> {
+    fn dev_prefab_counts(
+        &self,
+        profile: Option<&dev::Profile>,
+    ) -> (BTreeMap<&'static str, usize>, usize) {
         let program = &self.authority.program;
         let mut counts: HashMap<_, _> = program
             .prefabs
@@ -666,18 +675,18 @@ impl TestGame {
                 (key, (name, 0_usize))
             })
             .collect();
-        if counts.is_empty() {
-            return BTreeMap::new();
-        }
         let world = self.runtime.read();
+        let mut unassigned = 0;
         for (_, handle) in lives(&world) {
             if let Some(key) = self.dev_origin(&world, handle)
                 && let Some((_, count)) = counts.get_mut(&key)
             {
                 *count += 1;
+            } else {
+                unassigned += 1;
             }
         }
-        counts.into_values().collect()
+        (counts.into_values().collect(), unassigned)
     }
 
     fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {

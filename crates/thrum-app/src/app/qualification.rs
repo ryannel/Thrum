@@ -27,6 +27,7 @@ const RECORDS: usize = 4096;
 
 /// One identified submission from the ordinary Mac window.
 pub(super) struct ExtentCapture {
+    fixed_clock: Option<(Duration, Duration)>,
     output: PathBuf,
     frames: VecDeque<(FrameExtent, [u32; 2])>,
     status: bool,
@@ -119,6 +120,24 @@ impl ExtentCapture {
         host: &mut FrameHost<W, V>,
         capture: WindowExtentCapture,
     ) -> Result<Self, String> {
+        let fixed_clock = if capture.scripted {
+            let receipt = capture.output.join("fixed-step-nanos");
+            match std::fs::read_to_string(receipt) {
+                Ok(step) => {
+                    let step = step
+                        .trim()
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|step| (1..=1_000_000_000).contains(step))
+                        .ok_or("fixed-step-nanos must contain a step of 1 ns to 1 s")?;
+                    Some((Duration::ZERO, Duration::from_nanos(step)))
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                Err(error) => return Err(error.to_string()),
+            }
+        } else {
+            None
+        };
         host.enable_submitted_capture_with_limits(
             1,
             CaptureLimits {
@@ -130,6 +149,7 @@ impl ExtentCapture {
         .map_err(|error| error.to_string())?;
         Ok(Self {
             output: capture.output,
+            fixed_clock,
             frames: VecDeque::new(),
             status: capture.status,
             resize: capture.resize,
@@ -137,6 +157,12 @@ impl ExtentCapture {
             first_resized: None,
             scripted: capture.scripted,
         })
+    }
+
+    pub(super) fn fixed_observation(&mut self) -> Option<Duration> {
+        let (now, step) = self.fixed_clock.as_mut()?;
+        *now = now.saturating_add(*step);
+        Some(*now)
     }
 
     pub(super) fn frame(
@@ -222,8 +248,13 @@ impl ExtentCapture {
                     ));
                 }
                 let record = serde_json::json!({
-                    "mode": "still", "first_resized_submission": self.first_resized, "recipe": recipe, "adapter": adapter, "submission": frame.submission,
-                    "tick": image.sample.tick, "alpha": image.sample.presentation_alpha, "paint_scale": paint.map(|stamp| stamp.scale),
+                    "mode": if self.fixed_clock.is_some() { "fixed" } else { "still" }, "first_resized_submission": self.first_resized, "recipe": recipe, "adapter": adapter, "submission": frame.submission,
+                    "tick": image.sample.tick, "alpha": image.sample.presentation_alpha, "timing_requested": image.sample.timing_requested, "observed_seconds": image.sample.observation.as_secs_f64(),
+                    "tick_cpu_ms": image.sample.tick_cpu.as_secs_f64() * 1e3,
+                    "extract_cpu_ms": image.sample.extract_cpu.as_secs_f64() * 1e3,
+                    "upload_cpu_ms": image.sample.upload_cpu.as_secs_f64() * 1e3,
+                    "encode_cpu_ms": image.sample.encode_cpu.as_secs_f64() * 1e3,
+                    "paint_scale": paint.map(|stamp| stamp.scale),
                     "capture_extent": image.extent, "render_extent": image.sample.render_extent,
                     "attachment_extents": frame.attachments, "source": frame.source,
                     "destination": frame.destination, "drawable": drawable, "viewport": frame.viewport,
