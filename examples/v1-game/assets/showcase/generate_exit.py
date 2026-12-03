@@ -162,6 +162,29 @@ LOOKOUT_PROPS = (
 )
 
 
+# Keep readable anchors in the first patches that show above the rim during
+# the central departure. Use positions from the seeded scatter and leave all
+# the smaller neighbours, bare gaps and population counts in place.
+DEPARTURE_ANCHORS = {
+    (-204.7715, -456.5843): (2, 3.98, -0.25),
+    (-206.4813, -450.9679): (2, 3.08, 0.41),
+    (-206.8025, -465.8725): (1, 3.56, 0.61),
+    (-200.5524, -465.6763): (0, 4.27, None),
+    (-84.0939, -484.8579): (2, 4.43, -0.26),
+    (-90.8872, -479.6249): (1, 3.26, None),
+    (-79.6596, -475.4592): (0, 3.86, None),
+    (-75.4847, -511.8918): (2, 3.58, 0.44),
+    (88.6264, -484.3086): (1, 3.43, 0.68),
+    (80.3403, -501.5552): (0, 4.23, None),
+    (86.1313, -531.1971): (1, 2.77, 0.17),
+    (-238.7872, -603.2432): (2, 4.14, -0.11),
+    (-240.2443, -584.4175): (1, 3.69, None),
+    (-238.9648, -596.7014): (0, 4.35, None),
+    (179.7356, -691.1723): (2, 4.06, 0.31),
+    (176.1971, -690.6397): (1, 3.28, None),
+    (172.5013, -698.2162): (0, 4.41, None),
+}
+
 # Retain the populated Ground weather witnesses on the same boulder faces.
 RAIN_BOULDERS = {
     3801: (-19.4358, -125.8275, 2.222451, 1.965, 3),
@@ -296,6 +319,18 @@ def generate_layout(terrain, keys):
             entities.append([row, rng.randrange(4), x, round(y, 4), z,
                              round(rng.uniform(-math.pi, math.pi), 6), scale])
             break
+    anchors = DEPARTURE_ANCHORS.copy()
+    for prop in entities[COUNTS[1]:]:
+        mesh, _, x, y, z, _, _ = prop
+        anchor = anchors.pop((x, z), None)
+        if anchor is None:
+            continue
+        row, scale, yaw = anchor
+        assert mesh == row and clear_still_position(x, z, scale, keys), (x, z, anchor)
+        prop[-1] = scale
+        if yaw is not None:
+            prop[-2] = yaw
+    assert not anchors, anchors
     return {'entities': entities, 'loops': loops}
 
 
@@ -437,8 +472,9 @@ def scrub():
 def cactus():
     def trunk(x, y, z):
         # A long upright with a short rounded cap rather than a pointed fan.
-        height = -.22 if y < -.75 else .10 if y < 0 else 2.62 if y < .75 else 2.83
-        return .29*x, height, .28*z
+        height = -.22 if y < -.75 else .10 if y < 0 else 2.70 if y < .75 else 2.83
+        taper = .86 if y > 0 else 1.
+        return taper*.29*x, height, taper*.28*z
 
     def arm(sign, up, bend):
         def branch(x, y, z):
@@ -447,10 +483,11 @@ def cactus():
             elif y < 0:
                 stem, height = bend, 1.51
             elif y < .75:
-                stem, height = bend+.04, 2.11
+                stem, height = bend+.04, 2.17
             else:
                 stem, height = bend+.04, 2.27
-            return sign*stem + .18*x, height+up, .20*z
+            taper = .85 if y > 0 else 1.
+            return sign*stem + taper*.18*x, height+up, taper*.20*z
         return lobe(4, 3, branch)
 
     return [lobe(4, 3, trunk), arm(-1, .0, .70), arm(1, .24, .58)]
@@ -521,6 +558,12 @@ def standing_rock():
             # peter out along it, so they do not form stripes around a lump.
             split = max(0., math.cos(theta-.88))**12
             edge = radius*(1+corner) - split*min(.15, radius*.18)*max(0., height)
+            # One shoulder is a sloping broken face rather than a vertical
+            # round wall. The other retains the steeper broken beds.
+            rake = max(0., math.cos(theta-.60))**6
+            cut_face = .28*max(0., 1-abs(height-.39)/.56)
+            cut_face -= .38*max(0., 1-abs(height-1.11)/.44)
+            edge += rake*cut_face
             x, z = edge*c+shift, .78*edge*s
             worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
             broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
