@@ -1468,3 +1468,8 @@
 
 - Bound action types distinguish a centered axis or stick from a heading of zero turns. A linked heading stays at the requested angle until another heading or an explicit release. Captured mouse movement samples without a prior key.
 - The windowless loopback guard starts at 90°, compares negative zero, zero and one turn with a mouse turn back to 0°, and checks the rule values and committed digest through rewind, replay, persistence and hand-back to the mouse. All four Mac item checks passed. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-5-fix/index.md)
+
+### WP28 sixth review repairs
+
+- Heading samples are absolute angles, not held directions. An obsolete heading cannot latch through an input-context change. A heading given in the active context while paused reaches the next eligible tick, like a captured mouse angle. Button and axis re-arm behavior is unchanged.
+- The paired guard and the reviewer's independent client matched rule values and committed digests when returning from the shop, on the first resumed tick and on the next fresh turn. All four windowless Mac item checks passed. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-6-fix/index.md)
