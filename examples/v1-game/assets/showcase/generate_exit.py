@@ -25,7 +25,8 @@ ROUTE = GAME / 'routes/exit-flythrough.json'
 COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
-TRIANGLE_CAP = 48
+LIGHTEST_TIER_TRIANGLES = 48
+PROP_TRIANGLES = (48, 40, 48, 24, 82)
 
 
 def read_mesh(source, name):
@@ -104,7 +105,8 @@ def lookout_distance(x, z):
 
 
 def clear_still_position(x, z, scale, keys):
-    return (abs(x) <= 8000 and abs(z) <= 8000 and path_distance(x, z, keys) >= 10 + 2 * scale
+    return (abs(x) <= 8000 and abs(z) <= 8000 and lookout_distance(x, z) >= 2 * scale
+            and path_distance(x, z, keys) >= 10 + 2 * scale
             and not any(math.hypot(x - px, z - pz) < 3 + 2 * scale
                         for px, pz in [(-3.4, -5), (3.8, -7)]))
 
@@ -132,18 +134,18 @@ NEAR_PATCHES = (
     (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
 )
 
-# Mixed pockets on the shoulders of the shelf, not down the hidden face.
-# The centre of the lookout, the two stop-cue props and the flight lane
-# stay clear. The pockets stagger in depth and leave bare ground between them.
+# Mixed pockets beyond the front of the lookout. On the first shallow
+# fall, the lip can mask the roots but not the splayed crowns. Keep taller
+# shapes there, leaving bare space between the two pockets and lower groups.
 # x, z, mesh, scale
 LIP_PROPS = (
-    (-21, -19, 1, 1.47), (-25, -20.5, 0, 1.27), (-25.5, -26.4, 2, 1.80),
-    (-29, -29, 1, 1.34), (-29, -35, 3, 1.20), (-32, -37, 1, 1.31),
-    (-34, -40, 0, 1.64), (-38, -39, 2, 1.47),
-    (16, -13.6, 1, 1.52), (20, -16.3, 0, 1.35), (18.7, -21.2, 2, 1.86),
-    (24.5, -22.1, 1, 1.38), (27, -26.5, 3, 1.13),
-    (33, -36.1, 1, 1.67), (36.8, -39.4, 2, 1.73), (30, -40.2, 0, 1.53),
-    (41, -40.5, 3, 1.59), (44, -39.7, 1, 1.44),
+    (-34.2, -49.8, 1, 2.31), (-30.3, -48.6, 0, 1.66), (-39.5, -48.7, 2, 1.67),
+    (-43.2, -50.2, 1, 2.46), (-47.6, -48.9, 3, 1.67), (-43.4, -59.9, 1, 1.91),
+    (-46.3, -62.4, 0, 1.93), (-40.3, -61.9, 2, 1.55),
+    (17.8, -49.9, 1, 2.39), (22.1, -48.5, 0, 1.60), (25.8, -48.8, 2, 1.83),
+    (29.2, -50.2, 1, 2.46), (34.3, -48.6, 3, 1.72),
+    (39.0, -50.4, 1, 2.54), (44.0, -49.0, 2, 1.85), (41.0, -48.7, 0, 1.72),
+    (39.3, -59.1, 3, 1.91), (46.6, -61.4, 1, 2.10),
 )
 
 
@@ -228,6 +230,7 @@ def generate_layout(terrain, keys):
     # on the broader floor. Query adjacent bins only.
     occupied = {}
     for x, z, mesh, scale in LIP_PROPS:
+        assert clear_still_position(x, z, scale, keys), (x, z, scale)
         occupied.setdefault((math.floor(x / 8), math.floor(z / 8)), []).append((x, z, scale))
         entities.append([mesh, rng.randrange(4), x, round(terrain.height(x, z), 4), z,
                          round(rng.uniform(-math.pi, math.pi), 6), scale])
@@ -259,7 +262,6 @@ def generate_layout(terrain, keys):
                 sizes = (2.25, 1.21, 1.44, 2.22)
             scale = round(sizes[mesh] * rng.uniform(.68, 1.63), 3)
             if (not clear_still_position(x, z, scale, keys)
-                    or lookout_distance(x, z) < 2 * scale
                     or any(math.hypot(x-a, z-b) < 8 for a, b in witnesses)):
                 continue
             # Avoid the near-vertical fractures. They are rock, not soil.
@@ -329,15 +331,11 @@ def verify_layout(layout, terrain, keys):
                 assert clearance - variation > 12, (index, step, clearance)
         else:
             assert mesh < 4 and abs(y - terrain.height(x, z)) <= .000051
-            assert clear_still_position(x, z, scale, keys)
-            if index < len(loops) + len(LIP_PROPS):
-                # The only props on the shelf are in its authored shoulder
-                # pockets. Keep their footprints off the central apron and
-                # far enough back that their footing is in view.
-                assert abs(x) - 2 * scale >= 12 and z + 2 * scale <= -10
-                assert z - 2 * scale >= generate.LOOKOUT_Z_EDGES[0]
-            else:
-                assert lookout_distance(x, z) >= 2 * scale
+            assert clear_still_position(x, z, scale, keys), (index, x, z, scale)
+    triangles = sum(PROP_TRIANGLES[entity[0]] for entity in entities)
+    assert triangles <= len(entities) * LIGHTEST_TIER_TRIANGLES, triangles
+    print(f'{triangles} prop triangles before culling (lightest tier: '
+          f'{len(entities) * LIGHTEST_TIER_TRIANGLES})')
     return min_sampled, min_guaranteed
 
 
@@ -372,69 +370,82 @@ def assemble(parts):
 
 
 def scrub():
-    def stem(base, tip, width):
-        def branch(x, y, z):
-            t = (y + 1) * .5
-            bx, by, bz = (a + (b-a)*t for a, b in zip(base, tip, strict=True))
-            return bx + width*x, by, bz + width*z
-        return lobe(4, 2, branch)
-
-    # Asymmetric woody forks give scrub a low open crown with gaps, distinct
-    # from both the solid cactus trunk and the flat tops of the rocks.
-    root = (0., -.13, 0.)
-    return [
-        stem(root, (-.79, .63, -.14), .18),
-        stem(root, (.34, .94, -.24), .21),
-        stem(root, (.30, .67, .72), .18),
-        stem((-.41, .26, -.07), (-.50, .83, .23), .20),
-        stem((.14, .34, -.10), (.84, .71, -.34), .18),
-        stem((.12, .23, .29), (-.31, .49, .88), .16),
-    ]
+    # Open brush has thin forked stems, not lobes. Two intersecting sprays
+    # keep the forks in silhouette from oblique views as well as head-on.
+    parts = []
+    for angle, turn in ((.22, 1.), (1.84, -1.)):
+        cs, sn = math.cos(angle), math.sin(angle)
+        # A tapered ribbon from each base to its tip, fanning out and
+        # splitting again above the lip. Widths are for the widest section
+        # of each stem, not the span between neighbouring stems.
+        branches = (
+            ((-.05, -.24), (.14, 1.70), .13),
+            ((.01, .38), (-1.09, 1.53), .13),
+            ((.06, .48), (.95, 1.38), .13),
+            ((-.44, .85), (-.70, 1.68), .11),
+            ((-.62, 1.04), (-1.24, 1.25), .10),
+            ((.44, .87), (.52, 1.62), .10),
+            ((.60, 1.03), (1.16, 1.24), .095),
+            ((.10, 1.12), (-.25, 1.64), .10),
+            ((.08, .74), (.76, 1.05), .095),
+            ((-.81, 1.25), (-.98, 1.62), .095),
+        )
+        for i, ((x0, y0), (x1, y1), width) in enumerate(branches):
+            dx, dy = x1-x0, y1-y0
+            offset = (-1)**i * width / math.hypot(dx, dy)
+            station = .42 if y1-y0 < .65 else .25
+            mx, my = x0+station*dx, y0+station*dy
+            verts = [(x0, y0), (mx-dy*offset, my+dx*offset), (x1, y1)]
+            twig = [(cs*x*turn, y*(.97 if turn < 0 else 1.), sn*x*turn) for x, y in verts]
+            # Duplicate vertices so opposite normals never cancel.
+            parts.append((twig+twig, [(0., 0.)]*6, [(0, 1, 2), (3, 5, 4)]))
+    return parts
 
 
 def cactus():
     def trunk(x, y, z):
-        # Move the lower ring down to grade. The buried cap gives the upright
-        # trunk a wide, clearly cut silhouette at the ground.
-        height = 1.18*y + .68 if y > -.5 else .42*(y+.5) + .09
-        return .26*x, height, .25*z
+        # A long upright with a short rounded cap rather than a pointed fan.
+        height = -.22 if y < -.75 else .10 if y < 0 else 1.81 if y < .75 else 2.01
+        return .29*x, height, .28*z
 
-    return [
-        lobe(4, 3, trunk),
-        lobe(4, 3, lambda x, y, z: (.17*x - .74*((y+1)*.5)**.59, .54*y + .90, .14*z)),
-        lobe(4, 3, lambda x, y, z: (.16*x + .67*((y+1)*.5)**.57, .51*y + 1.05, .15*z)),
-    ]
+    def arm(sign, up, bend):
+        def branch(x, y, z):
+            if y < -.75:
+                stem, height = .14, .55
+            elif y < 0:
+                stem, height = bend, .75
+            elif y < .75:
+                stem, height = bend+.04, 1.43
+            else:
+                stem, height = bend+.04, 1.56
+            return sign*stem + .18*x, height+up, .20*z
+        return lobe(4, 3, branch)
+
+    return [lobe(4, 3, trunk), arm(-1, .0, .60), arm(1, .17, .50)]
 
 
 def balloon():
-    # Short crown intervals and a broad shoulder give the outline more
-    # curvature. Spend fewer vertices on the taper than on the upper cap.
-    # The envelope uses 38 triangles, leaving ten for basket and suspension.
-    envelope = [(0., 1.29, 0.)]
-    rings = []
-    for count, height, radius in ((6, 1.24, .33), (5, 1.04, .66),
-                                  (5, .61, .91), (3, -.10, .69)):
-        rings.append((len(envelope), count))
-        # Align the three-sided lower ring's broad face with the near view.
-        envelope.extend((radius*math.cos(math.tau*i/count + math.pi/2), height,
-                         radius*math.sin(math.tau*i/count + math.pi/2)) for i in range(count))
+    # Keep meridians aligned from crown to throat. Changing the number of
+    # sides at the shoulder creates a kink even with smooth vertex normals.
+    # The profile curve, not a change of azimuth, now shapes the silhouette.
+    envelope = [(0., 1.32, 0.)]
+    profile = ((1.27, .33), (1.11, .61), (.86, .81), (.55, .91), (.12, .82), (-.37, .52))
+    sides = 6
+    for height, radius in profile:
+        envelope.extend((radius*math.cos(math.tau*i/sides), height,
+                         radius*math.sin(math.tau*i/sides)) for i in range(sides))
     throat = len(envelope)
     envelope.append((0., -.76, 0.))
     faces = []
-    start, count = rings[0]
-    faces.extend((0, start+(i+1)%count, start+i) for i in range(count))
-    for (a, m), (b, n) in zip(rings, rings[1:]):
-        i = j = 0
-        while i < m or j < n:
-            upper, lower = a+i%m, b+j%n
-            if j == n or (i < m and (i+1)*n <= (j+1)*m):
-                faces.append((upper, a+(i+1)%m, lower))
-                i += 1
-            else:
-                faces.append((upper, b+(j+1)%n, lower))
-                j += 1
-    start, count = rings[-1]
-    faces.extend((throat, start+i, start+(i+1)%count) for i in range(count))
+    for i in range(sides):
+        j = (i+1)%sides
+        faces.append((0, 1+j, 1+i))
+        for ring in range(len(profile)-1):
+            a = 1+ring*sides
+            b = a+sides
+            faces.extend(((a+i, a+j, b+i), (a+j, b+j, b+i)))
+        a = throat-sides
+        faces.append((throat, a+i, a+j))
 
     basket = [(-.18, -.95, .12), (.18, -.95, .12), (0., -.95, -.22),
               (-.15, -1.18, .10), (.15, -1.18, .10), (0., -1.18, -.18)]
@@ -465,13 +476,13 @@ def write_props(output):
         [lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)],
         scrub(),
         cactus(),
-        [lobe(8, 4, standing_rock, rock=True)],
+        [lobe(6, 3, standing_rock, rock=True)],
         balloon(),
     )
     material = {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .9}
-    for name, components in zip(MESH_NAMES, parts, strict=True):
+    for name, components, triangles in zip(MESH_NAMES, parts, PROP_TRIANGLES, strict=True):
         mesh = assemble(components)
-        assert len(mesh[-1]) <= TRIANGLE_CAP
+        assert len(mesh[-1]) == triangles
         result = generate.write_mesh(name, mesh, material)
         print(f'{name}: {result["triangles"]} triangles')
 
