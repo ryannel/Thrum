@@ -403,7 +403,7 @@ def exit_showcase(args):
     if args.compare or args.calibrate_comparison:
         return exit_compare(rows, stops, calibrate=args.calibrate_comparison,
                             baseline_path=Path(args.baseline).resolve() if args.baseline else EXIT_BASELINE,
-                            refresh=args.refresh_baseline, refresh_row=args.refresh_row, lock_native=args.lock_captures,
+                            refresh=args.refresh_baseline, refresh_row=args.refresh_row, lock_captures=args.lock_captures,
                             no_build=args.no_build)
     run = new_run('exit-controls')
     print(f'exit controls: {run}', flush=True)
@@ -496,7 +496,7 @@ def exit_row(name, row, stops):
     print(f'PASS: {run / "run.json"}')
 
 
-def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row, lock_native, no_build):
+def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row, lock_captures, no_build):
     from apple_display_proof import half_components, HALF, srgb
 
     route_file = json.loads(EXIT_FLYTHROUGH.read_text())
@@ -524,7 +524,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row,
 
     def capture_native(name, row, *, path=store, keys=ROUTE, empty=False):
         target = run / name
-        manifest = native_exit_stops(target, path, row, stops, keys=keys, empty=empty, lock=lock_native)
+        manifest = native_exit_stops(target, path, row, stops, keys=keys, empty=empty, lock=lock_captures)
         expected = dict(route_file, cooked_root=store_root(path))
         values, publications[name] = {}, {}
         for frame, key in zip(manifest['stills'], keys, strict=True):
@@ -545,7 +545,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row,
                  for name in ('mac-apple', 'mac-portable')}
         chrome_dir = run / ('chrome' + suffix)
         grids['chrome'], publications['chrome' + suffix] = {}, {}
-        for key, result in chrome_exit_stops(chrome_dir, source, rows['chrome']).items():
+        for key, result in chrome_exit_stops(chrome_dir, source, rows['chrome'], lock=lock_captures).items():
             cooked = result['cooked']
             drawn = {'cooked_root': cooked.get('cooked_root'), 'generation': cooked.get('drawn')}
             publications['chrome' + suffix][key] = drawn
@@ -575,7 +575,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row,
     command = ['node', str(CHECKER), '--case', 'route-diagnostic', '--cook', str(COOK),
                '--web-root', str(WEB), '--assets-source', str(source), '--output', str(diagnostic)]
     with (run / 'diagnostic.log').open('w') as log:
-        if bounded_capture('chrome', command, log, 120, cwd=REPO):
+        if bounded_capture('chrome' if lock_captures else None, command, log, 120, cwd=REPO):
             raise Failure('Chrome diagnostic control failed')
     phases = json.loads((diagnostic / 'run.json').read_text())['results'][0]['sky']['phases']
     report = {'builds': builds, 'identity': identity, 'encoding': 'submitted 8-bit sRGB',
@@ -1504,12 +1504,49 @@ def refresh_exit_baseline(saved, grids, report, run, cause):
 
 
 def bounded_capture(resource, command, log, seconds, **options):
-    if resource and os.environ.get('ORCHESTRATE_SCRIPT'):
-        # The resource manager bounds the active command, after admission.
-        # Waiting in its queue is not time spent capturing.
-        return subprocess.run(locked_capture(resource, command), stdout=log,
-                              stderr=subprocess.STDOUT, **options).returncode
-    return bounded(command, log, seconds, **options)
+    if resource is None:
+        return bounded(command, log, seconds, **options)
+    # Put the watchdog *inside* the admission boundary. The caller's deadline
+    # governs the capture, not time spent behind another user of the device.
+    guarded = [sys.executable, str(Path(__file__).resolve()), '_capture-deadline',
+               str(seconds), *map(str, command)]
+    code = subprocess.run(locked_capture(resource, guarded), stdout=log,
+                          stderr=subprocess.STDOUT, **options).returncode
+    if code == 124:
+        raise Failure(f'{Path(command[0]).name} exceeded {seconds} s under the {resource} lock (see {log.name})')
+    return code
+
+
+def capture_deadline(seconds, command):
+    """Run after lock admission. Retire the capture group before releasing its slot."""
+    stopped = False
+
+    def stop(*_):
+        nonlocal stopped
+        stopped = True
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, stop)
+    with subprocess.Popen(command, start_new_session=True) as child:
+        deadline = time.monotonic() + seconds
+        while not stopped and (remaining := deadline - time.monotonic()) > 0:
+            try:
+                return child.wait(timeout=min(remaining, .1))
+            except subprocess.TimeoutExpired:
+                continue
+        # Give launchers (including the owner of the detached Chrome process)
+        # a chance to clean up before forcing the capture's own group down.
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(child.pid, sig)
+            except ProcessLookupError:
+                break
+            if sig == signal.SIGTERM:
+                try:
+                    child.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+        return 130 if stopped else 124
 
 
 def locked_capture(resource, command):
@@ -2244,4 +2281,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['_capture-deadline']:
+        raise SystemExit(capture_deadline(float(sys.argv[2]), sys.argv[3:]))
     main()

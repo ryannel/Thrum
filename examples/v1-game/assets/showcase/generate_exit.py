@@ -120,11 +120,11 @@ def loop_position(center, extent, period, offset, tick):
             center[2] + extent[2] * math.sin(angle))
 
 
-# Coordinates are in the exit's world space. Small near patches sit outside
-# the lookout, west wash and flythrough lane. Broader patches follow the floor.
+# Coordinates are in the exit's world space. Use elongated patches down the
+# slope, with breaks where the camera looks through to the valley floor.
 NEAR_PATCHES = (
-    (-32, -50, 5), (28, -50, 5), (-46, -52, 4), (44, -54, 6),
-    (-38, -61, 8), (31, -64, 9), (-63, -61, 8), (70, -81, 11),
+    (34, -72, 10), (46, -87, 12), (57, -101, 11), (76, -118, 14),
+    (-48, -74, 10), (-55, -96, 13), (-64, -116, 10), (-72, -130, 9),
     (-74, -143, 12), (44, -163, 13), (-104, -218, 15), (3, -246, 17),
     (-189, -316, 17), (-58, -355, 14), (-215, -460, 16), (-91, -499, 18),
     (-251, -592, 17), (-121, -671, 18), (-58, -787, 21), (-160, -838, 22),
@@ -132,17 +132,18 @@ NEAR_PATCHES = (
     (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
 )
 
-# A few mixed islands on the near lip, placed for the four north-facing
-# authored stops. Empty gaps in screen space flank the two stop-cue props.
-# x, z, mesh, scale; all are beyond the lookout's outline and route lane.
+# Mixed pockets on the shoulders of the shelf, not down the hidden face.
+# The centre of the lookout, the two stop-cue props and the flight lane
+# stay clear. The pockets stagger in depth and leave bare ground between them.
+# x, z, mesh, scale
 LIP_PROPS = (
-    (-37, -49.1, 2, 1.94), (-32, -49.1, 1, 1.74), (-28, -48.9, 0, 1.71),
-    (-35, -53.1, 1, 1.85), (-32, -55.6, 3, 2.45), (-41, -52.8, 1, 2.07),
-    (-48, -50.1, 3, 1.89), (-44, -49.0, 1, 1.73),
-    (16, -49.2, 1, 1.87), (20, -49.2, 3, 1.87), (25, -49.5, 2, 2.16),
-    (29, -49.7, 0, 1.92), (32, -52.1, 1, 2.22),
-    (39, -49.9, 0, 2.03), (43, -49.9, 2, 2.31), (48, -50.6, 1, 2.15),
-    (39, -55.5, 3, 2.55), (48, -57.0, 2, 2.86),
+    (-21, -19, 1, 1.47), (-25, -20.5, 0, 1.27), (-25.5, -26.4, 2, 1.80),
+    (-29, -29, 1, 1.34), (-29, -35, 3, 1.20), (-32, -37, 1, 1.31),
+    (-34, -40, 0, 1.64), (-38, -39, 2, 1.47),
+    (16, -13.6, 1, 1.52), (20, -16.3, 0, 1.35), (18.7, -21.2, 2, 1.86),
+    (24.5, -22.1, 1, 1.38), (27, -26.5, 3, 1.13),
+    (33, -36.1, 1, 1.67), (36.8, -39.4, 2, 1.73), (30, -40.2, 0, 1.53),
+    (41, -40.5, 3, 1.59), (44, -39.7, 1, 1.44),
 )
 
 
@@ -245,12 +246,14 @@ def generate_layout(terrain, keys):
                 px, pz, radius = rng.uniform(-2250, 1950), rng.uniform(-3520, 490), 90
             angle = rng.uniform(-math.pi, math.pi)
             r = radius * math.sqrt(rng.random())
-            x, z = round(px + r*math.cos(angle), 4), round(pz + r*math.sin(angle), 4)
+            dx, dz = r*math.cos(angle), r*math.sin(angle)
+            if close:
+                # Skew the near drifts instead of dropping circular islands
+                # onto the slope. The broad floor keeps its own distribution.
+                dx, dz = .85*dx - .37*dz, 1.18*dz
+            x, z = round(px + dx, 4), round(pz + dz, 4)
             mesh = rng.choices(range(4), weights=(27, 38, 22, 13))[0]
-            at_rim = -58 < pz < -46 and abs(px) < 52
-            if at_rim:
-                sizes = (1.45, 1.42, 1.65, 1.63)
-            elif close:
+            if close:
                 sizes = (2.85, 2.20, 2.30, 2.42)
             else:
                 sizes = (2.25, 1.21, 1.44, 2.22)
@@ -326,8 +329,15 @@ def verify_layout(layout, terrain, keys):
                 assert clearance - variation > 12, (index, step, clearance)
         else:
             assert mesh < 4 and abs(y - terrain.height(x, z)) <= .000051
-            assert path_distance(x, z, keys) >= 10 + 2 * scale
-            assert lookout_distance(x, z) >= 2 * scale
+            assert clear_still_position(x, z, scale, keys)
+            if index < len(loops) + len(LIP_PROPS):
+                # The only props on the shelf are in its authored shoulder
+                # pockets. Keep their footprints off the central apron and
+                # far enough back that their footing is in view.
+                assert abs(x) - 2 * scale >= 12 and z + 2 * scale <= -10
+                assert z - 2 * scale >= generate.LOOKOUT_Z_EDGES[0]
+            else:
+                assert lookout_distance(x, z) >= 2 * scale
     return min_sampled, min_guaranteed
 
 
@@ -362,22 +372,24 @@ def assemble(parts):
 
 
 def scrub():
-    stems = []
-    for index in range(5):
-        angle = index * 2.399963229728653
-        dx, dz = math.cos(angle), math.sin(angle)
-        height = (.88, .71, .54)[index % 3]
-        lean = (.73, .92, 1.13)[index % 3]
-
-        def stem(x, y, z):
+    def stem(base, tip, width):
+        def branch(x, y, z):
             t = (y + 1) * .5
-            return .23 * x + dx * (lean * t + .055), height * t - .078, .23 * z + dz * (lean * t + .055)
+            bx, by, bz = (a + (b-a)*t for a, b in zip(base, tip, strict=True))
+            return bx + width*x, by, bz + width*z
+        return lobe(4, 2, branch)
 
-        stems.append(lobe(4, 2, stem))
-    # A broad root crown intersects the triangle at the anchor, so the
-    # individual angled stems appear joined even in grazing light.
-    stems.append(lobe(4, 2, lambda x, y, z: (.33*x, .20*y + .04, .30*z)))
-    return stems
+    # Asymmetric woody forks give scrub a low open crown with gaps, distinct
+    # from both the solid cactus trunk and the flat tops of the rocks.
+    root = (0., -.13, 0.)
+    return [
+        stem(root, (-.79, .63, -.14), .18),
+        stem(root, (.34, .94, -.24), .21),
+        stem(root, (.30, .67, .72), .18),
+        stem((-.41, .26, -.07), (-.50, .83, .23), .20),
+        stem((.14, .34, -.10), (.84, .71, -.34), .18),
+        stem((.12, .23, .29), (-.31, .49, .88), .16),
+    ]
 
 
 def cactus():
@@ -395,29 +407,48 @@ def cactus():
 
 
 def balloon():
-    # Put more vertices into the daylight silhouette than the lower throat.
-    # Eight sides on both shoulder rings, four at the neck. 40 envelope
-    # triangles leave eight for the basket without leaving the measured tier.
+    # Short crown intervals and a broad shoulder give the outline more
+    # curvature. Spend fewer vertices on the taper than on the upper cap.
+    # The envelope uses 38 triangles, leaving ten for basket and suspension.
     envelope = [(0., 1.29, 0.)]
-    for count, height, radius in ((8, 1.02, .54), (8, .52, .87), (4, -.40, .49)):
-        envelope.extend((radius*math.cos(math.tau*i/count), height,
-                         radius*math.sin(math.tau*i/count)) for i in range(count))
-    envelope.append((0., -.79, 0.))
+    rings = []
+    for count, height, radius in ((6, 1.24, .33), (5, 1.04, .66),
+                                  (5, .61, .91), (3, -.10, .69)):
+        rings.append((len(envelope), count))
+        # Align the three-sided lower ring's broad face with the near view.
+        envelope.extend((radius*math.cos(math.tau*i/count + math.pi/2), height,
+                         radius*math.sin(math.tau*i/count + math.pi/2)) for i in range(count))
+    throat = len(envelope)
+    envelope.append((0., -.76, 0.))
     faces = []
-    for i in range(8):
-        j = (i + 1) % 8
-        faces.extend(((0, 1+j, 1+i), (1+i, 1+j, 9+i), (1+j, 9+j, 9+i)))
-    for i in range(4):
-        a, b, c = 9+2*i, 9+2*i+1, 9+(2*i+2)%8
-        u, v = 17+i, 17+(i+1)%4
-        faces.extend(((a, b, u), (b, v, u), (b, c, v), (21, u, v)))
+    start, count = rings[0]
+    faces.extend((0, start+(i+1)%count, start+i) for i in range(count))
+    for (a, m), (b, n) in zip(rings, rings[1:]):
+        i = j = 0
+        while i < m or j < n:
+            upper, lower = a+i%m, b+j%n
+            if j == n or (i < m and (i+1)*n <= (j+1)*m):
+                faces.append((upper, a+(i+1)%m, lower))
+                i += 1
+            else:
+                faces.append((upper, b+(j+1)%n, lower))
+                j += 1
+    start, count = rings[-1]
+    faces.extend((throat, start+i, start+(i+1)%count) for i in range(count))
 
-    basket = [(-.18, -.89, -.14), (.18, -.89, -.14), (0., -.89, .20),
-              (-.15, -1.14, -.12), (.15, -1.14, -.12), (0., -1.14, .16)]
-    sides = [(0,2,1), (3,4,5), (0,1,3), (1,4,3),
-             (1,2,4), (2,5,4), (2,0,5), (0,3,5)]
+    basket = [(-.18, -.95, .12), (.18, -.95, .12), (0., -.95, -.22),
+              (-.15, -1.18, .10), (.15, -1.18, .10), (0., -1.18, -.18)]
+    sides = [(0,3,1), (1,3,4), (1,4,2), (2,4,5), (2,5,0), (0,5,3)]
+    # Two short straps run from the throat to the rim. They lie on the
+    # basket sides rather than filling the opening with a solid block.
+    straps = []
+    for sign in (-1, 1):
+        x = sign * .15
+        straps.append(([(x-.035, -.98, .10), (x+.035, -.98, .10),
+                        (x*.39+.035, -.68, .06), (x*.39-.035, -.68, .06)],
+                       [(0., 0.)] * 4, [(0, 1, 2), (0, 2, 3)]))
     return [(envelope, [(0., 0.)] * len(envelope), faces),
-            (basket, [(0., 0.)] * len(basket), sides)]
+            (basket, [(0., 0.)] * len(basket), sides), *straps]
 
 
 def standing_rock(x, y, z):
