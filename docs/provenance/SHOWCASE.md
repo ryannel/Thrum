@@ -38,9 +38,20 @@ for ordinary game or layout builds from the retained master.
 The exit boulder, scrub, cactus, standing-rock and balloon meshes and the 10,000-entity layout
 are authored in [generate_exit.py](../../examples/v1-game/assets/showcase/generate_exit.py).
 The generator uses the shipped terrain's indexed triangles to place the props.
-WP10's visual references guide the arrangement and silhouettes. No external meshes,
-textures or captures are embedded in these products.
+WP10's visual references guide the arrangement and silhouettes. No external meshes
+or captures are embedded in these products. The close standing rocks alone sample a
+texture derived from an external diffuse map.
 
-The two standing rocks share an original [sandstone atlas recipe](../../examples/v1-game/assets/showcase/standing_rock_albedo.py).
-It unwraps the retained fracture geometry and bakes object-space bedding, mineral rind, chipped faces
-and dust into `exit-standing-rock-albedo.png`. No lighting or third-party image is baked into the atlas.
+### Standing-rock base colour
+
+**Source ID:** `polyhaven/cliff_side`, the CC0 diffuse texture by Dario Barresi, James Ray Cock and
+Jenelle van Heerden. Only the diffuse map is used, not the normal, roughness, displacement or AO maps.
+[Asset](https://polyhaven.com/a/cliff_side) · [CC0 license](https://polyhaven.com/license) · [1K diffuse source](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg)
+
+The source JPEG SHA-256 is `5c6858541108fc34e5726ecf4d8d942d6301155c489e7341619260f2909570c5`.
+The retained editable source at [cliff-side-diffuse-512.rgb.zlib](../../examples/v1-game/assets/exit/authored/cliff-side-diffuse-512.rgb.zlib)
+is a 512 × 512 RGB8 raster, Lanczos-resized from that image with Pillow 12.2.0 and written in row-major
+RGB bytes using zlib level 9. Its SHA-256 is `975ff1dfdc382d0e4f721f1d9d2d7208e1ee92dd4b7748b9d8c29e03674f5add`.
+The [atlas baker](../../examples/v1-game/assets/showcase/standing_rock_albedo.py) projects and regrades
+that raster over the original fracture geometry and writes `exit-standing-rock-albedo.png`. Scene
+lighting remains in the renderer. The retained source needs only the Python standard library to rebake.

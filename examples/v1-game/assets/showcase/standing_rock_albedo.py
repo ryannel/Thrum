@@ -1,7 +1,7 @@
 """Unwrap and bake the close sandstone row in object space, without baked light."""
 
 import math
-import random
+import zlib
 
 import generate
 
@@ -55,56 +55,46 @@ def unwrap(points, faces, sides, levels):
     return positions, normals, uv, indices
 
 
-_lattice = random.Random(431)
-_VALUES = tuple(_lattice.uniform(-1, 1) for _ in range(4096))
+def sandstone_sampler(source):
+    """Project a de-lit sandstone diffuse image around the beds at two repeats."""
+    size = 512
+    pixels = zlib.decompress(source.read_bytes())
+    assert len(pixels) == size * size * 3
+
+    def sandstone(x, y, z):
+        angle = math.atan2(z + .11*max(0., y), x + .13*y)
+        u = .17 + angle / math.pi + .035*math.sin(4*y)
+        bed = y + .17*x - .10*z
+        v = .66 - .29*bed + .026*math.sin(2*angle)
+        # Fill the little top island with a planar sample that fades into
+        # the cylindrical projection at the crown rather than pinching.
+        radial = math.hypot(x + .24, z + .18)
+        crown = max(0., 1-radial/.34) * min(1., max(0., (y-1.42)*10))
+        if crown:
+            return tuple(round((1-crown)*a + crown*b) for a,b in
+                         zip(sample(u,v),sample(.63 + .62*x,.24 + .62*z)))
+        return sample(u,v)
+
+    def sample(u, v):
+        ix, iy = u*size, v*size
+        x, y = math.floor(ix), math.floor(iy)
+        fx, fy = ix-x, iy-y
+        values = [3*((b % size)*size+(a % size)) for b in (y,y+1) for a in (x,x+1)]
+        levels = [sum(pixels[i+c]*w for i,w in zip(
+            values, ((1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy))) for c in range(3)]
+        # Keep the mineral colours, but bring this scan into the cooler,
+        # lighter desert palette before the slot tint and directional light.
+        luminance = .21*levels[0]+.72*levels[1]+.07*levels[2]
+        return tuple(round(max(0,min(255,87+1.02*(.69*luminance+.31*c)))) for c in levels)
+
+    return sandstone
 
 
-def noise(x, y, z):
-    i, j, k = math.floor(x), math.floor(y), math.floor(z)
-    u, v, w = x - i, y - j, z - k
-    u, v, w = (t*t*(3 - 2*t) for t in (u, v, w))
-
-    def line(offset):
-        a = _VALUES[(offset ^ (i * 1597334677)) & 4095]
-        b = _VALUES[(offset ^ ((i + 1) * 1597334677)) & 4095]
-        return a + u * (b - a)
-
-    s, t = k * 83492791, (k + 1) * 83492791
-    p, q = j * 2654435761, (j + 1) * 2654435761
-    a, b, c, d = line(p ^ s), line(q ^ s), line(p ^ t), line(q ^ t)
-    return (1 - w) * (a + v*(b - a)) + w * (c + v*(d - c))
-
-
-def sandstone(x, y, z):
-    # Beds shear along a joint and thin into discontinuous seams. The chip
-    # mask breaks their edges, exposing fresher material beneath desert rind.
-    weather = noise(2.4*x + 7, 2.8*y, 2.4*z)
-    grain = noise(27*x, 32*y, 27*z)
-    fleck = noise(85*x, 98*y, 85*z)
-    joint = noise(7*x + 13, 4*y, 7*z)
-    bed = y + .17*x - .11*z + .065*weather + .014*joint + .007*grain
-    layer = noise(1.7*x, 13*bed, 1.7*z + 8)
-    lamina = noise(2.1*x - 3, 43*bed, 2.1*z)
-    # Fine, interrupted seams lie between thicker pale lenses. An angular
-    # chip mask breaks the lenses rather than running stripes around the rock.
-    seam = max(0., .37 - abs(math.sin(61*bed + 1.3*layer))) / .37
-    seam *= min(1., max(0., .70 + .90*joint + .60*lamina))
-    chip = min(1., max(0., (joint + .23*grain + .26*lamina - .15)*5.8))
-    lens = min(1., max(0., (layer + .16*lamina - .14)*5.2))
-    rind = min(1., max(0., (weather + .22*layer - .21)*3.2))
-    dust = max(0., min(1., (.18 - y + .35*weather)*1.3))
-    value = 190 + 25*layer + 16*lamina + 18*grain + 12*fleck
-    value += 30*chip + 20*lens - 25*rind - 53*seam + 14*dust
-    # Sandstone grains, iron-rich beds and dust are material colour, not occlusion.
-    iron = 10 + 16*rind - 5*chip + 5*layer
-    return tuple(round(max(0, min(255, v))) for v in
-                 (value + iron, value, value - .85*iron))
-
-
-def bake(mesh, destination):
+def bake(mesh, source, destination):
     """Interpolate surface positions from UV triangles and pad each chart for mips."""
     points, _, coords, faces = mesh
     atlas = [None] * (WIDTH * HEIGHT)
+    sandstone = sandstone_sampler(source)
     for i, j, k in faces:
         (ax, ay), (bx, by), (cx, cy) = (
             (coords[p][0] * WIDTH, coords[p][1] * HEIGHT) for p in (i, j, k))
