@@ -26,7 +26,7 @@ COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 32, 48, 576, 82)
+PROP_TRIANGLES = (48, 32, 48, 1248, 82)
 
 
 def read_mesh(source, name):
@@ -141,7 +141,7 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, 1.35, -1.32),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .87, -1.32),
     # A low fractured bed behind smaller detached talus. The talus does
     # not repeat the bed's scar, or hide the cactus when seen from the lane.
     (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.13, 1.46),
@@ -151,11 +151,11 @@ LOOKOUT_PROPS = (
     # Leave an unplanted break between these ledge stones and this
     # downslope pocket, including in the side-on view of the shoulder.
     (31.0, -68.5, 0, 2.40, -.72), (30.5, -62.2, 1, 2.26, -.61),
-    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 3, 2.53, -.44),
+    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 0, 2.53, -.44),
     (37.4, -67.7, 1, 2.07, 1.19), (34.0, -66.7, 2, 1.65, .35),
-    (-538.0, -1234.0, 3, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
+    (-538.0, -1234.0, 0, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
     (-505.0, -1230.0, 2, 4.29, -.47), (-553.0, -1226.0, 1, 3.19, 1.1),
-    (594.0, -1425.0, 3, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
+    (594.0, -1425.0, 0, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
     (605.0, -1422.0, 2, 5.18, -.35),
 )
 
@@ -482,36 +482,42 @@ def standing_rock():
     # A few authored outcrops fill a substantial part of the frame on the
     # lookout departure. Spend geometry on their shoulders and eroded bedding,
     # not on the distant stones that project to a few pixels.
-    sides = 18
+    sides = 26
+    # Uneven cross sections join a broad sloping foot to an oblique fracture
+    # across the crown. Each entry is height, radius and lateral offset.
     profile = (
-        (-.67, .54), (-.34, .74), (-.10, .94), (.12, 1.02),
-        (.29, 1.00), (.41, .96), (.54, 1.05), (.66, 1.02),
-        (.80, .89), (.91, .86), (1.02, .94), (1.13, .85),
-        (1.24, .69), (1.33, .54), (1.39, .35), (1.43, .16),
+        (-.69, .50, .00), (-.43, .73, .00), (-.21, .94, .00),
+        (-.02, .94, -.05), (.13, .99, -.05), (.23, 1.03, -.06),
+        (.31, .99, -.07), (.40, .93, -.10), (.49, .96, -.10),
+        (.57, 1.01, -.10), (.64, 1.02, -.10), (.71, .98, -.13),
+        (.78, .92, -.17), (.87, .92, -.18), (.93, .97, -.18),
+        (1.01, .94, -.20), (1.10, .89, -.21), (1.20, .84, -.23),
+        (1.31, .77, -.23), (1.40, .64, -.26), (1.47, .50, -.26),
+        (1.51, .38, -.28), (1.54, .24, -.25), (1.55, .11, -.22),
     )
     points = []
-    for ring, (height, radius) in enumerate(profile):
+    for ring, (height, radius, shift) in enumerate(profile):
         for i in range(sides):
-            theta = math.tau*(i + .16*(ring % 2))/sides
+            theta = math.tau*(i + .23*(ring % 2))/sides
             c, s = math.cos(theta), math.sin(theta)
-            # Unequal bedding thickness and a broad break on one shoulder.
-            angle = 1 + .10*math.cos(3*theta+.6) + .07*math.sin(5*theta+height)
-            angle -= .14*max(0., math.cos(theta-1.6))**5
-            edge = radius*angle
-            x, z = edge*c, .80*edge*s
-            # One field breaks up both sides and roof, fading at the poles.
-            # Make the creases change depth along a bed instead of extending
-            # straight across the surface like rings around a turned object.
-            grain = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .14)
-            spall = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .43)
+            corner = .12*math.cos(3*theta+.6) + .065*math.sin(5*theta+height)
+            # A sheared shoulder above an off-centre break. The deep beds
+            # peter out along it, so they do not form stripes around a lump.
+            split = max(0., math.cos(theta-.88))**12
+            edge = radius*(1+corner) - split*min(.15, radius*.18)*max(0., height)
+            x, z = edge*c+shift, .78*edge*s
+            worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
+            broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
+            bedding = .030*math.sin(55*(height+.17*x-.11*z)+.92*math.sin(5*z+7*x))
             relief = min(1., radius*3)
-            x += relief*c*(.052*grain+.10*spall)
-            z += relief*s*(.052*grain+.10*spall)
-            y = height+relief*(.17*x-.10*z+.053*grain+.085*spall)
-            points.append((x-.17*max(0.,height), y, z-.15*max(0.,height)))
+            displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
+            x += c*displacement
+            z += s*displacement
+            y = height+relief*(.15*x-.10*z+.053*worn+.073*broken)
+            points.append((x, y, z-.12*max(0.,height)))
     sole = len(points)
     crown = sole+1
-    points.extend(((0., -.71, 0.), (-.24, 1.44, -.21)))
+    points.extend(((0., -.74, 0.), (-.24, 1.54, -.18)))
     top = (len(profile)-1)*sides
     faces = []
     for i in range(sides):
