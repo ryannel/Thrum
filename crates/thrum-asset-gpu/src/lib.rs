@@ -162,25 +162,30 @@ struct Remote {
     confirmed: load::Confirmed,
     /// Staging of the newest prepared generation, filled as chunks free up.
     filler: Option<staging::Filler>,
-    restore: Option<Arc<RemoteGeneration>>,
+    restore: Option<(Arc<RemoteGeneration>, load::RestoreAttempt)>,
+    refused_restore: Option<thrum_asset::Head>,
 }
 
 impl Remote {
     fn prepare_newest(&mut self, mailbox: &load::Mailbox, stop: &AtomicBool) {
         let scale = self.loader.config.font_scale();
-        if self
-            .restore
-            .as_ref()
-            .is_some_and(|generation| Some(generation.head()) == self.confirmed.head)
+        if let Some((_, attempt)) = &self.restore
+            && (attempt.refused() || Some(attempt.head) == self.confirmed.head)
         {
+            if attempt.refused() {
+                self.refused_restore = Some(attempt.head);
+            }
             self.restore = None;
+            // The first live feed entry may have the same serial as the retained restore.
+            self.seen = None;
         }
         let selected = self
             .restore
             .as_ref()
-            .map(|generation| (0, Arc::clone(generation)))
+            .map(|(generation, _)| (0, Arc::clone(generation)))
             .or_else(|| self.feed.latest());
         if let Some((serial, generation)) = selected
+            && Some(generation.head()) != self.refused_restore
             && Some((
                 serial,
                 self.confirmed.head,
@@ -196,9 +201,14 @@ impl Remote {
             ));
             if Some(generation.head()) != self.confirmed.head || self.confirmed.font_scale != scale
             {
-                self.filler =
-                    self.loader
-                        .prepare_remote(&generation, scale, &self.confirmed, mailbox, stop);
+                self.filler = self.loader.prepare_remote(
+                    &generation,
+                    scale,
+                    &self.confirmed,
+                    mailbox,
+                    stop,
+                    self.restore.as_ref().map(|(_, attempt)| attempt.clone()),
+                );
             }
         }
         // Keep the browser's sprite loop moving while a large sheet is staged.
@@ -219,6 +229,9 @@ impl Remote {
             Some(staging::Progress::Failed(reason)) => {
                 self.loader.fail(stop, &reason);
                 self.filler = None;
+                if let Some((_, attempt)) = &self.restore {
+                    attempt.refuse();
+                }
             }
             Some(staging::Progress::Done | staging::Progress::Stopped) => self.filler = None,
         }
@@ -602,6 +615,12 @@ struct Pending {
 }
 
 impl Pending {
+    fn refuse_restore(&self) {
+        if let Some(attempt) = &self.set.restore {
+            attempt.refuse();
+        }
+    }
+
     fn initial_ray_upload_completed(&mut self, queue: Option<&wgpu::Queue>) -> bool {
         let Some(queue) = queue.filter(|_| self.set.upload.has_ray_meshes()) else {
             return true;
@@ -941,7 +960,10 @@ impl CookedAssets {
             #[cfg(not(target_arch = "wasm32"))]
             CookedSource::Store(_) => {
                 let stopping = Arc::clone(&stop);
-                let restore = self.row_restore.as_ref().map(|(head, _)| *head);
+                let restore = self
+                    .row_restore
+                    .as_ref()
+                    .map(|(head, _)| load::RestoreAttempt::new(*head));
                 let handle = std::thread::Builder::new()
                     .name("thrum-cooked-loader".into())
                     .spawn(move || {
@@ -964,10 +986,10 @@ impl CookedAssets {
                     seen: None,
                     confirmed,
                     filler: None,
-                    restore: self
-                        .row_restore
-                        .as_ref()
-                        .and_then(|(_, source)| source.clone()),
+                    restore: self.row_restore.as_ref().and_then(|(head, source)| {
+                        Some((source.clone()?, load::RestoreAttempt::new(*head)))
+                    }),
+                    refused_restore: None,
                 };
                 remote = Some(state);
                 None
@@ -1486,6 +1508,7 @@ impl SceneContribution for CookedAssets {
                         stats.errors.push(format!("mesh rows: {error}"));
                         stats.failures += 1;
                     }
+                    pending.refuse_restore();
                     live.pending = None;
                 }
             }
@@ -1503,6 +1526,7 @@ impl SceneContribution for CookedAssets {
                 stats.failures += 1;
             }
             rows.updates.cancel(pending.set.set.generation);
+            pending.refuse_restore();
             live.pending = None;
         }
         if let Some(pending) = live.pending.as_ref()
@@ -1513,11 +1537,12 @@ impl SceneContribution for CookedAssets {
             if refusal.is_some()
                 || (!pending.ready && pending.set.set.font_scale != self.config.font_scale())
             {
-                if let Some(reason) = refusal
-                    && let Ok(mut stats) = self.stats.lock()
-                {
-                    stats.errors.push(reason);
-                    stats.failures += 1;
+                if let Some(reason) = refusal {
+                    if let Ok(mut stats) = self.stats.lock() {
+                        stats.errors.push(reason);
+                        stats.failures += 1;
+                    }
+                    pending.refuse_restore();
                 }
                 if let Some(rows) = &self.config.rows {
                     rows.updates.cancel(pending.set.set.generation);

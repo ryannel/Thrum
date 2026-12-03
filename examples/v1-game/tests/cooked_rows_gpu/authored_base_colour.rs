@@ -8,7 +8,9 @@ use glam::{Mat4, Vec3};
 use thrum_asset::{
     AssetError, AssetStore, ContentHash, DevClient, Fetch, FetchReply, Head, ProductBytes, Profile,
 };
-use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedSource, RemoteFeed, rows::CookedRows};
+use thrum_asset_gpu::{
+    CookedAssets, CookedConfig, CookedSource, FaultProbe, LoaderDrain, RemoteFeed, rows::CookedRows,
+};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_core::{
     WorldEpoch,
@@ -179,8 +181,12 @@ fn camera() -> SyntheticView {
 }
 
 fn paint(config: &CookConfig, pattern: usize, alpha: u8) {
-    image::RgbaImage::from_fn(32, 32, |x, _| {
-        let [r, g, b] = PATTERNS[pattern][usize::from(x >= 16)];
+    paint_extent(config, pattern, alpha, [32, 32]);
+}
+
+fn paint_extent(config: &CookConfig, pattern: usize, alpha: u8, [width, height]: [u32; 2]) {
+    image::RgbaImage::from_fn(width, height, |x, _| {
+        let [r, g, b] = PATTERNS[pattern][usize::from(x >= width / 2)];
         image::Rgba([r, g, b, alpha])
     })
     .save(config.source.join("pattern.png"))
@@ -231,6 +237,15 @@ struct Pixels {
 
 impl Fixture {
     async fn new(source: CookedSource, caps: &DeviceCapabilities, queue: &wgpu::Queue) -> Self {
+        Self::with_config(source, caps, queue, |_| {}).await
+    }
+
+    async fn with_config(
+        source: CookedSource,
+        caps: &DeviceCapabilities,
+        queue: &wgpu::Queue,
+        configure: impl FnOnce(&mut CookedConfig),
+    ) -> Self {
         let device = caps.site();
         let names = vec!["bound".into(), "plain".into()];
         let limit = device.limits().max_storage_buffer_binding_size;
@@ -279,6 +294,7 @@ impl Fixture {
         let mut cooked = CookedConfig::new(source, vec![]);
         cooked.rows = Some(rows.clone());
         cooked.poll_interval = Duration::from_millis(1);
+        configure(&mut cooked);
         let assets = CookedAssets::new(cooked).expect("prepare cooked assets");
         let stats = assets.stats();
         let secondary = SecondaryColour::default();
@@ -314,6 +330,7 @@ impl Fixture {
 
     fn identity(&self) -> Option<(u64, ContentHash)> {
         let stats = self.stats.lock().expect("read cooked identity");
+        assert_eq!(stats.drawn.is_some(), stats.drawn_manifest_hash.is_some());
         stats.drawn.zip(stats.drawn_manifest_hash)
     }
 
@@ -440,14 +457,18 @@ fn check_pattern(pixels: &Pixels, pattern: usize) {
     }
 }
 
-fn unchanged_right(old: &Pixels, new: &Pixels) {
-    for view in [&old.main, &old.secondary] {
+fn check_unbound(pixels: &Pixels) {
+    for view in [&pixels.main, &pixels.secondary] {
         let plain = pixel(view, ROW_X[1], 0.0, 0.0).map(half::f16::to_f32);
         assert!(
             plain.iter().all(|c| *c > 0.25),
             "unbound row uses the default group: {plain:?}"
         );
     }
+}
+
+fn unchanged_right(old: &Pixels, new: &Pixels) {
+    check_unbound(old);
     for (old, new) in [(&old.main, &new.main), (&old.secondary, &new.secondary)] {
         for (old, new) in old
             .as_chunks::<{ EXTENT[0] as usize * 8 }>()
@@ -741,4 +762,171 @@ fn fetched_products_use_the_same_bucket_reader() {
                 .all(|swap| !swap.mapped)
         );
     });
+}
+
+#[test]
+fn refused_restore_admission_releases_both_sources() {
+    check_refused_restore(false);
+}
+
+#[test]
+fn failed_restore_fill_releases_both_sources() {
+    check_refused_restore(true);
+}
+
+fn check_refused_restore(fail_fill: bool) {
+    let _one_at_a_time = super::CASES
+        .lock()
+        .expect("serialize in-process cooked row tests");
+    let Some(gpu) = thrum_test_support::gpu("refused row restore", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    let portable = thrum_test_support::Profile::Portable;
+    let profile = if fail_fill {
+        portable
+    } else {
+        thrum_test_support::Profile::Native
+    };
+    let (device, queue) = gpu.device(profile, &Default::default());
+    let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    let next_gpu = gpu.fresh_adapter();
+    let (replacement, next_queue) = next_gpu.device(portable, &Default::default());
+    let next_caps = DeviceCapabilities::capture(&next_gpu.adapter, &replacement, 2);
+    pollster::block_on(async {
+        for fetched in [false, true] {
+            let scratch = Scratch::new("refused-row-restore");
+            let drain = LoaderDrain::default();
+            let (config, mut cooker, small) = cook_fixture(&scratch);
+            let first = if fail_fill {
+                small
+            } else {
+                let limit = replacement.limits().max_texture_dimension_2d;
+                let width = limit + limit / 2;
+                assert!(device.limits().max_texture_dimension_2d >= width);
+                paint_extent(&config, 0, 255, [width, 8]);
+                publish(&mut cooker, &config)
+            };
+            let mut client = DevClient::new(
+                StoreReplies(AssetStore::new(&config.store)),
+                "http://fixture",
+            )
+            .expect("open fixture client");
+            client.retain_portable_texture("pattern");
+            let feed = RemoteFeed::new(client.poll().await.unwrap().expect("initial fetched head"));
+            let source = if fetched {
+                CookedSource::Remote(feed.clone())
+            } else {
+                config.store.clone().into()
+            };
+            let fault = FaultProbe::default();
+            let mut live = Fixture::with_config(source.clone(), &caps, &queue, |cooked| {
+                cooked.fault = Some(fault.clone());
+                drain.track(cooked);
+            })
+            .await;
+            let old = live.settle(&queue, first);
+            check_pattern(&old, 0);
+            let mut candidate = live
+                .host
+                .device_prepare_inputs()
+                .expect("snapshot publication to restore")
+                .prepare(&next_caps, &next_queue, Some(SURFACE))
+                .await
+                .expect("prepare replacement");
+
+            // The admission case starts with the edit already available, so the restore must
+            // yield without needing a second feed or HEAD event. For the one-shot fill fault,
+            // keep HEAD unchanged until the replacement reports it, so the old loader cannot
+            // consume the fault by staging the edit before it retires.
+            let fixed = if fail_fill {
+                fault.fail_next_fill();
+                None
+            } else {
+                Some(publish_correction(&config, &mut cooker, &mut client, &feed).await)
+            };
+            live.host.publish_device(&mut candidate).expect("take over");
+            live.drawable = drawable(&replacement);
+            live.host.disable_submitted_capture();
+            Fixture::tap(&mut live.host, 2);
+            let reason = if fail_fill {
+                "injected fill failure"
+            } else {
+                "extent exceeds this device's texture limit"
+            };
+            let fixed = if let Some(fixed) = fixed {
+                fixed
+            } else {
+                wait::until(
+                    "restore refusal before the next edit",
+                    Duration::from_secs(3),
+                    || {
+                        let frame = live.frame(&next_queue);
+                        assert_eq!(bound_visibility(&frame), [false, false]);
+                        check_unbound(&frame);
+                        assert_eq!(live.identity(), None);
+                        live.stats
+                            .lock()
+                            .expect("read restore refusal")
+                            .errors
+                            .iter()
+                            .any(|error| error.contains(reason))
+                            .then_some(())
+                    },
+                );
+                publish_correction(&config, &mut cooker, &mut client, &feed).await
+            };
+            let mut control = Fixture::with_config(source, &next_caps, &next_queue, |cooked| {
+                drain.track(cooked);
+            })
+            .await;
+            let expected = control.settle(&next_queue, fixed);
+            let recovered = wait::until(
+                "first frame drawing the correction after restore refusal",
+                Duration::from_secs(3),
+                || {
+                    let pixels = live.frame(&next_queue);
+                    check_unbound(&pixels);
+                    if bound_visibility(&pixels) == [false, false] {
+                        assert_eq!(live.identity(), None);
+                        return None;
+                    }
+                    check_pattern(&pixels, 1);
+                    assert_eq!(live.identity(), Some(identity(fixed)));
+                    Some(pixels)
+                },
+            );
+            assert!(recovered == expected, "both views match the fresh host");
+            let stats = live.stats.lock().expect("read replacement observations");
+            assert_eq!(stats.drawn_device_generation, Some(2));
+            assert_eq!(stats.errors.len(), 1, "{:?}", stats.errors);
+            assert!(stats.errors[0].contains(reason), "{:?}", stats.errors);
+            eprintln!(
+                "fetched={fetched}: refused {:?} ({}) and drew {:?} on the replacement",
+                identity(first),
+                stats.errors[0],
+                identity(fixed)
+            );
+        }
+    });
+}
+
+async fn publish_correction(
+    config: &CookConfig,
+    cooker: &mut Cooker,
+    client: &mut DevClient<StoreReplies>,
+    feed: &RemoteFeed,
+) -> Head {
+    paint(config, 1, 255);
+    let fixed = publish(cooker, config);
+    feed.publish(client.poll().await.unwrap().expect("fetched correction"));
+    fixed
+}
+
+fn bound_visibility(pixels: &Pixels) -> [bool; 2] {
+    [&pixels.main, &pixels.secondary].map(|view| {
+        pixel(view, ROW_X[0] - 0.5, 0.0, 0.0)
+            .iter()
+            .any(|c| c.to_f32() >= 0.01)
+    })
 }

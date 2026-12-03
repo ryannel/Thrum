@@ -211,6 +211,32 @@ pub(crate) struct PendingSet {
     pub(crate) upload: StagedUpload,
     pub(crate) head_seen: Instant,
     pub(crate) staged: Instant,
+    /// Only the priority restore carries this ticket. Any terminal refusal releases its priority.
+    pub(crate) restore: Option<RestoreAttempt>,
+}
+
+/// One device's attempt to restore the previous device's drawn publication.
+#[derive(Clone)]
+pub(crate) struct RestoreAttempt {
+    pub(crate) head: Head,
+    refused: Arc<AtomicBool>,
+}
+
+impl RestoreAttempt {
+    pub(crate) fn new(head: Head) -> Self {
+        Self {
+            head,
+            refused: Arc::default(),
+        }
+    }
+
+    pub(crate) fn refuse(&self) {
+        self.refused.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn refused(&self) -> bool {
+        self.refused.load(Ordering::Acquire)
+    }
 }
 
 /// Resources by product hash, only for sets the render thread has confirmed resident.
@@ -319,7 +345,7 @@ impl Loader {
         resident: &Receiver<Arc<ResidentSet>>,
         stop: &AtomicBool,
         mut confirmed: Confirmed,
-        mut restore: Option<Head>,
+        mut restore: Option<RestoreAttempt>,
     ) {
         let CookedSource::Store(store) = &self.config.source else {
             return;
@@ -332,6 +358,7 @@ impl Loader {
         // slices, so a newer publication supersedes it instead of waiting for it to finish.
         let mut filling: Option<Filler> = None;
         let mut restore_scale = None;
+        let mut refused_restore = None;
         #[cfg(feature = "staging-probe")]
         let mut filling_publication = None;
         while !stop.load(Ordering::Relaxed) {
@@ -352,16 +379,25 @@ impl Loader {
                 Ok(None) => {}
                 Err(error) => self.fail(stop, &error.to_string()),
             }
-            if restore.is_some() {
-                if restore == confirmed.head {
+            if let Some(attempt) = &restore {
+                if attempt.refused() {
+                    refused_restore = Some(attempt.head);
+                    restore = None;
+                    // HEAD may already have advanced while the restore had priority.
+                    prepare = true;
+                } else if Some(attempt.head) == confirmed.head {
                     restore = None;
                 } else {
                     // New HEADs cannot supersede the first complete frame on this device.
                     prepare = restore_scale != Some(scale);
                 }
             }
-            if let Some((head, seen)) = restore.map(|head| (head, restore_seen)).or(latest)
+            if let Some((head, seen)) = restore
+                .as_ref()
+                .map(|attempt| (attempt.head, restore_seen))
+                .or(latest)
                 && prepare
+                && Some(head) != refused_restore
                 && (Some(head) != confirmed.head || scale != confirmed.font_scale)
             {
                 if restore.is_some() {
@@ -383,6 +419,7 @@ impl Loader {
                             upload,
                             head_seen: seen,
                             staged: Instant::now(),
+                            restore: restore.clone(),
                         };
                         mailbox.post(pending);
                         filling = Some(filler);
@@ -396,6 +433,10 @@ impl Loader {
                         mailbox.refuse();
                         filling = None;
                         self.fail(stop, &format!("generation {}: {error}", head.generation));
+                        if let Some(attempt) = &restore {
+                            attempt.refuse();
+                            continue;
+                        }
                     }
                 }
             }
@@ -418,6 +459,9 @@ impl Loader {
                 Progress::Failed(reason) => {
                     self.fail(stop, &reason);
                     filling = None;
+                    if let Some(attempt) = &restore {
+                        attempt.refuse();
+                    }
                 }
                 Progress::Done | Progress::Stopped => filling = None,
             }
@@ -434,6 +478,7 @@ impl Loader {
         confirmed: &Confirmed,
         mailbox: &Mailbox,
         stop: &AtomicBool,
+        restore: Option<RestoreAttempt>,
     ) -> Option<Filler> {
         let head = generation.head();
         let seen = Instant::now();
@@ -452,12 +497,16 @@ impl Loader {
                     upload,
                     head_seen: seen,
                     staged: Instant::now(),
+                    restore,
                 });
                 Some(filler)
             }
             Err(error) => {
                 mailbox.refuse();
                 self.fail(stop, &format!("generation {}: {error}", head.generation));
+                if let Some(attempt) = restore {
+                    attempt.refuse();
+                }
                 None
             }
         }
