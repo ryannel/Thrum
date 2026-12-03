@@ -747,7 +747,7 @@
         {
           "verdict": "fail",
           "commit": "9184c70b3800ef164dffd849ccc284adbf21a6f3",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review-4.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "fail",
@@ -787,6 +787,34 @@
             "turns": 1
           },
           "at": "2026-12-03T08:18:40Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1eb56cd82777802ed614a41e1097a01c10a9810b",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass"
+          },
+          "summary": "WP10 passes all four items. The retained exit reproduces its layout within the triangle budget, binds the standing-rock texture to exactly two slots, and passes the six-stop comparisons on both Metal recipes and hardware Chrome. Every culling arm drew the pinned publication and matched Direct over its required frames or checkpoints.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 351087,
+            "cached": 16440576,
+            "output": 27461,
+            "turns": 1
+          },
+          "at": "2026-12-03T19:43:40Z"
         }
       ],
       "authorised": {
@@ -825,6 +853,13 @@
           "output": 19549,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1eb56cd82777802ed614a41e1097a01c10a9810b",
+        "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+        "checked": "7e2b6773224516112612207a6b7f83706d2099f9",
+        "at": "2026-12-03T19:43:40Z"
       }
     },
     "WP11": {
