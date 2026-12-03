@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
