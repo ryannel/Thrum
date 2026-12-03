@@ -92,6 +92,18 @@ pub trait SettingFields: Clone + Default + PartialEq + Send + 'static {
     fn validate_fields(&self) -> Result;
 
     /// Restore a readout from this screen's machine file, not from a panel edit.
+    ///
+    /// ```
+    /// use thrum::{Settings, __derive::{ReadoutField, SettingFields}};
+    /// #[derive(Settings)] struct Hud { #[readout] count: u32 }
+    /// let mut hud = Hud::default();
+    /// hud.restore_readout("count", &3_u32.stored_value()).unwrap();
+    /// assert_eq!(hud.count, 3);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The readout is missing or the stored value has the wrong type.
     fn restore_readout(&mut self, field: &str, value: &StoredReadout) -> Result;
 }
 
@@ -199,6 +211,17 @@ impl Panel {
     }
 
     /// Declare a readout and retain its exact value for the machine file.
+    ///
+    /// ```
+    /// use thrum::__derive::{Panel, SettingValue};
+    /// let mut panel = Panel::default();
+    /// panel.stored_readout("hud.count", "Count", &3_u32).unwrap();
+    /// assert_eq!(panel.value("hud.count"), Some(SettingValue::Number(3.0)));
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The controls model refused the key or label.
     #[doc(hidden)]
     pub fn stored_readout(&mut self, key: &str, label: &str, value: &impl ReadoutField) -> Result {
         self.readout(key, label, value.display_value())?;
@@ -339,17 +362,50 @@ impl SliderField for Num {
 }
 
 /// A stored readout passed between the settings owner and its derive.
+///
+/// ```
+/// use thrum::__derive::{ReadoutField, StoredReadout};
+/// let stored: StoredReadout = 3_u32.stored_value();
+/// assert_eq!(u32::from_stored(&stored).unwrap(), 3);
+/// ```
 #[doc(hidden)]
 pub struct StoredReadout(Json);
 
 /// Numeric settings readouts use the panel's display precision and their own storage precision.
+///
+/// ```
+/// use thrum::__derive::ReadoutField;
+/// let count = (1_u64 << 40) + 1;
+/// assert_eq!(u64::from_stored(&count.stored_value()).unwrap(), count);
+/// ```
 #[doc(hidden)]
 pub trait ReadoutField: Sized {
     /// Numeric value shown by the typed controls model.
+    ///
+    /// ```
+    /// use thrum::__derive::ReadoutField;
+    /// assert_eq!(3_u32.display_value(), 3.0);
+    /// ```
     fn display_value(&self) -> f32;
     /// Exact value to write to the machine file.
+    ///
+    /// ```
+    /// use thrum::__derive::ReadoutField;
+    /// let count = (1_u64 << 40) + 1;
+    /// assert_eq!(u64::from_stored(&count.stored_value()).unwrap(), count);
+    /// ```
     fn stored_value(&self) -> StoredReadout;
     /// Decode the stored value without treating it as a user edit.
+    ///
+    /// ```
+    /// use thrum::__derive::ReadoutField;
+    /// assert!(bool::from_stored(&true.stored_value()).unwrap());
+    /// assert!(u32::from_stored(&true.stored_value()).is_err());
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The stored value does not represent this field type.
     fn from_stored(value: &StoredReadout) -> Result<Self>;
 }
 
