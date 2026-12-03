@@ -229,8 +229,12 @@ pub trait Game {
     #[cfg(target_os = "macos")]
     fn observe_display(&mut self, _display: DisplayRecord) {}
 
-    /// Observe a completed frame on the Mac main thread, including its submitted output policy.
-    #[cfg(target_os = "macos")]
+    /// Override the default timing demand when an external observer attaches to this game.
+    fn frame_timing_demand(&self) -> Option<bool> {
+        None
+    }
+
+    /// Observe a completed frame on the platform thread, including its submitted output policy.
     fn observe_frame(&mut self, _sample: &thrum_render::runtime::FrameSample) {}
 
     /// Opt in to output extent, density and safe-area reports from the platform shell.

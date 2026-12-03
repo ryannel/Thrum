@@ -1,0 +1,398 @@
+const $ = id => document.getElementById(id);
+const el = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+};
+const short = name => name.split("::").at(-1);
+const shown = value => value === undefined ? "—" : JSON.stringify(value);
+const tick = value => `Tick ${value}`;
+const ms = nanos => `${(nanos / 1e6).toFixed(3)} ms`;
+const buttons = [...document.querySelectorAll("nav button")];
+const client = crypto.randomUUID();
+const replies = new Map(), subscriptions = new Map();
+let serial = 0, outbox = [], connected = false, view = "entities";
+let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch, profileWatch;
+let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
+
+function error(message) {
+    $("error").hidden = !message;
+    $("error").textContent = message || "";
+}
+function send(request, args = {}, receive = () => {}, event) {
+    const id = ++serial;
+    replies.set(id, receive);
+    if (event) subscriptions.set(id, event);
+    outbox.push({ id, request, ...args });
+    return id;
+}
+function stop(id) {
+    if (!id) return;
+    subscriptions.delete(id);
+    if (connected) send("stop", { subscription: id });
+}
+function receive(message) {
+    if (message.event === "disconnected") {
+        reset();
+        return;
+    }
+    if (message.event) {
+        subscriptions.get(message.id)?.(message);
+        return;
+    }
+    const callback = replies.get(message.id);
+    replies.delete(message.id);
+    if (message.error) {
+        error(message.error);
+        subscriptions.delete(message.id);
+    }
+    callback?.(message);
+}
+function reset() {
+    connected = false;
+    catalog = undefined;
+    reading = false;
+    entityWatch = profileWatch = null;
+    replies.clear();
+    subscriptions.clear();
+    outbox = [];
+}
+async function pump() {
+    try {
+        const response = await fetch("/poll", {
+            method: "POST",
+            body: JSON.stringify({ client, requests: outbox.splice(0, 16) }),
+        });
+        if (!response.ok) throw new Error("Cannot reach the tools session");
+        const { ready, events } = await response.json();
+        if (!ready && connected) reset();
+        for (const event of events) receive(event);
+        if (ready && !connected) {
+            connected = true;
+            error(null);
+            activate();
+        }
+        $("connection").classList.toggle("live", connected);
+        $("connection").lastElementChild.textContent = connected ? "Game attached" : "Waiting for game";
+        if (connected && performance.now() >= refreshDue) {
+            refreshDue = performance.now() + 850;
+            if (view === "entities") readTable();
+            if (view === "settings") readSettings();
+        }
+    } catch (failure) {
+        reset();
+        error(failure.message);
+    }
+    setTimeout(pump, connected ? 55 : 300);
+}
+addEventListener("pagehide", () => {
+    navigator.sendBeacon("/poll", JSON.stringify({ client, requests: [], close: true }));
+});
+function activate() {
+    if (!connected) return;
+    if (view === "entities") {
+        if (catalog) {
+            readTable();
+            if (selection) watch(selection);
+        } else {
+            send("catalog", {}, message => {
+                if (!message.result) return;
+                catalog = message.result;
+                options($("prefab"), catalog.prefabs);
+                options($("filter"), catalog.components, "Any component");
+                options($("projection"), catalog.components);
+                const health = [...$("projection").options].find(option => /health/i.test(option.textContent));
+                if (health) health.selected = true;
+                readTable();
+            });
+        }
+    } else if (view === "profile") {
+        profileWatch = send("watch_profile", {}, undefined, profile);
+    } else {
+        readSettings();
+    }
+}
+for (const button of buttons) button.onclick = () => {
+    if (button.dataset.view === view) return;
+    stop(entityWatch);
+    stop(profileWatch);
+    entityWatch = profileWatch = null;
+    $(view).hidden = true;
+    document.querySelector("nav [aria-current]").removeAttribute("aria-current");
+    button.setAttribute("aria-current", "page");
+    view = button.dataset.view;
+    $(view).hidden = false;
+    error(null);
+    activate();
+};
+
+function options(select, names, none) {
+    select.replaceChildren();
+    if (none) select.add(new Option(none, ""));
+    for (const name of names) select.add(new Option(short(name), name));
+}
+function counts(node, data, switchable = false) {
+    node.replaceChildren(...Object.entries(data).map(([name, count]) => {
+        const badge = el(switchable ? "button" : "span", short(name));
+        const value = el("b", count.toLocaleString());
+        badge.append(value);
+        if (switchable) badge.onclick = () => { $("prefab").value = name; reread(); };
+        return badge;
+    }));
+}
+function readTable() {
+    if (!catalog || reading) return;
+    const name = $("prefab").value;
+    const current = generation;
+    send("census", {}, message => {
+        if (!message.result || view !== "entities") return;
+        $("census").setAttribute("aria-label", `Prefab counts at tick ${message.tick}`);
+        $("census").title = `Prefab counts at tick ${message.tick}`;
+        counts($("census"), message.result, true);
+        $("census").append(el("span", tick(message.tick)));
+    });
+    if (!name) return;
+    reading = true;
+    const components = [...$("projection").selectedOptions].map(option => option.value);
+    const has = $("filter").value || null;
+    send("entities", { group: { by: "prefab", name }, has, components, limit: 4294967295 }, message => {
+        reading = false;
+        if (current !== generation) { readTable(); return; }
+        if (!message.result || view !== "entities") return;
+        rows = message.result;
+        const keys = new Map();
+        for (const row of rows) {
+            for (const [component, object] of Object.entries(row.components)) {
+                for (const field of flatten(object)) {
+                    keys.set(`${component}|${field.path.join(".")}`, { ...field, component });
+                }
+            }
+        }
+        const nextFields = [...keys];
+        if (JSON.stringify(fields.map(([key]) => key)) !== JSON.stringify(nextFields.map(([key]) => key))) {
+            fields = nextFields;
+            buildHeader();
+        }
+        $("table-tick").textContent = `${rows.length.toLocaleString()} rows · ${tick(message.tick)}`;
+        reorder();
+    });
+}
+function flatten(object, path = []) {
+    if (object === null || typeof object !== "object" || Object.keys(object).length === 0) {
+        return [{ path, value: object }];
+    }
+    return Object.entries(object).flatMap(([key, value]) => flatten(value, [...path, key]));
+}
+function reread() {
+    generation++;
+    refreshDue = performance.now() + 850;
+    readTable();
+}
+for (const id of ["prefab", "filter", "projection"]) $(id).onchange = reread;
+$("refresh").onclick = reread;
+
+function fieldOf(row, field) {
+    return field ? field.path.reduce((value, part) => value?.[part], row.components[field.component]) : row.entity;
+}
+function compare(a, b) {
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return shown(a).localeCompare(shown(b), undefined, { numeric: true });
+}
+function buildHeader() {
+    const header = el("tr");
+    for (const [key, field] of [["", null], ...fields]) {
+        const label = field ? `${short(field.component)}.${field.path.join(".")}` : "Entity";
+        const th = el("th");
+        th.scope = "col";
+        const direction = sort?.key === key ? (sort.down ? "descending" : "ascending") : null;
+        if (direction) th.setAttribute("aria-sort", direction);
+        const button = el("button", direction ? `${label} ${sort.down ? "↓" : "↑"}` : label);
+        button.onclick = () => {
+            sort = { key, down: sort?.key !== key || !sort.down };
+            $("grid").scrollTop = 0;
+            buildHeader();
+            reorder();
+        };
+        th.append(button);
+        header.append(th);
+    }
+    $("entity-head").replaceChildren(header);
+}
+function reorder() {
+    const field = fields.find(([key]) => key === sort?.key)?.[1];
+    ordered = sort ? [...rows].sort((a, b) => {
+        const first = fieldOf(a, field), second = fieldOf(b, field);
+        if (first === undefined || second === undefined) return Number(first === undefined) - Number(second === undefined);
+        return compare(first, second) * (sort.down ? -1 : 1);
+    }) : rows;
+    renderWindow();
+}
+function renderWindow() {
+    if (!$("entity-head").children.length) buildHeader();
+    const grid = $("grid"), body = $("entity-body"), fragment = document.createDocumentFragment();
+    const first = Math.max(0, Math.floor(grid.scrollTop / 30) - 5);
+    const last = Math.min(ordered.length, first + Math.ceil(grid.clientHeight / 30) + 12);
+    const spacer = count => {
+        if (count < 1) return;
+        const tr = el("tr"), td = el("td");
+        tr.setAttribute("aria-hidden", "true");
+        td.colSpan = fields.length + 1;
+        td.style.cssText = `height:${count * 30}px;padding:0;border:0`;
+        tr.append(td);
+        fragment.append(tr);
+    };
+    spacer(first);
+    for (const row of ordered.slice(first, last)) {
+        const tr = el("tr");
+        tr.className = "entity";
+        tr.dataset.entity = row.entity;
+        tr.setAttribute("aria-selected", String(selection === row.entity));
+        const cell = el("td"), button = el("button", row.entity.slice(0, 8) + "…" + row.entity.slice(-6));
+        button.title = row.entity;
+        button.onclick = () => watch(row.entity);
+        cell.append(button);
+        tr.append(cell, ...fields.map(([, field]) => el("td", shown(fieldOf(row, field)))));
+        tr.onclick = event => { if (event.target !== button) watch(row.entity); };
+        fragment.append(tr);
+    }
+    spacer(ordered.length - last);
+    body.replaceChildren(fragment);
+}
+$("grid").onscroll = renderWindow;
+new ResizeObserver(renderWindow).observe($("grid"));
+
+function watch(entity) {
+    selection = entity;
+    stop(entityWatch);
+    entityShape = null;
+    renderWindow();
+    send("entity", { entity }, message => { if (entity === selection) detail(message); });
+    entityWatch = send("watch_entity", { entity }, undefined, message => {
+        if (entity === selection) detail(message);
+    });
+}
+function detail({ tick: committed, result }) {
+    const container = $("entity-detail");
+    $("entity-tick").textContent = tick(committed);
+    if (!result) {
+        container.textContent = "The entity is no longer present.";
+        entityShape = null;
+        return;
+    }
+    const entries = Object.entries(result.components).map(([name, object]) => [name, flatten(object)]);
+    const shape = JSON.stringify(entries.map(([name, fields]) => [name, fields.map(field => field.path)]));
+    if (shape !== entityShape) {
+        entityShape = shape;
+        container.classList.remove("empty");
+        container.replaceChildren(...entries.map(([name, fields]) => {
+            const group = el("details");
+            group.open = true;
+            const summary = el("summary", short(name));
+            summary.title = name;
+            group.append(summary);
+            for (const { path, value } of fields) {
+                const label = el("label", path.join(".") || "Value"), input = el("input");
+                label.className = "field";
+                input.setAttribute("aria-label", `${short(name)}.${path.join(".")}`);
+                input.value = shown(value);
+                input.onchange = () => {
+                    let value;
+                    try { value = JSON.parse(input.value); }
+                    catch { error("Enter a JSON value, with quotes around text."); return; }
+                    send("set_component", { entity: selection, name, field: path, value }, message => {
+                        if (!message.error) $("entity-tick").textContent = `Edit committed · ${tick(message.tick)}`;
+                    });
+                };
+                label.append(input);
+                group.append(label);
+            }
+            return group;
+        }));
+    } else {
+        const inputs = container.querySelectorAll("input");
+        const values = entries.flatMap(([, fields]) => fields.map(field => field.value));
+        inputs.forEach((input, index) => {
+            if (document.activeElement !== input) input.value = shown(values[index]);
+        });
+    }
+}
+function profile(message) {
+    if (view !== "profile" || !message.result) return;
+    const { rules, prefabs, frame } = message.result;
+    if (rules) {
+        $("profile-tick").textContent = tick(message.tick);
+        const slow = rules.reduce((max, row) => Math.max(max, row.nanos), 0);
+        $("rules").replaceChildren(...rules.map(rule => {
+            const tr = row(rule.rule, rule.phase === null ? rule.scene : `${rule.scene} / ${shown(rule.phase)}`, ms(rule.nanos));
+            if (rule.nanos > 0 && rule.nanos === slow) tr.className = "slow";
+            return tr;
+        }));
+        counts($("profile-counts"), prefabs);
+    }
+    if (frame) {
+        $("frame-id").textContent = `Submission ${frame.submission} · ${tick(frame.tick)}`;
+        $("passes").replaceChildren(...frame.rows.map(([name, time]) => row(name, time)));
+    }
+}
+function row(...values) {
+    const tr = el("tr");
+    tr.append(...values.map(value => el("td", value)));
+    return tr;
+}
+
+function readSettings() {
+    send("settings", {}, message => {
+        if (!message.result || view !== "settings") return;
+        $("settings-tick").textContent = tick(message.tick);
+        const { controls } = message.result;
+        if (JSON.stringify(controls.map(control => control.key)) !== JSON.stringify([...settingsNodes.keys()])) {
+            settingsNodes = new Map(controls.map(control => [control.key, setting(control)]));
+            $("controls").replaceChildren(...[...settingsNodes.values()].map(({ row }) => row));
+        }
+        for (const control of controls) {
+            const entry = settingsNodes.get(control.key);
+            if (entry.widget !== document.activeElement) {
+                entry.value.textContent = control.text ?? shown(control.value);
+                if (control.kind === "toggle") entry.widget.checked = control.value;
+                else if (entry.widget) entry.widget.value = control.value;
+            }
+        }
+    });
+}
+function setting(control) {
+    const row = el("label"), label = el("span", control.label), value = el("output");
+    row.className = "control";
+    label.append(el("small", control.owner === "shared" ? "World · shared" : "This screen · local"));
+    let widget;
+    if (control.kind === "slider") {
+        widget = el("input");
+        widget.type = "range";
+        for (const key of ["min", "max", "step"]) widget[key] = control[key];
+        label.append(el("small", `${control.min}–${control.max} ${control.display?.unit || ""}`));
+        widget.oninput = () => { value.textContent = widget.value; };
+    } else if (control.kind === "toggle") {
+        widget = el("input");
+        widget.type = "checkbox";
+    } else if (control.choices) {
+        widget = el("select");
+        options(widget, control.choices);
+    } else if (control.kind === "text") {
+        widget = el("input");
+    }
+    if (widget) {
+        widget.setAttribute("aria-label", control.label);
+        widget.onchange = () => {
+            const updated = control.kind === "toggle" ? widget.checked :
+                control.kind === "slider" ? widget.valueAsNumber : widget.value;
+            send("set_setting", { key: control.key, value: updated }, message => {
+                if (!message.error) {
+                    value.textContent = String(updated);
+                    $("settings-tick").textContent = tick(message.tick);
+                }
+            });
+        };
+    }
+    row.append(label, widget || el("span"), value);
+    return { row, widget, value };
+}
+pump();

@@ -443,7 +443,9 @@ impl<G: WindowGame + 'static> App<G> {
                 .qualification
                 .as_ref()
                 .is_some_and(|pan| pan.options.gpu_timestamps)
-            || crate::profile::enabled(self.game.controls()).unwrap_or(true)
+            || crate::profile::enabled(self.game.controls())
+                .unwrap_or_else(|| self.game.frame_timing_demand().unwrap_or(true))
+            || self.game.frame_timing_demand() == Some(true)
     }
 
     /// `target_frames` of `None` runs until the window closes.

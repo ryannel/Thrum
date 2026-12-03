@@ -49,8 +49,11 @@ pub(crate) enum Group {
 pub(crate) enum Request {
     Status,
     Catalog,
+    Census,
     Entities {
         group: Group,
+        #[serde(default)]
+        has: Option<String>,
         #[serde(default)]
         components: Vec<String>,
         limit: usize,
@@ -118,7 +121,7 @@ pub(crate) struct EntityWatch {
 }
 
 pub(crate) struct Connection {
-    stream: TcpStream,
+    stream: Option<TcpStream>,
     input: Vec<u8>,
     output: VecDeque<u8>,
     pub(crate) watches: BTreeMap<u64, EntityWatch>,
@@ -133,7 +136,16 @@ impl Connection {
         let stream = TcpStream::connect_timeout(&address.0, Duration::from_secs(2))?;
         stream.set_nonblocking(true)?;
         stream.set_nodelay(true)?;
-        Ok(Self {
+        Ok(Self::new(Some(stream)))
+    }
+
+    #[cfg(all(feature = "play", target_arch = "wasm32"))]
+    pub(crate) fn browser() -> Self {
+        Self::new(None)
+    }
+
+    fn new(stream: Option<TcpStream>) -> Self {
+        Self {
             stream,
             input: Vec::new(),
             output: VecDeque::new(),
@@ -142,7 +154,7 @@ impl Connection {
             actions: Vec::new(),
             pending_actions: Vec::new(),
             closed: false,
-        })
+        }
     }
 
     pub(crate) fn closed(&self) -> bool {
@@ -167,7 +179,10 @@ impl Connection {
                 }
                 continue;
             }
-            match self.stream.read(&mut bytes) {
+            let Some(stream) = &mut self.stream else {
+                break;
+            };
+            match stream.read(&mut bytes) {
                 Ok(0) => self.closed = true,
                 Ok(len) if self.input.len() + len <= MAX_REQUEST => {
                     read += len;
@@ -194,11 +209,28 @@ impl Connection {
         }
     }
 
+    #[cfg(all(feature = "play", target_arch = "wasm32"))]
+    pub(crate) fn browser_receive(&mut self, input: &str) {
+        if self.input.len() + input.len() <= MAX_REQUEST {
+            self.input.extend_from_slice(input.as_bytes());
+        } else {
+            self.closed = true;
+        }
+    }
+
+    #[cfg(all(feature = "play", target_arch = "wasm32"))]
+    pub(crate) fn browser_send(&mut self) -> String {
+        String::from_utf8(self.output.drain(..).collect()).expect("JSON lines are UTF-8")
+    }
+
     pub(crate) fn flush(&mut self) {
+        let Some(stream) = &mut self.stream else {
+            return;
+        };
         let mut quota = MAX_IO_PER_TURN;
         while !self.closed && !self.output.is_empty() && quota != 0 {
             let bytes = self.output.as_slices().0;
-            match self.stream.write(&bytes[..bytes.len().min(quota)]) {
+            match stream.write(&bytes[..bytes.len().min(quota)]) {
                 Ok(0) => self.closed = true,
                 Ok(len) => {
                     self.output.drain(..len);

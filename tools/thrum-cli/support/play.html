@@ -12,6 +12,7 @@ output { color: white; position: absolute; top: 1rem; left: 1rem; }
 <script type="module">
 import init from "./game.js";
 window.thrumStore = __THRUM_ASSET_ORIGIN__;
+window.thrumToolsUrl = __THRUM_TOOLS_URL__;
 const generation = __THRUM_GENERATION__;
 const restartPath = "./entry?generation=" + generation;
 const response = await fetch("./resume?generation=" + generation, {cache: "no-store"});
@@ -33,6 +34,23 @@ setInterval(async () => {
         }
     } catch {}
 }, 250);
+// The game's own server relays the same dev link used by the native game.
+if (window.thrumToolsUrl) {
+    let incoming = "";
+    async function exchangeDev() {
+        try {
+            if (window.thrum?.exchangeDev) {
+                const report = await fetch("./dev?generation=" + generation, {
+                    method: "POST",
+                    body: window.thrum.exchangeDev(incoming),
+                });
+                incoming = report.ok ? await report.text() : "";
+            }
+        } catch { incoming = ""; }
+        setTimeout(exchangeDev, 30);
+    }
+    exchangeDev();
+}
 const canvas = document.querySelector("#game");
 const fail = (error) => { document.querySelector("#error").textContent = String(error); };
 const size = () => {

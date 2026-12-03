@@ -85,6 +85,28 @@ impl TestGame {
         true
     }
 
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) fn dev_open_tools(&mut self) {
+        if let Some(link) = &mut self.dev_link {
+            link.send(&json!({"event": "open_tools"}));
+        }
+    }
+
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn publish_dev_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
+        let Some(link) = &mut self.dev_link else {
+            return;
+        };
+        let rows = thrum_app::profile::completed_pass_rows(sample);
+        let frame =
+            json!({"tick": sample.tick, "submission": sample.submission_order, "rows": rows});
+        let profiles: Vec<_> = link.profiles.iter().copied().collect();
+        for id in profiles {
+            link.send(&json!({"id": id, "event": "frame", "tick": sample.tick, "result": { "frame": frame }}));
+        }
+        link.flush();
+    }
+
     pub(super) fn publish_dev_tick(&mut self) {
         let Some(link) = &self.dev_link else {
             return;
@@ -107,7 +129,7 @@ impl TestGame {
         if !link.profiles.is_empty() {
             let profile = self.authority.profile.as_ref().expect("active profile");
             let program = &self.authority.program;
-            let prefabs = self.dev_prefab_counts(profile);
+            let prefabs = self.dev_prefab_counts(Some(profile));
             let rules = program.profile_rows(self.authority.state.scene, profile);
             let result = json!({"rules": rules, "prefabs": prefabs});
             messages.extend(
@@ -261,9 +283,10 @@ impl TestGame {
             })),
             Request::Entities {
                 group,
+                has,
                 components,
                 limit,
-            } => self.dev_entities(group, &components, limit),
+            } => self.dev_entities(group, has.as_deref(), &components, limit),
             Request::Entity {
                 entity,
                 components,
@@ -278,6 +301,7 @@ impl TestGame {
                 .dev_resource(&name)?
                 .0
                 .read_field(&field),
+            Request::Census => Ok(json!(self.dev_prefab_counts(None))),
             Request::Catalog => Ok(json!({
                 "prefabs": self.authority.program.prefabs.keys_and_names().map(|(_, name)| name).collect::<Vec<_>>(),
                 "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
@@ -539,7 +563,13 @@ impl TestGame {
         Ok((entity, handle))
     }
 
-    fn dev_entities(&self, group: Group, components: &[String], limit: usize) -> Result<Value> {
+    fn dev_entities(
+        &self,
+        group: Group,
+        has: Option<&str>,
+        components: &[String],
+        limit: usize,
+    ) -> Result<Value> {
         enum Selection {
             Prefab(u128),
             Component(thrum_core::sim::ComponentKey),
@@ -552,6 +582,9 @@ impl TestGame {
             }
             Group::Component { name } => Selection::Component(self.dev_column(&name)?.key),
         };
+        let has = has
+            .map(|name| self.dev_column(name).map(|column| column.key))
+            .transpose()?;
         let mut ordered = Vec::new();
         if limit != 0 {
             collect_entities(&world, &mut ordered);
@@ -562,6 +595,7 @@ impl TestGame {
                 Selection::Prefab(key) => self.dev_origin(&world, handle) == Some(key),
                 Selection::Component(key) => world.has_component(handle, key),
             })
+            .filter(|&(_, handle)| has.is_none_or(|key| world.has_component(handle, key)))
             .take(limit)
             .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
             .collect();
@@ -620,13 +654,15 @@ impl TestGame {
         json!({"entity": format!("{:032x}", id.0), "components": fields})
     }
 
-    fn dev_prefab_counts(&self, profile: &dev::Profile) -> BTreeMap<&'static str, usize> {
+    fn dev_prefab_counts(&self, profile: Option<&dev::Profile>) -> BTreeMap<&'static str, usize> {
         let program = &self.authority.program;
         let mut counts: HashMap<_, _> = program
             .prefabs
             .keys_and_names()
             .map(|(key, name)| {
-                profile.count_prefab();
+                if let Some(profile) = profile {
+                    profile.count_prefab();
+                }
                 (key, (name, 0_usize))
             })
             .collect();

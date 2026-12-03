@@ -22,6 +22,10 @@ impl Listener {
         TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map(Self)
     }
 
+    pub(super) fn clone_listener(&self) -> io::Result<Self> {
+        self.0.try_clone().map(Self)
+    }
+
     /// Give the launched game this tool's address.
     ///
     /// # Errors
@@ -71,6 +75,32 @@ impl Client {
         stream.set_nonblocking(false)?;
         stream.set_nodelay(true)?;
         Ok(Self(BufReader::new(stream)))
+    }
+
+    pub(super) fn set_timeouts(&self, read: std::time::Duration) -> io::Result<()> {
+        self.0.get_ref().set_read_timeout(Some(read))?;
+        self.0
+            .get_ref()
+            .set_write_timeout(Some(std::time::Duration::from_secs(1)))
+    }
+
+    pub(super) fn send_line(&mut self, request: &str) -> io::Result<()> {
+        writeln!(self.0.get_mut(), "{request}")
+    }
+
+    pub(super) fn read_line(&mut self, line: &mut Vec<u8>) -> io::Result<Option<Value>> {
+        const MAX_MESSAGE: u64 = 8 * 1024 * 1024;
+        use std::io::Read as _;
+        if (&mut self.0)
+            .take(MAX_MESSAGE.saturating_sub(line.len() as u64))
+            .read_until(b'\n', line)?
+            == 0
+        {
+            return Ok(None);
+        }
+        let message = serde_json::from_slice(line).map_err(io::Error::other)?;
+        line.clear();
+        Ok(Some(message))
     }
 
     /// Put a development request on the link.

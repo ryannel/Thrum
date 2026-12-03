@@ -1,0 +1,64 @@
+:root {
+    color-scheme: dark;
+    background: #101417;
+    color: #e9eee9;
+    font: 14px/1.45 system-ui, sans-serif;
+    --panel: #171d20;
+    --line: #2c3638;
+    --quiet: #a4b1b1;
+    --accent: #b7e593;
+    --ink: #e9eee9;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+header, nav, main { padding-inline: clamp(14px, 3vw, 30px) }
+header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 60px; border-bottom: 1px solid var(--line) }
+.brand { display: flex; align-items: center; gap: .75rem }
+.brand strong { font-size: 15px }
+.brand span:last-child, output, .intro, .caption span { color: var(--quiet) }
+.mark { color: var(--accent); font-size: 25px; line-height: 1 }
+output { display: inline-flex; gap: .45rem; align-items: center; font-size: 12px }
+output i { width: 7px; height: 7px; border-radius: 100%; background: #bd8f57 }
+output.live i { background: var(--accent) }
+nav { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--line); background: var(--panel) }
+nav button { border: 0; border-radius: 0; padding: 12px 0 10px; background: transparent; color: var(--quiet); border-bottom: 2px solid transparent }
+nav button[aria-current] { color: var(--accent); border-color: var(--accent) }
+main { padding-block: 18px }
+button, select, input:not([type=range],[type=checkbox]) { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: .35rem .55rem }
+select[multiple] { min-height: 30px }
+button { cursor: pointer }
+button:hover, select:hover { border-color: var(--quiet) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem }
+.toolbar label { display: grid; gap: .25rem; font-size: 12px; color: var(--quiet) }
+.toolbar select { max-width: 190px }
+.counts { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .75rem 1rem }
+.counts button, .counts span { font-size: 12px; border: 1px solid var(--line); border-radius: 5px; padding: .25rem .55rem; background: var(--panel) }
+.counts b { color: var(--accent); margin-left: .35rem; font: 12px ui-monospace, monospace }
+.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px }
+.caption { display: flex; align-items: baseline; justify-content: space-between; gap: .35rem; padding: .55rem .65rem; background: #20292a; border: 1px solid var(--line) }
+.caption span { font: 11px/1.4 ui-monospace, monospace; text-align: right }
+#grid, #entity-detail { overflow: auto; height: min(58vh, 580px); border: 1px solid var(--line); border-top: 0 }
+table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); font-variant-numeric: tabular-nums }
+th { position: sticky; top: 0; background: #20292a; text-align: left; z-index: 1; font-weight: 500; color: var(--quiet) }
+td, th { height: 30px; white-space: nowrap; padding: 0 .55rem; border-bottom: 1px solid var(--line) }
+td:last-child { min-width: 55px }
+th button, td button { border: 0; background: transparent; padding: 0 }
+.entity { cursor: pointer }
+.entity:hover > td, .entity[aria-selected=true] > td { background: #28382f }
+.entity td { font: 12px ui-monospace, monospace }
+.entity td:first-child { color: var(--accent) }
+.empty, .intro { padding: .5rem; color: var(--quiet) }
+details { border-bottom: 1px solid var(--line); padding: .4rem .55rem }
+summary { cursor: pointer; color: var(--accent) }
+.field { display: grid; grid-template-columns: minmax(45px, 1fr) minmax(50px, 1.45fr); align-items: center; gap: .3rem; padding: .2rem 0 }
+.field input { width: 100%; font: 12px ui-monospace, monospace !important }
+#profile .caption { margin-top: 1.2rem }
+#profile tr.slow td { color: var(--accent); background: #24352b }
+#controls { border: 1px solid var(--line); border-top: 0 }
+.control { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(4rem, auto); align-items: center; gap: .6rem; padding: .6rem; border-bottom: 1px solid var(--line) }
+.control small { color: var(--quiet); display: block }
+.control output { font: 12px ui-monospace, monospace; display: block; text-align: right }
+input[type=range], input[type=checkbox] { accent-color: var(--accent); width: 100% }
+#error { color: #f0bf90; background: #332720; border: 1px solid #6f5443; padding: .5rem .75rem; margin-top: .75rem }
+@media (max-width: 540px) { .split { grid-template-columns: 1fr } #grid, #entity-detail { height: 36vh } }

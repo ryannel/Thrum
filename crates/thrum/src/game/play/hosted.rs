@@ -49,12 +49,39 @@ use extraction::Retained;
 #[cfg(all(feature = "ui", target_os = "macos"))]
 type WindowInterface = Arc<Mutex<Option<serde_json::Value>>>;
 
+#[cfg(feature = "dev")]
+#[derive(Default)]
+struct DevFrames {
+    active: std::sync::atomic::AtomicBool,
+    latest: Mutex<Option<thrum_render::runtime::FrameSample>>,
+}
+
+#[cfg(feature = "dev")]
+impl DevFrames {
+    fn active(&self) -> bool {
+        self.active.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn set_active(&self, active: bool) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.active.swap(active, Relaxed) && !active {
+            self.latest.lock().expect("frame timing").take();
+        }
+    }
+}
+
 pub(super) struct Hosted {
     game: Option<TestGame>,
     assets: Assets,
     cooked: Option<CookedSource>,
     input: SharedInput,
     controls: Controls,
+    #[cfg(feature = "dev")]
+    tools_key: Option<(Key, bool)>,
+    #[cfg(feature = "dev")]
+    dev_frames: Option<Arc<DevFrames>>,
+    #[cfg(all(feature = "dev", target_arch = "wasm32"))]
+    tools_url: Option<String>,
     #[cfg(feature = "ui")]
     has_interface: bool,
     capture: bool,
@@ -85,6 +112,8 @@ pub(super) enum DeviceEvent {
     Interface(thrum_ui::Event<thrum_app::KeyCode>),
     FocusLost,
     Rewind(usize),
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    OpenTools,
 }
 
 impl Hosted {
@@ -98,6 +127,17 @@ impl Hosted {
         Self {
             #[cfg(feature = "ui")]
             has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui),
+            #[cfg(feature = "dev")]
+            tools_key: game
+                .dev_link
+                .is_some()
+                .then_some(game.dev_key)
+                .flatten()
+                .map(|key| (key, false)),
+            #[cfg(all(feature = "dev", target_arch = "wasm32"))]
+            tools_url: None,
+            #[cfg(feature = "dev")]
+            dev_frames: game.dev_link.is_some().then(Arc::default),
             game: Some(game),
             assets,
             cooked,
@@ -115,6 +155,41 @@ impl Hosted {
             #[cfg(all(feature = "ui", target_os = "macos"))]
             window_interface: Arc::default(),
         }
+    }
+
+    #[cfg(all(feature = "dev", target_arch = "wasm32"))]
+    pub(super) fn tools_url(&mut self, url: Option<String>) {
+        self.tools_url = url;
+    }
+
+    #[cfg(feature = "dev")]
+    fn tools_key(&mut self, code: thrum_app::KeyCode, pressed: bool) -> bool {
+        let Some((binding, held)) = &mut self.tools_key else {
+            return false;
+        };
+        if key(code) != Some(*binding) {
+            return false;
+        }
+        let opens = pressed && !*held;
+        *held = pressed;
+        if opens {
+            #[cfg(target_os = "macos")]
+            self.input
+                .lock()
+                .expect("platform input")
+                .push(DeviceEvent::OpenTools);
+            #[cfg(target_arch = "wasm32")]
+            if let Some(window) = web_sys::window()
+                && let Some(url) = &self.tools_url
+            {
+                drop(window.open_with_url_and_target_and_features(
+                    url,
+                    "_blank",
+                    "popup,noopener,width=760,height=760",
+                ));
+            }
+        }
+        true
     }
 
     pub(super) fn report_entries(&mut self, entry: super::scene_entry::Report) {
@@ -184,6 +259,10 @@ impl Hosted {
             input: Arc::clone(&self.input),
             clock: TickClock::new(settings, Duration::ZERO).map_err(rejected)?,
             host_paused: false,
+            #[cfg(feature = "dev")]
+            dev_frames: self.dev_frames.clone(),
+            #[cfg(feature = "dev")]
+            next_dev_frame: Duration::ZERO,
             overload: None,
         };
         if let Some(entry) = &mut world.scene_entry {
@@ -334,6 +413,10 @@ impl Game for Hosted {
         code: thrum_app::KeyCode,
         pressed: bool,
     ) -> Result<thrum_app::KeyResponse, GameError> {
+        #[cfg(feature = "dev")]
+        if self.tools_key(code, pressed) {
+            return Ok(thrum_app::KeyResponse::Input);
+        }
         #[cfg(feature = "ui")]
         if self.has_interface {
             self.interface_input(
@@ -382,11 +465,30 @@ impl Game for Hosted {
     }
 
     fn focus_lost(&mut self) -> Result<(), GameError> {
+        #[cfg(feature = "dev")]
+        if let Some((_, held)) = &mut self.tools_key {
+            *held = false;
+        }
         self.input
             .lock()
             .expect("platform input")
             .push(DeviceEvent::FocusLost);
         Ok(())
+    }
+
+    #[cfg(feature = "dev")]
+    fn frame_timing_demand(&self) -> Option<bool> {
+        self.dev_frames.as_deref().map(DevFrames::active)
+    }
+
+    #[cfg(feature = "dev")]
+    fn observe_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
+        if let Some(frames) = &self.dev_frames
+            && frames.active()
+            && sample.timing_requested
+        {
+            *frames.latest.lock().expect("frame timing") = Some(sample.clone());
+        }
     }
 
     fn take_edits(&mut self) -> (ScreenEdits, Option<bool>) {
@@ -419,6 +521,30 @@ impl Game for Hosted {
         event: thrum_ui::Event<thrum_app::KeyCode>,
         _: Duration,
     ) -> Result<thrum_app::KeyResponse, GameError> {
+        #[cfg(feature = "dev")]
+        {
+            use thrum_ui::{Contact, Event};
+            let consumed = match &event {
+                Event::Press {
+                    contact: Contact::Key(code),
+                    ..
+                }
+                | Event::Repeat(Contact::Key(code)) => self.tools_key(*code, true),
+                Event::Release(Contact::Key(code), _) | Event::Cancel(Contact::Key(code)) => {
+                    self.tools_key(*code, false)
+                }
+                Event::Interrupted => {
+                    if let Some((_, held)) = &mut self.tools_key {
+                        *held = false;
+                    }
+                    false
+                }
+                _ => false,
+            };
+            if consumed {
+                return Ok(thrum_app::KeyResponse::Input);
+            }
+        }
         self.input
             .lock()
             .expect("platform input")
@@ -540,6 +666,10 @@ pub(super) struct World {
     input: SharedInput,
     clock: TickClock,
     host_paused: bool,
+    #[cfg(feature = "dev")]
+    dev_frames: Option<Arc<DevFrames>>,
+    #[cfg(feature = "dev")]
+    next_dev_frame: Duration,
     overload: Option<u64>,
 }
 
@@ -557,6 +687,16 @@ impl World {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn wants_pointer(&self) -> bool {
         self.game.lock().expect("SDK world").wants_pointer()
+    }
+
+    #[cfg(all(feature = "dev", target_arch = "wasm32"))]
+    pub(super) fn exchange_dev(&self, input: &str) -> String {
+        let mut game = self.game.lock().expect("SDK world");
+        let Some(link) = &mut game.dev_link else {
+            return String::new();
+        };
+        link.browser_receive(input);
+        link.browser_send()
     }
 
     pub(super) fn witness(&self) -> serde_json::Value {
@@ -793,9 +933,27 @@ impl FrameWorld for World {
                             .route(event, now, &mut game);
                     }
                 }
+                #[cfg(all(feature = "dev", target_os = "macos"))]
+                DeviceEvent::OpenTools => game.dev_open_tools(),
                 DeviceEvent::Rewind(ticks) => {
                     game.rewind(ticks)
                         .map_err(|error| FrameError::World(error.to_string()))?;
+                }
+            }
+        }
+        #[cfg(feature = "dev")]
+        if let Some(frames) = &self.dev_frames {
+            game.__dev_pump();
+            let active = game
+                .dev_link
+                .as_ref()
+                .is_some_and(|link| !link.profiles.is_empty());
+            frames.set_active(active);
+            if active && now >= self.next_dev_frame {
+                let frame = frames.latest.lock().expect("frame timing").take();
+                if let Some(frame) = frame {
+                    game.publish_dev_frame(&frame);
+                    self.next_dev_frame = now + Duration::from_millis(200);
                 }
             }
         }
@@ -1296,6 +1454,18 @@ fn key(code: thrum_app::KeyCode) -> Option<Key> {
         K::ArrowDown => Key::Down,
         K::Escape => Key::Escape,
         K::Tab => Key::Tab,
+        K::F1 => Key::F1,
+        K::F2 => Key::F2,
+        K::F3 => Key::F3,
+        K::F4 => Key::F4,
+        K::F5 => Key::F5,
+        K::F6 => Key::F6,
+        K::F7 => Key::F7,
+        K::F8 => Key::F8,
+        K::F9 => Key::F9,
+        K::F10 => Key::F10,
+        K::F11 => Key::F11,
+        K::F12 => Key::F12,
         _ => return None,
     })
 }
@@ -1338,6 +1508,18 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
         Key::Down => K::ArrowDown,
         Key::Escape => K::Escape,
         Key::Tab => K::Tab,
+        Key::F1 => K::F1,
+        Key::F2 => K::F2,
+        Key::F3 => K::F3,
+        Key::F4 => K::F4,
+        Key::F5 => K::F5,
+        Key::F6 => K::F6,
+        Key::F7 => K::F7,
+        Key::F8 => K::F8,
+        Key::F9 => K::F9,
+        Key::F10 => K::F10,
+        Key::F11 => K::F11,
+        Key::F12 => K::F12,
         _ => return None,
     })
 }

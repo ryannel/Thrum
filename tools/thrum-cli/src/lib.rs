@@ -14,6 +14,7 @@ mod metadata;
 mod rules;
 mod source;
 mod template;
+mod tools_page;
 
 use args::{Action, GameCommand, Mode};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -67,6 +68,9 @@ pub fn entry(
         Action::New { folder, template } => {
             template::create(&folder, &template).map_err(Into::into)
         }
+        Action::Tools => std::env::current_dir()
+            .map_err(Into::into)
+            .and_then(|directory| tools_page::open_running(&directory)),
         Action::Game(game) => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| dispatch(&directory, &game, legacy, environment)),

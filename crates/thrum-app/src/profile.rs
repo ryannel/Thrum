@@ -32,3 +32,28 @@ pub(crate) fn revision(controls: &Controls) -> u64 {
         .find(TOGGLE)
         .map_or(0, |id| controls.revision_of(id))
 }
+
+/// Format the completed timing rows for a live development observer. The names
+/// come from the same executed pass records the rolling panel reads.
+#[must_use]
+pub fn completed_pass_rows(sample: &thrum_render::runtime::FrameSample) -> Vec<(String, String)> {
+    let Some(timings) = &sample.gpu_pass_ns else {
+        return Vec::new();
+    };
+    timings
+        .passes()
+        .iter()
+        .map(|pass| {
+            (
+                pass.name.to_string(),
+                format!("{:.3} ms", pass.nanoseconds / 1e6),
+            )
+        })
+        .chain(
+            timings
+                .not_run_passes()
+                .iter()
+                .map(|name| (name.to_string(), "Not run".into())),
+        )
+        .collect()
+}

@@ -6,4 +6,5 @@ mod dev_fixture;
 mod dev_reads;
 mod named_commands;
 mod templates;
+mod tools_page;
 mod version_match;

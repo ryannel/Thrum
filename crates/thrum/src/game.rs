@@ -86,6 +86,8 @@ struct Description {
     capacity: u32,
     rate: u32,
     rules_module: Option<RulesModule>,
+    #[cfg(feature = "dev")]
+    dev_key: Option<crate::Key>,
 }
 
 #[doc = example!("A game described in Rust, ready to start in a test.", "let game: Game = Game::new(\"Example\").scene(|_: &mut Scene| {});")]
@@ -123,6 +125,25 @@ impl<G, F: FnOnce(G) -> G> GamePart<G> for F {
 }
 
 impl Game {
+    /// Choose the key that opens the tools page in a game started by the tool.
+    ///
+    /// The default is F1. Choose `None` to leave the page accessible only through the tool.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let game = Game::new("Arena").scene(|_: &mut Scene| {}).dev_key(Some(Key::F2));
+    /// let _game = game.dev_key(None);
+    /// ```
+    pub fn dev_key(mut self, key: Option<crate::Key>) -> Self {
+        #[cfg(feature = "dev")]
+        {
+            self.description.dev_key = key;
+        }
+        #[cfg(not(feature = "dev"))]
+        let _ = (&mut self, key);
+        self
+    }
+
     /// Capacity of a game that does not set `max_entities`.
     ///
     /// ```
@@ -178,6 +199,8 @@ impl Game {
             capacity: Self::DEFAULT_MAX_ENTITIES,
             rate: 60,
             rules_module: None,
+            #[cfg(feature = "dev")]
+            dev_key: Some(crate::Key::F1),
         })
     }
 
@@ -243,6 +266,8 @@ impl Game {
             settings,
             local_settings,
             shared_settings,
+            #[cfg(feature = "dev")]
+            dev_key,
         } = self.description;
         if rate == 0 || rate > 1_000_000_000 {
             return Err(Error::refused(
@@ -434,6 +459,8 @@ impl Game {
             settings_storage: crate::settings::Storage::default(),
             #[cfg(feature = "dev")]
             dev_link: None,
+            #[cfg(feature = "dev")]
+            dev_key,
         };
         game.initialize_settings()?;
         game.record_pose_cuts();
@@ -665,6 +692,8 @@ pub struct TestGame {
     settings_storage: crate::settings::Storage,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
+    #[cfg(feature = "dev")]
+    dev_key: Option<crate::Key>,
 }
 
 impl TestGame {

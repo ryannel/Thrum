@@ -1,11 +1,12 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools";
 
 #[derive(Debug)]
 pub(crate) enum Action {
     Help,
     Version,
+    Tools,
     New { folder: PathBuf, template: String },
     Game(GameCommand),
 }
@@ -61,6 +62,13 @@ pub(crate) fn parse(
                     ));
                 }
                 return Ok(Action::New { folder, template });
+            }
+            Some("tools") => {
+                return match input.next().as_deref() {
+                    None => Ok(Action::Tools),
+                    Some("--help" | "-h") => Ok(Action::Help),
+                    Some(other) => Err(format!("unexpected argument {other}")),
+                };
             }
             Some("run") => (),
             Some("check") => game.mode = Mode::Check,

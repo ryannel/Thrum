@@ -16,7 +16,7 @@ use crate::{
     args::{GameCommand, Mode},
     catalog, metadata,
     rules::{Cargo, has_kind, probe::messages, text},
-    source,
+    source, tools_page,
 };
 
 pub(crate) fn run(
@@ -25,12 +25,13 @@ pub(crate) fn run(
     output: &Path,
     digest: &str,
 ) -> Result<()> {
+    let dev = development(cargo, command);
     if command.mode == Mode::Web {
-        let wasm = build(cargo, digest, true)?;
+        let wasm = build(cargo, digest, true, dev)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
-        return web::serve(cargo, command, output, &wasm, &watch);
+        return web::serve(cargo, command, output, &wasm, &watch, dev);
     }
-    let executable = build(cargo, digest, false)?;
+    let executable = build(cargo, digest, false, dev)?;
     if command.mode == Mode::Shot
         || command
             .game_args
@@ -42,7 +43,7 @@ pub(crate) fn run(
         } else {
             Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
         };
-        let result = native(cargo, command, &executable, None)?.wait()?;
+        let result = native(cargo, command, &executable, None, None)?.wait()?;
         return if result.success() {
             Ok(())
         } else {
@@ -50,6 +51,10 @@ pub(crate) fn run(
         };
     }
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, false)?;
+    let tools = dev
+        .then(|| tools_page::Server::start(cargo.directory, false))
+        .transpose()?;
+    let link = tools.as_ref().and_then(|server| server.link.as_ref());
     let session = Session::new(output)?;
     let mut edits = Edits::new(cargo)?;
     let mut generation = 0;
@@ -58,6 +63,7 @@ pub(crate) fn run(
         command,
         &copy_executable(&executable, &session, generation)?,
         Some((&session.0.join("entry"), None)),
+        link,
     )?);
     loop {
         if let Some(status) = child.0.try_wait()? {
@@ -92,6 +98,7 @@ pub(crate) fn run(
                         command,
                         &executable,
                         Some((&entry, resume)),
+                        link,
                     )?);
                     generation += 1;
                     let _removed = fs::remove_file(session.0.join(format!(
@@ -147,10 +154,15 @@ fn native(
     command: &GameCommand,
     path: &Path,
     entry: Option<(&Path, Option<&Path>)>,
+    link: Option<&crate::dev_link::Listener>,
 ) -> Result<Child> {
     let mut launch = Command::new(path);
     launch.args(&command.game_args).current_dir(cargo.directory);
     cargo.assets.apply(&mut launch);
+    launch.env_remove("THRUM_DEV_LINK");
+    if let Some(link) = link {
+        link.attach(&mut launch)?;
+    }
     if let Some((output, resume)) = entry {
         launch.arg("--thrum-entry-out").arg(output);
         if let Some(resume) = resume {
@@ -261,11 +273,25 @@ fn reload(
                 .into(),
         );
     }
-    let executable = build(&rebuilt, &digest, command.mode == Mode::Web)?;
+    let executable = build(
+        &rebuilt,
+        &digest,
+        command.mode == Mode::Web,
+        development(&rebuilt, command),
+    )?;
     Ok((executable, assets))
 }
 
-pub(super) fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool) -> Result<PathBuf> {
+fn development(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
+    cargo.legacy.is_none()
+        && command.mode != Mode::Shot
+        && !command
+            .game_args
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
+}
+
+fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool, dev: bool) -> Result<PathBuf> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
         .into_iter()
@@ -292,6 +318,16 @@ pub(super) fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool) -> Result<PathB
             "--message-format=json",
         ])
         .env("THRUM_CHECKED_RULES_DIGEST", digest);
+    if dev {
+        let sdk = cargo.game["dependencies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|dependency| dependency["name"] == "thrum" && dependency["kind"].is_null())
+            .ok_or("the game must depend on thrum")?;
+        let name = sdk["rename"].as_str().unwrap_or("thrum");
+        build.args(["--features", &format!("{name}/dev")]);
+    }
     if wasm {
         build.args(["--target", "wasm32-unknown-unknown"]);
         let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?

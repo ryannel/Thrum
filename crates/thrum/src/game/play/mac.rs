@@ -86,6 +86,17 @@ pub(super) fn launch(game: Game) -> Result {
         game.test()?
     };
     assets.verify(&game)?;
+    #[cfg(feature = "dev")]
+    let game = {
+        let mut game = game;
+        if let Ok(address) = std::env::var("THRUM_DEV_LINK") {
+            let address = address.parse().map_err(|error: std::net::AddrParseError| {
+                Error::invalid("dev link", error.to_string())
+            })?;
+            game.__dev_connect(address)?;
+        }
+        game
+    };
     let warning = game.restart_warning.as_deref();
     if let Some(warning) = warning {
         use std::io::Write as _;

@@ -15,10 +15,11 @@ use std::{
 use serde_json::Value;
 
 use super::{Edits, Session};
-use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo};
+use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo, tools_page};
 
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
+const DEV_LIMIT: usize = 8 * 1024 * 1024;
 
 pub(crate) fn prerequisites(compiler: &std::ffi::OsStr) -> Result<()> {
     let target = Command::new(compiler)
@@ -54,8 +55,14 @@ pub(super) fn serve(
     output: &Path,
     wasm: &Path,
     watch: &AssetWatch,
+    dev: bool,
 ) -> Result<()> {
     let origin = watch.origin();
+    let tools = dev
+        .then(|| tools_page::Server::start(cargo.directory, true))
+        .transpose()?;
+    let tools_url =
+        serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let session = Session::new(output)?;
     let root = session.0.join("1");
     bind(wasm, &root)?;
@@ -71,6 +78,7 @@ pub(super) fn serve(
         let origin = serde_json::to_string(&origin.as_deref().filter(|_| has_sheets))?;
         Ok(PAGE
             .replace("__THRUM_ASSET_ORIGIN__", &origin)
+            .replace("__THRUM_TOOLS_URL__", &tools_url)
             .replace("__THRUM_SCENE__", &scene)
             .replace("__THRUM_GENERATION__", &generation.to_string()))
     };
@@ -81,7 +89,7 @@ pub(super) fn serve(
         resume: None,
         latest: None,
     };
-    let server = Server::start(initial)?;
+    let server = Server::start(initial, tools.as_ref().map(|server| server.bridge.clone()))?;
     let mut edits = Edits::new(cargo)?;
     let mut generation = 1;
     loop {
@@ -103,6 +111,9 @@ pub(super) fn serve(
                 Ok(page) => {
                     let mut edition = server.edition.lock().expect("game server edition");
                     let resume = edition.latest.take().or_else(|| edition.resume.take());
+                    if let Some(tools) = &tools {
+                        tools.bridge.reset();
+                    }
                     *edition = Edition {
                         generation: next,
                         root,
@@ -142,7 +153,7 @@ struct Server {
 }
 
 impl Server {
-    fn start(edition: Edition) -> Result<Self> {
+    fn start(edition: Edition, tools: Option<tools_page::Bridge>) -> Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
         let address = format!("http://{}", listener.local_addr()?);
@@ -157,7 +168,7 @@ impl Server {
                 while !stopping.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((socket, _)) => {
-                            if let Err(error) = respond(socket, &current, &address)
+                            if let Err(error) = respond(socket, &current, &address, tools.as_ref())
                                 && !matches!(
                                     error.kind(),
                                     io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
@@ -191,7 +202,12 @@ impl Drop for Server {
     }
 }
 
-fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io::Result<()> {
+fn respond(
+    mut socket: TcpStream,
+    edition: &Mutex<Edition>,
+    address: &str,
+    tools: Option<&tools_page::Bridge>,
+) -> io::Result<()> {
     // Darwin can carry nonblocking mode from the listener to an accepted socket.
     // Wasm does not fit in the send buffer, so it needs blocking writes.
     socket.set_nonblocking(false)?;
@@ -213,9 +229,42 @@ fn respond(mut socket: TcpStream, edition: &Mutex<Edition>, address: &str) -> io
             )
         })
     });
-    let headers = read_headers(&mut reader, address)?;
+    let headers = read_headers(
+        &mut reader,
+        address,
+        if path == "/dev" {
+            DEV_LIMIT
+        } else {
+            ENTRY_LIMIT
+        },
+    )?;
     if method == Some("POST") && path == "/entry" {
         return receive_entry(reader, edition, &headers, generation);
+    }
+    if method == Some("POST")
+        && path == "/dev"
+        && let Some(tools) = tools
+    {
+        let Some(length) = headers.length.filter(|_| headers.local_origin) else {
+            return response(
+                reader.get_mut(),
+                "400 Bad Request",
+                "text/plain",
+                b"Invalid game request",
+            );
+        };
+        if generation != Some(edition.lock().expect("game server edition").generation) {
+            return response(
+                reader.get_mut(),
+                "409 Conflict",
+                "text/plain",
+                b"Game was replaced",
+            );
+        }
+        let mut bytes = vec![0; length];
+        reader.read_exact(&mut bytes)?;
+        let result = tools.exchange(&bytes);
+        return response(reader.get_mut(), "200 OK", "text/plain", result.as_bytes());
     }
     drop(reader);
     let edition = edition.lock().expect("game server edition");
@@ -242,7 +291,11 @@ struct Headers {
     length: Option<usize>,
 }
 
-fn read_headers(reader: &mut BufReader<&mut TcpStream>, address: &str) -> io::Result<Headers> {
+fn read_headers(
+    reader: &mut BufReader<&mut TcpStream>,
+    address: &str,
+    limit: usize,
+) -> io::Result<Headers> {
     let mut headers = Headers {
         local_origin: false,
         length: None,
@@ -261,7 +314,7 @@ fn read_headers(reader: &mut BufReader<&mut TcpStream>, address: &str) -> io::Re
                     .trim()
                     .parse::<usize>()
                     .ok()
-                    .filter(|len| *len <= ENTRY_LIMIT);
+                    .filter(|len| *len <= limit);
             }
         }
     }

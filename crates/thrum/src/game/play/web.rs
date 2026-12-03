@@ -39,6 +39,17 @@ pub(super) fn launch(game: Game) -> Result {
         game.test()?
     };
     assets.verify(&game)?;
+    #[cfg(feature = "dev")]
+    let (game, tools_url) = {
+        let mut game = game;
+        let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
+            .ok()
+            .and_then(|value| value.as_string());
+        if tools_url.is_some() {
+            game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
+        }
+        (game, tools_url)
+    };
     wasm_bindgen_futures::spawn_local(async move {
         let result = async {
             let store = Reflect::get(&window, &JsValue::from_str("thrumStore"))?.as_string();
@@ -58,6 +69,8 @@ pub(super) fn launch(game: Game) -> Result {
             };
             let mut warning = game.restart_warning.clone();
             let mut hosted = Hosted::new(game, assets, source);
+            #[cfg(feature = "dev")]
+            hosted.tools_url(tools_url);
             if let Some(entry) = entry {
                 hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
                     let _reported = entry.call2(
@@ -280,5 +293,12 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         Ok(result.into())
     });
     set(&api, "poll", &poll.into_js_value());
+    #[cfg(feature = "dev")]
+    {
+        let exchange = Closure::<dyn FnMut(String) -> String>::new(move |input: String| {
+            page.borrow().shell.host().world().exchange_dev(&input)
+        });
+        set(&api, "exchangeDev", &exchange.into_js_value());
+    }
     set(window, "thrum", &api);
 }

@@ -160,6 +160,8 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     profile: crate::profile::ProfileWindow,
     profile_minimum: u64,
     profile_enabled: bool,
+    observed_frame: Option<FrameSample>,
+    observe_completion: bool,
     held_contribution: Option<Box<dyn SceneContribution>>,
     attach_error: Option<String>,
     governor: Option<BrowserCadence>,
@@ -273,6 +275,8 @@ where
         profile: crate::profile::ProfileWindow::new(),
         profile_minimum: 0,
         profile_enabled: false,
+        observed_frame: None,
+        observe_completion: false,
         held_contribution: None,
         attach_error: None,
         governor: None,
@@ -339,6 +343,12 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         let now = Duration::try_from_secs_f64(timestamp_ms / 1000.0).unwrap_or_default();
         #[cfg(feature = "interface")]
         game.interface_tick(now);
+        let demand = game.frame_timing_demand();
+        self.observe_completion = demand == Some(true);
+        if let Some(requested) = demand {
+            self.host
+                .set_timing_requested(requested || self.profile_enabled);
+        }
         let result = self.frame_with_edits(timestamp_ms, |host, replaced| {
             #[cfg(feature = "interface")]
             if let Some(metrics) = metrics
@@ -349,6 +359,9 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             }
             apply_frame_edits(game, host, replaced).map_err(WebHostError::Edit)
         });
+        if let Some(sample) = self.observed_frame.take() {
+            game.observe_frame(&sample);
+        }
         #[cfg(feature = "interface")]
         {
             self.reported_interface_output = reported;
@@ -629,10 +642,14 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
 
     fn collect_completed(&mut self) -> Result<(), FrameError> {
         while let Some(mut sample) = self.host.poll_completed()? {
-            if self.samples.len() < SAMPLES || self.profile.is_enabled() {
+            if self.samples.len() < SAMPLES || self.profile.is_enabled() || self.observe_completion
+            {
                 sample.detach_gpu_timing();
             }
             self.profile.push(&sample, self.clock.last());
+            if self.observe_completion {
+                self.observed_frame = Some(sample.clone());
+            }
             if self.samples.len() < SAMPLES {
                 self.samples.push(sample);
             }

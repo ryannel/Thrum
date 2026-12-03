@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thrum Tools</title>
+<link rel="stylesheet" href="/tools.css">
+<script type="module" src="/tools.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true">∿</span><strong>Thrum</strong><span>Game tools</span></div>
+  <output id="connection"><i></i><span>Waiting for game</span></output>
+</header>
+<nav aria-label="Game tools">
+  <button data-view="entities" aria-current="page">Entities</button>
+  <button data-view="profile">Profile</button>
+  <button data-view="settings">Settings</button>
+</nav>
+<main>
+  <section id="entities">
+    <div class="toolbar">
+      <label>Prefab <select id="prefab"></select></label>
+      <label>Has component <select id="filter"></select></label>
+      <label>Fields from <select id="projection" multiple size="1" aria-label="Components to show as columns"></select></label>
+      <button id="refresh" type="button">Read table</button>
+    </div>
+    <div class="counts" id="census"></div>
+    <div class="split">
+      <div>
+        <div class="caption"><strong>Committed entities</strong><span id="table-tick"></span></div>
+        <div id="grid" tabindex="0" aria-label="Committed entities table">
+          <table><thead id="entity-head"></thead><tbody id="entity-body"></tbody></table>
+        </div>
+      </div>
+      <aside>
+        <div class="caption"><strong>Component fields</strong><span id="entity-tick"></span></div>
+        <div id="entity-detail" class="empty">Pick a row to watch and edit its fields.</div>
+      </aside>
+    </div>
+  </section>
+  <section id="profile" hidden>
+    <p class="intro">Rule times in written order. The slowest rule in the tick is highlighted.</p>
+    <div class="caption"><strong>Tick profile</strong><span id="profile-tick"></span></div>
+    <table><thead><tr><th>Rule</th><th>Scene / phase</th><th>Time</th></tr></thead><tbody id="rules"></tbody></table>
+    <div class="caption"><strong>Frame profile</strong><span id="frame-id">Waiting for samples</span></div>
+    <table><thead><tr><th>Pass</th><th>Time</th></tr></thead><tbody id="passes"></tbody></table>
+    <div class="caption"><strong>Prefab counts</strong></div><div class="counts" id="profile-counts"></div>
+  </section>
+  <section id="settings" hidden>
+    <p class="intro">Shared controls change the world at a committed tick. Local controls change only this screen.</p>
+    <div class="caption"><strong>Game settings</strong><span id="settings-tick"></span></div>
+    <div id="controls"></div>
+  </section>
+  <div id="error" role="status" hidden></div>
+</main>
+</body>
+</html>

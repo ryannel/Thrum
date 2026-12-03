@@ -223,7 +223,7 @@ impl ExtentCapture {
                 }
                 let record = serde_json::json!({
                     "mode": "still", "first_resized_submission": self.first_resized, "recipe": recipe, "adapter": adapter, "submission": frame.submission,
-                    "tick": image.sample.tick, "paint_scale": paint.map(|stamp| stamp.scale),
+                    "tick": image.sample.tick, "alpha": image.sample.presentation_alpha, "paint_scale": paint.map(|stamp| stamp.scale),
                     "capture_extent": image.extent, "render_extent": image.sample.render_extent,
                     "attachment_extents": frame.attachments, "source": frame.source,
                     "destination": frame.destination, "drawable": drawable, "viewport": frame.viewport,
