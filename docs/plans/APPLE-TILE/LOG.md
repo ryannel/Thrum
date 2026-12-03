@@ -837,3 +837,29 @@
   pass order on each route and showed fewer recurring draw-recording calls with the prepared path. The helper reduced scheduled
   render-worker CPU while adding elapsed time through its join. The live recipe keeps serial recording.
   [Metal lifecycle and governed receipts](../../../.orchestrate/evidence/APPLE-TILE/WP16/README.md)
+
+- 2026-12-03 ATMOSPHERE WP18 refreshes the native and two Chrome day registrations under
+  [the exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light). The air shadow-height reader
+  interpolates the existing columns instead of choosing one square column. Only pixels that
+  see the changed shadowing of single scatter move. The native matched captures preserve
+  sample/exposure identities across both recipes and the repeated portable route. The two
+  Chrome day sets preserve all 481 sample identities, including the scene-linear exposure words.
+  The two Chrome night sets reproduce all 481 samples each without a refresh.
+  [Matched frames, masks and audit](../../../.orchestrate/evidence/ATMOSPHERE/WP18/exact-audit/ASSESSMENT.md)
+
+  | Reference under the exact images directory | Old SHA-256 | New SHA-256 |
+  |---|---|---|
+  | `chrome/chrome-prechange-linear-3/manifest.json.gz` | `70ba757f4bed6e7924e2146c4c1819cdc0fd45cadbb63b416178eb618e1d7296` | `e32fa1610e182dced3ed279af2d400fa90a7d19990a52531deb0335481a1fea1` |
+  | `chrome/prechange-chrome-fixed-manifest.json.gz` | `c8fedc69fb965c4f8af8eb982dbe3790559ef07e5b5d906e986e65bc03a8164d` | `e38f2b43f0a9f91654ce6eb50a1a247fd4514fa39fe1f265443249610c649cde` |
+  | `native/letterbox-bgra8-1/mirror-light.surface-bgra8.gz` | `7f476ebaafa57b1139e2c06268b073f5aa0664d05f7447f4ba16a36e920bb3d3` | `784c8dcbb64b93fd39de29052ecee26a8819e796f5673efeb03963a605f256be` |
+  | `native/letterbox-bgra8-srgb-1/mirror-light.surface-bgra8.gz` | `7f476ebaafa57b1139e2c06268b073f5aa0664d05f7447f4ba16a36e920bb3d3` | `784c8dcbb64b93fd39de29052ecee26a8819e796f5673efeb03963a605f256be` |
+  | `native/scene-linear-1/approach.rgba16f.gz` | `e5683204bf10048a5fe9e1d83cc989cf744eb196c8523e19ef53b84b26797d52` | `1936ebfe519af14276cac099a906ae0580a15d23a76813df522a68324993e070` |
+  | `native/scene-linear-1/mirror-light.rgba16f.gz` | `21d4b5dd63bda14f83709a3d5c2dc4f613904c5f8dc690a95f1a5f73a795e627` | `cda34275c79850915f369c285002a4bf467dafab61f5be5d8c14ef3bee018333` |
+  | `native/scene-linear-1/near-plane.rgba16f.gz` | `ccfa00f5132c7cfde92e6b3d1c5a8bc250ef2c49bab3c3f4da2ac47201355d9a` | `2dc943ce56f78c81717c20be1642c3c95e50935960b0736631b6f3c04a9aa4f1` |
+  | `native/scene-linear-1/pre-cut.rgba16f.gz` | `faf311e5014fff0aa026dcabe6ef298fee443fbd5cd1363a5d129bb336480a9f` | `603ec292a660e1f3862f5cb529f47b7758d9b7f549a68749acf4b83e457ce129` |
+  | `native/sdr-1/approach.png` | `7bf65cf9c0213e21925d0f8596af45439212d1ff7dd87cf2c5c935c86516dd88` | `66b5da8d1a79ad78f79eb45e98ec2ade016f162de81208680fe4018f9a490f95` |
+  | `native/sdr-1/mirror-light.png` | `d7d12cfdc1d7aab83caf90c40df39efc8cd58f9cdc630585788c6f973dd65e3a` | `89e0416832b4caa76c4f82f5a36634e0803599fc8a0ec41db9580acc2926e1e6` |
+  | `native/sdr-1/near-plane.png` | `4e82e96e6e5a39b164a3681badb17f1bbd8122ee3078fe53359417c6033ddaf9` | `b61ef691a7fa8d6c0403d0e8d75dd57bdee9eb63a7b25fc4583a17094e19fb09` |
+  | `native/sdr-1/pre-cut.png` | `89d4463fcb0eeb57cb9c7234965dae4d6de75e756a6d4b7d2a6c7f2f52366da0` | `a29aa04ac6b40f6720f724a2db655280cb0e9c3b8ef01043c8bb51ef69e0ccf2` |
+  | `native/sun-linear/checkpoint-0.rgba16f.gz` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` | `57b6539e0dad82ece2de21993510cf46c028a69c82cdc403427ce4d1cadbe1a1` |
+  | `native/sun-sdr/checkpoint-0.png` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` | `cd9b159f5d9ea33e692edc3257d47382f8292c2b9e35fc6356f23d8f3b9aaf00` |
