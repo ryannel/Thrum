@@ -420,3 +420,8 @@
   and all 24 Chrome checkpoints. Each native comparison matched Direct byte for byte
   over 1,351 submissions per recipe. Chrome matched submitted and canvas images at all
   six checkpoints in each arm.
+- The workspace check caught the opt-in rain canopy reading the standing-rock buffer at
+  the old fixed vertex count. The canopy and boulder probes now read the embedded
+  glTF position and index ranges, so topology has one authority. The decode runs once
+  per source rock, before placing shelter triangles. The repaired meshes, terrain,
+  weather witnesses and dry-render settings are unchanged by this follow-up.

@@ -11,6 +11,18 @@ const SIZE: [usize; 2] = [144, 112];
 const SPACING: f64 = 0.0625;
 const OUTLETS: &[u8] = include_bytes!("../../assets/rain/outlets.bin");
 const PATCH: &[u8] = include_bytes!("../../assets/rain/patch/exit-rain-patch.bin");
+const BOULDER: (&str, &[u8]) = (
+    include_str!("../../assets/exit/exit-boulder.gltf"),
+    include_bytes!("../../assets/exit/exit-boulder.bin"),
+);
+const STANDING: (&str, &[u8]) = (
+    include_str!("../../assets/exit/exit-standing-rock.gltf"),
+    include_bytes!("../../assets/exit/exit-standing-rock.bin"),
+);
+const ROCK: (&str, &[u8]) = (
+    include_str!("../../assets/showcase/rock.gltf"),
+    include_bytes!("../../assets/showcase/rock.bin"),
+);
 
 // The centres lie on each cell's shared triangle edge. Read the same f32
 // heights the cooker gets from the patch mesh.
@@ -89,15 +101,14 @@ pub(super) fn canopy() -> Result<Arc<Canopy>, RainError> {
 fn prepare_canopy(profile: &Profile) -> Result<Canopy, RainError> {
     const LOWER: [f64; 2] = [-5000.0, -6500.0];
     const SIZE: [usize; 2] = [40_000, 44_000];
-    const BOULDER: &[u8] = include_bytes!("../../assets/exit/exit-boulder.bin");
-    const STANDING: &[u8] = include_bytes!("../../assets/exit/exit-standing-rock.bin");
-    const ROCK: &[u8] = include_bytes!("../../assets/showcase/rock.bin");
+    let boulder: Vec<_> = rock_triangles(BOULDER).collect();
+    let standing: Vec<_> = rock_triangles(STANDING).collect();
     let mut triangles = Vec::new();
-    let mut add = |bytes, count, position: [f64; 3], angle: f32, scale: f32| {
+    let mut add = |local: &[[[f64; 3]; 3]], position: [f64; 3], angle: f32, scale: f32| {
         let (sin, cos) = angle.sin_cos();
         let (s, c, scale) = (f64::from(sin), f64::from(cos), f64::from(scale));
-        for local in rock_triangles(bytes, count) {
-            let triangle = local.map(|[x, y, z]| {
+        for &face in local {
+            let triangle = face.map(|[x, y, z]| {
                 [
                     position[0] + (x * c + z * s) * scale,
                     position[1] + y * scale,
@@ -112,16 +123,21 @@ fn prepare_canopy(profile: &Profile) -> Result<Canopy, RainError> {
             }
         }
     };
-    add(ROCK, 114, [3.8, 240.645_977_762_758_75, -7.0], 0.0, 1.0);
+    add(
+        &rock_triangles(ROCK).collect::<Vec<_>>(),
+        [3.8, 240.645_977_762_758_75, -7.0],
+        0.0,
+        1.0,
+    );
     for prop in &crate::exit_scene::layout().entities {
         let position = prop.position();
-        let (bytes, count) = match prop.mesh_row() {
-            0 => (BOULDER, 26),
-            3 => (STANDING, 26),
+        let local = match prop.mesh_row() {
+            0 => &boulder,
+            3 => &standing,
             _ => continue,
         };
         let (angle, scale) = prop.orientation();
-        add(bytes, count, position, angle, scale);
+        add(local, position, angle, scale);
     }
     Canopy::prepare_sparse(
         LOWER,
@@ -138,22 +154,45 @@ fn prepare_canopy(profile: &Profile) -> Result<Canopy, RainError> {
     .with_material_half_width(0.25)
 }
 
-fn rock_triangles(bytes: &[u8], vertices: usize) -> impl Iterator<Item = [[f64; 3]; 3]> + '_ {
-    bytes[vertices * 32..]
-        .as_chunks::<6>()
-        .0
-        .iter()
-        .map(move |triangle| {
-            std::array::from_fn(|i| {
-                let index = usize::from(u16::from_le_bytes([triangle[i * 2], triangle[i * 2 + 1]]));
-                std::array::from_fn(|axis| {
-                    let start = 12 * index + 4 * axis;
-                    f64::from(f32::from_le_bytes(
-                        bytes[start..start + 4].try_into().expect("rock position"),
-                    ))
-                })
+fn rock_triangles<'a>(
+    (descriptor, bytes): (&str, &'a [u8]),
+) -> impl Iterator<Item = [[f64; 3]; 3]> + 'a {
+    // The generator and cooker already share these accessors. Use their
+    // ranges for weather as well instead of pinning topology in the game.
+    let mesh: serde_json::Value = serde_json::from_str(descriptor).expect("authored rock glTF");
+    let primitive = &mesh["meshes"][0]["primitives"][0];
+    let number = |value: &serde_json::Value| {
+        usize::try_from(value.as_u64().expect("authored rock glTF integer"))
+            .expect("addressable rock mesh")
+    };
+    let span = |id: &serde_json::Value, component, shape, width| {
+        let accessor = &mesh["accessors"][number(id)];
+        let view = &mesh["bufferViews"][number(&accessor["bufferView"])];
+        assert_eq!(accessor["componentType"], component);
+        assert_eq!(accessor["type"], shape);
+        assert_eq!(view["buffer"], 0);
+        assert!(view.get("byteStride").is_none());
+        let mut start = view.get("byteOffset").map_or(0, number);
+        start += accessor.get("byteOffset").map_or(0, number);
+        &bytes[start..start + width * number(&accessor["count"])]
+    };
+    let positions = span(&primitive["attributes"]["POSITION"], 5126, "VEC3", 12);
+    let indices = span(&primitive["indices"], 5123, "SCALAR", 2);
+    let (triangles, remainder) = indices.as_chunks::<6>();
+    assert!(remainder.is_empty());
+    triangles.iter().map(move |triangle| {
+        std::array::from_fn(|i| {
+            let index = usize::from(u16::from_le_bytes([triangle[i * 2], triangle[i * 2 + 1]]));
+            std::array::from_fn(|axis| {
+                let start = 12 * index + 4 * axis;
+                f64::from(f32::from_le_bytes(
+                    positions[start..start + 4]
+                        .try_into()
+                        .expect("rock position"),
+                ))
             })
         })
+    })
 }
 
 #[cfg(feature = "proving")]
@@ -162,9 +201,34 @@ fn rock_triangles(bytes: &[u8], vertices: usize) -> impl Iterator<Item = [[f64; 
     reason = "the cooked mesh inputs are already f32"
 )]
 pub(super) fn boulder_samples() -> impl Iterator<Item = ([f32; 3], [f32; 3])> {
-    rock_triangles(include_bytes!("../../assets/exit/exit-boulder.bin"), 26).filter_map(|t| {
+    rock_triangles(BOULDER).filter_map(|t| {
         let [a, b, c] = t.map(|p| glam::Vec3::from_array(p.map(|v| v as f32)));
         let normal = (b - a).cross(c - a).normalize_or_zero();
         (normal.y > 0.0).then(|| (((a + b + c) / 3.0).to_array(), normal.to_array()))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rock_topology_follows_the_authored_accessors() {
+        let descriptor = r#"{
+          "meshes":[{"primitives":[{"attributes":{"POSITION":1},"indices":0}]}],
+          "bufferViews":[{"buffer":0,"byteOffset":0},{"buffer":0,"byteOffset":20}],
+          "accessors":[
+            {"bufferView":0,"byteOffset":4,"componentType":5123,"count":3,"type":"SCALAR"},
+            {"bufferView":1,"byteOffset":4,"componentType":5126,"count":3,"type":"VEC3"}
+          ]
+        }"#;
+        let mut bytes = [0; 60];
+        bytes[4..10].copy_from_slice(&[1, 0, 2, 0, 0, 0]);
+        let positions = [0.0_f32, 0., 0., 1., 0., 0., 0., 0., 1.];
+        for (position, word) in positions.into_iter().zip(bytes[24..].chunks_exact_mut(4)) {
+            word.copy_from_slice(&position.to_le_bytes());
+        }
+        let triangles: Vec<_> = rock_triangles((descriptor, &bytes)).collect();
+        assert_eq!(triangles, [[[1., 0., 0.], [0., 0., 1.], [0., 0., 0.]]]);
+    }
 }
