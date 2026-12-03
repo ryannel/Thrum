@@ -142,7 +142,9 @@ NEAR_PATCHES = (
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
     (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, .55),
-    (-39.9, -58.2, 3, 5.38, .32), (-35.3, -54.4, 3, 4.42, 1.46),
+    # A broken upright behind a low, weathered boulder. The small block
+    # beside the scrub shows the other end of the standing-rock profile.
+    (-39.9, -58.2, 3, 5.38, .32), (-35.3, -54.4, 0, 4.42, 1.46),
     (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 3, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
@@ -473,16 +475,33 @@ def balloon():
             (basket, [(0., 0.)] * len(basket), sides), *straps]
 
 
-def standing_rock(x, y, z):
-    # The buried point pins the rock to the slope. The broad fractured
-    # shoulder sits above it, tapering to a lopsided crest in two planes.
-    if y < -.7:
-        return -.09, -.27, .02
-    if y < 0:
-        return 1.12*x, .76 + .13*x - .14*z, .93*z
-    if y < .9:
-        return .72*x + .25, 1.48 + .41*x + .21*z, .64*z - .05
-    return .58, 1.92, -.17
+def standing_rock():
+    # The foot spreads under the slope. Above it a tilted cap breaks around
+    # a chipped shoulder (11), with an exposed cleft between two faces.
+    # Keep one normal per fracture, not one smoothed across the crest or
+    # one per tessellation triangle on the same broad face.
+    points = (
+        (-.94, -.48, -.35), (-.46, -.48, -.79), (.47, -.48, -.71),
+        (1.14, -.48, -.22), (.99, -.48, .36), (.25, -.48, .72),
+        (-.86, -.48, .55),
+        (-.90, 1.10, -.45), (-.34, 1.39, -.70), (.46, 1.72, -.60),
+        (.92, 1.83, -.11), (.44, 1.27, .19), (-.02, 1.47, .64),
+        (-.69, .91, .44),
+    )
+    planes = (
+        (0, 1, 2, 3, 4, 5, 6),  # buried sole
+        (13, 12, 8, 7), (12, 10, 9, 8), (12, 11, 10),
+        (1, 0, 7, 8), (2, 1, 8, 9), (3, 2, 9, 10),
+        (4, 3, 11), (3, 10, 11),  # chipped edge below the cap
+        (5, 4, 11), (5, 11, 12),  # exposed cleft
+        (6, 5, 12, 13), (0, 6, 13, 7),
+    )
+    result = []
+    for plane in planes:
+        corners = [points[index] for index in plane]
+        faces = [(0, i, i+1) for i in range(1, len(corners)-1)]
+        result.append((corners, [(0., 0.)]*len(corners), faces))
+    return result
 
 
 def write_props(output):
@@ -492,7 +511,7 @@ def write_props(output):
         [lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)],
         scrub(),
         cactus(),
-        [lobe(6, 3, standing_rock, rock=True)],
+        standing_rock(),
         balloon(),
     )
     material = {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .9}
