@@ -134,21 +134,21 @@ NEAR_PATCHES = (
     (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
 )
 
-# Hand place the first scatter where the lookout sees it. The taller
-# silhouettes are paired with lower companions, with open ground between
-# groups. Set the cactus yaw to expose the elbows, not stack them edge-on.
+# Hand place foreground groups across a bare opening and a pair of rock
+# outcrops on the exposed shoulders below. Avoid repeating a cactus-rock-
+# scrub arrangement on both sides. Set the cactus yaw to expose the elbows.
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-41.1, -49.7, 1, 2.18, -.82), (-38.1, -48.7, 2, 1.75, -.64),
     (-35.5, -50.5, 2, 2.57, -.31), (-32.8, -49.4, 1, 2.05, .61),
     (-30.1, -49.0, 3, 1.85, .55), (-27.4, -47.7, 3, 1.17, 1.46),
-    (20.6, -49.4, 2, 2.10, .37), (24.3, -49.2, 1, 2.01, -.28),
+    (20.6, -49.2, 1, 1.98, 1.4), (24.3, -49.2, 1, 2.01, -.28),
     (28.0, -49.0, 3, 1.80, -.13), (29.4, -47.4, 3, 1.10, .98),
     (35.2, -54.4, 1, 1.50, None),
-    (40.4, -48.8, 1, 1.72, .53), (43.0, -48.6, 2, 1.67, -.32),
-    (-31.7, -61.1, 1, 1.91, None), (-46.3, -62.4, 0, 1.93, None),
-    (-40.3, -61.9, 2, 1.55, None), (39.3, -59.1, 3, 1.91, None),
-    (46.6, -61.4, 1, 2.10, None),
+    (47.4, -49.2, 2, 1.85, -.32),
+    (-586.0, -1215.0, 3, 7.24, 1.06), (-569.0, -1224.0, 0, 5.19, -.44),
+    (-554.0, -1218.0, 2, 3.73, -.47), (-579.0, -1203.0, 1, 3.19, 1.1),
+    (749.0, -1401.0, 3, 6.93, -.28), (766.0, -1413.0, 0, 5.97, -.73),
 )
 
 
