@@ -152,6 +152,8 @@ struct ExitArm {
     name: String,
     mode: CullMode,
     reference: ExitReference,
+    drawn: Option<(thrum_asset::ContentHash, u64)>,
+    publication_frames: u64,
 }
 
 impl ExitArm {
@@ -176,7 +178,33 @@ impl ExitArm {
             name,
             mode,
             reference,
+            drawn: None,
+            publication_frames: 0,
         })
+    }
+
+    fn observe_draw(&mut self, residency: &Residency, route: &CameraRoute, tick: u64) {
+        let stats = residency.lock().expect("draw residency");
+        let root = stats.drawn_manifest_hash.expect("drawn manifest hash");
+        let generation = stats.drawn.expect("drawn generation");
+        let first = self.drawn.get_or_insert_with(|| {
+            assert_eq!(
+                root.to_string(),
+                route.cooked_root,
+                "drawn manifest at {tick}"
+            );
+            assert_eq!(
+                generation, route.cooked_generation,
+                "drawn generation at {tick}"
+            );
+            (root, generation)
+        });
+        assert_eq!(
+            (root, generation),
+            *first,
+            "changed draw residency at {tick}"
+        );
+        self.publication_frames += 1;
     }
 
     fn difference(&mut self, submitted: &[u8]) -> Option<&[u8]> {
@@ -286,8 +314,6 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
     std::fs::create_dir_all(&output).expect("output directory");
     let mut log = std::fs::File::create(output.join("rows.jsonl")).expect("rows");
     writeln!(log, "{}", serde_json::json!({"adapter":caps.adapter().name,"recipe":format!("{:?}",caps.recipe()),"extent":extent,"contended":true,"mode":"fixed","capture_source":format!("{capture_source:?}"),"timing_only":timing,"default":format!("{:?}",v1_game::GameSetup::valley_default_culling()),"load":std::process::Command::new("sysctl").args(["-n","vm.loadavg"]).output().ok().map(|o|String::from_utf8_lossy(&o.stdout).into_owned())})).expect("header");
-    let mut observed = None::<(thrum_asset::ContentHash, u64)>;
-    let mut publication_frames = 0;
     let mut hidden = [0_u64; 2];
     let mut last_times = vec![Duration::ZERO; modes.len()];
     for tick in 1..=last {
@@ -317,28 +343,8 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
             if tick < route.origin_tick {
                 continue;
             }
-            if exit_arm.is_some() {
-                let stats = residency[index].lock().expect("draw residency");
-                let root = stats.drawn_manifest_hash.expect("drawn manifest hash");
-                let generation = stats.drawn.expect("drawn generation");
-                assert_eq!(
-                    generation, route.cooked_generation,
-                    "drawn generation at {tick}"
-                );
-                let identity = observed.get_or_insert_with(|| {
-                    assert_eq!(
-                        root.to_string(),
-                        route.cooked_root,
-                        "drawn manifest at {tick}"
-                    );
-                    (root, generation)
-                });
-                assert_eq!(
-                    (root, generation),
-                    *identity,
-                    "changed draw residency at {tick}"
-                );
-                publication_frames += 1;
+            if let Some(arm) = &mut exit_arm {
+                arm.observe_draw(&residency[index], &route, tick);
             }
             let mut capture_identity = None;
             if !timing {
@@ -436,14 +442,14 @@ async fn prove(gpu: &thrum_test_support::Gpu) {
     let frames = last - route.origin_tick + 1;
     if let Some(arm) = &mut exit_arm {
         let compared = arm.finish(frames);
-        let (root, generation) = observed.expect("submitted exit draws");
+        let (root, generation) = arm.drawn.expect("submitted exit draws");
         writeln!(
             log,
             "{}",
             serde_json::json!({"frames":frames,"compared":compared,"timed":false,
             "hidden_ticks":hidden,"hosts":1,"differing_ticks":0,"equal":true,
             "drawn": {"cooked_root":root.to_string(),"generation":generation},
-            "publication_frames":publication_frames})
+            "publication_frames":arm.publication_frames})
         )
         .expect("exit arm result");
         return;
