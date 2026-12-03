@@ -582,7 +582,68 @@
     },
     "WP10": {
       "definitions": "9879f01fee529367fa607a51e877c4288d7d655c739a352cd0298aa35fd792cc",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "6397ba1c2672f819eb9a9a8a1995919ab69a5bfb",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "fail",
+            "WP10.3": "fail",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Lookout lip hides the near scatter on Metal",
+              "item": "WP10.2",
+              "repeat": false
+            },
+            {
+              "name": "Lookout lip hides the near scatter on Chrome",
+              "item": "WP10.3",
+              "repeat": false
+            },
+            {
+              "name": "Near balloon crowns look faceted and baskets detached on Metal",
+              "item": "WP10.2",
+              "repeat": false
+            },
+            {
+              "name": "Near balloon crowns look faceted and baskets detached on Chrome",
+              "item": "WP10.3",
+              "repeat": false
+            },
+            {
+              "name": "Requested capture locks silently bypassed when the manager is unset",
+              "repeat": false
+            },
+            {
+              "name": "Locked captures discard the active command deadline",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails the two visual items on both Metal recipes and hardware Chrome. The balloon groups drift smoothly against the ridge, but the near plants disappear behind the lookout lip and the closest balloons have angular crowns and visibly detached baskets. The layout, calibration and culling items pass, and two capture-launcher regressions also need repair.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 176620,
+            "cached": 8847232,
+            "output": 22795,
+            "turns": 1
+          },
+          "at": "2026-12-03T05:03:53Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
