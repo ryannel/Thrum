@@ -20,8 +20,8 @@
       is page time 0; each step's target comes from the game (tick + 1 + φ)·P. Wall time
       only paces steps, with one route-owned timer per step, and never reaches the game. Where
       no frame slot is free yet, the page waits in short timer steps (requested at 1 ms; Chrome
-      clamps nested timers to about 4 ms), for at most 500 ms, for GPU completions
-      instead of dropping that step's view.
+      clamps nested timers to about 4 ms), bounded by the route's slot-wait limit,
+      for GPU completions instead of dropping that step's view.
       Cooked admission on this page is by generation only: install_route refuses unless the drawn
       cooked generation is the route's. The served store's root is checked by the moving-route
       checker before the page runs; opened outside the checker, nothing here checks the root.
@@ -48,7 +48,7 @@
       // One route-owned timer to the next earliest real-time step, rechecked on wake.
       // Then, only where needed, bounded short timer waits (1 ms requested, about 4 ms once Chrome clamps) so WebGPU completion
       // callbacks run and free a frame slot. Returns the number of those waits and their duration.
-      const pace = async (game, deadline) => {
+      const pace = async (game, deadline, slotWaitMs) => {
         for (;;) {
           const remaining = deadline - performance.now();
           if (remaining <= 0) break;
@@ -60,7 +60,7 @@
           // A lost device frees no slot: refuse for the loss itself, not as a stalled GPU.
           const fault = game.graphics_fault();
           if (fault) fail(`graphics fault: ${fault}`);
-          if (performance.now() - started > SLOT_WAIT_MS) fail(`no frame slot freed within ${SLOT_WAIT_MS} ms (${waits} waits) before the step after tick ${game.committed_tick()}`);
+          if (performance.now() - started > slotWaitMs) fail(`no frame slot freed within ${slotWaitMs} ms (${waits} waits) before the step after tick ${game.committed_tick()}`);
           waits += 1;
           await wait(1);
         }
@@ -77,6 +77,13 @@
         const route = JSON.parse(text);
         const canvas = document.querySelector("#scene");
         const exit = query.get('scene') === 'exit';
+        let slotWaitMs = SLOT_WAIT_MS;
+        // @proving
+        // This is a fixed-tick byte oracle. Give a contended device more time
+        // to complete an already submitted frame, without stepping its clock.
+        if (exit && query.has('culling-proof')) slotWaitMs = 2000;
+        // @end
+        record.slot_wait_limit_ms = slotWaitMs;
         const game = await create_route_game(canvas, text, false, query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', exit);
         const dpr = window.devicePixelRatio;
         canvas.style.width = `${route.render_extent[0] / dpr}px`;
@@ -159,7 +166,7 @@
             drain += 1;
           }
           if (++frames > last + DRAIN_STEPS) fail(`the route exceeded ${last + DRAIN_STEPS} frames`);
-          const slot = await pace(game, deadline);
+          const slot = await pace(game, deadline, slotWaitMs);
           if (hidden || document.hidden) fail("the page was hidden during the route");
           record.slot_waits += slot.waits;
           record.slot_wait_max_ms = Math.max(record.slot_wait_max_ms, slot.ms);

@@ -2020,6 +2020,8 @@ def culling(args):
                 report['modes'][mode] = {'resolved': resolved, 'header': record['header'],
                                          'actual_wasm_sha256': actual['actualWasmSha256'], 'checkpoints': []}
                 if args.exit:
+                    report['modes'][mode]['slot_wait_ms'] = {'limit': record['slot_wait_limit_ms'],
+                                                            'max': record['slot_wait_max_ms']}
                     report['modes'][mode]['exit'] = record['exit']
                     if (record['exit']['row_generation'] != route_file['cooked_generation']
                             or (mode != 'direct' and record['exit']['active'] != 10_000)
