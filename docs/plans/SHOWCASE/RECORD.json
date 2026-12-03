@@ -705,7 +705,7 @@
         {
           "verdict": "fail",
           "commit": "d2233a066ace6c3e136f433c1b5c471c27bb8965",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review-3.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "fail",
@@ -743,6 +743,50 @@
             "turns": 1
           },
           "at": "2026-12-03T07:14:08Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "9184c70b3800ef164dffd849ccc284adbf21a6f3",
+          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "fail",
+            "WP10.3": "fail",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Enlarged lookout stones read as smooth wedges on Metal",
+              "item": "WP10.2",
+              "different": "The cactus elbows, scrub forks and rock shoulders now show above the lookout lip. The newly enlarged exposed standing rocks repeat the same wedge profile and smooth shading during the ordinary departure.",
+              "repeat": false
+            },
+            {
+              "name": "Enlarged lookout stones read as smooth wedges on Chrome",
+              "item": "WP10.3",
+              "different": "The cactus elbows, scrub forks and rock shoulders now show above the lookout lip. The newly enlarged exposed standing rocks repeat the same wedge profile and smooth shading during the ordinary departure.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails WP10.2 and WP10.3. On both Metal recipes and hardware Chrome, the cactus elbows and branching scrub now show above the lookout lip, but the enlarged stones beside them read as smooth geometric wedges as the player flies past. Balloon drift, the six lighting cues, the layout guard, both exit comparisons and the culling proofs pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 185100,
+            "cached": 6754432,
+            "output": 18958,
+            "turns": 1
+          },
+          "at": "2026-12-03T08:18:40Z"
         }
       ],
       "authorised": {
