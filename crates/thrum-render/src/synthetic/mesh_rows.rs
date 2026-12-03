@@ -6,6 +6,7 @@ use super::SyntheticMesh;
 use super::mesh_arena::{ArenaLimits, check};
 mod host;
 mod live;
+pub(super) mod material;
 pub use super::mesh_arena::ArenaError as MeshRowError;
 pub(super) use live::LiveRows;
 
@@ -98,8 +99,10 @@ pub(super) struct Publication {
     pub(super) serial: u64,
     pub(super) generation: u64,
     pub(super) rows: Vec<(usize, MeshRowGeometry)>,
+    pub(super) base_colours: Option<Vec<Option<wgpu::TextureView>>>,
     pub(super) status: MeshRowStatus,
     pub(super) offered: bool,
+    pub(super) identity: Option<RowPublicationIdentity>,
 }
 
 #[derive(Debug)]
@@ -108,7 +111,20 @@ pub(super) struct State {
     pub(super) report: MeshRowReport,
     pub(super) binding_limit: Option<u64>,
     pub(super) current: Vec<Arc<SyntheticMesh>>,
+    pub(super) base_colour_rows: Vec<bool>,
+    pub(super) identity: Option<RowPublicationIdentity>,
     pub(super) pending: Option<Publication>,
+}
+
+/// Identity of the content publication shown by the row reader.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RowPublicationIdentity {
+    /// Store instance identity.
+    pub epoch: u32,
+    /// Publication sequence within the store.
+    pub generation: u64,
+    /// Digest of the manifest this publication draws.
+    pub manifest: [u8; 32],
 }
 
 /// Generic row reader connected by the game to a publication owner.
@@ -134,6 +150,8 @@ impl MeshRows {
                 .map(|geometry| Arc::clone(&geometry.mesh))
                 .collect(),
             pending: None,
+            base_colour_rows: Vec::new(),
+            identity: None,
         })))
     }
 
@@ -145,6 +163,8 @@ impl MeshRows {
             binding_limit: None,
             current: meshes.into_iter().map(Arc::new).collect(),
             pending: None,
+            base_colour_rows: Vec::new(),
+            identity: None,
         })))
     }
 
@@ -156,6 +176,30 @@ impl MeshRows {
             state.binding_limit = Some(bytes);
         }
         self
+    }
+
+    /// Declare which selected rows need a base-colour view before they can draw.
+    /// Call before attaching this reader to a scene.
+    ///
+    /// # Errors
+    /// Refuses a layout that does not cover the reader's selected rows.
+    pub fn declare_base_colours(&self, rows: Vec<bool>) -> Result<(), MeshRowError> {
+        let mut state = self.0.lock().map_err(|_| MeshRowError::UnknownMesh)?;
+        if state.current.len() != rows.len() {
+            return Err(MeshRowError::UnknownMesh);
+        }
+        state.base_colour_rows = rows;
+        Ok(())
+    }
+
+    pub(super) fn base_colour_rows(&self) -> Vec<bool> {
+        self.0
+            .lock()
+            .map_or_else(|_| Vec::new(), |state| state.base_colour_rows.clone())
+    }
+
+    pub(super) fn identity(&self) -> Option<RowPublicationIdentity> {
+        self.0.lock().ok()?.identity
     }
 
     /// Snapshot of the host's row-write observations.
@@ -180,7 +224,44 @@ impl MeshRows {
         generation: u64,
         rows: Vec<(usize, MeshRowGeometry)>,
     ) -> Result<(), MeshRowError> {
+        self.prepare_publication(generation, rows, None, None)
+    }
+
+    /// Queue the geometry and device-local views of one content publication.
+    ///
+    /// # Errors
+    /// Refuses an incompatible row selection or a protected publication.
+    pub fn prepare_content(
+        &self,
+        identity: RowPublicationIdentity,
+        rows: Vec<(usize, MeshRowGeometry)>,
+        base_colours: Option<Vec<Option<wgpu::TextureView>>>,
+    ) -> Result<(), MeshRowError> {
+        let drawn_identity = base_colours.is_some().then_some(identity);
+        self.prepare_publication(identity.generation, rows, base_colours, drawn_identity)
+    }
+
+    fn prepare_publication(
+        &self,
+        generation: u64,
+        rows: Vec<(usize, MeshRowGeometry)>,
+        base_colours: Option<Vec<Option<wgpu::TextureView>>>,
+        identity: Option<RowPublicationIdentity>,
+    ) -> Result<(), MeshRowError> {
         let mut state = self.0.lock().map_err(|_| MeshRowError::UnknownMesh)?;
+        let matches_layout = base_colours.as_ref().map_or_else(
+            || !state.base_colour_rows.contains(&true),
+            |views| {
+                views.len() == state.base_colour_rows.len()
+                    && views
+                        .iter()
+                        .zip(&state.base_colour_rows)
+                        .all(|(view, bound)| view.is_some() == *bound)
+            },
+        );
+        if !matches_layout {
+            return Err(MeshRowError::UnknownMesh);
+        }
         if state
             .pending
             .as_ref()
@@ -204,6 +285,8 @@ impl MeshRows {
             serial,
             generation,
             rows,
+            base_colours,
+            identity,
             status: MeshRowStatus::Writing,
             offered: false,
         });

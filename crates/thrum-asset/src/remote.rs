@@ -8,7 +8,7 @@
 //! it. The result is a [`RemoteGeneration`]: a validated manifest plus 64-aligned owned product
 //! bytes, resolved exactly as a native consumer resolves a mapped store.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 
 use crate::{
@@ -84,6 +84,7 @@ pub struct DevClient<F> {
     fetch: F,
     base: String,
     preferences: HashMap<ProductKind, Vec<Profile>>,
+    portable_textures: HashSet<String>,
     /// Epoch and generation of the last generation returned.
     resident: Option<(u32, u64)>,
     /// Generation the next long poll waits beyond; `None` asks for the current record at once.
@@ -111,6 +112,7 @@ impl<F: Fetch> DevClient<F> {
             fetch,
             base: base.to_owned(),
             preferences: HashMap::new(),
+            portable_textures: HashSet::new(),
             resident: None,
             after: None,
             held: HashMap::new(),
@@ -121,6 +123,13 @@ impl<F: Fetch> DevClient<F> {
     /// [`Manifest::resolve`]. Only the resolved product of each name is fetched.
     pub fn prefer(&mut self, kind: ProductKind, profiles: &[Profile]) {
         self.preferences.insert(kind, profiles.to_vec());
+    }
+
+    /// Also fetch the portable variant of a named colour texture on subsequent
+    /// publications. A row base-colour reader uses it to check opacity and to
+    /// recover on a device that cannot sample the preferred format.
+    pub fn retain_portable_texture(&mut self, name: impl Into<String>) {
+        self.portable_textures.insert(name.into());
     }
 
     /// URL of the next `HEAD` request.
@@ -182,7 +191,7 @@ impl<F: Fetch> DevClient<F> {
                 "manifest generation differs from HEAD",
             ));
         }
-        let wanted = wanted_products(&manifest, &self.preferences);
+        let wanted = wanted_products(&manifest, &self.preferences, &self.portable_textures);
         // Issue every missing request before awaiting any, so transfers overlap.
         let pending: Vec<_> = wanted
             .iter()
@@ -249,6 +258,7 @@ fn accept_product(
 fn wanted_products(
     manifest: &Manifest,
     preferences: &HashMap<ProductKind, Vec<Profile>>,
+    portable_textures: &HashSet<String>,
 ) -> HashMap<ContentHash, u64> {
     let mut wanted = HashMap::new();
     let mut previous = None;
@@ -263,6 +273,13 @@ fn wanted_products(
             .map_or([Profile::Portable].as_slice(), Vec::as_slice);
         if let Some(chosen) = manifest.resolve(entry.name, profiles) {
             wanted.insert(chosen.product, chosen.byte_len);
+        }
+    }
+    for name in portable_textures {
+        if let Some(portable) = manifest.resolve(name, &[Profile::Portable])
+            && portable.kind == ProductKind::Texture
+        {
+            wanted.insert(portable.product, portable.byte_len);
         }
     }
     wanted

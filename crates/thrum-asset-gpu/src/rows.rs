@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 use thrum_asset::{AssetError, ContentHash, MeshProduct, Profile, RemoteGeneration};
-use thrum_render::synthetic::mesh_rows::{MeshRowError, MeshRowGeometry, MeshRows};
+use thrum_render::synthetic::mesh_rows::{
+    MeshRowError, MeshRowGeometry, MeshRows, RowPublicationIdentity,
+};
 use thrum_render::synthetic::{SyntheticMesh, SyntheticVertex};
 
 /// Failure to prepare a cooked mesh for an entity row.
@@ -93,6 +95,7 @@ pub fn mesh_row(
 pub struct CookedRows {
     pub(crate) shown: Arc<Mutex<Vec<(ContentHash, MeshRowGeometry)>>>,
     pub(crate) names: Vec<String>,
+    pub(crate) base_colours: Vec<Option<String>>,
     pub(crate) initial: Vec<(ContentHash, MeshRowGeometry)>,
     pub(crate) updates: MeshRows,
 }
@@ -171,13 +174,69 @@ impl CookedRows {
         Self {
             shown: Arc::new(Mutex::new(initial.clone())),
             names,
+            base_colours: Vec::new(),
             initial,
             updates,
         }
     }
 
+    /// Associate selected rows with named opaque base-colour products, in selection order.
+    /// Call before preparing the scene. The manifest and participating device resolve the
+    /// colour products as part of the same publication as the row geometry.
+    /// Fetched feeds that prefer compressed textures should request the portable
+    /// variants of these names with `DevClient::retain_portable_texture`.
+    ///
+    /// # Errors
+    /// Refuses a binding list that does not cover the mesh selection.
+    pub fn with_base_colours(mut self, names: Vec<Option<String>>) -> Result<Self, CookedRowError> {
+        self.updates
+            .declare_base_colours(names.iter().map(Option::is_some).collect())
+            .map_err(CookedRowError::Admission)?;
+        self.base_colours = names;
+        Ok(self)
+    }
+
+    pub(crate) fn has_base_colours(&self) -> bool {
+        self.base_colours.iter().any(Option::is_some)
+    }
+
+    pub(crate) fn prepare_publication(
+        &self,
+        set: &crate::load::ResidentSet,
+        current: &[(ContentHash, MeshRowGeometry)],
+    ) -> Result<(), MeshRowError> {
+        let geometry = set
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(index, (hash, _))| {
+                current
+                    .get(*index)
+                    .is_none_or(|(previous, _)| hash != previous)
+            })
+            .map(|(index, (_, geometry))| (index, geometry.clone()))
+            .collect();
+        let base_colours = self.has_base_colours().then(|| {
+            set.row_base_colours
+                .iter()
+                .map(|binding| binding.as_ref().map(|binding| binding.array_view.clone()))
+                .collect()
+        });
+        self.updates.prepare_content(
+            RowPublicationIdentity {
+                epoch: set.head.epoch,
+                generation: set.head.generation,
+                manifest: *set.head.manifest.as_bytes(),
+            },
+            geometry,
+            base_colours,
+        )
+    }
+
     /// Connect a browser host prepared before its first store fetch.
     /// That first publication replaces its loading geometry through the same handshake.
+    /// If rows have base colours, declare the matching layout on the reader
+    /// before the loading scene is prepared.
     #[must_use]
     pub fn with_reader(mut self, updates: MeshRows) -> Self {
         self.updates = updates;

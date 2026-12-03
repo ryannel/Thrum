@@ -50,6 +50,7 @@ mod mesh_route;
 pub mod mesh_rows;
 pub(crate) mod native_witness;
 mod preparation;
+use preparation::material_group;
 mod raytrace;
 pub(crate) use raytrace::RetainedRayMeshes;
 pub(crate) use raytrace::ambient::{
@@ -628,6 +629,7 @@ pub struct PreparedSynthetic {
     light: [wgpu::BindGroup; 2],
     map_light_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     materials: wgpu::BindGroup,
+    row_materials: Option<mesh_rows::material::RowMaterials>,
     history: TransformHistory,
     exposure: ExposureResolve,
     history_source: Option<(u128, u64)>,

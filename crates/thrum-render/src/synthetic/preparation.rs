@@ -684,36 +684,20 @@ impl PreparedSynthetic {
             })
             .collect();
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
-        let materials = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("synthetic material classes"),
-            layout: &material_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: material_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&views[0]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&views[1]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&views[2]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&views[3]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
+        let materials = material_group(
+            device,
+            &material_layout,
+            &material_buffer,
+            [&views[0], &views[1], &views[2], &views[3]],
+            &sampler,
+        );
+        let row_materials = scene
+            .meshes
+            .as_ref()
+            .and_then(|selection| selection.updates.as_ref())
+            .and_then(|reader| {
+                mesh_rows::material::RowMaterials::new(device, reader, material_buffer, views)
+            });
         let bind_group_layouts: [Option<&wgpu::BindGroupLayout>; 4] = [
             Some(&view_layout),
             Some(&light_layout),
@@ -1144,6 +1128,7 @@ impl PreparedSynthetic {
             light,
             map_light_layout,
             materials,
+            row_materials,
             history,
             visibility,
             stars,
@@ -1241,6 +1226,45 @@ fn admit_forward_textures(
         return Err(AbiError::DeviceLimits.into());
     }
     Ok(())
+}
+
+pub(super) fn material_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    table: &wgpu::Buffer,
+    views: [&wgpu::TextureView; 4],
+    sampler: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("synthetic material classes"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: table.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(views[0]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(views[1]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(views[2]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(views[3]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    })
 }
 
 #[cfg(test)]

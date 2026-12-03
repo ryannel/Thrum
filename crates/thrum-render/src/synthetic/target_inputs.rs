@@ -24,6 +24,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) cloud: Option<CloudPrepared>,
     pub(super) sun_path: bool,
     pub(super) classes: TextureClasses,
+    pub(super) row_base_colour_slots: usize,
     pub(super) mesh_buffers: mesh_arena::ArenaBuffers,
     pub(super) ray_demand: bool,
     pub(super) ray_structure: bool,
@@ -78,6 +79,10 @@ impl PreparedSynthetic {
             cloud: self.cloud.clone(),
             sun_path: self.sun_path.is_some(),
             classes: self.classes.clone(),
+            row_base_colour_slots: self
+                .row_materials
+                .as_ref()
+                .map_or(0, super::mesh_rows::material::RowMaterials::import_count),
             mesh_buffers: self.mesh_arena.buffers().expect("prepared arena").clone(),
             ray_demand: self.mesh_arena.ray_demand(),
             ray_structure: self.ray_structure.is_some(),

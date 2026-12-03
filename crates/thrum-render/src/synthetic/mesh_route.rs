@@ -500,6 +500,7 @@ impl BucketRoute {
         indirect: Option<&wgpu::Buffer>,
         draw: CameraDraw,
         dry: bool,
+        materials: Option<(&super::mesh_rows::material::RowMaterials, &wgpu::BindGroup)>,
     ) -> Result<(), RenderError> {
         let pipelines = match draw {
             CameraDraw::Forward if dry => self.dry_forward.as_ref(),
@@ -514,6 +515,17 @@ impl BucketRoute {
         {
             if indirect.is_none() && segment.len == 0 {
                 continue;
+            }
+            if let Some((materials, default)) = materials {
+                use super::mesh_rows::material::RowMaterial;
+                let binding = match materials.select(segment.key.mesh) {
+                    RowMaterial::Loading => continue,
+                    RowMaterial::Default => default,
+                    RowMaterial::Bound(group) => group,
+                };
+                if draw == CameraDraw::Forward {
+                    pass.set_bind_group(2, binding, &[]);
+                }
             }
             let pipelines = &pipelines[segment.key.class.index()];
             pass.set_pipeline(&pipelines[usize::from(orthographic)]);
@@ -547,6 +559,7 @@ impl BucketRoute {
         arena: &MeshArena,
         pipelines: &[wgpu::RenderPipeline; 3],
         indirect: Option<&wgpu::Buffer>,
+        materials: Option<(&super::mesh_rows::material::RowMaterials, &wgpu::BindGroup)>,
     ) -> Result<(), RenderError> {
         let buffers = arena.buffers().ok_or(RenderError::GraphPassMismatch)?;
         pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -554,6 +567,15 @@ impl BucketRoute {
         {
             if segment.len == 0 {
                 continue;
+            }
+            if let Some((materials, default)) = materials {
+                use super::mesh_rows::material::RowMaterial;
+                let binding = match materials.select(segment.key.mesh) {
+                    RowMaterial::Loading => continue,
+                    RowMaterial::Default => default,
+                    RowMaterial::Bound(group) => group,
+                };
+                pass.set_bind_group(2, binding, &[]);
             }
             pass.set_pipeline(&pipelines[segment.key.class.index()]);
             pass.set_bind_group(0, view, &[0, segment.start * 4]);

@@ -960,6 +960,10 @@ impl SceneContext<'_> {
                 &prepared.mesh_arena,
                 &slot.pipelines,
                 slot.culling.as_ref().map(|(_, target)| target.args()),
+                prepared
+                    .row_materials
+                    .as_ref()
+                    .map(|rows| (rows, &prepared.materials)),
             )?;
         } else {
             pass.set_pipeline(

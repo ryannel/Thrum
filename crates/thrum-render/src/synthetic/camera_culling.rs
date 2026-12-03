@@ -371,6 +371,9 @@ impl PreparedSynthetic {
                 indirect,
                 draw,
                 self.draws_dry_material(),
+                self.row_materials
+                    .as_ref()
+                    .map(|rows| (rows, &self.materials)),
             );
         }
         match &target.visibility {
@@ -473,6 +476,9 @@ impl PreparedSynthetic {
                 Some(prepass.target.prepass().args()),
                 CameraDraw::Depth,
                 false,
+                self.row_materials
+                    .as_ref()
+                    .map(|rows| (rows, &self.materials)),
             )?;
         } else {
             pass.draw_indexed_indirect(prepass.target.prepass().args(), 0);

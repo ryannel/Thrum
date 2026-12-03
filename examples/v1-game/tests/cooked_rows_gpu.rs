@@ -1206,3 +1206,5 @@ fn a_device_candidate_prepared_before_a_row_commit_is_refused_without_changing_t
         );
     });
 }
+
+mod authored_base_colour;

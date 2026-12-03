@@ -11,8 +11,8 @@ use std::time::Instant;
 use web_time::Instant;
 
 use thrum_asset::{
-    AssetError, ContentHash, FontProduct, Head, Ktx2, ManifestEntry, MeshProduct, ProductBytes,
-    ProductKind, Profile, RemoteGeneration, SheetProduct,
+    AssetError, ContentHash, FontProduct, Head, Ktx2, Ktx2Format, ManifestEntry, MeshProduct,
+    ProductBytes, ProductKind, Profile, RemoteGeneration, SheetProduct,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use thrum_asset::{AssetStore, HeadWatcher, Manifest};
@@ -111,6 +111,8 @@ pub(crate) struct ResidentSet {
         ContentHash,
         thrum_render::synthetic::mesh_rows::MeshRowGeometry,
     )>,
+    pub(crate) row_base_colours: Vec<Option<RowBaseColour>>,
+    pub(crate) remote_generation: Option<Arc<RemoteGeneration>>,
     pub(crate) head: Head,
     pub(crate) font_scale: u32,
     pub(crate) leased: Vec<(ContentHash, ContentHash, Profile, Arc<GpuTexture>)>,
@@ -120,6 +122,14 @@ pub(crate) struct ResidentSet {
     pub(crate) texture_profile: Option<Profile>,
     pub(crate) volume_profile: Option<Profile>,
     pub(crate) products: Vec<ContentHash>,
+}
+
+#[derive(Clone)]
+pub(crate) struct RowBaseColour {
+    hash: ContentHash,
+    opaque: ContentHash,
+    pub(crate) texture: Arc<GpuTexture>,
+    pub(crate) array_view: wgpu::TextureView,
 }
 
 impl ResidentSet {
@@ -210,6 +220,7 @@ pub(crate) struct Confirmed {
     pub(crate) head: Option<Head>,
     pub(crate) font_scale: u32,
     fonts: HashMap<ContentHash, Arc<GpuTexture>>,
+    row_base_colours: HashMap<ContentHash, RowBaseColour>,
     meshes: HashMap<ContentHash, Arc<GpuMesh>>,
     textures: HashMap<ContentHash, Arc<GpuTexture>>,
 }
@@ -308,16 +319,19 @@ impl Loader {
         resident: &Receiver<Arc<ResidentSet>>,
         stop: &AtomicBool,
         mut confirmed: Confirmed,
+        mut restore: Option<Head>,
     ) {
         let CookedSource::Store(store) = &self.config.source else {
             return;
         };
         let mut watcher = HeadWatcher::new(AssetStore::new(store));
         let mut latest = None;
+        let restore_seen = Instant::now();
         let mut scale = self.config.font_scale();
         // The newest posted upload still being filled. HEAD is polled between bounded fill
         // slices, so a newer publication supersedes it instead of waiting for it to finish.
         let mut filling: Option<Filler> = None;
+        let mut restore_scale = None;
         #[cfg(feature = "staging-probe")]
         let mut filling_publication = None;
         while !stop.load(Ordering::Relaxed) {
@@ -338,13 +352,24 @@ impl Loader {
                 Ok(None) => {}
                 Err(error) => self.fail(stop, &error.to_string()),
             }
-            if prepare
-                && let Some((head, seen)) = &latest
-                && (Some(*head) != confirmed.head || scale != confirmed.font_scale)
+            if restore.is_some() {
+                if restore == confirmed.head {
+                    restore = None;
+                } else {
+                    // New HEADs cannot supersede the first complete frame on this device.
+                    prepare = restore_scale != Some(scale);
+                }
+            }
+            if let Some((head, seen)) = restore.map(|head| (head, restore_seen)).or(latest)
+                && prepare
+                && (Some(head) != confirmed.head || scale != confirmed.font_scale)
             {
+                if restore.is_some() {
+                    restore_scale = Some(scale);
+                }
                 let store = watcher.store();
-                let prepared = store_manifest(store, head).and_then(|manifest| {
-                    self.prepare(Source::Store(store, &manifest), head, scale, &confirmed)
+                let prepared = store_manifest(store, &head).and_then(|manifest| {
+                    self.prepare(Source::Store(store, &manifest), &head, scale, &confirmed)
                 });
                 match prepared {
                     Ok((set, upload, filler)) => {
@@ -356,7 +381,7 @@ impl Loader {
                             base_font_scale: confirmed.font_scale,
                             set,
                             upload,
-                            head_seen: *seen,
+                            head_seen: seen,
                             staged: Instant::now(),
                         };
                         mailbox.post(pending);
@@ -404,7 +429,7 @@ impl Loader {
     /// fills the returned staging without waiting, as chunks free up.
     pub(crate) fn prepare_remote(
         &self,
-        generation: &RemoteGeneration,
+        generation: &Arc<RemoteGeneration>,
         scale: u32,
         confirmed: &Confirmed,
         mailbox: &Mailbox,
@@ -413,7 +438,10 @@ impl Loader {
         let head = generation.head();
         let seen = Instant::now();
         match self.prepare(Source::Remote(generation), &head, scale, confirmed) {
-            Ok((set, upload, filler)) => {
+            Ok((mut set, upload, filler)) => {
+                if !set.row_base_colours.is_empty() {
+                    set.remote_generation = Some(Arc::clone(generation));
+                }
                 report(&self.stats, stop, |stats| {
                     stats.staged = Some(head.generation);
                 });
@@ -469,6 +497,11 @@ impl Loader {
         }
         if let (Some(volume), Some(hash)) = (&set.volume, products.next()) {
             next.textures.insert(*hash, Arc::clone(volume));
+        }
+        for binding in set.row_base_colours.iter().flatten() {
+            next.textures
+                .insert(binding.hash, Arc::clone(&binding.texture));
+            next.row_base_colours.insert(binding.hash, binding.clone());
         }
         for (hash, _, _, texture) in &set.leased {
             let cache = if texture.font.is_some() {
@@ -698,6 +731,8 @@ impl Loader {
         );
         let mut set = ResidentSet {
             rows: Vec::new(),
+            row_base_colours: Vec::new(),
+            remote_generation: None,
             head: *head,
             font_scale: scale,
             leased: Vec::new(),
@@ -822,8 +857,124 @@ impl Loader {
             }
             set.leased.push((hash, portable_hash, profile, texture));
         }
+        if let Some(rows) = self
+            .config
+            .rows
+            .as_ref()
+            .filter(|rows| rows.has_base_colours())
+        {
+            let mut selected = HashMap::new();
+            for name in &rows.base_colours {
+                let binding = name
+                    .as_ref()
+                    .map(|name| {
+                        self.row_base_colour(
+                            source,
+                            name,
+                            confirmed,
+                            &textures,
+                            &mut selected,
+                            &mut plan,
+                        )
+                        .map(|(binding, profile)| {
+                            set.texture_profile.get_or_insert(profile);
+                            binding
+                        })
+                        .map_err(|error| format!("row base colour {name}: {error}"))
+                    })
+                    .transpose()?;
+                set.row_base_colours.push(binding);
+            }
+        }
         let (upload, filler) = plan.finish(&self.ring)?;
         Ok((set, upload, filler))
+    }
+
+    fn row_base_colour(
+        &self,
+        source: Source<'_>,
+        name: &str,
+        confirmed: &Confirmed,
+        textures: &HashMap<ContentHash, Arc<GpuTexture>>,
+        selected: &mut HashMap<(ContentHash, ContentHash), RowBaseColour>,
+        plan: &mut StagingPlan,
+    ) -> Result<(RowBaseColour, Profile), AssetError> {
+        let missing = AssetError::Malformed("texture unavailable in requested profiles");
+        let entry = source
+            .resolve(name, &self.texture_profiles)
+            .ok_or(missing)?;
+        let portable = source
+            .resolve(name, &[Profile::Portable])
+            .ok_or(AssetError::Malformed("portable texture unavailable"))?;
+        if entry.kind != ProductKind::Texture || portable.kind != ProductKind::Texture {
+            return Err(AssetError::Malformed("expected a 2D colour texture"));
+        }
+        let hash = entry.product;
+        let opaque = portable.product;
+        if let Some(binding) = selected.get(&(hash, opaque)).or_else(|| {
+            confirmed
+                .row_base_colours
+                .get(&hash)
+                .filter(|binding| binding.opaque == opaque)
+        }) {
+            return Ok((binding.clone(), entry.profile));
+        }
+
+        // All cooked profiles originate in the same RGBA mip chain. Check the
+        // portable product's alpha, including when the sampled profile is compressed.
+        let rgba = Ktx2::open(source.map(&opaque)?)?;
+        if rgba.format() != Ktx2Format::Rgba8Srgb
+            || rgba.is_3d()
+            || rgba.array_layers() != 0
+            || rgba.levels().iter().any(|mip| {
+                rgba.level_data(mip)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|pixel| pixel[3] != 255)
+            })
+        {
+            return Err(AssetError::UnsupportedTexture(
+                "row base colour must be opaque sRGB",
+            ));
+        }
+        let texture = if let Some(texture) = textures
+            .get(&hash)
+            .or_else(|| confirmed.textures.get(&hash))
+        {
+            Arc::clone(texture)
+        } else {
+            let opened = OpenedTexture::Image(if hash == opaque {
+                rgba
+            } else {
+                Ktx2::open(source.map(&hash)?)?
+            });
+            self.check_texture(&opened, false, false)?;
+            Arc::new(self.stage_texture(plan, opened))
+        };
+        let gpu = &texture.texture;
+        if gpu.dimension() != wgpu::TextureDimension::D2
+            || gpu.depth_or_array_layers() != 1
+            || texture.sheet.is_some()
+            || !gpu.format().is_srgb()
+            || gpu.mip_level_count() != gpu.width().max(gpu.height()).ilog2() + 1
+        {
+            return Err(AssetError::UnsupportedTexture(
+                "row base colour requires a mipmapped 2D sRGB texture",
+            ));
+        }
+        let array_view = gpu.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let binding = RowBaseColour {
+            hash,
+            opaque,
+            texture,
+            array_view,
+        };
+        selected.insert((hash, opaque), binding.clone());
+        Ok((binding, entry.profile))
     }
 
     fn buffer(&self, label: &str, size: usize, usage: wgpu::BufferUsages) -> wgpu::Buffer {

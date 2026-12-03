@@ -162,12 +162,25 @@ struct Remote {
     confirmed: load::Confirmed,
     /// Staging of the newest prepared generation, filled as chunks free up.
     filler: Option<staging::Filler>,
+    restore: Option<Arc<RemoteGeneration>>,
 }
 
 impl Remote {
     fn prepare_newest(&mut self, mailbox: &load::Mailbox, stop: &AtomicBool) {
         let scale = self.loader.config.font_scale();
-        if let Some((serial, generation)) = self.feed.latest()
+        if self
+            .restore
+            .as_ref()
+            .is_some_and(|generation| Some(generation.head()) == self.confirmed.head)
+        {
+            self.restore = None;
+        }
+        let selected = self
+            .restore
+            .as_ref()
+            .map(|generation| (0, Arc::clone(generation)))
+            .or_else(|| self.feed.latest());
+        if let Some((serial, generation)) = selected
             && Some((
                 serial,
                 self.confirmed.head,
@@ -768,6 +781,9 @@ pub struct CookedAssets {
     config: CookedConfig,
     stats: Arc<Mutex<CookedStats>>,
     live: Option<Live>,
+    // CPU source of the last submitted textured row publication, retained across
+    // device loss even if the feed or on-disk HEAD has already moved on.
+    row_restore: Option<(thrum_asset::Head, Option<Arc<RemoteGeneration>>)>,
     /// The accepted material hook and every reload request.
     material: MaterialReload,
     /// Scene surfaces rebuilt for; a material candidate is bound to one.
@@ -806,6 +822,7 @@ impl CookedAssets {
             live: None,
             material: MaterialReload::new(),
             epoch: 0,
+            row_restore: None,
         })
     }
 
@@ -924,9 +941,12 @@ impl CookedAssets {
             #[cfg(not(target_arch = "wasm32"))]
             CookedSource::Store(_) => {
                 let stopping = Arc::clone(&stop);
+                let restore = self.row_restore.as_ref().map(|(head, _)| *head);
                 let handle = std::thread::Builder::new()
                     .name("thrum-cooked-loader".into())
-                    .spawn(move || loader.run(&posting, &resident_rx, &stopping, confirmed))
+                    .spawn(move || {
+                        loader.run(&posting, &resident_rx, &stopping, confirmed, restore);
+                    })
                     .ok();
                 if handle.is_none()
                     && let Ok(mut stats) = self.stats.lock()
@@ -944,6 +964,10 @@ impl CookedAssets {
                     seen: None,
                     confirmed,
                     filler: None,
+                    restore: self
+                        .row_restore
+                        .as_ref()
+                        .and_then(|(_, source)| source.clone()),
                 };
                 remote = Some(state);
                 None
@@ -1457,21 +1481,7 @@ impl SceneContribution for CookedAssets {
                     },
                     Vec::as_slice,
                 );
-                let changed = pending
-                    .set
-                    .set
-                    .rows
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, (hash, _))| {
-                        current
-                            .get(*index)
-                            .is_none_or(|(previous, _)| hash != previous)
-                    })
-                    .map(|(index, (_, geometry))| (index, geometry.clone()))
-                    .collect();
-                drop(shown);
-                if let Err(error) = rows.updates.prepare(pending.set.set.generation, changed) {
+                if let Err(error) = rows.prepare_publication(&pending.set.set, current) {
                     if let Ok(mut stats) = self.stats.lock() {
                         stats.errors.push(format!("mesh rows: {error}"));
                         stats.failures += 1;
@@ -1793,7 +1803,12 @@ impl SceneContribution for CookedAssets {
                         .iter()
                         .all(|(mesh, texture)| mesh.mapped && texture.mapped)
                         && set.volume.as_ref().is_none_or(|volume| volume.mapped)
-                        && set.leased.iter().all(|(_, _, _, texture)| texture.mapped),
+                        && set.leased.iter().all(|(_, _, _, texture)| texture.mapped)
+                        && set
+                            .row_base_colours
+                            .iter()
+                            .flatten()
+                            .all(|binding| binding.texture.mapped),
                     generation: set.generation,
                     head_seen: pending.set.head_seen,
                     staged: pending.set.staged,
@@ -1809,6 +1824,9 @@ impl SceneContribution for CookedAssets {
                 && let Ok(mut shown) = rows.shown.lock()
             {
                 shown.clone_from(&set.rows);
+            }
+            if !set.row_base_colours.is_empty() {
+                self.row_restore = Some((set.head, set.remote_generation.clone()));
             }
             live.current = Some((set, pending.bound));
         }

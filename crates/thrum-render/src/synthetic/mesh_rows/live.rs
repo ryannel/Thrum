@@ -126,6 +126,14 @@ impl LiveRows {
         }
     }
 
+    pub(super) fn reader(&self) -> &MeshRows {
+        &self.updates
+    }
+
+    pub(super) fn switching(&self) -> bool {
+        self.switching
+    }
+
     fn retire(&mut self, row: MeshRow) {
         self.vertices.release(row.base_vertex, row.vertex_count);
         self.indices.release(row.first_index, row.index_count);
@@ -315,6 +323,9 @@ impl LiveRows {
         if self.switching {
             publication.status = MeshRowStatus::Committed;
             let changes = publication.rows.clone();
+            let identity = publication.identity;
+            publication.base_colours = None;
+            state.identity = identity;
             state.report.generation = self.generation;
             for row in std::mem::take(&mut self.rows) {
                 if let Some(old) = row.old {

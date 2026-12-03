@@ -25,6 +25,7 @@ pub struct DevicePrepareInputs {
     scene: RetainedScene,
     interface: Option<InterfaceConfig>,
     render_extent: [u32; 2],
+    row_publication: Option<crate::synthetic::mesh_rows::RowPublicationIdentity>,
 }
 
 enum RetainedScene {
@@ -52,6 +53,7 @@ pub struct PreparedDevice {
     presenter: Option<SurfacePresenter>,
     creations: Ledger,
     render_extent: [u32; 2],
+    row_publication: Option<crate::synthetic::mesh_rows::RowPublicationIdentity>,
 }
 
 impl PreparedDevice {
@@ -203,6 +205,7 @@ impl DevicePrepareInputs {
             presenter,
             creations,
             render_extent,
+            row_publication: self.row_publication,
         })
     }
 }
@@ -265,6 +268,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             scene,
             interface: self.interface.as_deref().map(PreparedInterface::config),
             render_extent: self.render_extent,
+            row_publication: self
+                .prepared
+                .three_d()
+                .and_then(crate::synthetic::PreparedSynthetic::mesh_row_publication),
         })
     }
 
@@ -297,6 +304,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             if !scene.prepared.has_current_mesh_rows(previous) {
                 return Err(FrameError::InvalidState(
                     "stale mesh rows in device replacement",
+                ));
+            }
+            if candidate.row_publication != previous.mesh_row_publication() {
+                return Err(FrameError::InvalidState(
+                    "stale mesh row publication in device replacement",
                 ));
             }
             let frame = self.replacement_frame(candidate.render_extent, self.visual_lighting)?;

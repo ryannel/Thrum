@@ -1221,6 +1221,25 @@ impl super::SyntheticTargetInputs {
             )?;
             accesses.push(Access::new(texture, 0..1, AccessKind::SampledRead));
         }
+        // A declared row imports one sampled array view from residency. Its
+        // physical extent, format and mip count can change without rebuilding
+        // this graph. The view and its already-submitted uploads are external.
+        for _ in 0..self.row_base_colour_slots {
+            let texture = graph.resource(
+                ResourceDescriptor::Texture {
+                    dimension: crate::graph::TextureKind::D2,
+                    width: 1,
+                    height: 1,
+                    layers: 1,
+                    mips: 1,
+                    samples: 1,
+                    format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                },
+                ResourceScope::Imported { initialized: true },
+            )?;
+            accesses.push(Access::new(texture, 0..1, AccessKind::SampledRead));
+        }
         Ok(())
     }
 

@@ -12,6 +12,13 @@ impl PreparedSynthetic {
             .record(&mut self.mesh_arena, self.capabilities.device(), queue)
             .map_err(RenderError::Arena)?;
         rows.observe(start.elapsed());
+        if let Some(materials) = &mut self.row_materials {
+            materials.record(
+                rows,
+                self.capabilities.device(),
+                &self.surface.material_layout,
+            );
+        }
         if switched {
             self.refresh_mesh_rows(queue)?;
         }
@@ -66,13 +73,26 @@ impl PreparedSynthetic {
         queue: &wgpu::Queue,
     ) -> Result<bool, RenderError> {
         if self.key.device_generation != previous.key.device_generation
-            || self.mesh_arena.ray_demand() != previous.mesh_arena.ray_demand()
             || !self
                 .row_updates
                 .as_ref()
                 .zip(previous.row_updates.as_ref())
                 .is_some_and(|(next, old)| next.same_reader(old))
         {
+            return Ok(false);
+        }
+        if let Some((next, old)) = self
+            .row_materials
+            .as_mut()
+            .zip(previous.row_materials.as_ref())
+        {
+            next.inherit(
+                old,
+                self.capabilities.device(),
+                &self.surface.material_layout,
+            );
+        }
+        if self.mesh_arena.ray_demand() != previous.mesh_arena.ray_demand() {
             return Ok(false);
         }
         Self::refresh_mesh_records(
@@ -115,7 +135,14 @@ impl PreparedSynthetic {
         }
     }
 
+    pub(crate) fn mesh_row_publication(&self) -> Option<super::RowPublicationIdentity> {
+        self.row_updates.as_ref()?.reader().identity()
+    }
+
     pub(crate) fn submit_mesh_rows(&mut self) {
+        if let Some(materials) = &mut self.row_materials {
+            materials.submitted();
+        }
         if let Some(rows) = self.row_updates.as_mut() {
             rows.submitted();
         }
