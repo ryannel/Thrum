@@ -104,6 +104,10 @@ fn ui_and_outbox_in_rules_explain_where_they_belong() {
 #[derive(Resource)]
 struct Shop(bool);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies this frame parameter by value"
+)]
 fn shop(value: Res<'_, Shop>, mut ui: Ui<'_>, mut out: Outbox<'_>) {
     ui.modal("Shop", |ui| {
         if ui.button(if value.0 { "B" } else { "A" }).clicked() {

@@ -1366,3 +1366,8 @@
 
 - Added tick-admitted screen commands, player offers with deterministic queued hands, scene requests, frame parameter bundles and a retained interface. The `ui` feature is independent from `play`. TestScreen evaluates the same descriptions without either live dependency.
 - Verified windowless admission, rewind, device feature closures, the generated top-down template and the interface guide. Live proof follows Rockfall's score and focused restart, Skylark's pause clock, and the keyed card's stable focus and single award. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/index.md)
+
+### WP6 first review repairs
+
+- Commands now wait for a fresh sender frame, and a waiting command warns once if no rule reads it under pause. TestScreen preserves discarded pictures, submits ordinary screen-clock pictures, and matches live modal edge navigation. Camera easing interpolates visible fit as well as centre.
+- Chrome now routes hover and held-pointer motion. Verified hover then Enter awards Bloom once, dragging away cancels the press, and touch and pointer lock still work. The native HUD read both physical cursor positions, and shot captured a modal that paused at tick one without changing the ordinary shot tick. [Repair evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/review1/index.md)
