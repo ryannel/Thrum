@@ -407,3 +407,9 @@
   reread found 14 landings, a 578.4 s median, 12 over 300 s and no gaps. This is not the WP5 timing verdict.
   [Cache proof](../../../.orchestrate/evidence/GATE-TIME/WP25/cache-proof.md) ·
   [Window proof](../../../.orchestrate/evidence/GATE-TIME/WP25/window-proof.md)
+
+- 2026-12-03 WP25 review repair. Each unbound README now has its own one-path Git range, and all four unbound
+  controls reserve slots. A separate fetch history restores the prior non-plan tree after a settings edit and
+  still leaves a gap. On the Mac all 11 window tests passed, including three-window expiry. In-memory controls
+  confirmed that both reviewer regressions fail the repaired suite. The original activation is unchanged.
+  [Mac review repair proof](../../../.orchestrate/evidence/GATE-TIME/WP25/review-fix/window-proof.md)
