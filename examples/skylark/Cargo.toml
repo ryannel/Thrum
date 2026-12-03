@@ -9,7 +9,7 @@ autotests = false
 
 [features]
 default = ["play"]
-play = ["thrum/play"]
+play = ["thrum/play", "thrum/ui"]
 
 [dependencies]
 thrum = { path = "../../crates/thrum", default-features = false }
