@@ -2229,7 +2229,7 @@
         {
           "verdict": "fail",
           "commit": "0594b01ae96b2a77b19d5166c9e8c2886fb180f1",
-          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review-4.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -2274,6 +2274,53 @@
             "turns": 1
           },
           "at": "2026-12-03T07:17:52Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "686a1edc736c398eba4d2f37004236d18db1b3e8",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "fail",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "pass",
+            "WP6.10": "pass",
+            "WP6.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "Restoring a scene lets a previous offer ID claim a new award",
+              "item": "WP6.2",
+              "repeat": false
+            },
+            {
+              "name": "A bot can claim an offer opened after its deadline",
+              "item": "WP6.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails on offer admission. A scene restored by the authoring tool let a bot claim 41 points with an ID from the previous scene, and a rule could award a bot a choice after its deadline. The menu, status display and focused card worked in Rockfall, Skylark and the upgrade game on both targets.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 237000,
+            "cached": 12012160,
+            "output": 29155,
+            "turns": 1
+          },
+          "at": "2026-12-03T12:55:16Z"
         }
       ],
       "authorised": {
