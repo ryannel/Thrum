@@ -586,7 +586,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/culling-metal.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/review-fix/culling-metal.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         },
@@ -598,7 +598,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/culling-chrome.json",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/review-fix/culling-chrome.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         }

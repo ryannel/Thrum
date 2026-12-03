@@ -396,3 +396,6 @@
   `f7a3628977e865bf8c0f5e7bd8064ae6d0701fe89ea83634c6e7dc7ebf3605cf`. The bare valley stayed
   byte-identical at `812041c72ac3bd240c98ec2a00ee0ce82c81821f0b9501e6a21af1d6129a8c75` and
   its retained comparison passed at [1, 1, 1]. No exact baseline was refreshed.
+- On the new root all Metal comparison arms matched Direct over 1,351 submissions per
+  recipe, and the four Chrome arms agreed at all six named checkpoints. Every arm
+  reported the pinned residency pair on the submissions being compared.
