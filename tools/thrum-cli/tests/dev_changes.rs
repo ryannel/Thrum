@@ -388,3 +388,39 @@ fn button_edges_follow_the_presser_screen_across_pause_and_resume() {
     assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 1);
     assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 0);
 }
+
+#[test]
+fn per_player_edits_admit_only_the_value_of_an_occupied_seat() {
+    let mut game = Game::start(true, None);
+    let catalog = game.request(json!({"request":"catalog"}));
+    let name = catalog["result"]["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|name| name.as_str().unwrap().contains("::PerPlayer<"))
+        .unwrap();
+    let paused = game.request(json!({"request":"pause"}));
+    let original = state(&mut game);
+    for field in [
+        json!(["1", "value", "points"]),
+        json!(["0", "player", "stay"]),
+    ] {
+        let refusal = game.exchange(json!({
+            "request": "set_resource", "name": name, "field":field, "value": 8
+        }));
+        assert!(refusal["error"].is_string());
+        assert_eq!(refusal["tick"], paused["tick"]);
+        assert_eq!(state(&mut game), original);
+    }
+    let field = json!(["0", "value", "points"]);
+    let edit =
+        game.request(json!({"request": "set_resource", "name":name, "field":field, "value":8}));
+    let written = state(&mut game);
+    assert_eq!(written["score"], 8);
+    assert_eq!(edit["tick"], paused["tick"].as_u64().unwrap() + 1);
+    let read = game.request(json!({"request": "resource", "name":name, "field":field}));
+    assert_eq!(read["tick"], edit["tick"]);
+    assert_eq!(read["result"], 8);
+    assert_eq!(game.oracle("rewind")["game"], original);
+    assert_eq!(game.oracle("replay")["game"], written);
+}

@@ -454,12 +454,12 @@ impl TestGame {
     }
 
     fn dev_entities(&self, group: Group, components: &[String], limit: usize) -> Result<Value> {
-        let world = self.runtime.read();
-        let columns = self.dev_columns(components)?;
         enum Selection {
             Prefab(u128),
             Component(thrum_core::sim::ComponentKey),
         }
+        let world = self.runtime.read();
+        let columns = self.dev_columns(components)?;
         let selection = match group {
             Group::Prefab { name } => {
                 Selection::Prefab(self.authority.program.prefabs.named(&name)?.dev_key())
