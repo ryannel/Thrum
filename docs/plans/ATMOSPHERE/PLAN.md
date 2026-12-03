@@ -10,6 +10,7 @@
 - Assumption: a one-frame delay is acceptable if the darkening follows an object that arrives or leaves within a few frames.
 - Assumption: off-screen and hidden objects contribute no screen-space occlusion, and mirrors show none. The traced method covers those cases.
 - Assumption: a scene requesting occlusion falls back to screen space where rays cannot run. A device with insufficient bindings refuses the scene.
+- Assumption: at the `sunset-sun` stop, where the west ridge shades the whole view, the land may read in one even tone at the V1 exit. Light cannot separate it. The other choice is evening haze lying in the exit's valley, which is weather and would be planned across `CLOUDS` and `SHOWCASE`.
 
 ## WP5 Other modules read the one sky and Sun, and one cloud optical depth dims direct sunlight once
 
@@ -83,19 +84,26 @@ The six-stop review at `build/showcase` checkpoint `97e0be2b93c2` names the affe
 Sun on the Mac portable row through diagnosis and repair. WP17's mapped Sun filter concerns shadows on receivers.
 Hand SHOWCASE the reviewed commit and the affected stops. [Exit lighting](DESIGN.md#light-on-the-populated-exit-wp18)
 
-It was built to `994bde81d` on `build/atmosphere-wp18`, checkpoint `48cfb3650`, and stopped on the
-`sunset-sun` foreground, whose level edge is the terrain's
-([handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md)). `SHOWCASE` WP11 gives the exit its
-own terrain west of the lookout: a broken rim, a visible drop and land at several depths
-([design](../SHOWCASE/DESIGN.md#the-west-view-from-the-lookout-wp11)). Resume that branch on main once WP11
-is Done. The exit root is new, so take the three rows' captures at the six stops and through sunset again
-on it, then judge the whole vista. The earlier stills are of the old cook. The air and camera settings
-were chosen on the flat view, so look again at the lighter-air choice on the new land. WP18.3's record
-stands while the covered source it names is unchanged; SHOWCASE's content moves no registered set.
+The work is on `build/showcase-f0db5a7d` at `2905cb95b4d1`, unmerged
+([handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP18-handoff.md)). Resume it on main. Its air, exposure
+and disk repair stand, and the planner settled the three things it stopped on
+([design](DESIGN.md#what-the-builder-settled-and-what-is-left)):
 
-WP11 closes on its data and row checks and judges no look (the lead's ruling of 2 December 2026). It hands
-over the terrain at root `b33a5285…`, and WP18.1 and WP18.2 still judge the ledge, the dune relief and the
-light at `sunset-sun` on all three rows.
+1. **The shade at `sunset-sun` is not a fault of the light.** Run no further occlusion, sky-visibility,
+   exposure or air trial for that stop. WP18.1 and WP18.2 now ask there for one even shade with no cut across
+   it, and `SHOWCASE` WP12 judges how the drop and the dunes read.
+2. **Start with the square shadows at `sunset-clear-sun`.** Confirm the cause, then make the horizon march
+   read the caster height map as a continuous surface
+   ([design](DESIGN.md#shadows-cast-across-the-land-at-a-low-sun)). This moves registered frames, so WP18.3 is
+   proved again on the new covered source.
+3. **Record the game's five graph texts again** for the exit's air, after the last change to the graph
+   ([design](DESIGN.md#the-exits-air-and-the-games-graph-snapshots)).
+
+Take the three rows' captures at the six stops and through sunset again on the finished source, and pass the
+full package check before WP18.1 and WP18.2 are claimed.
+
+`SHOWCASE` WP11 closed on its data and row checks and judged no look (the lead's ruling of 2 December 2026).
+It handed over the terrain at root `b33a5285…`, and WP18 changes none of it.
 
 Two faults in the rock's close form are already on record and belong to `SHOWCASE` WP12, parked until after
 the V1 exit: thin plates where the cliff tops meet their faces at the headings 20° either side of west, and
@@ -105,8 +113,8 @@ banks beside the wash whose outlines repeat the dunes' slopes at dusk
 at `sunset-sun` in this branch's light on both Mac recipes, with those banks in the frame. Neither fault is
 a WP18 finding or a cause to block, and WP18 changes no land for them.
 
-End `BLOCKED needs_dependency` only for a fault of the terrain that stops the ledge, the drop or the dune
-relief from being read at a stop, such as a level line across the frame or a form that hides the dunes. Name
-the stop, the row and the form. A planner then places the terrain correction in `SHOWCASE` ahead of WP18.
+End `BLOCKED needs_dependency` only for a fault of the terrain that an item cannot be judged past, such as a
+level line across the frame at a stop. Name the stop, the row and the form. A planner then places the terrain
+correction in `SHOWCASE` ahead of WP18.
 `SHOWCASE` WP10 waits for WP18, so only a change of land that WP18 does not need in order to pass goes to
 WP10 in the log.

@@ -1499,3 +1499,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   recorded faults in the rock's close form are SHOWCASE WP12's and no cause to block, and only a terrain fault
   that stops those cues from being read goes back to SHOWCASE ahead of WP18. WP18's items and the design are
   unchanged.
+- 2026-12-03 WP18 ended `NEEDS_CONTEXT` at `2905cb95b4d1`. Planner: the even shade at `sunset-sun` is not a
+  fault of the light and `SHOWCASE` WP12 judges the relief there; WP18 repairs the square shadows at
+  `sunset-clear-sun` and records the game's graph texts again. WP18.1 and WP18.2 are written again.
+  [Record](../../../.orchestrate/evidence/ATMOSPHERE/WP18-plan/README.md) ·
+  [design](DESIGN.md#what-the-builder-settled-and-what-is-left)

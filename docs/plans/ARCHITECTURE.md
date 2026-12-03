@@ -1274,6 +1274,21 @@ places that terrain work in SHOWCASE ahead of WP18, because WP10 waits for WP18.
 that WP12 owns, meaning its cliff tops at the headings 20° either side of west and the banks' outlines at
 dusk, is a recorded defect until then and is no cause for that block.
 
+**What WP18 lands, 3 December 2026.** ATMOSPHERE WP18's builder stopped a second time, on the tone of the
+shaded land at `sunset-sun` and on the game's graph snapshots. The planner's rulings are in
+[ATMOSPHERE's design](ATMOSPHERE/DESIGN.md#what-the-builder-settled-and-what-is-left), and no interface and
+no other module's work package changes.
+
+- The even tone of the land in the ridge's shade is not a fault of the light, and WP18 no longer judges
+  relief there. SHOWCASE WP12 judges the drop and the dunes at that stop, as its items already ask.
+- The terrain lighting at the sunset edge includes the Sun's shadows on the land at a low Sun. WP18 makes
+  the horizon march read the caster height map as a continuous surface, and the refresh above covers the
+  registered frames this moves.
+- The five graph texts beside `examples/v1-game/tests/sprite_scene_3d_control.rs` are not registered
+  baselines. The exit's air changes the exit's graph, so WP18 records them again with the revision the test
+  names, as ATMOSPHERE WP13 and V1-FRAME-COST WP2 did. It changes no comparison, every case but the exit's
+  compares equal before and after, and ATMOSPHERE's log gives the cause.
+
 <a id="ruling-on-the-valley-fix"></a>
 
 **Ruling on the valley's lookout rim and sunrise stop (with `SHOWCASE`, `APPLE-TILE`, `CULLING`, `EFFECT-GRAPH`
@@ -4246,3 +4261,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-02 The owner put a game played alone first. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s order inside `GAME-SDK` changed: WP23, WP6, WP28 and WP29 come after WP3, ahead of WP24, the match and hosting. `GAME-SDK` gains WP31, the dev link in a match, which takes the conditioner of ruling 13 from WP28. Ruling 15's opening lines for the sprite-scenes and interface guides move from WP25 to WP23 and WP6. No interface and no other module's work package changed.
 - 2026-12-02 `GAME-SDK` design review of the new order: `thrum mcp` leaves WP28 for a new WP32, after the tools page (WP29), so nothing only an agent's connection needs holds up the inspector. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s waits table, what the game can use in order, R7's row and decisions 51 and 52 say so. No interface and no other module's work package changed.
 - 2026-12-02 The lead's ruling after SHOWCASE WP11's third failed review: WP11 closes on its data and row checks, and the look of the west view's rock moves to SHOWCASE WP12, parked after the V1 exit with WP13, which retakes the exit's comparisons. ATMOSPHERE WP18 judges the light on the land as it stands. [The west view](#ruling-on-the-exit-light)
+- 2026-12-03 ATMOSPHERE WP18's second stop: the shaded land at `sunset-sun` is not a fault of the light, WP18 repairs the square shadows a low Sun casts from the caster height map, and it records the game's graph texts again for the exit's air. No interface and no other module's work package changed. [What WP18 lands](#ruling-on-the-exit-light)

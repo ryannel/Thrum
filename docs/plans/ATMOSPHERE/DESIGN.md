@@ -2914,3 +2914,109 @@ Reuse the shared light and air products for terrain and instances. Record the af
 matched exit run if the correction adds per-fragment work. The registered references follow the
 [exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light). WP8 judges the final assembled vista and its
 real-time motion after the new content lands.
+
+### What the builder settled, and what is left
+
+On the WP11 land, at root `b33a5285…`, the builder's candidate on `build/showcase-f0db5a7d` gives the exit one
+clear air (50 km visual range, Ångström exponent 1.2), an incident exposure that opens in daylight and is capped
+under a moonless sky, and a reconstruction that keeps the portable disk filled. The builder and an independent
+read found the noon sky, the night ridge, the balloons' haze and the disk right on all three rows
+([inspections](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/visual/ASSESSMENT.md)). Those
+choices stand. Three things were left, and the planner settled them on 3 December 2026.
+
+### The land in the ridge's shade at `sunset-sun`
+
+At 17.9 h the Sun stands 1.1° up behind the west ridge. Every surface in the west view is in the ridge's
+shadow and the sky alone lights it. The wash floor, the banks beside it and the first dunes then draw within a
+few display codes of each other, and two reads held the stop for it
+([diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/dusk-diagnosis.md)).
+
+**This is how sky light falls on that land, and WP18 changes nothing to counter it.**
+
+- The surfaces that merge face within 15° of straight up and see 83% to 91% of the sky
+  ([normals](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/terrain-probe.json),
+  [apertures](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/sky-aperture.txt)). Sky light,
+  however it is computed, reaches them within about a tenth of each other.
+- Five trials agree. Screen-space occlusion at 12, 24 and 96 m changed contacts only. Sky visibility
+  estimated from the caster height map moved the wash by 1 to 4 codes. Air at 100, 50 and 25 km separated
+  the far ridges, and the densest veiled the clear-Sun stop and flattened noon. The fixed atmosphere gained
+  nothing, and the view-volume arm drew no valid frame
+  ([record](../../../.orchestrate/evidence/ATMOSPHERE/WP18/resume/ASSESSMENT.md)).
+- Shaded open country in a shipped game is told apart after sunset by outline, by haze lying in the low
+  ground and by what stands on the land. In the exit those are the land's form and scatter, which are
+  `SHOWCASE`'s, and its weather, which is `CLOUDS`'. `SHOWCASE` WP12 judges the drop and the dune relief at
+  this stop by outline, overlap and tone, and `SHOWCASE` WP8 judges the assembled vista.
+
+So at this stop WP18 judges what the light owes: one even shade under the lit sky, land darker than the sky,
+farther ridges paler through the air, and no line or band the land's shape does not explain. WP18 runs no
+further occlusion, sky-visibility, exposure or air trial for it.
+
+Not built: sky visibility of the terrain as a cooked or per-frame product. On this view it is worth under a
+tenth of the tone. A scene with enclosed ground would plan it with its own cost account.
+
+### Shadows cast across the land at a low Sun
+
+At `sunset-clear-sun` and in the frames from 17.36 h to ridge cover, all three rows draw blocks of shadow on
+the dune faces and the wash: level tops, upright sides and square corners, 30 to 100 m across
+([Apple](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/visual/apple/sunset-clear-sun.png),
+[portable](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/visual/portable/sunset-clear-sun.png),
+[Chrome](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/visual/chrome/sunset-clear-sun.png)).
+These are the frames in which light can show the land's relief, so this is the part of the sunset that WP18
+repairs.
+
+The cause is read from the stills and the code, and no run has confirmed it. The low-Sun rule of
+[the Sun's cascades](#the-suns-cascades-round-the-camera-wp13) lets the caster height map's horizon darken a
+cascade's answer when the Sun is within about 6° of the horizon, and it stands about 5° up here.
+`horizon_visibility` reads [the caster height map](#what-the-caster-height-map-holds) as one height for each
+32 m texel, at the nearest texel. On a slope a texel then stands as a square column up to 16 m above the land
+beside it, and at this Sun a column that tall shades 170 m of the ground behind it. Seen into the Sun, a column's shadow has a level top and upright sides. The valley's
+broad slopes hid it. The west view's banks and dunes, 50 to 150 m across, do not.
+
+The builder confirms the cause first. In a matched frame at the stop with the horizon left out of the low-Sun
+rule, the blocks go and the cascades' own shadows stay. If the blocks stay, isolate the stage that draws them
+as the paragraphs above ask before changing anything.
+
+**The horizon march reads the caster height map as a continuous surface.** The height between texel centres
+is interpolated from the texels around the point, so the horizon the march finds follows the land's slope,
+and a shadow's edge follows the crest that casts it. How the read is made is the builder's.
+
+- **Range.** Every receiver that `horizon_visibility` shades, at every hour, on both Mac recipes and in
+  Chrome: inside the reach under the low-Sun rule, across the blend into the height map, and beyond the reach.
+- **What stays.** The height map: its 32 m texels, what it holds, the aloft rows left out of it and its
+  layout in whole texels. The cascades, the reach and its blend, the low-Sun rule and the Sun's disc. The
+  air's shadow heights are a separate product and stay as they are.
+- **The half-texel allowance** in the march exists for the nearest read. The builder sizes what replaces it,
+  so a lit slope does not shade itself and a crest still casts.
+- **Tests.** A test of this module that pins the stepped read is rewritten for the continuous one, with the
+  reason in the log.
+
+| Option | Why not |
+|---|---|
+| A finer height map | Half the step costs four times the texels drawn each frame, and the squares stay, smaller |
+| Leave the horizon out of the cascades' reach | A depth map cannot hold the wedge where a low ray clips a distant crest, which is why the rule exists |
+| Soften the answer | Square blocks with soft edges |
+
+**Cost.** The march runs up to 96 steps for each fragment that reaches it. Record the forward opaque pass's
+GPU time at `noon` and `sunset-clear-sun` on a matched exit run before and after, on both Mac recipes and in
+Chrome. If the pass grows by about a quarter at either stop, look for a cheaper read before landing and say
+what was found in the log.
+
+**Registered references.** The march serves every scene, so a registered frame with terrain shadow from the
+height map moves. The [exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light) covers `APPLE-TILE`'s
+sets and `SHOWCASE`'s thresholded grids. An exact test of another module that moves is that module's, under
+[rule 1](../ARCHITECTURE.md#exact-baselines).
+
+### The exit's air and the game's graph snapshots
+
+The exit asks for the variable-aerosol charts and the valley does not, so the exit's frame graph gains their
+resources and the storage indices after them shift. `examples/v1-game/tests/sprite_scene_3d_control.rs`
+compares the game's graphs with five recorded texts, and the exit's case in each moves, first at its
+attachment-storage census
+([record](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/package-check-assessment.md)). With the
+fixed atmosphere all five pass, so nothing else in the candidate moves them.
+
+The texts are not registered baselines. A work package whose reviewed change moves the game's graph records
+them again, as WP13 did in `df8f3a5d5` and `V1-FRAME-COST` WP2 in `9c1023cee`, and
+[the module list](../ARCHITECTURE.md#ruling-on-the-exit-light) says so for WP18. After its last change to the
+graph, the builder records the five texts and the revision the test names. Every case but the exit's compares
+equal before and after, no comparison changes, and the log gives the cause.
