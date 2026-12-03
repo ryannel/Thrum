@@ -388,8 +388,8 @@ def chrome_exit_stops(run, source, row, *, lock=True):
 def exit_showcase(args):
     if (args.refresh_baseline is not None or args.refresh_row) and not args.compare:
         raise Failure('refresh options require exit --compare')
-    if (args.baseline or args.lock_captures) and not (args.compare or args.calibrate_comparison):
-        raise Failure('baseline and lock options require exit --compare or --calibrate-comparison')
+    if (args.baseline or args.lock_captures or args.no_build) and not (args.compare or args.calibrate_comparison):
+        raise Failure('baseline, lock and build options require exit --compare or --calibrate-comparison')
     if args.refresh_row and args.refresh_baseline is None:
         raise Failure('--refresh-row requires --refresh-baseline')
     if args.refresh_baseline is not None and not args.refresh_baseline.strip():
@@ -403,7 +403,8 @@ def exit_showcase(args):
     if args.compare or args.calibrate_comparison:
         return exit_compare(rows, stops, calibrate=args.calibrate_comparison,
                             baseline_path=Path(args.baseline).resolve() if args.baseline else EXIT_BASELINE,
-                            refresh=args.refresh_baseline, refresh_row=args.refresh_row, lock_native=args.lock_captures)
+                            refresh=args.refresh_baseline, refresh_row=args.refresh_row, lock_native=args.lock_captures,
+                            no_build=args.no_build)
     run = new_run('exit-controls')
     print(f'exit controls: {run}', flush=True)
     build(run, web=True)
@@ -495,7 +496,7 @@ def exit_row(name, row, stops):
     print(f'PASS: {run / "run.json"}')
 
 
-def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row, lock_native):
+def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row, lock_native, no_build):
     from apple_display_proof import half_components, HALF, srgb
 
     route_file = json.loads(EXIT_FLYTHROUGH.read_text())
@@ -513,8 +514,9 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row,
 
     run = new_run('exit-compare')
     print(f'exit comparison: {run}', flush=True)
-    build(run, web=True)
-    builds = identities(web=True, built=True)
+    if not no_build:
+        build(run, web=True)
+    builds = identities(web=True, built=not no_build)
     source = copy_source(run, exit_assets=EXIT_SOURCE)
     store = cook_exit(run, source, root)
     transfer = bytes(srgb(value) for value in HALF)
@@ -2188,6 +2190,8 @@ def main():
     exit_command.add_argument('--baseline', help='comparison baseline path (defaults to the checked-in fixture)')
     exit_command.add_argument('--lock-captures', action='store_true',
                               help='take the GPU lock per native capture in a standalone comparison')
+    exit_command.add_argument('--no-build', action='store_true',
+                              help='compare using the existing release and proving web builds')
     exit_command.add_argument('--target', choices=['mac-metal', 'chrome-webgpu'])
     frames_command = commands.add_parser('frames', help='record whole exit frames with capture off')
     frames_command.add_argument('--target', required=True, choices=['mac-metal', 'chrome-webgpu'])
