@@ -20,6 +20,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The realtime card records contain submission timing and the resulting award. These are interaction observations, not a performance budget or device comparison.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP6/index.md"
   },
+  "game_sdk_windowless_actions_and_held_answers": {
+    "scope": "GAME-SDK WP33 named TestScreen presses and offer answers held through a pause",
+    "implementation": "Named presses resolve in the complete observed interface before they are delivered by identity. An admitted answer holds only its player's hand through the due tick, and a closed hand reports an unread answer once.",
+    "correctness": "Windowless guards cover modal routing, pending keys, discarded pictures, deadlines and phase boundaries, two-player hand visibility, and both forms of a reader missing the due tick.",
+    "visuals": "No visual or live-window claim.",
+    "device": "CPU-only tests on the Apple M3 Max target.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP33/index.md"
+  },
   "game_sdk_2d_play": {
     "scope": "GAME-SDK WP3 checked play, screen state and retained 2D sprites",
     "implementation": "Checked native and web launches attest the selected rules source and load typed cooked assets. Frame functions read the published pair and edit local screen state. The 2D host retains unchanged world rows and loaded tile layers and captures submitted output offscreen.",

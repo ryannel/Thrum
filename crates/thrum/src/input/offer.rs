@@ -314,6 +314,7 @@ struct Active {
     type_name: &'static str,
     audience: Audience,
     duration: Duration,
+    ended: bool,
     common: Option<Vec<ValueRef>>,
     deal: Option<&'static str>,
     hands: Vec<Hand>,
@@ -336,11 +337,19 @@ impl Active {
     }
 }
 
+#[derive(Clone, PartialEq)]
+struct Waiting {
+    reply: Reply,
+    // A reply is due on its first unpaused tick. On an open hand it can
+    // outlast that tick, but it no longer postpones a later boundary.
+    holds_hand: bool,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Book {
     next: u64,
     entries: Vec<Active>,
-    pub(crate) waiting: Vec<Reply>,
+    waiting: Vec<Waiting>,
 }
 
 impl PartialEq for Book {
@@ -353,6 +362,7 @@ impl PartialEq for Book {
                     && entry.kind == other.kind
                     && entry.audience == other.audience
                     && entry.duration == other.duration
+                    && entry.ended == other.ended
                     && entry.deal == other.deal
                     && same_cards(entry.common.as_deref(), other.common.as_deref())
                     && entry.hands.len() == other.hands.len()
@@ -387,8 +397,9 @@ impl StateEncode for Book {
         digest.bytes(b"thrum offers");
         self.next.encode(digest);
         (self.waiting.len() as u64).encode(digest);
-        for reply in &self.waiting {
-            reply.encode(digest);
+        for waiting in &self.waiting {
+            waiting.reply.encode(digest);
+            waiting.holds_hand.encode(digest);
         }
         (self.entries.len() as u64).encode(digest);
         for offer in &self.entries {
@@ -412,6 +423,7 @@ impl StateEncode for Book {
                     tick.0.encode(digest);
                 }
             }
+            offer.ended.encode(digest);
             let name = offer.deal.unwrap_or_default().as_bytes();
             (name.len() as u64).encode(digest);
             digest.bytes(name);
@@ -446,21 +458,70 @@ impl Book {
         self.waiting.clear();
     }
 
-    pub(crate) fn end_phase(&mut self) {
-        self.entries
-            .retain(|entry| entry.duration != Duration::Phase);
-    }
-
-    pub(crate) fn synchronize(&mut self, players: Players<'_>, tick: TickNumber) {
+    pub(crate) fn player_left(&mut self, player: Player) {
+        self.waiting
+            .retain(|waiting| waiting.reply.player != player);
         self.entries.retain_mut(|entry| {
-            if matches!(entry.duration, Duration::Until(deadline) if tick >= deadline) {
+            if matches!(entry.audience, Audience::One(addressed) if addressed == player) {
                 return false;
             }
-            entry
-                .hands
-                .retain(|hand| players.iter().any(|player| player == hand.player));
+            entry.hands.retain(|hand| hand.player != player);
+            !entry.ended || !entry.hands.is_empty()
+        });
+    }
+
+    pub(crate) fn end_phase(&mut self, losses: &mut Vec<&'static str>) {
+        self.end_parts(|entry| entry.duration == Duration::Phase, losses);
+    }
+
+    pub(crate) fn finish_running_tick(&mut self, losses: &mut Vec<&'static str>) {
+        for waiting in &mut self.waiting {
+            waiting.holds_hand = false;
+        }
+        self.end_parts(|entry| entry.ended, losses);
+    }
+
+    fn end_parts(&mut self, ends: impl Fn(&Active) -> bool, losses: &mut Vec<&'static str>) {
+        self.entries.retain_mut(|entry| {
+            if !ends(entry) {
+                return true;
+            }
+            entry.ended = true;
+            self.waiting.retain(|waiting| {
+                if waiting.reply.offer != entry.id || waiting.holds_hand {
+                    return true;
+                }
+                losses.push(entry.type_name);
+                false
+            });
+            entry.hands.retain(|hand| {
+                self.waiting
+                    .iter()
+                    .any(|waiting| waiting.reply.key() == (hand.player, entry.id))
+            });
+            !entry.hands.is_empty()
+        });
+    }
+
+    pub(crate) fn synchronize(
+        &mut self,
+        players: Players<'_>,
+        tick: TickNumber,
+        losses: &mut Vec<&'static str>,
+    ) {
+        let seated = |player| players.iter().any(|current| current == player);
+        self.waiting.retain(|waiting| seated(waiting.reply.player));
+        self.end_parts(
+            |entry| matches!(entry.duration, Duration::Until(deadline) if tick >= deadline),
+            losses,
+        );
+        self.entries.retain_mut(|entry| {
+            entry.hands.retain(|hand| seated(hand.player));
+            if entry.ended {
+                return !entry.hands.is_empty();
+            }
             match entry.audience {
-                Audience::One(player) => players.iter().any(|current| current == player),
+                Audience::One(player) => seated(player),
                 Audience::Each | Audience::All => {
                     for player in players.iter() {
                         entry.add(player);
@@ -540,15 +601,23 @@ impl Book {
 
     pub(crate) fn admit(&mut self, replies: &[Reply]) {
         for reply in replies {
-            if self.valid(reply)
-                && !self
-                    .waiting
-                    .iter()
-                    .any(|other| other.player == reply.player && other.offer == reply.offer)
-            {
-                self.waiting.push(reply.clone());
-            }
+            self.admit_one(reply);
         }
+    }
+
+    fn admit_one(&mut self, reply: &Reply) -> bool {
+        if !self.valid(reply) || self.waiting().any(|other| other.key() == reply.key()) {
+            return false;
+        }
+        self.waiting.push(Waiting {
+            reply: reply.clone(),
+            holds_hand: true,
+        });
+        true
+    }
+
+    pub(crate) fn waiting(&self) -> impl Iterator<Item = &Reply> {
+        self.waiting.iter().map(|waiting| &waiting.reply)
     }
 
     pub(crate) fn warned_type(&self, reply: &Reply) -> Option<&'static str> {
@@ -561,7 +630,8 @@ impl Book {
     fn valid(&self, reply: &Reply) -> bool {
         self.front(reply.player, reply.choice.id())
             .is_some_and(|(offer, hand)| {
-                offer.id == reply.offer
+                !offer.ended
+                    && offer.id == reply.offer
                     && hand.cards.as_ref().is_some_and(|cards| {
                         cards.iter().any(|card| card.equals(reply.choice.as_ref()))
                     })
@@ -717,6 +787,7 @@ impl<T: Data> Offers<'_, T> {
             id,
             audience: offer.audience,
             duration: offer.duration,
+            ended: false,
             kind: TypeId::of::<T>(),
             schema: T::SCHEMA_ID,
             type_name: type_name::<T>(),
@@ -743,6 +814,9 @@ impl<T: Data> Offers<'_, T> {
             .book
             .entries
             .retain(|entry| entry.id != offer || entry.kind != TypeId::of::<T>());
+        self.0.book.waiting.retain(|waiting| {
+            waiting.reply.offer != offer || waiting.reply.kind() != TypeId::of::<T>()
+        });
     }
 
     /// Get the oldest hand for a player.
@@ -765,19 +839,7 @@ impl<T: Data> Offers<'_, T> {
         if !self.0.away.is_bot(Players(&self.0.roster).status(player)) {
             return false;
         }
-        let reply = Reply::new(player, offer, choice);
-        if !self.0.book.valid(&reply)
-            || self
-                .0
-                .book
-                .waiting
-                .iter()
-                .any(|reply| reply.offer == offer && reply.player == player)
-        {
-            return false;
-        }
-        self.0.book.waiting.push(reply);
-        true
+        self.0.book.admit_one(&Reply::new(player, offer, choice))
     }
 
     /// Read accepted answers once, sorted by seat and in that seat's admission order.
@@ -791,9 +853,9 @@ impl<T: Data> Offers<'_, T> {
     )]
     pub fn accept(&mut self) -> impl Iterator<Item = Answer<T>> + use<T> {
         let mut replies = Vec::new();
-        self.0.book.waiting.retain(|reply| {
-            if reply.choice.id() == TypeId::of::<T>() {
-                replies.push(reply.clone());
+        self.0.book.waiting.retain(|waiting| {
+            if waiting.reply.kind() == TypeId::of::<T>() {
+                replies.push(waiting.reply.clone());
                 false
             } else {
                 true
@@ -802,9 +864,6 @@ impl<T: Data> Offers<'_, T> {
         replies.sort_by_key(|reply| reply.player.seat());
         let mut accepted = Vec::new();
         for reply in replies {
-            if !self.0.book.valid(&reply) {
-                continue;
-            }
             let choice = reply
                 .choice
                 .any()
@@ -823,17 +882,24 @@ impl<T: Data> Offers<'_, T> {
                 .iter_mut()
                 .find(|entry| entry.id == reply.offer)
                 .expect("validated offer");
-            let hand = entry
-                .hands
-                .iter_mut()
-                .find(|hand| hand.player == reply.player)
-                .expect("validated hand");
-            hand.answer = Some(reply);
+            if entry.ended {
+                entry.hands.retain(|hand| hand.player != reply.player);
+            } else {
+                let hand = entry
+                    .hands
+                    .iter_mut()
+                    .find(|hand| hand.player == reply.player)
+                    .expect("validated hand");
+                hand.answer = Some(reply);
+            }
         }
-        self.0
-            .book
-            .entries
-            .retain(|entry| matches!(entry.audience, Audience::All) || !entry.exhausted());
+        self.0.book.entries.retain(|entry| {
+            if entry.ended {
+                !entry.hands.is_empty()
+            } else {
+                matches!(entry.audience, Audience::All) || !entry.exhausted()
+            }
+        });
         accepted.into_iter()
     }
 
@@ -998,7 +1064,7 @@ impl<T: Data> MyOffer<'_, T> {
             .replies
             .borrow()
             .iter()
-            .chain(&self.book.waiting)
+            .chain(self.book.waiting())
             .any(|reply| reply.offer == offer.id && reply.player == self.player)
         {
             OfferStatus::Sending

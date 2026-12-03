@@ -126,7 +126,7 @@ impl TestGame {
                 screen.diagnostics.push(message);
             }
         }
-        for reply in &state.offers.waiting {
+        for reply in state.offers.waiting() {
             let Some(name) = state.offers.warned_type(reply) else {
                 continue;
             };
@@ -146,6 +146,22 @@ impl TestGame {
                 }
                 screen.diagnostics.push(message);
             }
+        }
+    }
+
+    #[expect(
+        clippy::print_stderr,
+        reason = "publish the game-maker diagnostic in the hosted game"
+    )]
+    pub(super) fn record_offer_losses(&mut self) {
+        for name in self.candidate.offer_losses.drain(..) {
+            let message = format!(
+                "{name}: the choice was lost unread. Call accept in an unfiltered scene rule on resume or in an eligible rule marked .even_when_paused() on admission. Phase blocks, during, every and when still apply with .even_when_paused()."
+            );
+            if self.hosted {
+                eprintln!("{message}");
+            }
+            self.screen.diagnostics.push(message);
         }
     }
 
@@ -414,62 +430,37 @@ impl TestScreen<'_> {
     }
 
     fn activate(&mut self, target: TestTarget) -> Result {
+        self.observe_interface()?;
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
-        let submitted_id = if game.test_picture_discarded {
-            Some(target.resolve(interface.controls())?)
-        } else {
-            None
-        };
-        interface.activation = None;
+        let id = target.resolve(interface.controls())?;
         interface.test_activation = Some(TestActivation {
             target,
-            submitted_id,
-            consumed: None,
+            id,
+            consumed: false,
         });
 
-        let outbox_len = game.screen.outbox.get_mut().len();
-        let replies_len = game.screen.replies.get_mut().len();
-        let scene = game.screen.requested_scene.get_mut().clone();
-        let pause = game.inputs.pause;
         let drawn = game.draw(0.0);
         let interface = game.screen.interface.get_mut();
         let action = interface.test_activation.take().expect("named action");
-        let complete = drawn.is_ok();
-        let result = drawn.and_then(|()| {
-            let id = action
-                .target
-                .resolve(Interface::visible_controls(&interface.draft))?;
-            if action.consumed == Some(id) {
-                Ok(())
-            } else {
-                Err(crate::Error::invalid(
-                    action.target.label(),
-                    "the control did not take the action in this picture",
-                ))
-            }
-        });
-        if result.is_ok() {
-            game.submit_screen_picture();
-            game.test_picture_discarded = false;
-        } else {
-            // If a later control made the target ambiguous or a later modal
-            // hid it, don't admit effects of the rejected action to the world.
-            if action.consumed.is_some() {
-                game.screen.outbox.get_mut().truncate(outbox_len);
-                game.screen.replies.get_mut().truncate(replies_len);
-                *game.screen.requested_scene.get_mut() = scene;
-                game.inputs.pause = pause;
-                game.screen.requested_pause.set(None);
-                game.screen
-                    .input
-                    .paused(pause.unwrap_or_else(|| game.authority.state.paused()));
-            }
-            if complete && !game.test_picture_discarded {
-                game.submit_screen_interface();
-            }
+        if !action.consumed {
+            drawn?;
+            return Err(crate::Error::invalid(
+                action.target.label(),
+                "the control did not take the action in this picture",
+            ));
         }
-        result
+
+        // A later frame function can fail after the press has already run.
+        // Keep the last complete picture and report that separate failure.
+        match drawn {
+            Ok(()) => {
+                game.submit_screen_picture();
+                game.test_picture_discarded = false;
+            }
+            Err(error) => game.screen.diagnostics.push(error.to_string()),
+        }
+        Ok(())
     }
 
     /// Whether the current picture shows the text. After an explicit discard, this still reads
@@ -510,6 +501,18 @@ impl TestScreen<'_> {
     /// ```
     pub fn diagnostics(&self) -> &[String] {
         &self.0.screen.diagnostics
+    }
+
+    /// Select the player whose offer and other local data the test picture reads.
+    ///
+    /// ```
+    /// let mut game = thrum::Game::new("Room").scene(|_: &mut thrum::Scene| {}).test().unwrap();
+    /// game.screen().__view_as(thrum::Player::FIRST);
+    /// ```
+    #[doc(hidden)]
+    pub fn __view_as(&mut self, player: crate::Player) {
+        self.0.screen.player = Some(player);
+        self.0.test_picture_discarded = false;
     }
 
     /// Offer an explicit reply through the same admission path as MyOffer.

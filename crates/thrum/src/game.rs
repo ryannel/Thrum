@@ -946,6 +946,7 @@ impl TestGame {
     }
 
     fn collect_step_events(&mut self) {
+        self.record_offer_losses();
         self.record_pose_cuts();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
@@ -1403,6 +1404,7 @@ impl TestGame {
         *self.authority.operation.get_mut().expect("operation") = Operation::Tick;
         self.candidate.reserved_seats.fill(false);
         let changed = result.map_err(operation_result)?;
+        self.record_offer_losses();
         if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
             *self.screen.requested_scene.get_mut() = None;
             self.screen.requested_pause.set(None);

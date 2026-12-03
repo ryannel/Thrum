@@ -953,6 +953,17 @@ impl Program {
         for edit in candidate.player_edits.drain(..) {
             match edit {
                 PlayerEdit::Roster(command) => {
+                    use crate::player::RosterChange;
+                    let departing = match command {
+                        RosterChange::Join { seat, .. } => {
+                            state.roster.occupant(seat).map(|entry| entry.player)
+                        }
+                        RosterChange::Leave(player) => Some(player),
+                        RosterChange::Away(_) | RosterChange::Back(_) => None,
+                    };
+                    if let Some(player) = departing {
+                        state.offers.player_left(player);
+                    }
                     let tick_number = state.tick_number(call.tick);
                     let waiting_joins = state
                         .pause
@@ -1117,7 +1128,10 @@ impl Program {
                 set_phase(candidate, None);
             }
             Some(Transition::Phase(phase)) => {
-                candidate.state.offers.end_phase();
+                candidate
+                    .state
+                    .offers
+                    .end_phase(&mut candidate.offer_losses);
                 set_phase(candidate, Some(*phase));
             }
             None => {}
@@ -1260,9 +1274,11 @@ impl Program {
         }
         let state = &mut call.candidate.state;
         let number = TickNumber(state.tick_number(call.tick));
-        state
-            .offers
-            .synchronize(crate::Players(&state.roster), number);
+        state.offers.synchronize(
+            crate::Players(&state.roster),
+            number,
+            &mut call.candidate.offer_losses,
+        );
         state.offers.admit(&authority.inputs.replies);
         if paused {
             return Ok(());
@@ -1298,6 +1314,41 @@ impl Program {
             let cards = self.invoke(invocation, Landing::Rules, call)?;
             call.candidate.asked = None;
             call.candidate.state.offers.put_hand(asked, cards)?;
+        }
+        Ok(())
+    }
+
+    fn finish(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
+        // Use the pause under which the ordinary rules ran (or were
+        // skipped), not the pause after installing the next scene.
+        let rules_paused = authority
+            .inputs
+            .pause
+            .unwrap_or_else(|| authority.state.paused());
+        if !rules_paused
+            && matches!(
+                *authority.operation.lock().expect("operation"),
+                Operation::Tick
+            )
+        {
+            call.candidate.state.commands.clear();
+            call.candidate
+                .state
+                .offers
+                .finish_running_tick(&mut call.candidate.offer_losses);
+        }
+        if call.candidate.transition.is_some() {
+            self.validate_roster_controls(call)?;
+        }
+        let held = call
+            .candidate
+            .requests
+            .lock()
+            .expect("requests")
+            .next
+            .take();
+        if call.candidate.state.held.is_none() {
+            call.candidate.state.held = held;
         }
         Ok(())
     }
@@ -1475,35 +1526,7 @@ impl Program {
                 call.candidate.state.phase_clock.remaining = Some(time.ticks(self.rate).max(1));
             }
             Step::Deal(when_scene, deal) if *when_scene == scene => self.deal(&mut deal.0, call)?,
-            Step::Finish => {
-                // Use the pause under which the ordinary rules ran (or were
-                // skipped), not the pause after installing the next scene.
-                let rules_paused = authority
-                    .inputs
-                    .pause
-                    .unwrap_or_else(|| authority.state.paused());
-                if !rules_paused
-                    && matches!(
-                        *authority.operation.lock().expect("operation"),
-                        Operation::Tick
-                    )
-                {
-                    call.candidate.state.commands.clear();
-                }
-                if call.candidate.transition.is_some() {
-                    self.validate_roster_controls(call)?;
-                }
-                let held = call
-                    .candidate
-                    .requests
-                    .lock()
-                    .expect("requests")
-                    .next
-                    .take();
-                if call.candidate.state.held.is_none() {
-                    call.candidate.state.held = held;
-                }
-            }
+            Step::Finish => self.finish(authority, call)?,
             _ => {}
         }
         Ok(())

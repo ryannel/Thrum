@@ -89,8 +89,8 @@ impl TestTarget {
 
 pub(crate) struct TestActivation {
     pub(crate) target: TestTarget,
-    pub(crate) submitted_id: Option<u64>,
-    pub(crate) consumed: Option<u64>,
+    pub(crate) id: u64,
+    pub(crate) consumed: bool,
 }
 
 #[derive(Default)]
@@ -128,12 +128,8 @@ impl Interface {
     }
 
     pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {
-        Self::visible_controls(&self.submitted)
-    }
-
-    pub(crate) fn visible_controls(groups: &[Group]) -> impl Iterator<Item = &Control> {
-        let modal = groups.iter().any(|group| group.place == Place::Modal);
-        groups
+        let modal = self.modal();
+        self.submitted
             .iter()
             .filter(move |group| !modal || group.place == Place::Modal)
             .flat_map(|group| &group.elements)
@@ -482,20 +478,16 @@ impl ButtonView<'_> {
             return false;
         }
         let in_modal = group.place == Place::Modal;
-        if let Some(action) = &mut state.test_activation {
-            // Resolve a named test action on the control being drawn, not
-            // on a positional ID from a separate frame evaluation.
-            if (in_modal || !state.draft.iter().any(|group| group.place == Place::Modal))
-                && action.consumed.is_none()
-                && action.submitted_id.is_none_or(|submitted| submitted == id)
-                && action.target.matches(control)
-            {
-                action.consumed = Some(id);
-                return true;
-            }
-        }
         if state.modal() && !in_modal {
             return false;
+        }
+        if let Some(action) = &mut state.test_activation
+            && !action.consumed
+            && action.id == id
+            && action.target.matches(control)
+        {
+            action.consumed = true;
+            return true;
         }
         if state.activation == Some(id) {
             state.activation = None;
