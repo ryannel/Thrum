@@ -355,3 +355,23 @@
   and finished the flythrough at the pinned root. The layout, Ground weather and Sun checks passed,
   including the changed-vertex refusal. [Target evidence](../../../.orchestrate/evidence/SHOWCASE/WP11/data-and-rows/README.md).
   The west view's look remains WP12 work.
+
+- 2026-12-03 WP10 places mixed desert scatter in grounded patches and groups the 1,500 bounded
+  balloon loops across bearings and depths. The 48-triangle tier is unchanged. The regenerated exit
+  pins generation 1, `63b2b909e4cdd4c14db2d56e28e6d0f73fab87998fbac9961bdc3eec3da3475d`, on the held, flythrough and fast-yaw routes.
+  The six presets, west terrain and bare valley cook are unchanged. The saved WP8 day-sweep commits
+  `347e88f58` and `97e0be2b93c2` remain available.
+- Builder inspection on both Metal recipes and hardware Chrome verified the six cues, readable
+  foreground patches through the flythrough and visible drift against the fixed left ridge crest.
+  Each native culling arm agreed with Direct on 1,351 submissions per recipe, and each Chrome
+  arm agreed at all six checkpoints. Every arm reports the pinned drawn publication. The 1080p
+  capture-off sizing tripwire was taken under shared load. [Evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/README.md)
+- The bare legacy Metal stills did not carry the displayed occlusion history added by ATMOSPHERE
+  WP14. The comparisons now use the ordinary submitted surface and settle the history after
+  applying both the preset and the display overlay. The screenshot-versus-submitted Chrome
+  control and a one-to-one viewport experiment ruled out screenshot scaling. The bare valley
+  keeps its identity and [1, 1, 1] thresholds. The exit baselines follow the existing new-root
+  calibration rules, including the configured-row repeat and controls. No exact baseline moved.
+- Thresholded baseline SHA-256 changes:
+  - Bare valley `a169c78c3f0ebee0fb2f3d42d0e57de701fed5645a53dbfb4ff7d184943e05ee` → `812041c72ac3bd240c98ec2a00ee0ce82c81821f0b9501e6a21af1d6129a8c75`.
+  - Combined exit `be3716f268f45602f09662f026edf76682b77f08bbaa31df228f9f78aad620f5` → `d3eb7f20279948b5b45238bd2a7b69268f93b73fe4f2d54162f08a509a3f74e0`.

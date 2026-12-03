@@ -106,6 +106,17 @@
     },
     "evidence": ".orchestrate/evidence/RENDER-2D/WP7/README.md"
   },
+  "showcase_wp10": {
+    "scope": "Readable scatter and drifting balloon flights in the populated exit",
+    "implementation": "The deterministic exit generator places 8,500 grounded props in patches and 1,500 balloons on bounded flights. Changed silhouettes stay within 48 triangles per mesh row. The three exit routes pin the regenerated generation-one publication, with the terrain, Ground weather field and six presets retained.",
+    "functional_validation": "The shipped layout and meshes regenerate byte for byte with camera and terrain clearance. Each of four culling arms on both Metal recipes observes the pinned draw residency and matches Direct at every submitted flythrough frame. All four Chrome arms observe the same pair and match at six submitted checkpoints.",
+    "experienced_quality": "Builder inspection of six authored stops, the fixed flythrough and 20 settled seconds of held-camera motion on both Metal recipes and hardware Chrome. Distinct balloon groups move relative to one fixed ridge crest, and the flythrough shows mixed patches with sand between them. Independent still-and-checkpoint visual opinion retained. Reviewer and WP8 display qualification remain separate.",
+    "platform_cost_baselines": {
+      "mac-metal": "Capture-off 1920 × 1080 sunrise under shared load, with 5,267 visible props. Portable p50/p95 8.21/17.53 ms and Apple Tile 15.39/42.48 ms over 120 samples each. These separate takes are a tripwire, not a speed ranking or a display-cadence claim.",
+      "chrome-webgpu": "The same capture-off 1920 × 1080 stop under shared load with 5,267 visible props reports p50/p95 12.06/24.64 ms over 478 timestamped samples."
+    },
+    "evidence": ".orchestrate/evidence/SHOWCASE/WP10/README.md"
+  },
   "showcase_wp11": {
     "scope": "West lookout relief in the authored exit scene",
     "implementation": "The exit cooks its own west terrain with closed, bedded cliff sections along the fractured rim. Below it a wash opens between eroded rock banks toward separate dunes. The layout and Ground weather surface field both sample the shipped heightfield. The bare valley and six authored presets remain unchanged.",
