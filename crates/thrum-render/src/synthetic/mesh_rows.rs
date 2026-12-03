@@ -1,5 +1,10 @@
 //! CPU preparation and the shared publication handshake for live mesh rows.
 
+// Browser row publications hold WebGPU views on the same thread.
+#[cfg(target_arch = "wasm32")]
+use std::rc::Rc as ReaderRef;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc as ReaderRef;
 use std::sync::{Arc, Mutex};
 
 use super::SyntheticMesh;
@@ -130,18 +135,18 @@ pub struct RowPublicationIdentity {
 /// Generic row reader connected by the game to a publication owner.
 /// The frame host alone writes, switches and retires arena geometry.
 #[derive(Clone, Debug)]
-pub struct MeshRows(pub(super) Arc<Mutex<State>>);
+pub struct MeshRows(pub(super) ReaderRef<Mutex<State>>);
 
 impl PartialEq for MeshRows {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        ReaderRef::ptr_eq(&self.0, &other.0)
     }
 }
 
 impl MeshRows {
     /// Retain the prepared geometry's identity across device reconstruction.
     pub fn from_geometry(meshes: &[MeshRowGeometry]) -> Self {
-        Self(Arc::new(Mutex::new(State {
+        Self(ReaderRef::new(Mutex::new(State {
             next_publication: 0,
             report: MeshRowReport::default(),
             binding_limit: None,
@@ -157,7 +162,7 @@ impl MeshRows {
 
     /// Start with the same admitted geometry used by the scene's selection.
     pub fn new(meshes: Vec<SyntheticMesh>) -> Self {
-        Self(Arc::new(Mutex::new(State {
+        Self(ReaderRef::new(Mutex::new(State {
             next_publication: 0,
             report: MeshRowReport::default(),
             binding_limit: None,
