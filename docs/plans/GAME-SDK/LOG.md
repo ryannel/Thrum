@@ -1423,3 +1423,8 @@
 
 - A windowless named press now distinguishes a blocked control from an absent one. It looks behind the modal only to explain a refusal. Disabled or ambiguous matches within reach keep their own errors.
 - Both original items passed on the windowless Mac target. The new label and key checks, both the blocked and absent cases in the independent probe, and the previous offer regressions also passed. [Fresh evidence](../../../.orchestrate/evidence/GAME-SDK/WP33/fix-2/index.md)
+
+### WP6 revalidation after WP33
+
+- The original WP6.4 deadline case admitted at paused tick 0, awarded once at resumed tick 1 and did not repeat at tick 2. The original WP6.6 modal case opened Settings successfully, blocked the backdrop and delivered only the modal Confirm.
+- All eight WP6 commands passed on the WP33 checkout. WP6.7–WP6.9 retain the passing Metal and Chrome evidence under the approved resume scope. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/wp33-revalidation/index.md)

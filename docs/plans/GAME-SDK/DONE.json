@@ -926,8 +926,8 @@
           "statement": "The same context-free local action opens and closes a pause menu. Opening it suspends the play context, frees a mouse bound to Heading and routes direction and activation to the modal. Closing it restores the context and requests capture again. Outside a modal a local action chooses a card while the walk stick still moves the hero. An answer admitted under a pausing modal with only an unmarked reader produces one diagnostic naming its type, the wait and the rule modifier, then reaches that reader once on resume. Guard: public input, rule readback and TestScreen, including a repeated picture of the pending answer.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^modal_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/wp33-revalidation/WP6.4.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
@@ -946,8 +946,8 @@
           "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, show keyed cards A and B, describe them in order B, A, then choose B by key and read back B's value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/wp33-revalidation/WP6.6.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
