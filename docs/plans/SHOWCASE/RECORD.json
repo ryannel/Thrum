@@ -581,7 +581,7 @@
       }
     },
     "WP10": {
-      "definitions": "1d4377d6a792bfd77551956d427d60ff798d01c2f8e66d7533e009bd4e0089b9",
+      "definitions": "37f63c2a414b9cc0416ea89dbe4d345f4d95371d28345e59bba7cf88a302796d",
       "reviews": [
         {
           "verdict": "fail",
@@ -791,8 +791,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
-        "at": "2026-12-03T12:56:38Z"
+        "task": "SHOWCASE WP10 is Blocked: Needs Context. The close standing rocks now read (material A/B and both fast-yaw faces pass); ",
+        "at": "2026-12-03T18:19:50Z"
       }
     },
     "WP11": {
@@ -1144,11 +1144,15 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-03T12:56:38Z"
+    },
+    {
+      "task": "SHOWCASE WP10 is Blocked: Needs Context. The close standing rocks now read (material A/B and both fast-yaw faces pass); the remaining WP10.2/WP10.3 failure is the ordinary departure's foreground and lower slope: stones and scrub read as dotted lines on near-uniform sand. The builder asks whether WP10 may author exit-only forward soil base-colour transitions tied to the offline scatter layout, leaving geometry, the Ground surface field, the bare valley and WP12's west views unchanged. Read .orchestrate/evidence/SHOWCASE/WP10-handoff.md on build/showcase-14c99807 (8c83c0145673) and decide. The lead's constraint: this is WP10's fifth visual trial on the near valley, so approve at most one narrow, bounded change with a clear stop: if the whole ordinary departure still falls short of a plausible shipped-game look after it, park WP10's remaining visual items behind the V1 exit (as WP12 was) rather than open another trial, and say what WP8 then needs. Keep the 10,000-entity and culling contract, 480,000-triangle ceiling, cameras, weather witnesses, balloon loops and the two-rock binding.",
+      "at": "2026-12-03T18:19:50Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-03T12:56:38Z"
+    "at": "2026-12-03T18:19:50Z"
   },
   "design_history": [
     {

@@ -531,7 +531,7 @@
     {
       "id": "WP10",
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "ATMOSPHERE:WP18",
         "CONTENT-LOOP:WP9"
@@ -607,17 +607,7 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "Can the planner extend WP10 to author soil base-colour transitions in the forward exit, while leaving terrain geometry, the Ground surface field, the bare valley, and WP12\u2019s west views unchanged?",
-        "work": {
-          "commit": "8c83c0145673e3b0f873b4cf0170b0b2680aadde",
-          "branch": "build/showcase-14c99807",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/SHOWCASE/WP10-handoff.md"
-      }
+      "diagnoses": 1
     },
     {
       "id": "WP8",
