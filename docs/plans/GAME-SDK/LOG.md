@@ -1473,3 +1473,8 @@
 
 - Heading samples are absolute angles, not held directions. An obsolete heading cannot latch through an input-context change. A heading given in the active context while paused reaches the next eligible tick, like a captured mouse angle. Button and axis re-arm behavior is unchanged.
 - The paired guard and the reviewer's independent client matched rule values and committed digests when returning from the shop, on the first resumed tick and on the next fresh turn. All four windowless Mac item checks passed. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-6-fix/index.md)
+
+### WP28 seventh review repairs
+
+- The dev link now saves the latest absolute heading from the active input context even while the map samples as idle. Returning to the context samples the saved angle without a new turn. An explicit release clears it, and an out-of-context turn does not replace it.
+- The windowless Mac guard and the independent review client send pointer motion only to the mouse-driven game. Both games now match on the first active tick after the shop, including the committed digest. The guard also covers a turn queued during pause before a context switch, release while inactive, and replay. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-7-fix/index.md)
