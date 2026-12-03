@@ -2797,7 +2797,7 @@
         {
           "verdict": "fail",
           "commit": "3b19958ba20b892138750de4f0d715ebb350c90c",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-1.md",
           "items": {
             "WP28.1": "fail",
             "WP28.2": "fail",
@@ -2875,6 +2875,77 @@
             "turns": 1
           },
           "at": "2026-12-03T14:52:19Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "b79d23ac8f4db41384d36d8db55a1c10593024d1",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "fail",
+            "WP28.3": "fail",
+            "WP28.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "A tap made during pause fires on resume over the dev link",
+              "item": "WP28.3",
+              "different": "The former overwrite of pending events is fixed. The link now retains an edge that the paused device sampler suppresses.",
+              "repeat": false
+            },
+            {
+              "name": "Bounded entity reads disagree with TestGame after slot reuse",
+              "item": "WP28.2",
+              "different": "The bound selects entities in slot order after churn. The previous findings concerned field projection and bounded-list representation.",
+              "repeat": false
+            },
+            {
+              "name": "Per-player resources return debug text without selectable fields",
+              "item": "WP28.2",
+              "different": "List supports structured reads and entity projections now work. PerPlayer has its own Data implementation and still inherits the debug-string fallback.",
+              "repeat": false
+            },
+            {
+              "name": "Valid edits to optional and bounded-list fields are refused",
+              "item": "WP28.3",
+              "repeat": true
+            },
+            {
+              "name": "A dev edit cannot switch a derived enum field to another variant",
+              "item": "WP28.3",
+              "different": "The edit path treats the variant tag as a field of the current variant. This reproduces on a direct enum field with no optional or list wrapper.",
+              "repeat": false
+            },
+            {
+              "name": "Replacing a fixed-array field is refused",
+              "item": "WP28.3",
+              "different": "The fixed-size array adapter requires an element index to edit the array. This reproduces on a direct array field with no optional or bounded-list wrapper.",
+              "repeat": false
+            },
+            {
+              "name": "Catalog counts prefab entities with profiling off and hides the work",
+              "item": "WP28.4",
+              "different": "Phase-filtered rules now carry their phases. A separate catalog request runs the prefab census with its counter disabled.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28.1 passes. WP28.2, WP28.3 and WP28.4 fail. On the M3 Max, a tap made during pause fired on resume only when sent over the dev link. The inspector also returned a different bounded crowd result from `TestGame`, could not read or replace several supported field types, and counted enemies for a catalog request while reporting zero profiling work.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 143392,
+            "cached": 3504128,
+            "output": 12444,
+            "turns": 1
+          },
+          "at": "2026-12-03T15:52:46Z"
         }
       ],
       "authorised": {

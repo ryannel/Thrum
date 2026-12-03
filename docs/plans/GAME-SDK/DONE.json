@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1019,7 +1019,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-fix/WP28.1.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
         {
@@ -1033,8 +1033,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-fix/WP28.2.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-fix/admission-audit.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1066,65 +1066,54 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-fix/WP28.4.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Shared controls can be routed to a local settings type",
-          "item": "WP28.1",
-          "repeat": false
-        },
-        {
-          "name": "Frame-written local readouts are lost on reopen",
-          "item": "WP28.1",
-          "repeat": false
-        },
-        {
-          "name": "Committed reads return debug text for bounded lists",
-          "item": "WP28.2",
-          "repeat": false
-        },
-        {
-          "name": "Single-entity reads cannot select a component field",
-          "item": "WP28.2",
-          "repeat": false
-        },
-        {
-          "name": "A local link edit can commit a world tick",
+          "name": "A tap made during pause fires on resume over the dev link",
           "item": "WP28.3",
+          "different": "The former overwrite of pending events is fixed. The link now retains an edge that the paused device sampler suppresses.",
           "repeat": false
         },
         {
-          "name": "Button events before one tick overwrite one another",
-          "item": "WP28.3",
+          "name": "Bounded entity reads disagree with TestGame after slot reuse",
+          "item": "WP28.2",
+          "different": "The bound selects entities in slot order after churn. The previous findings concerned field projection and bounded-list representation.",
+          "repeat": false
+        },
+        {
+          "name": "Per-player resources return debug text without selectable fields",
+          "item": "WP28.2",
+          "different": "List supports structured reads and entity projections now work. PerPlayer has its own Data implementation and still inherits the debug-string fallback.",
           "repeat": false
         },
         {
           "name": "Valid edits to optional and bounded-list fields are refused",
           "item": "WP28.3",
+          "repeat": true
+        },
+        {
+          "name": "A dev edit cannot switch a derived enum field to another variant",
+          "item": "WP28.3",
+          "different": "The edit path treats the variant tag as a field of the current variant. This reproduces on a direct enum field with no optional or list wrapper.",
           "repeat": false
         },
         {
-          "name": "A phase-filtered rule is profiled without its phase",
+          "name": "Replacing a fixed-array field is refused",
+          "item": "WP28.3",
+          "different": "The fixed-size array adapter requires an element index to edit the array. This reproduces on a direct array field with no optional or bounded-list wrapper.",
+          "repeat": false
+        },
+        {
+          "name": "Catalog counts prefab entities with profiling off and hides the work",
           "item": "WP28.4",
-          "repeat": false
-        },
-        {
-          "name": "An invalid seat can terminate the game",
-          "repeat": false
-        },
-        {
-          "name": "The SDK's documented settings validation call no longer compiles",
-          "repeat": false
-        },
-        {
-          "name": "Integer settings readouts no longer compile",
+          "different": "Phase-filtered rules now carry their phases. A separate catalog request runs the prefab census with its counter disabled.",
           "repeat": false
         }
       ]
