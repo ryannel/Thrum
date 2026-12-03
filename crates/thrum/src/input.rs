@@ -495,7 +495,7 @@ impl ActionField for Button {
                 self.held = true;
                 self.released = true;
             }
-            crate::dev::ActionEdit::Steer { .. } => {
+            crate::dev::ActionEdit::Steer { .. } | crate::dev::ActionEdit::Heading { .. } => {
                 return Err(crate::Error::invalid(
                     "dev input",
                     "a button cannot be steered",
@@ -627,10 +627,19 @@ impl ActionField for Stick {
 impl ActionField for Heading {
     #[cfg(feature = "dev")]
     fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
-        let (turns, _) = edit.direction()?;
-        *self = Self::of(Angle::turns(turns));
-        // Zero turns is a direction, not a release.
-        Ok(*edit)
+        use crate::dev::ActionEdit;
+
+        let angle = match *edit {
+            ActionEdit::Release => {
+                *self = Self::default();
+                return Ok(ActionEdit::Release);
+            }
+            ActionEdit::Heading { angle } => angle,
+            _ => Angle::turns(edit.direction()?.0),
+        };
+        *self = Self::of(angle);
+        // An angle is a position, not a held direction, even at zero turns.
+        Ok(ActionEdit::Heading { angle })
     }
 
     const AXIS_BITS: usize = 0;

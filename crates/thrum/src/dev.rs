@@ -174,6 +174,12 @@ pub enum ActionEdit {
         #[serde(default)]
         y: f32,
     },
+    /// A typed absolute heading, normalized from a steering request.
+    #[serde(skip)]
+    Heading {
+        /// The angle supplied by the linked device.
+        angle: crate::Angle,
+    },
 }
 
 impl ActionEdit {

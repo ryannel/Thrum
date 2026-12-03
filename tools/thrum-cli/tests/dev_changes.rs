@@ -705,3 +705,68 @@ fn linked_zero_turns_matches_the_mouse_and_only_release_restores_its_heading() {
         assert_eq!(linked.oracle("tick")["game"], released);
     }
 }
+
+#[test]
+fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
+    let mut mouse = Game::start(true, None);
+    let mut linked = Game::start(true, None);
+    let aim = |linked: &mut Game, turns| {
+        linked.request(json!({
+            "request": "input", "seat": 0, "map": "Pad", "field": "aim",
+            "edit": {"kind": "steer", "x": turns},
+        }));
+    };
+    let paired = |linked: &mut Game, mouse: &mut Game, command| {
+        let linked = linked.oracle(command)["game"].take();
+        assert_eq!(linked, mouse.oracle(command)["game"], "{command}");
+        linked
+    };
+    for game in [&mut mouse, &mut linked] {
+        game.oracle("pointer_right");
+    }
+    aim(&mut linked, 0.25);
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([0, 1])
+    );
+    paired(&mut linked, &mut mouse, "shop");
+    // Requests received while this map has no active binding must not reappear.
+    aim(&mut linked, 0.0);
+    paired(&mut linked, &mut mouse, "tick");
+    paired(&mut linked, &mut mouse, "room");
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([0, 1])
+    );
+
+    aim(&mut linked, 0.5);
+    mouse.oracle("pointer_right");
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([-1, 0])
+    );
+
+    for game in [&mut mouse, &mut linked] {
+        game.request(json!({"request": "pause"}));
+    }
+    let paused = state(&mut linked);
+    aim(&mut linked, 0.0);
+    aim(&mut linked, 0.75);
+    mouse.oracle("pointer_right");
+    assert_eq!(state(&mut linked), paused, "input alone does not step time");
+    assert_eq!(state(&mut mouse), paused);
+    for game in [&mut mouse, &mut linked] {
+        game.request(json!({"request": "resume"}));
+    }
+    assert_eq!(
+        paired(&mut linked, &mut mouse, "tick")["facing"],
+        json!([0, -1])
+    );
+
+    aim(&mut linked, 0.0);
+    mouse.oracle("pointer_right");
+    let committed = paired(&mut linked, &mut mouse, "tick");
+    assert_eq!(committed["facing"], json!([1, 0]));
+    linked.oracle("rewind");
+    assert_eq!(linked.oracle("replay")["game"], committed);
+}

@@ -132,19 +132,21 @@ impl TestGame {
         };
         let screen = &self.screen.input;
         let roster = &self.authority.state.roster;
-        link.actions
-            .retain(|hold| roster.get(hold.player).is_some());
-
-        // Like a key held across a change of input context, an old down
-        // becomes idle, but must still be released before it can re-arm.
-        // Clear it before physical device sampling so we do not erase a new
-        // key press for the same action.
-        for hold in &mut link.actions {
+        link.actions.retain_mut(|hold| {
+            if roster.get(hold.player).is_none() {
+                return false;
+            }
+            // Clear controls that lost their context before sampling devices.
+            // Keys and axes must re-arm, but a heading has no held direction
+            // to release. Drop that expired sample instead of keeping a latch.
             if hold.epoch.is_some() && !hold.eligible(screen) {
-                self.sampler.neutralize_dev_control(hold, None)?;
+                self.sampler
+                    .neutralize_dev_control(hold, None)
+                    .expect("validated dev action");
                 hold.epoch = None;
             }
-        }
+            hold.epoch.is_some() || !matches!(hold.action.edit, ActionEdit::Heading { .. })
+        });
         if poll {
             self.sampler.poll_devices(screen);
         }
@@ -200,6 +202,17 @@ impl TestGame {
                     self.sampler
                         .dev_control(pending.player, &pending.action, None)?;
                     pending.action.edit = ActionEdit::Hold { edge: false };
+                }
+                ActionEdit::Heading { .. } => {
+                    if !eligible {
+                        continue;
+                    }
+                    self.sampler
+                        .dev_control(pending.player, &pending.action, None)?;
+                    if let Some(index) = previous {
+                        link.actions[index] = pending;
+                        continue;
+                    }
                 }
                 ActionEdit::Steer { .. } => {
                     if let Some(index) = previous {
@@ -444,9 +457,12 @@ impl TestGame {
             ));
         }
         let screen = &self.screen.input;
-        let epoch = (matches!(edit, ActionEdit::Release) || screen.accepts_play_presses())
-            .then(|| screen.binding_epoch(context))
-            .flatten();
+        // A captured mouse can update its angle while time is paused. Only
+        // controls that begin a hold or press need the screen's press gate.
+        let epoch = (matches!(edit, ActionEdit::Release | ActionEdit::Heading { .. })
+            || screen.accepts_play_presses())
+        .then(|| screen.binding_epoch(context))
+        .flatten();
         pending.push(LinkedAction {
             action,
             player,
