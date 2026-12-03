@@ -94,6 +94,21 @@ enum Step {
 }
 
 impl Step {
+    #[cfg(feature = "dev")]
+    fn profile_rule(&self) -> Option<(usize, Option<usize>, &Rule)> {
+        let (scene, phase, rule) = match self {
+            Self::Main(scene, phase, rule) | Self::Exit(scene, phase, rule) => {
+                (*scene, *phase, rule)
+            }
+            Self::EnterScene(scene, rule) => (*scene, None, rule),
+            Self::EnterPhase(scene, phase, rule) | Self::ExpiryRule(scene, phase, rule) => {
+                (*scene, Some(*phase), rule)
+            }
+            _ => return None,
+        };
+        Some((scene, phase, rule))
+    }
+
     fn signatures(&self) -> impl Iterator<Item = (&'static str, &Signature)> {
         let (rule, duration) = match self {
             Self::Main(_, _, rule)
@@ -1042,7 +1057,14 @@ impl Program {
             }
         }
         call.marked_reader = rule.even_when_paused;
-        self.invoke(&mut rule.invoke, stage, call)
+        #[cfg(feature = "dev")]
+        let start = call.profile.map(crate::dev::Profile::clock);
+        let result = self.invoke(&mut rule.invoke, stage, call);
+        #[cfg(feature = "dev")]
+        if let (Some(profile), Some(start)) = (call.profile, start) {
+            profile.record(call.world.system_id().0 as usize, start);
+        }
+        result
     }
 
     fn install(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
@@ -1133,6 +1155,88 @@ impl Program {
         &self.slots[0].bindings
     }
 
+    #[cfg(feature = "dev")]
+    fn admit_dev_edit(&self, call: &mut Call<'_, '_, '_>, edit: &crate::dev::WorldEdit) -> Result {
+        use crate::dev::WorldEdit;
+
+        if let WorldEdit::Resource(value) = edit {
+            return call.candidate.state.resources.admit_setting(value.as_ref());
+        }
+        let world = call.world.read();
+        if !call.candidate.entities_valid {
+            collect_entities(
+                &world,
+                Arc::get_mut(&mut call.candidate.entities).expect("directory loans ended"),
+            );
+            call.candidate.entities_valid = true;
+        }
+        let entities = Arc::clone(&call.candidate.entities);
+        let mut changes = call.slot.scratch.lock().expect("dev edit scratch");
+        changes.reset();
+        changes.prepare_player_edits(call.candidate, &entities, world.capacity());
+        let result = (|| {
+            match edit {
+                WorldEdit::Component(entity, value) => value.apply(*entity, &mut changes),
+                WorldEdit::Spawn(prefab) => changes.dev_spawn(prefab)?,
+                WorldEdit::Despawn(entity) => {
+                    if !changes.retire(*entity) {
+                        return Err(Error::invalid("dev edit", "entity is no longer alive"));
+                    }
+                }
+                WorldEdit::Resource(_) => unreachable!("resource edits are not structural"),
+            }
+            changes.finish_dev(call.candidate, &world, &call.slot.bindings, &self.columns)
+        })();
+        changes.release_directory();
+        if result.is_ok() {
+            changes.submit(
+                &world,
+                &call.slot.bindings,
+                call.slot.permit.as_ref().expect("admission structure"),
+                call.candidate,
+                call.edits,
+            );
+        }
+        changes.return_prefab_buffers();
+        result
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn profile_rows(
+        &self,
+        scene: usize,
+        profile: &crate::dev::Profile,
+    ) -> Vec<crate::dev::RuleTime> {
+        let mut rows: Vec<_> = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| {
+                let step = slot.step.lock().expect("rule slot");
+                let (at, phase, rule) = step.profile_rule()?;
+                (scene == at).then(|| {
+                    (
+                        rule.written_order,
+                        crate::dev::RuleTime {
+                            scene: self.scenes[scene].label,
+                            phase: phase
+                                .map(|phase| self.names.0[scene].phase_values[phase].read_fields()),
+                            rule: rule.invoke.name,
+                            nanos: profile.nanos(index),
+                        },
+                    )
+                })
+            })
+            .collect();
+        rows.sort_unstable_by_key(|row| row.0);
+        rows.into_iter().map(|(_, row)| row).collect()
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn profile_slots(&self) -> usize {
+        self.slots.len()
+    }
+
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         let has_roster_edits = !authority.inputs.roster.is_empty();
         if let Some(request) = &authority.inputs.scene {
@@ -1166,6 +1270,10 @@ impl Program {
                 requests.next = Some(Transition::Scene(target, Arc::clone(request)));
             }
         }
+        #[cfg(feature = "dev")]
+        if let Some(edit) = &authority.inputs.edit {
+            self.admit_dev_edit(call, edit)?;
+        }
         let state = &mut call.candidate.state;
         if let Some(request) = authority.inputs.pause {
             let pause = state
@@ -1175,6 +1283,15 @@ impl Program {
                     ..crate::runtime::PauseState::default()
                 });
             pause.by = request.then_some(crate::Player::FIRST);
+        }
+        for setting in &authority.inputs.settings {
+            state.resources.admit_setting(setting.as_ref())?;
+        }
+        #[cfg(feature = "dev")]
+        if authority.inputs.time_step
+            && let Some(pause) = &mut state.pause
+        {
+            pause.by = None;
         }
         let paused = state.paused();
         call.candidate.admission_paused = Some(paused);
@@ -1189,6 +1306,7 @@ impl Program {
             && authority.inputs.command.is_none()
             && authority.inputs.scene.is_none()
             && authority.inputs.replies.is_empty()
+            && !authority.inputs.admits_settings_or_edit()
         {
             return Ok(());
         }
@@ -1347,7 +1465,8 @@ impl Program {
             || authority.inputs.scene.is_some()
             || authority.inputs.command.is_some()
             || !authority.inputs.replies.is_empty()
-            || !authority.inputs.roster.is_empty();
+            || !authority.inputs.roster.is_empty()
+            || authority.inputs.admits_settings_or_edit();
         match step {
             Step::Manual => {
                 let mut operation = authority.operation.lock().expect("operation");
@@ -1507,7 +1626,15 @@ impl Program {
                 call.candidate.state.phase_clock.remaining = Some(time.ticks(self.rate).max(1));
             }
             Step::Deal(when_scene, deal) if *when_scene == scene => self.deal(&mut deal.0, call)?,
-            Step::FinishRules => self.finish_rules(call)?,
+            Step::FinishRules => {
+                self.finish_rules(call)?;
+                #[cfg(feature = "dev")]
+                if authority.inputs.time_step
+                    && let Some(pause) = &mut call.candidate.state.pause
+                {
+                    pause.by = Some(crate::Player::FIRST);
+                }
+            }
             _ => {}
         }
         Ok(())
@@ -1664,6 +1791,8 @@ struct Call<'a, 'w, 'e> {
     candidate: &'a mut Candidate,
     edits: &'a mut EditWriter<'e, Candidate>,
     marked_reader: bool,
+    #[cfg(feature = "dev")]
+    profile: Option<&'a crate::dev::Profile>,
     player: Option<(crate::Player, Option<crate::Entity>)>,
 }
 
@@ -1689,6 +1818,12 @@ fn dispatch(
 ) -> Result {
     let slot = &authority.program.slots[world.system_id().0 as usize];
     let mut step = slot.step.lock().expect("rule slot");
+    #[cfg(feature = "dev")]
+    if world.system_id().0 == 0
+        && let Some(profile) = authority.profile.as_ref().filter(|profile| profile.active)
+    {
+        profile.begin_tick();
+    }
     authority.program.execute(
         authority,
         &mut step,
@@ -1701,6 +1836,8 @@ fn dispatch(
             edits,
             marked_reader: false,
             player: None,
+            #[cfg(feature = "dev")]
+            profile: authority.profile.as_ref().filter(|profile| profile.active),
         },
     )
 }

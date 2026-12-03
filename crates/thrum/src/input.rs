@@ -350,6 +350,12 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     /// fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
     /// ```
     const ACTION_BYTES: usize;
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_control(&mut self, field: &str, _: &crate::dev::ActionEdit) -> Result {
+        Err(crate::Error::invalid(field, "no input action by that name"))
+    }
+
     /// Write the sampled fields in declaration order.
     #[doc(hidden)]
     ///
@@ -409,6 +415,15 @@ pub trait LocalActions: crate::frame::input::ScreenActions + Default {}
 /// assert_eq!(<Axis as ActionField>::AXIS_BITS, 16);
 /// ```
 pub trait ActionField: Clone + Default {
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_control(&mut self, _: &crate::dev::ActionEdit) -> Result {
+        Err(crate::Error::invalid(
+            "dev input",
+            "that value is not a bound action",
+        ))
+    }
+
     ///
     /// ```
     /// fn bits<A: ::thrum::__derive::ActionField>() -> usize { A::AXIS_BITS }
@@ -455,6 +470,35 @@ pub trait ActionField: Clone + Default {
 }
 
 impl ActionField for Button {
+    #[cfg(feature = "dev")]
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+        match *edit {
+            crate::dev::ActionEdit::Hold { edge } => {
+                self.held = true;
+                self.released = false;
+                if edge {
+                    self.presses = self.presses.wrapping_add(1) & 3;
+                }
+            }
+            crate::dev::ActionEdit::Release => {
+                self.held = false;
+                self.released = false;
+            }
+            crate::dev::ActionEdit::Press => {
+                self.presses = self.presses.wrapping_add(1) & 3;
+                self.held = true;
+                self.released = true;
+            }
+            crate::dev::ActionEdit::Steer { .. } => {
+                return Err(crate::Error::invalid(
+                    "dev input",
+                    "a button cannot be steered",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     const AXIS_BITS: usize = 3;
     const ACTION_BYTES: usize = 0;
 
@@ -514,6 +558,13 @@ fn unpack_axis(cursor: &mut Cursor<'_>) -> Num {
 }
 
 impl ActionField for Axis {
+    #[cfg(feature = "dev")]
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+        let (x, _) = edit.direction()?;
+        *self = Self::of(x);
+        Ok(())
+    }
+
     const AXIS_BITS: usize = 16;
     const ACTION_BYTES: usize = 0;
     fn pack(&self, cursor: &mut Cursor<'_>) {
@@ -532,6 +583,13 @@ impl ActionField for Axis {
 }
 
 impl ActionField for Stick {
+    #[cfg(feature = "dev")]
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+        let (x, y) = edit.direction()?;
+        *self = Self::toward(vec2(x, y));
+        Ok(())
+    }
+
     const AXIS_BITS: usize = 32;
     const ACTION_BYTES: usize = 0;
     fn pack(&self, cursor: &mut Cursor<'_>) {
@@ -553,6 +611,13 @@ impl ActionField for Stick {
 }
 
 impl ActionField for Heading {
+    #[cfg(feature = "dev")]
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+        let (turns, _) = edit.direction()?;
+        *self = Self::of(Angle::turns(turns));
+        Ok(())
+    }
+
     const AXIS_BITS: usize = 0;
     const ACTION_BYTES: usize = 4;
     fn pack(&self, cursor: &mut Cursor<'_>) {

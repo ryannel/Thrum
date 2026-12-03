@@ -12,6 +12,21 @@ use crate::{Component, Data, Error, Result, Transform2d, Transform3d, data::Stor
 
 type ErasedPermit = Box<dyn Any + Send + Sync>;
 
+#[cfg(feature = "dev")]
+type InspectColumn = fn(
+    &Bindings,
+    &thrum_core::sim::WorldRead<'_>,
+    thrum_core::Handle,
+) -> Option<crate::dev::FieldValue>;
+#[cfg(feature = "dev")]
+type PrepareComponentEdit = fn(
+    &Bindings,
+    &thrum_core::sim::WorldRead<'_>,
+    thrum_core::Handle,
+    &[String],
+    &crate::dev::FieldValue,
+) -> Result<std::sync::Arc<dyn crate::dev::ComponentEdit>>;
+
 #[derive(Clone, Copy)]
 #[doc(hidden)]
 /// A registered component storage column.
@@ -25,6 +40,10 @@ pub struct Column {
     pub(crate) name: &'static str,
     pub(crate) stage: fn(usize) -> Box<dyn crate::prefab::staging::StagedColumn>,
     schema: fn() -> ComponentSchemaId,
+    #[cfg(feature = "dev")]
+    pub(crate) inspect: InspectColumn,
+    #[cfg(feature = "dev")]
+    pub(crate) edit: PrepareComponentEdit,
     register: fn(&mut ComponentRegistry, ComponentSchemaId) -> Result,
     pub(crate) publish: fn(&mut ComponentRegistry, bool) -> Result,
     bind: fn(&GameRuntime<crate::runtime::Authority>, SystemId, AccessMode) -> Binding,
@@ -37,6 +56,29 @@ impl Column {
             type_id: TypeId::of::<T>(),
             name: type_name::<T>(),
             stage: crate::prefab::staging::Values::<T>::allocate,
+            #[cfg(feature = "dev")]
+            inspect: |bindings, world, handle| {
+                world
+                    .with(bindings.read::<T>(), handle, |stored| stored.0.dev_read())
+                    .ok()
+            },
+            #[cfg(feature = "dev")]
+            edit: |bindings, world, handle, field, value| {
+                if TypeId::of::<T>() == TypeId::of::<crate::Player>()
+                    || TypeId::of::<T>() == TypeId::of::<crate::prefab::Origin>()
+                {
+                    return Err(Error::invalid(
+                        type_name::<T>(),
+                        "the engine owns that component",
+                    ));
+                }
+                let mut next = world
+                    .with(bindings.read::<T>(), handle, |stored| stored.0.clone())
+                    .map_err(|error| Error::invalid(type_name::<T>(), error.to_string()))?;
+                next.dev_edit(field, value)?;
+                crate::runtime::check_value(&next)?;
+                Ok(std::sync::Arc::new(crate::dev::SetComponent(next)))
+            },
             schema: || {
                 ComponentSchemaId(crate::data::schema_hash(
                     T::SCHEMA_ID,

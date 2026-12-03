@@ -31,7 +31,7 @@
 mod display;
 mod file;
 mod json;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "native-panel"))]
 pub mod macos;
 
 use std::{fmt, ops::RangeInclusive};

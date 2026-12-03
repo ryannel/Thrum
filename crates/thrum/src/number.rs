@@ -255,6 +255,21 @@ impl Data for Num {
         self.0.encode(writer.digest);
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::Value::from(self.float())
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        let number = crate::dev::scalar::<f32>(field, value)?;
+        if !number.is_finite() {
+            return Err(crate::Error::invalid("Num", "expected a finite number"));
+        }
+        *self = number.into();
+        Ok(())
+    }
+
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         Number::decode(reader.0).map(Self).map_err(|_| InvalidData)
     }

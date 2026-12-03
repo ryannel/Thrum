@@ -71,6 +71,24 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     #[doc(hidden)]
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData>;
 
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::Value::String(format!("{self:?}"))
+    }
+
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_field(&self, field: &[String]) -> crate::Result<crate::dev::FieldValue> {
+        crate::dev::select_field(self.dev_read(), field)
+    }
+
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_edit(&mut self, field: &[String], _: &crate::dev::FieldValue) -> crate::Result {
+        Err(crate::dev::field_missing(field))
+    }
+
     /// Synchronize seat-indexed resource fields with the current roster.
     #[doc(hidden)]
     ///
@@ -376,6 +394,21 @@ macro_rules! profile_data {
                 self.encode(writer.digest);
             }
 
+            #[cfg(feature = "dev")]
+            fn dev_read(&self) -> crate::dev::FieldValue {
+                serde_json::to_value(self).unwrap_or_else(|_| serde_json::Value::String(self.to_string()))
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+                *self = crate::dev::scalar(field, value).or_else(|error| {
+                    if field.is_empty() {
+                        value.as_str().and_then(|value| value.parse::<Self>().ok()).ok_or(error)
+                    } else { Err(error) }
+                })?;
+                Ok(())
+            }
+
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
                 Self::decode(reader.0).map_err(|_| InvalidData)
             }
@@ -423,6 +456,34 @@ impl<T: Data> Data for Option<T> {
         bool::read(reader)?.then(|| T::read(reader)).transpose()
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        self.as_ref()
+            .map_or(serde_json::Value::Null, Data::dev_read)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_field(&self, field: &[String]) -> crate::Result<crate::dev::FieldValue> {
+        if let Some(value) = self {
+            value.dev_field(field)
+        } else if field.is_empty() {
+            Ok(serde_json::Value::Null)
+        } else {
+            Err(crate::dev::field_missing(field))
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        if field.is_empty() && value.is_null() {
+            *self = None;
+            return Ok(());
+        }
+        self.as_mut()
+            .ok_or_else(|| crate::dev::field_missing(field))?
+            .dev_edit(field, value)
+    }
+
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         if let Some(value) = self {
             value.update_players(players, new_tick);
@@ -455,6 +516,37 @@ impl<T: Data, const N: usize> Data for [T; N] {
         Ok(items.map(|item| item.expect("all array items decoded")))
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::Value::Array(self.iter().map(Data::dev_read).collect())
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_field(&self, field: &[String]) -> crate::Result<crate::dev::FieldValue> {
+        let Some((index, rest)) = field.split_first() else {
+            return Ok(self.dev_read());
+        };
+        index
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| self.get(index))
+            .ok_or_else(|| crate::dev::field_missing(field))?
+            .dev_field(rest)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        let Some((index, rest)) = field.split_first() else {
+            return Err(crate::dev::field_missing(field));
+        };
+        index
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| self.get_mut(index))
+            .ok_or_else(|| crate::dev::field_missing(field))?
+            .dev_edit(rest, value)
+    }
+
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         for value in self {
             value.update_players(players, new_tick);
@@ -478,6 +570,28 @@ macro_rules! tuple_data {
 
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
                 Ok(($($ty::read(reader)?,)+))
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_read(&self) -> crate::dev::FieldValue {
+                serde_json::Value::Array(vec![$(self.$index.dev_read()),+])
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_field(&self, field: &[String]) -> crate::Result<crate::dev::FieldValue> {
+                match field.split_first() {
+                    None => Ok(self.dev_read()),
+                    $(Some((index, rest)) if index == stringify!($index) => self.$index.dev_field(rest),)+
+                    _ => Err(crate::dev::field_missing(field)),
+                }
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+                match field.split_first() {
+                    $(Some((index, rest)) if index == stringify!($index) => self.$index.dev_edit(rest, value),)+
+                    _ => Err(crate::dev::field_missing(field)),
+                }
             }
 
             fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
@@ -535,3 +649,25 @@ enum Stage { Play, Finished }
 ```
 "
 );
+
+/// Emit reflection adapter methods only when the game enables the dev link.
+///
+/// ```
+/// thrum::__derive::dev_fields! { const DEV_ONLY: bool = true; }
+/// ```
+#[doc(hidden)]
+#[cfg(feature = "dev")]
+#[macro_export]
+macro_rules! __thrum_dev_fields { ($($methods:item)*) => { $($methods)* }; }
+
+/// Omit reflection adapter methods when the game disables the dev link.
+///
+/// ```
+/// thrum::__derive::dev_fields! { const DEV_ONLY: bool = true; }
+/// ```
+#[doc(hidden)]
+#[cfg(not(feature = "dev"))]
+#[macro_export]
+macro_rules! __thrum_dev_fields {
+    ($($methods:item)*) => {};
+}

@@ -16,6 +16,12 @@ pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     fn describe(&self) -> String;
+    #[cfg(feature = "dev")]
+    fn read_fields(&self) -> crate::dev::FieldValue;
+    #[cfg(feature = "dev")]
+    fn read_field(&self, field: &[String]) -> Result<crate::dev::FieldValue>;
+    #[cfg(feature = "dev")]
+    fn edit_field(&mut self, field: &[String], value: &crate::dev::FieldValue) -> Result;
     fn schema(&self) -> u128;
     fn name(&self) -> &'static str;
     fn any(&self) -> &dyn Any;
@@ -35,6 +41,18 @@ impl<T: Data> Value for T {
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     fn describe(&self) -> String {
         format!("{self:?}")
+    }
+    #[cfg(feature = "dev")]
+    fn read_fields(&self) -> crate::dev::FieldValue {
+        self.dev_read()
+    }
+    #[cfg(feature = "dev")]
+    fn read_field(&self, field: &[String]) -> Result<crate::dev::FieldValue> {
+        self.dev_field(field)
+    }
+    #[cfg(feature = "dev")]
+    fn edit_field(&mut self, field: &[String], value: &crate::dev::FieldValue) -> Result {
+        self.dev_edit(field, value)
     }
     fn schema(&self) -> u128 {
         T::SCHEMA_ID
@@ -182,6 +200,38 @@ impl Resources {
         {
             *current = value;
         }
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn named(&self, name: &str) -> Result<&dyn Value> {
+        let mut values = self
+            .active()
+            .filter(|slot| crate::dev::names_match(slot.value.name(), name));
+        let found = values
+            .next()
+            .ok_or_else(|| crate::Error::invalid(name, "no active resource by that name"))?;
+        if values.any(|slot| slot.value.id() != found.value.id()) {
+            return Err(crate::Error::invalid(
+                name,
+                "ambiguous resource, use its full name",
+            ));
+        }
+        Ok(found.value.as_ref())
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_names(&self) -> impl Iterator<Item = &'static str> {
+        self.active().map(|slot| slot.value.name())
+    }
+
+    pub(crate) fn admit_setting(&mut self, value: &dyn Value) -> Result {
+        let slot = self
+            .0
+            .iter_mut()
+            .find(|slot| slot.active && slot.value.id() == value.id())
+            .ok_or_else(|| crate::Error::invalid(value.name(), "shared setting is not active"))?;
+        value.copy_to(slot.value.as_mut());
+        Ok(())
     }
 
     pub(crate) fn install(&mut self, value: &dyn Value, local: bool) {
@@ -679,6 +729,8 @@ pub(crate) enum Operation {
 }
 
 pub(crate) struct Authority {
+    #[cfg(feature = "dev")]
+    pub(crate) profile: Option<crate::dev::Profile>,
     pub(crate) state: State,
     pub(crate) events: EventBuffers,
     pub(crate) operation: Mutex<Operation>,

@@ -74,6 +74,8 @@ impl Names {
 
 #[derive(Default)]
 pub(crate) struct Definition {
+    #[cfg(feature = "dev")]
+    written_rules: usize,
     pub(crate) label: &'static str,
     pub(crate) resources: Vec<ValueRef>,
     pub(crate) space_cell: Option<crate::CellSize>,
@@ -97,6 +99,29 @@ pub(crate) struct Definition {
 }
 
 impl Definition {
+    #[cfg(feature = "dev")]
+    fn remember_rule_order(&mut self, rule: &mut Rule) {
+        rule.written_order = self.written_rules;
+        self.written_rules += 1;
+    }
+
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(
+            clippy::unused_self,
+            reason = "only dev builds retain authored rule order"
+        )
+    )]
+    fn authored_rules<M>(&mut self, authored: impl Rules<M>) -> Vec<Rule> {
+        let mut rules = Vec::new();
+        authored.into_rules(&mut rules);
+        #[cfg(feature = "dev")]
+        for rule in &mut rules {
+            self.remember_rule_order(rule);
+        }
+        rules
+    }
+
     pub(crate) fn callback_names(&self, names: &mut Vec<&'static str>) {
         fn list_rules<'a>(
             rules: impl IntoIterator<Item = &'a Rule>,
@@ -329,12 +354,14 @@ impl<S: SceneType> Scene<S> {
 
     #[doc = scene_example!("Append rules that run as the scene is entered.", "scene.on_enter(|tick: Tick| { let _ = tick.number(); });")]
     pub fn on_enter<M>(&mut self, rules: impl Rules<M>) {
-        rules.into_rules(&mut self.definition.enter);
+        let rules = self.definition.authored_rules(rules);
+        self.definition.enter.extend(rules);
     }
 
     #[doc = scene_example!("Append rules that run before this scene is left.", "scene.on_exit(|| {});")]
     pub fn on_exit<M>(&mut self, rules: impl Rules<M>) {
-        rules.into_rules(&mut self.definition.exit);
+        let rules = self.definition.authored_rules(rules);
+        self.definition.exit.extend(rules);
     }
 
     #[doc = scene_example!("Append rules in written order.", "fn advance(_: Tick) {}", "scene.rules(advance);")]
@@ -347,8 +374,7 @@ impl<S: SceneType> Scene<S> {
     /// scene.rules(move || { score += 1; });
     /// ```
     pub fn rules<M>(&mut self, rules: impl Rules<M>) {
-        let mut list = Vec::new();
-        rules.into_rules(&mut list);
+        let list = self.definition.authored_rules(rules);
         self.definition
             .main
             .extend(list.into_iter().map(|rule| (None, rule)));
@@ -426,7 +452,8 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
         reason = "each phase declaration takes effect even when it ends a chain"
     )]
     pub fn on_enter<M>(self, rules: impl Rules<M>) -> Self {
-        rules.into_rules(&mut self.definition.phases[self.index].enter);
+        let rules = self.definition.authored_rules(rules);
+        self.definition.phases[self.index].enter.extend(rules);
         self
     }
 
@@ -436,7 +463,8 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
         reason = "each phase declaration takes effect even when it ends a chain"
     )]
     pub fn on_exit<M>(self, rules: impl Rules<M>) -> Self {
-        rules.into_rules(&mut self.definition.phases[self.index].exit);
+        let rules = self.definition.authored_rules(rules);
+        self.definition.phases[self.index].exit.extend(rules);
         self
     }
 
@@ -446,8 +474,7 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
         reason = "each phase declaration takes effect even when it ends a chain"
     )]
     pub fn rules<M>(self, rules: impl Rules<M>) -> Self {
-        let mut list = Vec::new();
-        rules.into_rules(&mut list);
+        let list = self.definition.authored_rules(rules);
         self.definition
             .main
             .extend(list.into_iter().map(|rule| (Some(self.index), rule)));
@@ -477,8 +504,7 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
 
     #[doc = scene_example!("Run a rule once after the deadline tick's other rules.", "fn finish(_: Tick) {}", "scene.phase(Stage::Play).lasts(seconds(4)).then_run(finish);")]
     pub fn then_run<M>(self, rule: impl Rules<M>) {
-        let mut list = Vec::new();
-        rule.into_rules(&mut list);
+        let list = self.definition.authored_rules(rule);
         self.definition.phases[self.index].expiry = Some(Expiry::Run(list));
     }
 }

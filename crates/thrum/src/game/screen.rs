@@ -212,6 +212,8 @@ impl TestGame {
             &page,
             alpha,
         )?;
+        self.persist_settings()?;
+        let screen = &mut self.screen;
         if let Some(mut camera) = screen.value::<crate::Camera2d>() {
             camera.advance(dt);
             screen.set_value(camera);
@@ -231,7 +233,7 @@ impl TestGame {
 /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 /// let _screen = game.screen();
 /// ```
-pub struct TestScreen<'t>(&'t mut TestGame);
+pub struct TestScreen<'t>(pub(super) &'t mut TestGame);
 
 impl TestScreen<'_> {
     /// Offer a physical key transition to the screen.

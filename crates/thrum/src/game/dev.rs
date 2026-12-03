@@ -1,0 +1,465 @@
+use std::collections::{BTreeMap, HashMap};
+
+use serde_json::{Value, json};
+use thrum_core::{Handle, sim::WorldRead};
+
+use super::TestGame;
+use crate::{
+    Entity, Error, Result,
+    dev::{self, ActionEdit, Address, Connection, Envelope, Group, Request, WorldEdit},
+    prefab::Origin,
+    rule::access::Column,
+};
+
+impl TestGame {
+    /// Connect a windowless development game to the tool's loopback address.
+    ///
+    /// ```
+    /// # use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// let _result = game.__dev_connect("127.0.0.1:5555".parse().unwrap());
+    /// ```
+    ///
+    /// # Errors
+    /// The address is not on loopback or the tool cannot be reached.
+    #[doc(hidden)]
+    pub fn __dev_connect(&mut self, address: std::net::SocketAddr) -> Result {
+        let address = Address::loopback(address)?;
+        self.dev_link =
+            Some(Box::new(Connection::open(address).map_err(|error| {
+                Error::invalid("dev link", error.to_string())
+            })?));
+        if let Some(profile) = &mut self.authority.profile {
+            profile.active = false;
+        }
+        Ok(())
+    }
+
+    /// Service available requests between ticks. Returns whether the tool is still attached.
+    ///
+    /// ```
+    /// # use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(!game.__dev_pump());
+    /// ```
+    #[doc(hidden)]
+    pub fn __dev_pump(&mut self) -> bool {
+        let Some(link) = &mut self.dev_link else {
+            return false;
+        };
+        for Envelope { id, request } in link.receive() {
+            let response = match self.dev_request(id, request) {
+                Ok(result) => json!({"id": id, "tick": self.runtime.tick(), "result": result}),
+                Err(error) => {
+                    json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string()})
+                }
+            };
+            self.dev_link
+                .as_mut()
+                .expect("attached tool")
+                .send(&response);
+        }
+        let link = self.dev_link.as_mut().expect("attached tool");
+        link.flush();
+        if link.closed() {
+            self.dev_link = None;
+            if let Some(profile) = &mut self.authority.profile {
+                profile.active = false;
+            }
+            return false;
+        }
+        true
+    }
+
+    pub(super) fn publish_dev_tick(&mut self) {
+        let Some(link) = &self.dev_link else {
+            return;
+        };
+        if link.watches.is_empty() && link.profiles.is_empty() {
+            return;
+        }
+        let tick = self.runtime.tick();
+        let world = self.runtime.read();
+        let mut messages: Vec<_> = link.watches.iter().map(|(id, (entity, names))| {
+            let result = self.dev_entity_columns(names).map(|columns| {
+                world.handle(entity.stable()).map(|handle| self.dev_row(&world, handle, *entity, &columns))
+            });
+            match result {
+                Ok(result) => json!({"id": id, "event": "entity", "tick": tick, "result": result}),
+                Err(error) => json!({"id": id, "event": "entity", "tick": tick, "error": error.to_string()}),
+            }
+        }).collect();
+
+        if !link.profiles.is_empty() {
+            let profile = self.authority.profile.as_ref().expect("active profile");
+            let program = &self.authority.program;
+            let prefabs = self.dev_prefab_counts(Some(profile));
+            let rules = program.profile_rows(self.authority.state.scene, profile);
+            let result = json!({"rules": rules, "prefabs": prefabs});
+            messages.extend(
+                link.profiles.iter().map(
+                    |id| json!({"id": id, "event": "profile", "tick": tick, "result": result}),
+                ),
+            );
+        }
+        let link = self.dev_link.as_mut().expect("attached tool");
+        for message in messages {
+            link.send(&message);
+        }
+        link.flush();
+    }
+
+    pub(super) fn sample_dev_actions(&mut self) -> Result {
+        let Some(link) = &mut self.dev_link else {
+            return Ok(());
+        };
+        if self.authority.state.paused()
+            && !self.inputs.time_step
+            && self.inputs.pause != Some(false)
+        {
+            return Ok(());
+        }
+        let roster = &self.authority.state.roster;
+        for action in &mut link.actions {
+            if let Some(entry) = roster.occupant(action.seat) {
+                self.sampler.dev_control(entry.player, action)?;
+                if let ActionEdit::Hold { edge } = &mut action.edit {
+                    *edge = false;
+                }
+            }
+        }
+        link.actions.retain(|action| {
+            roster.occupant(action.seat).is_some()
+                && !matches!(action.edit, ActionEdit::Release | ActionEdit::Press)
+        });
+        Ok(())
+    }
+
+    fn dev_request(&mut self, id: u64, request: Request) -> Result<Value> {
+        match request {
+            Request::Status => Ok(json!({
+                "paused": self.authority.state.paused(),
+                "game_tick": self.authority.state.tick_number(self.runtime.tick()),
+                "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
+            })),
+            Request::Entities {
+                group,
+                components,
+                limit,
+            } => self.dev_entities(group, &components, limit),
+            Request::Entity { entity, components } => {
+                let (entity, handle) = self.dev_entity(&entity)?;
+                Ok(self.dev_row(
+                    &self.runtime.read(),
+                    handle,
+                    entity,
+                    &self.dev_entity_columns(&components)?,
+                ))
+            }
+            Request::Resource { name, field } => self.dev_resource(&name)?.read_field(&field),
+            Request::Catalog => Ok(json!({
+                "prefabs": self.dev_prefab_counts(None),
+                "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
+                "resources": self.authority.state.resources.dev_names().collect::<Vec<_>>(),
+            })),
+            Request::Settings => {
+                let mut document: Value =
+                    serde_json::from_str(&self.settings_panel(true)?.0.describe_json())
+                        .map_err(|error| Error::invalid("settings panel", error.to_string()))?;
+                for control in document["controls"]
+                    .as_array_mut()
+                    .expect("typed controls array")
+                {
+                    let group = control["group"].as_str().expect("typed controls group");
+                    let local = crate::settings::local_named(&self.local_settings, group).is_some();
+                    control["owner"] = Value::from(if local { "local" } else { "shared" });
+                }
+                Ok(document)
+            }
+            Request::WatchEntity { entity, components } => {
+                let (entity, _) = self.dev_entity(&entity)?;
+                self.dev_entity_columns(&components)?;
+                self.dev_link
+                    .as_mut()
+                    .expect("attached tool")
+                    .watches
+                    .insert(id, (entity, components));
+                Ok(Value::Null)
+            }
+            Request::WatchProfile => {
+                self.dev_link
+                    .as_mut()
+                    .expect("attached tool")
+                    .profiles
+                    .insert(id);
+                self.authority
+                    .profile
+                    .get_or_insert_with(|| {
+                        dev::Profile::new(self.authority.program.profile_slots())
+                    })
+                    .active = true;
+                Ok(Value::Null)
+            }
+            Request::Stop { subscription } => {
+                let link = self.dev_link.as_mut().expect("attached tool");
+                link.watches.remove(&subscription);
+                link.profiles.remove(&subscription);
+                if let Some(profile) = &mut self.authority.profile {
+                    profile.active = !link.profiles.is_empty();
+                }
+                Ok(Value::Null)
+            }
+            Request::SetComponent {
+                entity,
+                name,
+                field,
+                value,
+            } => {
+                let (entity, handle) = self.dev_entity(&entity)?;
+                let program = &self.authority.program;
+                let replace = (self.dev_column(&name)?.edit)(
+                    program.spatial_bindings(),
+                    &self.runtime.read(),
+                    handle,
+                    &field,
+                    &value,
+                )?;
+                self.dev_admit(WorldEdit::Component(entity, replace))
+            }
+            Request::SetResource { name, field, value } => {
+                let current = self.dev_resource(&name)?;
+                if self
+                    .shared_settings
+                    .iter()
+                    .any(|entry| entry.kind == current.id())
+                {
+                    return Err(Error::invalid(
+                        name,
+                        "use the setting control for a shared setting",
+                    ));
+                }
+                let mut next = current.copy_box();
+                next.edit_field(&field, &value)?;
+                crate::runtime::check_value(next.as_ref())?;
+                self.dev_admit(WorldEdit::Resource(next.into()))
+            }
+            Request::Spawn { prefab } => self.dev_admit(WorldEdit::Spawn(
+                self.authority.program.prefabs.spawn_named(&prefab)?,
+            )),
+            Request::Despawn { entity } => {
+                self.dev_admit(WorldEdit::Despawn(self.dev_entity(&entity)?.0))
+            }
+            Request::SetSetting { key, value } => {
+                self.panel_edit(&key, &value)?;
+                let (group, _) = crate::settings::split(&key)?;
+                if crate::settings::shared_named(&self.shared_settings, group).is_some() {
+                    self.step()?;
+                }
+                Ok(Value::Null)
+            }
+            Request::Input { mut action } => {
+                let player = self
+                    .authority
+                    .state
+                    .roster
+                    .occupant(action.seat)
+                    .ok_or_else(|| Error::invalid("dev input", "no player in that seat"))?
+                    .player;
+                self.sampler.validate_dev_control(player, &action)?;
+                let actions = &mut self.dev_link.as_mut().expect("attached tool").actions;
+                let previous = actions.iter_mut().find(|old| {
+                    old.seat == action.seat && old.map == action.map && old.field == action.field
+                });
+                if let ActionEdit::Hold { edge } = &mut action.edit {
+                    *edge = !previous
+                        .as_ref()
+                        .is_some_and(|old| matches!(old.edit, ActionEdit::Hold { edge: false }));
+                }
+                if let Some(previous) = previous {
+                    *previous = action;
+                } else {
+                    actions.push(action);
+                }
+                Ok(Value::Null)
+            }
+            Request::Pause => {
+                if !self.authority.state.paused() {
+                    self.pause();
+                    self.step()?;
+                } else if self.inputs.pause == Some(false) {
+                    self.inputs.pause = None;
+                }
+                Ok(Value::Null)
+            }
+            Request::Resume => {
+                if self.authority.state.paused() {
+                    self.unpause();
+                }
+                Ok(Value::Null)
+            }
+            Request::Step { ticks } => {
+                if ticks > 120 {
+                    return Err(Error::invalid(
+                        "dev step",
+                        "step at most 120 ticks at a time",
+                    ));
+                }
+                for _ in 0..ticks {
+                    self.inputs.time_step =
+                        self.authority.state.paused() && self.inputs.pause.is_none();
+                    self.step()?;
+                }
+                Ok(Value::Null)
+            }
+        }
+    }
+
+    fn dev_admit(&mut self, edit: WorldEdit) -> Result<Value> {
+        self.inputs.edit = Some(edit);
+        self.step()?;
+        Ok(Value::Null)
+    }
+
+    fn dev_resource(&self, name: &str) -> Result<&dyn crate::runtime::Value> {
+        self.authority.state.resources.named(name)
+    }
+
+    fn dev_column(&self, name: &str) -> Result<Column> {
+        let columns = &self.authority.program.columns;
+        let mut found = columns
+            .iter()
+            .copied()
+            .filter(|column| dev::names_match(column.name, name));
+        let column = found
+            .next()
+            .ok_or_else(|| Error::invalid(name, "no component by that name"))?;
+        if found.next().is_some() {
+            return Err(Error::invalid(
+                name,
+                "ambiguous component, use its full name",
+            ));
+        }
+        Ok(column)
+    }
+
+    fn dev_columns<'a>(&self, names: &'a [String]) -> Result<Vec<(&'a str, Column)>> {
+        names
+            .iter()
+            .map(|name| Ok((name.as_str(), self.dev_column(name)?)))
+            .collect()
+    }
+
+    fn dev_entity_columns<'a>(&self, names: &'a [String]) -> Result<Vec<(&'a str, Column)>> {
+        if names.is_empty() {
+            Ok(self
+                .authority
+                .program
+                .columns
+                .iter()
+                .map(|&column| (column.name, column))
+                .collect())
+        } else {
+            self.dev_columns(names)
+        }
+    }
+
+    fn dev_entity(&self, id: &str) -> Result<(Entity, Handle)> {
+        let entity = u128::from_str_radix(id, 16)
+            .map(Entity)
+            .map_err(|_| Error::invalid(id, "expected a hexadecimal entity identity"))?;
+        let handle = self
+            .runtime
+            .handle(entity.stable())
+            .ok_or_else(|| Error::invalid(id, "entity is no longer alive"))?;
+        Ok((entity, handle))
+    }
+
+    fn dev_entities(&self, group: Group, components: &[String], limit: usize) -> Result<Value> {
+        let world = self.runtime.read();
+        let columns = self.dev_columns(components)?;
+        let rows = match group {
+            Group::Prefab { name } => {
+                let key = self.authority.program.prefabs.named(&name)?.dev_key();
+                lives(&world)
+                    .filter(|(_, handle)| self.dev_origin(&world, *handle) == Some(key))
+                    .take(limit)
+                    .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
+                    .collect()
+            }
+            Group::Component { name } => {
+                let column = self.dev_column(&name)?;
+                lives(&world)
+                    .filter(|(_, handle)| world.has_component(*handle, column.key))
+                    .take(limit)
+                    .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
+                    .collect()
+            }
+        };
+        Ok(Value::Array(rows))
+    }
+
+    fn dev_row(
+        &self,
+        world: &WorldRead<'_>,
+        handle: Handle,
+        id: Entity,
+        selected: &[(&str, Column)],
+    ) -> Value {
+        let program = &self.authority.program;
+        let bindings = program.spatial_bindings();
+        let fields: BTreeMap<_, _> = selected
+            .iter()
+            .filter_map(|(name, column)| {
+                (column.inspect)(bindings, world, handle).map(|fields| (*name, fields))
+            })
+            .collect();
+        json!({"entity": format!("{:032x}", id.0), "components": fields})
+    }
+
+    fn dev_prefab_counts(&self, profile: Option<&dev::Profile>) -> BTreeMap<&'static str, usize> {
+        let program = &self.authority.program;
+        let mut counts: HashMap<_, _> = program
+            .prefabs
+            .keys_and_names()
+            .map(|(key, name)| {
+                if let Some(profile) = profile {
+                    profile.count_prefab();
+                }
+                (key, (name, 0_usize))
+            })
+            .collect();
+        if counts.is_empty() {
+            return BTreeMap::new();
+        }
+        let world = self.runtime.read();
+        for (_, handle) in lives(&world) {
+            if let Some(key) = self.dev_origin(&world, handle)
+                && let Some((_, count)) = counts.get_mut(&key)
+            {
+                *count += 1;
+            }
+        }
+        counts.into_values().collect()
+    }
+
+    fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {
+        let program = &self.authority.program;
+        if program.prefabs.is_empty() {
+            return None;
+        }
+        world
+            .with(
+                program.spatial_bindings().read::<Origin>(),
+                handle,
+                |stored| stored.0.prefab,
+            )
+            .ok()
+    }
+}
+
+fn lives<'a>(world: &'a WorldRead<'_>) -> impl Iterator<Item = (Entity, Handle)> + 'a {
+    (0..world.capacity()).filter_map(|slot| {
+        let slot = world.live_at_slot(u32::try_from(slot).expect("checked capacity"))?;
+        Some((Entity(slot.stable_id().0), slot.handle()))
+    })
+}

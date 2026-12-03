@@ -1,0 +1,201 @@
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    io::{ErrorKind, Read as _, Write as _},
+    net::{SocketAddr, TcpStream},
+    time::Duration,
+};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::SeatAction;
+
+const MAX_REQUEST: usize = 64 * 1024;
+const MAX_TURN_REQUESTS: usize = 64;
+const MAX_IO_PER_TURN: usize = 64 * 1024;
+const MAX_OUTPUT: usize = 8 * 1024 * 1024;
+#[derive(Clone, Copy)]
+pub(crate) struct Address(SocketAddr);
+
+impl Address {
+    pub(crate) fn loopback(address: SocketAddr) -> crate::Result<Self> {
+        if address.ip().is_loopback() {
+            Ok(Self(address))
+        } else {
+            Err(crate::Error::invalid(
+                "dev link",
+                "expected a loopback socket address",
+            ))
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Envelope {
+    pub(crate) id: u64,
+    #[serde(flatten)]
+    pub(crate) request: Request,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub(crate) enum Group {
+    Prefab { name: String },
+    Component { name: String },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "request", rename_all = "snake_case")]
+pub(crate) enum Request {
+    Status,
+    Catalog,
+    Entities {
+        group: Group,
+        #[serde(default)]
+        components: Vec<String>,
+        limit: usize,
+    },
+    Entity {
+        entity: String,
+        #[serde(default)]
+        components: Vec<String>,
+    },
+    Resource {
+        name: String,
+        #[serde(default)]
+        field: Vec<String>,
+    },
+    WatchEntity {
+        entity: String,
+        #[serde(default)]
+        components: Vec<String>,
+    },
+    WatchProfile,
+    Stop {
+        subscription: u64,
+    },
+    SetComponent {
+        entity: String,
+        name: String,
+        field: Vec<String>,
+        value: Value,
+    },
+    SetResource {
+        name: String,
+        field: Vec<String>,
+        value: Value,
+    },
+    Spawn {
+        prefab: String,
+    },
+    Despawn {
+        entity: String,
+    },
+    Settings,
+    SetSetting {
+        key: String,
+        value: Value,
+    },
+    Input {
+        #[serde(flatten)]
+        action: SeatAction,
+    },
+    Pause,
+    Resume,
+    Step {
+        ticks: u32,
+    },
+}
+
+pub(crate) struct Connection {
+    stream: TcpStream,
+    input: Vec<u8>,
+    output: VecDeque<u8>,
+    pub(crate) watches: BTreeMap<u64, (crate::Entity, Vec<String>)>,
+    pub(crate) profiles: BTreeSet<u64>,
+    pub(crate) actions: Vec<SeatAction>,
+    closed: bool,
+}
+
+impl Connection {
+    pub(crate) fn open(address: Address) -> std::io::Result<Self> {
+        let stream = TcpStream::connect_timeout(&address.0, Duration::from_secs(2))?;
+        stream.set_nonblocking(true)?;
+        stream.set_nodelay(true)?;
+        Ok(Self {
+            stream,
+            input: Vec::new(),
+            output: VecDeque::new(),
+            watches: BTreeMap::new(),
+            profiles: BTreeSet::new(),
+            actions: Vec::new(),
+            closed: false,
+        })
+    }
+
+    pub(crate) fn closed(&self) -> bool {
+        self.closed
+    }
+
+    pub(crate) fn receive(&mut self) -> Vec<Envelope> {
+        let mut envelopes = Vec::new();
+        let mut bytes = [0; 4096];
+        let mut frames = 0;
+        let mut read = 0;
+        while !self.closed && frames < MAX_TURN_REQUESTS && read < MAX_IO_PER_TURN {
+            if let Some(end) = self.input.iter().position(|byte| *byte == b'\n') {
+                frames += 1;
+                let frame = serde_json::from_slice(&self.input[..end]);
+                self.input.drain(..=end);
+                match frame {
+                    Ok(frame) => envelopes.push(frame),
+                    Err(error) => {
+                        self.send(&json!({"error": format!("invalid dev request: {error}")}));
+                    }
+                }
+                continue;
+            }
+            match self.stream.read(&mut bytes) {
+                Ok(0) => self.closed = true,
+                Ok(len) if self.input.len() + len <= MAX_REQUEST => {
+                    read += len;
+                    self.input.extend_from_slice(&bytes[..len]);
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => break,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Ok(_) | Err(_) => self.closed = true,
+            }
+        }
+        envelopes
+    }
+
+    pub(crate) fn send(&mut self, message: &Value) {
+        if self.closed {
+            return;
+        }
+        let bytes = message.to_string();
+        if self.output.len() + bytes.len() + 1 > MAX_OUTPUT {
+            self.closed = true;
+        } else {
+            self.output.extend(bytes.bytes());
+            self.output.push_back(b'\n');
+        }
+    }
+
+    pub(crate) fn flush(&mut self) {
+        let mut quota = MAX_IO_PER_TURN;
+        while !self.closed && !self.output.is_empty() && quota != 0 {
+            let bytes = self.output.as_slices().0;
+            match self.stream.write(&bytes[..bytes.len().min(quota)]) {
+                Ok(0) => self.closed = true,
+                Ok(len) => {
+                    self.output.drain(..len);
+                    quota -= len;
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => return,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(_) => self.closed = true,
+            }
+        }
+    }
+}

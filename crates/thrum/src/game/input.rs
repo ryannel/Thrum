@@ -49,6 +49,24 @@ impl Sampler {
         self.maps.poll_devices(Player::FIRST, input);
     }
 
+    #[cfg(feature = "dev")]
+    pub(super) fn dev_control(
+        &mut self,
+        player: Player,
+        action: &crate::dev::SeatAction,
+    ) -> crate::Result {
+        self.maps.dev_control(player, action)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(super) fn validate_dev_control(
+        &self,
+        player: Player,
+        action: &crate::dev::SeatAction,
+    ) -> crate::Result {
+        self.maps.clone().dev_control(player, action)
+    }
+
     pub(super) fn finish(&mut self) {
         for loss in &mut self.losses {
             if loss.remaining > 0 {

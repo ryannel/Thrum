@@ -822,6 +822,21 @@ impl ScreenState {
         self.pending_camera_cuts.clear();
     }
 
+    pub(crate) fn setting(
+        &self,
+        kind: std::any::TypeId,
+    ) -> std::cell::Ref<'_, Box<dyn std::any::Any + Send>> {
+        self.values[&kind].borrow()
+    }
+
+    pub(crate) fn setting_mut(&mut self, kind: std::any::TypeId) -> &mut dyn std::any::Any {
+        self.values
+            .get_mut(&kind)
+            .expect("registered setting")
+            .get_mut()
+            .as_mut()
+    }
+
     pub(crate) fn set_value<T: Send + 'static>(&mut self, value: T) {
         let kind = std::any::TypeId::of::<T>();
         if let Some(slot) = self.values.get_mut(&kind) {

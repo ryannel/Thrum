@@ -1143,6 +1143,11 @@ pub(crate) struct PreparedChild {
 }
 
 impl Prepared {
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_key(&self) -> u128 {
+        self.key
+    }
+
     pub(crate) fn fill(
         &self,
         writer: &mut EntityWriter<'_>,
@@ -1396,6 +1401,32 @@ impl Catalog {
                 .map(|item| Arc::clone(&resolver.resolved[&item.key]))
                 .collect(),
         ))
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn named(&self, name: &str) -> Result<Arc<Prepared>> {
+        let mut matches = self.0.iter().filter(|value| value.name == name);
+        let value = matches
+            .next()
+            .ok_or_else(|| Error::invalid(name, "no prefab by that name"))?;
+        if matches.next().is_some() {
+            return Err(Error::invalid(name, "prefab name is ambiguous"));
+        }
+        Ok(Arc::clone(value))
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn spawn_named(&self, name: &str) -> Result<Arc<Prepared>> {
+        let value = self.named(name)?;
+        if !value.required.is_empty() {
+            return Err(Error::invalid(name, "this prefab requires values at spawn"));
+        }
+        Ok(value)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn keys_and_names(&self) -> impl Iterator<Item = (u128, &'static str)> {
+        self.0.iter().map(|value| (value.key, value.name))
     }
 
     pub(crate) fn entries(&self) -> impl Iterator<Item = &Prepared> {

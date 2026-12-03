@@ -11,6 +11,8 @@ extern crate self as thrum;
 
 mod content;
 mod data;
+#[cfg(feature = "dev")]
+mod dev;
 mod entity;
 mod error;
 mod frame;
@@ -238,12 +240,17 @@ pub mod prelude {
 /// ```
 #[doc(hidden)]
 pub mod __derive {
+    pub use crate::__thrum_dev_fields as dev_fields;
     pub use crate::content::{
         Catalog as ContentCatalog, ContentField, ContentFields, ContentInput, ContentShape,
         FieldCheck, IdDeclaration, ValidateContent,
     };
+    #[cfg(feature = "dev")]
+    pub use crate::dev::{ActionEdit, FieldValue, field_missing, fields_value};
     pub use crate::level::{GlyphSpawn, TileSpawn};
     pub use crate::rule::PhaseSelection;
+    #[cfg(feature = "dev")]
+    pub use serde_json::Value as DevValue;
 
     pub use crate::data::{
         DataReader, DataWriter, FrameComponent, InvalidData, WritableComponent, schema_id,
@@ -272,5 +279,6 @@ pub mod __derive {
     pub use crate::scene::authored::{ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
+    pub use crate::settings::{Panel, SettingFields, SettingValue, SliderField};
     pub use thrum_derive::{rules_dependency, rules_sources};
 }

@@ -8,6 +8,7 @@ use std::{
 
 mod args;
 mod catalog;
+pub mod dev_link;
 mod launch;
 mod metadata;
 mod rules;

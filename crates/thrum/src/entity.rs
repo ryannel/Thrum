@@ -166,6 +166,38 @@ impl Entities<'_> {
     }
 }
 
+#[cfg(feature = "dev")]
+impl Changes {
+    pub(crate) fn dev_set<T: Data>(&mut self, entity: Entity, value: T) {
+        self.set_explicit(entity, ComponentChange(Some(Stored(value))));
+    }
+
+    pub(crate) fn dev_spawn(&mut self, prefab: &Arc<Prepared>) -> Result {
+        let entity = self.reserve();
+        self.stage_prepared(
+            entity,
+            Some(prefab),
+            Placement {
+                disabled: prefab.disabled,
+                ..Placement::default()
+            },
+        )
+    }
+
+    pub(crate) fn finish_dev(
+        &mut self,
+        candidate: &mut Candidate,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+        columns: &[Column],
+    ) -> Result {
+        self.apply_family(candidate, world, bindings)?;
+        self.check(world, columns, "dev edit")?;
+        candidate.state.next_entity = self.next_entity;
+        Ok(())
+    }
+}
+
 impl Changes {
     pub(crate) fn spawn(&mut self, tuple: impl Spawn) -> Entity {
         let entity = self.reserve();
@@ -434,7 +466,7 @@ impl Changes {
         Ok(())
     }
 
-    fn set_explicit<T: Component>(&mut self, entity: Entity, change: ComponentChange<T>) {
+    fn set_explicit<T: Data>(&mut self, entity: Entity, change: ComponentChange<T>) {
         if !self.has_moves {
             // Before the first move there is no intermediate pose to observe.
             // Flat structural writes can use the ordinary component queue.
@@ -454,7 +486,7 @@ impl Changes {
         }
     }
 
-    fn set<T: Component>(&mut self, entity: Entity, change: ComponentChange<T>) {
+    fn set<T: Data>(&mut self, entity: Entity, change: ComponentChange<T>) {
         if let Some((_, stored)) = self.sets.iter_mut().find(|(known, change)| {
             *known == entity && change.column().key == Column::of::<T>().key
         }) {
@@ -677,9 +709,9 @@ pub(crate) trait QueuedComponent: Send + Sync {
     ) -> Option<Edit<Candidate>>;
 }
 
-struct ComponentChange<T: Component>(Option<Stored<T>>);
+struct ComponentChange<T: Data>(Option<Stored<T>>);
 
-impl<T: Component> QueuedComponent for ComponentChange<T> {
+impl<T: Data> QueuedComponent for ComponentChange<T> {
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
@@ -798,7 +830,7 @@ impl EditPool {
         }
     }
 
-    fn component<T: Component>(&mut self, value: ComponentChange<T>) -> Box<dyn QueuedComponent> {
+    fn component<T: Data>(&mut self, value: ComponentChange<T>) -> Box<dyn QueuedComponent> {
         if let Some(index) = self
             .components
             .iter_mut()

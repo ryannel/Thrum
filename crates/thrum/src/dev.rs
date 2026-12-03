@@ -1,0 +1,181 @@
+//! Development-only reflection and connection support. World edits are retained tick inputs.
+
+use crate::{Error, Result};
+use serde_json::Value;
+
+/// JSON field or group of fields copied for the dev link.
+#[doc(hidden)]
+pub type FieldValue = Value;
+
+/// Build the field object of a game-data derive.
+#[doc(hidden)]
+pub fn fields_value<const N: usize>(fields: [(&str, FieldValue); N]) -> FieldValue {
+    Value::Object(
+        fields
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect(),
+    )
+}
+
+/// Refuse a missing or uneditable path in a dev link field request.
+#[doc(hidden)]
+pub fn field_missing(field: &[String]) -> Error {
+    Error::invalid(field.join("."), "no writable field at that path")
+}
+
+pub(crate) fn select_field(mut fields: Value, field: &[String]) -> Result<Value> {
+    for key in field {
+        let child = match &mut fields {
+            Value::Object(object) => object.remove(key),
+            Value::Array(values) => key
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| values.get_mut(index))
+                .map(Value::take),
+            _ => None,
+        };
+        fields = child.ok_or_else(|| field_missing(field))?;
+    }
+    Ok(fields)
+}
+
+pub(crate) fn scalar<T: serde::de::DeserializeOwned>(field: &[String], value: &Value) -> Result<T> {
+    if !field.is_empty() {
+        return Err(field_missing(field));
+    }
+    serde_json::from_value(value.clone())
+        .map_err(|error| Error::invalid("dev field", error.to_string()))
+}
+
+pub(crate) fn names_match(full: &str, name: &str) -> bool {
+    full == name || full.rsplit("::").next() == Some(name)
+}
+
+pub(crate) trait ComponentEdit: Send + Sync {
+    fn apply(&self, entity: crate::Entity, changes: &mut crate::entity::Changes);
+}
+
+pub(crate) struct SetComponent<T>(pub(crate) T);
+
+impl<T: crate::Data> ComponentEdit for SetComponent<T> {
+    fn apply(&self, entity: crate::Entity, changes: &mut crate::entity::Changes) {
+        changes.dev_set(entity, self.0.clone());
+    }
+}
+
+#[derive(Clone)]
+pub(crate) enum WorldEdit {
+    Component(crate::Entity, std::sync::Arc<dyn ComponentEdit>),
+    Resource(crate::runtime::ValueRef),
+    Spawn(std::sync::Arc<crate::prefab::Prepared>),
+    Despawn(crate::Entity),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
+
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+pub(crate) struct Profile {
+    pub(crate) active: bool,
+    rows: Box<[AtomicU64]>,
+    work: AtomicU64,
+}
+
+impl Profile {
+    pub(crate) fn new(slots: usize) -> Self {
+        Self {
+            active: true,
+            rows: (0..slots).map(|_| AtomicU64::default()).collect(),
+            work: AtomicU64::default(),
+        }
+    }
+
+    pub(crate) fn clock(&self) -> Instant {
+        self.work.fetch_add(1, Relaxed);
+        Instant::now()
+    }
+
+    pub(crate) fn record(&self, index: usize, start: Instant) {
+        let nanos = self.clock().saturating_duration_since(start).as_nanos();
+        self.rows[index].fetch_add(u64::try_from(nanos).unwrap_or(u64::MAX), Relaxed);
+    }
+
+    pub(crate) fn begin_tick(&self) {
+        for row in &self.rows {
+            row.store(0, Relaxed);
+        }
+    }
+
+    pub(crate) fn nanos(&self, index: usize) -> u64 {
+        self.rows[index].load(Relaxed)
+    }
+
+    pub(crate) fn count_prefab(&self) {
+        self.work.fetch_add(1, Relaxed);
+    }
+
+    pub(crate) fn work(&self) -> u64 {
+        self.work.load(Relaxed)
+    }
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct RuleTime {
+    pub(crate) scene: &'static str,
+    pub(crate) phase: Option<FieldValue>,
+    pub(crate) rule: &'static str,
+    pub(crate) nanos: u64,
+}
+
+/// Sampled control changes accepted by the dev link.
+#[doc(hidden)]
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ActionEdit {
+    /// Hold a button. The edge is supplied by the game when the hold begins.
+    Hold {
+        /// Whether this sample begins the hold.
+        #[serde(skip)]
+        edge: bool,
+    },
+    /// Release a held button.
+    Release,
+    /// Press and release across the next sample.
+    Press,
+    /// Steer an axis, stick or heading, in turns for headings.
+    Steer {
+        /// Value for an axis or heading, or horizontal value for a stick.
+        x: f32,
+        /// Vertical value for a stick.
+        #[serde(default)]
+        y: f32,
+    },
+}
+
+impl ActionEdit {
+    pub(crate) fn direction(self) -> Result<(f32, f32)> {
+        match self {
+            Self::Steer { x, y } if x.is_finite() && y.is_finite() => Ok((x, y)),
+            _ => Err(Error::invalid(
+                "dev input",
+                "expected a finite steering value",
+            )),
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct SeatAction {
+    pub(crate) seat: usize,
+    pub(crate) map: String,
+    pub(crate) field: String,
+    pub(crate) edit: ActionEdit,
+}
+
+mod wire;
+
+pub(crate) use wire::{Address, Connection, Envelope, Group, Request};

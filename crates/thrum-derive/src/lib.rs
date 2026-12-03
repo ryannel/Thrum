@@ -185,6 +185,14 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 const AXIS_BITS: usize = 0_usize #(.saturating_add(#axis_bits))*;
                 const ACTION_BYTES: usize = 0_usize #(.saturating_add(#action_bytes))*;
 
+                ::thrum::__derive::dev_fields! {
+                    fn dev_control(&mut self, field: &str, edit: &::thrum::__derive::ActionEdit) -> ::thrum::Result {
+                        match field {
+                            #(stringify!(#action_fields) => ::thrum::__derive::ActionField::dev_control(&mut self.#action_fields, edit),)*
+                            _ => Err(::thrum::Error::invalid(field, "no input action by that name")),
+                        }
+                    }
+                }
                 fn pack(&self, output: &mut ::thrum::__derive::InputCursor<'_>) {
                     #(::thrum::__derive::ActionField::pack(&self.#action_fields, output);)*
                     #(output.put_sent(&self.#sent_fields);)*
@@ -292,6 +300,80 @@ fn derive_data(input: TokenStream, marker: Option<&str>) -> TokenStream {
     expand_data(&input, marker)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Tokens {
+    let read_fields = variants.iter().map(|(path, fields)| {
+        let keys = members(fields);
+        let values = bindings(fields);
+        let pattern = construct(
+            path.clone(),
+            fields,
+            &keys,
+            values.iter().map(|value| quote!(#value)),
+        );
+        let variant = has_variants.then(|| {
+            let path: syn::Path = syn::parse2(path.clone()).expect("generated variant path");
+            let name = &path.segments.last().expect("variant name").ident;
+            quote!((
+                "$variant",
+                ::thrum::__derive::DevValue::from(stringify!(#name))
+            ),)
+        });
+        let keys = keys.iter();
+        quote!(#pattern => ::thrum::__derive::fields_value([
+            #variant
+            #((stringify!(#keys), ::thrum::Data::dev_read(#values))),*
+        ]))
+    });
+    let pick_fields = variants.iter().map(|(path, fields)| {
+        let keys = members(fields);
+        let values = bindings(fields);
+        let pattern = construct(path.clone(), fields, &keys, values.iter().map(|value| quote!(#value)));
+        let variant = has_variants.then(|| {
+            let path: syn::Path = syn::parse2(path.clone()).expect("generated variant path");
+            let name = &path.segments.last().expect("variant name").ident;
+            quote!("$variant" if rest.is_empty() => Ok(::thrum::__derive::DevValue::from(stringify!(#name))),)
+        });
+        quote!(#pattern => match key.as_str() {
+            #variant
+            #(stringify!(#keys) => ::thrum::Data::dev_field(#values, rest),)*
+            _ => Err(::thrum::__derive::field_missing(field)),
+        })
+    });
+    let edit_fields = variants.iter().map(|(path, fields)| {
+        let keys = members(fields);
+        let values = bindings(fields);
+        let pattern = construct(path.clone(), fields, &keys, values.iter().map(|value| quote!(#value)));
+        quote!(#pattern => match field.split_first() {
+            #(Some((key, rest)) if key == stringify!(#keys) => ::thrum::Data::dev_edit(#values, rest, value),)*
+            _ => Err(::thrum::__derive::field_missing(field)),
+        })
+    });
+    quote! {
+            ::thrum::__derive::dev_fields! {
+                fn dev_read(&self) -> ::thrum::__derive::FieldValue {
+                    match self { #(#read_fields,)* }
+                }
+
+                fn dev_field(&self, field: &[::std::string::String]) -> ::thrum::Result<::thrum::__derive::FieldValue> {
+                    let Some((key, rest)) = field.split_first() else { return Ok(self.dev_read()); };
+                    match self { #(#pick_fields,)* }
+                }
+
+                fn dev_edit(&mut self, field: &[::std::string::String], value: &::thrum::__derive::FieldValue) -> ::thrum::Result {
+                    if field.is_empty() {
+                        if let Some(fields) = value.as_object() {
+                            for (name, value) in fields {
+                                self.dev_edit(::core::slice::from_ref(name), value)?;
+                            }
+                            return Ok(());
+                        }
+                    }
+                    match self { #(#edit_fields,)* }
+                }
+            }
+    }
 }
 
 fn expand_data(input: &DeriveInput, marker: Option<&str>) -> syn::Result<Tokens> {
@@ -428,6 +510,7 @@ fn expand_data_with(
         );
         quote!(#pattern => { #(::thrum::Data::update_players(#values, players, new_tick);)* })
     });
+    let dev_fields = expand_dev_fields(&variants, matches!(input.data, Data::Enum(_)));
     Ok(quote! {
         #implementation
         #copy
@@ -450,6 +533,7 @@ fn expand_data_with(
             fn read(reader: &mut ::thrum::__derive::DataReader<'_, '_>) -> ::core::result::Result<Self, ::thrum::__derive::InvalidData> {
                 Ok(#read)
             }
+            #dev_fields
             fn update_players(&mut self, players: ::thrum::Players<'_>, new_tick: bool) {
                 match self { #(#update,)* }
             }

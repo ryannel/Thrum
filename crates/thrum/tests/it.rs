@@ -22,6 +22,7 @@ mod scenes;
 mod screen_actions;
 mod screen_commands;
 mod screen_input;
+mod settings_panel;
 mod solo_pause;
 mod space;
 mod sweeps;

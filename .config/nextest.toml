@@ -9,7 +9,7 @@
 
 # Both commands use this minimum version and check it before starting any test binary.
 nextest-version = { required = "0.9.150" }
-experimental = ["wrapper-scripts"]
+experimental = ["wrapper-scripts", "setup-scripts"]
 
 [store]
 # Relative to the workspace root, and the same whatever `CARGO_TARGET_DIR` says: `./dev check` reads
@@ -30,6 +30,15 @@ final-status-level = "slow"
 [profile.default.junit]
 # `./dev check` reads this report for its ten slowest tests and the tests it stopped.
 path = "junit.xml"
+
+# The dev-link cases drive separately compiled SDK feature closures. Build
+# their fixtures at admission, so a cold Cargo cache is not part of a tick proof.
+[scripts.setup.sdk-dev-fixtures]
+command = ["python3", "scripts/build_sdk_dev_fixtures.py"]
+
+[[profile.default.scripts]]
+filter = 'package(thrum-cli) & test(/^dev_(reads|changes|cost)::/)'
+setup = "sdk-dev-fixtures"
 
 [profile.merge-first]
 # Admission time is inside the wrapper and outside the ten seconds of test execution.

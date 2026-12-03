@@ -354,6 +354,8 @@ impl RuleOutput for Result {
 /// ```
 #[doc(hidden)]
 pub struct Rule {
+    #[cfg(feature = "dev")]
+    pub(crate) written_order: usize,
     pub(crate) invoke: Invocation<()>,
     pub(crate) cadence: Option<Seconds>,
     pub(crate) conditions: Vec<Arc<Condition>>,
@@ -436,6 +438,8 @@ impl Rule {
                 identity,
                 invoke: Box::new(move |ctx, parts| invoke(ctx, parts)?.result()),
             },
+            #[cfg(feature = "dev")]
+            written_order: 0,
             cadence: None,
             conditions: Vec::new(),
             control: false,

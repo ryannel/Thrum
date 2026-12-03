@@ -115,6 +115,26 @@ impl Div for Seconds {
 impl Data for Seconds {
     const SCHEMA: &'static str = "thrum::Seconds(nanoseconds)";
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::Value::from(self.0 as f64 / NANOS_PER_SECOND as f64)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        let seconds = crate::dev::scalar::<f64>(field, value)?;
+        if !seconds.is_finite()
+            || !(0.0..=(u64::MAX as f64 / NANOS_PER_SECOND as f64)).contains(&seconds)
+        {
+            return Err(crate::Error::invalid(
+                "Seconds",
+                "expected a nonnegative representable duration",
+            ));
+        }
+        *self = Self::lit(seconds);
+        Ok(())
+    }
+
     fn same_encoding(&self, other: &Self) -> bool {
         self == other
     }

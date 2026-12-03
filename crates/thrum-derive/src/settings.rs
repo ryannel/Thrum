@@ -6,6 +6,9 @@ struct Slider {
     low: Tokens,
     high: Tokens,
     value: Expr,
+    label: Option<Expr>,
+    step: Option<Expr>,
+    unit: Option<Expr>,
 }
 
 impl Parse for Slider {
@@ -14,6 +17,9 @@ impl Parse for Slider {
         input.parse::<Token![..=]>()?;
         let high = number(input)?;
         let mut value = None;
+        let mut label = None;
+        let mut step = None;
+        let mut unit = None;
         while !input.is_empty() {
             input.parse::<Token![,]>()?;
             if input.is_empty() {
@@ -22,22 +28,34 @@ impl Parse for Slider {
             let key: syn::Ident = input.parse()?;
             input.parse::<Token![=]>()?;
             let expression = input.parse()?;
-            if key == "default" {
-                if value.replace(expression).is_some() {
+            let target = match key.to_string().as_str() {
+                "default" => &mut value,
+                "label" => &mut label,
+                "step" => &mut step,
+                "unit" => &mut unit,
+                _ => {
                     return Err(syn::Error::new(
                         key.span(),
-                        "one slider default is required",
+                        "expected default, label, step or unit",
                     ));
                 }
-            } else if key != "label" && key != "step" && key != "unit" {
+            };
+            if target.replace(expression).is_some() {
                 return Err(syn::Error::new(
                     key.span(),
-                    "expected default, label, step or unit",
+                    "setting option was declared twice",
                 ));
             }
         }
         let value = value.ok_or_else(|| input.error("a slider needs a default"))?;
-        Ok(Self { low, high, value })
+        Ok(Self {
+            low,
+            high,
+            value,
+            label,
+            step,
+            unit,
+        })
     }
 }
 
@@ -62,6 +80,9 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     };
     let mut defaults = Vec::new();
     let mut checks = Vec::new();
+    let mut controls = Vec::new();
+    let mut replacements = Vec::new();
+    let mut local_only = false;
     for field in &fields.named {
         let key = field.ident.as_ref().expect("named setting");
         let label = key.to_string();
@@ -70,12 +91,33 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             .iter()
             .find(|attr| attr.path().is_ident("slider"))
         {
-            let Slider { low, high, value } = slider.parse_args()?;
-            defaults.push(quote!(#key: ::thrum::Num::from(#value)));
+            let Slider {
+                low,
+                high,
+                value,
+                label: caption,
+                step,
+                unit,
+            } = slider.parse_args()?;
+            let ty = &field.ty;
+            local_only |= matches!(ty, syn::Type::Path(path) if path.path.segments.last().is_some_and(|part| part.ident == "f32"));
+            let caption = caption.map_or_else(|| quote!(#label), |value| quote!(#value));
+            let step = step.map_or_else(|| quote!(0.0), |value| quote!(#value as f32));
+            let unit = unit.map_or_else(|| quote!(""), |value| quote!(#value));
+            let range = quote!((#low as f32)..=(#high as f32));
+            let to_float = quote!(<#ty as ::thrum::__derive::SliderField>::to_float(self.#key));
+            let from_float = quote!(<#ty as ::thrum::__derive::SliderField>::from_float);
+            defaults.push(quote!(#key: #from_float(#value as f32)));
             checks.push(quote! {
-                if !(::thrum::Num::from(#low)..=::thrum::Num::from(#high)).contains(&self.#key) {
+                if !(#range).contains(&#to_float) {
                     return Err(::thrum::Error::invalid(#label, "value outside its slider range"));
                 }
+            });
+            controls.push(quote! {
+                panel.slider(&format!("{group}.{}", #label), #caption, #range, #to_float, #step, #unit)?;
+            });
+            replacements.push(quote! {
+                (#label, ::thrum::__derive::SettingValue::Number(value)) => self.#key = #from_float(value),
             });
         } else if let Some(toggle) = field
             .attrs
@@ -83,6 +125,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             .find(|attr| attr.path().is_ident("toggle"))
         {
             let mut default = quote!(false);
+            let mut caption = quote!(#label);
             if !matches!(toggle.meta, syn::Meta::Path(_)) {
                 toggle.parse_nested_meta(|meta| {
                     if meta.path.is_ident("default") {
@@ -90,7 +133,8 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                         default = quote!(#value);
                         Ok(())
                     } else if meta.path.is_ident("label") {
-                        drop(meta.value()?.parse::<syn::LitStr>()?);
+                        let value = meta.value()?.parse::<syn::LitStr>()?;
+                        caption = quote!(#value);
                         Ok(())
                     } else {
                         Err(meta.error("expected default or label"))
@@ -98,12 +142,24 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 })?;
             }
             defaults.push(quote!(#key: #default));
+            controls.push(quote! {
+                panel.toggle(&format!("{group}.{}", #label), #caption, self.#key)?;
+            });
+            replacements.push(quote! {
+                (#label, ::thrum::__derive::SettingValue::Toggle(value)) => self.#key = value,
+            });
         } else if field
             .attrs
             .iter()
             .any(|attr| attr.path().is_ident("readout"))
         {
+            let ty = &field.ty;
+            local_only |= matches!(ty, syn::Type::Path(path) if path.path.segments.last().is_some_and(|part| part.ident == "f32"));
             defaults.push(quote!(#key: ::core::default::Default::default()));
+            controls.push(quote! {
+                panel.readout(&format!("{group}.{}", #label), #label,
+                    <#ty as ::thrum::__derive::SliderField>::to_float(self.#key))?;
+            });
         } else {
             return Err(syn::Error::new(
                 field.span(),
@@ -111,14 +167,48 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             ));
         }
     }
-    let data = super::expand_data(input, Some("Resource"))?;
     let (generics, args, where_clause) = input.generics.split_for_impl();
+    let data = if local_only {
+        let keys = fields.named.iter().filter_map(|field| field.ident.as_ref());
+        let compared = keys.clone();
+        quote! {
+            impl #generics ::core::clone::Clone for #name #args #where_clause {
+                fn clone(&self) -> Self {
+                    Self { #(#keys: ::core::clone::Clone::clone(&self.#keys),)* }
+                }
+            }
+            impl #generics ::core::cmp::PartialEq for #name #args #where_clause {
+                fn eq(&self, other: &Self) -> bool {
+                    true #(&& self.#compared == other.#compared)*
+                }
+            }
+        }
+    } else {
+        let data = super::expand_data(input, Some("Resource"))?;
+        quote! {
+            #data
+            impl #generics ::thrum::Settings for #name #args #where_clause {}
+        }
+    };
     Ok(quote! {
         #data
         impl #generics ::core::default::Default for #name #args #where_clause {
             fn default() -> Self { Self { #(#defaults,)* } }
         }
-        impl #generics ::thrum::Settings for #name #args #where_clause {
+        impl #generics ::thrum::__derive::SettingFields for #name #args #where_clause {
+            fn declare(&self, group: &str, panel: &mut ::thrum::__derive::Panel) -> ::thrum::Result {
+                #(#controls)*
+                Ok(())
+            }
+
+            fn set_field(&mut self, field: &str, value: ::thrum::__derive::SettingValue) -> ::thrum::Result {
+                match (field, value) {
+                    #(#replacements)*
+                    _ => return Err(::thrum::Error::invalid(field, "no writable setting of that type")),
+                }
+                self.validate()
+            }
+
             fn validate(&self) -> ::thrum::Result {
                 #(#checks)*
                 Ok(())

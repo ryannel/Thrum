@@ -64,6 +64,8 @@ impl PlayerLine<'_> {
     pub fn control<M, O: RuleOutput>(mut self, function: impl ScheduledFunction<M, O>) -> Self {
         let mut rule = Rule::new(function);
         rule.control = true;
+        #[cfg(feature = "dev")]
+        self.scene.remember_rule_order(&mut rule);
         self.control = Some(self.scene.main.len());
         self.scene.main.push((None, rule));
         self

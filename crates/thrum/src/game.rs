@@ -29,12 +29,15 @@ const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive hi
 
 mod assets;
 mod checked;
+#[cfg(feature = "dev")]
+mod dev;
 mod input;
 #[cfg(feature = "play")]
 mod play;
 pub(crate) mod restart;
 mod rules_module;
 mod screen;
+mod settings;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
@@ -78,6 +81,8 @@ struct Description {
     content: Vec<crate::content::Source>,
     fixtures: Vec<crate::content::Fixture>,
     settings: Vec<Result>,
+    local_settings: Vec<crate::settings::Local>,
+    shared_settings: Vec<crate::settings::Shared>,
     capacity: u32,
     rate: u32,
     rules_module: Option<RulesModule>,
@@ -168,6 +173,8 @@ impl Game {
             content: Vec::new(),
             fixtures: Vec::new(),
             settings: Vec::new(),
+            local_settings: Vec::new(),
+            shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
             rate: 60,
             rules_module: None,
@@ -203,6 +210,7 @@ impl Game {
             game: self,
             seed: 0,
             history_ticks: DEFAULT_HISTORY,
+            settings_path: None,
         }
     }
 
@@ -210,6 +218,10 @@ impl Game {
         self.start_with_entry(value, seed, history_ticks, restart::Entry::Ordinary)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "ordered startup of the initial committed world and its screen"
+    )]
     fn start_with_entry(
         self,
         mut value: ValueRef,
@@ -229,6 +241,8 @@ impl Game {
             content,
             fixtures,
             settings,
+            local_settings,
+            shared_settings,
         } = self.description;
         if rate == 0 || rate > 1_000_000_000 {
             return Err(Error::refused(
@@ -376,6 +390,8 @@ impl Game {
             state.resources.install(resource.as_ref(), false);
         }
         let mut authority = Authority {
+            #[cfg(feature = "dev")]
+            profile: None,
             state,
             events: EventBuffers::default(),
             operation: Mutex::new(Operation::Start(index, value)),
@@ -413,7 +429,13 @@ impl Game {
             frames_events: events,
             hosted: false,
             screen: crate::frame::ScreenState::default(),
+            local_settings,
+            shared_settings,
+            settings_storage: crate::settings::Storage::default(),
+            #[cfg(feature = "dev")]
+            dev_link: None,
         };
+        game.initialize_settings()?;
         game.record_pose_cuts();
         game.sync_input_state();
         Ok(game)
@@ -477,7 +499,15 @@ macro_rules! settings {
             pub fn settings<T: crate::Settings>(mut self) -> Self {
                 let defaults = T::default();
                 self.$description.settings.push(defaults.validate());
+                self.$description.shared_settings.push(crate::settings::Shared::of::<T>());
                 self.resource(defaults)
+            }
+
+            #[doc = example!("Register a setting owned by this screen.", "# #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_settings::<Sun>();")]
+            pub fn local_settings<T: crate::settings::SettingFields>(mut self) -> Self {
+                self.$description.settings.push(T::default().validate());
+                self.$description.local_settings.push(crate::settings::Local::of::<T>());
+                self
             }
 
             #[doc = example!("Read RON records of this type from assets/content.", "# #[derive(Content)] struct Enemy;", concat!("# let builder = ", $builder, ";"), r#"let _builder = builder.content::<Enemy>("enemies");"#)]
@@ -545,6 +575,7 @@ settings!(
 #[doc = example!("Fixtures for a headless game test.", "let setup: thrum::TestSetup = Game::new(\"Example\").scene(|_: &mut Scene| {}).test_setup();", "let _game = setup.seed(17).start().unwrap();")]
 #[must_use]
 pub struct TestSetup {
+    settings_path: Option<std::path::PathBuf>,
     game: Game,
     seed: u64,
     history_ticks: NonZeroUsize,
@@ -591,12 +622,22 @@ impl TestSetup {
         self
     }
 
+    #[doc = example!("Use an isolated machine settings file for the windowless game.", "let setup = Game::new(\"Arena\").scene(|_: &mut Scene| {}).test_setup();", "let _setup = setup.settings_file(\"settings.json\");")]
+    pub fn settings_file(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.settings_path = Some(path.into());
+        self
+    }
+
     #[doc = example!("Start this test with the configured fixtures.", "let setup = Game::new(\"Example\").scene(|_: &mut Scene| {}).test_setup();", "let _game = setup.start().unwrap();")]
     /// # Errors
     /// The description or its initial scene is invalid.
     pub fn start(self) -> Result<TestGame> {
         let first = (self.game.first)();
-        self.game.start(first, self.seed, self.history_ticks)
+        let mut game = self.game.start(first, self.seed, self.history_ticks)?;
+        if let Some(path) = self.settings_path {
+            game.use_settings_file(path)?;
+        }
+        Ok(game)
     }
 }
 
@@ -619,6 +660,11 @@ pub struct TestGame {
     frames_events: Option<crate::frame::EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
+    local_settings: Vec<crate::settings::Local>,
+    shared_settings: Vec<crate::settings::Shared>,
+    settings_storage: crate::settings::Storage,
+    #[cfg(feature = "dev")]
+    dev_link: Option<Box<crate::dev::Connection>>,
 }
 
 impl TestGame {
@@ -676,7 +722,7 @@ impl TestGame {
             })
     }
 
-    /// Change shared settings between ticks.
+    /// Admit shared settings with the next tick.
     ///
     /// # Errors
     /// The setting is unregistered or has an invalid value.
@@ -689,7 +735,18 @@ impl TestGame {
     /// ```
     pub fn set_settings<T: crate::Settings>(&mut self, value: T) -> Result {
         value.validate()?;
-        self.set_resource(value)
+        if !self
+            .shared_settings
+            .iter()
+            .any(|entry| entry.kind == TypeId::of::<T>())
+        {
+            return Err(Error::invalid(
+                type_name::<T>(),
+                "shared setting is not registered",
+            ));
+        }
+        self.queue_setting(Arc::new(value));
+        Ok(())
     }
 
     /// Request a solo pause at the next step.
@@ -730,9 +787,13 @@ impl TestGame {
                 .inputs
                 .pause
                 .unwrap_or_else(|| self.authority.state.paused());
+        #[cfg(feature = "dev")]
+        let poll = poll || (self.screen.input.physical && self.inputs.time_step);
         if poll {
             self.sampler.poll_devices(&self.screen.input);
         }
+        #[cfg(feature = "dev")]
+        self.sample_dev_actions()?;
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
         self.inputs.command = self
             .screen
@@ -754,6 +815,12 @@ impl TestGame {
         self.candidate.end_motion();
         // History has its own copy when a request commits. Do not retry a refusal.
         self.inputs.scene = None;
+        self.inputs.settings.clear();
+        #[cfg(feature = "dev")]
+        {
+            self.inputs.edit = None;
+            self.inputs.time_step = false;
+        }
         stepped.map_err(history_error)?;
         if self.inputs.command.take().is_some() {
             self.screen.outbox.get_mut().pop_front();
@@ -769,6 +836,8 @@ impl TestGame {
         if poll {
             self.screen.input.finish_tick();
         }
+        #[cfg(feature = "dev")]
+        self.publish_dev_tick();
         Ok(())
     }
 
@@ -941,6 +1010,8 @@ impl TestGame {
             self.collect_step_events();
             self.sampler.resume(&self.authority.state.input);
             self.sync_input_state();
+            #[cfg(feature = "dev")]
+            self.publish_dev_tick();
         }
         Ok(stepped)
     }

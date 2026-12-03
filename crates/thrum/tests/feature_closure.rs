@@ -55,3 +55,41 @@ fn the_three_feature_sets_admit_only_their_own_runtime_dependencies() {
         );
     }
 }
+
+fn packages(tree: &str) -> std::collections::BTreeSet<&str> {
+    tree.lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .collect()
+}
+
+#[test]
+fn the_dev_feature_uses_no_extra_native_dependency_and_only_a_shared_browser_clock() {
+    for mode in [&[][..], &["--no-default-features"][..]] {
+        for target in ["aarch64-apple-darwin", "wasm32-unknown-unknown"] {
+            let mut args = vec!["--target", target];
+            args.extend_from_slice(mode);
+            let plain = closure(&args);
+            args.extend(["--features", "dev"]);
+            let dev = closure(&args);
+            println!("{args:?}\nwithout dev:\n{plain}\nwith dev:\n{dev}");
+            assert_eq!(
+                packages(&plain),
+                packages(&dev),
+                "dev adds no crate to the normal transitive closure on {target}"
+            );
+        }
+    }
+
+    // The browser clock is already transitive through thrum-core. The headless
+    // SDK itself only names it directly when profiling is compiled in.
+    let mut args = vec![
+        "--target",
+        "wasm32-unknown-unknown",
+        "--no-default-features",
+        "--depth",
+        "1",
+    ];
+    assert!(!packages(&closure(&args)).contains("web-time"));
+    args.extend(["--features", "dev"]);
+    assert!(packages(&closure(&args)).contains("web-time"));
+}

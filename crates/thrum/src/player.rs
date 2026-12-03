@@ -785,6 +785,11 @@ impl RosterChange {
 
 #[derive(Default)]
 pub(crate) struct TickInputs {
+    pub(crate) settings: Vec<crate::runtime::ValueRef>,
+    #[cfg(feature = "dev")]
+    pub(crate) edit: Option<crate::dev::WorldEdit>,
+    #[cfg(feature = "dev")]
+    pub(crate) time_step: bool,
     pub(crate) pause: Option<bool>,
     pub(crate) scene: Option<crate::runtime::ValueRef>,
     pub(crate) command: Option<crate::input::command::Message>,
@@ -793,9 +798,24 @@ pub(crate) struct TickInputs {
     pub(crate) frames: Box<[crate::input::frame::OfferedFrame; SEAT_COUNT]>,
 }
 
+impl TickInputs {
+    pub(crate) fn admits_settings_or_edit(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.edit.is_some() {
+            return true;
+        }
+        !self.settings.is_empty()
+    }
+}
+
 impl Clone for TickInputs {
     fn clone(&self) -> Self {
         Self {
+            settings: self.settings.clone(),
+            #[cfg(feature = "dev")]
+            edit: self.edit.clone(),
+            #[cfg(feature = "dev")]
+            time_step: self.time_step,
             pause: self.pause,
             scene: self.scene.clone(),
             command: self.command.clone(),
@@ -807,6 +827,12 @@ impl Clone for TickInputs {
 
     fn clone_from(&mut self, source: &Self) {
         self.pause = source.pause;
+        self.settings.clone_from(&source.settings);
+        #[cfg(feature = "dev")]
+        {
+            self.edit.clone_from(&source.edit);
+            self.time_step = source.time_step;
+        }
         self.scene.clone_from(&source.scene);
         self.command.clone_from(&source.command);
         self.replies.clone_from(&source.replies);

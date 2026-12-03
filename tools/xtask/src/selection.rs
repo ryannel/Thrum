@@ -67,6 +67,31 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",
     },
     Edge {
+        path: "crates/thrum/",
+        package: "thrum-cli",
+        reader: "the dev-link integration tests build and drive isolated SDK feature closures",
+    },
+    Edge {
+        path: "crates/thrum-derive/",
+        package: "thrum-cli",
+        reader: "the dev-link integration tests build and drive isolated SDK feature closures",
+    },
+    Edge {
+        path: "crates/thrum-controls/",
+        package: "thrum-cli",
+        reader: "the dev-link integration tests build and drive isolated SDK feature closures",
+    },
+    Edge {
+        path: "crates/thrum-core/",
+        package: "thrum-cli",
+        reader: "the dev-link integration tests build and drive isolated SDK feature closures",
+    },
+    Edge {
+        path: "scripts/build_sdk_dev_fixtures.py",
+        package: "thrum-cli",
+        reader: "the dev-link integration tests build and drive isolated SDK feature closures",
+    },
+    Edge {
         path: "tests/fixtures/game-ui/font-source/",
         package: "thrum-cook",
         reader: "the font test support reads the original V1 font sources",
