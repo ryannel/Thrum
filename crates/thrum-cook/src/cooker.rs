@@ -1239,12 +1239,17 @@ mod tests {
         std::fs::write(&path, original).expect("finished save");
         let now = SystemTime::now() + Duration::from_secs(2);
         let repaired = cooker
-            .sweep(now)
+            .sweep(now, || true)
             .expect("sweep")
             .expect("restoration is a change");
         assert!(repaired.failed.is_empty(), "{repaired:?}");
         assert!(repaired.published.is_some());
-        assert!(cooker.sweep(now).expect("unchanged sweep").is_none());
+        assert!(
+            cooker
+                .sweep(now, || true)
+                .expect("unchanged sweep")
+                .is_none()
+        );
         drop(cooker);
     }
 
