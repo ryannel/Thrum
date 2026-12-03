@@ -863,3 +863,8 @@
   | `native/sdr-1/pre-cut.png` | `89d4463fcb0eeb57cb9c7234965dae4d6de75e756a6d4b7d2a6c7f2f52366da0` | `a29aa04ac6b40f6720f724a2db655280cb0e9c3b8ef01043c8bb51ef69e0ccf2` |
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` | `57b6539e0dad82ece2de21993510cf46c028a69c82cdc403427ce4d1cadbe1a1` |
   | `native/sun-sdr/checkpoint-0.png` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` | `cd9b159f5d9ea33e692edc3257d47382f8292c2b9e35fc6356f23d8f3b9aaf00` |
+
+  The clean fixed verifier at `c6608452e` reproduced both native matrices (38 and 4 exact
+  comparisons) and all four hardware Chrome sets (481 submissions each) byte for byte.
+  [Verifier record](../../../.orchestrate/evidence/ATMOSPHERE/WP18/exact-full/record.json) ·
+  [Guard and registry audit](../../../.orchestrate/evidence/ATMOSPHERE/WP18/registry-audit.txt)
