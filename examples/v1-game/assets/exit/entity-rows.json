@@ -1,0 +1,7 @@
+[
+  {"mesh": "exit-boulder"},
+  {"mesh": "exit-scrub"},
+  {"mesh": "exit-cactus"},
+  {"mesh": "exit-standing-rock", "base_colour": "exit-standing-rock-albedo"},
+  {"mesh": "exit-balloon"}
+]
