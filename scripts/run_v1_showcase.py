@@ -1184,7 +1184,7 @@ def check(args):
         launched = time.time()
         started = time.monotonic()
         with open(run / 'native.log', 'w') as log:
-            code = bounded([str(GAME)], log, 300, env=env)
+            code = bounded(capture_command('gpu', [str(GAME)]), log, 300, env=env)
         timings['native_capture_run'] = time.monotonic() - started
         if code:
             raise Failure(f'native capture refused or failed (exit {code}; see {run / "native.log"})')
@@ -1206,9 +1206,11 @@ def check(args):
         for case, name in [('route', 'chrome-route'), ('valley', 'chrome-valley'), ('route-diagnostic', 'chrome-diagnostic')]:
             started = time.monotonic()
             with open(run / f'{name}.log', 'w') as log:
-                code = bounded(['node', str(CHECKER), '--case', case, '--cook', str(COOK), '--web-root', str(WEB),
-                                       '--assets-source', str(source), '--output', str(run / name)],
-                               log, 900, cwd=REPO)
+                command = ['node', str(CHECKER), '--case', case, '--cook', str(COOK), '--web-root', str(WEB),
+                           '--assets-source', str(source), '--output', str(run / name)]
+                if case == 'route':
+                    command.append('--verify-owned-shutdown')
+                code = bounded(capture_command('chrome', command), log, 900, cwd=REPO)
             timings[f'{name}_checker_run'] = time.monotonic() - started
             if code:
                 raise Failure(f'checker --case {case} failed (see {run / f"{name}.log"})')
@@ -1336,8 +1338,8 @@ def check_exit(args):
         report['builds'] = identities(web=True, built=not args.no_build)
 
         def execute(command, label, seconds=300, resource=None, **options):
-            if resource and os.environ.get('ORCHESTRATE_SCRIPT'):
-                command = locked_capture(resource, command)
+            if resource:
+                command = capture_command(resource, command)
             with open(run / f'{label}.log', 'w') as log:
                 if bounded(command, log, seconds, cwd=REPO, **options):
                     raise Failure(f'{label} failed (see {run / f"{label}.log"})')
@@ -1366,8 +1368,11 @@ def check_exit(args):
                 THRUM_CAPTURE_SCENE=str(run / 'retinted'),
                 THRUM_CAPTURE_PARAMS=str(PARAMS / 'showcase-noon.params.json')))
         for case, name in [('exit-stops', 'chrome'), ('route-diagnostic', 'diagnostic')]:
-            execute(['node', str(CHECKER), '--case', case, '--cook', str(COOK), '--web-root', str(WEB),
-                     '--assets-source', str(source), '--output', str(run / name)], name, seconds=900, resource='chrome')
+            command = ['node', str(CHECKER), '--case', case, '--cook', str(COOK), '--web-root', str(WEB),
+                       '--assets-source', str(source), '--output', str(run / name)]
+            if case == 'exit-stops':
+                command.append('--verify-owned-shutdown')
+            execute(command, name, seconds=900, resource='chrome')
             results = json.loads((run / name / 'run.json').read_text())['results']
             if any(result['actualWasmSha256'] != report['builds']['wasm_sha256'] for result in results):
                 raise Failure(f'{name}: stale Wasm')
@@ -1472,6 +1477,10 @@ def refresh_exit_baseline(saved, grids, report, run, cause):
     temporary.write_text(json.dumps(saved, indent=1) + '\n')
     temporary.replace(EXIT_BASELINE)
     delta['refreshed_sha256'] = sha256(EXIT_BASELINE)
+
+
+def capture_command(resource, command):
+    return locked_capture(resource, command) if os.environ.get('ORCHESTRATE_SCRIPT') else command
 
 
 def locked_capture(resource, command):
@@ -1884,7 +1893,7 @@ def moving(args):
 
 def require_drawn_exit_publication(observed, route, label):
     expected = {'cooked_root': route['cooked_root'], 'generation': route['cooked_generation']}
-    if observed != expected:
+    if observed != expected or type(observed['generation']) is not int:
         raise Failure(f'{label}: drawn publication {observed}, expected {expected}')
 
 
