@@ -304,17 +304,11 @@ One command, `run_v1_showcase.py layout`, proves the data, and says which part f
 
 Each row runs the six stops and the flythrough on the new root and reports it, by WP7's row command.
 
-**If the land still falls short in WP18.** WP11 closes on data and rows, so it hands WP18 the terrain and no
-judgement of how the view reads. WP18.1 and WP18.2 judge the ledge, the dune relief and the light at
-`sunset-sun` on all three rows, on the land as it stands. WP10 waits for WP18, so it cannot be where a fault
-that fails WP18 is mended. If a fault of the terrain stops the ledge, the drop or the dune relief from being
-read there, WP18's builder ends `BLOCKED needs_dependency` and names the stop, the row and the form. A
-planner then places a terrain work package of this module ahead of WP18, on this section's mechanism. WP10
-takes only a change of land that WP18 does not need in order to pass. The two recorded faults in the rock's
-close form are WP12's and are not such a fault: the thin plates where the cliff tops meet their faces at the
-headings 20° either side of west, and the banks beside the wash whose outlines repeat the dunes' slopes at
-dusk. The third review read the drop and the dunes at `sunset-sun` on both Mac recipes with those banks in
-the frame.
+**Handoff at `sunset-sun`.** WP11 handed the terrain to ATMOSPHERE WP18, which completed the
+lighting work. Under the 3 December ruling, SHOWCASE WP12 judges whether the drop and dunes read in
+the ridge's shade at that stop, how the cliff caps meet their faces and how the wash banks differ
+from the dunes at dusk. [Exit lighting ruling](../ARCHITECTURE.md#ruling-on-the-exit-light) ·
+[WP12's terrain inspection](#the-west-views-rock-wp12-and-wp13)
 
 ### The west view's rock (WP12 and WP13)
 
@@ -436,17 +430,26 @@ Author a usable UV unwrap and one opaque, mipmapped base-colour texture for the 
 geometry. Let broken edges and undercuts carry the silhouette and cast shadows. Across the lit and
 shaded faces, vary exposed bedding, chipped stone and dust accumulation at a scale the moving camera
 can resolve. Keep directional light in the scene lighting. Use the existing cook and provenance rules.
-Only the two close rocks select this binding. Keep the whole population within its 480,000-triangle
-lightest-tier budget. This uses the separation of modeled erosion and baked surface variation in
-The Last of Us Part I, with Forza Horizon 5's desert stone and plants as the landscape reference.
+Keep the whole population within its 480,000-triangle lightest-tier budget. The Last of Us Part I
+shows how modeled erosion and baked surface variation work together. Forza Horizon 5 supplies the
+landscape reference for desert stone and plants.
 [Erosion breakdown](https://jaredsobotta.artstation.com/projects/8brNkO) · [Forza biome notes](https://forza.net/news/exploring-forza-horizon-5-biomes-and-seasons)
 
-First compare matched fixed captures of the ordinary departure, ticks 144–216, at 1× and playback
-size, with cactus, scrub and open ground in context. Keep shape, UVs, transforms, tint, lighting and
-camera identical and enable only the authored base colour in the candidate. Keep both takes and their
-identities. The whole view must plausibly belong in a shipped game, with exposed weathered stone
-visible as the camera passes the lip. Use the fast-yaw samples at ticks 180 and 210 and native-size
-crops to diagnose facets, repeated shelves, stretched texels or a surface hidden by the lip. Screen
+The layout check follows each of the 10,000 shipped slots through its selected mesh row to the
+base-colour product in the binding declaration used by the exit. It compares the slots that resolve
+to the authored standing-rock texture with the exact set {1504, 1506}. A missing binding yields an
+empty set. Binding the boulder row as well includes the weather witness boulders and fails the same
+comparison. CONTENT-LOOP WP9 proves the renderer samples the bound row and restores the default on
+an unbound row. [Cooked row material](../CONTENT-LOOP/DESIGN.md#base-colour-on-a-cooked-mesh-row-wp9)
+
+On each row, watch the whole ordinary departure first, ticks 144–216 at 1× and playback size.
+Judge the exposed stone at the left edge, cactus, scrub and open ground together as the camera clears
+the lip. Compare the matched material-off/on takes there for weathering visible at player distance.
+Keep shape, UVs, transforms, tint, lighting and camera identical and retain both takes and their
+identities. Then judge each rock in its full fast-yaw frame at playback size. At tick 180, does the
+face of slot 1504 beside the cactus read as weathered desert stone? At tick 210, does the face of
+slot 1506 on the opposite shoulder also read as weathered stone? Look for exposed bedding and chipped
+edges on each face. Use native-size crops to diagnose soft shelves or stretched texels. Screen
 the material on Portable Metal before retaking the selected cook on both Mac recipes and hardware
 Chrome. Keep the original route cameras, six stop cues, weather witness boulders and Ground surface
 field, and leave the west cliff and wash banks to WP12.

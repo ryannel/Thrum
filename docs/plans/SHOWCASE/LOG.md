@@ -444,3 +444,12 @@
   [three trials](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md) motivate an ordinary-departure
   comparison of identical fracture geometry with and without authored base colour. Judge the full view
   before yaw and crops, then renew the target captures and culling receipts on the chosen publication.
+
+- 2026-12-03 Design review, Must Fix 1. WP10.2, WP10.3 and the quality bar judge the ordinary
+  departure and its matched material takes first. Each row then judges the visible face of slot
+  1504 at fast-yaw tick 180 and slot 1506 at tick 210, both at player size.
+- 2026-12-03 Design review, Must Fix 2. WP10.1 now requires the layout check to resolve the exit's
+  actual base-colour declaration across the shipped slots and find exactly 1504 and 1506. Its
+  reviewer checks that a missing binding and a binding extended to the boulder row both fail.
+- 2026-12-03 Took the handoff suggestion. The WP11 design points to the 3 December ruling assigning
+  the dusk terrain inspection to WP12 after ATMOSPHERE WP18 completed the lighting work.
