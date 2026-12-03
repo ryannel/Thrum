@@ -1504,3 +1504,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   `sunset-clear-sun` and records the game's graph texts again. WP18.1 and WP18.2 are written again.
   [Record](../../../.orchestrate/evidence/ATMOSPHERE/WP18-plan/README.md) ·
   [design](DESIGN.md#what-the-builder-settled-and-what-is-left)
+- 2026-12-03 [Design review](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md) at `2aadb9b01225`,
+  Must Fix 1. The horizon march cannot shade the blocked ground at `sunset-clear-sun`, so
+  [the design](DESIGN.md#shadows-cast-across-the-land-at-a-low-sun) leaves the cause open: WP18 isolates the
+  stage in matched frames, repairs that stage, and changes the march only on that evidence. PLAN.md and the
+  exit-light ruling agree. No item changed.
+  [Record](../../../.orchestrate/evidence/ATMOSPHERE/WP18-plan/design-review-fix.md)

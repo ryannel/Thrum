@@ -2935,8 +2935,10 @@ few display codes of each other, and two reads held the stop for it
 
 - The surfaces that merge face within 15° of straight up and see 83% to 91% of the sky
   ([normals](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/terrain-probe.json),
-  [apertures](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/sky-aperture.txt)). Sky light,
-  however it is computed, reaches them within about a tenth of each other.
+  [apertures](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/sky-aperture.txt)). A uniform
+  sky reaches them within about a tenth of each other. The low western sky, the brightest part at this
+  hour, reaches them less evenly: the wash sample sees 45% of it and the dune sample 62%. The trials below
+  measured what that difference is worth in the frame.
 - Five trials agree. Screen-space occlusion at 12, 24 and 96 m changed contacts only. Sky visibility
   estimated from the caster height map moved the wash by 1 to 4 codes. Air at 100, 50 and 25 km separated
   the far ridges, and the densest veiled the clear-Sun stop and flattened noon. The fixed atmosphere gained
@@ -2951,8 +2953,9 @@ So at this stop WP18 judges what the light owes: one even shade under the lit sk
 farther ridges paler through the air, and no line or band the land's shape does not explain. WP18 runs no
 further occlusion, sky-visibility, exposure or air trial for it.
 
-Not built: sky visibility of the terrain as a cooked or per-frame product. On this view it is worth under a
-tenth of the tone. A scene with enclosed ground would plan it with its own cost account.
+Not built: sky visibility of the terrain as a cooked or per-frame product. The estimate tried on this view
+moved the wash by 1 to 4 codes and did not separate it from the faces. A scene with enclosed ground would
+plan it with its own cost account.
 
 ### Shadows cast across the land at a low Sun
 
@@ -2964,45 +2967,83 @@ the dune faces and the wash: level tops, upright sides and square corners, 30 to
 These are the frames in which light can show the land's relief, so this is the part of the sunset that WP18
 repairs.
 
-The cause is read from the stills and the code, and no run has confirmed it. The low-Sun rule of
-[the Sun's cascades](#the-suns-cascades-round-the-camera-wp13) lets the caster height map's horizon darken a
-cascade's answer when the Sun is within about 6° of the horizon, and it stands about 5° up here.
-`horizon_visibility` reads [the caster height map](#what-the-caster-height-map-holds) as one height for each
-32 m texel, at the nearest texel. On a slope a texel then stands as a square column up to 16 m above the land
-beside it, and at this Sun a column that tall shades 170 m of the ground behind it. Seen into the Sun, a column's shadow has a level top and upright sides. The valley's
-broad slopes hid it. The west view's banks and dunes, 50 to 150 m across, do not.
+**The stage that draws the blocks is not known. The builder finds it at `sunset-clear-sun` before changing
+anything.** The planner's first reading blamed the horizon march under the low-Sun rule of
+[the Sun's cascades](#the-suns-cascades-round-the-camera-wp13). The
+[design review of 3 December 2026](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md) traced two
+pixels inside the block on the dune right of centre, (680, 464) and (735, 466) of the 1280 × 720 still, to
+ground 1,058 m and 787 m from the eye. The march does not shade them at that stop:
 
-The builder confirms the cause first. In a matched frame at the stop with the horizon left out of the low-Sun
-rule, the blocks go and the cascades' own shadows stay. If the blocks stay, isolate the stage that draws them
-as the paragraphs above ask before changing anything.
+- The preset's 17.4 h puts the Sun 6.35° up, with a vertical component of 0.1106. The low-Sun rule lets the
+  horizon darken a cascade's answer only below 0.1, which the Sun crosses at about 17.46 h.
+- The blend into the caster height map starts at three fifths of the reach, 1,229 m from the eye, and both
+  receivers are nearer.
 
-**The horizon march reads the caster height map as a continuous surface.** The height between texel centres
-is interpolated from the texels around the point, so the horizon the march finds follows the land's slope,
-and a shadow's edge follows the crest that casts it. How the read is made is the builder's.
+So leaving the horizon out, or reading the height map another way, leaves those pixels as they are at 17.4 h.
+The code puts these stages on their path, and no run has split them:
 
-- **Range.** Every receiver that `horizon_visibility` shades, at every hour, on both Mac recipes and in
-  Chrome: inside the reach under the low-Sun rule, across the blend into the height map, and beyond the reach.
-- **What stays.** The height map: its 32 m texels, what it holds, the aloft rows left out of it and its
-  layout in whole texels. The cascades, the reach and its blend, the low-Sun rule and the Sun's disc. The
-  air's shadow heights are a separate product and stay as they are.
+| Stage | What it holds | When it acts on these receivers |
+|---|---|---|
+| The cascades' answer on the surface: the near part and the far-blocker part of rule 3, with the exit's terrain, cliffs and props as casters | Depth maps, with texels of about 1 to 2 m at these distances in the starting set | Every hour |
+| The air between the eye and the surface, where the scene draws the air's shadow heights: the surface's aerial composition dims the Sun's single-scattered light by them | One column for each 64 m square, read at the nearest column | Every hour |
+| The horizon march over [the caster height map](#what-the-caster-height-map-holds) | One height for each 32 m texel, read at the nearest texel | From about 17.46 h. Receivers beyond 1,229 m take it at every hour |
+
+A product held in squares of 32 or 64 m and read at the nearest one draws a square column: seen into the Sun
+it has a level top and upright sides. That makes the second and third stages the likelier, and it proves
+neither.
+
+**Isolation.** Work in frames matched to the retained still: the same solar time, camera, extent and
+submitted history. Take one stage's contribution out and leave the rest in. A stage draws the block when
+taking it out alone clears the block at the two traced pixels, and putting it back alone restores it. All
+three rows draw the same blocks, so one Mac row is enough to isolate on. Do the same in one frame between
+17.46 h and ridge cover, where the low-Sun rule is in force, because point 4 of WP18.1 and WP18.2 judges
+those frames too and a second stage may draw blocks there. A stage outside the table is found by the same
+test. Keep the frames and name each stage found in the log.
+
+**Repair.** Correct each stage the isolation finds, where the block enters, and no other. The edge of a
+shadow on the land, and of shaded air in front of it, then follows the outline of what casts it.
+
+- **A product read at the nearest texel**, which is the air's shadow heights or the caster height map. Its
+  reader takes it as a continuous surface: the value between texel centres is interpolated from the texels
+  around the point, so the edge follows the land's slope. The product stays as it is: its texels, what it
+  holds, the aloft rows left out of it and its layout in whole texels. How the read is made, and what it
+  does beside an empty texel, is the builder's.
+- **The cascades.** The seven rules of WP13 stand. A fault found here is a departure from them, such as a
+  caster drawn into a cascade in a coarser form than its mesh, and the repair returns the drawing or the
+  read to the rules.
+
+**The horizon march changes only on that evidence.** WP18 gives the march the continuous read only if an
+isolating frame shows blocks that taking the horizon out clears: between 17.46 h and ridge cover, or on a
+receiver beyond 1,229 m at the stop. Without such a frame the march, its half-texel allowance and its tests
+stay as they are, and the log says so. With one:
+
+- **Range.** Every receiver the march shades, at every hour, on both Mac recipes and in Chrome: inside the
+  reach under the low-Sun rule, across the blend into the height map, and beyond the reach.
 - **The half-texel allowance** in the march exists for the nearest read. The builder sizes what replaces it,
   so a lit slope does not shade itself and a crest still casts.
 - **Tests.** A test of this module that pins the stepped read is rewritten for the continuous one, with the
   reason in the log.
 
+**What stays whichever stage it is.** The reach and its blend, the low-Sun rule and its threshold, the Sun's
+disc, what the caster height map holds, the six presets and the land. If the stage found can be corrected
+only by changing one of these, a rule of WP13 or another module's files, end `NEEDS_CONTEXT` with the
+isolating frames, and a planner settles the mechanism.
+
 | Option | Why not |
 |---|---|
-| A finer height map | Half the step costs four times the texels drawn each frame, and the squares stay, smaller |
+| Change the march without an isolating frame | It cannot move the traced pixels at the stop, and it moves registered frames in every scene |
+| A finer height map or more columns | Half the step costs four times the texels drawn each frame, and the squares stay, smaller |
 | Leave the horizon out of the cascades' reach | A depth map cannot hold the wedge where a low ray clips a distant crest, which is why the rule exists |
 | Soften the answer | Square blocks with soft edges |
 
-**Cost.** The march runs up to 96 steps for each fragment that reaches it. Record the forward opaque pass's
-GPU time at `noon` and `sunset-clear-sun` on a matched exit run before and after, on both Mac recipes and in
-Chrome. If the pass grows by about a quarter at either stop, look for a cheaper read before landing and say
-what was found in the log.
+**Cost.** The march runs up to 96 steps for each fragment that reaches it, and the air's read runs eight
+times for each fragment. If the repair adds work to either, record the forward opaque pass's GPU time at
+`noon` and `sunset-clear-sun` on a matched exit run before and after, on both Mac recipes and in Chrome. If
+the pass grows by about a quarter at either stop, look for a cheaper read before landing and say what was
+found in the log.
 
-**Registered references.** The march serves every scene, so a registered frame with terrain shadow from the
-height map moves. The [exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light) covers `APPLE-TILE`'s
+**Registered references.** The stages serve every scene, so a registered frame that the repaired stage
+shades moves. The [exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light) covers `APPLE-TILE`'s
 sets and `SHOWCASE`'s thresholded grids. An exact test of another module that moves is that module's, under
 [rule 1](../ARCHITECTURE.md#exact-baselines).
 

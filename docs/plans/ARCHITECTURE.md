@@ -1281,9 +1281,10 @@ no other module's work package changes.
 
 - The even tone of the land in the ridge's shade is not a fault of the light, and WP18 no longer judges
   relief there. SHOWCASE WP12 judges the drop and the dunes at that stop, as its items already ask.
-- The terrain lighting at the sunset edge includes the Sun's shadows on the land at a low Sun. WP18 makes
-  the horizon march read the caster height map as a continuous surface, and the refresh above covers the
-  registered frames this moves.
+- The terrain lighting at the sunset edge includes the Sun's shadows on the land, and on the air in front
+  of it, at a low Sun. WP18 finds the stage that draws the square blocks at `sunset-clear-sun` and corrects
+  that stage. It changes the horizon march's read of the caster height map only where an isolating frame
+  shows the march drawing them. The refresh above covers the registered frames the correction moves.
 - The five graph texts beside `examples/v1-game/tests/sprite_scene_3d_control.rs` are not registered
   baselines. The exit's air changes the exit's graph, so WP18 records them again with the revision the test
   names, as ATMOSPHERE WP13 and V1-FRAME-COST WP2 did. It changes no comparison, every case but the exit's
@@ -4262,3 +4263,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-02 `GAME-SDK` design review of the new order: `thrum mcp` leaves WP28 for a new WP32, after the tools page (WP29), so nothing only an agent's connection needs holds up the inspector. [Track 8](#track-8-what-the-first-outside-game-asked-for)'s waits table, what the game can use in order, R7's row and decisions 51 and 52 say so. No interface and no other module's work package changed.
 - 2026-12-02 The lead's ruling after SHOWCASE WP11's third failed review: WP11 closes on its data and row checks, and the look of the west view's rock moves to SHOWCASE WP12, parked after the V1 exit with WP13, which retakes the exit's comparisons. ATMOSPHERE WP18 judges the light on the land as it stands. [The west view](#ruling-on-the-exit-light)
 - 2026-12-03 ATMOSPHERE WP18's second stop: the shaded land at `sunset-sun` is not a fault of the light, WP18 repairs the square shadows a low Sun casts from the caster height map, and it records the game's graph texts again for the exit's air. No interface and no other module's work package changed. [What WP18 lands](#ruling-on-the-exit-light)
+- 2026-12-03 ATMOSPHERE design review, Must Fix 1: the horizon march does not shade the blocked ground at `sunset-clear-sun`, so WP18 corrects whichever stage an isolating frame finds and changes the march only on that evidence. No interface and no other module's work package changed. [What WP18 lands](#ruling-on-the-exit-light)

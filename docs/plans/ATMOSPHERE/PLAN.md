@@ -92,10 +92,12 @@ and disk repair stand, and the planner settled the three things it stopped on
 1. **The shade at `sunset-sun` is not a fault of the light.** Run no further occlusion, sky-visibility,
    exposure or air trial for that stop. WP18.1 and WP18.2 now ask there for one even shade with no cut across
    it, and `SHOWCASE` WP12 judges how the drop and the dunes read.
-2. **Start with the square shadows at `sunset-clear-sun`.** Confirm the cause, then make the horizon march
-   read the caster height map as a continuous surface
-   ([design](DESIGN.md#shadows-cast-across-the-land-at-a-low-sun)). This moves registered frames, so WP18.3 is
-   proved again on the new covered source.
+2. **Start with the square shadows at `sunset-clear-sun`.** Their cause is open. At 17.4 h the horizon
+   march does not shade the ground the blocks lie on, so find the stage that draws them in matched frames
+   at that stop before changing anything, then correct that stage. Change the horizon march only if an
+   isolating frame shows it drawing blocks, later in the sunset or on farther ground
+   ([design](DESIGN.md#shadows-cast-across-the-land-at-a-low-sun)). A repair that moves registered frames
+   has WP18.3 proved again on the new covered source.
 3. **Record the game's five graph texts again** for the exit's air, after the last change to the graph
    ([design](DESIGN.md#the-exits-air-and-the-games-graph-snapshots)).
 
