@@ -3,12 +3,12 @@
 [Design](DESIGN.md), [items](DONE.json), [log](LOG.md),
 [modules](../ARCHITECTURE.md#track-7-the-game-sdk)
 
-First read [the game at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
-[reference](DESIGN.md#the-reference), [worked examples](DESIGN.md#worked-examples),
-[what a builder may change](DESIGN.md#what-a-builder-may-change),
-[seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
-[what the first outside game asked for](DESIGN.md#what-the-first-outside-game-asked-for), and
-[what your work package starts from](DESIGN.md#what-the-next-work-packages-start-from).
+Read [at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
+[reference](DESIGN.md#the-reference), [examples](DESIGN.md#worked-examples),
+[builder's latitude](DESIGN.md#what-a-builder-may-change),
+[rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), from WP23
+[the outside game's asks](DESIGN.md#what-the-first-outside-game-asked-for),
+[your starting point](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## Open for the user
 
@@ -25,6 +25,7 @@ First read [the game at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN
 - Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted. A draw is the same in every build by one compiler version, and may differ under another.
 - Assumption: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
 - Assumption: a phase's length is fixed before its enter functions run, so `lasts` cannot read their setup.
+- Assumption: an answer a pause delays outlasts its offer's end by one tick; unread then, it is reported lost.
 - Assumption: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` restarts.
 - Assumption: at a game's crate root only the module is named `rules`. A separate rules library needs a crate name distinct from the game's other linked targets, and a test, or a program Cargo built alone, is held to it only when the check next runs.
 - Assumption: 3D work packages follow the 2D and online ones the swarm game needs.

@@ -999,7 +999,8 @@ so.
     commands admitted in one tick are read by one run, and two admitted in successive ticks by two runs, at
     the same game's tick. A command or an answer no such rule takes waits in the world for the pause's end
     and is read once then. An answer that waits
-    [holds its offer open](#6-commands-offers-and-requests) until it is read.
+    [holds its player's part in the offer open](#6-commands-offers-and-requests) until the first tick
+    after the pause has ended.
   - A scene request lands, and ends the pause.
 - **A save is no input, so a pause never stands in its way.**
   [Its capture](#10-content-assets-saves-and-settings) reads the world as last committed, and no tick is
@@ -1178,16 +1179,42 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   checks that each command type's encoding fits one action of an input frame.
 - **An offer is a question the rules put to players, answered once** (R8). Open offers are world state: a late
   joiner and a reconnecting player are shown theirs, and the cards stay until the answer has landed.
-- `accept` gives the answers admitted this tick: one for each player and offer, from a player it was put to,
-  for a choice it held, while it was open. Anything else is dropped.
-- **An answer is judged once, in the tick that admits it, and from then it holds its offer open.** Where
-  [a pause](#4-scenes-phases-time-and-pause) keeps it waiting, that player's part in the offer stays as it
-  was, cards and all, until `accept` has given the answer. An `.expires(..)` deadline or an
-  `.until_phase_ends()` boundary that falls between the two waits for that read, and closes that player's
-  part once it is made. So a choice the screen showed as sent is never lost to the clock. A reply that
-  first arrives at or after the deadline, or after the boundary, is dropped as before. A rule's `close`,
-  the scene's end and the player's leaving end the offer at once, and an answer still waiting on it goes
-  with it.
+- `accept` gives the admitted answers it has not yet given: one for each player and offer, from a player it
+  was put to, for a choice it held, while it was open. Anything else is dropped when it arrives.
+- **An answer is judged once, in the tick that admits it, and is due in the first tick from then that is
+  not paused.** That is the tick that admitted it, or, where [a pause](#4-scenes-phases-time-and-pause)
+  holds that tick and no rule marked `.even_when_paused()` takes the answer, the first tick after the
+  pause. In the tick an answer is due, each rule runs where it is written, as in any tick, and the first
+  `accept` for its type to run gives it. So a rule written outside every phase block, with no `every` and
+  no `.when(..)`, gives each answer in the tick it is due.
+- **Until the tick it is due in has ended, a waiting answer holds its player's part in the offer open.**
+  The part stays as it was, cards and all: `Offers::pending` and that player's `MyOffer::open` give the
+  same offer with the same cards, and `status()` reads Sending. An `.expires(..)` deadline or an
+  `.until_phase_ends()` boundary that falls in that time closes this part when the answer is read, and
+  otherwise when the tick the answer is due in ends. So a pause never costs a player a choice their
+  screen showed as sent.
+  - **The hold is that player's alone.** Every other part of the offer closes when the deadline or the
+    boundary falls, as it would have. From then a player who had not answered has no such offer, on
+    their screen or from `pending`, and a reply that first arrives at or after the deadline, or after
+    the boundary, is dropped as before.
+  - **A boundary falls in that time only where a rule changed the phase under the pause.** A phase's
+    clock stands through a pause, and what follows a `lasts` lands after the rules of its tick. So an
+    answer to an `.until_phase_ends()` offer finds its phase gone only where a rule marked
+    `.even_when_paused()` called `PhaseMut::go_to` while the answer waited.
+  - **A rule in a phase's block reads only while that phase is the scene's.** After such a change the
+    first tick after the pause runs the new phase's rules and the rules outside every block, and a rule
+    written in the old phase's block does not run. So the SDK gives the answer in that tick to a rule
+    that runs in it, and to no other. A game whose phase can change under a pause writes the rule that
+    accepts outside the phase blocks, `scene.rules(take_upgrades)`, or marks it `.even_when_paused()`,
+    so that it reads in the tick that admits the answer and nothing waits.
+  - **An answer nothing read in the tick it was due in has no hold from then.** Where its deadline or its
+    boundary has passed, the part closes as that tick ends and the answer goes with it. Where neither
+    has, the offer is open as it was and the next `accept` gives the answer, unless the deadline or the
+    boundary comes first, which closes the part and takes the answer. An answer taken unread, in
+    either case, is a choice lost by where the game wrote its rule, and
+    [the loss is reported once](#12-mistakes-that-explain-themselves), with the two fixes above.
+  - A rule's `close`, the scene's end and the player's leaving end the offer at once, and an answer still
+    waiting on it goes with it.
 - **An offer stays open until it is answered**, unless it says `.expires(..)` or `.until_phase_ends()`. It
   ends with its scene, and a player's part in it when they leave. So a level-up earned in one wave is still
   there in the next, and an answer in flight across a change of phase lands.
@@ -2023,6 +2050,7 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Running | `keep_world` where it is refused | The child, the parent and the cause, with the residual and the bound; the child is where it was |
 | At a capture | An entity of a prefab `keep.all` names lacks a component the `Kept` lists | The prefab, the entity and the component, and to list what every such entity has. No file is written, and `saves.status(slot)` says so |
 | Running, on screen | An answer or a command is admitted while a modal holds the pause, and no rule marked `.even_when_paused()` takes it | Once: its type, that it waits for the pause to end, and to mark the rule that takes it |
+| Running, on screen | An offer's deadline or phase boundary closes a player's part and takes their answer with it: one admitted in time, which no `accept` read in [the tick it was due in](#6-commands-offers-and-requests) | Once for that answer: its type, that the choice was lost unread, and to write the rule that accepts it outside the phase blocks, where it runs in that tick, or to mark it `.even_when_paused()` |
 | Running | `go_to` a scene the game was not given; a `request.scene` the running scene does not accept; `possess` of an entity that lacks a component the control function takes | The scene, or the entity and the component, and what to add |
 | Running | A rule returns an error, or panics | The rule, the tick and the error, [as each target allows](#3-rules-and-the-tick) |
 | Running, on screen | An entity with a look in a scene with no camera, or a 3D look under a 2D camera; a named asset that matches nothing | Once: the scene and the look, or the name and the nearest names |
@@ -2060,19 +2088,28 @@ panel, the Chrome page and parameter files work as they do today, and the profil
   [the live adapter](#9-frame-functions-looks-and-the-interface) does the same. Neither picture moves the
   screen's clock. An input a test gave that no picture has yet seen is seen by the first of the two, as a
   key pressed before the click would be.
-  - **The control is found in a whole picture, never in one still being described.** While the picture
+  - **The control is found in a whole picture, never in one still being described.** It is chosen once
+    the first picture is complete, among the controls that picture shows. While the picture
     holds a modal, only the modal's controls can be found, and a control behind it fails the call. A label
     or a key that no control in reach has, that two have, or whose control is disabled fails the call too.
     Each failure names the target and which of these it was, and runs no second picture.
   - **The second picture gives the press to the control that was found and to no other.** It is that
     control where it has the found control's [identity](#9-frame-functions-looks-and-the-interface) and
-    still has the label or the key asked for. Where the second picture describes no such control, because
+    still has the label or the key asked for. The control takes the press as the second picture describes
+    it, which is where every control takes a press: its `clicked()` or `chosen()` is true there, once.
+    Where the second picture describes no such control, because
     the first picture's own frame functions turned the page, nothing is pressed and the call fails with
     the target.
-  - **So `Ok` means the named control was pressed, once, and an error means nothing was.** After an error
-    no handler has run for the call, and no command, answer, request or `Screen` value has changed by it.
+  - **So `Ok` means the named control was pressed, once, and an error means the named press reached no
+    control.** After an error the press the call named has run no handler, and no command, answer, request
+    or `Screen` value has changed by it.
     A button whose handler opens a modal is pressed like any other: the call succeeds and the next question
     sees the modal.
+  - **What a pending input does is that input's own, whichever way the call ends.** A key the test gave
+    before the call acts in the first picture the call runs, as it would in the picture of a question
+    asked in the call's place, and what it did stands. With a modal's Confirm button focused, Enter and
+    then `click("Missing")` press Confirm once, by the key, and the call fails naming Missing, with
+    nothing pressed by name.
   - After a picture the test explicitly discarded, the screen still shows the last one submitted.
     Questions answer from it, and a click or a choice is found in it with no new first picture.
 - **`TestScreen` carries a modal's few routing rules, and no layout.** A game built with the default
@@ -2468,7 +2505,7 @@ Spawn, Bundle:   a Bundle is a tuple of components, and what `PrefabDef::new` ta
               writes `-> impl Spawn` and never implements either
 
 Commands<T>:  read() -> (Player, &T): each admitted command with who sent it, a player's own in the order sent
-Offers<T>:    open(offer) -> OfferId;  accept() -> each Answer { player, choice, offer } admitted this tick;
+Offers<T>:    open(offer) -> OfferId;  accept() -> each admitted Answer { player, choice, offer } not yet given;
               tally(offer) -> Tally<T>;  close(offer);  pending(player) -> Option<Pending<T>>, their oldest unanswered;
               answer_for(bot, offer, choice) -> bool, through the same check as a person's
 Offer<T>:     Offer::to(player), ::to_each_player() (each for themselves), ::to_all() (a vote);
@@ -2634,7 +2671,7 @@ thrum::Result<T>, thrum::Error:  one error enum, each variant with a stable code
 | Reading | `get::<T>(e)`, `resource::<T>()`, `phase::<P>()`, `scene::<S>()`, `in_scene::<S>()`, `count::<F>()`, `alive(e)`, `disabled(e)`, `world2d(e)`, `world3d(e)`, `level2d()`, `content::<T>(id)`, the record a rule would read, `events::<E>()` since the last call, `offer::<T>(player)`, `missing_assets()` |
 | Changing | `spawn(..)`, `despawn(e)`, `set(e, component)`, `set_resource(value)`, `go_to(scene)`, `go_to_phase(p)`, `run(rule)`, which takes a rule function or a closure with a rule's parameters, so a test hands it a value, and returns what it returns |
 | Saves | `save::<T>()`, which runs the capture and returns the save; `restore(scene, save)`; `saved::<T>()`; `slot::<T>(slot)`, what a slot holds; `profile::<T>(player)` |
-| The screen | `screen()`, or `screen_of(player)`: a `TestScreen`. Each call on it runs the scene's frame functions once, as one picture, and then acts or answers: `press(Menu::PAUSE)`; `move_pointer(dx, dy)`; `has_text(..)`; `find(key)`; `camera2d()`; `camera3d()`; `bursts()`. `click("Resume")` and `choose(key)` find their control in that picture and run a second that presses it, [as section 13 says](#13-tests-without-a-window-recordings-and-pictures): each fails, with nothing pressed, on a control that is disabled, not there, behind a modal, or one of two that match. `advance(seconds)` runs pictures for that long on the screen's own clock, with no tick stepped, so an eased camera arrives |
+| The screen | `screen()`, or `screen_of(player)`: a `TestScreen`. Each call on it runs the scene's frame functions once, as one picture, and then acts or answers: `press(Menu::PAUSE)`; `move_pointer(dx, dy)`; `has_text(..)`; `find(key)`; `camera2d()`; `camera3d()`; `bursts()`. `click("Resume")` and `choose(key)` find their control in that picture and run a second that presses it, [as section 13 says](#13-tests-without-a-window-recordings-and-pictures): each fails, its own press reaching no control, on a control that is disabled, not there, behind a modal, or one of two that match. `advance(seconds)` runs pictures for that long on the screen's own clock, with no tick stepped, so an eased camera arrives |
 | Recordings | `play_recording(file)`, which leaves the game where the run ended |
 
 | Call | Returns | Notes |
@@ -5030,6 +5067,8 @@ pub fn arena(scene: &mut Scene<Arena>) {
         .lasts(seconds(15))
         .then(Stage::Wave)
         .on_enter(offer_upgrades)
+        // Only its clock ends the intermission, and a clock stands through a pause, so an answer is always
+        // read here. A game that can leave this phase under a pause writes `scene.rules(take_upgrades)`.
         .rules(take_upgrades);
 }
 
@@ -5725,8 +5764,9 @@ WP4.2, which is WP28.1.
 **WP33 was split from WP6 on 3 December 2026 and is built before it.** WP6's code is merged, and four reviews
 each found a new fault in the same two places: how `TestScreen` gives a click to a control, and what becomes
 of an answer that waits for a pause's end. Sections [13](#13-tests-without-a-window-recordings-and-pictures)
-and [6](#6-commands-offers-and-requests) now settle both, WP33 builds them on WP6's code with nothing
-drawn on a screen, and WP6 is then proved and reviewed whole, with its items as they were.
+and [6](#6-commands-offers-and-requests) now settle both, with
+[the report](#12-mistakes-that-explain-themselves) of an answer lost unread. WP33 builds them on WP6's code
+with nothing drawn on a screen, and WP6 is then proved and reviewed whole, with its items as they were.
 
 **What moved with the order.** A proof is listed under the first work package that has everything it uses,
 and the dev link now comes before the match, recordings, the simulator, export and sound. So:
@@ -5761,7 +5801,7 @@ each capture by its own two ticks and fraction.
 | WP22 | [Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows](#compiler-arguments-for-compile-error-fixtures-wp22) | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
 | WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file into the scene the game had reached, with whatever value a rule entered it with and with every handle that value carries still naming nothing, and into the starting scene with a line that says why where the rebuilt game cannot return to it; the tool and the crate held to one version at each command's dispatch; every command a message or a guide names, as a maker outside the checkout can run it; and the book's first chapters, from installing to a first sprite on screen, with the guard that keeps a chapter clear of the engine's internals, the opening line of the two sprite guides and the README's line for a game maker | Its own WP3 |
-| WP33 | On WP6's merged code, with no window: [a click or a choice by name](#13-tests-without-a-window-recordings-and-pictures) found in a whole picture and pressed in the next, with a modal's routing rules, and [an answer that holds its offer open](#6-commands-offers-and-requests) until it is read | Nothing |
+| WP33 | On WP6's merged code, with no window: [a click or a choice by name](#13-tests-without-a-window-recordings-and-pictures) found in a whole picture and pressed in the next, with a modal's routing rules, and [an answer that holds its player's part in an offer open](#6-commands-offers-and-requests) through a pause and the first tick after it, with the report of one lost unread | Nothing |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu). The `ui` feature, the `top-down` template, and the book's chapter with the opening line of the interface guide | `GAME-UI:WP4` |
 | WP28 | [The dev link](#the-dev-link) for a game played alone, both its ends, proved on a game with no window: committed reads, dev edits, input, time and the tick's profile, with its profiling work counted; and settings whole, which are local settings with their storage, a local setting on the panel and a shared setting's admitted edit, as WP28.1, which was WP4.2 | Its own WP23, for the tool a game's link reaches |
 | WP29 | [The tools page](#the-tools-page), opened by a key: its entities, profile and settings parts beside a game on the Mac and in Chrome, with the link attached to the game in the Mac window and in the Chrome page through the tool's own server, the frame's profile over it, and the book's chapter | Its own WP28, and WP6 for the `top-down` template's crowd its proof tunes |
@@ -5908,10 +5948,15 @@ first work package that has everything it uses, so no item waits on a later one.
   each would set; a page a pending key turns during the first picture, where the click and the keyed choice
   each fail and nothing is delivered; a key that opens a menu followed at once by a click on the menu's
   button; a click and a keyed choice after an explicitly discarded picture, each found in the last one
-  submitted; an answer admitted under a modal's pause to an offer whose deadline is the first tick after
-  the pause, read once then by an unmarked rule; the same for an `until_phase_ends` offer whose phase ends
-  while the answer waits; and a reply first sent after the deadline, or after the phase has ended, which
-  is dropped.
+  submitted; Enter given with a modal's Confirm focused and then a click on a button that is not there,
+  where the key presses Confirm once and the click fails; an answer admitted under a modal's pause to an
+  offer whose deadline is the first tick after the pause, read once then by an unmarked rule; an
+  `until_phase_ends` offer put to two players, one of whom answers before a marked rule changes the
+  phase under the pause, where until the pause ends the one who answered keeps the offer, its cards and
+  Sending and the other has no offer; that answer read once, on the first tick after the pause, by a
+  rule outside the phase blocks; the same answer with its only reader in the ended phase's block, which
+  is read by nothing, goes with its part as that tick ends and is reported once; and a reply first sent
+  after the deadline, or after the phase has ended, which is dropped.
 - **WP6:** an offer answered twice, answered late, answered for a bot by a rule, and shown to a player who
   joins while it is open; three offers opened to one player in one tick, shown and answered one at a time in
   the order opened; a command sent in a dropped picture, admitted once; a `request.scene` the scene does not
@@ -6769,7 +6814,12 @@ the picture a question runs. `test_screen::an_action_resolves_and_activates_one_
 holds the old rule, one picture and Shield delivered, and is rewritten to the new one. In
 `crates/thrum/src/input/offer.rs`, `Book::admit` judges a reply and `Offers::accept` judges it again
 against the offers still open, after `Book::synchronize` has removed an expired offer and `Book::end_phase`
-a phase's. WP6.2's cases stay as they pass today. WP33 runs none of WP6's inspections.
+a phase's. Both remove an offer whole, so a part kept for the one player whose answer waits, while the
+others' parts close, is new. `Book::waiting` keeps a reply until some `accept` runs and nothing ends its
+wait, where `State::commands` is cleared as the first tick that is not paused ends: the end of an answer's
+hold with that tick, and the report of one lost unread, are new too. The report is read where the wait's
+is, from `TestScreen::diagnostics`. WP6.2's cases stay as they pass today. WP33 runs none of WP6's
+inspections.
 
 **WP6.** WP33 is built first, and nothing else of the fourth review is open: prove WP6.4 and WP6.6 again
 on WP33's code. WP3 supplies the play context, pointer capture and solo pause.
