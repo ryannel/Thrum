@@ -868,7 +868,8 @@ and `PerPlayer` in [R2](#r2-what-world-state-holds); `Query` with `under` and it
   the one it starts in. A `scene.phase(p)` block is a place in the scene's written order.
 - A change of phase is one of the tick's requests and lands when the tick ends: the old phase's exit
   functions, then the new one's enter functions. Going to the phase the scene is in leaves and enters it.
-- Rules outside any phase block run in every phase. A frame function and a control function read `Phase<P>`.
+- Rules outside any phase block can run in every phase, subject to their `during`, `every` and `when`
+  filters. A frame function and a control function read `Phase<P>`.
   Only a rule takes `PhaseMut<P>`.
 - `lasts` takes a time, or a read-only function that returns one, asked once, when the phase is entered, so
   a night's length can come from its content file or the host's choice. Its answer is world state, so the
@@ -994,13 +995,13 @@ so.
 - **What a paused tick does with what it admits:**
   - The roster changes at once. A join's event and character come at the first tick after the pause.
   - **Commands, answers, scene requests and a shared setting's edits are admitted.** A rule marked
-    `.even_when_paused()` runs once, in its written place, in each paused tick that admits input, and in no
-    other. It reads the commands and answers its signature names. So which inputs share a tick shows: two
-    commands admitted in one tick are read by one run, and two admitted in successive ticks by two runs, at
-    the same game's tick. A command or an answer no such rule takes waits in the world for the pause's end
-    and is read once then. An answer that waits
-    [holds its player's part in the offer open](#6-commands-offers-and-requests) until the first tick
-    after the pause has ended.
+    `.even_when_paused()` runs once in its written place if the paused tick admits input and its phase,
+    cadence and conditions allow it to run. Such a reader sees two commands admitted together in one
+    run, and two admitted in successive ticks in two runs at the same game's tick.
+    A command no such rule takes waits for the first tick after the pause and is
+    read once then. A waiting answer [holds its player's part in the offer open](#6-commands-offers-and-requests)
+    through that tick. The first eligible rule that calls `accept` for its type there reads it once.
+    If none does, an expired hand closes with a loss diagnostic and a still-open hand keeps the answer.
   - A scene request lands, and ends the pause.
 - **A save is no input, so a pause never stands in its way.**
   [Its capture](#10-content-assets-saves-and-settings) reads the world as last committed, and no tick is
@@ -1181,38 +1182,33 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   joiner and a reconnecting player are shown theirs, and the cards stay until the answer has landed.
 - `accept` gives the admitted answers it has not yet given: one for each player and offer, from a player it
   was put to, for a choice it held, while it was open. Anything else is dropped when it arrives.
-- **An answer is judged once, in the tick that admits it, and is due in the first tick from then that is
-  not paused.** That is the tick that admitted it, or, where [a pause](#4-scenes-phases-time-and-pause)
-  holds that tick and no rule marked `.even_when_paused()` takes the answer, the first tick after the
-  pause. In the tick an answer is due, each rule runs where it is written, as in any tick, and the first
-  `accept` for its type to run gives it. So a rule written outside every phase block, with no `every` and
-  no `.when(..)`, gives each answer in the tick it is due.
+- **An answer is judged once, in the tick that admits it.** It is due that tick if the game is running.
+  During [a pause](#4-scenes-phases-time-and-pause), an eligible rule marked `.even_when_paused()` can
+  read it. An answer still waiting on resume is due in the first unpaused tick. The first eligible rule
+  that calls `accept` for its type in the due tick receives it once.
+  For example, `scene.rules(take_upgrades)` calls `accept` in every unpaused tick. With
+  `scene.rules(take_upgrades.during(Stage::Intermission))`, the same reader skips Wave.
+  A phase block, `during`, `every` and `when` still govern a rule marked `.even_when_paused()`.
 - **Until the tick it is due in has ended, a waiting answer holds its player's part in the offer open.**
   The part stays as it was, cards and all: `Offers::pending` and that player's `MyOffer::open` give the
   same offer with the same cards, and `status()` reads Sending. An `.expires(..)` deadline or an
   `.until_phase_ends()` boundary that falls in that time closes this part when the answer is read, and
-  otherwise when the tick the answer is due in ends. So a pause never costs a player a choice their
-  screen showed as sent.
-  - **The hold is that player's alone.** Every other part of the offer closes when the deadline or the
+  otherwise when the tick the answer is due in ends.
+  - **The hold is per player.** Every unanswered part of the offer closes when the deadline or the
     boundary falls, as it would have. From then a player who had not answered has no such offer, on
     their screen or from `pending`, and a reply that first arrives at or after the deadline, or after
     the boundary, is dropped as before.
-  - **A boundary falls in that time only where a rule changed the phase under the pause.** A phase's
-    clock stands through a pause, and what follows a `lasts` lands after the rules of its tick. So an
-    answer to an `.until_phase_ends()` offer finds its phase gone only where a rule marked
-    `.even_when_paused()` called `PhaseMut::go_to` while the answer waited.
-  - **A rule in a phase's block reads only while that phase is the scene's.** After such a change the
-    first tick after the pause runs the new phase's rules and the rules outside every block, and a rule
-    written in the old phase's block does not run. So the SDK gives the answer in that tick to a rule
-    that runs in it, and to no other. A game whose phase can change under a pause writes the rule that
-    accepts outside the phase blocks, `scene.rules(take_upgrades)`, or marks it `.even_when_paused()`,
-    so that it reads in the tick that admits the answer and nothing waits.
-  - **An answer nothing read in the tick it was due in has no hold from then.** Where its deadline or its
-    boundary has passed, the part closes as that tick ends and the answer goes with it. Where neither
-    has, the offer is open as it was and the next `accept` gives the answer, unless the deadline or the
-    boundary comes first, which closes the part and takes the answer. An answer taken unread, in
-    either case, is a choice lost by where the game wrote its rule, and
-    [the loss is reported once](#12-mistakes-that-explain-themselves), with the two fixes above.
+  - **An `.until_phase_ends()` boundary falls when the transition lands, after that tick's rules.**
+    The phase clock stands under a pause, but a marked rule can request Wave during a paused tick
+    that admits input. Intermission's enter function can also open the offer and request Wave on entry.
+    If the next tick admits the pause and reply together, that held request lands at its end, even
+    with no marked rule. In both cases the hold applies to the player whose reply was admitted before
+    Intermission ended. On resume the scheduler tests readers against Wave.
+  - **If no reader took the answer, the hold ends with the due tick.** A hand whose deadline or phase
+    boundary has passed closes then. A still-open hand keeps the answer for the next `accept` of its
+    type. With the default duration, a reader confined to Intermission can read the original choice
+    once when Intermission returns, without another reply. Whenever a deadline or phase boundary
+    closes a hand with an unread answer, the screen [reports the loss once](#12-mistakes-that-explain-themselves).
   - A rule's `close`, the scene's end and the player's leaving end the offer at once, and an answer still
     waiting on it goes with it.
 - **An offer stays open until it is answered**, unless it says `.expires(..)` or `.until_phase_ends()`. It
@@ -2049,8 +2045,8 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Running | An entity, or a player's character, comes to be reached by two parameters of one function over a component one of them writes | The rule, the parameters, the component and the entity, and for a character its player |
 | Running | `keep_world` where it is refused | The child, the parent and the cause, with the residual and the bound; the child is where it was |
 | At a capture | An entity of a prefab `keep.all` names lacks a component the `Kept` lists | The prefab, the entity and the component, and to list what every such entity has. No file is written, and `saves.status(slot)` says so |
-| Running, on screen | An answer or a command is admitted while a modal holds the pause, and no rule marked `.even_when_paused()` takes it | Once: its type, that it waits for the pause to end, and to mark the rule that takes it |
-| Running, on screen | An offer's deadline or phase boundary closes a player's part and takes their answer with it: one admitted in time, which no `accept` read in [the tick it was due in](#6-commands-offers-and-requests) | Once for that answer: its type, that the choice was lost unread, and to write the rule that accepts it outside the phase blocks, where it runs in that tick, or to mark it `.even_when_paused()` |
+| Running, on screen | An answer or a command is admitted while a modal holds the pause, and no rule marked `.even_when_paused()` takes it | Its type and one notice that it waits. To take it under the pause, the reader must be eligible on the admitting tick and marked `.even_when_paused()` |
+| Running, on screen | An offer's deadline or phase boundary closes a player's part with an admitted answer still unread | One loss diagnostic naming the choice type. Explain that the choice was lost unread and how to receive it in time. Call `accept` from an unfiltered scene rule on resume, or from an eligible rule marked `.even_when_paused()` on admission. Phase blocks, `during`, `every` and `when` still apply to a marked rule |
 | Running | `go_to` a scene the game was not given; a `request.scene` the running scene does not accept; `possess` of an entity that lacks a component the control function takes | The scene, or the entity and the component, and what to add |
 | Running | A rule returns an error, or panics | The rule, the tick and the error, [as each target allows](#3-rules-and-the-tick) |
 | Running, on screen | An entity with a look in a scene with no camera, or a 3D look under a 2D camera; a named asset that matches nothing | Once: the scene and the look, or the name and the nearest names |
@@ -4099,7 +4095,7 @@ client of it.
   tick. **That paused tick commits one world, and it is the edit together with what the game's marked
   rules did.** The edit lands as the tick that admits it begins, before its first rule, paused or not, so that
   tick's rules read the edited world. Then
-  each rule marked `.even_when_paused()` runs once in its written place, as in any paused tick that
+  each eligible rule marked `.even_when_paused()` runs once in its written place, as in any paused tick that
   admits input, reads the edited world, and writes what it writes: a marked rule that counts its runs
   has counted one more, and one that writes the field the edit set has the last word. No unmarked rule
   runs. **Game time stands still**: the game's tick reads what it read, and so does every timer,
@@ -5954,9 +5950,12 @@ first work package that has everything it uses, so no item waits on a later one.
   `until_phase_ends` offer put to two players, one of whom answers before a marked rule changes the
   phase under the pause, where until the pause ends the one who answered keeps the offer, its cards and
   Sending and the other has no offer; that answer read once, on the first tick after the pause, by a
-  rule outside the phase blocks; the same answer with its only reader in the ended phase's block, which
-  is read by nothing, goes with its part as that tick ends and is reported once; and a reply first sent
-  after the deadline, or after the phase has ended, which is dropped.
+  scene rule that calls `accept` without filters. With the reader in the ended phase's block, the
+  unread answer expires at the end of resumed tick 1 with one loss diagnostic. With only the duration
+  changed to the default, the same reader awards the original choice once when its phase returns.
+  A request held from phase entry can also land on the paused tick that admits the reply. The answered
+  hand stays open through that boundary, and a scene reader filtered to the ended phase misses it on
+  resume. Replies first sent at or after the deadline or after the boundary earn nothing.
 - **WP6:** an offer answered twice, answered late, answered for a bot by a rule, and shown to a player who
   joins while it is open; three offers opened to one player in one tick, shown and answered one at a time in
   the order opened; a command sent in a dropped picture, admitted once; a `request.scene` the scene does not

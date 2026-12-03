@@ -25,7 +25,7 @@ Read [at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
 - Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted. A draw is the same in every build by one compiler version, and may differ under another.
 - Assumption: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
 - Assumption: a phase's length is fixed before its enter functions run, so `lasts` cannot read their setup.
-- Assumption: an answer a pause delays outlasts its offer's end by one tick; unread then, it is reported lost.
+- Assumption: an expired hand keeps its paused answer through resumed tick 1, then reports any unread choice lost.
 - Assumption: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` restarts.
 - Assumption: at a game's crate root only the module is named `rules`. A separate rules library needs a crate name distinct from the game's other linked targets, and a test, or a program Cargo built alone, is held to it only when the check next runs.
 - Assumption: 3D work packages follow the 2D and online ones the swarm game needs.
