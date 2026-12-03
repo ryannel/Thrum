@@ -2187,7 +2187,7 @@
         {
           "verdict": "fail",
           "commit": "1b12e2302383404d88adb6de7e56a77d79ce909d",
-          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review-3.md",
           "items": {
             "WP6.1": "fail",
             "WP6.2": "pass",
@@ -2236,6 +2236,55 @@
             "turns": 1
           },
           "at": "2026-12-03T06:42:41Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "0594b01ae96b2a77b19d5166c9e8c2886fb180f1",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "fail",
+            "WP6.5": "pass",
+            "WP6.6": "fail",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "pass",
+            "WP6.10": "pass",
+            "WP6.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "An admitted offer answer is lost when its deadline falls on the first resumed tick",
+              "item": "WP6.4",
+              "different": "The earlier WP6.4 finding concerned arrow navigation at a modal edge. Here the intended choice is admitted before expiry, but the unmarked rule receives nothing on resume.",
+              "repeat": false
+            },
+            {
+              "name": "TestScreen routes named clicks through the backdrop of a modal",
+              "item": "WP6.6",
+              "different": "The previous two-picture activation now selects Shield correctly in one picture. Here a backdrop button consumes the action during that one picture, before the modal scope has been resolved.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails two of eleven items. A choice admitted before its deadline can disappear on the first resumed tick, and a windowless test can activate a button behind an open modal. All three defects from the previous review passed their original reproductions, and the Rockfall, Skylark and card inspections passed on Mac Metal and Chrome WebGPU.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 174154,
+            "cached": 7582720,
+            "output": 22803,
+            "turns": 1
+          },
+          "at": "2026-12-03T07:17:52Z"
         }
       ],
       "authorised": {

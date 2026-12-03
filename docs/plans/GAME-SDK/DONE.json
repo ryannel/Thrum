@@ -853,7 +853,7 @@
     {
       "id": "WP6",
       "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "GAME-UI:WP4"
       ],
@@ -866,7 +866,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review3/WP6.1.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
@@ -894,9 +894,9 @@
           "statement": "The same context-free local action opens and closes a pause menu. Opening it suspends the play context, frees a mouse bound to Heading and routes direction and activation to the modal. Closing it restores the context and requests capture again. Outside a modal a local action chooses a card while the walk stick still moves the hero. An answer admitted under a pausing modal with only an unmarked reader produces one diagnostic naming its type, the wait and the rule modifier, then reaches that reader once on resume. Guard: public input, rule readback and TestScreen, including a repeated picture of the pending answer.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^modal_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review1/checks/WP6.4.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
@@ -914,8 +914,8 @@
           "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, show keyed cards A and B, describe them in order B, A, then choose B by key and read back B's value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review3/WP6.6.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
@@ -970,23 +970,19 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
+      "failed_reviews": 4,
+      "failed_reviews_with_repeat": 3,
       "findings": [
         {
-          "name": "A scene request drops commands waiting for the first resumed tick",
-          "item": "WP6.1",
-          "different": "The earlier stall defect admitted a command before its sender supplied a fresh input frame. Here the command has already been admitted and the reader loses it when a scene request ends the pause.",
+          "name": "An admitted offer answer is lost when its deadline falls on the first resumed tick",
+          "item": "WP6.4",
+          "different": "The earlier WP6.4 finding concerned arrow navigation at a modal edge. Here the intended choice is admitted before expiry, but the unmarked rule receives nothing on resume.",
           "repeat": false
         },
         {
-          "name": "A new pausing modal fails to stop the clock after same-tick scene re-entry",
-          "repeat": false
-        },
-        {
-          "name": "TestScreen can acknowledge a different or missing control during activation",
+          "name": "TestScreen routes named clicks through the backdrop of a modal",
           "item": "WP6.6",
-          "different": "Same-tick queries and the ordinary Resume click now refresh correctly, and the camera preserves the visible extent. Here one activation evaluates two fresh pictures. Their controls differ, so a reported success can send a different value or send nothing.",
+          "different": "The previous two-picture activation now selects Shield correctly in one picture. Here a backdrop button consumes the action during that one picture, before the modal scope has been resolved.",
           "repeat": false
         }
       ]
