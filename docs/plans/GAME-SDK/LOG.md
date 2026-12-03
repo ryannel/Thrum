@@ -1412,3 +1412,9 @@
 - Named presses now resolve from the last complete observation and reach only the matching control in the next picture. Pending physical input runs separately.
 - An admitted answer holds only its player's hand through the due tick. Expired and phase-bound unread hands close with one diagnostic. Open default-duration hands retain the original answer.
 - Verified WP33.1 and WP33.2 without a window on the Apple M3 Max. The [builder evidence](../../../.orchestrate/evidence/GAME-SDK/WP33/index.md) includes the 16 passing tests and the three answers on named-press routing. No live-window or performance claim.
+
+### 2026-12-03 · WP33 review fixes
+
+- Paused readers now see only replies admitted in that tick, and only if marked and eligible. Unmarked phase entry still runs without consuming answers. Wait notices follow actual consumption rather than rule registration.
+- The unread front closes after the last reader and before dealing, so its successor is visible in the same picture. Commands and named-press routing keep their previous behavior.
+- Both original items and all four independent reviewer reproductions passed on the windowless Mac target. [Fresh evidence](../../../.orchestrate/evidence/GAME-SDK/WP33/fix-1/index.md) includes five new guards for the findings and a mixed fresh/older admission.
