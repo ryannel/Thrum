@@ -564,6 +564,18 @@ def standing_rock():
             cut_face = .28*max(0., 1-abs(height-.39)/.56)
             cut_face -= .38*max(0., 1-abs(height-1.11)/.44)
             edge += rake*cut_face
+            # Where the departure looks across the shaded face, make the
+            # rock break in staggered beds. Wide, upward-facing treads
+            # separate the fractured fronts even in grazing light. The
+            # back of the same mesh keeps its steeper eroded shoulder.
+            face = max(0., math.cos(theta-.53))**4
+            tread = (
+                0., 0., .05, -.13, -.09, .11, -.08, -.04,
+                .06, .23, .03, -.09, -.12, .02, .19, -.04,
+                -.09, .08, .16, .01, -.02, 0., 0., 0.,
+            )[ring]
+            fracture = .72 + .28*math.sin(4*theta + 6*height)
+            edge += face * (tread * fracture - .23*max(0., height-.54))
             x, z = edge*c+shift, .78*edge*s
             worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
             broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
@@ -577,7 +589,7 @@ def standing_rock():
             displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
             x += c*displacement
             z += s*displacement
-            y = height+relief*(.15*x-.10*z+.053*worn+.073*broken)
+            y = height+relief*(.15*x-.10*z+(.053-.024*face)*worn+(.073-.027*face)*broken)
             points.append((x, y, z-.12*max(0.,height)))
     sole = len(points)
     crown = sole+1
