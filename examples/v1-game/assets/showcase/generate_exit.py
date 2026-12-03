@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import generate
+import standing_rock_albedo
 
 GAME = Path(__file__).resolve().parents[2]
 SOURCE = Path(__file__).resolve().parent
@@ -26,7 +27,8 @@ COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 40, 48, 24, 82)
+PROP_TRIANGLES = (48, 32, 48, 1248, 82)
+STANDING_ROCK_ALBEDO = 'exit-standing-rock-albedo'
 
 
 def read_mesh(source, name):
@@ -141,28 +143,108 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, .55),
-    (-39.9, -58.2, 3, 5.38, .32), (-35.3, -54.4, 3, 4.42, 1.46),
-    (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
-    (33.4, -48.3, 3, 1.50, -1.0),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .62, -1.32),
+    # A low fractured bed behind smaller detached talus. The talus does
+    # not repeat the bed's scar, or hide the cactus when seen from the lane.
+    (-39.9, -58.2, 3, 4.90, -.56), (-33.9, -54.0, 0, 1.23, 1.86),
+    (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
+    (33.4, -48.3, 0, 1.05, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
     # downslope pocket, including in the side-on view of the shoulder.
     (31.0, -68.5, 0, 2.40, -.72), (30.5, -62.2, 1, 2.26, -.61),
-    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 3, 2.53, -.44),
+    (33.0, -63.5, 2, 1.98, -.32), (40.5, -70.3, 0, 2.53, -.44),
     (37.4, -67.7, 1, 2.07, 1.19), (34.0, -66.7, 2, 1.65, .35),
-    (-538.0, -1234.0, 3, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
+    (-538.0, -1234.0, 0, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
     (-505.0, -1230.0, 2, 4.29, -.47), (-553.0, -1226.0, 1, 3.19, 1.1),
-    (594.0, -1425.0, 3, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
+    (594.0, -1425.0, 0, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
     (605.0, -1422.0, 2, 5.18, -.35),
 )
 
+
+# Keep readable anchors in the first patches that show above the rim during
+# the central departure. Use positions from the seeded scatter and leave all
+# the smaller neighbours, bare gaps and population counts in place.
+DEPARTURE_ANCHORS = {
+    (-204.7715, -456.5843): (2, 6.10, -0.25),
+    (-206.4813, -450.9679): (2, 4.40, 0.41),
+    (-206.8025, -465.8725): (1, 3.56, 0.61),
+    (-200.5524, -465.6763): (0, 4.27, None),
+    (-84.0939, -484.8579): (2, 6.55, -0.26),
+    (-90.8872, -479.6249): (1, 3.26, None),
+    (-79.6596, -475.4592): (0, 3.86, None),
+    (-75.4847, -511.8918): (2, 3.58, 0.44),
+    (88.6264, -484.3086): (1, 3.43, 0.68),
+    (80.3403, -501.5552): (0, 6.25, None),
+    (86.1313, -531.1971): (1, 4.70, 0.17),
+    (-238.7872, -603.2432): (2, 6.90, -0.11),
+    (-240.2443, -584.4175): (1, 3.69, None),
+    (-238.9648, -596.7014): (0, 4.35, None),
+    (179.7356, -691.1723): (2, 4.06, 0.31),
+    (176.1971, -690.6397): (1, 3.28, None),
+    (172.5013, -698.2162): (0, 4.41, None),
+}
 
 # Retain the populated Ground weather witnesses on the same boulder faces.
 RAIN_BOULDERS = {
     3801: (-19.4358, -125.8275, 2.222451, 1.965, 3),
     7899: (-112.5905, -411.7874, -2.008691, 2.094, 1),
 }
+
+# A saguaro stand on the lower shoulder, a broken scrub apron and a
+# stone fan. The centres progress along the valley rather than forming
+# regularly spaced islands. The listed extents run across and down the fan.
+DEPARTURE_PATCHES = (
+    (-125., -287., 37., 55., {2: 15, 1: 8}),
+    (10., -368., 47., 29., {1: 21, 2: 3}),
+    (142., -490., 32., 66., {0: 19, 1: 9, 2: 4}),
+)
+
+
+def shape_departure_patches(entities, terrain, keys):
+    """Rehome existing stills without changing row counts or the retained loops."""
+    rng = random.Random(0xDAE573)
+    cells = {}
+    for i, prop in enumerate(entities[COUNTS[1]:], COUNTS[1]):
+        _, _, x, _, z, _, _ = prop
+        cells.setdefault((math.floor(x/16), math.floor(z/16)), []).append(i)
+    # Draw from the broad east scatter well outside the ordinary departure,
+    # leaving both the lookout and the existing planted pockets in place.
+    pool = {0: [], 1: [], 2: []}
+    for i in range(COUNTS[1]+680, len(entities)):
+        mesh, _, x, _, z, _, _ = entities[i]
+        if x > 620 and -850 < z < -50 and i not in RAIN_BOULDERS:
+            pool[mesh].append(i)
+    for px, pz, width, length, mix in DEPARTURE_PATCHES:
+        for mesh, count in mix.items():
+            for _ in range(count):
+                i = pool[mesh].pop()
+                old = entities[i]
+                scale = round(rng.uniform(*((1.7, 4.7), (1.3, 3.8), (2.1, 5.7))[mesh]), 3)
+                for _ in range(400):
+                    u, v = rng.uniform(-1, 1), rng.uniform(-1, 1)
+                    if u*u + v*v >= 1:
+                        continue
+                    x = round(px+width*u+.31*length*v, 4)
+                    z = round(pz+length*v, 4)
+                    if not clear_still_position(x, z, scale, keys):
+                        continue
+                    y = terrain.height(x, z)
+                    if any(abs(terrain.height(x+dx, z+dz)-y) > 1.12*scale
+                           for dx,dz in ((scale, 0), (-scale, 0), (0, scale), (0, -scale))):
+                        continue
+                    cx, cz = math.floor(x/16), math.floor(z/16)
+                    neighbours = (entities[j] for ax in range(cx-1, cx+2)
+                                  for az in range(cz-1, cz+2) for j in cells.get((ax, az), ()))
+                    if any(math.hypot(x-a, z-b) < .91*(scale+size)
+                           for _, _, a, _, b, _, size in neighbours):
+                        continue
+                    cells[math.floor(old[2]/16), math.floor(old[4]/16)].remove(i)
+                    cells.setdefault((cx, cz), []).append(i)
+                    entities[i] = [mesh, old[1], x, round(y, 4), z, old[5], scale]
+                    break
+                else:
+                    raise ValueError(f'no departure patch footing for slot {i} near {(px, pz)}')
 
 
 def balloon_flights(rng, terrain):
@@ -286,9 +368,25 @@ def generate_layout(terrain, keys):
                    for a, b, other in occupied.get((ix, iz), ())):
                 continue
             occupied.setdefault((cell_x, cell_z), []).append((x, z, scale))
-            entities.append([mesh, rng.randrange(4), x, round(y, 4), z,
+            # Only the authored outcrops need stone relief at player distance.
+            # Keep the distribution, sizes and RNG sequence for the small stones.
+            row = 0 if mesh == 3 else mesh
+            entities.append([row, rng.randrange(4), x, round(y, 4), z,
                              round(rng.uniform(-math.pi, math.pi), 6), scale])
             break
+    anchors = DEPARTURE_ANCHORS.copy()
+    for prop in entities[COUNTS[1]:]:
+        mesh, _, x, y, z, _, _ = prop
+        anchor = anchors.pop((x, z), None)
+        if anchor is None:
+            continue
+        row, scale, yaw = anchor
+        assert mesh == row and clear_still_position(x, z, scale, keys), (x, z, anchor)
+        prop[-1] = scale
+        if yaw is not None:
+            prop[-2] = yaw
+    assert not anchors, anchors
+    shape_departure_patches(entities, terrain, keys)
     return {'entities': entities, 'loops': loops}
 
 
@@ -350,6 +448,21 @@ def verify_layout(layout, terrain, keys):
     return min_sampled, min_guaranteed
 
 
+def verify_standing_rock_binding(layout):
+    rows = json.loads((EXIT / 'entity-rows.json').read_text())
+    assert tuple(row['mesh'] for row in rows) == MESH_NAMES, 'unexpected exit mesh row order'
+    textured_slots = {
+        slot for slot, entity in enumerate(layout['entities'])
+        if rows[entity[0]].get('base_colour') == STANDING_ROCK_ALBEDO
+    }
+    expected = {1504, 1506}
+    extra, missing = sorted(textured_slots - expected), sorted(expected - textured_slots)
+    assert not (extra or missing), (
+        f'{STANDING_ROCK_ALBEDO} slot mismatch: {len(extra)} unexpected slots '
+        f'(first five: {extra[:5]}), missing {missing}')
+    print(f'{STANDING_ROCK_ALBEDO} resolves to slots {sorted(textured_slots)} only')
+
+
 def write_stand_ins(output, tier):
     generate.ROOT = output
     output.mkdir(parents=True, exist_ok=True)
@@ -387,23 +500,22 @@ def scrub():
     for angle, turn in ((.22, 1.), (1.84, -1.)):
         cs, sn = math.cos(angle), math.sin(angle)
         # A tapered ribbon from each base to its tip, fanning out and
-        # splitting again above the lip. Widths are for the widest section
-        # of each stem, not the span between neighbouring stems.
+        # splitting again above the lip. Keep the larger forks and omit the
+        # shortest secondary twigs to reserve detail for exposed stone faces.
+        # Widths are for the widest section of each stem, not the spread of the brush.
         branches = (
-            ((-.05, -.24), (.14, 1.70), .13),
-            ((.01, .38), (-1.09, 1.53), .13),
-            ((.06, .48), (.95, 1.38), .13),
-            ((-.44, .85), (-.70, 1.68), .11),
-            ((-.62, 1.04), (-1.24, 1.25), .10),
-            ((.44, .87), (.52, 1.62), .10),
-            ((.60, 1.03), (1.16, 1.24), .095),
-            ((.10, 1.12), (-.25, 1.64), .10),
-            ((.08, .74), (.76, 1.05), .095),
-            ((-.81, 1.25), (-.98, 1.62), .095),
+            ((-.05, -.24), (.23, 1.43), .12),
+            ((.01, .38), (-1.13, 1.09), .16),
+            ((.06, .48), (1.18, 1.14), .14),
+            ((-.44, .74), (-.78, 1.52), .18),
+            ((-.62, .83), (-1.24, .91), .13),
+            ((.44, .75), (.61, 1.48), .15),
+            ((.60, .87), (1.24, 1.03), .11),
+            ((.13, 1.02), (-.25, 1.35), .15),
         )
         for i, ((x0, y0), (x1, y1), width) in enumerate(branches):
             dx, dy = x1-x0, y1-y0
-            offset = (-1)**i * width / math.hypot(dx, dy)
+            offset = (-1)**i * (width + .045) / math.hypot(dx, dy)
             station = .42 if y1-y0 < .65 else .25
             mx, my = x0+station*dx, y0+station*dy
             verts = [(x0, y0), (mx-dy*offset, my+dx*offset), (x1, y1)]
@@ -416,8 +528,11 @@ def scrub():
 def cactus():
     def trunk(x, y, z):
         # A long upright with a short rounded cap rather than a pointed fan.
-        height = -.22 if y < -.75 else .10 if y < 0 else 2.62 if y < .75 else 2.83
-        return .29*x, height, .28*z
+        height = -.22 if y < -.75 else .10 if y < 0 else 2.70 if y < .75 else 2.83
+        taper = .86 if y > 0 else 1.
+        # Turn the section so the route sees the rounded shoulder rather
+        # than looking square onto a trunk face.
+        return taper*.24*(x-z), height, taper*.22*(x+z)
 
     def arm(sign, up, bend):
         def branch(x, y, z):
@@ -426,10 +541,11 @@ def cactus():
             elif y < 0:
                 stem, height = bend, 1.51
             elif y < .75:
-                stem, height = bend+.04, 2.11
+                stem, height = bend+.04, 2.17
             else:
                 stem, height = bend+.04, 2.27
-            return sign*stem + .18*x, height+up, .20*z
+            taper = .85 if y > 0 else 1.
+            return sign*stem + taper*.18*x, height+up, taper*.20*z
         return lobe(4, 3, branch)
 
     return [lobe(4, 3, trunk), arm(-1, .0, .70), arm(1, .24, .58)]
@@ -473,34 +589,121 @@ def balloon():
             (basket, [(0., 0.)] * len(basket), sides), *straps]
 
 
-def standing_rock(x, y, z):
-    # The buried point pins the rock to the slope. The broad fractured
-    # shoulder sits above it, tapering to a lopsided crest in two planes.
-    if y < -.7:
-        return -.09, -.27, .02
-    if y < 0:
-        return 1.12*x, .76 + .13*x - .14*z, .93*z
-    if y < .9:
-        return .72*x + .25, 1.48 + .41*x + .21*z, .64*z - .05
-    return .58, 1.92, -.17
+def standing_rock():
+    # A few authored outcrops fill a substantial part of the frame on the
+    # lookout departure. Spend geometry on their shoulders and eroded bedding,
+    # not on the distant stones that project to a few pixels.
+    sides = 26
+    # Uneven cross sections join a broad sloping foot to an oblique fracture
+    # across the crown. Each entry is height, radius and lateral offset.
+    profile = (
+        (-.69, .50, .00), (-.43, .73, .00), (-.21, .94, .00),
+        (-.02, .94, -.05), (.13, .99, -.05), (.23, 1.03, -.06),
+        (.31, .99, -.07), (.40, .93, -.10), (.49, .96, -.10),
+        (.57, 1.01, -.10), (.64, 1.02, -.10), (.71, .98, -.13),
+        (.78, .92, -.17), (.87, .92, -.18), (.93, .97, -.18),
+        (1.01, .94, -.20), (1.10, .89, -.21), (1.20, .84, -.23),
+        (1.31, .77, -.23), (1.40, .64, -.26), (1.47, .50, -.26),
+        (1.51, .38, -.28), (1.54, .24, -.25), (1.55, .11, -.22),
+    )
+    points = []
+    for ring, (height, radius, shift) in enumerate(profile):
+        for i in range(sides):
+            theta = math.tau*i/sides
+            c, s = math.cos(theta), math.sin(theta)
+            corner = .12*math.cos(3*theta+.6) + .065*math.sin(5*theta+height)
+            # A sheared shoulder above an off-centre break. The deep beds
+            # peter out along it, so they do not form stripes around a lump.
+            split = max(0., math.cos(theta-.88))**12
+            edge = radius*(1+corner) - split*min(.15, radius*.18)*max(0., height)
+            # One shoulder is a sloping broken face rather than a vertical
+            # round wall. The other retains the steeper broken beds.
+            rake = max(0., math.cos(theta-.60))**6
+            cut_face = .28*max(0., 1-abs(height-.39)/.56)
+            cut_face -= .38*max(0., 1-abs(height-1.11)/.44)
+            edge += rake*cut_face
+            # Where the departure looks across the shaded face, make the
+            # rock break in staggered beds. Wide, upward-facing treads
+            # separate the fractured fronts even in grazing light. The
+            # back of the same mesh keeps its steeper eroded shoulder.
+            face = max(0., math.cos(theta-.53))**4
+            tread = (
+                0., 0., .05, -.13, -.09, .11, -.08, -.04,
+                .06, .23, .03, -.09, -.12, .02, .19, -.04,
+                -.09, .08, .16, .01, -.02, 0., 0., 0.,
+            )[ring]
+            fracture = .72 + .28*math.sin(4*theta + 6*height)
+            edge += face * (tread * fracture - .49*max(0., height-.45))
+            # The widest face is the exposed top of a slanted bed. Its
+            # broken edge interrupts the shoulder rather than forming a
+            # uniform ring around the outcrop.
+            fissure = max(0., 1-abs(math.remainder(theta-.36-.40*height, math.tau))/.42)
+            edge -= .16 * fissure * max(0., 1-abs(height-.92)/.60)
+            edge = max(edge, .38*radius)
+            x, z = edge*c+shift, .78*edge*s
+            # Cut an oblique, folded bedding plane into the shoulder.
+            # Its strata have different break lines along the face rather
+            # than all being cut on one radial seam.
+            normal_x, normal_z = .92, .392
+            along = normal_x*z-normal_z*x
+            cut = (
+                .95, .95, .92, .87, .83, .91, .73, .67,
+                .66, .75, .59, .54, .52, .48, .57, .41,
+                .36, .34, .41, .32, .35, .37, .42, .47,
+            )[ring]
+            cut += .24*along + .08*math.sin(5.5*along+1.6*height)
+            trim = max(0., normal_x*x + normal_z*z - cut)
+            x -= normal_x*trim
+            z -= normal_z*trim
+            worn = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .10)
+            broken = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .33)
+            # Stepped beds terminate at joints instead of sweeping the full
+            # circumference. Their outer lips break at different bearings.
+            joint = max(0., 1 - abs(math.remainder(theta - .54 - .36*height, math.tau)) / .36)
+            bed_cut = max(0., .37 + .42*math.cos(3*theta + .9*height) + .25*broken)
+            bedding = (.076*math.sin(19*height+.74*math.sin(2*theta)) * bed_cut -
+                       .154*joint*max(0., min(1., 1.55-height)))
+            relief = min(1., radius*3)
+            displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
+            x += c*displacement
+            z += s*displacement
+            y = height+relief*(.15*x-.10*z+(.053-.024*face)*worn+(.073-.027*face)*broken)
+            points.append((x, y, z-.12*max(0.,height)))
+    sole = len(points)
+    crown = sole+1
+    points.extend(((0., -.74, 0.), (-.24, 1.54, -.18)))
+    top = (len(profile)-1)*sides
+    faces = []
+    for i in range(sides):
+        j = (i+1) % sides
+        faces.extend(((sole, i, j), (crown, top+j, top+i)))
+        for ring in range(len(profile)-1):
+            a, b = ring*sides, (ring+1)*sides
+            if ring % 2:
+                faces.extend(((a+i, b+i, b+j), (a+i, b+j, a+j)))
+            else:
+                faces.extend(((a+i, b+i, a+j), (a+j, b+i, b+j)))
+    return standing_rock_albedo.unwrap(points, faces, sides, len(profile))
 
 
 def write_props(output):
     generate.ROOT = output
     output.mkdir(parents=True, exist_ok=True)
-    parts = (
-        [lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)],
-        scrub(),
-        cactus(),
-        [lobe(6, 3, standing_rock, rock=True)],
-        balloon(),
+    meshes = (
+        assemble([lobe(8, 4, lambda x, y, z: (.86*x + .13*y, (y+.82)*.63-.055, .77*z), rock=True)]),
+        assemble(scrub()),
+        assemble(cactus()),
+        standing_rock(),
+        assemble(balloon()),
     )
     material = {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .9}
-    for name, components, triangles in zip(MESH_NAMES, parts, PROP_TRIANGLES, strict=True):
-        mesh = assemble(components)
+    for name, mesh, triangles in zip(MESH_NAMES, meshes, PROP_TRIANGLES, strict=True):
         assert len(mesh[-1]) == triangles
         result = generate.write_mesh(name, mesh, material)
         print(f'{name}: {result["triangles"]} triangles')
+        if name == 'exit-standing-rock':
+            standing_rock_albedo.bake(mesh, EXIT / 'authored/cliff-side-diffuse-512.rgb.zlib',
+                                     output / (STANDING_ROCK_ALBEDO + '.png'))
 
 
 def verify_footing(entities, terrain):
@@ -767,17 +970,17 @@ def main():
     if args.write_layout:
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(layout_bytes(layout))
-    sampled, bounded = verify_layout(json.loads(destination.read_bytes()), terrain, keys)
+    shipped_layout = json.loads(destination.read_bytes())
+    verify_standing_rock_binding(shipped_layout)
+    sampled, bounded = verify_layout(shipped_layout, terrain, keys)
     assert destination.read_bytes() == layout_bytes(layout), 'exit layout does not regenerate byte for byte'
     verify_footing(layout['entities'], terrain)
     with tempfile.TemporaryDirectory(prefix='exit-props-', dir=Path.cwd() / 'tmp') as scratch:
         path = Path(scratch)
         write_props(path)
-        for mesh in MESH_NAMES:
-            for suffix in ('.gltf', '.bin'):
-                name = mesh + suffix
-                assert (path / name).read_bytes() == (EXIT / name).read_bytes(), (
-                    f'{name} does not regenerate byte for byte')
+        for asset in sorted(path.iterdir()):
+            assert asset.read_bytes() == (EXIT / asset.name).read_bytes(), (
+                f'{asset.name} does not regenerate byte for byte')
     valley = Terrain(SOURCE)
     verify_terrain_edges(terrain)
     verify_protected_ground(terrain, valley)

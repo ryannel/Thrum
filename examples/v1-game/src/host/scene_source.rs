@@ -865,9 +865,20 @@ impl GameScene {
             && let Some(selection) = scene.meshes.as_mut()
         {
             let selection = std::sync::Arc::make_mut(selection);
-            selection.updates = Some(thrum_render::synthetic::mesh_rows::MeshRows::new(
-                selection.meshes.clone(),
-            ));
+            let rows = thrum_render::synthetic::mesh_rows::MeshRows::new(selection.meshes.clone());
+            // The browser attaches fetched content to this already-prepared
+            // loading reader. Its row layout must precede scene preparation.
+            #[cfg(target_arch = "wasm32")]
+            if setup.content == GameContent::Exit {
+                rows.declare_base_colours(
+                    crate::exit_scene::entity_rows()
+                        .iter()
+                        .map(|row| row.base_colour.is_some())
+                        .collect(),
+                )
+                .map_err(|error| FrameError::Scene(error.to_string()))?;
+            }
+            selection.updates = Some(rows);
         }
         scene.view = scene
             .view

@@ -15,14 +15,21 @@ use thrum_render::{
 
 use crate::scene::{ENTITY_COUNT, MOVING_COUNT};
 
-pub(crate) const MESH_NAMES: [&str; 5] = [
-    "exit-boulder",
-    "exit-scrub",
-    "exit-cactus",
-    "exit-standing-rock",
-    "exit-balloon",
-];
 const BALLOON_MESH_ROW: u32 = 4;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EntityRow<'a> {
+    pub(crate) mesh: &'a str,
+    pub(crate) base_colour: Option<&'a str>,
+}
+
+pub(crate) fn entity_rows() -> &'static [EntityRow<'static>; 5] {
+    static ROWS: OnceLock<[EntityRow<'static>; 5]> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        serde_json::from_str(include_str!("../assets/exit/entity-rows.json")).expect("exit rows")
+    })
+}
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub(crate) struct Prop(u32, u64, f64, f64, f64, f32, f32);
@@ -112,10 +119,10 @@ pub(crate) fn scene() -> Result<SyntheticScene, thrum_render::error::RenderError
             [0.16, 0.18, 0.08],
         ],
         [
-            [0.34, 0.189, 0.105],
-            [0.30, 0.18, 0.099],
-            [0.27, 0.184, 0.114],
-            [0.385, 0.213, 0.124],
+            [0.63, 0.58, 0.52],
+            [0.60, 0.55, 0.49],
+            [0.57, 0.53, 0.49],
+            [0.87, 0.78, 0.66],
         ],
         [
             [0.60, 0.101, 0.039],
@@ -152,7 +159,7 @@ pub(crate) fn scene() -> Result<SyntheticScene, thrum_render::error::RenderError
     }
     scene.meshes = Some(Arc::new(SyntheticMeshes {
         updates: None,
-        meshes: vec![crate::field_meshes::rock(); MESH_NAMES.len()],
+        meshes: vec![crate::field_meshes::rock(); entity_rows().len()],
         slots: props
             .iter()
             .map(|prop| SyntheticMeshChoice::Mesh(prop.0))
