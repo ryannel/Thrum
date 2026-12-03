@@ -7,14 +7,17 @@ import {crc32, deflateSync} from "node:zlib";
 
 const [target, url, output, profile, ...args] = process.argv.slice(2);
 const web = target === "chrome-webgpu";
-const chromeLog = await fs.open(path.join(output, "chrome.log"), "w");
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-    `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run",
-    "--no-default-browser-check", "--disable-backgrounding-occluded-windows",
-    "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
-    "--window-size=760,720", "about:blank",
-], {stdio: ["ignore", chromeLog.fd, chromeLog.fd]});
-await chromeLog.close();
+let chrome;
+if (web) {
+    const chromeLog = await fs.open(path.join(output, "chrome.log"), "w");
+    chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
+        `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run",
+        "--no-default-browser-check", "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
+        "--window-size=760,720", "about:blank",
+    ], {stdio: ["ignore", chromeLog.fd, chromeLog.fd]});
+    await chromeLog.close();
+}
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function wait(read, label, timeout = 20_000) {
     const end = performance.now() + timeout;
@@ -130,9 +133,9 @@ function writePng(name, pixels, width, height) {
         chunk("IDAT", deflateSync(filtered)), chunk("IEND", Buffer.alloc(0)),
     ]));
 }
-const nativeCapture = async name => {
+const nativeCapture = async (name, request = true) => {
     const root = path.join(output, "submitted");
-    await fs.writeFile(path.join(root, "capture.request"), name);
+    if (request) await fs.writeFile(path.join(root, "capture.request"), name);
     const record = JSON.parse(await wait(() => readFile(path.join(root, `${name}.json`)), `submitted ${name}`));
     const witness = JSON.parse(await fs.readFile(path.join(root, `${name}.world-${record.tick}.json`)));
     const raw = path.join(root, `${name}.rgba`);
@@ -217,11 +220,7 @@ try {
             const {windowId} = await call("Browser.getWindowForTarget", {targetId: info.targetId});
             await call("Browser.setWindowBounds", {windowId, bounds: {left: 806, top: 90, width: 730, height: 710}});
         }
-        execFileSync(args[0], [args[2], "activate"]);
-        await nativeCapture("settled-window");
-        execFileSync(args[0], [args[2], "position"]);
-        execFileSync(args[0], [args[2]]);
-        await wait(() => readFile(args[1]), "one F1 open");
+        await nativeCapture("settled-window", false);
         await sleep(150);
         assert.equal(String(await fs.readFile(args[1])), url + "\n");
         const openedTarget = await wait(async () => {
@@ -309,7 +308,6 @@ try {
     const submitted = [];
     let edit;
     async function capture(name) {
-        if (!web) execFileSync(args[0], [args[2], "activate"]);
         const image = web ? await browserCapture(game) : await nativeCapture(name);
         await writePng(name, image.pixels, ...image.extent);
         if (edit) assert(image.record.tick >= edit.tick, "capture taken after committing the edit");
@@ -417,5 +415,5 @@ try {
 } finally {
     clearInterval(watchTimer);
     ws?.close();
-    chrome.kill("SIGTERM");
+    chrome?.kill("SIGTERM");
 }

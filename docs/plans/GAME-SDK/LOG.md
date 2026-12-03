@@ -1478,3 +1478,9 @@
 
 - The dev link now saves the latest absolute heading from the active input context even while the map samples as idle. Returning to the context samples the saved angle without a new turn. An explicit release clears it, and an out-of-context turn does not replace it.
 - The windowless Mac guard and the independent review client send pointer motion only to the mouse-driven game. Both games now match on the first active tick after the shop, including the committed digest. The guard also covers a turn queued during pause before a context switch, release while inactive, and replay. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-7-fix/index.md)
+
+## WP29 Game tools beside the running game
+
+- Attached Entities, Profile and Settings to the native and WebGPU development games. The loopback page opens from the game shortcut or from `thrum tools`. Its frame timing is requested only while a profile is being observed.
+- Proved the outside top-down crowd on Mac Metal and Chrome WebGPU. The two runs found the health outlier and the slow rule, matched submitted output to committed reads after a dev edit, and matched shared and local settings to the game's own controls. The Mac CLI guard and SDK guide checks passed.
+- The captures and profile-on/off tripwires do not measure display cadence. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP29/index.md)

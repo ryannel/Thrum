@@ -36,6 +36,14 @@
     "device": "Native CPU on the Apple M3 Max. The warmed fixture tick allocated 27 times in each case: plain build, attached-idle dev build and dev build after unsubscribing. Profiling counted eight operations per ordinary subscribed tick, 12 for a subscribed transition tick, and none for the twelve measured ticks after the last subscription ended.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP28/review-7-fix/index.md"
   },
+  "game_sdk_tools_page": {
+    "scope": "GAME-SDK WP29 loopback game tools for local play",
+    "implementation": "The standalone tool attaches the dev link to Mac and Chrome games and serves a separate loopback page. Entities show the sorted committed table and live fields. The profile shows rule and pass rows. Settings retain their world or screen owner.",
+    "correctness": "The proof drives an installed SDK and an outside game with 2,000 enemies. It checks the outlier's committed health, live cooldowns, edit admission, submitted interpolation, profile subscription, and the settings shared by the tools and the game's own controls.",
+    "visuals": "The target records separate submitted game frames from the tools-page UI and game panel observations. The tools inspection does not judge the game art.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU for function. The open and closed profiles are tripwires under load, not a physical display cadence measurement.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP29/index.md"
+  },
   "game_sdk_2d_play": {
     "scope": "GAME-SDK WP3 checked play, screen state and retained 2D sprites",
     "implementation": "Checked native and web launches attest the selected rules source and load typed cooked assets. Frame functions read the published pair and edit local screen state. The 2D host retains unchanged world rows and loaded tile layers and captures submitted output offscreen.",

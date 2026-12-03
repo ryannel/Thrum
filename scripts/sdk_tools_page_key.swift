@@ -11,14 +11,19 @@ func attribute(_ node: AXUIElement, _ key: String) -> Any? {
     var value: CFTypeRef?
     return AXUIElementCopyAttributeValue(node, key as CFString, &value) == .success ? value : nil
 }
+func gameWindow() -> AXUIElement? {
+    let app = AXUIElementCreateApplication(pid)
+    let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    return windows.first {
+        attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
+    }
+}
 if requested == "panel" || requested == "position" {
     guard AXIsProcessTrusted() else { fatalError("no existing accessibility access") }
     let app = AXUIElementCreateApplication(pid)
     let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
     if requested == "position" {
-        guard let window = windows.first(where: {
-            attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
-        }) else { fatalError("no game window") }
+        guard let window = gameWindow() else { fatalError("no game window") }
         var point = CGPoint(x: 55, y: 130)
         guard let value = AXValueCreate(.cgPoint, &point),
               AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value) == .success else {
@@ -57,6 +62,7 @@ if requested == "activate" { exit(0) }
 guard CGPreflightPostEventAccess() else {
     fatalError("cannot post a key to the game without existing event access")
 }
+Thread.sleep(forTimeInterval: 0.3)
 let key = requested == "F2" ? 120 : 122
 for down in [true, true, false] {
     guard let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: down) else {

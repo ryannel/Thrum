@@ -51,7 +51,10 @@ def proof_key_bindings(tool, sender, opener, game, env, output, log):
             marker = (game / "target/.thrum-tools").read_text() + "/"
             for key in ("F1", "F2"):
                 run(log, [sender, pid, key], game)
-                time.sleep(0.25)
+                if key in expected:
+                    wait_for(opener.is_file, f"{key} to open the tools", game_tool, seconds=5)
+                else:
+                    time.sleep(0.25)
                 opened = opener.read_text().splitlines() if opener.exists() else []
                 assert opened == ([marker] if key in expected else []), (binding, key, opened)
             (work / "ready.rgba").unlink(missing_ok=True)
@@ -61,7 +64,7 @@ def proof_key_bindings(tool, sender, opener, game, env, output, log):
             game_tool.wait(timeout=10)
 
 
-def proof(target, output, folder):
+def proof(target, output, folder, keys_only):
     log = output / "transcript.log"
     driver = folder / "drive-tools.mjs"
     shutil.copyfile(ROOT / "scripts/sdk_tools_page_chrome.mjs", driver)
@@ -79,9 +82,12 @@ def proof(target, output, folder):
     helper = folder / "opener"
     helper.write_text(
         '#!/bin/sh\nprintf "%s\\n" "$1" >> "$THRUM_OPEN_RECORD"\n'
-        'if [ -n "$THRUM_OPEN_CHROME" ] && [ -f "$THRUM_OPEN_CHROME" ]; then\n'
-        '    IFS= read -r port < "$THRUM_OPEN_CHROME"\n'
-        '    /usr/bin/curl --fail --silent --max-time 3 -X PUT "http://127.0.0.1:$port/json/new?$1" >/dev/null\n'
+        'if [ -n "$THRUM_OPEN_CHROME" ]; then\n'
+        '    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \\\n'
+        '        --user-data-dir="$THRUM_OPEN_CHROME" --remote-debugging-port=0 \\\n'
+        '        --no-first-run --no-default-browser-check --window-position=806,90 \\\n'
+        '        --window-size=730,710 "$1" < /dev/null > "$THRUM_CHROME_LOG" 2>&1 &\n'
+        '    printf "%s\\n" "$!" > "$THRUM_CHROME_PID"\n'
         'fi\n'
     )
     helper.chmod(0o700)
@@ -91,21 +97,26 @@ def proof(target, output, folder):
     capture_args = ["--proof-window", captures] if target == "mac-metal" else ["--web"]
     driver_args = []
     launch_env = dict(env)
+    chrome_profile = folder / "chrome"
+    chrome_pid = folder / "chrome.pid"
     if target == "mac-metal":
         (captures / "fixed-step-nanos").write_text("16666667\n")
+        (captures / "capture.request").write_text("settled-window")
         sender = folder / "post-f1"
         run(log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift", "-o", sender], folder)
         driver_args.extend([str(sender), str(opener)])
-        launch_env["THRUM_OPEN_CHROME"] = str(folder / "chrome/DevToolsActivePort")
+        launch_env.update(
+            THRUM_OPEN_CHROME=str(chrome_profile),
+            THRUM_CHROME_PID=str(chrome_pid),
+            THRUM_CHROME_LOG=str(output / "chrome.log"),
+        )
     launch_log = output / "game.log"
     run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
     with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
         marker = game / "target/.thrum-tools"
-        if target == "mac-metal":
+        if keys_only:
             proof_key_bindings(tool, sender, opener, game, env, output, log)
-            opener.unlink(missing_ok=True)
-            # An interrupted launcher can leave its address receipt behind.
-            marker.unlink(missing_ok=True)
+            return
         with process(launch_log, [tool, "run", *capture_args], game, launch_env) as launched:
             wait_for(marker.is_file, "the loopback tools server", launched)
             url = marker.read_text() + "/"
@@ -113,6 +124,8 @@ def proof(target, output, folder):
                 pid = game_pid(launched)
                 driver_args.append(pid)
                 run(log, [sender, pid, "activate"], game)
+                wait_for((captures / "settled-window.json").is_file, "native game submitted its first frame", launched)
+                run(log, [sender, pid, "position"], game)
 
                 def healthy():
                     try:
@@ -129,9 +142,18 @@ def proof(target, output, folder):
                     return next((line.split("=", 1)[1] for line in launch_log.read_text().splitlines()
                                  if line.startswith("THRUM_GAME_URL=")), None)
                 driver_args.append(wait_for(web_address, "Chrome game URL", launched))
-            command = ["node", driver, target, url, output,
-                       folder / "chrome", *driver_args]
-            run(log, command, folder)
+            command = ["node", driver, target, url, output, chrome_profile, *driver_args]
+            try:
+                if target == "mac-metal":
+                    run(log, [sender, pid, "F1"], game)
+                    wait_for(opener.is_file, "F1 to open the tools", launched, seconds=5)
+                run(log, command, folder)
+            finally:
+                if chrome_pid.exists():
+                    try:
+                        os.kill(int(chrome_pid.read_text()), signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
             opener.unlink(missing_ok=True)
             run(log, [tool, "tools"], game, env)
             assert opener.read_text().splitlines() == [url]
@@ -143,11 +165,14 @@ def proof(target, output, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=("mac-metal", "chrome-webgpu"))
+    parser.add_argument("--key-bindings-only", action="store_true")
     args = parser.parse_args()
+    if args.key_bindings_only and args.target != "mac-metal":
+        parser.error("--key-bindings-only requires mac-metal")
     output = EVIDENCE / args.target / time.strftime("%Y%m%d-%H%M%S")
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="thrum-wp29-") as directory:
-        proof(args.target, output, Path(directory))
+        proof(args.target, output, Path(directory), args.key_bindings_only)
 
 
 if __name__ == "__main__":

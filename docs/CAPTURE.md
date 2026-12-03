@@ -439,3 +439,6 @@ tap with a fixed observation step. Chrome advances its capture at fixed samples
 through the ordinary WebGPU page. The proof writes the browser screenshots,
 committed reads and submitted-image records together under the GAME-SDK
 working evidence folder.
+
+On the Mac, add `--key-bindings-only` to exercise the F2 and disabled overrides
+with a recording opener instead of running the crowd inspection.
