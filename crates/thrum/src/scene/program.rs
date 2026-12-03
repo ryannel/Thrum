@@ -53,6 +53,9 @@ struct ScenePlan {
     signatures: Vec<(&'static str, Signature)>,
     controls: Vec<(Option<usize>, &'static str, Signature)>,
     away: crate::Away,
+    accepts: Vec<TypeId>,
+    deals: Arc<[(&'static str, TypeId)]>,
+    paused_offer_readers: Vec<(Option<usize>, TypeId)>,
 }
 
 struct Slot {
@@ -86,6 +89,7 @@ enum Step {
     SelectPhase,
     EnterPhase(usize, usize, Rule),
     Length(usize, usize, Duration),
+    Deal(usize, crate::__derive::Deal),
     Finish,
 }
 
@@ -98,6 +102,7 @@ impl Step {
             | Self::EnterScene(_, rule)
             | Self::EnterPhase(_, _, rule) => (Some(rule), None),
             Self::Length(_, _, Duration::Read(read)) => (None, Some((read.name, &read.signature))),
+            Self::Deal(_, deal) => (None, Some((deal.0.name, &deal.0.signature))),
             Self::Spawn(_, _, _, spawn) => (None, Some((spawn.name, &spawn.signature))),
             _ => (None, None),
         };
@@ -129,6 +134,14 @@ impl Step {
                 }
                 return names.register(read, origin);
             }
+            Self::Deal(_, deal) => {
+                let read = &deal.0;
+                read.signature.validate_route(read.name, "deals")?;
+                if let Some(module) = module {
+                    read.check_module(module, "scene.deals")?;
+                }
+                return names.register(read, origin);
+            }
             Self::Spawn(_, _, _, spawn) => return spawn.register(names, origin, module),
             _ => return Ok(()),
         };
@@ -154,7 +167,8 @@ impl Step {
             | Self::Exit(scene, ..)
             | Self::EnterScene(scene, ..)
             | Self::EnterPhase(scene, ..)
-            | Self::Length(scene, ..) => Some(*scene),
+            | Self::Length(scene, ..)
+            | Self::Deal(scene, ..) => Some(*scene),
             _ => None,
         }
     }
@@ -255,6 +269,68 @@ impl Program {
         }
     }
 
+    fn register_deals(
+        scene: usize,
+        label: &'static str,
+        declared: Vec<crate::__derive::Deal>,
+        deal_identities: &mut std::collections::HashMap<&'static str, (TypeId, &'static str)>,
+        deals: &mut Vec<Step>,
+    ) -> Result<Arc<[(&'static str, TypeId)]>> {
+        let mut deal_names = Vec::new();
+        for deal in declared {
+            let name = deal.0.name;
+            let identity = deal.0.identity.id().ok_or_else(|| {
+                Error::refused(
+                    "T0207",
+                    name,
+                    "scene.deals cannot name a closure or function pointer",
+                    "Write a named function and pass the name directly to scene.deals.",
+                )
+            })?;
+            if let Some(&(first, scene_name)) = deal_identities.get(name)
+                && first != identity
+            {
+                return Err(Error::refused(
+                    "T0206",
+                    name,
+                    format!(
+                        "two different functions have this full path in scene.deals: {scene_name} and {label}"
+                    ),
+                    "Give one of the functions another name.",
+                ));
+            }
+            deal_identities.insert(name, (identity, label));
+            if !deal_names.contains(&(name, identity)) {
+                deal_names.push((name, identity));
+                deals.push(Step::Deal(scene, deal));
+            }
+        }
+        Ok(deal_names.into())
+    }
+
+    fn validate_command_budgets(main: &[Step]) -> Result {
+        for (rule, signature) in main.iter().flat_map(Step::signatures) {
+            for &(name, size) in &signature.1 {
+                let limit = crate::input::frame::ACTION_BYTES;
+                if size > limit {
+                    return Err(Error::refused(
+                        "T0231",
+                        rule,
+                        format!(
+                            "command {name} has encoded size {size} bytes, above the {limit}-byte limit"
+                        ),
+                        "Use smaller or more tightly bounded fields in the command.",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "assemble the scene, phase, admission and landing steps in schedule order"
+    )]
     pub(crate) fn compile(
         names: Names,
         definitions: Vec<Definition>,
@@ -272,6 +348,8 @@ impl Program {
         let mut exits = Vec::new();
         let mut enters = Vec::new();
         let mut phases = Vec::new();
+        let mut deals = Vec::new();
+        let mut deal_identities = std::collections::HashMap::new();
         for (scene, definition) in definitions.into_iter().enumerate() {
             for value in definition
                 .resources
@@ -301,6 +379,14 @@ impl Program {
                 player_spawn,
                 SpawnAt::SceneEntry,
             );
+            let paused_offer_readers = definition
+                .main
+                .iter()
+                .filter(|(_, rule)| rule.even_when_paused)
+                .flat_map(|(phase, rule)| {
+                    rule.invoke.signature.2.iter().map(|kind| (*phase, *kind))
+                })
+                .collect();
             let controls = Self::schedule_players(
                 scene,
                 definition.label,
@@ -360,6 +446,13 @@ impl Program {
                 thrum_sim2d::CircleIndex::new(cell.0.0)
                     .map_err(|error| Error::invalid("Space2d cell size", error.to_string()))?;
             }
+            let deal_names = Self::register_deals(
+                scene,
+                definition.label,
+                definition.deals,
+                &mut deal_identities,
+                &mut deals,
+            )?;
             scenes.push(ScenePlan {
                 space_cell,
                 tiles: definition.tiles,
@@ -370,6 +463,9 @@ impl Program {
                 signatures: Vec::new(),
                 controls,
                 away: definition.away,
+                accepts: definition.accepts,
+                deals: deal_names,
+                paused_offer_readers,
             });
         }
         main.extend(expiries);
@@ -379,6 +475,7 @@ impl Program {
         main.extend(enters);
         main.push(Step::SelectPhase);
         main.extend(phases);
+        main.extend(deals);
         main.push(Step::Finish);
 
         Self::register_scene_columns(&names, &mut scenes, &main, &mut columns, global)?;
@@ -450,6 +547,7 @@ impl Program {
             column.register(&mut registry)?;
         }
 
+        Self::validate_command_budgets(&main)?;
         let (slots, systems, rule_names) =
             Self::bind_schedule(main, &columns, &scenes, rules_module)?;
         Ok((
@@ -589,6 +687,24 @@ impl Program {
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {
         (&self.scenes[scene].tiles, self.scenes[scene].level_limit)
+    }
+
+    pub(crate) fn paused_offer_reader(
+        &self,
+        scene: usize,
+        phase: Option<usize>,
+        kind: TypeId,
+    ) -> bool {
+        self.scenes[scene]
+            .paused_offer_readers
+            .iter()
+            .any(|&(reader_phase, reader_kind)| {
+                reader_kind == kind && (reader_phase.is_none() || reader_phase == phase)
+            })
+    }
+
+    pub(crate) fn deals(&self, scene: usize) -> &Arc<[(&'static str, TypeId)]> {
+        &self.scenes[scene].deals
     }
 
     pub(crate) fn names(&self) -> &Names {
@@ -935,6 +1051,8 @@ impl Program {
                 candidate.entities_valid = true;
                 candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;
+                candidate.state.offers.leave();
+                candidate.deal_names.clone_from(self.deals(*index));
                 candidate.state.space_cell = self.scenes[*index].space_cell;
                 if candidate.state.level.used() {
                     candidate
@@ -970,6 +1088,7 @@ impl Program {
                 set_phase(candidate, None);
             }
             Some(Transition::Phase(phase)) => {
+                candidate.state.offers.end_phase();
                 set_phase(candidate, Some(*phase));
             }
             None => {}
@@ -983,6 +1102,37 @@ impl Program {
 
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         let has_roster_edits = !authority.inputs.roster.is_empty();
+        if let Some(request) = &authority.inputs.scene {
+            let from = &self.scenes[call.candidate.state.scene];
+            if !from.accepts.contains(&request.id()) {
+                return Err(Error::refused(
+                    "T0305",
+                    from.label,
+                    format!(
+                        "the screen requested {}, which this scene does not accept",
+                        request.name()
+                    ),
+                    "Add scene.accepts::<Target>() to this scene's description, using the requested type.",
+                ));
+            }
+            let target = self
+                .names
+                .0
+                .iter()
+                .position(|known| known.id == request.id())
+                .ok_or_else(|| {
+                    Error::refused(
+                        "T0305",
+                        request.name(),
+                        "the requested scene was never registered",
+                        "Add its description with Game::scene(..).",
+                    )
+                })?;
+            let mut requests = call.candidate.requests.lock().expect("requests");
+            if requests.next.is_none() {
+                requests.next = Some(Transition::Scene(target, Arc::clone(request)));
+            }
+        }
         let state = &mut call.candidate.state;
         if let Some(request) = authority.inputs.pause {
             let pause = state
@@ -994,7 +1144,18 @@ impl Program {
             pause.by = request.then_some(crate::Player::FIRST);
         }
         let paused = state.paused();
-        if paused && !has_roster_edits && authority.inputs.pause.is_none() {
+        if let Some(message) = &authority.inputs.command
+            && state.roster.get(message.player).is_some()
+        {
+            state.commands.push(message.clone());
+        }
+        if paused
+            && !has_roster_edits
+            && authority.inputs.pause.is_none()
+            && authority.inputs.command.is_none()
+            && authority.inputs.scene.is_none()
+            && authority.inputs.replies.is_empty()
+        {
             return Ok(());
         }
         if !paused && let Some(pause) = &mut state.pause {
@@ -1068,6 +1229,12 @@ impl Program {
             scratch.return_prefab_buffers();
             result?;
         }
+        let state = &mut call.candidate.state;
+        let number = TickNumber(state.tick_number(call.tick));
+        state
+            .offers
+            .synchronize(crate::Players(&state.roster), number);
+        state.offers.admit(&authority.inputs.replies);
         if paused {
             return Ok(());
         }
@@ -1092,6 +1259,20 @@ impl Program {
         Ok(())
     }
 
+    fn deal(
+        &self,
+        invocation: &mut Invocation<Vec<crate::runtime::ValueRef>>,
+        call: &mut Call<'_, '_, '_>,
+    ) -> Result {
+        for asked in call.candidate.state.offers.missing(invocation.name) {
+            call.candidate.asked = Some(asked);
+            let cards = self.invoke(invocation, Landing::Rules, call)?;
+            call.candidate.asked = None;
+            call.candidate.state.offers.put_hand(asked, cards)?;
+        }
+        Ok(())
+    }
+
     fn execute(
         &self,
         authority: &Authority,
@@ -1101,7 +1282,11 @@ impl Program {
         let scene = call.candidate.state.scene;
         let phase = call.candidate.state.phase;
         let paused = call.candidate.state.paused();
-        let paused_admits = authority.inputs.pause.is_some() || !authority.inputs.roster.is_empty();
+        let paused_admits = authority.inputs.pause.is_some()
+            || authority.inputs.scene.is_some()
+            || authority.inputs.command.is_some()
+            || !authority.inputs.replies.is_empty()
+            || !authority.inputs.roster.is_empty();
         match step {
             Step::Manual => {
                 let mut operation = authority.operation.lock().expect("operation");
@@ -1260,7 +1445,16 @@ impl Program {
                 };
                 call.candidate.state.phase_clock.remaining = Some(time.ticks(self.rate).max(1));
             }
+            Step::Deal(when_scene, deal) if *when_scene == scene => self.deal(&mut deal.0, call)?,
             Step::Finish => {
+                if !paused
+                    && matches!(
+                        *authority.operation.lock().expect("operation"),
+                        Operation::Tick
+                    )
+                {
+                    call.candidate.state.commands.clear();
+                }
                 if call.candidate.transition.is_some() {
                     self.validate_roster_controls(call)?;
                 }

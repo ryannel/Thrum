@@ -1,0 +1,444 @@
+use std::{
+    cell::RefCell,
+    collections::hash_map::DefaultHasher,
+    hash::{Hash, Hasher},
+};
+
+use crate::{__derive::ScreenActions, Action, Button, Result};
+
+use super::{
+    EventCursor, FrameArgument, FrameContext,
+    input::{DeviceInput, ScreenInput},
+};
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) enum Place {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    Left,
+    Center,
+    Right,
+    BottomLeft,
+    BottomCenter,
+    BottomRight,
+    Modal,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Element {
+    Text(String, bool),
+    Bar(f32),
+    Control(Control),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Control {
+    pub(crate) id: u64,
+    pub(crate) key: Option<u64>,
+    pub(crate) label: String,
+    pub(crate) detail: Option<String>,
+    pub(crate) enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Group {
+    pub(crate) place: Place,
+    pub(crate) elements: Vec<Element>,
+}
+
+#[derive(Default)]
+pub(crate) struct Interface {
+    pub(crate) draft: Vec<Group>,
+    pub(crate) submitted: Vec<Group>,
+    pub(crate) draft_pause: bool,
+    pub(crate) owns_pause: bool,
+    pub(crate) activation: Option<u64>,
+    pub(crate) focus: Option<u64>,
+}
+
+impl Interface {
+    pub(crate) fn begin(&mut self) {
+        self.draft.clear();
+        self.draft_pause = false;
+    }
+
+    pub(crate) fn submit(&mut self) {
+        std::mem::swap(&mut self.submitted, &mut self.draft);
+        let mut controls = self.controls().filter(|control| control.enabled);
+        let first = controls.next().map(|control| control.id);
+        let focus = self
+            .focus
+            .filter(|id| first == Some(*id) || controls.any(|control| control.id == *id));
+        drop(controls);
+        self.focus = focus.or(first).filter(|_| self.modal());
+    }
+
+    pub(crate) fn modal(&self) -> bool {
+        self.submitted
+            .iter()
+            .any(|group| group.place == Place::Modal)
+    }
+
+    pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {
+        let modal = self.modal();
+        self.submitted
+            .iter()
+            .filter(move |group| !modal || group.place == Place::Modal)
+            .flat_map(|group| &group.elements)
+            .filter_map(|element| match element {
+                Element::Control(control) => Some(control),
+                _ => None,
+            })
+    }
+
+    pub(crate) fn key(&mut self, key: crate::Key) {
+        use crate::Key::{Down, Enter, Left, Right, Space, Tab, Up};
+        match key {
+            Enter | Space => self.activation = self.focus,
+            Left | Up | Right | Down | Tab if self.modal() => {
+                let ids: Vec<_> = self
+                    .controls()
+                    .filter(|control| control.enabled)
+                    .map(|control| control.id)
+                    .collect();
+                if let Some(index) = self
+                    .focus
+                    .and_then(|id| ids.iter().position(|&other| id == other))
+                {
+                    self.focus = Some(
+                        ids[if matches!(key, Left | Up) {
+                            (index + ids.len() - 1) % ids.len()
+                        } else {
+                            (index + 1) % ids.len()
+                        }],
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+pub(crate) fn key_id(key: impl Hash) -> u64 {
+    let mut hash = DefaultHasher::new();
+    key.hash(&mut hash);
+    hash.finish()
+}
+
+/// Describe the interface in a frame function.
+///
+/// ```
+/// use thrum::Ui;
+/// fn show(mut ui: Ui) { ui.top_left(|ui| ui.text("Ready")); }
+/// ```
+pub struct Ui<'a> {
+    state: &'a RefCell<Interface>,
+    input: &'a ScreenInput,
+    place: Option<usize>,
+    ordinal: usize,
+}
+
+macro_rules! places {
+    ($($method:ident => $place:ident),* $(,)?) => {$(
+        #[doc = concat!("Describe controls at ", stringify!($method), " of the screen.")]
+        #[doc = concat!("```\nfn show(mut ui: thrum::Ui) { ui.", stringify!($method), "(|ui| ui.text(\"Ready\")); }\n```")]
+        pub fn $method(&mut self, content: impl FnOnce(&mut Ui<'_>)) {
+            self.group(Place::$place, content);
+        }
+    )*};
+}
+
+impl Ui<'_> {
+    places! {
+        top_left => TopLeft, top_center => TopCenter, top_right => TopRight,
+        left => Left, center => Center, right => Right,
+        bottom_left => BottomLeft, bottom_center => BottomCenter, bottom_right => BottomRight,
+    }
+
+    fn group(&mut self, place: Place, content: impl FnOnce(&mut Ui<'_>)) {
+        let mut state = self.state.borrow_mut();
+        let ordinal = state
+            .draft
+            .iter()
+            .filter(|group| group.place == place)
+            .count();
+        let index = state.draft.len();
+        state.draft.push(Group {
+            place,
+            elements: Vec::new(),
+        });
+        drop(state);
+        content(&mut Ui {
+            place: Some(index),
+            ordinal,
+            ..*self
+        });
+    }
+
+    fn index(&mut self) -> usize {
+        if let Some(index) = self.place {
+            return index;
+        }
+        let mut state = self.state.borrow_mut();
+        let index = state.draft.len();
+        self.ordinal = state
+            .draft
+            .iter()
+            .filter(|group| group.place == Place::Center)
+            .count();
+        state.draft.push(Group {
+            place: Place::Center,
+            elements: Vec::new(),
+        });
+        self.place = Some(index);
+        index
+    }
+
+    fn push(&mut self, element: Element) {
+        let index = self.index();
+        self.state.borrow_mut().draft[index].elements.push(element);
+    }
+
+    /// Describe an exclusive interface over play.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { ui.modal("Pause", |ui| ui.text("Paused")).pausing(); }
+    /// ```
+    pub fn modal(
+        &mut self,
+        title: impl Into<String>,
+        content: impl FnOnce(&mut Ui<'_>),
+    ) -> Modal<'_> {
+        self.group(Place::Modal, |ui| {
+            ui.title(title);
+            content(ui);
+        });
+        Modal(self.state)
+    }
+
+    /// Place text in the current group.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
+    /// ```
+    pub fn text(&mut self, text: impl Into<String>) {
+        self.push(Element::Text(text.into(), false));
+    }
+
+    /// Place a heading in the current group.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { ui.title("Results"); }
+    /// ```
+    pub fn title(&mut self, text: impl Into<String>) {
+        self.push(Element::Text(text.into(), true));
+    }
+
+    /// Place a progress bar in the current group.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { ui.bar(0.5); }
+    /// ```
+    pub fn bar(&mut self, fraction: f32) {
+        self.push(Element::Bar(if fraction.is_finite() {
+            fraction.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }));
+    }
+
+    /// Show the status reported by an offer or another display value.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { ui.status(thrum::OfferStatus::Sending); }
+    /// ```
+    pub fn status(&mut self, status: impl std::fmt::Display) {
+        self.text(status.to_string());
+    }
+
+    /// Show a world clock sampled by the frame, in minutes and seconds.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui, frame: thrum::Frame) { ui.time(frame.in_scene()); }
+    /// ```
+    pub fn time(&mut self, seconds: f32) {
+        let elapsed = f64::from(seconds.max(0.0));
+        self.text(format!(
+            "{:.0}:{:02.0}",
+            (elapsed / 60.0).floor(),
+            (elapsed % 60.0).floor()
+        ));
+    }
+
+    /// Describe a button and check whether it was clicked.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Resume").clicked(); }
+    /// ```
+    pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'_> {
+        self.control(label.into(), None)
+    }
+
+    /// Describe a card and check whether it was chosen.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
+    /// ```
+    pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'_> {
+        self.control(title.into(), Some(detail.into()))
+    }
+
+    fn control(&mut self, label: String, detail: Option<String>) -> ButtonView<'_> {
+        let index = self.index();
+        let mut state = self.state.borrow_mut();
+        let group = &mut state.draft[index];
+        let number = group.elements.len();
+        let id = key_id((group.place, self.ordinal, false, number as u64));
+        group.elements.push(Element::Control(Control {
+            id,
+            key: None,
+            label,
+            detail,
+            enabled: true,
+        }));
+        ButtonView {
+            state: self.state,
+            input: self.input,
+            group: index,
+            element: number,
+            ordinal: self.ordinal,
+            pressed: false,
+        }
+    }
+}
+
+impl FrameArgument for Ui<'_> {
+    type Scratch = ();
+    type Item<'a> = Ui<'a>;
+    const USES_UI: bool = true;
+
+    fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Ui<'a>> {
+        Ok(Ui {
+            state: context.interface,
+            input: context.input,
+            place: None,
+            ordinal: 0,
+        })
+    }
+}
+
+/// Options for a modal declared by a frame function.
+///
+/// ```
+/// fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
+/// ```
+pub struct Modal<'a>(&'a RefCell<Interface>);
+
+impl Modal<'_> {
+    /// Hold the game clock while this modal is shown.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
+    /// ```
+    pub fn pausing(self) {
+        self.0.borrow_mut().draft_pause = true;
+    }
+}
+
+/// Configure a button or card before checking whether it was activated.
+///
+/// ```
+/// fn show(mut ui: thrum::Ui) { let _ = ui.button("Buy").enabled(false).clicked(); }
+/// ```
+pub struct ButtonView<'a> {
+    state: &'a RefCell<Interface>,
+    input: &'a ScreenInput,
+    group: usize,
+    element: usize,
+    ordinal: usize,
+    pressed: bool,
+}
+
+impl ButtonView<'_> {
+    fn control<'a>(&self, state: &'a mut Interface) -> &'a mut Control {
+        let Element::Control(control) = &mut state.draft[self.group].elements[self.element] else {
+            unreachable!("button builder points to its own control")
+        };
+        control
+    }
+
+    /// Give a control a stable identity within its group.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Back").key("back"); }
+    /// ```
+    #[must_use]
+    pub fn key(self, key: impl std::fmt::Debug) -> Self {
+        let key = key_id(format_args!("{key:?}").to_string());
+        {
+            let mut state = self.state.borrow_mut();
+            let id = key_id((state.draft[self.group].place, self.ordinal, true, key));
+            let control = self.control(&mut state);
+            control.id = id;
+            control.key = Some(key);
+        }
+        self
+    }
+
+    /// Set whether the control accepts input.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Buy").enabled(false); }
+    /// ```
+    #[must_use]
+    pub fn enabled(self, enabled: bool) -> Self {
+        self.control(&mut self.state.borrow_mut()).enabled = enabled;
+        self
+    }
+
+    /// Also activate with a screen-only action.
+    ///
+    /// ```
+    /// use thrum::{Button, Key, LocalActions, Ui};
+    /// #[derive(LocalActions)] struct Menu { #[bind(Key::E)] select: Button }
+    /// fn show(mut ui: Ui) { let _ = ui.button("Select").pressed_by(Menu::SELECT).clicked(); }
+    /// ```
+    #[must_use]
+    pub fn pressed_by<A: ScreenActions>(mut self, action: Action<A, Button>) -> Self {
+        let mut map = A::default();
+        map.sample(&DeviceInput::frame::<A>(self.input));
+        self.pressed = A::LOCAL && (action.get_mut)(&mut map).pressed;
+        self
+    }
+
+    /// Read and consume this button's activation.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Back").clicked(); }
+    /// ```
+    pub fn clicked(self) -> bool {
+        let mut state = self.state.borrow_mut();
+        let modal = state.modal();
+        let place = state.draft[self.group].place;
+        let control = self.control(&mut state);
+        let (id, enabled) = (control.id, control.enabled);
+        if !enabled || (modal && place != Place::Modal) {
+            return false;
+        }
+        if state.activation == Some(id) {
+            state.activation = None;
+            return true;
+        }
+        self.pressed
+    }
+
+    /// Read and consume this card's activation.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").chosen(); }
+    /// ```
+    pub fn chosen(self) -> bool {
+        self.clicked()
+    }
+}

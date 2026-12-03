@@ -172,7 +172,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         &mut self,
         readback: bool,
     ) -> Result<(Option<PixelReadback>, wgpu::SubmissionIndex), FrameError> {
-        self.update_interface(Some(self.render_extent), None)?;
         let source = self.world.source();
         let snapshot = self.world.publication()?;
         if super::publication_source(&snapshot) != source {
@@ -197,6 +196,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.dropped_capture_rows = self
             .dropped_capture_rows
             .saturating_add(u64::from(upload.dropped));
+        // The interface belongs to this sampled picture, not the preceding picture.
+        self.update_interface(Some(self.render_extent), None)?;
+        let PreparedRenderer::TwoD(prepared) = &self.prepared else {
+            unreachable!()
+        };
         let mut pixels = readback.then(|| target.readback(&self.device));
         let mut encoder = self
             .device

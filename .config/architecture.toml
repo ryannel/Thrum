@@ -24,7 +24,7 @@ allowed_workspace_dependencies = ["thrum-test-support"]
 
 [packages.thrum]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-render", "thrum-sim2d", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-render", "thrum-sim2d", "thrum-test-support", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -671,3 +671,9 @@ requirement = "=0.16.2"
 license = "MIT"
 purpose = "Band-limited sample-rate conversion with a sinc filter"
 target_cost = "Authoring-only audio cooker, with FFT support disabled"
+
+[external_dependencies.miniz_oxide]
+requirement = "=0.9.1"
+license = "MIT OR Zlib OR Apache-2.0"
+purpose = "Decode the bounded bundled SDK font product once when a game declares an interface"
+target_cost = "Mac and Web SDK ui feature only; one startup inflate, no per-picture decode"

@@ -14,3 +14,6 @@ and `assets/` holds the editable art and content. The tests in `tests/` use the
 same game without opening a window.
 
 [Pin the SDK in your game](manifest.md)
+
+Use `thrum new crowd --template top-down` to start with a hero, a crowd and a status display.
+See [Show a game's interface](interface.md) to add a menu or an upgrade choice.

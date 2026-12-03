@@ -431,6 +431,8 @@ pub(crate) struct State {
     pub(crate) presentation: bool,
     pub(crate) cuts: Vec<Entity>,
     pub(crate) pause: Option<PauseState>,
+    pub(crate) commands: Vec<crate::input::command::Message>,
+    pub(crate) offers: crate::input::offer::Book,
     pub(crate) held: Option<Transition>,
     pub(crate) next_entity: u128,
     pub(crate) tree: Arc<crate::entity::family::Tree>,
@@ -463,6 +465,8 @@ impl Clone for State {
         self.presentation = source.presentation;
         self.cuts.clone_from(&source.cuts);
         self.pause.clone_from(&source.pause);
+        self.commands.clone_from(&source.commands);
+        self.offers.clone_from(&source.offers);
         self.held.clone_from(&source.held);
         self.next_entity = source.next_entity;
         self.tree.clone_from(&source.tree);
@@ -530,6 +534,14 @@ impl StateEncode for State {
                 player.write(&mut writer);
             }
         }
+        if !self.commands.is_empty() {
+            digest.bytes(b"thrum pending commands");
+            (self.commands.len() as u64).encode(digest);
+            for command in &self.commands {
+                command.encode(digest);
+            }
+        }
+        self.offers.encode(digest);
         self.held.is_some().encode(digest);
         if let Some(request) = &self.held {
             request.encode(digest);
@@ -604,6 +616,8 @@ pub(crate) struct Candidate {
     pub(crate) level_limit: usize,
     pub(crate) glyphs: Vec<crate::Placed>,
     pub(crate) placed: Option<crate::Placed>,
+    pub(crate) asked: Option<crate::Asked>,
+    pub(crate) deal_names: Arc<[(&'static str, TypeId)]>,
     pub(crate) events: EventBuffers,
     pub(crate) carried_arrivals: usize,
     pub(crate) outgoing_events: Vec<(TypeId, usize)>,
@@ -673,6 +687,10 @@ impl TickGame for Authority {
         candidate.content.clone_from(&self.program.content);
         candidate.glyphs.clear();
         candidate.placed = None;
+        candidate.asked = None;
+        candidate
+            .deal_names
+            .clone_from(self.program.deals(candidate.state.scene));
         candidate.prefabs.clone_from(&self.program.prefabs);
         candidate.staged_spawns = false;
         candidate.staging.clone_from(&self.program.staging);

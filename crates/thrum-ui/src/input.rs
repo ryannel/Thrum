@@ -328,6 +328,11 @@ impl<K: Copy + Ord> Router<K> {
         })
     }
 
+    /// The bounds of a control in the most recently submitted layout.
+    pub fn bounds(&self, id: NodeId) -> Option<Box2> {
+        self.shown.bounds(id)
+    }
+
     /// The focused identity, including focus hidden by touch modality.
     pub fn focus(&self) -> Option<NodeId> {
         self.scopes.last().and_then(|scope| scope.focus)

@@ -235,7 +235,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     let prior = host.last_submission().expect("warmup submitted a picture");
     let drop_time = Duration::from_millis(950);
     let frame_host = host.host_mut();
-    Hosted::apply(frame_host, ScreenEdits)?;
+    Hosted::apply(frame_host, ScreenEdits::default())?;
     let dropped = frame_host.advance(drop_time)?.encode_scene()?.skip();
     assert!(dropped.dropped_view && !dropped.submitted);
     let _ = Hosted::readback(frame_host);

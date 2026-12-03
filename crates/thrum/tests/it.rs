@@ -3,19 +3,27 @@
 use std::process::{Command, Output};
 
 mod arrivals;
+mod feature_closure;
 mod frame_events;
 mod frame_state;
 mod input;
+mod menu_requests;
 mod mistakes;
 mod mistakes_input;
+mod modal_input;
 mod numbers;
+mod offer_answers;
+mod offer_hands;
+mod queued_offers;
 mod replay;
 mod rules;
 mod scenes;
+mod screen_commands;
 mod screen_input;
 mod solo_pause;
 mod space;
 mod sweeps;
+mod test_screen;
 mod worked_examples;
 
 mod family;

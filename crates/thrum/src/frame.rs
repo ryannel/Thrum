@@ -2,8 +2,12 @@ pub(crate) mod camera;
 pub(crate) mod input;
 pub(crate) mod look;
 mod pose;
+mod request;
+pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use pose::Pose2d;
+pub use request::Request;
+pub use ui::{ButtonView, Modal, Ui};
 
 use std::{
     cell::{RefCell, RefMut},
@@ -258,7 +262,9 @@ impl Pause<'_> {
 
 type Value = Box<dyn std::any::Any + Send>;
 type Values = HashMap<std::any::TypeId, RefCell<Value>>;
-type MakeValue = (std::any::TypeId, fn() -> RefCell<Value>);
+#[doc(hidden)]
+/// An initializer for one screen-local value.
+pub type MakeValue = (std::any::TypeId, fn() -> RefCell<Value>);
 type FrameCall = dyn FnMut(&FrameContext<'_>, &mut EventCursor) -> Result + Send;
 
 #[doc(hidden)]
@@ -273,6 +279,8 @@ pub struct FrameCallback {
     screens: Vec<MakeValue>,
     cursor: EventCursor,
     pub(crate) reads_events: bool,
+    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) uses_ui: bool,
     pub(crate) columns: Vec<crate::rule::access::Column>,
     capture: Vec<(Option<InputContext>, bool)>,
 }
@@ -299,7 +307,9 @@ pub trait FrameFunction<M> {
     fn compile(self) -> FrameCallback;
 }
 
-pub(crate) struct FrameContext<'a> {
+#[doc(hidden)]
+/// Published state and screen-local outputs for one frame invocation.
+pub struct FrameContext<'a> {
     pub(crate) frame: Frame,
     pub(crate) world: &'a State,
     pub(crate) events: &'a EventRing,
@@ -309,30 +319,63 @@ pub(crate) struct FrameContext<'a> {
     pub(crate) pose_cuts: &'a std::collections::HashSet<crate::Entity>,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
+    pub(crate) player: crate::Player,
+    pub(crate) replies: &'a RefCell<Vec<crate::input::offer::Reply>>,
+    pub(crate) outbox: &'a RefCell<VecDeque<crate::input::command::Message>>,
+    interface: &'a RefCell<ui::Interface>,
+    requested_scene: &'a RefCell<Option<crate::runtime::ValueRef>>,
     input: &'a input::ScreenInput,
     looks: &'a RefCell<look::Looks>,
 }
 
 #[derive(Default)]
-pub(crate) struct EventCursor {
+#[doc(hidden)]
+/// One frame function's place in the event stream.
+pub struct EventCursor {
     last_tick: Option<u64>,
     branch: u64,
     baseline: Option<std::sync::Arc<EventCounts>>,
 }
 
-pub(crate) trait FrameArgument {
+#[doc(hidden)]
+/// An argument lent to a frame function for one picture.
+pub trait FrameArgument {
+    /// Storage kept by the invocation.
     type Scratch: Default + Send;
+    /// The argument with the lifetime of the invocation.
     type Item<'a>;
 
+    /// Whether this parameter reads the event ring.
     const READS_EVENTS: bool = false;
+    /// Whether this parameter describes the interface.
+    const USES_UI: bool = false;
+    /// A pointer capture binding, if any.
     const CAPTURE: (Option<InputContext>, bool) = (None, false);
 
+    /// One screen value required by an individual parameter.
     fn screen() -> Option<MakeValue> {
         None
     }
 
+    /// Screen values required by the parameter.
+    fn screens(values: &mut Vec<MakeValue>) {
+        values.extend(Self::screen());
+    }
+
+    /// Pointer capture bindings required by the parameter.
+    fn captures(bindings: &mut Vec<(Option<InputContext>, bool)>) {
+        if Self::CAPTURE.1 {
+            bindings.push(Self::CAPTURE);
+        }
+    }
+
+    /// Columns this argument reads from the published world.
     fn columns(_: &mut Vec<crate::rule::access::Column>) {}
 
+    /// Prepare and lend the argument.
+    ///
+    /// # Errors
+    /// The requested view could not be prepared.
     fn item<'a>(
         scratch: &'a mut Self::Scratch,
         context: &'a FrameContext<'_>,
@@ -432,7 +475,9 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
     }
 }
 
-pub(crate) struct FrameEvents<E> {
+#[doc(hidden)]
+/// Reusable event scratch for a frame function.
+pub struct FrameEvents<E> {
     events: Vec<E>,
     tick: Option<u64>,
     read: u64,
@@ -512,6 +557,8 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
             screens: Vec::new(),
             cursor: EventCursor::default(),
             reads_events: false,
+            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
+            uses_ui: false,
             columns: Vec::new(),
             capture: Vec::new(),
         }
@@ -528,18 +575,22 @@ macro_rules! functions {
             fn compile(mut self) -> FrameCallback {
                 let mut scratch: ($($p::Scratch,)+) = Default::default();
                 let mut columns = Vec::new();
-                $($p::columns(&mut columns);)+
+                let mut screens = Vec::new();
+                let mut capture = Vec::new();
+                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture);)+
                 FrameCallback {
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);
                         Ok(())
                     }),
-                    screens: [$($p::screen(),)+].into_iter().flatten().collect(),
+                    screens,
                     cursor: EventCursor::default(),
                     reads_events: false $(|| $p::READS_EVENTS)+,
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
+                    uses_ui: false $(|| $p::USES_UI)+,
                     columns,
-                    capture: [$($p::CAPTURE,)+].into_iter().filter(|(_, enabled)| *enabled).collect(),
+                    capture,
                 }
             }
         }
@@ -663,6 +714,13 @@ pub(crate) struct ScreenState {
     pub(crate) input: input::ScreenInput,
     pub(crate) looks: RefCell<look::Looks>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
+    pub(crate) player: Option<crate::Player>,
+    pub(crate) warned_replies: std::collections::HashSet<(crate::Player, crate::OfferId)>,
+    pub(crate) diagnostics: Vec<String>,
+    pub(crate) replies: RefCell<Vec<crate::input::offer::Reply>>,
+    pub(crate) outbox: RefCell<VecDeque<crate::input::command::Message>>,
+    pub(crate) interface: RefCell<ui::Interface>,
+    pub(crate) requested_scene: RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) seconds: f32,
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
@@ -694,7 +752,6 @@ impl ScreenState {
         }
     }
 
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) fn value<T: Copy + Send + 'static>(&self) -> Option<T> {
         let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
         slot.downcast_ref::<T>().copied()
@@ -727,6 +784,7 @@ impl ScreenState {
         let endpoint = (page.id(), page.timeline());
         self.last_page = Some(endpoint);
         self.looks.get_mut().begin(frame.seconds());
+        self.interface.get_mut().begin();
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
         for callback in callbacks {
@@ -743,6 +801,11 @@ impl ScreenState {
                 pose_cuts: &self.pending_pose_cuts,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,
+                requested_scene: &self.requested_scene,
+                interface: &self.interface,
+                player: self.player.unwrap_or(crate::Player::FIRST),
+                outbox: &self.outbox,
+                replies: &self.replies,
                 input: &self.input,
                 looks: &self.looks,
             };
@@ -751,9 +814,14 @@ impl ScreenState {
             callback.cursor.baseline = None;
         }
         let value = self.values[&kind].borrow();
-        self.input
-            .context(*value.downcast_ref::<InputContext>().expect("typed context"));
+        let context = *value.downcast_ref::<InputContext>().expect("typed context");
+        self.input.context(if self.interface.get_mut().modal() {
+            InputContext::MODAL
+        } else {
+            context
+        });
         self.input.finish_frame();
+        self.interface.get_mut().activation = None;
         self.pending_pose_cuts.clear();
         Ok(())
     }

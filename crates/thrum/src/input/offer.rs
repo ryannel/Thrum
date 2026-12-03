@@ -1,0 +1,1041 @@
+use std::{
+    any::{TypeId, type_name},
+    cell::RefCell,
+    marker::PhantomData,
+    sync::Arc,
+};
+
+use thrum_core::profile::{Digest, StateEncode};
+
+use crate::{
+    Data, Error, Player, Players, Result, TickNumber,
+    frame::{EventCursor, FrameArgument, FrameContext},
+    rule::{
+        Invocation, ReadFunction, RuleIdentity,
+        params::{Context, Param, ParameterList, ReadContext, ReadOnly},
+    },
+    runtime::ValueRef,
+};
+
+/// An offer in one entry of a scene.
+///
+/// ```
+/// fn hold(_: thrum::OfferId) {}
+/// ```
+#[derive(crate::Data, Copy, Eq, Hash, Default)]
+pub struct OfferId {
+    entry: u64,
+    ordinal: u64,
+}
+
+/// The player and offer for which a hand is dealt.
+///
+/// ```
+/// fn choices(asked: thrum::Asked) -> [u32; 1] { [asked.player.index() as u32] }
+/// ```
+#[derive(Clone, Copy)]
+pub struct Asked {
+    /// This player's stay in the seat.
+    pub player: Player,
+    /// The offer that asks for this hand.
+    pub offer: OfferId,
+}
+
+// SAFETY: Copies the identity prepared by the deal step.
+#[expect(unsafe_code, reason = "trusted SDK offer adapter")]
+unsafe impl Param for Asked {
+    type State = ();
+    type Item<'a> = Self;
+    fn describe(_: &str, _: &mut ParameterList) {}
+    fn read((): &mut (), context: &ReadContext<'_>) -> Result {
+        if context.candidate.asked.is_none() {
+            return Err(Error::invalid(
+                context.name,
+                "Asked is only available to a function in scene.deals.",
+            ));
+        }
+        Ok(())
+    }
+    fn item((): &mut (), context: &ReadContext<'_>) -> Self {
+        context.candidate.asked.expect("checked deal")
+    }
+}
+
+impl ReadOnly for Asked {}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Audience {
+    One(Player),
+    Each,
+    All,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Duration {
+    #[default]
+    Scene,
+    Phase,
+    Until(TickNumber),
+}
+
+#[derive(Clone, Copy)]
+struct DealName {
+    name: &'static str,
+    identity: RuleIdentity,
+}
+
+/// Define a question for one player, each player, or a vote.
+///
+/// ```
+/// let _ = thrum::Offer::to(thrum::Player::FIRST).choices([1_u32, 2]);
+/// ```
+pub struct Offer<T> {
+    audience: Audience,
+    choices: Vec<T>,
+    deal: Option<DealName>,
+    duration: Duration,
+}
+
+impl<T: Data> Offer<T> {
+    fn new(audience: Audience) -> Self {
+        Self {
+            audience,
+            choices: Vec::new(),
+            deal: None,
+            duration: Duration::Scene,
+        }
+    }
+
+    /// Ask one player.
+    ///
+    /// ```
+    /// let _ = thrum::Offer::<u32>::to(thrum::Player::FIRST);
+    /// ```
+    pub fn to(player: Player) -> Self {
+        Self::new(Audience::One(player))
+    }
+
+    /// Ask each player separately, including players who join while the offer is open.
+    ///
+    /// ```
+    /// let _ = thrum::Offer::<u32>::to_each_player();
+    /// ```
+    pub fn to_each_player() -> Self {
+        Self::new(Audience::Each)
+    }
+
+    /// Put the same choices to everyone as a vote.
+    ///
+    /// ```
+    /// let _ = thrum::Offer::<u32>::to_all();
+    /// ```
+    pub fn to_all() -> Self {
+        Self::new(Audience::All)
+    }
+
+    /// Set choices when the question opens.
+    ///
+    /// ```
+    /// let _ = thrum::Offer::to_all().choices([2_u32, 1]);
+    /// ```
+    #[must_use]
+    pub fn choices(mut self, choices: impl IntoIterator<Item = T>) -> Self {
+        self.choices = choices.into_iter().collect();
+        self.deal = None;
+        self
+    }
+
+    /// Deal the choices by name when a player's hand reaches the front.
+    ///
+    /// ```
+    /// fn cards() -> [u32; 2] { [2, 1] }
+    /// let _ = thrum::Offer::to_each_player().choices_with(cards);
+    /// ```
+    #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "use the same function-item registration syntax as scene.deals"
+    )]
+    pub fn choices_with<M, I: IntoIterator<Item = T> + 'static>(
+        mut self,
+        callable: impl ReadFunction<M, I> + 'static,
+    ) -> Self {
+        fn name<F: 'static>(_: &F) -> DealName {
+            DealName {
+                name: type_name::<F>(),
+                identity: RuleIdentity::of::<F>(),
+            }
+        }
+        self.choices.clear();
+        self.deal = Some(name(&callable));
+        self
+    }
+
+    /// Close the offer at this game tick.
+    ///
+    /// ```
+    /// let _ = thrum::Offer::<u32>::to_all().expires(thrum::Tick::test(3).number());
+    /// ```
+    #[must_use]
+    pub const fn expires(mut self, tick: TickNumber) -> Self {
+        self.duration = Duration::Until(tick);
+        self
+    }
+
+    /// Close the offer when the current phase ends.
+    ///
+    /// ```
+    /// let _ = thrum::Offer::<u32>::to_all().until_phase_ends();
+    /// ```
+    #[must_use]
+    pub const fn until_phase_ends(mut self) -> Self {
+        self.duration = Duration::Phase;
+        self
+    }
+}
+
+/// A player's dealt hand, owned independently of the screen and world loans.
+///
+/// ```
+/// fn cards(open: thrum::Pending<u32>) -> usize { open.choices().len() }
+/// ```
+pub struct Pending<T> {
+    /// The question being answered.
+    pub offer: OfferId,
+    choices: Vec<T>,
+}
+
+impl<T> Pending<T> {
+    /// Choices in the order they were offered.
+    ///
+    /// ```
+    /// fn cards(open: thrum::Pending<u32>) -> usize { open.choices().len() }
+    /// ```
+    pub fn choices(&self) -> &[T] {
+        &self.choices
+    }
+}
+
+/// A reply admitted for one player and offer.
+///
+/// ```
+/// fn value(answer: thrum::Answer<u32>) -> u32 { answer.choice }
+/// ```
+#[derive(Clone, Debug)]
+pub struct Answer<T> {
+    /// The player who was asked.
+    pub player: Player,
+    /// The question they answered.
+    pub offer: OfferId,
+    /// The accepted choice.
+    pub choice: T,
+}
+
+#[derive(Clone)]
+pub(crate) struct Reply {
+    pub(crate) player: Player,
+    offer: OfferId,
+    choice: ValueRef,
+}
+
+impl Reply {
+    pub(crate) fn new(player: Player, offer: OfferId, choice: impl Data) -> Self {
+        Self {
+            player,
+            offer,
+            choice: Arc::new(choice),
+        }
+    }
+
+    pub(crate) fn key(&self) -> (Player, OfferId) {
+        (self.player, self.offer)
+    }
+
+    pub(crate) fn kind(&self) -> TypeId {
+        self.choice.id()
+    }
+}
+
+impl PartialEq for Reply {
+    fn eq(&self, rhs: &Self) -> bool {
+        self.player == rhs.player
+            && self.offer == rhs.offer
+            && self.choice.equals(rhs.choice.as_ref())
+    }
+}
+
+impl StateEncode for Reply {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.player
+            .write(&mut crate::__derive::DataWriter::new(digest));
+        self.offer
+            .write(&mut crate::__derive::DataWriter::new(digest));
+        self.choice.schema().encode(digest);
+        self.choice.encode_value(digest);
+    }
+}
+
+#[derive(Clone)]
+struct Hand {
+    player: Player,
+    cards: Option<Vec<ValueRef>>,
+    answer: Option<Reply>,
+}
+
+#[derive(Clone)]
+struct Active {
+    id: OfferId,
+    kind: TypeId,
+    schema: u128,
+    type_name: &'static str,
+    audience: Audience,
+    duration: Duration,
+    common: Option<Vec<ValueRef>>,
+    deal: Option<&'static str>,
+    hands: Vec<Hand>,
+}
+
+impl Active {
+    fn add(&mut self, player: Player) {
+        if !self.hands.iter().any(|hand| hand.player == player) {
+            self.hands.push(Hand {
+                player,
+                cards: self.common.clone(),
+                answer: None,
+            });
+            self.hands.sort_by_key(|hand| hand.player.seat());
+        }
+    }
+
+    fn exhausted(&self) -> bool {
+        !self.hands.is_empty() && self.hands.iter().all(|hand| hand.answer.is_some())
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Book {
+    next: u64,
+    entries: Vec<Active>,
+    pub(crate) waiting: Vec<Reply>,
+}
+
+impl PartialEq for Book {
+    fn eq(&self, rhs: &Self) -> bool {
+        self.next == rhs.next
+            && self.waiting == rhs.waiting
+            && self.entries.len() == rhs.entries.len()
+            && self.entries.iter().zip(&rhs.entries).all(|(entry, other)| {
+                entry.id == other.id
+                    && entry.kind == other.kind
+                    && entry.audience == other.audience
+                    && entry.duration == other.duration
+                    && entry.deal == other.deal
+                    && same_cards(entry.common.as_deref(), other.common.as_deref())
+                    && entry.hands.len() == other.hands.len()
+                    && entry.hands.iter().zip(&other.hands).all(|(hand, other)| {
+                        hand.player == other.player
+                            && hand.answer == other.answer
+                            && same_cards(hand.cards.as_deref(), other.cards.as_deref())
+                    })
+            })
+    }
+}
+
+fn same_cards(cards: Option<&[ValueRef]>, other: Option<&[ValueRef]>) -> bool {
+    match (cards, other) {
+        (None, None) => true,
+        (Some(cards), Some(other)) => {
+            cards.len() == other.len()
+                && cards
+                    .iter()
+                    .zip(other)
+                    .all(|(card, other)| card.equals(other.as_ref()))
+        }
+        _ => false,
+    }
+}
+
+impl StateEncode for Book {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        if self.next == 0 && self.waiting.is_empty() {
+            return;
+        }
+        digest.bytes(b"thrum offers");
+        self.next.encode(digest);
+        (self.waiting.len() as u64).encode(digest);
+        for reply in &self.waiting {
+            reply.encode(digest);
+        }
+        (self.entries.len() as u64).encode(digest);
+        for offer in &self.entries {
+            offer
+                .id
+                .write(&mut crate::__derive::DataWriter::new(digest));
+            offer.schema.encode(digest);
+            match offer.audience {
+                Audience::One(player) => {
+                    0_u8.encode(digest);
+                    player.write(&mut crate::__derive::DataWriter::new(digest));
+                }
+                Audience::Each => 1_u8.encode(digest),
+                Audience::All => 2_u8.encode(digest),
+            }
+            match offer.duration {
+                Duration::Scene => 0_u8.encode(digest),
+                Duration::Phase => 1_u8.encode(digest),
+                Duration::Until(tick) => {
+                    2_u8.encode(digest);
+                    tick.0.encode(digest);
+                }
+            }
+            let name = offer.deal.unwrap_or_default().as_bytes();
+            (name.len() as u64).encode(digest);
+            digest.bytes(name);
+            write_cards(offer.common.as_deref(), digest);
+            (offer.hands.len() as u64).encode(digest);
+            for hand in &offer.hands {
+                hand.player
+                    .write(&mut crate::__derive::DataWriter::new(digest));
+                write_cards(hand.cards.as_deref(), digest);
+                hand.answer.is_some().encode(digest);
+                if let Some(reply) = &hand.answer {
+                    reply.encode(digest);
+                }
+            }
+        }
+    }
+}
+
+fn write_cards(cards: Option<&[ValueRef]>, digest: &mut Digest<'_>) {
+    cards.is_some().encode(digest);
+    if let Some(cards) = cards {
+        (cards.len() as u64).encode(digest);
+        for card in cards {
+            card.encode_value(digest);
+        }
+    }
+}
+
+impl Book {
+    pub(crate) fn leave(&mut self) {
+        self.entries.clear();
+        self.waiting.clear();
+    }
+
+    pub(crate) fn end_phase(&mut self) {
+        self.entries
+            .retain(|entry| entry.duration != Duration::Phase);
+    }
+
+    pub(crate) fn synchronize(&mut self, players: Players<'_>, tick: TickNumber) {
+        self.entries.retain_mut(|entry| {
+            if matches!(entry.duration, Duration::Until(deadline) if tick >= deadline) {
+                return false;
+            }
+            entry
+                .hands
+                .retain(|hand| players.iter().any(|player| player == hand.player));
+            match entry.audience {
+                Audience::One(player) => players.iter().any(|current| current == player),
+                Audience::Each | Audience::All => {
+                    for player in players.iter() {
+                        entry.add(player);
+                    }
+                    true
+                }
+            }
+        });
+    }
+
+    fn front(&self, player: Player, kind: TypeId) -> Option<(&Active, &Hand)> {
+        self.entries
+            .iter()
+            .filter(|offer| offer.kind == kind)
+            .find_map(|offer| {
+                offer
+                    .hands
+                    .iter()
+                    .find(|hand| hand.player == player && hand.answer.is_none())
+                    .map(|hand| (offer, hand))
+            })
+    }
+
+    fn pending<T: Data>(&self, player: Player) -> Option<Pending<T>> {
+        let (offer, hand) = self.front(player, TypeId::of::<T>())?;
+        Some(Pending {
+            offer: offer.id,
+            choices: hand
+                .cards
+                .as_ref()?
+                .iter()
+                .map(|card| card.any().downcast_ref::<T>().expect("typed hand").clone())
+                .collect(),
+        })
+    }
+
+    pub(crate) fn missing(&self, name: &str) -> Vec<Asked> {
+        self.entries
+            .iter()
+            .filter(|offer| offer.deal == Some(name))
+            .flat_map(|offer| {
+                offer.hands.iter().filter_map(|hand| {
+                    (hand.cards.is_none()
+                        && hand.answer.is_none()
+                        && self
+                            .front(hand.player, offer.kind)
+                            .is_some_and(|(first, _)| first.id == offer.id))
+                    .then_some(Asked {
+                        player: hand.player,
+                        offer: offer.id,
+                    })
+                })
+            })
+            .collect()
+    }
+
+    pub(crate) fn put_hand(&mut self, asked: Asked, cards: Vec<ValueRef>) -> Result {
+        for card in &cards {
+            crate::runtime::check_value(card.as_ref())?;
+        }
+        let offer = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.id == asked.offer)
+            .expect("current offer");
+        let hand = offer
+            .hands
+            .iter_mut()
+            .find(|hand| hand.player == asked.player)
+            .expect("current hand");
+        hand.cards = Some(cards);
+        if matches!(offer.audience, Audience::One(_)) {
+            offer.deal = None;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn admit(&mut self, replies: &[Reply]) {
+        for reply in replies {
+            if self.valid(reply)
+                && !self
+                    .waiting
+                    .iter()
+                    .any(|other| other.player == reply.player && other.offer == reply.offer)
+            {
+                self.waiting.push(reply.clone());
+            }
+        }
+    }
+
+    pub(crate) fn warned_type(&self, reply: &Reply) -> Option<&'static str> {
+        self.entries
+            .iter()
+            .find(|entry| entry.id == reply.offer && entry.kind == reply.choice.id())
+            .map(|entry| entry.type_name)
+    }
+
+    fn valid(&self, reply: &Reply) -> bool {
+        self.front(reply.player, reply.choice.id())
+            .is_some_and(|(offer, hand)| {
+                offer.id == reply.offer
+                    && hand.cards.as_ref().is_some_and(|cards| {
+                        cards.iter().any(|card| card.equals(reply.choice.as_ref()))
+                    })
+            })
+    }
+}
+
+/// A vote's current counts and waiting players.
+///
+/// ```
+/// fn leader(tally: &thrum::Tally<u32>) -> Option<u32> { tally.leading() }
+/// ```
+pub struct Tally<T> {
+    choices: Vec<(T, u32)>,
+    waiting: Vec<Player>,
+    answered: u32,
+}
+
+impl<T: Data> Tally<T> {
+    /// The count of an offered choice.
+    ///
+    /// ```
+    /// fn yes(tally: &thrum::Tally<u32>) -> u32 { tally.count(1) }
+    /// ```
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "query by the offered value, like choose and answer_for"
+    )]
+    pub fn count(&self, choice: T) -> u32 {
+        self.choices
+            .iter()
+            .find(|(value, _)| value.same_encoding(&choice))
+            .map_or(0, |(_, count)| *count)
+    }
+
+    /// The most selected choice, with ties in offer order.
+    ///
+    /// ```
+    /// fn first(tally: &thrum::Tally<u32>) -> Option<u32> { tally.leading() }
+    /// ```
+    pub fn leading(&self) -> Option<T> {
+        self.choices
+            .iter()
+            .rev()
+            .max_by_key(|(_, count)| *count)
+            .map(|(choice, _)| choice.clone())
+    }
+
+    /// The number of players who have answered.
+    ///
+    /// ```
+    /// fn done(tally: &thrum::Tally<u32>) -> u32 { tally.answered() }
+    /// ```
+    pub const fn answered(&self) -> u32 {
+        self.answered
+    }
+
+    /// Players whose vote is outstanding.
+    ///
+    /// ```
+    /// fn missing(tally: &thrum::Tally<u32>) -> usize { tally.waiting().count() }
+    /// ```
+    pub fn waiting(&self) -> impl Iterator<Item = Player> + '_ {
+        self.waiting.iter().copied()
+    }
+
+    /// Whether all addressed players have answered.
+    ///
+    /// ```
+    /// fn done(tally: &thrum::Tally<u32>) -> bool { tally.everyone_answered() }
+    /// ```
+    pub const fn everyone_answered(&self) -> bool {
+        self.waiting.is_empty()
+    }
+}
+
+/// Open offers and read accepted answers in a rule.
+///
+/// ```
+/// fn ask(mut offers: thrum::Offers<u32>) { offers.open(thrum::Offer::to_all().choices([1, 2])); }
+/// ```
+pub struct Offers<'a, T>(&'a mut OfferScratch<T>);
+
+#[doc(hidden)]
+/// The prepared offer loan for one rule invocation.
+pub struct OfferScratch<T> {
+    book: Book,
+    allowed: Arc<[(&'static str, TypeId)]>,
+    roster: crate::player::Roster,
+    away: crate::Away,
+    entry: u64,
+    error: Option<Error>,
+    kind: PhantomData<T>,
+}
+
+impl<T> Default for OfferScratch<T> {
+    fn default() -> Self {
+        Self {
+            book: Book::default(),
+            allowed: Arc::default(),
+            roster: crate::player::Roster::default(),
+            away: crate::Away::default(),
+            entry: 0,
+            error: None,
+            kind: PhantomData,
+        }
+    }
+}
+
+impl<T: Data> Offers<'_, T> {
+    /// Open a question and return its identity.
+    ///
+    /// ```
+    /// fn ask(mut offers: thrum::Offers<u32>) { offers.open(thrum::Offer::to_all().choices([1, 2])); }
+    /// ```
+    pub fn open(&mut self, offer: Offer<T>) -> OfferId {
+        let id = OfferId {
+            entry: self.0.entry,
+            ordinal: self.0.book.next,
+        };
+        let deal = offer.deal.and_then(|deal| {
+            if matches!(offer.audience, Audience::All) {
+                self.0.error = Some(Error::invalid(deal.name, "a vote uses .choices(..), not .choices_with(..)"));
+            } else if deal.identity.id().is_some_and(|id| self.0.allowed.contains(&(deal.name, id))) {
+                return Some(deal.name);
+            } else {
+                self.0.error = Some(Error::refused(
+                    "T0207", deal.name,
+                    format!("choices_with cannot use this callable here; register the named function with scene.deals({})", deal.name),
+                    "Write a named function, then list it in the scene's deals line.",
+                ));
+            }
+            None
+        });
+        let mut common = None;
+        if deal.is_none() {
+            let mut values: Vec<ValueRef> = Vec::new();
+            for choice in offer.choices {
+                if let Err(error) = crate::runtime::check_value(&choice) {
+                    self.0.error = Some(error);
+                    break;
+                }
+                values.push(Arc::new(choice));
+            }
+            common = Some(values);
+        }
+        self.0.book.next = self.0.book.next.saturating_add(1);
+        let mut active = Active {
+            id,
+            audience: offer.audience,
+            duration: offer.duration,
+            kind: TypeId::of::<T>(),
+            schema: T::SCHEMA_ID,
+            type_name: type_name::<T>(),
+            common,
+            deal,
+            hands: Vec::new(),
+        };
+        for player in Players(&self.0.roster).iter() {
+            if !matches!(offer.audience, Audience::One(addressed) if addressed != player) {
+                active.add(player);
+            }
+        }
+        self.0.book.entries.push(active);
+        id
+    }
+
+    /// Close this offer.
+    ///
+    /// ```
+    /// fn close(mut offers: thrum::Offers<u32>, id: thrum::OfferId) { offers.close(id); }
+    /// ```
+    pub fn close(&mut self, offer: OfferId) {
+        self.0
+            .book
+            .entries
+            .retain(|entry| entry.id != offer || entry.kind != TypeId::of::<T>());
+    }
+
+    /// Get the oldest hand for a player.
+    ///
+    /// ```
+    /// fn pending(offers: thrum::Offers<u32>) { let _ = offers.pending(thrum::Player::FIRST); }
+    /// ```
+    pub fn pending(&self, player: Player) -> Option<Pending<T>> {
+        self.0.book.pending(player)
+    }
+
+    /// Add a bot's reply using the same acceptance path as a player's.
+    ///
+    /// ```
+    /// fn choose(mut offers: thrum::Offers<u32>, bot: thrum::Player, offer: thrum::OfferId) {
+    ///     offers.answer_for(bot, offer, 1);
+    /// }
+    /// ```
+    pub fn answer_for(&mut self, player: Player, offer: OfferId, choice: T) -> bool {
+        if !self.0.away.is_bot(Players(&self.0.roster).status(player)) {
+            return false;
+        }
+        let reply = Reply::new(player, offer, choice);
+        if !self.0.book.valid(&reply)
+            || self
+                .0
+                .book
+                .waiting
+                .iter()
+                .any(|reply| reply.offer == offer && reply.player == player)
+        {
+            return false;
+        }
+        self.0.book.waiting.push(reply);
+        true
+    }
+
+    /// Read accepted answers once, sorted by seat and in that seat's admission order.
+    ///
+    /// ```
+    /// fn award(mut offers: thrum::Offers<u32>) { for answer in offers.accept() { let _ = answer.choice; } }
+    /// ```
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "validated replies have a matching typed offer and hand"
+    )]
+    pub fn accept(&mut self) -> impl Iterator<Item = Answer<T>> + use<T> {
+        let mut replies = Vec::new();
+        self.0.book.waiting.retain(|reply| {
+            if reply.choice.id() == TypeId::of::<T>() {
+                replies.push(reply.clone());
+                false
+            } else {
+                true
+            }
+        });
+        replies.sort_by_key(|reply| reply.player.seat());
+        let mut accepted = Vec::new();
+        for reply in replies {
+            if !self.0.book.valid(&reply) {
+                continue;
+            }
+            let choice = reply
+                .choice
+                .any()
+                .downcast_ref::<T>()
+                .expect("typed reply")
+                .clone();
+            accepted.push(Answer {
+                player: reply.player,
+                offer: reply.offer,
+                choice,
+            });
+            let entry = self
+                .0
+                .book
+                .entries
+                .iter_mut()
+                .find(|entry| entry.id == reply.offer)
+                .expect("validated offer");
+            let hand = entry
+                .hands
+                .iter_mut()
+                .find(|hand| hand.player == reply.player)
+                .expect("validated hand");
+            hand.answer = Some(reply);
+        }
+        self.0
+            .book
+            .entries
+            .retain(|entry| matches!(entry.audience, Audience::All) || !entry.exhausted());
+        accepted.into_iter()
+    }
+
+    /// Count votes for each offered choice and report who still needs to answer.
+    ///
+    /// ```
+    /// fn lead(offers: thrum::Offers<u32>, vote: thrum::OfferId) -> Option<u32> { offers.tally(vote).leading() }
+    /// ```
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "the lookup already matched the declared type"
+    )]
+    pub fn tally(&self, offer: OfferId) -> Tally<T> {
+        let mut tally = Tally {
+            choices: Vec::new(),
+            waiting: Vec::new(),
+            answered: 0,
+        };
+        let Some(entry) = self.0.book.entries.iter().find(|entry| {
+            entry.id == offer && entry.kind == TypeId::of::<T>() && entry.audience == Audience::All
+        }) else {
+            return tally;
+        };
+        if let Some(cards) = &entry.common {
+            tally.choices.extend(cards.iter().map(|card| {
+                (
+                    card.any().downcast_ref::<T>().expect("typed vote").clone(),
+                    0,
+                )
+            }));
+        }
+        for hand in &entry.hands {
+            if let Some(answer) = &hand.answer {
+                tally.answered += 1;
+                if let Some((_, count)) = tally
+                    .choices
+                    .iter_mut()
+                    .find(|(choice, _)| answer.choice.equals(choice))
+                {
+                    *count += 1;
+                }
+            } else {
+                tally.waiting.push(hand.player);
+            }
+        }
+        tally
+    }
+}
+
+// SAFETY: All offer access goes through invocation scratch and is published at the rule boundary.
+#[expect(unsafe_code, reason = "trusted SDK offer adapter")]
+unsafe impl<T: Data> Param for Offers<'_, T> {
+    type State = OfferScratch<T>;
+    type Item<'a> = Offers<'a, T>;
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.writer::<Book>(name);
+        list.0.2.push(TypeId::of::<T>());
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        state.book.clone_from(&context.candidate.state.offers);
+        state.allowed.clone_from(&context.candidate.deal_names);
+        state.roster.clone_from(&context.candidate.state.roster);
+        state.away = context.candidate.state.away;
+        state.entry = context.candidate.state.scene_entered;
+        state.error = None;
+        Ok(())
+    }
+    fn item<'a>(state: &'a mut Self::State, _: &ReadContext<'_>) -> Self::Item<'a> {
+        Offers(state)
+    }
+    fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        if let Some(error) = state.error.take() {
+            return Err(error);
+        }
+        std::mem::swap(&mut context.candidate.state.offers, &mut state.book);
+        Ok(())
+    }
+}
+
+/// The local delivery status of an offer's reply.
+///
+/// ```
+/// assert_ne!(thrum::OfferStatus::Waiting, thrum::OfferStatus::Sending);
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OfferStatus {
+    /// Ready to choose.
+    Waiting,
+    /// A reply is on its way.
+    Sending,
+    /// No reply remains to be made.
+    Taken,
+}
+
+impl std::fmt::Display for OfferStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Waiting => "Waiting",
+            Self::Sending => "Sending…",
+            Self::Taken => "Taken",
+        })
+    }
+}
+
+/// The local player's current question of this kind.
+///
+/// ```
+/// fn cards(offer: thrum::MyOffer<u32>) { let _ = offer.open(); }
+/// ```
+pub struct MyOffer<'a, T> {
+    book: &'a Book,
+    player: Player,
+    replies: &'a RefCell<Vec<Reply>>,
+    kind: PhantomData<T>,
+}
+
+impl<T: Data> MyOffer<'_, T> {
+    /// Get an owned view of the current hand.
+    ///
+    /// ```
+    /// fn cards(offer: thrum::MyOffer<u32>) { let _ = offer.open(); }
+    /// ```
+    pub fn open(&self) -> Option<Pending<T>> {
+        self.book.pending(self.player)
+    }
+
+    /// Queue the player's chosen value.
+    ///
+    /// ```
+    /// fn choose(mut offer: thrum::MyOffer<u32>) { offer.choose(1); }
+    /// ```
+    pub fn choose(&mut self, choice: T) {
+        if let Some((offer, _)) = self.book.front(self.player, TypeId::of::<T>()) {
+            self.replies
+                .borrow_mut()
+                .push(Reply::new(self.player, offer.id, choice));
+        }
+    }
+
+    /// Show whether this hand is waiting, sending or taken.
+    ///
+    /// ```
+    /// fn status(offer: thrum::MyOffer<u32>) -> thrum::OfferStatus { offer.status() }
+    /// ```
+    pub fn status(&self) -> OfferStatus {
+        let Some((offer, _)) = self.book.front(self.player, TypeId::of::<T>()) else {
+            return OfferStatus::Taken;
+        };
+        if self
+            .replies
+            .borrow()
+            .iter()
+            .chain(&self.book.waiting)
+            .any(|reply| reply.offer == offer.id && reply.player == self.player)
+        {
+            OfferStatus::Sending
+        } else {
+            OfferStatus::Waiting
+        }
+    }
+}
+
+impl<T: Data> FrameArgument for MyOffer<'_, T> {
+    type Scratch = ();
+    type Item<'a> = MyOffer<'a, T>;
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        Ok(MyOffer {
+            book: &context.world.offers,
+            player: context.player,
+            replies: context.replies,
+            kind: PhantomData,
+        })
+    }
+}
+
+/// A prepared named function from a scene's deals line.
+///
+/// ```
+/// fn hold(_: thrum::__derive::Deal) {}
+/// ```
+#[doc(hidden)]
+pub struct Deal(pub(crate) Invocation<Vec<ValueRef>>);
+
+/// A function or tuple of functions listed in a scene's deals line.
+///
+/// ```
+/// fn choices() -> [u32; 2] { [1, 2] }
+/// thrum::Scene::<()>::default().deals(choices);
+/// ```
+#[doc(hidden)]
+pub trait Deals<M> {
+    /// Prepare the functions without calling them.
+    fn collect(self, deals: &mut Vec<Deal>);
+}
+
+impl<F, M, T, I> Deals<crate::__derive::Function<(M, T, I)>> for F
+where
+    F: ReadFunction<M, I>,
+    T: Data,
+    I: IntoIterator<Item = T> + 'static,
+{
+    fn collect(self, deals: &mut Vec<Deal>) {
+        let mut source = self.compile();
+        deals.push(Deal(Invocation {
+            name: source.name,
+            identity: source.identity,
+            signature: source.signature.clone(),
+            stream: source.stream,
+            invoke: Box::new(move |context, parts| {
+                Ok(source
+                    .call(context, parts)?
+                    .into_iter()
+                    .map(|value| -> ValueRef { Arc::new(value) })
+                    .collect())
+            }),
+        }));
+    }
+}
+
+macro_rules! tuples {
+    ($(($($item:ident $marker:ident $index:tt),+)),+ $(,)?) => {$(
+        impl<$($item, $marker),+> Deals<crate::__derive::Group<($($marker,)+)>> for ($($item,)+)
+        where $($item: Deals<$marker>,)+
+        {
+            fn collect(self, deals: &mut Vec<Deal>) { $(self.$index.collect(deals);)+ }
+        }
+    )+};
+}
+tuples!((A MA 0, B MB 1), (A MA 0, B MB 1, C MC 2), (A MA 0, B MB 1, C MC 2, D MD 3));

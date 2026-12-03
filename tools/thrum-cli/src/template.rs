@@ -65,6 +65,11 @@ const PLATFORMER: &[TemplateFile] = &[
     ),
 ];
 
+const TOP_DOWN: &[TemplateFile] = &[
+    file!("top-down", "lib.rs.in", "src/lib.rs"),
+    file!("top-down", "rules.rs.in", "src/rules.rs"),
+];
+
 pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
     let Some(Component::Normal(name)) = folder.components().next_back() else {
         return Err("give the new game folder a Cargo package name".to_owned());
@@ -90,10 +95,10 @@ pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
     fs::create_dir(folder)
         .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
     let result = (|| {
-        let template_files = if template == "platformer" {
-            PLATFORMER
-        } else {
-            TWO_D
+        let template_files = match template {
+            "platformer" => PLATFORMER,
+            "top-down" => TOP_DOWN,
+            _ => TWO_D,
         };
         for &(name, data) in template_files {
             put(folder, name, data)?;

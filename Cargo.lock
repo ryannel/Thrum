@@ -3371,6 +3371,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "js-sys",
+ "miniz_oxide 0.9.1",
  "pollster",
  "ron",
  "serde",
@@ -3385,6 +3386,7 @@ dependencies = [
  "thrum-render",
  "thrum-sim2d",
  "thrum-test-support",
+ "thrum-ui",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

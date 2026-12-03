@@ -1,5 +1,7 @@
 # Draw an interface in a game frame
 
+Making your own game? Start with [Show a game's interface](sdk/interface.md).
+
 Add `thrum-ui` to a game that needs an in-frame status display or menu. Use `thrum-asset-gpu` for
 cooked sheets. The game owns its values, tree, scopes and actions. The frame host draws the
 interface after scene reconstruction, at the drawable's pixel extent.

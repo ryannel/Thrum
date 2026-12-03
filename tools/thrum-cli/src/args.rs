@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -55,9 +55,9 @@ pub(crate) fn parse(
                 if let Some(other) = input.next() {
                     return Err(format!("unexpected argument {other}"));
                 }
-                if !matches!(template.as_str(), "2d" | "platformer") {
+                if !matches!(template.as_str(), "2d" | "platformer" | "top-down") {
                     return Err(format!(
-                        "unknown template {template}. Templates: 2d, platformer"
+                        "unknown template {template}. Templates: 2d, platformer, top-down"
                     ));
                 }
                 return Ok(Action::New { folder, template });
@@ -117,6 +117,7 @@ pub(crate) fn parse(
             | "--capture-fixed"
             | "--capture-realtime"
             | "--capture-plan"
+            | "--window-interface-proof"
             | "--window-witness"
             | "--window-pointer-proof"
             | "--shot-size"

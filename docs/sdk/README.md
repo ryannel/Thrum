@@ -8,5 +8,6 @@ You need Rust and the Thrum tool. You do not need a checkout of the engine.
 4. [Add your first sprite](sprites.md)
 5. [Write your first rule](rules.md)
 6. [Run on the Mac and in Chrome](run.md)
+7. [Show a game's interface](interface.md)
 
 For a platformer's maps, see [Levels and character moves in 2D](levels.md).

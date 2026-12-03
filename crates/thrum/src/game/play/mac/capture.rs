@@ -133,7 +133,7 @@ pub(super) fn record(
             .unwrap_or(false);
         if discard {
             let host = offscreen.host_mut();
-            Hosted::apply(host, ScreenEdits)?;
+            Hosted::apply(host, ScreenEdits::default())?;
             let report = host.advance(now)?.encode_scene()?.skip();
             if report.submitted || !report.dropped_view {
                 return Err("the scheduled picture did not drop".into());

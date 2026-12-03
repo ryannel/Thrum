@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "docs" / "sdk"
 LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
 BLOCK = re.compile(r"^```(\w+)\n(.*?)^```", re.M | re.S)
-CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md"]
+CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md", "interface.md"]
 
 
 def internal_links(page, text):
@@ -36,6 +36,12 @@ class Book(unittest.TestCase):
         self.assertEqual(
             [link for link in LINK.findall(index) if link in CHAPTERS], CHAPTERS
         )
+
+    def test_interface_entry_and_code(self):
+        guide = ROOT / "docs" / "GAME-INTERFACE.md"
+        self.assertIn("(sdk/interface.md)", guide.read_text().split("\n\n")[1])
+        page = (BOOK / "interface.md").read_text()
+        self.assertEqual(len([1 for language, _ in BLOCK.findall(page) if language == "rust"]), 4)
 
     def test_planted_links_are_refused(self):
         page = BOOK / "control.md"

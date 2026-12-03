@@ -786,6 +786,9 @@ impl RosterChange {
 #[derive(Default)]
 pub(crate) struct TickInputs {
     pub(crate) pause: Option<bool>,
+    pub(crate) scene: Option<crate::runtime::ValueRef>,
+    pub(crate) command: Option<crate::input::command::Message>,
+    pub(crate) replies: Vec<crate::input::offer::Reply>,
     pub(crate) roster: Vec<RosterChange>,
     pub(crate) frames: Box<[crate::input::frame::OfferedFrame; SEAT_COUNT]>,
 }
@@ -794,6 +797,9 @@ impl Clone for TickInputs {
     fn clone(&self) -> Self {
         Self {
             pause: self.pause,
+            scene: self.scene.clone(),
+            command: self.command.clone(),
+            replies: self.replies.clone(),
             roster: self.roster.clone(),
             frames: self.frames.clone(),
         }
@@ -801,6 +807,9 @@ impl Clone for TickInputs {
 
     fn clone_from(&mut self, source: &Self) {
         self.pause = source.pause;
+        self.scene.clone_from(&source.scene);
+        self.command.clone_from(&source.command);
+        self.replies.clone_from(&source.replies);
         self.roster.clone_from(&source.roster);
         self.frames.copy_from_slice(source.frames.as_slice());
     }

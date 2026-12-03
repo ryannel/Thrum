@@ -732,6 +732,10 @@ impl TestGame {
             self.sampler.poll_devices(&self.screen.input);
         }
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
+        self.inputs.command = self.screen.outbox.get_mut().front().cloned();
+        self.inputs
+            .replies
+            .clone_from(self.screen.replies.get_mut());
         let stepped = self.history.step(
             &mut self.runtime,
             &mut self.authority,
@@ -739,10 +743,18 @@ impl TestGame {
             &self.inputs,
         );
         self.candidate.end_motion();
+        // History has its own copy when a request commits. Do not retry a refusal.
+        self.inputs.scene = None;
         stepped.map_err(history_error)?;
+        if self.inputs.command.take().is_some() {
+            self.screen.outbox.get_mut().pop_front();
+        }
+        self.screen.replies.get_mut().clear();
+        self.inputs.replies.clear();
         self.collect_step_events();
         self.inputs.roster.clear();
         self.inputs.pause = None;
+        self.inputs.scene = None;
         self.sampler.finish();
         self.sync_input_state();
         if poll {
@@ -1049,6 +1061,7 @@ impl TestGame {
         }
         self.inputs.roster.clear();
         self.inputs.pause = None;
+        self.inputs.scene = None;
         self.sampler.resume(&self.authority.state.input);
         self.sync_input_state();
         Ok(())

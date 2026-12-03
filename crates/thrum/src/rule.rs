@@ -34,7 +34,10 @@ pub struct Invocation<O> {
 pub(crate) struct RuleIdentity(Option<TypeId>);
 
 impl RuleIdentity {
-    fn of<F: 'static>() -> Self {
+    pub(crate) fn id(self) -> Option<TypeId> {
+        self.0
+    }
+    pub(crate) fn of<F: 'static>() -> Self {
         // A named function item has its own zero-sized type. Closures and
         // function pointers cannot supply a distinct, portable name.
         let named = size_of::<F>() == 0 && !type_name::<F>().ends_with("::{{closure}}");
@@ -448,6 +451,10 @@ impl Rule {
 /// }
 /// add(&mut Scene::default(), (|| {}, || {}));
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "this function takes a parameter unavailable to a rule",
+    note = "Take Ui or Outbox in a frame function registered with Scene::each_frame."
+)]
 pub trait Rules<M> {
     /// Build the ordered list of registered rules.
     /// ```

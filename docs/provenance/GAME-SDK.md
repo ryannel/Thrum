@@ -18,3 +18,19 @@ including the SDK's rule workers.
 [Example E](../plans/GAME-SDK/DESIGN.md#e-the-swarm-games-core-loop)
 
 [proofs]: ../../.orchestrate/evidence/GAME-SDK/WP2/
+
+## Bundled interface type
+
+The default interface font is Roboto Regular, inherited from the GAME-UI font fixture at
+`tests/fixtures/game-ui/font-source/type/Roboto-Regular.ttf`. That source has SHA-256
+`56a45233d29f11b4dfb86d248e921939d115778f87325e7ae8cc108383d6664d`. Its Apache License 2.0
+notice ships beside the runtime asset as `crates/thrum/assets/interface/LICENSE-Roboto.txt`.
+
+The recipe at `crates/thrum/assets/interface/font.json` retains two sizes at scales 1–3,
+basic Latin plus the listed punctuation and letters. To regenerate, stage the recipe and original font
+together in a directory under the cooker source, then run `thrum-cook cook <source> <store>` from this
+repository. Compress the font product whose BLAKE3 is
+`4625bce00753d4d919bb9c5a1493658d4c861416cdb2366f7f2eb7e90b7b275f` with Python
+`zlib.compress(data, 9)`. The embedded `roboto.font.zlib` has SHA-256
+`bd158e751312ca0d38b91310d32e43ccf1b451d9be1d6a2435e2b15e7ef5d949`.
+The SDK uses the checked-in product directly and does not link the cooker.

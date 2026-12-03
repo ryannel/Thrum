@@ -190,6 +190,10 @@ pub struct Context<'a, 'w> {
     unsafe_code,
     reason = "parameter adapters preserve scoped column disjointness"
 )]
+#[diagnostic::on_unimplemented(
+    message = "T0102: `{Self}` is not a rule parameter",
+    note = "Take Ui or Outbox in a frame function registered with Scene::each_frame."
+)]
 pub unsafe trait Param {
     /// Reusable scratch for one rule parameter.
     /// ```

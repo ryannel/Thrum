@@ -147,6 +147,11 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     let frame = Closure::<dyn FnMut(f64) -> std::result::Result<bool, JsValue>>::new(move |now| {
         let mut game = state.borrow_mut();
         let before = game.shell.presented();
+        #[cfg(feature = "ui")]
+        if let Some(window) = web_sys::window() {
+            game.shell
+                .set_interface_output(window.device_pixel_ratio(), [0.0; 4]);
+        }
         PageRuntime::frame(&mut *game, now)?;
         Ok(game.shell.presented() != before)
     });
@@ -209,6 +214,32 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         state.borrow_mut().game.pointer_event(event);
     });
     set(&api, "pointer", &pointer.into_js_value());
+    #[cfg(feature = "ui")]
+    {
+        let state = Rc::clone(&page);
+        let touch = Closure::<dyn FnMut(u32, u32, f64, f64)>::new(move |phase, id, x, y| {
+            use thrum_ui::{Contact, Event};
+            let contact = Contact::Touch(u64::from(id));
+            let position = [x, y];
+            let event = match phase {
+                0 => Event::Press {
+                    contact,
+                    position: Some(position),
+                    intent: None,
+                },
+                1 => Event::Move(contact, position),
+                2 => Event::Release(contact, Some(position)),
+                _ => Event::Cancel(contact),
+            };
+            drop(
+                state
+                    .borrow_mut()
+                    .game
+                    .interface_input(event, std::time::Duration::ZERO),
+            );
+        });
+        set(&api, "touch", &touch.into_js_value());
+    }
     let state = Rc::clone(&page);
     let visible = Closure::<dyn FnMut(bool, f64) -> std::result::Result<(), JsValue>>::new(
         move |visible, now| PageRuntime::set_visible(&mut *state.borrow_mut(), visible, now),

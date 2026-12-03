@@ -35,7 +35,10 @@ pub(crate) fn level(scene: &mut Scene<Level>) {
     );
     scene.each_frame(animate);
     scene.each_frame(dust);
+    scene.accepts::<Level>();
+    scene.each_frame(clock);
     scene.each_frame(menu);
+    scene.each_frame(damping);
 }
 
 #[expect(
@@ -76,19 +79,37 @@ fn dust(events: Events<'_, Jumped>, mut draw: Draw2d<'_>) {
     }
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "frame parameters are supplied by the SDK"
-)]
-fn menu(
-    keys: MyInput<'_, ScreenKeys>,
-    _: MyInput<'_, Look>,
-    pause: Pause<'_>,
-    mut context: Screen<'_, InputContext>,
-    mut camera: Screen<'_, Camera2d>,
-) {
+fn clock(mut ui: Ui<'_>, frame: Frame) {
+    ui.top_left(|ui| {
+        ui.text("LEVEL TIME");
+        ui.time(frame.in_scene());
+    });
+}
+
+#[derive(Params)]
+#[params(frame)]
+struct Menu<'a> {
+    keys: MyInput<'a, ScreenKeys>,
+    look: MyInput<'a, Look>,
+    context: Screen<'a, InputContext>,
+    local: Screen<'a, bool>,
+    ui: Ui<'a>,
+    request: Request<'a>,
+    level: Res<'a, Level>,
+}
+
+fn menu(params: Menu<'_>) {
+    let Menu {
+        keys,
+        look: _look,
+        mut context,
+        mut local,
+        mut ui,
+        mut request,
+        level,
+    } = params;
     if keys.pause.pressed {
-        pause.toggle();
+        *local = !*local;
     }
     if keys.context.pressed {
         *context = if *context == MENU {
@@ -97,6 +118,25 @@ fn menu(
             MENU
         };
     }
+    if *local {
+        ui.modal("Paused", |ui| {
+            if ui.button("Resume").clicked() {
+                *local = false;
+            }
+            if ui.button("Restart level").clicked() {
+                *local = false;
+                request.scene((*level).clone());
+            }
+        })
+        .pausing();
+    }
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies these frame and rule parameters by value"
+)]
+fn damping(keys: MyInput<'_, ScreenKeys>, mut camera: Screen<'_, Camera2d>) {
     if keys.damping.pressed {
         let rig = camera.rig();
         rig.damping = if rig.damping < seconds(0.3) {

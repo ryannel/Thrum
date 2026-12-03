@@ -6,7 +6,9 @@ use std::ops::{Deref, Mul};
 use crate::{Angle, Data, Num, Vec2, Vec3, vec2};
 use frame::{Admission, Cursor};
 
+pub(crate) mod command;
 pub(crate) mod frame;
+pub(crate) mod offer;
 
 /// A digital action's state and edges in the current tick.
 ///

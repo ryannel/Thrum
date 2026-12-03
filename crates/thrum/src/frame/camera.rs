@@ -1,13 +1,13 @@
 use crate::{Entity, Seconds, Vec2};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Fit {
     Rectangle(f32, f32),
     Exact(f32, f32),
     Height(f32),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Target {
     Point,
     Character,
@@ -31,6 +31,15 @@ pub struct Camera2d {
     /// camera.rig().damping = thrum::seconds(0.15);
     /// ```
     pub damping: Seconds,
+    ease: Option<Ease>,
+}
+
+#[derive(Clone, Copy)]
+struct Ease {
+    from: [f32; 2],
+    to: [f32; 2],
+    duration: f32,
+    elapsed: f32,
 }
 
 impl Default for Camera2d {
@@ -51,6 +60,7 @@ impl Camera2d {
             centre: [0.0; 2],
             target: Target::Point,
             damping: Seconds::ZERO,
+            ease: None,
         }
     }
 
@@ -134,6 +144,64 @@ impl Camera2d {
     /// ```
     pub fn rig(&mut self) -> &mut Self {
         self
+    }
+
+    /// Move to a view over the given screen time. Repeating the same destination does not restart it.
+    ///
+    /// ```
+    /// fn show(mut camera: thrum::Screen<thrum::Camera2d>) {
+    ///     let view = thrum::Camera2d::fit_height(14.0).centered_on(thrum::vec2(2, 0));
+    ///     camera.ease_to(view, thrum::seconds(1));
+    /// }
+    /// ```
+    pub fn ease_to(&mut self, other: Self, duration: Seconds) {
+        if self.fit == other.fit
+            && self.target == other.target
+            && self
+                .ease
+                .map_or(self.centre, |ease| ease.to)
+                .map(f32::to_bits)
+                == other.centre.map(f32::to_bits)
+        {
+            return;
+        }
+        let from = self.centre;
+        *self = other;
+        let duration = duration.num().float();
+        if duration > 0.0 && from.map(f32::to_bits) != other.centre.map(f32::to_bits) {
+            self.centre = from;
+            self.ease = Some(Ease {
+                from,
+                to: other.centre,
+                duration,
+                elapsed: 0.0,
+            });
+        }
+    }
+
+    /// The centre of this camera's current view in world units.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Camera2d::default().centre(), [0.0, 0.0]);
+    /// ```
+    pub const fn centre(self) -> [f32; 2] {
+        self.centre
+    }
+
+    pub(crate) fn advance(&mut self, dt: f32) {
+        let Some(mut ease) = self.ease else { return };
+        ease.elapsed += dt.max(0.0);
+        if ease.elapsed >= ease.duration {
+            self.centre = ease.to;
+            self.ease = None;
+        } else {
+            let t = ease.elapsed / ease.duration;
+            let smooth = t * t * (3.0 - 2.0 * t);
+            for (index, current) in self.centre.iter_mut().enumerate() {
+                *current = ease.from[index] + (ease.to[index] - ease.from[index]) * smooth;
+            }
+            self.ease = Some(ease);
+        }
     }
 
     /// Set a following target on the running rig.

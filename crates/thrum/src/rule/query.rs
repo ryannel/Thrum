@@ -1179,7 +1179,7 @@ where
     for<'a> D::For<'a>: ReadProjection,
     F: Filter + 'static,
 {
-    type Scratch = Rows<D::Owned>;
+    type Scratch = Rows<D::RowData>;
     type Item<'a> = Query<'a, D::For<'a>, F>;
 
     fn columns(columns: &mut Vec<Column>) {
@@ -1241,7 +1241,7 @@ macro_rules! frame_single {
             for<'a> D::For<'a>: ReadProjection,
             F: Filter + 'static,
         {
-            type Scratch = Rows<D::Owned>;
+            type Scratch = Rows<D::RowData>;
             type Item<'a> = $item;
 
             fn columns(columns: &mut Vec<Column>) {

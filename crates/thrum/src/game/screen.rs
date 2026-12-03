@@ -15,6 +15,7 @@ impl TestGame {
         self.screen.input.paused(state.paused());
         let scene = (state.scene, state.scene_entered);
         if self.input_scene != Some(scene) {
+            *self.screen.interface.get_mut() = crate::frame::ui::Interface::default();
             let context = self.views[state.scene].context;
             self.screen.set_value(context);
             self.screen.input.context(context);
@@ -39,10 +40,38 @@ impl TestGame {
 
     pub(super) fn wants_pointer(&self) -> bool {
         let scene = self.authority.state.scene;
+        if self.screen.interface.borrow().modal() {
+            return false;
+        }
         self.screen.wants_capture(
             &self.frames[scene],
             self.authority.state.input.capture_bindings(),
         )
+    }
+
+    pub(crate) fn screen_key(&mut self, key: Key, pressed: bool) {
+        if self.screen.input.key(key, pressed) {
+            self.screen.interface.get_mut().key(key);
+        }
+    }
+
+    fn submit_screen_picture(&mut self) {
+        let screen = &mut self.screen;
+        screen.looks.get_mut().submitted(screen.seconds);
+        let interface = screen.interface.get_mut();
+        let pause = interface.draft_pause;
+        interface.submit();
+        if pause != interface.owns_pause {
+            interface.owns_pause = pause;
+            self.inputs.pause = Some(pause);
+            screen.input.paused(pause);
+        }
+        let context = if interface.modal() {
+            crate::InputContext::MODAL
+        } else {
+            screen.value::<crate::InputContext>().unwrap_or_default()
+        };
+        screen.input.context(context);
     }
 
     pub(super) fn draw(&mut self, dt: f32) -> Result {
@@ -55,12 +84,47 @@ impl TestGame {
         self.draw_sample(dt, None)
     }
 
+    #[expect(
+        clippy::print_stderr,
+        reason = "publish the game-maker diagnostic in the hosted game"
+    )]
+    fn record_pending_offer_waits(&mut self) {
+        let state = &self.authority.state;
+        let screen = &mut self.screen;
+        if !state.paused() {
+            screen.warned_replies.clear();
+            return;
+        }
+        for reply in &state.offers.waiting {
+            let Some(name) = state.offers.warned_type(reply) else {
+                continue;
+            };
+            if self
+                .authority
+                .program
+                .paused_offer_reader(state.scene, state.phase, reply.kind())
+            {
+                continue;
+            }
+            if screen.warned_replies.insert(reply.key()) {
+                let message = format!(
+                    "{name}: the answer is waiting for the game to resume. To read it during the pause, use .even_when_paused() on its rule."
+                );
+                if self.hosted {
+                    eprintln!("{message}");
+                }
+                screen.diagnostics.push(message);
+            }
+        }
+    }
+
     pub(super) fn publish_screen_page(&mut self) -> bool {
         self.runtime
             .publish_current_if_available(&mut self.authority, &mut self.candidate)
     }
 
     pub(super) fn draw_sample(&mut self, dt: f32, sample_alpha: Option<f32>) -> Result {
+        self.record_pending_offer_waits();
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;
@@ -103,6 +167,13 @@ impl TestGame {
             &page,
             alpha,
         )?;
+        if let Some(mut camera) = screen.value::<crate::Camera2d>() {
+            camera.advance(dt);
+            screen.set_value(camera);
+        }
+        if self.inputs.scene.is_none() {
+            self.inputs.scene = screen.requested_scene.get_mut().take();
+        }
         if let Some(pause) = screen.requested_pause.take() {
             self.inputs.pause = Some(pause);
             screen.input.paused(pause);
@@ -129,7 +200,7 @@ impl TestScreen<'_> {
     /// game.screen().key(Key::D, true);
     /// ```
     pub fn key(&mut self, key: Key, pressed: bool) {
-        self.0.screen.input.key(key, pressed);
+        self.0.screen_key(key, pressed);
     }
 
     /// Sample relative pointer motion.
@@ -227,8 +298,7 @@ impl TestScreen<'_> {
     /// ```
     #[doc(hidden)]
     pub fn __picture_submitted(&mut self) {
-        let screen = &mut self.0.screen;
-        screen.looks.get_mut().submitted(screen.seconds);
+        self.0.submit_screen_picture();
     }
 
     /// Draw a picture at the given interval on the screen's own clock.
@@ -243,5 +313,152 @@ impl TestScreen<'_> {
     /// A frame parameter could not be read.
     pub fn advance(&mut self, time: Seconds) -> Result {
         self.0.draw(time.num().float())
+    }
+
+    /// Draw and submit a picture, or draw and discard it.
+    ///
+    /// ```
+    /// let mut game = thrum::Game::new("Room").scene(|_: &mut thrum::Scene| {}).test().unwrap();
+    /// game.screen().picture(false).unwrap();
+    /// ```
+    /// # Errors
+    /// A frame parameter could not be read.
+    pub fn picture(&mut self, submitted: bool) -> Result {
+        self.0.draw(0.0)?;
+        if submitted {
+            self.0.submit_screen_picture();
+        }
+        Ok(())
+    }
+
+    /// Activate an enabled control by its label.
+    ///
+    /// ```
+    /// fn resume(screen: &mut thrum::TestScreen) -> thrum::Result { screen.click("Resume") }
+    /// ```
+    /// # Errors
+    /// The control is absent, ambiguous, or disabled, or the picture could not be drawn.
+    pub fn click(&mut self, label: &str) -> Result {
+        self.activate(label, |control| control.label == label)
+    }
+
+    /// Activate an enabled card by its key.
+    ///
+    /// ```
+    /// fn select(screen: &mut thrum::TestScreen) -> thrum::Result { screen.choose("heal") }
+    /// ```
+    /// # Errors
+    /// The key is absent, ambiguous, or disabled, or the picture could not be drawn.
+    pub fn choose(&mut self, key: impl std::fmt::Debug) -> Result {
+        let key = format!("{key:?}");
+        let id = crate::frame::ui::key_id(&key);
+        self.activate(&key, |control| control.key == Some(id))
+    }
+
+    fn activate(
+        &mut self,
+        label: &str,
+        matches: impl Fn(&crate::frame::ui::Control) -> bool,
+    ) -> Result {
+        let interface = self.0.screen.interface.get_mut();
+        let mut matches = interface.controls().filter(|control| matches(control));
+        let control = matches.next().ok_or_else(|| {
+            crate::Error::invalid(label, "no such control in the submitted picture")
+        })?;
+        if matches.next().is_some() {
+            return Err(crate::Error::invalid(
+                label,
+                "more than one control matches in the submitted picture",
+            ));
+        }
+        if !control.enabled {
+            return Err(crate::Error::invalid(
+                label,
+                "the submitted control is disabled",
+            ));
+        }
+        let id = control.id;
+        drop(matches);
+        interface.activation = Some(id);
+        self.picture(true)
+    }
+
+    /// Whether the last submitted interface shows the text.
+    ///
+    /// ```
+    /// fn ready(screen: &thrum::TestScreen) -> bool { screen.has_text("Ready") }
+    /// ```
+    pub fn has_text(&self, text: &str) -> bool {
+        use crate::frame::ui::Element;
+        self.0
+            .screen
+            .interface
+            .borrow()
+            .submitted
+            .iter()
+            .flat_map(|group| &group.elements)
+            .any(|element| match element {
+                Element::Text(label, _) => label.contains(text),
+                Element::Control(control) => {
+                    control.label.contains(text)
+                        || control
+                            .detail
+                            .as_ref()
+                            .is_some_and(|detail| detail.contains(text))
+                }
+                Element::Bar(_) => false,
+            })
+    }
+
+    /// Read diagnostics emitted by this screen.
+    ///
+    /// ```
+    /// fn waiting(screen: &thrum::TestScreen) -> bool { !screen.diagnostics().is_empty() }
+    /// ```
+    pub fn diagnostics(&self) -> &[String] {
+        &self.0.screen.diagnostics
+    }
+
+    /// Offer an explicit reply through the same admission path as MyOffer.
+    ///
+    /// ```
+    /// fn choose(screen: &mut thrum::TestScreen, id: thrum::OfferId) { screen.reply(id, 1_u32); }
+    /// ```
+    pub fn reply<T: crate::Data>(&mut self, id: crate::OfferId, choice: T) {
+        let screen = &mut self.0.screen;
+        let player = screen.player.unwrap_or(crate::Player::FIRST);
+        self.reply_for(player, id, choice);
+    }
+
+    /// Offer a reply on another seated player's behalf in a windowless test.
+    ///
+    /// ```
+    /// fn choose(screen: &mut thrum::TestScreen, player: thrum::Player, id: thrum::OfferId) {
+    ///     screen.reply_for(player, id, 1_u32);
+    /// }
+    /// ```
+    pub fn reply_for<T: crate::Data>(
+        &mut self,
+        player: crate::Player,
+        id: crate::OfferId,
+        choice: T,
+    ) {
+        self.0
+            .screen
+            .replies
+            .get_mut()
+            .push(crate::input::offer::Reply::new(player, id, choice));
+    }
+
+    /// The running screen's current 2D camera.
+    ///
+    /// ```
+    /// fn camera(screen: &thrum::TestScreen) -> thrum::Camera2d { screen.camera2d() }
+    /// ```
+    pub fn camera2d(&self) -> crate::Camera2d {
+        self.0
+            .screen
+            .value()
+            .unwrap_or(self.0.views[self.0.authority.state.scene].camera)
     }
 }

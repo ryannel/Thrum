@@ -21,6 +21,8 @@ impl InputContext {
     /// ```
     pub const PLAY: Self = Self::new("play");
 
+    pub(crate) const MODAL: Self = Self::new("thrum:modal");
+
     /// Name a context.
     ///
     /// ```
@@ -170,10 +172,11 @@ impl Default for ScreenInput {
 }
 
 impl ScreenInput {
-    pub(crate) fn key(&mut self, key: Key, pressed: bool) {
+    pub(crate) fn key(&mut self, key: Key, pressed: bool) -> bool {
         self.physical = true;
         let entry = &mut self.keys[key as usize];
-        if pressed && !entry.held {
+        let down = pressed && !entry.held;
+        if down {
             entry.epoch = self.epoch;
             entry.shared = !self.paused;
             entry.frames = entry.frames.saturating_add(1);
@@ -186,6 +189,7 @@ impl ScreenInput {
             entry.released = true;
         }
         entry.held = pressed;
+        down
     }
 
     pub(crate) fn context(&mut self, context: InputContext) {

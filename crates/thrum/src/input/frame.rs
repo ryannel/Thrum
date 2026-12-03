@@ -14,7 +14,7 @@ use crate::{
 };
 
 const AXIS_BITS: usize = 3 * 16;
-const ACTION_BYTES: usize = 256;
+pub(crate) const ACTION_BYTES: usize = 256;
 
 /// How a player's values were admitted to a tick.
 #[doc(hidden)]

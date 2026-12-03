@@ -21,6 +21,15 @@ pub struct List<T, const N: usize> {
     len: usize,
 }
 
+impl<T, const N: usize> IntoIterator for List<T, N> {
+    type Item = T;
+    type IntoIter = std::iter::Flatten<std::array::IntoIter<Option<T>, N>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.into_iter().flatten()
+    }
+}
+
 impl<T, const N: usize> Default for List<T, N> {
     fn default() -> Self {
         Self::new()

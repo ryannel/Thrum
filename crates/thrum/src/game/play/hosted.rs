@@ -1,5 +1,5 @@
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     num::NonZeroU32,
     sync::{Arc, Mutex},
     time::Duration,
@@ -42,7 +42,12 @@ use std::time::Instant;
 use web_time::Instant;
 
 mod extraction;
+#[cfg(feature = "ui")]
+mod interface;
 use extraction::Retained;
+
+#[cfg(all(feature = "ui", target_os = "macos"))]
+type WindowInterface = Arc<Mutex<Option<serde_json::Value>>>;
 
 pub(super) struct Hosted {
     game: Option<TestGame>,
@@ -50,6 +55,8 @@ pub(super) struct Hosted {
     cooked: Option<CookedSource>,
     input: SharedInput,
     controls: Controls,
+    #[cfg(feature = "ui")]
+    has_interface: bool,
     capture: bool,
     queue_pointer: bool,
     scene_entry: Option<super::scene_entry::Report>,
@@ -57,6 +64,10 @@ pub(super) struct Hosted {
     proof_input: Option<std::path::PathBuf>,
     #[cfg(target_os = "macos")]
     window_witness: Option<WindowWitness>,
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    interface_script: Option<thrum_app::InterfaceScript>,
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    window_interface: WindowInterface,
 }
 
 #[cfg(target_os = "macos")]
@@ -70,6 +81,8 @@ pub(super) type SharedInput = Arc<Mutex<Vec<DeviceEvent>>>;
 pub(super) enum DeviceEvent {
     Key(Key, bool),
     Pointer(PointerEvent),
+    #[cfg(feature = "ui")]
+    Interface(thrum_ui::Event<thrum_app::KeyCode>),
     FocusLost,
     Rewind(usize),
 }
@@ -83,6 +96,8 @@ impl Hosted {
         game.hosted = true;
         game.authority.events.clear();
         Self {
+            #[cfg(feature = "ui")]
+            has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui),
             game: Some(game),
             assets,
             cooked,
@@ -95,6 +110,10 @@ impl Hosted {
             proof_input: None,
             #[cfg(target_os = "macos")]
             window_witness: None,
+            #[cfg(all(feature = "ui", target_os = "macos"))]
+            interface_script: None,
+            #[cfg(all(feature = "ui", target_os = "macos"))]
+            window_interface: Arc::default(),
         }
     }
 
@@ -132,10 +151,33 @@ impl Hosted {
             max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
         };
         let game = Arc::new(Mutex::new(game));
+        #[cfg(feature = "ui")]
+        let interface = self
+            .has_interface
+            .then(interface::Display::new)
+            .transpose()?
+            .map(|display| Arc::new(Mutex::new(display)));
         let mut world = World {
+            #[cfg(feature = "ui")]
+            interface: interface.clone(),
+            #[cfg(all(feature = "ui", target_os = "macos"))]
+            window_interface: self
+                .interface_script
+                .as_ref()
+                .map(|_| Arc::clone(&self.window_interface)),
+            #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+            pointer_position: [0.0; 2],
             scene_entry: self.scene_entry.take(),
             #[cfg(target_os = "macos")]
             proof_input: self.proof_input.take(),
+            #[cfg(target_os = "macos")]
+            window_record: self
+                .window_witness
+                .as_ref()
+                .map(|witness| witness.file.try_clone())
+                .transpose()
+                .map_err(rejected)?,
+
             game: Arc::clone(&game),
             input: Arc::clone(&self.input),
             clock: TickClock::new(settings, Duration::ZERO).map_err(rejected)?,
@@ -175,7 +217,9 @@ impl Hosted {
             picture: None,
             rows: Vec::with_capacity(capacity as usize + 32),
             changes: Vec::new(),
-            prior_submission: None,
+            prior_submission: Cell::new(None),
+            #[cfg(feature = "ui")]
+            interface,
             assets,
             retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
         };
@@ -199,6 +243,12 @@ impl Hosted {
         Ok(Prepared::inline(host))
     }
 
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    pub(super) fn script_window(&mut self, input: std::path::PathBuf) {
+        let output = input.with_extension("record.json");
+        self.interface_script = Some(thrum_app::InterfaceScript { input, output });
+    }
+
     #[cfg(target_os = "macos")]
     pub(super) fn watch_window(
         &mut self,
@@ -217,15 +267,30 @@ impl Hosted {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct ScreenEdits;
+pub(super) struct ScreenEdits {
+    #[cfg(feature = "ui")]
+    output: Option<thrum_app::OutputMetrics>,
+}
 
 impl Edits for ScreenEdits {
-    fn merge(self, _: Self) -> Self {
-        self
+    fn merge(self, newer: Self) -> Self {
+        #[cfg(not(feature = "ui"))]
+        let _ = newer;
+        Self {
+            #[cfg(feature = "ui")]
+            output: newer.output.or(self.output),
+        }
     }
 
     fn is_empty(&self) -> bool {
-        true
+        #[cfg(feature = "ui")]
+        {
+            self.output.is_none()
+        }
+        #[cfg(not(feature = "ui"))]
+        {
+            true
+        }
     }
 }
 
@@ -252,7 +317,7 @@ impl Game for Hosted {
         gpu: Gpu<'a>,
         _: Box<dyn Fn() + Send>,
     ) -> Result<Prepared<World, Source>, GameError> {
-        self.prepare_scene(gpu, std::convert::identity).await
+        Box::pin(self.prepare_scene(gpu, std::convert::identity)).await
     }
 
     fn controls(&self) -> &Controls {
@@ -267,6 +332,14 @@ impl Game for Hosted {
         code: thrum_app::KeyCode,
         pressed: bool,
     ) -> Result<thrum_app::KeyResponse, GameError> {
+        #[cfg(feature = "ui")]
+        if self.has_interface {
+            self.interface_input(
+                thrum_app::interface_key(code, pressed, false, false),
+                Duration::ZERO,
+            )?;
+            return Ok(thrum_app::KeyResponse::Input);
+        }
         if let Some(key) = key(code) {
             self.input
                 .lock()
@@ -315,17 +388,69 @@ impl Game for Hosted {
     }
 
     fn take_edits(&mut self) -> (ScreenEdits, Option<bool>) {
-        (ScreenEdits, None)
+        (ScreenEdits::default(), None)
     }
     fn replay(&self) -> ScreenEdits {
-        ScreenEdits
+        ScreenEdits::default()
     }
 
-    fn apply(host: &mut FrameHost<World, Source>, _: ScreenEdits) -> Result<(), GameError> {
+    #[cfg(feature = "ui")]
+    fn wants_interface_input(&self) -> bool {
+        self.has_interface
+    }
+
+    #[cfg(feature = "ui")]
+    fn wants_interface_output(&self) -> bool {
+        self.has_interface
+    }
+
+    #[cfg(feature = "ui")]
+    fn interface_output(&mut self, output: thrum_app::OutputMetrics) -> ScreenEdits {
+        ScreenEdits {
+            output: Some(output),
+        }
+    }
+
+    #[cfg(feature = "ui")]
+    fn interface_input(
+        &mut self,
+        event: thrum_ui::Event<thrum_app::KeyCode>,
+        _: Duration,
+    ) -> Result<thrum_app::KeyResponse, GameError> {
+        self.input
+            .lock()
+            .expect("platform input")
+            .push(DeviceEvent::Interface(event));
+        Ok(thrum_app::KeyResponse::Input)
+    }
+
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    fn interface_script(&self) -> Option<&thrum_app::InterfaceScript> {
+        self.interface_script.as_ref()
+    }
+
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    fn interface_witness(&self) -> Option<String> {
+        self.window_interface
+            .lock()
+            .expect("window interface witness")
+            .as_ref()
+            .map(serde_json::Value::to_string)
+    }
+
+    fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
+        #[cfg(not(feature = "ui"))]
+        let _ = edits;
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
-        source.prior_submission = prior;
+        source.prior_submission.set(prior);
         source.recycle_picture();
+        #[cfg(feature = "ui")]
+        if let Some(interface) = &source.interface
+            && let Some(output) = edits.output
+        {
+            interface.lock().expect("SDK interface").output(output);
+        }
         Ok(())
     }
 
@@ -333,14 +458,46 @@ impl Game for Hosted {
         let latest = host.last_submission();
         let source = host.source();
         let mut game = source.game.lock().expect("SDK world");
-        if latest != source.prior_submission
-            && let Some(picture) = &source.picture
-        {
+        let submitted = latest != source.prior_submission.get() && source.picture.is_some();
+        if submitted && let Some(picture) = &source.picture {
+            source.prior_submission.set(latest);
             game.screen().__picture_submitted();
+            #[cfg(feature = "ui")]
+            if let Some(interface) = &source.interface {
+                interface
+                    .lock()
+                    .expect("SDK interface")
+                    .submitted(game.screen.observed);
+            }
             game.screen.pending_camera_cuts.clear();
             game.screen.submitted_camera_character = picture.followed_character;
         }
-        game.wants_pointer()
+        let wants_pointer = game.wants_pointer();
+        drop(game);
+        #[cfg(target_os = "macos")]
+        if submitted && let Some(mut file) = host.world().window_record.as_ref() {
+            use std::io::Write;
+            drop(writeln!(file, "picture {}", host.world().witness()));
+        }
+        #[cfg(all(feature = "ui", target_os = "macos"))]
+        if submitted && let Some(record) = &host.world().window_interface {
+            let world = host.world().witness();
+            let shown = &world["interface"];
+            let boxes = shown["layout"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|row| serde_json::json!([row["node"], row["origin"], row["size"]]))
+                .collect::<Vec<_>>();
+            *record.lock().expect("window interface witness") = Some(serde_json::json!({
+                "drawn": latest,
+                "scale": shown["scale"],
+                "boxes": boxes,
+                "world": world,
+                "wants_pointer": wants_pointer,
+            }));
+        }
+        wants_pointer
     }
 
     fn observe(&mut self, capture: bool) {
@@ -364,9 +521,17 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
 }
 
 pub(super) struct World {
+    #[cfg(feature = "ui")]
+    interface: Option<Arc<Mutex<interface::Display>>>,
+    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+    pointer_position: [f64; 2],
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
     proof_input: Option<std::path::PathBuf>,
+    #[cfg(target_os = "macos")]
+    window_record: Option<std::fs::File>,
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    window_interface: Option<WindowInterface>,
     game: Arc<Mutex<TestGame>>,
     input: SharedInput,
     clock: TickClock,
@@ -439,7 +604,28 @@ impl World {
                 }).collect::<Vec<_>>(),
             })
         });
+        #[cfg(feature = "ui")]
+        let interface = self
+            .interface
+            .as_ref()
+            .map(|view| view.lock().expect("SDK interface").witness());
+        #[cfg(not(feature = "ui"))]
+        let interface: Option<()> = None;
+        let shown = game.screen.interface.borrow();
+        let ui_text = shown
+            .submitted
+            .iter()
+            .flat_map(|group| &group.elements)
+            .filter_map(|element| match element {
+                crate::frame::ui::Element::Text(text, _) => Some(text.as_str()),
+                crate::frame::ui::Element::Control(control) => Some(control.label.as_str()),
+                crate::frame::ui::Element::Bar(_) => None,
+            })
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
         serde_json::json!({
+            "interface": interface,
+            "ui_text": ui_text,
             "commit_tick": tick,
             "timeline": game.runtime.timeline(),
             "previous_tick": previous,
@@ -498,18 +684,76 @@ impl FrameWorld for World {
         for event in self.input.lock().expect("platform input").drain(..) {
             let input = &mut game.screen.input;
             match event {
-                DeviceEvent::Key(key, pressed) => input.key(key, pressed),
+                DeviceEvent::Key(key, pressed) => {
+                    #[cfg(feature = "ui")]
+                    if let Some(interface) = &self.interface
+                        && let Some(code) = key_code(key)
+                    {
+                        let event = thrum_app::interface_key(code, pressed, false, false);
+                        interface
+                            .lock()
+                            .expect("SDK interface")
+                            .route(event, now, &mut game);
+                        continue;
+                    }
+                    game.screen_key(key, pressed);
+                }
                 DeviceEvent::Pointer(PointerEvent::Captured(captured)) => input.captured(captured),
-                DeviceEvent::Pointer(PointerEvent::Position(at)) => input.pointer(at, 0.0),
+                DeviceEvent::Pointer(PointerEvent::Position(at)) => {
+                    input.pointer(at, 0.0);
+                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    {
+                        self.pointer_position = at.map(f64::from);
+                    }
+                }
                 DeviceEvent::Pointer(PointerEvent::Motion(delta)) => input.movement(delta),
                 DeviceEvent::Pointer(PointerEvent::Button(button, pressed)) => {
+                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    if let Some(interface) = &self.interface {
+                        use thrum_ui::{Contact, Event};
+                        let contact = Contact::Pointer(u16::try_from(button).unwrap_or_default());
+                        let position = Some(self.pointer_position);
+                        let event = if pressed {
+                            Event::Press {
+                                contact,
+                                position,
+                                intent: None,
+                            }
+                        } else {
+                            Event::Release(contact, position)
+                        };
+                        interface
+                            .lock()
+                            .expect("SDK interface")
+                            .route(event, now, &mut game);
+                        continue;
+                    }
                     if let Some(&key) =
                         [Key::MouseLeft, Key::MouseRight, Key::MouseMiddle].get(button)
                     {
                         input.key(key, pressed);
                     }
                 }
-                DeviceEvent::FocusLost => input.release_all(),
+                DeviceEvent::FocusLost => {
+                    input.release_all();
+                    #[cfg(feature = "ui")]
+                    if let Some(interface) = &self.interface {
+                        interface.lock().expect("SDK interface").route(
+                            thrum_ui::Event::Interrupted,
+                            now,
+                            &mut game,
+                        );
+                    }
+                }
+                #[cfg(feature = "ui")]
+                DeviceEvent::Interface(event) => {
+                    if let Some(interface) = &self.interface {
+                        interface
+                            .lock()
+                            .expect("SDK interface")
+                            .route(event, now, &mut game);
+                    }
+                }
                 DeviceEvent::Rewind(ticks) => {
                     game.rewind(ticks)
                         .map_err(|error| FrameError::World(error.to_string()))?;
@@ -523,7 +767,14 @@ impl FrameWorld for World {
         let request = game.inputs.pause.is_some();
         let mut completed = 0;
         let mut queued = 0;
-        if !self.host_paused && (request || (paused && !game.inputs.roster.is_empty())) {
+        if !self.host_paused
+            && (request
+                || (paused
+                    && (game.inputs.scene.is_some()
+                        || !game.screen.outbox.borrow().is_empty()
+                        || !game.screen.replies.borrow().is_empty()
+                        || !game.inputs.roster.is_empty())))
+        {
             game.step()
                 .map_err(|error| FrameError::World(error.to_string()))?;
             completed = 1;
@@ -630,7 +881,9 @@ pub(super) struct Source {
     picture: Option<Picture>,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
-    prior_submission: Option<u64>,
+    prior_submission: Cell<Option<u64>>,
+    #[cfg(feature = "ui")]
+    interface: Option<Arc<Mutex<interface::Display>>>,
     assets: AssetReader,
     retained: RefCell<Retained>,
 }
@@ -643,6 +896,35 @@ struct Picture {
 }
 
 impl SceneSource<Arc<PublicationPage>> for Source {
+    #[cfg(feature = "ui")]
+    fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
+        self.interface
+            .as_ref()
+            .map(|interface| interface.lock().expect("SDK interface").config())
+    }
+
+    #[cfg(feature = "ui")]
+    #[expect(
+        clippy::print_stderr,
+        reason = "report a refused game interface to the platform log"
+    )]
+    fn paint_list(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
+        let interface = self.interface.as_ref()?;
+        let game = self.game.lock().expect("SDK world");
+        let draft = game.screen.interface.borrow();
+        match interface
+            .lock()
+            .expect("SDK interface")
+            .paint(extent, &draft.draft)
+        {
+            Ok(paint) => Some(paint),
+            Err(error) => {
+                eprintln!("interface layout refused: {error}");
+                None
+            }
+        }
+    }
+
     fn extract(&self, _: &mut RenderExtractor, _: &Arc<PublicationPage>) -> ExtractReport {
         ExtractReport::default()
     }
@@ -975,6 +1257,48 @@ fn key(code: thrum_app::KeyCode) -> Option<Key> {
         K::ArrowDown => Key::Down,
         K::Escape => Key::Escape,
         K::Tab => Key::Tab,
+        _ => return None,
+    })
+}
+
+#[cfg(feature = "ui")]
+fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
+    use thrum_app::KeyCode as K;
+    Some(match key {
+        Key::A => K::KeyA,
+        Key::B => K::KeyB,
+        Key::C => K::KeyC,
+        Key::D => K::KeyD,
+        Key::E => K::KeyE,
+        Key::F => K::KeyF,
+        Key::G => K::KeyG,
+        Key::H => K::KeyH,
+        Key::I => K::KeyI,
+        Key::J => K::KeyJ,
+        Key::K => K::KeyK,
+        Key::L => K::KeyL,
+        Key::M => K::KeyM,
+        Key::N => K::KeyN,
+        Key::O => K::KeyO,
+        Key::P => K::KeyP,
+        Key::Q => K::KeyQ,
+        Key::R => K::KeyR,
+        Key::S => K::KeyS,
+        Key::T => K::KeyT,
+        Key::U => K::KeyU,
+        Key::V => K::KeyV,
+        Key::W => K::KeyW,
+        Key::X => K::KeyX,
+        Key::Y => K::KeyY,
+        Key::Z => K::KeyZ,
+        Key::Space => K::Space,
+        Key::Enter => K::Enter,
+        Key::Left => K::ArrowLeft,
+        Key::Right => K::ArrowRight,
+        Key::Up => K::ArrowUp,
+        Key::Down => K::ArrowDown,
+        Key::Escape => K::Escape,
+        Key::Tab => K::Tab,
         _ => return None,
     })
 }

@@ -50,6 +50,12 @@ pub fn event(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Event"))
 }
 
+/// Declare a message sent once by a screen.
+#[proc_macro_derive(Command)]
+pub fn command(input: TokenStream) -> TokenStream {
+    derive_data(input, Some("Command"))
+}
+
 /// Declare the data a scene is entered with.
 #[proc_macro_derive(Scene)]
 pub fn scene(input: TokenStream) -> TokenStream {
@@ -571,7 +577,7 @@ fn value_traits(
 }
 
 /// Bundle named rule parameters into one user-defined parameter.
-#[proc_macro_derive(Params)]
+#[proc_macro_derive(Params, attributes(params))]
 pub fn params(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     expand_params(&input)
@@ -607,6 +613,52 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     let members = members(&data.fields);
     let indices: Vec<_> = (0..members.len()).map(syn::Index::from).collect();
     let field_types = types(&data.fields);
+    let mut frame = false;
+    for attr in input
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("params"))
+    {
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("frame") {
+                frame = true;
+                Ok(())
+            } else {
+                Err(meta.error("expected `frame` in #[params(frame)]"))
+            }
+        })?;
+    }
+    if frame {
+        let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {
+            quote!(<#ty as ::thrum::__derive::FrameArgument>::item(&mut scratch.#index, context, cursor)?)
+        }));
+        return Ok(quote! {
+            #[automatically_derived]
+            impl<#lifetime> ::thrum::__derive::FrameArgument for #name<#lifetime> {
+                type Scratch = (#(<#field_types as ::thrum::__derive::FrameArgument>::Scratch,)*);
+                type Item<'__thrum> = #name<'__thrum>;
+                const READS_EVENTS: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::READS_EVENTS)*;
+                const USES_UI: bool = false #(|| <#field_types as ::thrum::__derive::FrameArgument>::USES_UI)*;
+
+                fn screens(values: &mut Vec<::thrum::__derive::MakeValue>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::screens(values);)*
+                }
+                fn captures(bindings: &mut Vec<(Option<::thrum::InputContext>, bool)>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::captures(bindings);)*
+                }
+                fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*
+                }
+                fn item<'__thrum>(
+                    scratch: &'__thrum mut Self::Scratch,
+                    context: &'__thrum ::thrum::__derive::FrameContext<'_>,
+                    cursor: &::thrum::__derive::EventCursor,
+                ) -> ::thrum::Result<Self::Item<'__thrum>> {
+                    Ok(#construct)
+                }
+            }
+        });
+    }
     let labels = members.iter().map(|member| quote!(#member).to_string());
     let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {
         quote!(<#ty as ::thrum::__derive::Param>::item(&mut state.#index, context))

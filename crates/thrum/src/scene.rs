@@ -89,6 +89,8 @@ pub(crate) struct Definition {
     pub(crate) player_spawn: Option<(usize, Arc<SpawnCallback>)>,
     pub(crate) away: crate::Away,
     pub(crate) frames: Vec<crate::frame::FrameCallback>,
+    pub(crate) accepts: Vec<TypeId>,
+    pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) context: Option<crate::InputContext>,
@@ -125,6 +127,7 @@ impl Definition {
         if let Some((_, spawn)) = &self.player_spawn {
             names.push(spawn.name);
         }
+        names.extend(self.deals.iter().map(|deal| deal.0.name));
         names.extend(
             self.tiles
                 .callbacks()
@@ -218,6 +221,30 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn each_frame<M>(&mut self, function: impl crate::frame::FrameFunction<M>) {
         self.definition.frames.push(function.compile());
+    }
+
+    /// Allow this scene's local screen to request entry to `T`.
+    ///
+    /// ```
+    /// use thrum::Scene;
+    /// #[derive(Scene)] struct Results;
+    /// Scene::<()>::default().accepts::<Results>();
+    /// ```
+    pub fn accepts<T: SceneType>(&mut self) {
+        let kind = TypeId::of::<T>();
+        if !self.definition.accepts.contains(&kind) {
+            self.definition.accepts.push(kind);
+        }
+    }
+
+    /// Register the named functions that deal this scene's offers.
+    ///
+    /// ```
+    /// fn cards() -> [u32; 2] { [1, 2] }
+    /// thrum::Scene::<()>::default().deals(cards);
+    /// ```
+    pub fn deals<M>(&mut self, deals: impl crate::__derive::Deals<M>) {
+        deals.collect(&mut self.definition.deals);
     }
 
     /// Choose the 2D camera this scene starts with.

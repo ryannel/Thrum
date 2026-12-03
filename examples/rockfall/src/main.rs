@@ -1,6 +1,6 @@
 //! A one-file game on the public Game SDK.
 
-use rules::{drop_rocks, fall, ship, steer};
+use rules::{GameOver, Play, Score, crash, drop_rocks, fall, ship, steer};
 use thrum::prelude::*;
 
 fn main() -> Result {
@@ -12,17 +12,60 @@ pub fn game() -> Game {
     Game::new("Rockfall")
         .add(rules_module!(crate::rules))
         .scene(play)
+        .scene(game_over)
 }
 
-fn play(scene: &mut Scene) {
+fn play(scene: &mut Scene<Play>) {
     scene.background(Color::NIGHT);
     scene.camera(Camera2d::exactly(24.0, 18.0));
     scene.players().spawn(ship).control(steer);
-    scene.rules((drop_rocks.every(seconds(0.4)), fall));
+    scene.resource(Score::default());
+    scene.rules((drop_rocks.every(seconds(0.4)), fall, crash));
+    scene.each_frame(score);
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies these frame and rule parameters by value"
+)]
+fn score(mut ui: Ui<'_>, score: Res<'_, Score>) {
+    ui.top_left(|ui| ui.text(format!("Dodged {}", score.0)));
+}
+
+fn game_over(scene: &mut Scene<GameOver>) {
+    scene.background(Color::NIGHT);
+    scene.accepts::<Play>();
+    scene.each_frame(result);
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies these frame and rule parameters by value"
+)]
+fn result(mut ui: Ui<'_>, over: Res<'_, GameOver>, mut request: Request<'_>) {
+    ui.modal("Game over", |ui| {
+        ui.text(format!("You dodged {} rocks", over.dodged));
+        if ui.button("Play again").clicked() {
+            request.scene(Play);
+        }
+    });
 }
 
 mod rules {
     use thrum::prelude::*;
+
+    const ROCKS: Layer = Layer::new("rockfall rocks");
+
+    #[derive(Scene, Default)]
+    pub(crate) struct Play;
+
+    #[derive(Scene)]
+    pub(crate) struct GameOver {
+        pub(crate) dodged: u32,
+    }
+
+    #[derive(Resource, Default)]
+    pub(crate) struct Score(pub(crate) u32);
 
     #[derive(Actions)]
     pub(crate) struct Pilot {
@@ -37,6 +80,7 @@ mod rules {
         (
             Transform2d::at(0, -7),
             Shape2d::triangle(1.4).color(Color::rgb(0.25, 0.9, 0.83)),
+            Collider2d::circle(0.52),
         )
     }
 
@@ -52,6 +96,7 @@ mod rules {
             Rock(speed),
             Transform2d::at(x, 8.0),
             Shape2d::circle(0.75).color(Color::rgb(0.86, 0.37, 0.26)),
+            Collider2d::circle(0.75).on(ROCKS),
         ));
     }
 
@@ -59,11 +104,30 @@ mod rules {
         mut rocks: Query<'_, (Entity, &Rock, &mut Transform2d)>,
         mut entities: Entities<'_>,
         tick: Tick,
+        mut score: ResMut<'_, Score>,
     ) {
         for (rock, speed, at) in &mut rocks {
             at.position.y -= speed.0 * tick.dt();
-            if at.position.y < -10 {
-                entities.despawn(rock);
+            if at.position.y < -10 && entities.despawn(rock) {
+                score.0 += 1;
+            }
+        }
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the SDK supplies these frame and rule parameters by value"
+    )]
+    pub(crate) fn crash(
+        ships: Query<'_, Entity, With<Player>>,
+        space: Space2d<'_>,
+        score: Res<'_, Score>,
+        mut scenes: Scenes<'_>,
+    ) {
+        for ship in &ships {
+            if space.touching(ship).on(ROCKS).any() {
+                scenes.go_to(GameOver { dodged: score.0 });
+                break;
             }
         }
     }

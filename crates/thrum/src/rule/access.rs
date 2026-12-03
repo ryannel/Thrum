@@ -13,7 +13,9 @@ use crate::{Component, Data, Error, Result, Transform2d, Transform3d, data::Stor
 type ErasedPermit = Box<dyn Any + Send + Sync>;
 
 #[derive(Clone, Copy)]
-pub(crate) struct Column {
+#[doc(hidden)]
+/// A registered component storage column.
+pub struct Column {
     pub(crate) key: ComponentKey,
     pub(crate) type_id: TypeId,
     pub(crate) name: &'static str,
@@ -229,7 +231,11 @@ impl Parameter {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Signature(pub(crate) Vec<Parameter>);
+pub(crate) struct Signature(
+    pub(crate) Vec<Parameter>,
+    pub(crate) Vec<(&'static str, usize)>,
+    pub(crate) Vec<TypeId>,
+);
 
 impl Signature {
     pub(crate) fn random_parameter(&self) -> Option<&str> {

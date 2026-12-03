@@ -121,6 +121,10 @@ pub(super) fn launch(game: Game) -> Result {
             .watch_window(&path, prove_pointer)
             .map_err(|error| Error::invalid(name.as_str(), error.to_string()))?;
     }
+    #[cfg(feature = "ui")]
+    if let Some(script) = options.interface_script {
+        hosted.script_window(script);
+    }
     let title = Box::leak(name.into_boxed_str());
     let config = thrum_app::Config::new("thrum", title);
     if let Some(output) = options.proof_window {
@@ -144,6 +148,8 @@ pub(super) fn launch(game: Game) -> Result {
 
 #[derive(Default)]
 struct LaunchOptions {
+    #[cfg(feature = "ui")]
+    interface_script: Option<std::path::PathBuf>,
     proof_window: Option<std::path::PathBuf>,
     entry_input: Option<std::path::PathBuf>,
     entry_output: Option<std::path::PathBuf>,
@@ -170,6 +176,8 @@ impl LaunchOptions {
                 .next()
                 .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
             match flag.as_ref() {
+                #[cfg(feature = "ui")]
+                "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
                 "--thrum-proof-window" => options.proof_window = Some(value.into()),
                 "--thrum-entry-in" => options.entry_input = Some(value.into()),
                 "--thrum-entry-out" => options.entry_output = Some(value.into()),
