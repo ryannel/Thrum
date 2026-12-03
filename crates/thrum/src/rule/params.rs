@@ -97,6 +97,7 @@ pub struct ReadContext<'a> {
     pub(crate) names: &'a std::sync::Arc<crate::scene::Names>,
     pub(crate) stream: u64,
     pub(crate) run: u64,
+    pub(crate) read_answers: crate::input::offer::ReadAnswers,
     pub(crate) player: Option<(crate::Player, Option<Entity>)>,
 }
 

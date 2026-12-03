@@ -238,7 +238,6 @@ impl Parameter {
 pub(crate) struct Signature(
     pub(crate) Vec<Parameter>,
     pub(crate) Vec<(TypeId, &'static str, usize)>,
-    pub(crate) Vec<TypeId>,
 );
 
 impl Signature {

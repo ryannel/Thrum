@@ -625,7 +625,10 @@ pub(crate) struct Candidate {
     pub(crate) events: EventBuffers,
     pub(crate) carried_arrivals: usize,
     pub(crate) outgoing_events: Vec<(TypeId, usize)>,
-    pub(crate) offer_losses: Vec<&'static str>,
+    pub(crate) offer_notices: Vec<crate::input::offer::OfferNotice>,
+    // The pause under which this tick admitted input, even if a scene
+    // transition releases it before all the tick's rules have run.
+    pub(crate) admission_paused: Option<bool>,
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
     pub(crate) resumed: bool,
@@ -709,7 +712,8 @@ impl TickGame for Authority {
         candidate.events.clear();
         candidate.carried_arrivals = 0;
         candidate.outgoing_events.clear();
-        candidate.offer_losses.clear();
+        candidate.offer_notices.clear();
+        candidate.admission_paused = None;
         *candidate.requests.lock().expect("requests lock") = Requests {
             next: if matches!(*self.operation.lock().expect("operation"), Operation::Tick) {
                 candidate.state.held.take()

@@ -56,7 +56,6 @@ struct ScenePlan {
     accepts: Vec<TypeId>,
     deals: Arc<[(&'static str, TypeId)]>,
     paused_command_readers: Vec<(Option<usize>, TypeId)>,
-    paused_offer_readers: Vec<(Option<usize>, TypeId)>,
 }
 
 struct Slot {
@@ -91,7 +90,7 @@ enum Step {
     EnterPhase(usize, usize, Rule),
     Length(usize, usize, Duration),
     Deal(usize, crate::__derive::Deal),
-    Finish,
+    FinishRules,
 }
 
 impl Step {
@@ -392,14 +391,6 @@ impl Program {
                         .map(|(kind, _, _)| (*phase, *kind))
                 })
                 .collect();
-            let paused_offer_readers = definition
-                .main
-                .iter()
-                .filter(|(_, rule)| rule.even_when_paused)
-                .flat_map(|(phase, rule)| {
-                    rule.invoke.signature.2.iter().map(|kind| (*phase, *kind))
-                })
-                .collect();
             let controls = Self::schedule_players(
                 scene,
                 definition.label,
@@ -479,7 +470,6 @@ impl Program {
                 accepts: definition.accepts,
                 deals: deal_names,
                 paused_command_readers,
-                paused_offer_readers,
             });
         }
         main.extend(expiries);
@@ -489,8 +479,10 @@ impl Program {
         main.extend(enters);
         main.push(Step::SelectPhase);
         main.extend(phases);
+        // Release unread holds after the last reader, before the next
+        // visible hand is dealt from the resulting front of each queue.
+        main.push(Step::FinishRules);
         main.extend(deals);
-        main.push(Step::Finish);
 
         Self::register_scene_columns(&names, &mut scenes, &main, &mut columns, global)?;
         let mut glyph_maps = Vec::new();
@@ -717,20 +709,6 @@ impl Program {
             })
     }
 
-    pub(crate) fn paused_offer_reader(
-        &self,
-        scene: usize,
-        phase: Option<usize>,
-        kind: TypeId,
-    ) -> bool {
-        self.scenes[scene]
-            .paused_offer_readers
-            .iter()
-            .any(|&(reader_phase, reader_kind)| {
-                reader_kind == kind && (reader_phase.is_none() || reader_phase == phase)
-            })
-    }
-
     pub(crate) fn deals(&self, scene: usize) -> &Arc<[(&'static str, TypeId)]> {
         &self.scenes[scene].deals
     }
@@ -810,6 +788,7 @@ impl Program {
             stage,
             names: &self.names,
             player: call.player,
+            read_answers: call.read_answers(),
         };
         let mut context = Context {
             world: call.world,
@@ -919,6 +898,10 @@ impl Program {
                 stream: function.stream,
                 run,
                 player: None,
+                read_answers: match parts.read_answers {
+                    crate::input::offer::ReadAnswers::All => crate::input::offer::ReadAnswers::All,
+                    _ => crate::input::offer::ReadAnswers::None,
+                },
                 ..*parts
             };
             let result = catch_unwind(AssertUnwindSafe(|| function.call(&mut context, &parts)));
@@ -1058,6 +1041,7 @@ impl Program {
                 return Ok(());
             }
         }
+        call.marked_reader = rule.even_when_paused;
         self.invoke(&mut rule.invoke, stage, call)
     }
 
@@ -1131,7 +1115,7 @@ impl Program {
                 candidate
                     .state
                     .offers
-                    .end_phase(&mut candidate.offer_losses);
+                    .end_phase(&mut candidate.offer_notices);
                 set_phase(candidate, Some(*phase));
             }
             None => {}
@@ -1187,6 +1171,7 @@ impl Program {
             pause.by = request.then_some(crate::Player::FIRST);
         }
         let paused = state.paused();
+        call.candidate.admission_paused = Some(paused);
         if let Some(message) = &authority.inputs.command
             && state.roster.get(message.player).is_some()
         {
@@ -1277,7 +1262,7 @@ impl Program {
         state.offers.synchronize(
             crate::Players(&state.roster),
             number,
-            &mut call.candidate.offer_losses,
+            &mut call.candidate.offer_notices,
         );
         state.offers.admit(&authority.inputs.replies);
         if paused {
@@ -1318,25 +1303,15 @@ impl Program {
         Ok(())
     }
 
-    fn finish(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
-        // Use the pause under which the ordinary rules ran (or were
-        // skipped), not the pause after installing the next scene.
-        let rules_paused = authority
-            .inputs
-            .pause
-            .unwrap_or_else(|| authority.state.paused());
-        if !rules_paused
-            && matches!(
-                *authority.operation.lock().expect("operation"),
-                Operation::Tick
-            )
-        {
-            call.candidate.state.commands.clear();
-            call.candidate
-                .state
-                .offers
-                .finish_running_tick(&mut call.candidate.offer_losses);
+    fn finish_rules(&self, call: &mut Call<'_, '_, '_>) -> Result {
+        let candidate = &mut *call.candidate;
+        if candidate.admission_paused == Some(false) {
+            candidate.state.commands.clear();
         }
+        candidate
+            .state
+            .offers
+            .finish_rules(candidate.admission_paused, &mut candidate.offer_notices);
         if call.candidate.transition.is_some() {
             self.validate_roster_controls(call)?;
         }
@@ -1526,7 +1501,7 @@ impl Program {
                 call.candidate.state.phase_clock.remaining = Some(time.ticks(self.rate).max(1));
             }
             Step::Deal(when_scene, deal) if *when_scene == scene => self.deal(&mut deal.0, call)?,
-            Step::Finish => self.finish(authority, call)?,
+            Step::FinishRules => self.finish_rules(call)?,
             _ => {}
         }
         Ok(())
@@ -1682,7 +1657,20 @@ struct Call<'a, 'w, 'e> {
     tick: u64,
     candidate: &'a mut Candidate,
     edits: &'a mut EditWriter<'e, Candidate>,
+    marked_reader: bool,
     player: Option<(crate::Player, Option<crate::Entity>)>,
+}
+
+impl Call<'_, '_, '_> {
+    fn read_answers(&self) -> crate::input::offer::ReadAnswers {
+        use crate::input::offer::ReadAnswers;
+        match self.candidate.admission_paused {
+            Some(true) if self.marked_reader => ReadAnswers::AdmittedNow,
+            Some(true) => ReadAnswers::None,
+            None if self.candidate.state.paused() => ReadAnswers::None,
+            Some(false) | None => ReadAnswers::All,
+        }
+    }
 }
 
 fn dispatch(
@@ -1705,6 +1693,7 @@ fn dispatch(
             tick,
             candidate,
             edits,
+            marked_reader: false,
             player: None,
         },
     )

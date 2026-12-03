@@ -22,8 +22,8 @@
   },
   "game_sdk_windowless_actions_and_held_answers": {
     "scope": "GAME-SDK WP33 named TestScreen presses and offer answers held through a pause",
-    "implementation": "Named presses resolve in the complete observed interface before they are delivered by identity. An admitted answer holds only its player's hand through the due tick, and a closed hand reports an unread answer once.",
-    "correctness": "Windowless guards cover modal routing, pending keys, discarded pictures, deadlines and phase boundaries, two-player hand visibility, and both forms of a reader missing the due tick.",
+    "implementation": "Named presses resolve in the complete observed interface before they are delivered by identity. An admitted answer holds only its player's hand through the due tick. Paused readers can take only answers admitted that tick, and waiting and loss notices reflect what readers actually took.",
+    "correctness": "Windowless guards cover modal routing, pending keys, discarded pictures, deadlines and phase boundaries, two-player hand visibility, reader eligibility, and dealing the successor hand in the tick the unread front closes.",
     "visuals": "No visual or live-window claim.",
     "device": "CPU-only tests on the Apple M3 Max target.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP33/index.md"

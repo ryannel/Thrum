@@ -311,7 +311,6 @@ struct Active {
     id: OfferId,
     kind: TypeId,
     schema: u128,
-    type_name: &'static str,
     audience: Audience,
     duration: Duration,
     ended: bool,
@@ -343,6 +342,22 @@ struct Waiting {
     // A reply is due on its first unpaused tick. On an open hand it can
     // outlast that tick, but it no longer postpones a later boundary.
     holds_hand: bool,
+    // Rule scratch sees this flag within the admitting tick only. It is
+    // cleared before publication, so it is not part of the world digest.
+    fresh: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) enum ReadAnswers {
+    #[default]
+    None,
+    AdmittedNow,
+    All,
+}
+
+pub(crate) enum OfferNotice {
+    Waiting(&'static str),
+    LostUnread(&'static str),
 }
 
 #[derive(Clone, Default)]
@@ -470,18 +485,27 @@ impl Book {
         });
     }
 
-    pub(crate) fn end_phase(&mut self, losses: &mut Vec<&'static str>) {
-        self.end_parts(|entry| entry.duration == Duration::Phase, losses);
+    pub(crate) fn end_phase(&mut self, notices: &mut Vec<OfferNotice>) {
+        self.end_parts(|entry| entry.duration == Duration::Phase, notices);
     }
 
-    pub(crate) fn finish_running_tick(&mut self, losses: &mut Vec<&'static str>) {
+    pub(crate) fn finish_rules(&mut self, paused: Option<bool>, notices: &mut Vec<OfferNotice>) {
         for waiting in &mut self.waiting {
-            waiting.holds_hand = false;
+            match paused {
+                Some(true) if waiting.fresh => {
+                    notices.push(OfferNotice::Waiting(waiting.reply.choice.name()));
+                }
+                Some(false) => waiting.holds_hand = false,
+                _ => {}
+            }
+            waiting.fresh = false;
         }
-        self.end_parts(|entry| entry.ended, losses);
+        if paused == Some(false) {
+            self.end_parts(|entry| entry.ended, notices);
+        }
     }
 
-    fn end_parts(&mut self, ends: impl Fn(&Active) -> bool, losses: &mut Vec<&'static str>) {
+    fn end_parts(&mut self, ends: impl Fn(&Active) -> bool, notices: &mut Vec<OfferNotice>) {
         self.entries.retain_mut(|entry| {
             if !ends(entry) {
                 return true;
@@ -491,7 +515,7 @@ impl Book {
                 if waiting.reply.offer != entry.id || waiting.holds_hand {
                     return true;
                 }
-                losses.push(entry.type_name);
+                notices.push(OfferNotice::LostUnread(waiting.reply.choice.name()));
                 false
             });
             entry.hands.retain(|hand| {
@@ -507,13 +531,13 @@ impl Book {
         &mut self,
         players: Players<'_>,
         tick: TickNumber,
-        losses: &mut Vec<&'static str>,
+        notices: &mut Vec<OfferNotice>,
     ) {
         let seated = |player| players.iter().any(|current| current == player);
         self.waiting.retain(|waiting| seated(waiting.reply.player));
         self.end_parts(
             |entry| matches!(entry.duration, Duration::Until(deadline) if tick >= deadline),
-            losses,
+            notices,
         );
         self.entries.retain_mut(|entry| {
             entry.hands.retain(|hand| seated(hand.player));
@@ -612,19 +636,13 @@ impl Book {
         self.waiting.push(Waiting {
             reply: reply.clone(),
             holds_hand: true,
+            fresh: true,
         });
         true
     }
 
-    pub(crate) fn waiting(&self) -> impl Iterator<Item = &Reply> {
+    fn waiting(&self) -> impl Iterator<Item = &Reply> {
         self.waiting.iter().map(|waiting| &waiting.reply)
-    }
-
-    pub(crate) fn warned_type(&self, reply: &Reply) -> Option<&'static str> {
-        self.entries
-            .iter()
-            .find(|entry| entry.id == reply.offer && entry.kind == reply.choice.id())
-            .map(|entry| entry.type_name)
     }
 
     fn valid(&self, reply: &Reply) -> bool {
@@ -723,6 +741,7 @@ pub struct Offers<'a, T>(&'a mut OfferScratch<T>);
 /// ```
 pub struct OfferScratch<T> {
     book: Book,
+    read: ReadAnswers,
     allowed: Arc<[(&'static str, TypeId)]>,
     roster: crate::player::Roster,
     away: crate::Away,
@@ -735,6 +754,7 @@ impl<T> Default for OfferScratch<T> {
     fn default() -> Self {
         Self {
             book: Book::default(),
+            read: ReadAnswers::default(),
             allowed: Arc::default(),
             roster: crate::player::Roster::default(),
             away: crate::Away::default(),
@@ -790,7 +810,6 @@ impl<T: Data> Offers<'_, T> {
             ended: false,
             kind: TypeId::of::<T>(),
             schema: T::SCHEMA_ID,
-            type_name: type_name::<T>(),
             common,
             deal,
             hands: Vec::new(),
@@ -844,6 +863,9 @@ impl<T: Data> Offers<'_, T> {
 
     /// Read accepted answers once, sorted by seat and in that seat's admission order.
     ///
+    /// Under pause, only an eligible rule marked `.even_when_paused()` can read
+    /// answers, and it sees only those admitted in the current tick.
+    ///
     /// ```
     /// fn award(mut offers: thrum::Offers<u32>) { for answer in offers.accept() { let _ = answer.choice; } }
     /// ```
@@ -854,7 +876,12 @@ impl<T: Data> Offers<'_, T> {
     pub fn accept(&mut self) -> impl Iterator<Item = Answer<T>> + use<T> {
         let mut replies = Vec::new();
         self.0.book.waiting.retain(|waiting| {
-            if waiting.reply.kind() == TypeId::of::<T>() {
+            let eligible = match self.0.read {
+                ReadAnswers::None => false,
+                ReadAnswers::AdmittedNow => waiting.fresh,
+                ReadAnswers::All => true,
+            };
+            if eligible && waiting.reply.kind() == TypeId::of::<T>() {
                 replies.push(waiting.reply.clone());
                 false
             } else {
@@ -956,10 +983,10 @@ unsafe impl<T: Data> Param for Offers<'_, T> {
     type Item<'a> = Offers<'a, T>;
     fn describe(name: &str, list: &mut ParameterList) {
         list.writer::<Book>(name);
-        list.0.2.push(TypeId::of::<T>());
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.book.clone_from(&context.candidate.state.offers);
+        state.read = context.read_answers;
         state.allowed.clone_from(&context.candidate.deal_names);
         state.roster.clone_from(&context.candidate.state.roster);
         state.away = context.candidate.state.away;

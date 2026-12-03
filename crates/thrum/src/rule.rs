@@ -106,6 +106,7 @@ pub(crate) struct ReadContextParts<'a> {
     pub(crate) run: u64,
     pub(crate) stage: crate::scene::Landing,
     pub(crate) names: &'a Arc<crate::scene::Names>,
+    pub(crate) read_answers: crate::input::offer::ReadAnswers,
     pub(crate) player: Option<(crate::Player, Option<crate::Entity>)>,
 }
 
@@ -253,6 +254,7 @@ macro_rules! functions {
                             stage: parts.stage,
                             names: parts.names,
                             player: parts.player,
+                            read_answers: parts.read_answers,
                         };
                         {
                             let world = context.world.read();

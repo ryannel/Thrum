@@ -95,11 +95,10 @@ impl TestGame {
         clippy::print_stderr,
         reason = "publish the game-maker diagnostic in the hosted game"
     )]
-    fn record_pending_input_waits(&mut self) {
+    fn record_pending_command_waits(&mut self) {
         let state = &self.authority.state;
         let screen = &mut self.screen;
         if !state.paused() {
-            screen.warned_replies.clear();
             screen.warned_commands.clear();
             return;
         }
@@ -126,38 +125,23 @@ impl TestGame {
                 screen.diagnostics.push(message);
             }
         }
-        for reply in state.offers.waiting() {
-            let Some(name) = state.offers.warned_type(reply) else {
-                continue;
-            };
-            if self
-                .authority
-                .program
-                .paused_offer_reader(state.scene, state.phase, reply.kind())
-            {
-                continue;
-            }
-            if screen.warned_replies.insert(reply.key()) {
-                let message = format!(
-                    "{name}: the answer is waiting for the game to resume. To read it during the pause, use .even_when_paused() on its rule."
-                );
-                if self.hosted {
-                    eprintln!("{message}");
-                }
-                screen.diagnostics.push(message);
-            }
-        }
     }
 
     #[expect(
         clippy::print_stderr,
         reason = "publish the game-maker diagnostic in the hosted game"
     )]
-    pub(super) fn record_offer_losses(&mut self) {
-        for name in self.candidate.offer_losses.drain(..) {
-            let message = format!(
-                "{name}: the choice was lost unread. Call accept in an unfiltered scene rule on resume or in an eligible rule marked .even_when_paused() on admission. Phase blocks, during, every and when still apply with .even_when_paused()."
-            );
+    pub(super) fn record_offer_notices(&mut self) {
+        use crate::input::offer::OfferNotice;
+        for notice in self.candidate.offer_notices.drain(..) {
+            let message = match notice {
+                OfferNotice::Waiting(name) => format!(
+                    "{name}: the answer is waiting for the game to resume. To read it during the pause, call accept on admission in an eligible rule marked .even_when_paused()."
+                ),
+                OfferNotice::LostUnread(name) => format!(
+                    "{name}: the choice was lost unread. Call accept in an unfiltered scene rule on resume or in an eligible rule marked .even_when_paused() on admission. Phase blocks, during, every and when still apply with .even_when_paused()."
+                ),
+            };
             if self.hosted {
                 eprintln!("{message}");
             }
@@ -176,7 +160,7 @@ impl TestGame {
         sample_alpha: Option<f32>,
         viewport: Option<[f32; 2]>,
     ) -> Result {
-        self.record_pending_input_waits();
+        self.record_pending_command_waits();
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;

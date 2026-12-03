@@ -409,3 +409,237 @@ fn first_replies_at_or_after_deadline_or_after_phase_end_never_award() -> Result
     ended.go_to_phase(Stage::Wave)?;
     rejects(&mut ended, 1)
 }
+
+#[test]
+fn unmarked_phase_entry_runs_without_taking_a_paused_answer() -> Result {
+    let mut game = Game::new("Paused phase entry")
+        .max_entities(16)
+        .resource(Ledger::default())
+        .scene(|scene: &mut Scene| {
+            scene.phases(Stage::Intermission);
+            scene.phase(Stage::Intermission).on_enter(open_and_request);
+            scene.phase(Stage::Wave).on_enter(take_upgrades);
+            scene.rules(take_upgrades);
+            scene.each_frame(view);
+        })
+        .test()?;
+    let offer = id(&game)?;
+    game.screen().picture(true)?;
+    game.screen().reply(offer, Upgrade::Speed);
+    game.step()?;
+    tick(&mut game, 0)?;
+    assert_eq!(game.phase::<Stage>()?, Stage::Wave);
+    assert_eq!(game.resource::<Ledger>()?.reader_ticks, 1);
+    check_awards(&game, &[])?;
+    check_screen(&mut game, offer, &CARDS, "Sending");
+
+    resume(&mut game)?;
+    let award = [(Player::FIRST, offer, Upgrade::Speed, Tick::test(1).number())];
+    check_awards(&game, &award)?;
+    game.step()?;
+    check_awards(&game, &award)
+}
+
+#[test]
+fn a_marked_reader_cannot_take_a_reply_from_a_previous_paused_tick() -> Result {
+    let mut game = Game::new("Later marked reader")
+        .max_entities(16)
+        .resource(Ledger::default())
+        .scene(|scene: &mut Scene| {
+            scene.phases(Stage::Intermission);
+            scene.phase(Stage::Intermission).on_enter(open_and_request);
+            scene
+                .phase(Stage::Wave)
+                .rules(take_upgrades.even_when_paused());
+            scene.rules(take_upgrades);
+            scene.each_frame(view);
+        })
+        .test()?;
+    let offer = id(&game)?;
+    game.screen().picture(true)?;
+    game.screen().reply(offer, Upgrade::Speed);
+    game.step()?;
+    assert_eq!(game.phase::<Stage>()?, Stage::Wave);
+    check_awards(&game, &[])?;
+
+    game.pause();
+    // A duplicate must not make the older answer fresh.
+    game.screen().reply(offer, Upgrade::Shield);
+    game.step()?;
+    tick(&mut game, 0)?;
+    assert_eq!(game.resource::<Ledger>()?.reader_ticks, 1);
+    check_awards(&game, &[])?;
+    check_screen(&mut game, offer, &CARDS, "Sending");
+
+    resume(&mut game)?;
+    check_awards(
+        &game,
+        &[(Player::FIRST, offer, Upgrade::Speed, Tick::test(1).number())],
+    )
+}
+
+#[test]
+fn a_marked_reader_gets_only_the_fresh_answer_when_old_and_new_are_pending() -> Result {
+    let mut game = Game::new("Mixed admission")
+        .max_entities(16)
+        .resource(Ledger::default())
+        .scene(|scene: &mut Scene| {
+            scene.phases(Stage::Intermission);
+            scene
+                .phase(Stage::Wave)
+                .rules(take_upgrades.even_when_paused());
+            scene.on_enter(open_default);
+            scene.rules((marked_transition.even_when_paused(), take_upgrades));
+            scene.each_frame(view);
+        })
+        .test()?;
+    let second = game.join()?;
+    let offer = id(&game)?;
+    game.screen().picture(true)?;
+    game.screen().reply(offer, Upgrade::Speed);
+    game.run(|mut ledger: ResMut<'_, Ledger>| ledger.request_wave = true)?;
+    game.step()?;
+    assert_eq!(game.phase::<Stage>()?, Stage::Wave);
+    check_awards(&game, &[])?;
+
+    game.screen().reply_for(second, offer, Upgrade::Shield);
+    game.step()?;
+    tick(&mut game, 0)?;
+    let fresh_award = (second, offer, Upgrade::Shield, Tick::test(0).number());
+    check_awards(&game, &[fresh_award])?;
+    assert_eq!(
+        pending(&mut game, Player::FIRST)?,
+        Some((offer, CARDS.to_vec()))
+    );
+    assert!(pending(&mut game, second)?.is_none());
+    assert_eq!(wait_notices(&mut game), 1);
+
+    resume(&mut game)?;
+    check_awards(
+        &game,
+        &[
+            fresh_award,
+            (Player::FIRST, offer, Upgrade::Speed, Tick::test(1).number()),
+        ],
+    )
+}
+
+fn wait_notices(game: &mut TestGame) -> usize {
+    game.screen()
+        .diagnostics()
+        .iter()
+        .filter(|message| message.contains("Upgrade") && message.contains("answer is waiting"))
+        .count()
+}
+
+#[test]
+fn a_registered_reader_that_does_not_take_the_reply_cannot_hide_its_notice() -> Result {
+    fn not_yet() -> bool {
+        false
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are supplied by value"
+    )]
+    fn observe_only(offers: Offers<'_, Upgrade>) {
+        // This marked rule actually runs but only looks at the hand.
+        assert!(offers.pending(Player::FIRST).is_some());
+    }
+
+    for config in [0, 1, 2, 3] {
+        let mut game = Game::new("Uncollected answer")
+            .max_entities(16)
+            .resource(Ledger::default())
+            .scene(move |scene: &mut Scene| {
+                scene.phases(Stage::Intermission);
+                let _ = scene.phase(Stage::Wave);
+                scene.on_enter(open_default);
+                match config {
+                    0 => scene.rules(take_upgrades.during(Stage::Wave).even_when_paused()),
+                    1 => scene.rules(take_upgrades.when(not_yet).even_when_paused()),
+                    2 => scene.rules(take_upgrades.every(seconds(1)).even_when_paused()),
+                    _ => scene.rules(observe_only.even_when_paused()),
+                }
+                scene.each_frame(view);
+            })
+            .test()?;
+        let offer = id(&game)?;
+        game.screen().picture(true)?;
+        game.screen().reply(offer, Upgrade::Speed);
+        game.step()?;
+        check_awards(&game, &[])?;
+        check_screen(&mut game, offer, &CARDS, "Sending");
+        game.screen().picture(true)?;
+        game.step()?;
+        game.screen().picture(true)?;
+        assert_eq!(wait_notices(&mut game), 1, "reader configuration {config}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_successor_hand_is_dealt_in_the_tick_the_unread_front_closes() -> Result {
+    fn next_hand(_: Asked) -> [Upgrade; 1] {
+        [Upgrade::Speed]
+    }
+
+    fn open_queue(
+        mut offers: Offers<'_, Upgrade>,
+        mut ledger: ResMut<'_, Ledger>,
+        mut phase: PhaseMut<'_, Stage>,
+    ) {
+        ledger.id = offers.open(
+            Offer::to(Player::FIRST)
+                .choices([Upgrade::Shield])
+                .until_phase_ends(),
+        );
+        offers.open(Offer::to(Player::FIRST).choices_with(next_hand));
+        assert!(phase.go_to(Stage::Wave));
+    }
+
+    // Render the live hand even after dismissing the modal.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "frame parameters are supplied by value"
+    )]
+    fn show_hand(mut ui: Ui<'_>, hand: MyOffer<'_, Upgrade>) {
+        if let Some(hand) = hand.open() {
+            for card in hand.choices() {
+                ui.text(format!("Visible {card:?}"));
+            }
+        }
+    }
+
+    let mut game = Game::new("Deal at loss")
+        .max_entities(16)
+        .resource(Ledger::default())
+        .scene(|scene: &mut Scene| {
+            scene.deals(next_hand);
+            scene.phases(Stage::Intermission);
+            scene.phase(Stage::Intermission).on_enter(open_queue);
+            let _ = scene.phase(Stage::Wave);
+            scene.rules(take_upgrades.during(Stage::Intermission));
+            scene.each_frame(view);
+            scene.each_frame(show_hand);
+        })
+        .test()?;
+    let offer = id(&game)?;
+    game.screen().picture(true)?;
+    game.screen().reply(offer, Upgrade::Shield);
+    game.step()?;
+    check_screen(&mut game, offer, &[Upgrade::Shield], "Sending");
+    assert!(!game.screen().has_text("Visible Speed"));
+
+    game.screen().key(Key::Escape, true);
+    game.screen().key(Key::Escape, false);
+    game.screen().picture(true)?;
+    game.step()?;
+    // Observe the first picture after resume, before any manual operation
+    // or a further tick could make up for a late deal.
+    assert!(game.screen().has_text("Visible Speed"));
+    assert!(!game.screen().has_text("Visible Shield"));
+    losses(&mut game, 1);
+    tick(&mut game, 1)?;
+    check_awards(&game, &[])
+}
