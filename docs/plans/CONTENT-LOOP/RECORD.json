@@ -21,7 +21,10 @@
       "output": 2230,
       "turns": 1
     },
-    "at": "2026-12-01T15:22:07Z"
+    "at": "2026-12-01T15:22:07Z",
+    "items_owed": [
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -730,6 +733,16 @@
         "checked": "ec667593c61830334f870602a26dcdb79c8b390c",
         "at": "2026-12-02T14:14:21Z"
       }
+    },
+    "WP8": {
+      "definitions": "1c141840f283d61032a32cfc63c2411eee13da31d05f3cd6ecad9f3577df4aad",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Fix a disk leak in a test. examples/v1-game/tests/lent_products_gpu.rs (around line 530, format \"thrum-lent-{}-{compress",
+        "at": "2026-12-03T07:53:58Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -768,11 +781,15 @@
     {
       "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-01T15:12:14Z"
+    },
+    {
+      "task": "Fix a disk leak in a test. examples/v1-game/tests/lent_products_gpu.rs (around line 530, format \"thrum-lent-{}-{compressed}-{consumer_first}\", and the sibling overlap and coupled roots at 383 and 724) writes a ~145 MB folder under the system temp dir on every run and never removes it. 153 of them (19 GB) had piled up in two days from merge checks and main checks. Make every such root removed when the test ends, pass or fail (a drop guard or tempfile::TempDir), and check crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs line 60 the same way. Put it in the work package of the module that owns these tests, as a small fix item; no other behaviour change.",
+      "at": "2026-12-03T07:53:58Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-01T15:12:14Z"
+    "host": "claude",
+    "at": "2026-12-03T07:53:58Z"
   },
   "design_history": [
     {
