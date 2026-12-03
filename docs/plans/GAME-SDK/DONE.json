@@ -851,6 +851,35 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP33",
+      "name": "A test clicks what its screen shows, and a choice made under a pause is kept",
+      "status": "not_started",
+      "quality_bar": "Windowless behaviour only, held to sections 6 and 13 of the design as written. Nothing here is judged by eye.",
+      "items": [
+        {
+          "id": "WP33.1",
+          "statement": "Through `TestScreen`, in small games whose button handlers each set a `Screen` value and send a command that a rule reads, seven cases each read what the call returned, the `Screen` values and what reached the rule. 1. A status-display button whose handler opens a modal: `click` returns Ok and the modal is shown. 2. With that modal open, `click` on a status-display button behind it fails naming the button, its handler has not run and nothing reaches the rule. 3. A modal and the display behind it each hold an enabled button labelled Confirm: `click(\"Confirm\")` runs the modal's handler and not the other. 4. Two enabled buttons of one label in one group, with no modal: `click` fails as matching more than one, and neither handler has run. 5. A pending key turns the page during the first picture, so the second describes Speed where Shield was found: `click(\"Shield\")` and, with keyed cards, `choose(\"Shield\")` each fail naming Shield, and nothing reaches the rule. 6. Escape opens a menu in the frame function that describes it: `click(\"Resume\")` straight after the key, with no question between, presses Resume. 7. After an explicitly discarded picture, the last one submitted is still what is clicked: where the discarded picture would show button B in place of A, `click(\"B\")` fails as not there; and where it inserts keyed card C between keyed cards A and B, `choose(\"B\")` gives B's value. Guard: isolated prebuilt games with no window and no tick needed to see a handler's effect.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_actions::/)' --no-tests=fail",
+          "ask": "Follow `click` and `choose` from the call to the control's `clicked()` or `chosen()`. Is the target found only among the controls of a completed picture, with a modal's controls alone in reach while one is shown? Is the press given to the next picture by control identity, and taken only where the label or key still matches? Is there any path on which a control takes a named press while the picture that describes it is still being built, or on which a call that returns an error has run a handler?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP33.2",
+          "statement": "An offer to one player holds one choice and expires at game tick 1. Under a pausing modal at game tick 0 the player's answer is admitted, its only reader is a rule not marked `.even_when_paused()`, and the screen shows Sending. After the pause ends the reader is given that answer once, at game tick 1, and nothing at tick 2. With the deadline at tick 2 the reader is given the same, at the same tick. An `until_phase_ends` offer answered the same way, whose phase ends while the answer waits, gives its answer once on the first tick after the pause. A reply first sent after the deadline, and one first sent after the phase has ended, award nothing. Guard: isolated prebuilt games, explicit ticks, and the award with its tick read back from a resource.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^held_answers::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
       "status": "in_progress",

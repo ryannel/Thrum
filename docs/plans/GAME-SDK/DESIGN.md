@@ -998,7 +998,8 @@ so.
     other. It reads the commands and answers its signature names. So which inputs share a tick shows: two
     commands admitted in one tick are read by one run, and two admitted in successive ticks by two runs, at
     the same game's tick. A command or an answer no such rule takes waits in the world for the pause's end
-    and is read once then.
+    and is read once then. An answer that waits
+    [holds its offer open](#6-commands-offers-and-requests) until it is read.
   - A scene request lands, and ends the pause.
 - **A save is no input, so a pause never stands in its way.**
   [Its capture](#10-content-assets-saves-and-settings) reads the world as last committed, and no tick is
@@ -1179,6 +1180,14 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   joiner and a reconnecting player are shown theirs, and the cards stay until the answer has landed.
 - `accept` gives the answers admitted this tick: one for each player and offer, from a player it was put to,
   for a choice it held, while it was open. Anything else is dropped.
+- **An answer is judged once, in the tick that admits it, and from then it holds its offer open.** Where
+  [a pause](#4-scenes-phases-time-and-pause) keeps it waiting, that player's part in the offer stays as it
+  was, cards and all, until `accept` has given the answer. An `.expires(..)` deadline or an
+  `.until_phase_ends()` boundary that falls between the two waits for that read, and closes that player's
+  part once it is made. So a choice the screen showed as sent is never lost to the clock. A reply that
+  first arrives at or after the deadline, or after the boundary, is dropped as before. A rule's `close`,
+  the scene's end and the player's leaving end the offer at once, and an answer still waiting on it goes
+  with it.
 - **An offer stays open until it is answered**, unless it says `.expires(..)` or `.until_phase_ends()`. It
   ends with its scene, and a player's part in it when they leave. So a level-up earned in one wave is still
   there in the next, and an answer in flight across a change of phase lands.
@@ -2042,8 +2051,41 @@ panel, the Chrome page and parameter files work as they do today, and the profil
   digest. `game.run` registers nothing, so [it takes a function pointer](#1-a-game-one-crate-one-package-one-value)
   in a test of any game.
 - **`TestScreen`** runs the scene's frame functions for one player against the world as it stands, with no
-  renderer, so a test can open a pause menu, pick an upgrade card and see `offer.status()` change. Each call
-  on it is one picture.
+  renderer, so a test can open a pause menu, pick an upgrade card and see `offer.status()` change.
+- **A question is one picture, and a click or a choice is two, as on a display.** `has_text` and the other
+  questions run the frame functions once and answer from that picture. `click(label)` and `choose(key)`
+  first run the picture a question runs, which is the one the player is looking at, and find their control
+  among the controls it shows. Then they run one more, in which that control's `clicked()` or `chosen()` is
+  true: a display hands a press to the picture after the one it landed on, and
+  [the live adapter](#9-frame-functions-looks-and-the-interface) does the same. Neither picture moves the
+  screen's clock. An input a test gave that no picture has yet seen is seen by the first of the two, as a
+  key pressed before the click would be.
+  - **The control is found in a whole picture, never in one still being described.** While the picture
+    holds a modal, only the modal's controls can be found, and a control behind it fails the call. A label
+    or a key that no control in reach has, that two have, or whose control is disabled fails the call too.
+    Each failure names the target and which of these it was, and runs no second picture.
+  - **The second picture gives the press to the control that was found and to no other.** It is that
+    control where it has the found control's [identity](#9-frame-functions-looks-and-the-interface) and
+    still has the label or the key asked for. Where the second picture describes no such control, because
+    the first picture's own frame functions turned the page, nothing is pressed and the call fails with
+    the target.
+  - **So `Ok` means the named control was pressed, once, and an error means nothing was.** After an error
+    no handler has run for the call, and no command, answer, request or `Screen` value has changed by it.
+    A button whose handler opens a modal is pressed like any other: the call succeeds and the next question
+    sees the modal.
+  - After a picture the test explicitly discarded, the screen still shows the last one submitted.
+    Questions answer from it, and a click or a choice is found in it with no new first picture.
+- **`TestScreen` carries a modal's few routing rules, and no layout.** A game built with the default
+  features off [links no interface crate](#one-crate-with-versions-and-features), so `TestScreen` cannot
+  use `GAME-UI`'s router. For the column an SDK modal is, it holds these of
+  [`GAME-UI`'s rules](../GAME-UI/DESIGN.md#7-focus), and a test may rely on these and no others:
+  - A modal that opens gives focus to its first enabled control.
+  - Up and Down move focus by one enabled control and stay at the ends. Left and Right have no candidate.
+    Tab walks on and wraps. Enter and Space press the focused control.
+  - While a modal is open nothing outside it is focused or pressed. With no modal open the interface takes
+    no key.
+  - Hover, hit boxes, a press that slides off its control, touch and the focused style need a layout. They
+    are `GAME-UI`'s, and are proved through the window on each target.
 - **`game().test_match()`** is a host and its peers in one process, each with a world of its own, stepped in
   simulated time over `SESSION`'s rehearsal. It proves a late join, a slow peer, a choice made twice and a
   dropped link, in 2D and in 3D.
@@ -2592,7 +2634,7 @@ thrum::Result<T>, thrum::Error:  one error enum, each variant with a stable code
 | Reading | `get::<T>(e)`, `resource::<T>()`, `phase::<P>()`, `scene::<S>()`, `in_scene::<S>()`, `count::<F>()`, `alive(e)`, `disabled(e)`, `world2d(e)`, `world3d(e)`, `level2d()`, `content::<T>(id)`, the record a rule would read, `events::<E>()` since the last call, `offer::<T>(player)`, `missing_assets()` |
 | Changing | `spawn(..)`, `despawn(e)`, `set(e, component)`, `set_resource(value)`, `go_to(scene)`, `go_to_phase(p)`, `run(rule)`, which takes a rule function or a closure with a rule's parameters, so a test hands it a value, and returns what it returns |
 | Saves | `save::<T>()`, which runs the capture and returns the save; `restore(scene, save)`; `saved::<T>()`; `slot::<T>(slot)`, what a slot holds; `profile::<T>(player)` |
-| The screen | `screen()`, or `screen_of(player)`: a `TestScreen`. Each call on it runs the scene's frame functions once, as one picture, and then acts or answers: `click("Resume")`, which fails on a control that is disabled or not there; `choose(key)`; `press(Menu::PAUSE)`; `move_pointer(dx, dy)`; `has_text(..)`; `find(key)`; `camera2d()`; `camera3d()`; `bursts()`. `advance(seconds)` runs pictures for that long on the screen's own clock, with no tick stepped, so an eased camera arrives |
+| The screen | `screen()`, or `screen_of(player)`: a `TestScreen`. Each call on it runs the scene's frame functions once, as one picture, and then acts or answers: `press(Menu::PAUSE)`; `move_pointer(dx, dy)`; `has_text(..)`; `find(key)`; `camera2d()`; `camera3d()`; `bursts()`. `click("Resume")` and `choose(key)` find their control in that picture and run a second that presses it, [as section 13 says](#13-tests-without-a-window-recordings-and-pictures): each fails, with nothing pressed, on a control that is disabled, not there, behind a modal, or one of two that match. `advance(seconds)` runs pictures for that long on the screen's own clock, with no tick stepped, so an eased camera arrives |
 | Recordings | `play_recording(file)`, which leaves the game where the run ended |
 
 | Call | Returns | Notes |
@@ -5661,7 +5703,7 @@ measurement or a collapse:
 
 ## The work packages
 
-Thirty-two, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+Thirty-three, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -5679,6 +5721,12 @@ publish, saves, the match and hosting follow, in the order they had among themse
 started work package built changes. WP4 is parked, because work packages run
 in order and it waits for two work packages of other modules that have not started. It keeps its items but
 WP4.2, which is WP28.1.
+
+**WP33 was split from WP6 on 3 December 2026 and is built before it.** WP6's code is merged, and four reviews
+each found a new fault in the same two places: how `TestScreen` gives a click to a control, and what becomes
+of an answer that waits for a pause's end. Sections [13](#13-tests-without-a-window-recordings-and-pictures)
+and [6](#6-commands-offers-and-requests) now settle both, WP33 builds them on WP6's code with nothing
+drawn on a screen, and WP6 is then proved and reviewed whole, with its items as they were.
 
 **What moved with the order.** A proof is listed under the first work package that has everything it uses,
 and the dev link now comes before the match, recordings, the simulator, export and sound. So:
@@ -5713,6 +5761,7 @@ each capture by its own two ticks and fraction.
 | WP22 | [Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows](#compiler-arguments-for-compile-error-fixtures-wp22) | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
 | WP23 | [The tool](#the-tool): `thrum`, installed with no engine checkout, with `new`, `run` for the Mac and for Chrome, `check` and `shot`; the `2d` and `platformer` templates; a restart on a saved source file into the scene the game had reached, with whatever value a rule entered it with and with every handle that value carries still naming nothing, and into the starting scene with a line that says why where the rebuilt game cannot return to it; the tool and the crate held to one version at each command's dispatch; every command a message or a guide names, as a maker outside the checkout can run it; and the book's first chapters, from installing to a first sprite on screen, with the guard that keeps a chapter clear of the engine's internals, the opening line of the two sprite guides and the README's line for a game maker | Its own WP3 |
+| WP33 | On WP6's merged code, with no window: [a click or a choice by name](#13-tests-without-a-window-recordings-and-pictures) found in a whole picture and pressed in the next, with a modal's routing rules, and [an answer that holds its offer open](#6-commands-offers-and-requests) until it is read | Nothing |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu). The `ui` feature, the `top-down` template, and the book's chapter with the opening line of the interface guide | `GAME-UI:WP4` |
 | WP28 | [The dev link](#the-dev-link) for a game played alone, both its ends, proved on a game with no window: committed reads, dev edits, input, time and the tick's profile, with its profiling work counted; and settings whole, which are local settings with their storage, a local setting on the panel and a shared setting's admitted edit, as WP28.1, which was WP4.2 | Its own WP23, for the tool a game's link reaches |
 | WP29 | [The tools page](#the-tools-page), opened by a key: its entities, profile and settings parts beside a game on the Mac and in Chrome, with the link attached to the game in the Mac window and in the Chrome page through the tool's own server, the frame's profile over it, and the book's chapter | Its own WP28, and WP6 for the `top-down` template's crowd its proof tunes |
@@ -5852,6 +5901,17 @@ first work package that has everything it uses, so no item waits on a later one.
   `players.face` for a player, after which a later rule of that tick reads the new heading, a frame sampled
   before it turns the heading only by what the mouse moved since, and the rig cuts to it. And example B's
   ball, steered by the keys on the Mac and in Chrome.
+- **WP33:** a button on the status display whose handler opens a modal, clicked by name, which succeeds
+  and shows the modal; a button behind that open modal, whose click fails with nothing run; a modal and the
+  display behind it that each hold a button of one label, where the click presses the modal's; two enabled
+  controls of one label in reach, where the click fails and neither handler runs, read from a `Screen` value
+  each would set; a page a pending key turns during the first picture, where the click and the keyed choice
+  each fail and nothing is delivered; a key that opens a menu followed at once by a click on the menu's
+  button; a click and a keyed choice after an explicitly discarded picture, each found in the last one
+  submitted; an answer admitted under a modal's pause to an offer whose deadline is the first tick after
+  the pause, read once then by an unmarked rule; the same for an `until_phase_ends` offer whose phase ends
+  while the answer waits; and a reply first sent after the deadline, or after the phase has ended, which
+  is dropped.
 - **WP6:** an offer answered twice, answered late, answered for a bot by a rule, and shown to a player who
   joins while it is open; three offers opened to one player in one tick, shown and answered one at a time in
   the order opened; a command sent in a dropped picture, admitted once; a `request.scene` the scene does not
@@ -6519,7 +6579,7 @@ in place of each prefab and a plain position in place of `Transform2d`.
     WP30's first reload. The fallback is the restart in the same scene, which WP23 already gives.
 27. **Docs written a chapter at a time do not make a book.** WP25 and WP8 read it whole, the second with
     fresh agents, and what they find is planned from their reports.
-28. **This module is one lane of thirty-two work packages.** The game is served in order, and a later
+28. **This module is one lane of thirty-three work packages.** The game is served in order, and a later
     requirement waits for the ones before it. If that proves too slow, the tool can become a module of its
     own with its own builder: it is a crate apart, and the seam is [the dev link](#the-dev-link) and the
     launch contract. That is the lead's and the owner's call, and is not planned.
@@ -6698,7 +6758,21 @@ the library stays `thrum`. Nothing is published or tagged and no licence is adde
 tracked manifests, the registry of WP24.2 is a folder on this Mac, and the workspace's version stays where it
 is.
 
-**WP6.** WP3 supplies the play context, pointer capture and solo pause.
+**WP33.** WP6's code is on the main branch, and WP33 changes two places in it. `TestScreen::activate` in
+`crates/thrum/src/game/screen.rs` hands a named target to `ButtonView::clicked` in
+`crates/thrum/src/frame/ui.rs`, which takes it on the first control that matches while the picture is
+still being described. So a control behind a modal described later takes it, and what its handler wrote
+to a `Screen` value stays after the call fails. The path taken after an explicitly discarded picture
+already finds the control among the submitted controls and presses it by identity, as `Interface::key`
+does for Enter and as `game/play/hosted/interface.rs` does on a screen: that becomes the only path, after
+the picture a question runs. `test_screen::an_action_resolves_and_activates_one_picture_even_when_the_next_picture_changes`
+holds the old rule, one picture and Shield delivered, and is rewritten to the new one. In
+`crates/thrum/src/input/offer.rs`, `Book::admit` judges a reply and `Offers::accept` judges it again
+against the offers still open, after `Book::synchronize` has removed an expired offer and `Book::end_phase`
+a phase's. WP6.2's cases stay as they pass today. WP33 runs none of WP6's inspections.
+
+**WP6.** WP33 is built first, and nothing else of the fourth review is open: prove WP6.4 and WP6.6 again
+on WP33's code. WP3 supplies the play context, pointer capture and solo pause.
 [GAME-UI WP4](../GAME-UI/DESIGN.md) supplies focus, hit testing and input routing for the submitted layout.
 Example E's card loop serves the live insertion in WP6.7: offer A, B and C from the start, declare only A
 and B first, then insert C between them while B has focus. The windowless roster exercises a returning

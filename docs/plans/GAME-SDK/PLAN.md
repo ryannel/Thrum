@@ -15,34 +15,28 @@ First read [the game at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN
 - Assumption: SDK work packages never take a builder V1 is waiting for.
 - Assumption: your yes to 3D collision queries brings [camera pitch and a boom that avoids the level](DESIGN.md#camera-pitch-and-rigs).
 - Assumption: your yeses need two engine modules, `SIM-3D` and `AUDIO`.
-- Assumption: a pad works on the Mac and in Chrome. The phone stays touch-only.
-- Assumption: you judge a pad's feel and a game's sound once, in WP19.
+- Assumption: a pad works on the Mac and in Chrome, the phone stays touch-only, and you judge a pad's feel and a game's sound once, in WP19.
 - Assumption: [round 4's smaller additions](DESIGN.md#what-round-4-found) are wanted.
 - Assumption: a save's kept entities return under their kept parents, and a relic on a player's back on the ground.
 - Assumption: a terrain is drawn and stood on from one source, and a level may place things drawn and not solid.
 - Assumption: in 3D, an edit to a mesh's or terrain's shape waits for the next start; one to its look is redrawn at once.
-- Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a player's screen. One the match service starts keeps no save.
-- Assumption: only a named function draws from `Random` or deals an offer, and a scene lists those that deal. A closure or pointer that does either is refused, as are two such functions sharing a name.
-- Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted.
-- Assumption: a draw is the same in every build by one compiler version, and may differ under another.
+- Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a screen and no dev edit. Its shared settings come from the lowest seat's machine. One the match service starts keeps no save.
+- Assumption: only a named function draws from `Random` or deals an offer, and a scene lists its dealers. A closure or pointer doing either is refused, as are two such functions of one name.
+- Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted. A draw is the same in every build by one compiler version, and may differ under another.
 - Assumption: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
 - Assumption: a phase's length is fixed before its enter functions run, so `lasts` cannot read their setup.
 - Assumption: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` restarts.
-- Assumption: at a game's crate root only the module is named `rules`.
-- Assumption: a separate rules library needs a crate name distinct from the game's other linked targets.
-- Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
+- Assumption: at a game's crate root only the module is named `rules`. A separate rules library needs a crate name distinct from the game's other linked targets, and a test, or a program Cargo built alone, is held to it only when the check next runs.
 - Assumption: 3D work packages follow the 2D and online ones the swarm game needs.
 - Assumption: `thrum mcp` (WP32), then WP24, follow the tools page; until WP24 a game names `thrum` by a revision.
 - Assumption: a guide stands alone by its guard, and fresh readers judge the book in WP25 and WP8.
-- Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, because crates.io's `thrum` is someone else's. Publishing and the licence are yours.
+- Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, as crates.io's `thrum` is taken. Publishing and the licence are yours.
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
 - Assumption: the command is `thrum`. `cargo play` stays the engine checkout's alias until WP10.
 - Assumption: code hot reload restarts the game, patching nothing; matches refuse it. The Mac reloads inside its window's process; an engine rebuild reopens the window. An out-of-range setting takes the nearer end.
 - Assumption: a reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and open offer's function the world names. Otherwise its scene restarts, saying why.
-- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab asking something else of its spawn counts as gone.
-- Assumption: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`.
+- Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab asking something else of its spawn counts as gone. The person playing stays the same `Player`, and every bot or guest the old run seated is `Gone`.
 - Assumption: an agent's windowless game is drawn offscreen, needing the GPU but no screen.
-- Assumption: a windowless host takes no dev edit. Its shared settings come from the lowest seat's machine.
 - Assumption: the inspector, profiles and network panel open as a browser page beside the game, from a key.
 - Assumption: an invite code arrives by a link, a paste or a launch argument. The link is the game's `.page(url)` address plus the code; no page, no link. Typing one waits for the text field.
 - Assumption: a Mac app export is unsigned, the Xcode project runs on the simulator only, and the book's site builds into a folder. Signing and hosting are yours.
@@ -75,11 +69,15 @@ First read [the game at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN
 
 [Design](DESIGN.md#compiler-arguments-for-compile-error-fixtures-wp22)
 
-## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
+## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen: done
 
-Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md).
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 
-## WP23 A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout
+## WP23 A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout: done
+
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
+
+## WP33 A test clicks what its screen shows, and a choice made under a pause is kept
 
 ## WP6 A game shows a status display, a menu and a modal choice, worked by key, pointer and touch
 

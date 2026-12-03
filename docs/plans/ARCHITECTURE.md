@@ -3610,7 +3610,7 @@ For [track 8](#track-8-what-the-first-outside-game-asked-for), each recorded as 
     3D sooner. Later on 2 December the owner put a game played alone first, so after WP3 come the tool
     (WP23), the interface (WP6) and the dev link with its tools page (WP28, WP29), ahead of the match and
     hosting. `thrum mcp` (WP32) follows the page, so the inspector waits for nothing of it. WP24 follows them, which is the planner's reading: the owner can ask for it straight after WP6.
-52. **One lane.** `GAME-SDK` now holds thirty-two work packages, built one at a time. The tool could be a module
+52. **One lane.** `GAME-SDK` now holds thirty-three work packages, built one at a time. The tool could be a module
     with a builder of its own, at the price of two builders in `crates/thrum`. The plan keeps one module, as
     the lead's task for it asked: an existing module first, and a new one only where nothing owns the work.
 53. **The vision and scope document** does not carry the owner's words of 2 December. Adding them is the
