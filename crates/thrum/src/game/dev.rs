@@ -170,7 +170,7 @@ impl TestGame {
                 hold.player == pending.player && pending.action.same_control(&hold.action)
             });
             let eligible = pending.eligible(screen);
-            if pending.action.edit.is_neutral() {
+            if matches!(pending.action.edit, ActionEdit::Release) {
                 if let Some(index) = previous {
                     let hold = link.actions.swap_remove(index);
                     if hold.eligible(screen) {
@@ -429,8 +429,9 @@ impl TestGame {
             .occupant(action.seat)
             .ok_or_else(|| Error::invalid("dev input", "no player in that seat"))?
             .player;
-        let (name, context) = self.sampler.validate_dev_control(player, &action)?;
+        let (name, context, edit) = self.sampler.validate_dev_control(player, &action)?;
         name.clone_into(&mut action.map);
+        action.edit = edit;
         let pending = &mut self
             .dev_link
             .as_mut()
@@ -443,7 +444,7 @@ impl TestGame {
             ));
         }
         let screen = &self.screen.input;
-        let epoch = (action.edit.is_neutral() || screen.accepts_play_presses())
+        let epoch = (matches!(edit, ActionEdit::Release) || screen.accepts_play_presses())
             .then(|| screen.binding_epoch(context))
             .flatten();
         pending.push(LinkedAction {

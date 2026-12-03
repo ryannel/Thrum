@@ -71,7 +71,7 @@ impl Sampler {
             .dev_control(
                 hold.player,
                 &hold.action,
-                &hold.action.edit.neutral(),
+                &crate::dev::ActionEdit::Release,
                 sampled,
             )
             .map(drop)
@@ -82,7 +82,11 @@ impl Sampler {
         &self,
         player: Player,
         action: &crate::dev::SeatAction,
-    ) -> crate::Result<(&'static str, Option<crate::InputContext>)> {
+    ) -> crate::Result<(
+        &'static str,
+        Option<crate::InputContext>,
+        crate::dev::ActionEdit,
+    )> {
         self.maps
             .clone()
             .dev_control(player, action, &action.edit, None)

@@ -673,3 +673,35 @@ fn asset_handles_round_trip_through_plain_optional_and_bounded_list_edits() {
         assert_eq!(game.request(read)["result"], new);
     }
 }
+
+#[test]
+fn linked_zero_turns_matches_the_mouse_and_only_release_restores_its_heading() {
+    let input =
+        |edit| json!({"request": "input", "seat": 0, "map": "Pad", "field": "aim", "edit": edit});
+    for turns in [-0.0, 0.0, 1.0] {
+        let mut mouse = Game::start(true, None);
+        let mut linked = Game::start(true, None);
+        for game in [&mut mouse, &mut linked] {
+            game.oracle("pointer_right");
+        }
+        let before = mouse.oracle("tick")["game"].take();
+        assert_eq!(before["facing"], json!([0, 1]));
+        assert_eq!(linked.oracle("tick")["game"], before);
+
+        mouse.oracle("pointer_left");
+        linked.request(input(json!({"kind": "steer", "x": turns})));
+        let turned = mouse.oracle("tick")["game"].take();
+        assert_eq!(turned["facing"], json!([1, 0]));
+        assert_eq!(linked.oracle("tick")["game"], turned, "{turns} turns");
+        assert_eq!(linked.oracle("rewind")["game"], before);
+        assert_eq!(linked.oracle("replay")["game"], turned);
+
+        // The linked heading stays at zero even while the mouse is still at 90°.
+        assert_eq!(linked.oracle("tick")["game"], mouse.oracle("tick")["game"]);
+        linked.request(input(json!({"kind": "release"})));
+        mouse.oracle("pointer_right");
+        let released = mouse.oracle("tick")["game"].take();
+        assert_eq!(released["facing"], json!([0, 1]));
+        assert_eq!(linked.oracle("tick")["game"], released);
+    }
+}

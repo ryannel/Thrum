@@ -151,7 +151,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             });
             dev_bindings.push(quote! {
                 stringify!(#field_name) => {
-                    ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
+                    let edit = ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
                     if let Some(input) = device {
                         ::thrum::__derive::BoundField::restore_device(
                             &mut self.#field_name,
@@ -159,7 +159,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                             input,
                         );
                     }
-                    Ok(())
+                    Ok(edit)
                 }
             });
             field_bindings.push(quote! {
@@ -210,7 +210,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                         field: &str,
                         #edit: &::thrum::__derive::ActionEdit,
                         #device: Option<&::thrum::__derive::DeviceInput<'_>>,
-                    ) -> ::thrum::Result {
+                    ) -> ::thrum::Result<::thrum::__derive::ActionEdit> {
                         match field {
                             #(#dev_bindings)*
                             _ => Err(::thrum::Error::invalid(field, "no input action by that name")),

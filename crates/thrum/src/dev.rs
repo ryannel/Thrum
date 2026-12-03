@@ -162,7 +162,7 @@ pub enum ActionEdit {
         #[serde(skip)]
         edge: bool,
     },
-    /// Release a held button.
+    /// Release a held button or give steering back to the device.
     Release,
     /// Press and release across the next sample.
     Press,
@@ -177,19 +177,9 @@ pub enum ActionEdit {
 }
 
 impl ActionEdit {
-    pub(crate) const fn neutral(self) -> Self {
-        match self {
-            Self::Steer { .. } => Self::Steer { x: 0.0, y: 0.0 },
-            _ => Self::Release,
-        }
-    }
-
-    pub(crate) fn is_neutral(self) -> bool {
-        self == self.neutral()
-    }
-
     pub(crate) fn direction(self) -> Result<(f32, f32)> {
         match self {
+            Self::Release => Ok((0.0, 0.0)),
             Self::Steer { x, y } if x.is_finite() && y.is_finite() => Ok((x, y)),
             _ => Err(Error::invalid(
                 "dev input",

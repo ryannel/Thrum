@@ -357,7 +357,7 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
         field: &str,
         _: &crate::dev::ActionEdit,
         _: Option<&crate::frame::input::DeviceInput<'_>>,
-    ) -> Result {
+    ) -> Result<crate::dev::ActionEdit> {
         Err(crate::Error::invalid(field, "no input action by that name"))
     }
 
@@ -422,7 +422,7 @@ pub trait LocalActions: crate::frame::input::ScreenActions + Default {}
 pub trait ActionField: Clone + Default {
     #[cfg(feature = "dev")]
     #[doc(hidden)]
-    fn dev_control(&mut self, _: &crate::dev::ActionEdit) -> Result {
+    fn dev_control(&mut self, _: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         Err(crate::Error::invalid(
             "dev input",
             "that value is not a bound action",
@@ -476,7 +476,7 @@ pub trait ActionField: Clone + Default {
 
 impl ActionField for Button {
     #[cfg(feature = "dev")]
-    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         match *edit {
             crate::dev::ActionEdit::Hold { edge } => {
                 self.held = true;
@@ -501,7 +501,7 @@ impl ActionField for Button {
                 ));
             }
         }
-        Ok(())
+        Ok(*edit)
     }
 
     const AXIS_BITS: usize = 3;
@@ -564,10 +564,14 @@ fn unpack_axis(cursor: &mut Cursor<'_>) -> Num {
 
 impl ActionField for Axis {
     #[cfg(feature = "dev")]
-    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         let (x, _) = edit.direction()?;
         *self = Self::of(x);
-        Ok(())
+        Ok(if x == 0.0 {
+            crate::dev::ActionEdit::Release
+        } else {
+            *edit
+        })
     }
 
     const AXIS_BITS: usize = 16;
@@ -589,10 +593,14 @@ impl ActionField for Axis {
 
 impl ActionField for Stick {
     #[cfg(feature = "dev")]
-    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         let (x, y) = edit.direction()?;
         *self = Self::toward(vec2(x, y));
-        Ok(())
+        Ok(if x == 0.0 && y == 0.0 {
+            crate::dev::ActionEdit::Release
+        } else {
+            *edit
+        })
     }
 
     const AXIS_BITS: usize = 32;
@@ -617,10 +625,11 @@ impl ActionField for Stick {
 
 impl ActionField for Heading {
     #[cfg(feature = "dev")]
-    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result {
+    fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         let (turns, _) = edit.direction()?;
         *self = Self::of(Angle::turns(turns));
-        Ok(())
+        // Zero turns is a direction, not a release.
+        Ok(*edit)
     }
 
     const AXIS_BITS: usize = 0;

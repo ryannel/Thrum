@@ -92,6 +92,7 @@ struct Clock {
     pressed: bool,
     fire: Button,
     axis: Num,
+    aim: Angle,
 }
 
 #[derive(Data)]
@@ -206,6 +207,8 @@ struct Pad {
     fire: Button,
     #[bind(Keys::A_D)]
     move_x: Axis,
+    #[bind(Mouse::look_x())]
+    aim: Heading,
 }
 
 fn cool(mut crowd: Query<'_, &mut Cooldown>) {
@@ -237,6 +240,7 @@ fn ordinary(
     clock.pressed = sample.fire.pressed;
     clock.fire = sample.fire;
     clock.axis = *sample.move_x;
+    clock.aim = sample.aim.angle();
 }
 
 #[expect(
@@ -316,6 +320,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             pressed: false,
             fire: Button::default(),
             axis: Num::ZERO,
+            aim: Angle::ZERO,
         })
         .scene(move |scene: &mut Scene<Room>| {
             scene.on_enter(|mut entities: Entities<'_>| {
@@ -388,6 +393,7 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
         "ordinary": clock.ordinary, "marked": clock.marked,
         "left": clock.left.num().to_float(), "seen_speed": clock.speed.to_float(),
         "speed": feel.speed.to_float(), "axis": clock.axis.to_float(),
+        "facing": [clock.aim.cos().round().to_i32(), clock.aim.sin().round().to_i32()],
         "held": clock.held, "pressed": clock.pressed, "fire_held": clock.fire.held,
         "fire_released": clock.fire.released,
         "fire_presses": clock.fire.presses, "bonus": pack.bonus,
@@ -431,6 +437,12 @@ fn fixture_command(
             game.screen().key(Key::D, true);
             game.step()?;
         }
+        "pointer_right" => {
+            game.screen().key(Key::J, false);
+            game.screen().pointer_captured(true);
+            game.screen().move_pointer(600.0, 0.0);
+        }
+        "pointer_left" => game.screen().move_pointer(-600.0, 0.0),
         "axis_down" => game.screen().key(Key::D, true),
         "axis_up" => game.screen().key(Key::D, false),
         "shop" => game.go_to(Shop { number: 91 })?,
