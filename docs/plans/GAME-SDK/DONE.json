@@ -885,7 +885,7 @@
     {
       "id": "WP6",
       "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GAME-UI:WP4"
       ],
@@ -908,7 +908,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review5/WP6.2.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
@@ -1004,19 +1004,7 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1,
-      "findings": [
-        {
-          "name": "Restoring a scene lets a previous offer ID claim a new award",
-          "item": "WP6.2",
-          "repeat": false
-        },
-        {
-          "name": "A bot can claim an offer opened after its deadline",
-          "item": "WP6.2",
-          "repeat": false
-        }
-      ]
+      "diagnoses": 1
     },
     {
       "id": "WP28",

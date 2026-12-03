@@ -2278,7 +2278,7 @@
         {
           "verdict": "fail",
           "commit": "686a1edc736c398eba4d2f37004236d18db1b3e8",
-          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review-5.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "fail",
@@ -2321,6 +2321,41 @@
             "turns": 1
           },
           "at": "2026-12-03T12:55:16Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "833b9c72cd4071f88a8e982dfd6c185c54d185c3",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "pass",
+            "WP6.10": "pass",
+            "WP6.11": "pass"
+          },
+          "summary": "WP6 passes all eleven items. A restored scene rejects an earlier scene\u2019s offer ID, an offer opened at its deadline awards nothing, and Rockfall, Skylark and the upgrade game carry the selected action through to the world on both Mac Metal and Chrome WebGPU.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 191710,
+            "cached": 14235776,
+            "output": 29447,
+            "turns": 1
+          },
+          "at": "2026-12-03T13:30:40Z"
         }
       ],
       "authorised": {
@@ -2365,7 +2400,14 @@
         }
       },
       "counted_from": "2026-12-03T07:38:56Z",
-      "counted_after": 4
+      "counted_after": 4,
+      "done": {
+        "by": "review",
+        "commit": "833b9c72cd4071f88a8e982dfd6c185c54d185c3",
+        "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+        "checked": "7114e6e7c1c3d78516fc097b7c94c652b9a83c31",
+        "at": "2026-12-03T13:30:40Z"
+      }
     },
     "WP22": {
       "definitions": "de18473569d19938028de826624b345dba1f179cf2b138f5ac65eee75bc4a268",
