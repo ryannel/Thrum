@@ -815,7 +815,40 @@
     },
     "WP8": {
       "definitions": "6d28859c737f5c7782e70fc8e8ac00764b614caa7b839ae26a2aacb091935ced",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2b2e2fe238ddbe271112a6ef3815d538b7cdc6c8",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review.md",
+          "items": {
+            "WP8.1": "fail"
+          },
+          "findings": [
+            {
+              "name": "Timeout during the directory handoff leaves the cooked root behind",
+              "item": "WP8.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails because a runner timeout during directory creation can leave the cooked root behind. On the Mac, all three cases killed while the helper was starting left an empty root past the five-second limit. When both cases had already populated their roots, cleanup and isolation worked.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 74073,
+            "cached": 975872,
+            "output": 5387,
+            "turns": 1
+          },
+          "at": "2026-12-03T11:48:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its Mus",
