@@ -439,3 +439,13 @@
   [Target evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/foreground-repair/README.md)
   Exit fixture SHA-256 moved from 4401131ba178dfdaed6dc05e8d887dbbe3c8187a978598af92fb47c85b8aea0e
   to 1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a. The bare valley fixture and registered exact baselines did not move.
+
+- 2026-12-03 WP10 standing-rock study, unmerged. Rebuilt the upright within 24 triangles, changed only three
+  nearby still placements and retained the full lookout and swept-path clearances. Apple Metal, Portable Metal
+  and hardware Chrome confirmed the six cues, readable plants and balloon drift. The strongest candidate is
+  `954d6ac1b`. Its clean faces and the repeated pointed crown still fail the foreground read in the ordinary
+  departure and at 55° yaw. The bare exit, configured rows with controls and unchanged bare valley compared.
+  The next plan could give the few closest rocks access to authored stone surface detail or budget
+  higher-detail close rock rows and measure their cost. The synthetic rows currently bind 1×1 defaults.
+  The terrain and separate WP12 west rock remain out of scope.
+  [Target evidence and next repair notes](../../../.orchestrate/evidence/SHOWCASE/WP10/fracture-repair/README.md)
