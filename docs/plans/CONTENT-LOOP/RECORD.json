@@ -809,7 +809,7 @@
         {
           "verdict": "fail",
           "commit": "553150b5744ebb28d2cff4c744fc31cbd0a352c0",
-          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review.md",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review-1.md",
           "items": {
             "WP9.1": "pass"
           },
@@ -836,6 +836,37 @@
             "turns": 1
           },
           "at": "2026-12-03T14:24:48Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "3672fad44ae4b0281dc1503ed2fcfc8e860ad7d3",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review.md",
+          "items": {
+            "WP9.1": "pass"
+          },
+          "findings": [
+            {
+              "name": "Ray preparation retry draws a cooked row without its publication identity",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9.1 passes, and both loaders now accept a valid edit after a refused device restore. WP9 fails its quality bar on a different transition. When ray preparation succeeded after a Maps fallback on the same Metal device, two submitted frames showed the cooked row in both views while residency reported no drawn manifest hash or generation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 128621,
+            "cached": 4356608,
+            "output": 14358,
+            "turns": 1
+          },
+          "at": "2026-12-03T15:45:51Z"
         }
       ],
       "authorised": {
