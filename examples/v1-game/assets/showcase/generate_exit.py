@@ -134,10 +134,10 @@ NEAR_PATCHES = (
     (-279, -78, 20), (-360, 12, 22), (-451, -47, 21),
 )
 
-# One mixed pocket on the near shoulder, tucked into the lee of two
-# larger stones, and separate outcrops on the exposed valley spurs. The
-# opposite edge is largely bare rather than repeating the first patch
-# along the contour. Yaw opens the cacti's elbows from the lookout.
+# One mixed pocket in the lee of two larger stones, a patch spreading
+# across the opposing shoulder, and two outcrops on the valley spurs.
+# Yaw opens the cacti's elbows from the lookout and from the cross-slope
+# view on departure.
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
@@ -145,7 +145,10 @@ LOOKOUT_PROPS = (
     (-39.9, -58.2, 3, 6.32, .32), (-35.3, -54.4, 3, 4.42, 1.46),
     (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 3, 1.50, -1.0),
-    (54.8, -49.4, 2, 2.11, -.32), (58.8, -46.6, 1, 1.89, -.61),
+    (53.5, -55.6, 3, 2.45, .29), (56.2, -58.2, 1, 2.11, .33),
+    (50.0, -61.4, 0, 2.40, -.72), (46.4, -61.1, 1, 2.26, -.61),
+    (43.0, -58.4, 2, 2.52, -.32), (42.0, -66.1, 3, 2.94, -.44),
+    (37.4, -63.8, 1, 1.80, 1.19), (34.0, -66.2, 2, 2.07, .35),
     (-538.0, -1234.0, 3, 12.52, -.51), (-516.0, -1248.0, 0, 8.19, -.44),
     (-505.0, -1230.0, 2, 4.29, -.47), (-553.0, -1226.0, 1, 3.19, 1.1),
     (594.0, -1425.0, 3, 13.93, .53), (617.0, -1439.0, 0, 9.97, -.73),
