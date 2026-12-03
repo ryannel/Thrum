@@ -12,10 +12,26 @@ import unittest
 from unittest.mock import patch
 
 from merge_check_archive import (
-    COMMAND, MAIN, ROUTINE_AGE, WINDOWS, Collector, activation_window, archive_path, collect_pushes, digest,
-    git_range, prune, read_json, write_json,
+    COMMAND, MAIN, ROUTINE_AGE, WINDOWS, Collector, activation_window, archive_path, checkout_key,
+    collect_pushes, digest, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
+
+
+def fixture_git(root, *args):
+    return subprocess.check_output(
+        ["git", "-c", "user.name=Merge Test", "-c", "user.email=merge@example.invalid", *args],
+        cwd=root, text=True,
+    ).strip()
+
+
+def fixture_commit(root, path, contents):
+    destination = root / path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(contents)
+    fixture_git(root, "add", path)
+    fixture_git(root, "commit", "-qm", path)
+    return fixture_git(root, "rev-parse", "HEAD")
 
 
 def make_complete(directory, *, reused=False, over=0, activated=10000, seed="", final_memo=False):
@@ -401,17 +417,10 @@ class MergeWindow(unittest.TestCase):
             archive.mkdir()
 
             def git(*args):
-                return subprocess.check_output(
-                    ["git", "-c", "user.name=Merge Test", "-c", "user.email=merge@example.invalid", *args],
-                    cwd=root, text=True,
-                ).strip()
+                return fixture_git(root, *args)
 
             def commit(path, contents):
-                (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text(contents)
-                git("add", path)
-                git("commit", "-qm", path)
-                return git("rev-parse", "HEAD")
+                return fixture_commit(root, path, contents)
 
             git("init", "-q")
             settings = f"- **Test command:** {COMMAND}\n"
@@ -440,12 +449,10 @@ class MergeWindow(unittest.TestCase):
             self.assertEqual(result, window(root, archive, common=root / ".git"))
             collect_pushes(root / ".git", archive, [(0, float("inf"))], refresh_settings=True)
             self.assertEqual(result, window(root, archive))
-            commit("ORCHESTRATE.md", settings)
-            restored = commit("ORCHESTRATE.md", settings + "- **Planner host:** codex\n")
-            self.assertIsNone(git_range(root, planner, restored, fetch=True)["exclusion"])
 
             gaps = []
-            for path in ("tests/fixtures/game-ui/status-wide/README.md", "tools/xtask/README.md"):
+            readmes = ("tests/fixtures/game-ui/status-wide/README.md", "tools/xtask/README.md")
+            for path in readmes:
                 gaps.append(commit(path, "a build input, not a settings change"))
                 git("update-ref", "-m", "update by push", MAIN, gaps[-1])
             commit("ORCHESTRATE.md", settings + "- **Shared resources:** gpu: 1\n")
@@ -455,7 +462,19 @@ class MergeWindow(unittest.TestCase):
             git("update-ref", "-m", "update by push", MAIN, gaps[-1])
             collect_pushes(root / ".git", archive, [(0, float("inf"))])
             raw_pushes = read_json(archive / "pushes.json")
-            self.assertTrue(all(not row.get("settings_range") for row in raw_pushes[2:]))
+            gap_ranges = []
+            expected_paths = [[path] for path in readmes] + [
+                ["ORCHESTRATE.md", "crates/example/src/lib.rs"], ["ORCHESTRATE.md"],
+            ]
+            for push, paths, count in zip(raw_pushes[2:], expected_paths, (1, 1, 2, 1), strict=True):
+                old, new = push["previous"], push["commit"]
+                changed = git("diff", "--name-only", "--no-renames", old, new).splitlines()
+                commits = git("rev-list", "--reverse", f"{old}..{new}").splitlines()
+                with self.subTest(paths=paths):
+                    self.assertEqual(paths, changed)
+                    self.assertEqual(count, len(commits))
+                    self.assertIsNone(push.get("settings_range"))
+                gap_ranges.append({"previous": old, "commit": new, "paths": changed, "commits": commits})
             fixture = root / "later"
             make_complete(fixture, activated=raw_pushes[-1]["pushed_s"] + 20)
             following = read_json(fixture / "archive/pushes.json")[2:]
@@ -471,7 +490,47 @@ class MergeWindow(unittest.TestCase):
             if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
-                write_json(output / "git-ranges.json", result)
+                write_json(output / "git-ranges.json", result | {"gap_ranges": gap_ranges})
+
+    def test_equal_non_plan_endpoints_do_not_excuse_a_settings_edit_during_fetch(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            common = root / ".git"
+            archive = root / "archive"
+            archive.mkdir()
+            fixture_git(root, "init", "-q")
+            settings = f"- **Test command:** {COMMAND}\n"
+            base = fixture_commit(root, "ORCHESTRATE.md", settings)
+            fixture_git(root, "update-ref", "--create-reflog", "-m", "fetch", MAIN, base)
+            start = fixture_commit(root, "docs/plans/STATUS.md", "activation")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, start)
+            edited = fixture_commit(root, "ORCHESTRATE.md", settings + "- **Shared resources:** gpu: 2\n")
+            restored = fixture_commit(root, "ORCHESTRATE.md", settings)
+            fixture_git(root, "update-ref", "-m", "fetch", MAIN, restored)
+            ending = fixture_commit(root, "docs/plans/STATUS.md", "after the fetch")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, ending)
+
+            keys = [checkout_key(common, tip) for tip in (start, edited, restored)]
+            self.assertEqual(keys[0], keys[2])
+            self.assertNotEqual(keys[0], keys[1])
+            collect_pushes(common, archive, [(0, float("inf"))])
+            activation, push = read_json(archive / "pushes.json")
+            self.assertEqual(ending, push["commit"])
+            self.assertEqual(restored, push["previous"])
+            proof = push["preceding_range"]
+            self.assertEqual([edited, restored], proof["commits"])
+            self.assertEqual(["ORCHESTRATE.md"], proof["paths"])
+            self.assertIsNone(proof["exclusion"])
+            write_json(root / "activation.json", {"commit": start, "pushed_s": activation["pushed_s"],
+                                                  "command": COMMAND})
+            audited = window(root, archive)
+            self.assertEqual([{"commit": ending, "reason": "retained push order is discontinuous"}],
+                             audited["gaps"])
+            if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                write_json(output / "restored-fetch.json", {"endpoint_and_edit_keys": keys, "proof": proof,
+                                                           "audit": audited})
 
     def test_reflog_update_keeps_expired_routine_pushes_out_of_the_archive(self):
         with tempfile.TemporaryDirectory() as scratch:
