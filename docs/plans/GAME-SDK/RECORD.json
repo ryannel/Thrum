@@ -3246,7 +3246,68 @@
     },
     "WP29": {
       "definitions": "a933989a28f9e1297903e11369188670527309f4d73b19064558f02282e97d45",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d492882317cd9132802f4cf48b28b4358cf4e47c",
+          "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md",
+          "items": {
+            "WP29.1": "fail",
+            "WP29.2": "fail",
+            "WP29.3": "fail",
+            "WP29.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "The inspector skips committed cooldown values between browser paints",
+              "item": "WP29.2",
+              "repeat": false
+            },
+            {
+              "name": "Focusing an entity field leaves an old value under a newer committed tick",
+              "item": "WP29.3",
+              "repeat": false
+            },
+            {
+              "name": "A focused tools control keeps its old value after a game-panel edit",
+              "item": "WP29.3",
+              "repeat": false
+            },
+            {
+              "name": "Continuous settings sliders allow only whole-number steps in the tools page",
+              "item": "WP29.2",
+              "repeat": false
+            },
+            {
+              "name": "A mouse key accepted by Game::dev_key silently disables the shortcut",
+              "item": "WP29.1",
+              "repeat": false
+            },
+            {
+              "name": "The tuning chapter directs readers to an enemy and health field absent from its template",
+              "item": "WP29.4",
+              "repeat": false
+            }
+          ],
+          "summary": "WP29 fails. On both targets the debugger found the slow rule and the wrong enemy in under a second, and the submitted game frames showed the committed position edit. The inspector can nevertheless put an old field value under a new tick, omit intervening ticks, or show a setting that disagrees with the game. A shortcut binding and the book\u2019s tuning session also need corrections.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 153363,
+            "cached": 8224000,
+            "output": 22418,
+            "turns": 1
+          },
+          "at": "2026-12-03T21:24:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
