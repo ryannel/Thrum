@@ -655,3 +655,23 @@ compared submission through the one that switches to the edit, inclusive. Discar
 without rendering contribute no sample. Compare those totals, the swap's `upload_frames` and the final
 pixels on both indexed paths. A retry that submits a copy twice adds bytes to the discard host's total
 even when the planned size in `SwapRecord::uploaded_bytes` and the final pixels agree.
+
+## Test folders left behind (WP8)
+
+Four folders are cooked into under the system temporary folder by this module's GPU cases: the
+overlapping-edits, leased-texels and coupled-switch folders in `examples/v1-game/tests/lent_products_gpu.rs`
+(13 cases), and the staging-fault folder in `crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs` (one case).
+Each case names its folder by hand, with the process ID in the name, and removes it in its last statement.
+A case that panics never reaches that statement and leaves about 145 MB behind, under a name no later run
+reuses.
+
+Each of the four is held by the test kit's scratch folder, `thrum_test_support::Scratch`, which removes
+itself when it is dropped, on a pass and while a panic unwinds. Both packages already depend on the kit.
+Use the kit's type, not a second guard written in the file and not the `tempfile` crate, which the
+workspace does not have: one type then owns every test folder, and a later fix to it reaches these four.
+The folder outlives the hosts, loaders and devices that read it, as it does today. Nothing a case cooks,
+draws or asserts changes.
+
+A case the test runner stops at its timeout is killed, so nothing in its process runs and its folder stays.
+No guard inside the case can change that, and it is the test kit's to solve for every folder it makes, in
+`TEST-SUPPORT`. WP8 does not claim it and builds no sweep.

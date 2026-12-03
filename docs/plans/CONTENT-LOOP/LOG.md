@@ -237,3 +237,12 @@
   target and steps the same world clock without rendering until a common eight-frame tail. Both indexed
   paths still check the portable texture selection and compare full-target pixels. The focused Metal
   parity run passed in 1.201 s. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP7/metal-parity-tail-dec02.log)
+
+## WP8 test folders
+
+- 2026-12-03 Planned WP8 at the lead's request: 153 `thrum-lent-*` folders (19 GB) had piled up in the
+  system temporary folder in two days. The cases remove their folder only in their last statement, so each
+  failed or killed case left one. The retained logs of 2 and 3 December hold 20 failed lent-product cases
+  in merge checks and 45 stopped at the ten-second timeout in main checks. WP8 covers the failures. A
+  killed process cannot clean up, so the timeouts were reported to the lead for `TEST-SUPPORT`, with the
+  1,965 other `thrum-*` folders (23.6 GB) that kit scratch folders and other tests had left the same way.

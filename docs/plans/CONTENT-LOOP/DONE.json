@@ -535,6 +535,26 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP8",
+      "name": "A failed cooked-content test leaves nothing in the Mac's temporary folder",
+      "status": "not_started",
+      "quality_bar": "As tidy as a test suite that keeps every folder in a self-removing temporary directory: a run that fails costs no disk, and nothing a case asserts changes.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "Each of the four folders that cooked-content cases make under the system temporary folder is the test kit's scratch folder, and is gone when its case ends, whether the case passes or panics: the overlapping-edits, leased-texels and coupled-switch folders in `examples/v1-game/tests/lent_products_gpu.rs` and the staging-fault folder in `crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs`. Neither file names a folder under the system temporary folder itself. The 14 cases of the two files assert what they asserted before. A case the test runner kills at its timeout is outside this item. Guard: the 14 cases, run with an empty temporary folder that is empty when they end.",
+          "check": "sh -ec 'if grep -n \"temp_dir()\" examples/v1-game/tests/lent_products_gpu.rs crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs; then echo \"a test folder is still named by hand\"; exit 1; fi; t=$(mktemp -d); trap \"rm -rf \\\"$t\\\"\" EXIT; export THRUM_REQUIRE_GPU=1; cargo nextest run --locked --offline --no-run -p v1-game --test it; cargo nextest run --locked --offline --no-run -p thrum-asset-gpu --features fault-probe --test cooked_fault_gpu; TMPDIR=\"$t\" cargo nextest run --locked --offline --profile main-tier -p v1-game --test it -E \"test(/^lent_products_gpu::/)\" --no-tests=fail; TMPDIR=\"$t\" cargo nextest run --locked --offline --profile main-tier -p thrum-asset-gpu --features fault-probe --test cooked_fault_gpu --no-tests=fail; left=$(ls -A \"$t\"); if [ -n \"$left\" ]; then echo \"left in the temporary folder: $left\"; exit 1; fi'",
+          "ask": "In a scratch copy, add a `panic!` after the cook in one case for each of the four folders, run those four cases with `TMPDIR` set to an empty folder, and list it: is it empty after all four have failed? And does the work package's diff change only who holds and removes the four folders, with every assertion as it was?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

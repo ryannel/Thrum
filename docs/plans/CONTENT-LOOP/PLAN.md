@@ -59,3 +59,9 @@ Read [the drawn publication's identity](DESIGN.md#the-drawn-publications-identit
 Repair the existing fast GPU guard on the mapped-store path. The [discard comparison](DESIGN.md#discarding-a-frame-during-a-cooked-upload-wp7)
 describes when the two hosts can start comparing submitted frames. Use the same byte budget for both
 and retain the control host that advances without rendering.
+
+## WP8 A failed cooked-content test leaves nothing in the Mac's temporary folder
+
+Read [test folders left behind](DESIGN.md#test-folders-left-behind-wp8). The change is to the two test files
+alone. A case stopped at its timeout still leaves its folder, and the test kit will reclaim those, so build
+no sweep here.
