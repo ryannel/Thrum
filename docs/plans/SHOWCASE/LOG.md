@@ -425,3 +425,17 @@
   glTF position and index ranges, so topology has one authority. The decode runs once
   per source rock, before placing shelter triangles. The repaired meshes, terrain,
   weather witnesses and dry-render settings are unchanged by this follow-up.
+
+- 2026-12-03 WP10 review repair. Raised the cactus arm junctions, shaped fractured rock shoulders
+  and composed separate pockets on the two lookout shoulders, including bare slope between
+  the two right-hand pockets at fast yaw. The full lookout rectangle and swept path retain
+  their original clearance. The terrain, weather fields, cue props, presets and balloon loops
+  are unchanged. The five prop mesh rows retain their triangle counts.
+- Verified on both Metal recipes and hardware Chrome. The six cue stops, the fixed flythrough
+  and fixed held stretch retain readable close silhouettes, distinct flights and drift against
+  the ridge. Layout regenerates, retained comparisons and controls pass, and all culling arms
+  report the generation 1 publication pinned by the three exit routes. The optional rain scene
+  works on all three targets. Capture-off timing is a shared-load tripwire, not panel cadence.
+  [Target evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/foreground-repair/README.md)
+  Exit fixture SHA-256 moved from 4401131ba178dfdaed6dc05e8d887dbbe3c8187a978598af92fb47c85b8aea0e
+  to 1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a. The bare valley fixture and registered exact baselines did not move.
