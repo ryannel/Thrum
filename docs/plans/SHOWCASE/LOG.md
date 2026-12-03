@@ -453,3 +453,23 @@
   reviewer checks that a missing binding and a binding extended to the boulder row both fail.
 - 2026-12-03 Took the handoff suggestion. The WP11 design points to the 3 December ruling assigning
   the dusk terrain inspection to WP12 after ATMOSPHERE WP18 completed the lighting work.
+
+- 2026-12-03 WP10 unmerged candidate. Kept the shared standing-rock row, authored and inspected the shaded face's
+  bedding, and drew varied departure patches without changing the existing row counts, witnesses or loops.
+  The layout, two-slot guard and its controls passed. On both Mac recipes and hardware Chrome the fixed captures
+  retain all six stops and the held red and amber flights drifting against the ridge. The material contribution and
+  both yaw faces are readable, but the complete ordinary departure still looks placed on the sand. WP10.2 and
+  WP10.3 stay open. [Target evidence and sizing tripwires](../../../.orchestrate/evidence/SHOWCASE/WP10/final/README.md)
+- The candidate root is \`3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08\`. Both exit
+  comparisons passed against the recalibrated fixture, including the diagnostic, retint and empty controls.
+  The exit fixture SHA-256 moved from \`1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a\`
+  to \`348cadb0e28c67f3e7004340d2a40dbb2ec22f95c5e2ddd0161f1d5754f93a0a\`. The bare valley fixture
+  stayed byte-identical and passed at [1, 1, 1].
+- Proposal for the planner. Keep the two-slot material check, the three cameras, targets, triangle ceiling and weather
+  witnesses. Let the forward exit use its own unlit-in-base-colour ground transitions and a small set of static near
+  plant rows. Draw the transitions and plants from the same offline patch layout so scrub and rocks visually belong to
+  the soil. Do not edit the bare valley texture, triangle heights, Ground surface field or WP12's views. Screen ordinary
+  motion before selecting a cook or recalibrating. The current two-rock geometry need not be reopened.
+- The culling oracles on the candidate see the required residency and agree with Direct on all 1,351 submissions
+  per Metal recipe and the six submitted hardware Chrome checkpoints in each arm. Both compact records preserve the
+  observed pairs, route and build identities for WP8.8. The candidate is not on main.

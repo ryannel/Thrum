@@ -53,5 +53,7 @@ The retained editable source at [cliff-side-diffuse-512.rgb.zlib](../../examples
 is a 512 × 512 RGB8 raster, Lanczos-resized from that image with Pillow 12.2.0 and written in row-major
 RGB bytes using zlib level 9. Its SHA-256 is `975ff1dfdc382d0e4f721f1d9d2d7208e1ee92dd4b7748b9d8c29e03674f5add`.
 The [atlas baker](../../examples/v1-game/assets/showcase/standing_rock_albedo.py) projects and regrades
-that raster over the original fracture geometry and writes `exit-standing-rock-albedo.png`. Scene
-lighting remains in the renderer. The retained source needs only the Python standard library to rebake.
+that raster over the standing rock's fracture geometry. It adds discontinuous mineral bands to
+the shaded shoulder before writing `exit-standing-rock-albedo.png`. The shoulder's exposed beds
+and chipped edges are modelled. Their lighting remains in the renderer. The retained source needs
+only the Python standard library to rebake.
