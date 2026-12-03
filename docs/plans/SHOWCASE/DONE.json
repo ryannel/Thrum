@@ -531,7 +531,7 @@
     {
       "id": "WP10",
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "ATMOSPHERE:WP18",
         "CONTENT-LOOP:WP9"
@@ -543,10 +543,10 @@
           "statement": "The generator reproduces 8,500 grounded still props and the 1,500 retained balloon loops within the original lookout and swept-camera clearances and 480,000-triangle budget. Exactly the two close standing-rock slots select the authored base-colour row. The Ground weather witnesses keep their transforms and surfaces. Guard: the exit layout check.",
           "check": "python3 scripts/run_v1_showcase.py layout",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/foreground-repair/layout-final.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP10.2",
@@ -555,8 +555,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP10.3",
@@ -565,8 +565,8 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP10.4",
@@ -574,10 +574,10 @@
           "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert len(root)==64 and root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"; assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")); assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root'",
           "ask": "Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? Check the staging and repeat records, all six stop cues, the diagnostic, retinted and no-entities controls, and the logged baseline hashes against the existing calibration rules. Does the bare valley comparison still pass at its existing identity and thresholds?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/foreground-repair/calibration-audit.json",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP10.5",
@@ -586,10 +586,10 @@
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/foreground-repair/culling-metal.json",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP10.6",
@@ -598,39 +598,15 @@
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/foreground-repair/culling-chrome.json",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Enlarged lookout stones read as smooth wedges on Metal",
-          "item": "WP10.2",
-          "different": "The cactus elbows, scrub forks and rock shoulders now show above the lookout lip. The newly enlarged exposed standing rocks repeat the same wedge profile and smooth shading during the ordinary departure.",
-          "repeat": false
-        },
-        {
-          "name": "Enlarged lookout stones read as smooth wedges on Chrome",
-          "item": "WP10.3",
-          "different": "The cactus elbows, scrub forks and rock shoulders now show above the lookout lip. The newly enlarged exposed standing rocks repeat the same wedge profile and smooth shading during the ordinary departure.",
-          "repeat": false
-        }
-      ],
-      "diagnoses": 1,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The builder skill leaves material-path changes to the planner, so the next trial needs an approved way to give the two close rocks authored surface detail.",
-        "work": {
-          "commit": "51602ec83382f07a5564d070b0cddd2703efcb7b",
-          "branch": "build/showcase-7006581c",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/SHOWCASE/WP10-handoff.md"
-      }
+      "diagnoses": 1
     },
     {
       "id": "WP8",
