@@ -531,7 +531,7 @@
     {
       "id": "WP10",
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP18",
         "CONTENT-LOOP:WP9"
