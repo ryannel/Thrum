@@ -36,7 +36,7 @@ mod drawn;
 mod fault;
 mod lease;
 #[cfg(feature = "fault-probe")]
-pub use fault::FaultProbe;
+pub use fault::{FaultProbe, LoaderDrain};
 mod load;
 mod material;
 mod mesh_stages;
@@ -242,6 +242,8 @@ pub struct CookedConfig {
     /// Opt-in one-shot staging fill fault, absent from ordinary builds.
     #[cfg(feature = "fault-probe")]
     pub fault: Option<FaultProbe>,
+    #[cfg(feature = "fault-probe")]
+    retired_loaders: Option<Sender<JoinHandle<()>>>,
     /// Additional sampled products, resident under the same publication and upload budget.
     pub leased: Vec<LeaseRequest>,
     sheet_leases: std::collections::BTreeSet<String>,
@@ -288,6 +290,8 @@ impl CookedConfig {
             rows: None,
             #[cfg(feature = "fault-probe")]
             fault: None,
+            #[cfg(feature = "fault-probe")]
+            retired_loaders: None,
             leased: Vec::new(),
             sheet_leases: std::collections::BTreeSet::new(),
             font_leases: std::collections::BTreeSet::new(),
@@ -552,6 +556,8 @@ struct Live {
     /// The loader's shared observations, so retirement can fence its last writes.
     stats: Arc<Mutex<CookedStats>>,
     loader: Option<JoinHandle<()>>,
+    #[cfg(feature = "fault-probe")]
+    retired_loaders: Option<Sender<JoinHandle<()>>>,
     /// Remote feed prepared on the render thread, instead of a loader thread.
     remote: Option<Remote>,
     /// Newest staged set not yet taken by the render thread.
@@ -694,6 +700,10 @@ impl Drop for Live {
         load::retire(&self.stats, &self.stop);
         if let Some(loader) = self.loader.take() {
             loader.thread().unpark();
+            #[cfg(feature = "fault-probe")]
+            if let Some(retired) = &self.retired_loaders {
+                drop(retired.send(loader));
+            }
         }
     }
 }
@@ -947,6 +957,8 @@ impl CookedAssets {
             stop,
             stats: Arc::clone(&self.stats),
             loader: handle,
+            #[cfg(feature = "fault-probe")]
+            retired_loaders: self.config.retired_loaders.clone(),
             remote,
             mailbox,
             resident_tx,

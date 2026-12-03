@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use thrum_asset::{AssetStore, Ktx2, Profile};
 use thrum_asset_gpu::{
-    COPY_UNIT, CookedAssets, CookedConfig, CookedStats, Drawn, LeaseRequest, ProductLease,
-    STAGING_CHUNKS, await_drawn,
+    COPY_UNIT, CookedAssets, CookedConfig, CookedStats, Drawn, LeaseRequest, LoaderDrain,
+    ProductLease, STAGING_CHUNKS, await_drawn,
 };
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::runtime::{FrameConfig, FrameHost, SurfaceOutput};
@@ -252,13 +252,15 @@ fn assert_texels(
 
 fn attach(
     host: &mut Host,
-    config: CookedConfig,
+    mut config: CookedConfig,
     consumer_first: bool,
+    loaders: &LoaderDrain,
 ) -> (
     ProductLease,
     Arc<Mutex<CookedStats>>,
     Arc<Mutex<LentWitness>>,
 ) {
+    loaders.track(&mut config);
     let assets = CookedAssets::new(config).expect("assets");
     let lease = assets.lease();
     let stats = assets.stats();
@@ -381,6 +383,7 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
         return;
     };
     let root = Scratch::new("lent-overlap");
+    let loaders = LoaderDrain::default();
     let cook = fixture(root.path());
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
@@ -405,7 +408,7 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
             .prepare(&device, &queue, &caps, presenting())
             .await
             .expect("host");
-        let (lease, stats, witness) = attach(&mut host, configured, consumer_first);
+        let (lease, stats, witness) = attach(&mut host, configured, consumer_first, &loaders);
         let mut clock = Duration::ZERO;
         until(&lease, &mut host, &device, &mut clock, || {
             stats.lock().expect("stats").drawn == Some(1)
@@ -523,6 +526,7 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
         return;
     };
     let root = Scratch::new("lent-texels");
+    let loaders = LoaderDrain::default();
     let cook = fixture(root.path());
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
@@ -532,7 +536,7 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
             .prepare(&device, &queue, &capabilities, presenting())
             .await
             .expect("host");
-        let (lease, stats, witness) = attach(&mut host, config(&cook), consumer_first);
+        let (lease, stats, witness) = attach(&mut host, config(&cook), consumer_first, &loaders);
         let mut clock = Duration::ZERO;
         assert!(lease.offered().is_none());
         until(&lease, &mut host, &device, &mut clock, || {
@@ -712,6 +716,7 @@ fn placement_and_lease_switch_together_in_both_contribution_orders() {
     };
     for consumer_first in [false, true] {
         let root = Scratch::new("lent-coupled");
+        let loaders = LoaderDrain::default();
         let source = root.join("source");
         std::fs::create_dir_all(source.join("meshes")).expect("source");
         std::fs::create_dir_all(source.join("textures")).expect("source");
@@ -749,7 +754,7 @@ fn placement_and_lease_switch_together_in_both_contribution_orders() {
                 .await
                 .expect("host");
             host.world_mut().pause().expect("pause");
-            let (lease, stats, witness) = attach(&mut host, configured(), consumer_first);
+            let (lease, stats, witness) = attach(&mut host, configured(), consumer_first, &loaders);
             await_drawn(&mut host, &stats, Drawn::Generation(1))
                 .unwrap_or_else(|error| panic!("first load: {error}"));
             let old_pixels = host.capture_pixels().expect("first capture");
@@ -806,7 +811,8 @@ fn placement_and_lease_switch_together_in_both_contribution_orders() {
                 .await
                 .expect("fresh host");
             fresh.world_mut().pause().expect("pause reference");
-            let (_, fresh_stats, fresh_witness) = attach(&mut fresh, configured(), consumer_first);
+            let (_, fresh_stats, fresh_witness) =
+                attach(&mut fresh, configured(), consumer_first, &loaders);
             await_drawn(&mut fresh, &fresh_stats, Drawn::Generation(2))
                 .unwrap_or_else(|error| panic!("new reference never loads: {error}"));
             let new_pixels = fresh.capture_pixels().expect("new reference");

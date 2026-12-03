@@ -8,8 +8,8 @@ use static_scene::{Source, World};
 use std::time::Duration;
 use thrum_asset::Profile;
 use thrum_asset_gpu::{
-    COPY_UNIT, CookedAssets, CookedConfig, Drawn, FaultProbe, LeaseRequest, MeshPlacement,
-    STAGING_CHUNKS, await_drawn,
+    COPY_UNIT, CookedAssets, CookedConfig, Drawn, FaultProbe, LeaseRequest, LoaderDrain,
+    MeshPlacement, STAGING_CHUNKS, await_drawn,
 };
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::runtime::{FrameConfig, FrameHost};
@@ -59,6 +59,7 @@ fn staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers() {
         return;
     };
     let root = Scratch::new("lent-fault");
+    let loaders = LoaderDrain::default();
     let source = root.join("source");
     std::fs::create_dir_all(&source).expect("source");
     std::fs::create_dir_all(source.join("meshes")).expect("meshes");
@@ -141,6 +142,7 @@ fn staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers() {
         });
         let fault = FaultProbe::default();
         assets.fault = Some(fault.clone());
+        loaders.track(&mut assets);
         let assets = CookedAssets::new(assets).expect("assets");
         let lease = assets.lease();
         let stats = assets.stats();
