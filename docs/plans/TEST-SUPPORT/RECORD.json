@@ -819,7 +819,7 @@
         {
           "verdict": "fail",
           "commit": "2b2e2fe238ddbe271112a6ef3815d538b7cdc6c8",
-          "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review.md",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review-1.md",
           "items": {
             "WP8.1": "fail"
           },
@@ -847,6 +847,31 @@
             "turns": 1
           },
           "at": "2026-12-03T11:48:56Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "8c53296b8c165ee3f7ead9f638c1e2349960b642",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review.md",
+          "items": {
+            "WP8.1": "pass"
+          },
+          "summary": "WP8 passes. In three independent Mac runs with two populated cooked roots, the terminated case\u2019s root disappeared within 10 ms of reaping, and the surviving case reread its original bytes. Killing a case during the directory handoff also left its temporary parent empty in all three attempts.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 65584,
+            "cached": 910720,
+            "output": 4137,
+            "turns": 1
+          },
+          "at": "2026-12-03T12:35:55Z"
         }
       ],
       "authorised": {
@@ -883,6 +908,13 @@
           "output": 34637,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8c53296b8c165ee3f7ead9f638c1e2349960b642",
+        "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review.md",
+        "checked": "e1a46af7c8567973c4e65801212011d8f5a37907",
+        "at": "2026-12-03T12:35:55Z"
       }
     }
   },

@@ -470,7 +470,7 @@
     {
       "id": "WP8",
       "name": "A runner timeout reclaims its cooked root while another case keeps using its own",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP8"
       ],
@@ -484,19 +484,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP8/review-fix/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/TEST-SUPPORT/WP8-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Timeout during the directory handoff leaves the cooked root behind",
-          "item": "WP8.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
