@@ -2950,7 +2950,7 @@
         {
           "verdict": "fail",
           "commit": "d9adfd0fc8363781db86935eda862ebdef2c1f6c",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-4.md",
           "items": {
             "WP28.1": "pass",
             "WP28.2": "fail",
@@ -3011,6 +3011,47 @@
             "turns": 1
           },
           "at": "2026-12-03T16:33:58Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "e1149eb643bd7c485da8f7ca18e6be36744e604a",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass",
+            "WP28.3": "fail",
+            "WP28.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Releasing a linked button releases a still-held physical binding",
+              "item": "WP28.3",
+              "different": "Both former input-context and pause failures are fixed. This release overwrites a physical key sampled in the same active play context.",
+              "repeat": false
+            },
+            {
+              "name": "Valid edits to optional and bounded-list fields are refused",
+              "item": "WP28.3",
+              "repeat": true
+            }
+          ],
+          "summary": "WP28.3 fails. A linked button release interrupted a physically held action for one tick, and a client could read a live sprite\u2019s frame and animation clip but could not assign either value to another sprite. WP28.1, WP28.2 and WP28.4 pass, including the repaired committed reads and transition profiles.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 147383,
+            "cached": 4631040,
+            "output": 13456,
+            "turns": 1
+          },
+          "at": "2026-12-03T17:27:39Z"
         }
       ],
       "authorised": {

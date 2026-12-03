@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1035,7 +1035,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-3-fix/WP28.2.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
         {
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-3-fix/WP28.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1068,47 +1068,23 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-3-fix/WP28.4.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
+      "failed_reviews": 4,
+      "failed_reviews_with_repeat": 3,
       "findings": [
         {
-          "name": "Dev-link input drives an inactive play map",
+          "name": "Releasing a linked button releases a still-held physical binding",
           "item": "WP28.3",
-          "different": "The earlier paused button tap is fixed. This occurs with the world running and the play map disabled by the shop input context.",
-          "repeat": false
-        },
-        {
-          "name": "Steering begun during pause moves the player on resume",
-          "item": "WP28.3",
-          "different": "The repaired button edge is suppressed. A steering action still admits movement from a direction first held during pause.",
+          "different": "Both former input-context and pause failures are fixed. This release overwrites a physical key sampled in the same active play context.",
           "repeat": false
         },
         {
           "name": "Valid edits to optional and bounded-list fields are refused",
           "item": "WP28.3",
           "repeat": true
-        },
-        {
-          "name": "Committed resource reads omit the active scene value",
-          "item": "WP28.2",
-          "different": "The named resource lookup omits the scene entry value that the typed lookup checks first. This is independent of entity ordering and per-seat projection.",
-          "repeat": false
-        },
-        {
-          "name": "Per-player reads omit the score retained on the departure tick",
-          "item": "WP28.2",
-          "different": "Occupied seats now return structured and selectable values. The new projection skips the separate value retained for a departed player.",
-          "repeat": false
-        },
-        {
-          "name": "Transition profiles drop the outgoing scene's rule times",
-          "item": "WP28.4",
-          "different": "Catalog discovery no longer counts entities. An active profile discards measured rule rows after a scene transition.",
-          "repeat": false
         }
       ]
     },
