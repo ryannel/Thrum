@@ -41,10 +41,6 @@ fn ordinary(mut seen: ResMut<'_, Seen>, feel: Res<'_, Feel>) {
     seen.ordinary = feel.speed;
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "typed SDK rule parameters are passed by value"
-)]
 fn marked(mut seen: ResMut<'_, Seen>, mut feel: ResMut<'_, Feel>) {
     seen.marked = feel.speed;
     feel.count += 1;
