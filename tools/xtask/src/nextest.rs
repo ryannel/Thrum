@@ -64,6 +64,11 @@ fn cases(xml: &str) -> impl Iterator<Item = (TestTime, &str)> {
         ) else {
             return None;
         };
+        // A setup script is reported as a JUnit case, but it does not run
+        // inside our per-test wrapper. Nextest itself handles its exit status.
+        if class.starts_with("@setup-script:") {
+            return None;
+        }
         Some((
             TestTime {
                 name: format!("{class} {name}"),

@@ -82,12 +82,7 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
     },
     Edge {
-        path: "crates/thrum-core/",
-        package: "thrum-cli",
-        reader: "the dev-link integration tests build and drive isolated SDK feature closures",
-    },
-    Edge {
-        path: "scripts/build_sdk_dev_fixtures.py",
+        path: "crates/thrum-core/src/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
     },
@@ -581,6 +576,7 @@ mod tests {
             names(&selection),
             [
                 "thrum-asset-gpu",
+                "thrum-cli",
                 "thrum-cook",
                 "thrum-core",
                 "thrum-render",

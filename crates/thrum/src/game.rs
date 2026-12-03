@@ -722,7 +722,7 @@ impl TestGame {
             })
     }
 
-    /// Admit shared settings with the next tick.
+    /// Change shared settings between ticks in this test.
     ///
     /// # Errors
     /// The setting is unregistered or has an invalid value.
@@ -735,18 +735,7 @@ impl TestGame {
     /// ```
     pub fn set_settings<T: crate::Settings>(&mut self, value: T) -> Result {
         value.validate()?;
-        if !self
-            .shared_settings
-            .iter()
-            .any(|entry| entry.kind == TypeId::of::<T>())
-        {
-            return Err(Error::invalid(
-                type_name::<T>(),
-                "shared setting is not registered",
-            ));
-        }
-        self.queue_setting(Arc::new(value));
-        Ok(())
+        self.set_resource(value)
     }
 
     /// Request a solo pause at the next step.

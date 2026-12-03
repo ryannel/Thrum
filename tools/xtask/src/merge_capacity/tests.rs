@@ -145,3 +145,11 @@ fn merge_test_capacity_uses_execution_time_for_timeout_and_keeps_assertions_hard
         "missing first-pass execution report for pkg case"
     );
 }
+
+#[test]
+fn setup_scripts_do_not_require_a_test_wrapper_execution_report() {
+    let report = r#"<testcase classname="@setup-script:sdk-dev-fixtures" name="sdk-dev-fixtures" time="30"/>"#;
+    let times =
+        crate::nextest::first_pass_times(report, true).expect("setup isn't a supervised test");
+    assert_eq!(times.len(), 0);
+}

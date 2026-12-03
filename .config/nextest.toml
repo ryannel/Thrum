@@ -34,7 +34,7 @@ path = "junit.xml"
 # The dev-link cases drive separately compiled SDK feature closures. Build
 # their fixtures at admission, so a cold Cargo cache is not part of a tick proof.
 [scripts.setup.sdk-dev-fixtures]
-command = ["python3", "scripts/build_sdk_dev_fixtures.py"]
+command = ["python3", "tools/thrum-cli/tests/build_sdk_dev_fixtures.py"]
 
 [[profile.default.scripts]]
 filter = 'package(thrum-cli) & test(/^dev_(reads|changes|cost)::/)'

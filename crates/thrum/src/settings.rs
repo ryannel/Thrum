@@ -304,6 +304,7 @@ pub(crate) struct Local {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Shared {
+    #[cfg(feature = "dev")]
     pub(crate) kind: TypeId,
     group: fn() -> String,
     declare: fn(&Resources, &str, &mut Panel) -> Result,
@@ -363,6 +364,7 @@ impl Local {
 impl Shared {
     pub(crate) fn of<T: Settings>() -> Self {
         Self {
+            #[cfg(feature = "dev")]
             kind: TypeId::of::<T>(),
             group: group::<T>,
             declare: |world, group, panel| {

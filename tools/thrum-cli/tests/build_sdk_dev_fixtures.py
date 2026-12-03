@@ -8,7 +8,7 @@ import sys
 
 
 def main():
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[3]
     fixtures = root / "target" / "wp28-fixture"
     env = dict(os.environ)
     env.setdefault("CARGO_BUILD_BUILD_DIR", str(root / "target"))
