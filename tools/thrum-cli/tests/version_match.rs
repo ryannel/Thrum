@@ -6,6 +6,7 @@ use std::{
 };
 
 use serde_json::json;
+use thrum_asset::{AssetError, AssetStore, ContentHash, Head, Profile};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REVISION: &str = env!("THRUM_TOOL_REVISION");
@@ -306,28 +307,34 @@ fn older_store_is_discarded_before_cooking() {
         return;
     }
     let game = Scratch::new(VERSION, REVISION);
-    let store = game.0.join("target/sdk/game/store");
-    let first = game.dispatch(&["check"]);
-    assert!(
-        store.join("HEAD").is_file(),
-        "{}",
-        String::from_utf8_lossy(&first.stderr)
-    );
-    let bytes = fs::read(store.join("HEAD")).expect("fresh HEAD");
-    let mut previous = bytes.clone();
+    let path = game.0.join("target/sdk/game/store");
+    fs::create_dir_all(&path).expect("create the old store");
+    let mut previous = Head {
+        epoch: 1,
+        generation: 1,
+        manifest: ContentHash::of(b"old manifest"),
+    }
+    .encode();
     previous[8..12].copy_from_slice(&0_u32.to_le_bytes());
-    fs::write(store.join("HEAD"), previous).expect("old HEAD");
-    fs::write(store.join("stale-product"), b"must not be carried").expect("stale file");
+    assert!(matches!(
+        Head::decode(&previous),
+        Err(AssetError::UnsupportedVersion(0))
+    ));
+    fs::write(path.join("HEAD"), previous).expect("old HEAD");
+    fs::write(path.join("stale-product"), b"must not be carried").expect("stale file");
     let outcome = game.dispatch(&["check"]);
     assert!(
-        !store.join("stale-product").exists(),
+        !path.join("stale-product").exists(),
         "old store was reused: {}",
         String::from_utf8_lossy(&outcome.stderr)
     );
-    assert_eq!(
-        fs::read(store.join("HEAD")).expect("recooked HEAD")[8..12],
-        bytes[8..12]
-    );
+    let store = AssetStore::new(&path);
+    let head = store
+        .read_head()
+        .expect("current format")
+        .expect("recooked HEAD");
+    let manifest = store.load_manifest(&head).expect("recooked manifest");
+    assert!(manifest.resolve("ship", &[Profile::Portable]).is_some());
 }
 
 struct Scratch(PathBuf);
