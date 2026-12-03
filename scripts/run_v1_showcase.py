@@ -386,8 +386,10 @@ def chrome_exit_stops(run, source, row, *, lock=True):
 
 
 def exit_showcase(args):
-    if (args.refresh_baseline is not None or args.baseline or args.refresh_row) and not args.compare:
-        raise Failure('baseline and refresh options require exit --compare')
+    if (args.refresh_baseline is not None or args.refresh_row) and not args.compare:
+        raise Failure('refresh options require exit --compare')
+    if (args.baseline or args.lock_captures) and not (args.compare or args.calibrate_comparison):
+        raise Failure('baseline and lock options require exit --compare or --calibrate-comparison')
     if args.refresh_row and args.refresh_baseline is None:
         raise Failure('--refresh-row requires --refresh-baseline')
     if args.refresh_baseline is not None and not args.refresh_baseline.strip():
@@ -401,7 +403,7 @@ def exit_showcase(args):
     if args.compare or args.calibrate_comparison:
         return exit_compare(rows, stops, calibrate=args.calibrate_comparison,
                             baseline_path=Path(args.baseline).resolve() if args.baseline else EXIT_BASELINE,
-                            refresh=args.refresh_baseline, refresh_row=args.refresh_row)
+                            refresh=args.refresh_baseline, refresh_row=args.refresh_row, lock_native=args.lock_captures)
     run = new_run('exit-controls')
     print(f'exit controls: {run}', flush=True)
     build(run, web=True)
@@ -493,7 +495,7 @@ def exit_row(name, row, stops):
     print(f'PASS: {run / "run.json"}')
 
 
-def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row):
+def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row, lock_native):
     from apple_display_proof import half_components, HALF, srgb
 
     route_file = json.loads(EXIT_FLYTHROUGH.read_text())
@@ -520,7 +522,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row)
 
     def capture_native(name, row, *, path=store, keys=ROUTE, empty=False):
         target = run / name
-        manifest = native_exit_stops(target, path, row, stops, keys=keys, empty=empty, lock=True)
+        manifest = native_exit_stops(target, path, row, stops, keys=keys, empty=empty, lock=lock_native)
         expected = dict(route_file, cooked_root=store_root(path))
         values, publications[name] = {}, {}
         for frame, key in zip(manifest['stills'], keys, strict=True):
@@ -1184,7 +1186,7 @@ def check(args):
         launched = time.time()
         started = time.monotonic()
         with open(run / 'native.log', 'w') as log:
-            code = bounded_capture('gpu', [str(GAME)], log, 300, env=env)
+            code = bounded_capture('gpu' if args.lock_captures else None, [str(GAME)], log, 300, env=env)
         timings['native_capture_run'] = time.monotonic() - started
         if code:
             raise Failure(f'native capture refused or failed (exit {code}; see {run / "native.log"})')
@@ -1210,7 +1212,7 @@ def check(args):
                            '--assets-source', str(source), '--output', str(run / name)]
                 if case == 'route':
                     command.append('--verify-owned-shutdown')
-                code = bounded_capture('chrome', command, log, 900, cwd=REPO)
+                code = bounded_capture('chrome' if args.lock_captures else None, command, log, 900, cwd=REPO)
             timings[f'{name}_checker_run'] = time.monotonic() - started
             if code:
                 raise Failure(f'checker --case {case} failed (see {run / f"{name}.log"})')
@@ -1339,7 +1341,7 @@ def check_exit(args):
 
         def execute(command, label, seconds=300, resource=None, **options):
             with open(run / f'{label}.log', 'w') as log:
-                if bounded_capture(resource, command, log, seconds, cwd=REPO, **options):
+                if bounded_capture(resource if args.lock_captures else None, command, log, seconds, cwd=REPO, **options):
                     raise Failure(f'{label} failed (see {run / f"{label}.log"})')
 
         store = run / 'store'
@@ -2162,6 +2164,8 @@ def main():
     exit_command.add_argument('--refresh-row', choices=['mac-apple', 'mac-portable', 'chrome'],
                               help='refresh only this row and check the other rows against their retained grids')
     exit_command.add_argument('--baseline', help='comparison baseline path (defaults to the checked-in fixture)')
+    exit_command.add_argument('--lock-captures', action='store_true',
+                              help='take the GPU lock per native capture in a standalone comparison')
     exit_command.add_argument('--target', choices=['mac-metal', 'chrome-webgpu'])
     frames_command = commands.add_parser('frames', help='record whole exit frames with capture off')
     frames_command.add_argument('--target', required=True, choices=['mac-metal', 'chrome-webgpu'])
@@ -2183,6 +2187,8 @@ def main():
     commands.choices['check'].add_argument('--save-baseline', action='store_true',
                                            help='write the baseline after a passing run (a reviewed, recorded act); '
                                                 'drift from the old baseline alone does not block it')
+    commands.choices['check'].add_argument('--lock-captures', action='store_true',
+                                           help='take GPU and Chrome locks separately for standalone capture steps')
     commands.choices['check'].add_argument('--exit', action='store_true', help='check the populated exit scene')
     commands.choices['check'].add_argument('--refresh-baseline', metavar='CAUSE',
                                            help='refresh the bare-default exit grids; use exit --compare '
