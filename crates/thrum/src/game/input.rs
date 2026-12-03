@@ -54,9 +54,10 @@ impl Sampler {
         &mut self,
         player: Player,
         action: &crate::dev::SeatAction,
+        sampled: Option<&crate::frame::input::ScreenInput>,
     ) -> crate::Result {
         self.maps
-            .dev_control(player, action, &action.edit)
+            .dev_control(player, action, &action.edit, sampled)
             .map(drop)
     }
 
@@ -64,9 +65,15 @@ impl Sampler {
     pub(super) fn neutralize_dev_control(
         &mut self,
         hold: &crate::dev::LinkedAction,
+        sampled: Option<&crate::frame::input::ScreenInput>,
     ) -> crate::Result {
         self.maps
-            .dev_control(hold.player, &hold.action, &hold.action.edit.neutral())
+            .dev_control(
+                hold.player,
+                &hold.action,
+                &hold.action.edit.neutral(),
+                sampled,
+            )
             .map(drop)
     }
 
@@ -76,7 +83,9 @@ impl Sampler {
         player: Player,
         action: &crate::dev::SeatAction,
     ) -> crate::Result<(&'static str, Option<crate::InputContext>)> {
-        self.maps.clone().dev_control(player, action, &action.edit)
+        self.maps
+            .clone()
+            .dev_control(player, action, &action.edit, None)
     }
 
     pub(super) fn finish(&mut self) {

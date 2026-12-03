@@ -73,7 +73,7 @@ impl TestGame {
             for hold in link.actions {
                 if hold.epoch.is_some() && self.authority.state.roster.get(hold.player).is_some() {
                     self.sampler
-                        .neutralize_dev_control(&hold)
+                        .neutralize_dev_control(&hold, None)
                         .expect("validated dev action");
                 }
             }
@@ -141,7 +141,7 @@ impl TestGame {
         // key press for the same action.
         for hold in &mut link.actions {
             if hold.epoch.is_some() && !hold.eligible(screen) {
-                self.sampler.neutralize_dev_control(hold)?;
+                self.sampler.neutralize_dev_control(hold, None)?;
                 hold.epoch = None;
             }
         }
@@ -156,9 +156,10 @@ impl TestGame {
         {
             return Ok(());
         }
+        let sampled = poll.then_some(screen);
         for hold in &link.actions {
             if hold.eligible(screen) {
-                self.sampler.dev_control(hold.player, &hold.action)?;
+                self.sampler.dev_control(hold.player, &hold.action, None)?;
             }
         }
         for mut pending in link.pending_actions.drain(..) {
@@ -173,12 +174,13 @@ impl TestGame {
                 if let Some(index) = previous {
                     let hold = link.actions.swap_remove(index);
                     if hold.eligible(screen) {
-                        self.sampler.neutralize_dev_control(&hold)?;
+                        self.sampler.neutralize_dev_control(&hold, sampled)?;
                     }
                 } else if eligible {
                     // A release can follow a one-sample press in the same
                     // batch without a persistent hold. Keep its edge, not its down.
-                    self.sampler.dev_control(pending.player, &pending.action)?;
+                    self.sampler
+                        .dev_control(pending.player, &pending.action, sampled)?;
                 }
                 continue;
             }
@@ -187,14 +189,16 @@ impl TestGame {
                     let blocked =
                         previous.is_some_and(|index| !link.actions[index].eligible(screen));
                     if eligible && !blocked {
-                        self.sampler.dev_control(pending.player, &pending.action)?;
+                        self.sampler
+                            .dev_control(pending.player, &pending.action, None)?;
                     }
                     continue;
                 }
                 ActionEdit::Hold { .. } if previous.is_some() => continue,
                 ActionEdit::Hold { .. } if eligible => {
                     pending.action.edit = ActionEdit::Hold { edge: true };
-                    self.sampler.dev_control(pending.player, &pending.action)?;
+                    self.sampler
+                        .dev_control(pending.player, &pending.action, None)?;
                     pending.action.edit = ActionEdit::Hold { edge: false };
                 }
                 ActionEdit::Steer { .. } => {
@@ -204,12 +208,13 @@ impl TestGame {
                             continue;
                         }
                         if !eligible {
-                            self.sampler.neutralize_dev_control(hold)?;
+                            self.sampler.neutralize_dev_control(hold, sampled)?;
                         }
                         link.actions.swap_remove(index);
                     }
                     if eligible {
-                        self.sampler.dev_control(pending.player, &pending.action)?;
+                        self.sampler
+                            .dev_control(pending.player, &pending.action, None)?;
                     }
                 }
                 ActionEdit::Hold { .. } => {}

@@ -91,6 +91,7 @@ struct Clock {
     held: bool,
     pressed: bool,
     fire_held: bool,
+    fire_released: bool,
     fire_presses: u8,
     axis: Num,
 }
@@ -158,6 +159,14 @@ struct Names {
     other_item: Id<Item>,
 }
 
+const FRAME: SpriteAsset = SpriteAsset::new("actor/run");
+const CLIP: ClipAsset = ClipAsset::new("actor/run-cycle");
+
+#[derive(Resource, Default)]
+struct AnimationSet {
+    clips: List<ClipAsset, 2>,
+}
+
 #[derive(Scene)]
 struct Room {
     number: u32,
@@ -195,7 +204,7 @@ enum Stage {
 struct Pad {
     #[bind(Key::Space)]
     hold: Button,
-    #[bind(Key::F)]
+    #[bind(Key::F, Key::J)]
     fire: Button,
     #[bind(Keys::A_D)]
     move_x: Axis,
@@ -229,6 +238,7 @@ fn ordinary(
     clock.held = sample.hold.held;
     clock.pressed = sample.fire.pressed;
     clock.fire_held = sample.fire.held;
+    clock.fire_released = sample.fire.released;
     clock.fire_presses = sample.fire.presses;
     clock.axis = *sample.move_x;
 }
@@ -265,6 +275,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
                     left: 80,
                     limit: 150,
                 },
+                Sprite::named("actor/idle"),
             ),
         )
         .prefab(CRATE, ())
@@ -288,6 +299,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
         })
         .resource(PerPlayer::<Score>::default())
         .resource(Travel::default())
+        .resource(AnimationSet::default())
         .resource(Names {
             mark: Mark::new("start"),
             part: Part::new("left"),
@@ -307,15 +319,24 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             held: false,
             pressed: false,
             fire_held: false,
+            fire_released: false,
             fire_presses: 0,
             axis: Num::ZERO,
         })
         .scene(move |scene: &mut Scene<Room>| {
             scene.on_enter(|mut entities: Entities<'_>| {
                 for points in 10_i32..14 {
-                    entities.spawn(ENEMY.at(points - 10, 0).with((Health {
-                        points: u32::try_from(points).expect("positive score"),
-                    },)));
+                    let sprite = if points == 11 {
+                        Sprite::new(FRAME).looping(CLIP)
+                    } else {
+                        Sprite::named("actor/idle")
+                    };
+                    entities.spawn(ENEMY.at(points - 10, 0).with((
+                        Health {
+                            points: u32::try_from(points).expect("positive score"),
+                        },
+                        sprite,
+                    )));
                 }
             });
             scene.phases(Stage::Active);
@@ -374,6 +395,7 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
         "left": clock.left.num().to_float(), "seen_speed": clock.speed.to_float(),
         "speed": feel.speed.to_float(), "axis": clock.axis.to_float(),
         "held": clock.held, "pressed": clock.pressed, "fire_held": clock.fire_held,
+        "fire_released": clock.fire_released,
         "fire_presses": clock.fire_presses, "bonus": pack.bonus,
         "loot": pack.loot.map(|loot| loot.count), "slots": pack.slots.iter().collect::<Vec<_>>(),
         "assist": game.resource::<difficulty::Options>()?.assist,
@@ -446,6 +468,24 @@ fn fixture_command(
                 .departed(player)
                 .map(|score| score.points);
             return Ok(json!({"seat": player.index(), "score": score}));
+        }
+        "animations" => {
+            let first = game.find::<With<Sprite>>()[0];
+            let sprite = game.get::<Sprite>(first)?;
+            let clips = &game.resource::<AnimationSet>()?.clips;
+            return Ok(json!({
+                "frame": sprite.same_encoding(&Sprite::new(FRAME))
+                    || sprite.same_encoding(&Sprite::new(FRAME).looping(CLIP)),
+                "animated": sprite.same_encoding(&Sprite::new(FRAME).looping(CLIP)),
+                "clips": clips.iter().map(|clip| *clip == CLIP).collect::<Vec<_>>(),
+                "digest": format!("{:016x}", game.digest()),
+            }));
+        }
+        "second_fire_down" => game.screen().key(Key::J, true),
+        "second_fire_up" => game.screen().key(Key::J, false),
+        "tap_second_fire" => {
+            game.screen().key(Key::J, true);
+            game.screen().key(Key::J, false);
         }
         "fire_down" => game.screen().key(Key::F, true),
         "fire_up" => game.screen().key(Key::F, false),

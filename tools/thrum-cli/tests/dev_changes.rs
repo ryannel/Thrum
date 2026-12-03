@@ -555,3 +555,121 @@ fn registered_world_names_round_trip_and_unknown_content_is_refused_before_admis
         assert_eq!(game.oracle("names"), after);
     }
 }
+
+#[test]
+fn linked_buttons_and_physical_bindings_combine_until_the_last_release() {
+    let mut keys = Game::start(true, None);
+    let mut linked = Game::start(true, None);
+    let input = |kind| {
+        json!({
+            "request": "input", "seat": 0, "map": "Pad", "field": "fire", "edit": {"kind": kind},
+        })
+    };
+    for (physical, second_key, edits, held, released, presses) in [
+        ("fire_down", "", &[][..], true, false, 1),
+        ("", "second_fire_down", &["hold"], true, false, 1),
+        ("", "second_fire_up", &["release"], true, false, 0),
+        ("", "tap_second_fire", &["press", "release"], true, false, 1),
+        ("", "second_fire_down", &["hold"], true, false, 1),
+        ("fire_up", "", &[], true, false, 0),
+        ("", "second_fire_up", &["release"], false, true, 0),
+        ("", "", &[], false, false, 0),
+        ("", "second_fire_down", &["hold"], true, false, 1),
+        ("fire_down", "second_fire_up", &["release"], true, false, 1),
+        ("fire_up", "", &[], false, true, 0),
+    ] {
+        if !physical.is_empty() {
+            keys.oracle(physical);
+            linked.oracle(physical);
+        }
+        if !second_key.is_empty() {
+            keys.oracle(second_key);
+        }
+        for kind in edits {
+            linked.request(input(kind));
+        }
+        let physical = keys.oracle("tick")["game"].take();
+        let remote = linked.oracle("tick")["game"].take();
+        assert_eq!(
+            remote, physical,
+            "keys and link must commit the same digests"
+        );
+        assert_eq!(remote["fire_held"], held);
+        assert_eq!(remote["fire_released"], released);
+        assert_eq!(remote["fire_presses"], presses);
+    }
+}
+
+#[test]
+fn asset_handles_round_trip_through_plain_optional_and_bounded_list_edits() {
+    let mut game = Game::start(true, None);
+    let rows = game.request(json!({
+        "request": "entities", "group": {"by": "component", "name": "Sprite"},
+        "components": ["Sprite"], "limit": 2,
+    }));
+    let entity = &rows["result"][0]["entity"];
+    let source = &rows["result"][1]["components"]["Sprite"];
+    let frame = source["asset"].clone();
+    let clip = source["clip"].clone();
+    assert!(frame.is_string() && clip.is_string() && frame != clip);
+    let read = |field| json!({"request": "entity", "entity": entity, "components": ["Sprite"], "field": [field]});
+    let edit = |field, value| json!({"request": "set_component", "entity": entity, "name": "Sprite", "field": [field], "value": value});
+    let list = |value| json!({"request": "set_resource", "name": "AnimationSet", "field": ["clips"], "value": value});
+
+    let original = game.oracle("animations");
+    for invalid in [edit("asset", json!(false)), list(json!([clip, clip, clip]))] {
+        let reply = game.exchange(invalid);
+        assert_eq!(reply["error_code"], "T0401");
+        assert_eq!(reply["tick"], 0);
+        assert_eq!(game.oracle("animations"), original);
+    }
+    let idle = rows["result"][0]["components"]["Sprite"]["asset"].clone();
+    for (read, edit, old, new, typed, expected) in [
+        (
+            read("asset"),
+            edit("asset", frame.clone()),
+            idle,
+            frame,
+            "frame",
+            json!(true),
+        ),
+        (
+            read("clip"),
+            edit("clip", clip.clone()),
+            Value::Null,
+            clip.clone(),
+            "animated",
+            json!(true),
+        ),
+        (
+            json!({"request": "resource", "name": "AnimationSet", "field": ["clips"]}),
+            list(json!([clip])),
+            json!([]),
+            json!([clip]),
+            "clips",
+            json!([true]),
+        ),
+    ] {
+        let before = game.oracle("animations");
+        let earlier = game.request(read.clone());
+        assert_eq!(earlier["result"], old);
+        let admitted = game.request(edit.clone());
+        assert_eq!(admitted["tick"], earlier["tick"].as_u64().unwrap() + 1);
+        let committed = game.request(read.clone());
+        assert_eq!(committed["tick"], admitted["tick"]);
+        assert_eq!(committed["result"], new);
+        let after = game.oracle("animations");
+        assert_eq!(after[typed], expected);
+        assert_ne!(after["digest"], before["digest"]);
+        game.oracle("rewind");
+        assert_eq!(game.oracle("animations"), before);
+        assert_eq!(game.request(read.clone())["result"], old);
+        game.oracle("replay");
+        assert_eq!(game.oracle("animations"), after);
+        assert_eq!(game.request(read.clone())["result"], new);
+        game.oracle("rewind");
+        assert_eq!(game.request(edit)["tick"], admitted["tick"]);
+        assert_eq!(game.oracle("animations"), after);
+        assert_eq!(game.request(read)["result"], new);
+    }
+}

@@ -352,7 +352,12 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     const ACTION_BYTES: usize;
     #[cfg(feature = "dev")]
     #[doc(hidden)]
-    fn dev_control(&mut self, field: &str, _: &crate::dev::ActionEdit) -> Result {
+    fn dev_control(
+        &mut self,
+        field: &str,
+        _: &crate::dev::ActionEdit,
+        _: Option<&crate::frame::input::DeviceInput<'_>>,
+    ) -> Result {
         Err(crate::Error::invalid(field, "no input action by that name"))
     }
 

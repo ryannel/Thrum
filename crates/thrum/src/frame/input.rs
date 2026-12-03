@@ -405,9 +405,24 @@ pub trait BoundField {
     /// fn steer(axis: &mut Axis, input: &DeviceInput<'_>) { axis.sample(&["Keys::A_D"], input); }
     /// ```
     fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>);
+
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn restore_device(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
+        self.sample(bindings, input);
+    }
 }
 
 impl BoundField for Button {
+    #[cfg(feature = "dev")]
+    fn restore_device(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
+        // Device edges were counted during polling. Keep those and any linked
+        // edges from this batch, restoring only the device's down state.
+        let presses = self.presses;
+        self.sample(bindings, input);
+        self.presses = presses;
+    }
+
     fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
         let mut count = 0;
         let mut held = false;

@@ -53,6 +53,27 @@ macro_rules! assets {
                 self.id.write(writer);
             }
 
+            #[cfg(feature = "dev")]
+            fn dev_read(&self) -> crate::dev::FieldValue {
+                // Both authored and decoded handles have the same stable identity.
+                format!("0x{:032x}", self.id).into()
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+                let name = value.as_str().filter(|name| !name.is_empty()).ok_or_else(|| {
+                    crate::Error::invalid(Self::SCHEMA, "expected an asset name or hex identity")
+                })?;
+                let id = if let Some(hex) = name.strip_prefix("0x") {
+                    u128::from_str_radix(hex, 16).map_err(|_| {
+                        crate::Error::invalid(Self::SCHEMA, "invalid asset identity")
+                    })?
+                } else {
+                    schema_id(name, &[])
+                };
+                Ok(Self { id, label: None })
+            }
+
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
                 Ok(Self { id: u128::read(reader)?, label: None })
             }

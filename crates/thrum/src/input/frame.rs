@@ -330,6 +330,7 @@ impl Maps {
         player: Player,
         action: &crate::dev::SeatAction,
         edit: &crate::dev::ActionEdit,
+        sampled: Option<&ScreenInput>,
     ) -> Result<(&'static str, Option<InputContext>)> {
         let seat = player.seat();
         if self.players[seat] != Some(player) {
@@ -345,7 +346,12 @@ impl Maps {
         if maps.next().is_some() {
             return Err(Error::invalid(&action.map, "action map name is ambiguous"));
         }
-        values.dev_control(seat, &action.field, edit)?;
+        values.dev_control(
+            seat,
+            &action.field,
+            edit,
+            sampled.filter(|_| player == Player::FIRST),
+        )?;
         Ok((map.name, map.capture.0))
     }
     pub(crate) fn capture(&self, player: Player) -> Frame {
@@ -414,7 +420,13 @@ impl Maps {
 
 trait MapValues: Send + Sync {
     #[cfg(feature = "dev")]
-    fn dev_control(&mut self, seat: usize, field: &str, edit: &crate::dev::ActionEdit) -> Result;
+    fn dev_control(
+        &mut self,
+        seat: usize,
+        field: &str,
+        edit: &crate::dev::ActionEdit,
+        sampled: Option<&ScreenInput>,
+    ) -> Result;
 
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput);
     fn any(&self) -> &dyn Any;
@@ -448,8 +460,15 @@ impl<A: Actions> Default for Values<A> {
 
 impl<A: Actions> MapValues for Values<A> {
     #[cfg(feature = "dev")]
-    fn dev_control(&mut self, seat: usize, field: &str, edit: &crate::dev::ActionEdit) -> Result {
-        self.admitted[seat].dev_control(field, edit)
+    fn dev_control(
+        &mut self,
+        seat: usize,
+        field: &str,
+        edit: &crate::dev::ActionEdit,
+        sampled: Option<&ScreenInput>,
+    ) -> Result {
+        let device = sampled.map(DeviceInput::tick::<A>);
+        self.admitted[seat].dev_control(field, edit, device.as_ref())
     }
 
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput) {

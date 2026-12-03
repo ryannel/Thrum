@@ -114,6 +114,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut action_fields = Vec::new();
     let mut sent_fields = Vec::new();
     let mut field_bindings = Vec::new();
+    let mut dev_bindings = Vec::new();
     let mut mouse_look = false;
     let context = input
         .attrs
@@ -148,6 +149,19 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 let source = quote!(#argument).to_string().replace(' ', "");
                 source.starts_with("Mouse::look") || source == "Pointer::LOOK"
             });
+            dev_bindings.push(quote! {
+                stringify!(#field_name) => {
+                    ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
+                    if let Some(input) = device {
+                        ::thrum::__derive::BoundField::restore_device(
+                            &mut self.#field_name,
+                            &[#(stringify!(#arguments)),*],
+                            input,
+                        );
+                    }
+                    Ok(())
+                }
+            });
             field_bindings.push(quote! {
                 ::thrum::__derive::BoundField::sample(
                     &mut self.#field_name,
@@ -179,6 +193,11 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             action_fields.push(field_name);
         }
     }
+    let (edit, device) = if dev_bindings.is_empty() {
+        (format_ident!("_edit"), format_ident!("_device"))
+    } else {
+        (format_ident!("edit"), format_ident!("device"))
+    };
     let implementation = if shared {
         quote! {
             impl ::thrum::Actions for #name {
@@ -186,9 +205,14 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 const ACTION_BYTES: usize = 0_usize #(.saturating_add(#action_bytes))*;
 
                 ::thrum::__derive::dev_fields! {
-                    fn dev_control(&mut self, field: &str, edit: &::thrum::__derive::ActionEdit) -> ::thrum::Result {
+                    fn dev_control(
+                        &mut self,
+                        field: &str,
+                        #edit: &::thrum::__derive::ActionEdit,
+                        #device: Option<&::thrum::__derive::DeviceInput<'_>>,
+                    ) -> ::thrum::Result {
                         match field {
-                            #(stringify!(#action_fields) => ::thrum::__derive::ActionField::dev_control(&mut self.#action_fields, edit),)*
+                            #(#dev_bindings)*
                             _ => Err(::thrum::Error::invalid(field, "no input action by that name")),
                         }
                     }
