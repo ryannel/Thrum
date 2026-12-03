@@ -853,7 +853,7 @@
     {
       "id": "WP6",
       "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "GAME-UI:WP4"
       ],
@@ -864,9 +864,9 @@
           "statement": "Two commands with distinct values retain their sender and order when admission is deferred. Drop the picture that sent the first command, then submit the next picture. A rule reads each once and its next read is empty. Under a modal's pause, a button's command reaches its .even_when_paused() rule once at the paused game tick. The rule's world change dismisses the modal and releases the pause. A command with only an unmarked reader waits and is read once on the first resumed tick. An oversized command type fails startup with its encoded size and the limit. Guard: frame functions and rules in small prebuilt games, with explicit submission outcomes, tick numbers and received values.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_commands::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review1/checks/WP6.1.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
@@ -906,7 +906,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review2/WP6.5.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
@@ -914,8 +914,8 @@
           "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, show keyed cards A and B, describe them in order B, A, then choose B by key and read back B's value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/review2/WP6.6.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
@@ -970,23 +970,23 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "A second menu request is admitted from the destination scene",
-          "item": "WP6.5",
+          "name": "A scene request drops commands waiting for the first resumed tick",
+          "item": "WP6.1",
+          "different": "The earlier stall defect admitted a command before its sender supplied a fresh input frame. Here the command has already been admitted and the reader loses it when a scene request ends the pause.",
           "repeat": false
         },
         {
-          "name": "TestScreen reads stale controls until an explicit submission",
-          "item": "WP6.6",
-          "repeat": true
+          "name": "A new pausing modal fails to stop the clock after same-tick scene re-entry",
+          "repeat": false
         },
         {
-          "name": "A camera ease clips the playfield between identical visible views",
+          "name": "TestScreen can acknowledge a different or missing control during activation",
           "item": "WP6.6",
-          "different": "The earlier height-only zoom now passes through the expected intermediate scale. This defect adds side bars and hides an actor during a transition between two framing modes with identical visible endpoints and constant scale.",
+          "different": "Same-tick queries and the ordinary Resume click now refresh correctly, and the camera preserves the visible extent. Here one activation evaluates two fresh pictures. Their controls differ, so a reported success can send a different value or send nothing.",
           "repeat": false
         }
       ]

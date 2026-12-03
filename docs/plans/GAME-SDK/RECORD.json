@@ -2134,7 +2134,7 @@
         {
           "verdict": "fail",
           "commit": "fe7d828e01617b479f68ef7066be479c99d64811",
-          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review-2.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -2183,6 +2183,59 @@
             "turns": 1
           },
           "at": "2026-12-03T06:00:28Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1b12e2302383404d88adb6de7e56a77d79ce909d",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "items": {
+            "WP6.1": "fail",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "fail",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "pass",
+            "WP6.10": "pass",
+            "WP6.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "A scene request drops commands waiting for the first resumed tick",
+              "item": "WP6.1",
+              "different": "The earlier stall defect admitted a command before its sender supplied a fresh input frame. Here the command has already been admitted and the reader loses it when a scene request ends the pause.",
+              "repeat": false
+            },
+            {
+              "name": "A new pausing modal fails to stop the clock after same-tick scene re-entry",
+              "repeat": false
+            },
+            {
+              "name": "TestScreen can acknowledge a different or missing control during activation",
+              "item": "WP6.6",
+              "different": "Same-tick queries and the ordinary Resume click now refresh correctly, and the camera preserves the visible extent. Here one activation evaluates two fresh pictures. Their controls differ, so a reported success can send a different value or send nothing.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 loses an admitted command when a pause menu changes scenes, and a new modal can let the world run beneath it when the same level is entered again. A separate TestScreen defect lets a successful click select a different upgrade from the one named by the caller.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 504878,
+            "cached": 12561920,
+            "output": 30910,
+            "turns": 1
+          },
+          "at": "2026-12-03T06:42:41Z"
         }
       ],
       "authorised": {
