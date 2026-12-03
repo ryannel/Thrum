@@ -21,7 +21,10 @@
       "output": 4735,
       "turns": 1
     },
-    "at": "2026-12-03T18:23:06Z"
+    "at": "2026-12-03T18:23:06Z",
+    "items_owed": [
+      "WP14"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -454,12 +457,12 @@
       }
     },
     "WP8": {
-      "definitions": "12303f9b22d0e434da325b75c49b8f70ef96fae0d12e3701c89580688c354c36",
+      "definitions": "0d02351884fa093a7706c9ba79861c5b88298ecce39f3931b3b9b44e59d5fcee",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
-        "at": "2026-12-02T22:09:12Z"
+        "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 rul",
+        "at": "2026-12-03T19:04:48Z"
       }
     },
     "WP9": {
@@ -581,7 +584,7 @@
       }
     },
     "WP10": {
-      "definitions": "37f63c2a414b9cc0416ea89dbe4d345f4d95371d28345e59bba7cf88a302796d",
+      "definitions": "18d18f0fad7b0ad046061114d9c9f9154984477f79846d306fe621561544ed7e",
       "reviews": [
         {
           "verdict": "fail",
@@ -791,8 +794,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP10 is Blocked: Needs Context. The close standing rocks now read (material A/B and both fast-yaw faces pass); ",
-        "at": "2026-12-03T18:19:50Z"
+        "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 rul",
+        "at": "2026-12-03T19:04:48Z"
       }
     },
     "WP11": {
@@ -1022,6 +1025,16 @@
         "at": "2026-12-02T22:09:12Z"
       },
       "ends_stretch": true
+    },
+    "WP14": {
+      "definitions": "140345a1ad59b196449b92c4d158754e9e345469d6e4b5cabacda4c549632a12",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 rul",
+        "at": "2026-12-03T19:04:48Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1148,11 +1161,15 @@
     {
       "task": "SHOWCASE WP10 is Blocked: Needs Context. The close standing rocks now read (material A/B and both fast-yaw faces pass); the remaining WP10.2/WP10.3 failure is the ordinary departure's foreground and lower slope: stones and scrub read as dotted lines on near-uniform sand. The builder asks whether WP10 may author exit-only forward soil base-colour transitions tied to the offline scatter layout, leaving geometry, the Ground surface field, the bare valley and WP12's west views unchanged. Read .orchestrate/evidence/SHOWCASE/WP10-handoff.md on build/showcase-14c99807 (8c83c0145673) and decide. The lead's constraint: this is WP10's fifth visual trial on the near valley, so approve at most one narrow, bounded change with a clear stop: if the whole ordinary departure still falls short of a plausible shipped-game look after it, park WP10's remaining visual items behind the V1 exit (as WP12 was) rather than open another trial, and say what WP8 then needs. Keep the 10,000-entity and culling contract, 480,000-triangle ceiling, cameras, weather witnesses, balloon loops and the two-rock binding.",
       "at": "2026-12-03T18:19:50Z"
+    },
+    {
+      "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 ruling in DESIGN.md already sets: keep the textured checkpoint for V1, move WP10.2 and WP10.3's outstanding visual inspections out of WP10 into a work package after WP8 (alongside WP12/WP13's parked west-rock work), and make WP8 record the near-slope defect and its post-exit owner as the ruling says. WP10 then closes on WP10.1 and WP10.4-WP10.6 with the selected build's proofs. Read the builder's handoff .orchestrate/evidence/SHOWCASE/WP10-handoff.md on build/showcase-960859df (381164862ff3). Change no other bar.",
+      "at": "2026-12-03T19:04:48Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-03T18:19:50Z"
+    "at": "2026-12-03T19:04:48Z"
   },
   "design_history": [
     {
