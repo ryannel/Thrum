@@ -1418,3 +1418,8 @@
 - Paused readers now see only replies admitted in that tick, and only if marked and eligible. Unmarked phase entry still runs without consuming answers. Wait notices follow actual consumption rather than rule registration.
 - The unread front closes after the last reader and before dealing, so its successor is visible in the same picture. Commands and named-press routing keep their previous behavior.
 - Both original items and all four independent reviewer reproductions passed on the windowless Mac target. [Fresh evidence](../../../.orchestrate/evidence/GAME-SDK/WP33/fix-1/index.md) includes five new guards for the findings and a mixed fresh/older admission.
+
+### 2026-12-03 · WP33 modal lookup review fix
+
+- A windowless named press now distinguishes a blocked control from an absent one. It looks behind the modal only to explain a refusal. Disabled or ambiguous matches within reach keep their own errors.
+- Both original items passed on the windowless Mac target. The new label and key checks, both the blocked and absent cases in the independent probe, and the previous offer regressions also passed. [Fresh evidence](../../../.orchestrate/evidence/GAME-SDK/WP33/fix-2/index.md)
