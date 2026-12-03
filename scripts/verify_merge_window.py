@@ -10,9 +10,9 @@ import subprocess
 import sys
 
 from merge_check_archive import (
-    COMMAND, LEDGER_PRECISION, PLANS, PLAN_PUSH_EXCLUSION, SETTINGS_EXCLUSION, digest, git, git_range,
+    COMMAND, LEDGER_PRECISION, PLANS, PLAN_PUSH_EXCLUSION, digest, git, git_range,
     lock_overlaps, log_key, log_time,
-    merge_completion_bounds, read_json, read_stream, verify_binding,
+    merge_completion_bounds, read_json, read_stream, settings_range_proves_command, verify_binding,
 )
 
 
@@ -190,24 +190,19 @@ def equal_tree_proof(push, common):
 
 def settings_exclusion(push, command, common):
     old, new = push["previous"], push["commit"]
-    equal_range = push.get("equal_tree_range")
-    proof = equal_range if equal_range is not None else push.get("settings_range")
-    if equal_range is None and common is not None and not proved_exclusion(proof, old, new, SETTINGS_EXCLUSION):
-        # Older archives did not record every kind of settings-only push.
-        # Reconstruct the proof from the original Git objects, not a subject.
-        try:
-            proof = git_range(common, old, new, fetch=False) or proof
-        except subprocess.CalledProcessError:
-            pass
-    if not proof or [path for path in proof.get("paths", []) if not path.startswith(PLANS)] != ["ORCHESTRATE.md"]:
-        return None
-    if proved_exclusion(proof, old, new, SETTINGS_EXCLUSION):
-        if proof.get("previous_command") == proof.get("command") == command:
-            return proof
-    # WP22 retained this narrower proof only when both commands were COMMAND.
-    if command == COMMAND and proved_exclusion(proof, old, new, "planner settings push"):
+    equal_tree = push["checkout_key"] == push["previous_key"]
+    proof = push.get("equal_tree_range" if equal_tree else "settings_range")
+    if settings_range_proves_command(proof, old, new, command):
         return proof
-    return None
+    if common is not None:
+        # Older archives may have kept only the endpoints. Rebuild the proof
+        # from Git, or leave a gap if the range can no longer be checked.
+        try:
+            proof = git_range(common, old, new, fetch=False, equal_tree=equal_tree)
+        except subprocess.CalledProcessError:
+            return None
+        if settings_range_proves_command(proof, old, new, command):
+            return proof
 
 
 def window(window_dir, archive, *, reserve_gap_slots=True, common=None):

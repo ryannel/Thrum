@@ -12,8 +12,8 @@ import unittest
 from unittest.mock import patch
 
 from merge_check_archive import (
-    COMMAND, MAIN, PLAN_PUSH_EXCLUSION, ROUTINE_AGE, WINDOWS, Collector, activation_window, archive_path,
-    checkout_key, collect_pushes, digest, prune, read_json, write_json,
+    COMMAND, MAIN, PLAN_PUSH_EXCLUSION, ROUTINE_AGE, SETTINGS_EXCLUSION, WINDOWS, Collector, activation_window,
+    archive_path, checkout_key, collect_pushes, digest, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
@@ -448,6 +448,8 @@ class MergeWindow(unittest.TestCase):
             self.assertEqual([fetched], push["preceding_range"]["commits"])
             self.assertIn("+after fetch", push["preceding_range"]["diff"])
             self.assertEqual([administrative, planner], push["settings_range"]["commits"])
+            self.assertEqual(dict.fromkeys((fetched, administrative, planner), COMMAND),
+                             push["settings_range"]["command_by_commit"])
             self.assertIn("+- **Shared resources:** gpu: 2", push["settings_range"]["diff"])
             write_json(archive / "pushes.json", [activation, dict(push, settings_range=None)])
             self.assertEqual(result, window(root, archive, common=root / ".git"))
@@ -495,6 +497,106 @@ class MergeWindow(unittest.TestCase):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
                 write_json(output / "git-ranges.json", result | {"gap_ranges": gap_ranges})
+
+    def test_settings_push_requires_unchanged_command_throughout_the_range(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            common = root / ".git"
+            archive = archive_path(common)
+            directory = activation_window(archive, "post-WP25")
+            directory.mkdir(parents=True)
+            archive.mkdir()
+            fixture_git(root, "init", "-q")
+
+            def settings(contents):
+                return fixture_commit(root, "ORCHESTRATE.md", contents)
+
+            def push(tip):
+                fixture_git(root, "update-ref", "-m", "update by push", MAIN, tip)
+
+            original = f"- **Test command:** {COMMAND}\n- **Builders:** 1\n"
+            unchanged_command = f"- **Test command:** {COMMAND}\n- **Builders:** 2\n"
+            changed_command = "- **Test command:** ./dev check-all\n"
+            base = settings(original)
+            fixture_git(root, "update-ref", "--create-reflog", "-m", "fetch", MAIN, base)
+            start = fixture_commit(root, "docs/plans/STATUS.md", "activation\n")
+            push(start)
+            edit = settings(changed_command)
+            unequal = settings(unchanged_command)
+            push(unequal)
+            # Orchestrate uses the first bullet even if it uses a different Markdown bullet or capitalization.
+            override = settings("* **test command:** ./dev check-all\n" + unchanged_command)
+            equal = settings(unchanged_command)
+            push(equal)
+            ordinary_edit = settings(original)
+            allowed = settings(unchanged_command)
+            push(allowed)
+
+            collect_pushes(common, archive, [(0, float("inf"))])
+            activation, unequal_row, equal_row, allowed_row = read_json(archive / "pushes.json")
+            self.assertEqual((start, unequal, equal, allowed), tuple(row["commit"] for row in
+                                                                    (activation, unequal_row, equal_row, allowed_row)))
+            self.assertNotEqual(unequal_row["previous_key"], unequal_row["checkout_key"])
+            for row in (equal_row, allowed_row):
+                self.assertEqual(row["previous_key"], row["checkout_key"])
+            self.assertIsNone(unequal_row["settings_range"])
+            self.assertIsNone(equal_row["equal_tree_range"]["exclusion"])
+            positive = allowed_row["equal_tree_range"]
+            self.assertEqual(SETTINGS_EXCLUSION, positive["exclusion"])
+            self.assertEqual(dict.fromkeys((equal, ordinary_edit, allowed), COMMAND), positive["command_by_commit"])
+            self.assertIn("+- **Builders:** 1", positive["diff"])
+            self.assertIn("+- **Builders:** 2", positive["diff"])
+            write_json(directory / "activation.json", {"commit": start, "pushed_s": activation["pushed_s"],
+                                                       "command": COMMAND})
+
+            later = root / "later"
+            make_complete(later, activated=allowed_row["pushed_s"] + 20)
+            following = read_json(later / "archive/pushes.json")[2:]
+            following[0].update(previous=allowed, previous_key=allowed_row["checkout_key"])
+            for entry in (later / "archive").iterdir():
+                if entry.is_dir() or entry.name == "timed.json":
+                    entry.rename(archive / entry.name)
+            pushes = [activation, unequal_row, equal_row, allowed_row, *following]
+            write_json(archive / "pushes.json", pushes)
+            expected = window(directory, archive)
+            self.assertEqual([unequal, equal], [gap["commit"] for gap in expected["gaps"]])
+            self.assertEqual("untimed settings-only push", expected["pushes"][2]["disposition"])
+            self.assertEqual(("incomplete", LIMIT - 2), (expected["verdict"], expected["count"]))
+            self.assertEqual(following[LIMIT - 3]["commit"], expected["pushes"][-1]["commit"])
+
+            # Recreate the endpoint-only proofs written by the previous collector.
+            def endpoint_proof(old, commits, *, equal_tree):
+                new = commits[-1]
+                args = (("log", "--reverse", "--format=%H", "-p", f"{old}..{new}") if equal_tree
+                        else ("diff", old, new))
+                return {"from": old, "through": new, "commits": commits, "paths": ["ORCHESTRATE.md"],
+                        "diff": fixture_git(root, *args), "exclusion": SETTINGS_EXCLUSION,
+                        "previous_command": COMMAND, "command": COMMAND}
+
+            legacy = [activation,
+                      dict(unequal_row, settings_range=endpoint_proof(start, [edit, unequal], equal_tree=False)),
+                      dict(equal_row, equal_tree_range=endpoint_proof(unequal, [override, equal], equal_tree=True)),
+                      dict(allowed_row, equal_tree_range=endpoint_proof(equal, [ordinary_edit, allowed],
+                                                                       equal_tree=True)), *following]
+            write_json(archive / "pushes.json", legacy)
+            offline = window(directory, archive)
+            self.assertEqual([unequal, equal, allowed], [gap["commit"] for gap in offline["gaps"]])
+            recovered = window(directory, archive, common=common)
+            self.assertEqual(expected["gaps"], recovered["gaps"])
+            self.assertEqual(expected["count"], recovered["count"])
+            self.assertEqual(positive, recovered["pushes"][2]["settings_range"])
+
+            collector = Collector(common, archive)
+            collector.poll(allowed_row["pushed_s"] + 10)
+            self.assertEqual(expected, window(directory, archive))
+            collector.poll(following[-1]["pushed_s"] + ROUTINE_AGE + 86400)
+            self.assertEqual(expected, window(directory, archive))
+            if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                write_json(output / "restored-command-pushes.json", {
+                    "legacy": legacy[1:4], "legacy_offline_gaps": offline["gaps"], "after_expiry": expected,
+                })
 
     def test_equal_non_plan_endpoints_do_not_excuse_a_settings_edit_during_fetch(self):
         with tempfile.TemporaryDirectory() as scratch:

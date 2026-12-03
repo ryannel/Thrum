@@ -384,8 +384,26 @@ def configured_command(common, commit):
         settings = git(common, "show", f"{commit}:ORCHESTRATE.md")
     except subprocess.CalledProcessError:
         return None
-    match = re.search(r"^\s*-\s+\*\*Test command:\*\* (.+?)(?:\s+\*\(|$)", settings, re.M)
-    return match[1].strip() if match else None
+    # Match the orchestrate profile reader's first settings bullet and Markdown cleanup.
+    match = re.search(r"^[ \t]*[-*]\s*\*\*Test command:\*\*[ \t]*(.*)$", settings, re.M | re.I)
+    if not match:
+        return None
+    value = re.sub(r"\*\(.*?\)\*", "", match[1])
+    value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value)
+    return value.replace("`", "").strip()
+
+
+def settings_range_proves_command(proof, old, new, command):
+    """Endpoint-only settings proofs cannot establish an unchanged command."""
+    if (not proof or proof.get("exclusion") != SETTINGS_EXCLUSION
+            or (proof.get("from"), proof.get("through")) != (old, new)
+            or not isinstance(proof.get("diff"), str)):
+        return False
+    paths, commits, commands = (proof.get(field) for field in ("paths", "commits", "command_by_commit"))
+    return (isinstance(paths, list) and [path for path in paths if not path.startswith(PLANS)] == ["ORCHESTRATE.md"]
+            and isinstance(commits, list) and new in commits
+            and isinstance(commands, dict) and commands.keys() == {old, *commits}
+            and all(value == command for value in commands.values()))
 
 
 def git_range(common, old, new, *, fetch, equal_tree=False):
@@ -402,15 +420,15 @@ def git_range(common, old, new, *, fetch, equal_tree=False):
         reason = "plan-only fetch advancement"
     if not fetch and equal_tree and ancestor and not non_plan:
         reason = PLAN_PUSH_EXCLUSION
-    commands = {}
+    settings = {}
     if not fetch and ancestor and non_plan == ["ORCHESTRATE.md"]:
-        before, after = configured_command(common, old), configured_command(common, new)
-        if before == after == COMMAND:
+        commands = {commit: configured_command(common, commit) for commit in (old, *commits)}
+        if all(command == COMMAND for command in commands.values()):
             reason = SETTINGS_EXCLUSION
-            commands = {"previous_command": before, "command": after}
+            settings = {"command_by_commit": commands}
     if not fetch and not equal_tree and not reason:
         return None
-    if equal_tree and reason != PLAN_PUSH_EXCLUSION:
+    if (equal_tree and reason != PLAN_PUSH_EXCLUSION) or (reason == SETTINGS_EXCLUSION and len(commits) > 1):
         # An endpoint diff erases restored build inputs. Keep each change.
         diff_mode = ("--no-color", "--patch") if reason else ("--raw", "--no-abbrev")
         diff = git(common, "log", "--no-ext-diff", "--no-renames", "--reverse", "--full-history",
@@ -418,7 +436,7 @@ def git_range(common, old, new, *, fetch, equal_tree=False):
     else:
         diff_mode = ("--no-color",) if reason else ("--raw", "--no-abbrev")
         diff = git(common, "diff", "--no-ext-diff", *diff_mode, old, new)
-    return {"from": old, "through": new, "commits": commits, "paths": paths, **commands,
+    return {"from": old, "through": new, "commits": commits, "paths": paths, **settings,
             "diff": diff, "exclusion": reason}
 
 
@@ -468,20 +486,23 @@ def collect_pushes(common, archive, retained_ranges, *, opened_s=float("-inf"), 
                     row["preceding_range"] = git_range(common, prior, old, fetch=True)
                 except subprocess.CalledProcessError:
                     row["preceding_range"] = {"from": prior, "through": old, "error": "Git range unavailable"}
-        settings = row.get("settings_range") or {}
         if row["checkout_key"] == row["previous_key"]:
-            if "equal_tree_range" not in row:
+            proof = row.get("equal_tree_range")
+            if proof is None or (
+                refresh_settings and proof.get("exclusion") == SETTINGS_EXCLUSION
+                and not settings_range_proves_command(proof, old, new, COMMAND)
+            ):
                 try:
                     row["equal_tree_range"] = git_range(common, old, new, fetch=False, equal_tree=True)
                 except subprocess.CalledProcessError:
                     # The reader must not infer the paths from equal keys.
                     pass
         elif (
-            "settings_range" not in row or refresh_settings and settings.get("exclusion") != SETTINGS_EXCLUSION
+            "settings_range" not in row or refresh_settings
+            and not settings_range_proves_command(row.get("settings_range"), old, new, COMMAND)
         ):
             try:
-                proof = git_range(common, old, new, fetch=False)
-                row["settings_range"] = proof or row.get("settings_range")
+                row["settings_range"] = git_range(common, old, new, fetch=False)
             except subprocess.CalledProcessError:
                 row.setdefault("settings_range", None)
         prior = new
