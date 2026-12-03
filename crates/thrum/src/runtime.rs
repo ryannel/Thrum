@@ -426,7 +426,8 @@ pub(crate) struct State {
     pub(crate) level: Arc<crate::level::Recipe>,
     pub(crate) level_built: crate::level::Derived,
     pub(crate) scene_entered: u64,
-    // The game tick can stand still across several scene entries.
+    // A presentation generation, copied on rewind but not part of the world
+    // digest. The game tick can stand still across several scene entries.
     pub(crate) scene_entry: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
@@ -523,7 +524,6 @@ impl StateEncode for State {
             value.0.encode_value(digest);
         }
         self.scene_entered.encode(digest);
-        self.scene_entry.encode(digest);
         self.phase
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
