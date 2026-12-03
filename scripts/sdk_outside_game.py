@@ -96,7 +96,12 @@ def installed(folder, log):
     home.mkdir()
     env = isolated_path(folder)
     env["THRUM_SOURCE_URL"] = source
-    env["CARGO_TARGET_DIR"] = str(cache / "tool-build")
+    # Cargo can reuse path dependencies from another Git checkout when an
+    # install shares a build directory across SDK revisions. Scope all build
+    # directories to the pinned source, then share only within that revision.
+    builds = ROOT / "target" / "sdk-outside-games" / revision
+    tool_build = str(builds / "tool")
+    env.update(CARGO_TARGET_DIR=tool_build, CARGO_BUILD_BUILD_DIR=tool_build)
     cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
     # Remap diagnostic paths emitted by rustc and native dependencies, without
     # replacing the declared Git source in the manifest the tool writes.
@@ -118,9 +123,8 @@ def installed(folder, log):
         sink.write(f"Python absent from PATH={env['PATH']}\n")
         sink.write(f"No engine checkout path in installed binary, SHA-256={hashlib.sha256(payload).hexdigest()}\n")
     env.pop("CARGO_ENCODED_RUSTFLAGS", None)
-    outside_builds = ROOT / "target" / "sdk-outside-games"
-    env["CARGO_TARGET_DIR"] = str(outside_builds / log.stem)
-    env["CARGO_BUILD_BUILD_DIR"] = str(outside_builds / "intermediates")
+    env["CARGO_TARGET_DIR"] = str(builds / log.stem)
+    env["CARGO_BUILD_BUILD_DIR"] = str(builds / "intermediates")
     wasm_bindgen = shutil.which("wasm-bindgen")
     return tool, revision, env, wasm_bindgen
 
