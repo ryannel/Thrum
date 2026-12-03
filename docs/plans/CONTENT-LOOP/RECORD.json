@@ -805,7 +805,39 @@
     },
     "WP9": {
       "definitions": "5ae45d6f559242964a5540a09626c3a12df447ffefa9a08ea0bdc8242b30ef22",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "553150b5744ebb28d2cff4c744fc31cbd0a352c0",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review.md",
+          "items": {
+            "WP9.1": "pass"
+          },
+          "findings": [
+            {
+              "name": "A refused device restore blocks later valid publications",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9 fails because a replacement device that cannot restore the last drawn publication stops accepting later edits. WP9.1 passes its named cases, including the first visible frame after successful restoration. I reproduced the additional failure on Metal through both the mapped store and the fetched feed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 144046,
+            "cached": 5401728,
+            "output": 16424,
+            "turns": 1
+          },
+          "at": "2026-12-03T14:24:48Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 2 M",
