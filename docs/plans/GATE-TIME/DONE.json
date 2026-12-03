@@ -1216,7 +1216,7 @@
     {
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
-      "status": "not_started",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -1246,7 +1246,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "WP5.1 needs 19 more ordinary Rust landings after the pinned WP25 activation before the timing window can be scored.",
+        "work": {
+          "commit": "a17c1f9d3d781f2e436eef8f1668e4b91875d296",
+          "branch": "build/gate-time-wp24",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GATE-TIME/WP5-handoff.md"
+      }
     }
   ]
 }
