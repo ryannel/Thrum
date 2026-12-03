@@ -825,7 +825,17 @@
           "output": 77835,
           "turns": 1
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "Rebuild the standing-rock mesh with an irregular silhouette and distinct fracture planes, and vary the close cluster using the existing rock rows within the measured triangle tier. Judge it at 1\u00d7 through departure ticks 120\u2013216 on both Metal recipes and Chrome, alongside the daylight lookout with full clearance, visible cactus elbows and forked scrub. The balloon and scrub modelling repairs have held.",
+          "host": "codex",
+          "at": "2026-12-03T10:30:29Z"
+        }
+      ],
+      "counted_from": "2026-12-03T10:30:29Z",
+      "counted_after": 4
     },
     "WP11": {
       "definitions": "ac4d53055336e445071653dd2f53610f369710e51c4793fba49655bac49fb8b4",

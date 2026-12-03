@@ -603,8 +603,8 @@
           "review": ".orchestrate/evidence/SHOWCASE/WP10-review.md"
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "findings": [
         {
           "name": "Enlarged lookout stones read as smooth wedges on Metal",
@@ -618,7 +618,8 @@
           "different": "The cactus elbows, scrub forks and rock shoulders now show above the lookout lip. The newly enlarged exposed standing rocks repeat the same wedge profile and smooth shading during the ordinary departure.",
           "repeat": false
         }
-      ]
+      ],
+      "diagnoses": 1
     },
     {
       "id": "WP8",
