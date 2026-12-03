@@ -50,12 +50,11 @@ items' checks on main as it stands, record their evidence and hand over for revi
 
 ## WP10 Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it
 
-After CONTENT-LOOP WP9, resume the restored `51602ec83382` checkpoint on `build/showcase-7006581c`.
-Use the two-slot material binding and ordinary departure A/B in the [exit content design](DESIGN.md#readable-scatter-and-balloons-wp10).
-The checkpoint and its [handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md) retain the
-geometry, layout, loops and diagnostics. Take the six stops, flythrough, held motion, calibration and
-per-arm culling receipts on the selected textured cook. WP8.8 needs that publication's receipts.
-Keep the saved WP8 day-sweep change available for the sitting.
+Resume `8c83c0145673` on `build/showcase-14c99807`. Author one forward soil base-colour treatment
+from the retained layout. Screen ordinary departure on Portable Metal first. A whole-view failure
+on any row ends the trial. Return the evidence for the planner to park the remaining visual items
+after WP8. [Decision and proof on the selected build](DESIGN.md#readable-scatter-and-balloons-wp10) ·
+[Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md)
 
 ## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
 
@@ -84,6 +83,7 @@ Get a fresh opinion
 against WP8.1 to WP8.5, fix what it finds, and repeat while it finds things that matter. Last, write
 [the exit record](DESIGN.md#the-exit-record) and bring the maturity ledger's G7 rows and the README to match it.
 List the close form of the rock west of the lookout among WP8.10's known defects, owned by WP12.
+If the near slope is parked, record its defect and owner too. WP8.8 needs the selected build's culling receipts.
 
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
 

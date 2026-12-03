@@ -453,3 +453,6 @@
   reviewer checks that a missing binding and a binding extended to the boulder row both fail.
 - 2026-12-03 Took the handoff suggestion. The WP11 design points to the 3 December ruling assigning
   the dusk terrain inspection to WP12 after ATMOSPHERE WP18 completed the lighting work.
+- 2026-12-03 Approved one forward soil base-colour trial on the retained WP10 layout. A whole-departure
+  failure sends the remaining visual items behind WP8. The exit still needs comparison and culling
+  evidence for the build it ships. [Ruling](DESIGN.md#readable-scatter-and-balloons-wp10)
