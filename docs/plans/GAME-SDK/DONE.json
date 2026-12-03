@@ -759,7 +759,7 @@
           "ask": "Follow `cargo play --check` in the engine's checkout and `thrum check` in the outside game down to the code that runs the rules check, the cook and the catalog writer. Is it one implementation? Does the installed tool run any Python, or read any file of an engine checkout, at any step of `new`, `run`, `check` or `shot`?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/clean-install-index.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -770,7 +770,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/clean-install-index.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -781,7 +781,7 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/clean-install-index.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -842,7 +842,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/clean-install-index.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         }

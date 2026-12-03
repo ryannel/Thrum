@@ -1356,3 +1356,8 @@
 
 - The installed tool now admits each live cook against the current SDK. A refused cook leaves the existing store and server serving the last accepted generation, and reconciliation retries the pending art when the SDK matches again. Idle sweeps do not ask Cargo to resolve the game.
 - All seven item checks passed. On Metal and Chrome WebGPU, both stale and Cargo-generated alternate locks kept steering and retained the accepted sprite and HEAD after an art save. Chrome kept the same asset generation and page. Restoring the matching resolution published and displayed the pending art on both targets. [Target and CPU evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md)
+
+### WP23 clean-checkout installation follow-up
+
+- The readiness checkout reused a cooker compiled before the SDK admission API, even though its pinned source exported that API. The outside-game proof now scopes its Cargo artifacts to the pinned revision and builds the installed tool outside the checkout.
+- The Mac repin fixture no longer fixes the deliberately refused rule before selecting the alternate SDK. It repairs the rule during recovery, after observing both refused lock states. The proof still checks the staged artifacts, the store and steering. [Clean-checkout evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/clean-install-index.md)
