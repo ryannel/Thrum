@@ -531,7 +531,7 @@
     {
       "id": "WP10",
       "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "ATMOSPHERE:WP18"
       ],
@@ -619,7 +619,17 @@
           "repeat": false
         }
       ],
-      "diagnoses": 1
+      "diagnoses": 1,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "The builder skill leaves material-path changes to the planner, so the next trial needs an approved way to give the two close rocks authored surface detail.",
+        "work": {
+          "commit": "51602ec83382f07a5564d070b0cddd2703efcb7b",
+          "branch": "build/showcase-7006581c",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/SHOWCASE/WP10-handoff.md"
+      }
     },
     {
       "id": "WP8",
