@@ -561,7 +561,7 @@
     {
       "id": "WP9",
       "name": "A cooked entity row draws its authored base colour with its geometry",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "APPLE-TILE:WP3"
@@ -575,8 +575,8 @@
           "ask": "Do the GPU comparisons sample varying UVs against the two expected patterns in both views and distinguish the second pattern from the first on the first recovered frame showing the row, independently of the reported identity? Do mapped and fetched products feed the same row reader used by both bucket draws?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP9/README.md",
           "verdict": "",
           "review": ""
         }

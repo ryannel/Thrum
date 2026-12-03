@@ -268,3 +268,9 @@
   committed manifest for the new device. Takeover validates that snapshot even when geometry is
   unchanged. WP9.1 distinguishes the two patterns and checks the drawn identity after stale-candidate
   refusal and on the first row drawn by the fresh replacement.
+
+- 2026-12-03 Built WP9.1. The bucket draws share a device-local row material prepared from residency's
+  publication, and recovery restages the committed manifest before following HEAD. On portable Metal the
+  mapped and fetched fixtures verified expected UV colours in both views, no geometry writes on a texture-only
+  edit, stale-device refusal, first visible frame recovery, and exact old/new pixels through a discarded switch.
+  Production art and other device routes remain unqualified here. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/README.md)
