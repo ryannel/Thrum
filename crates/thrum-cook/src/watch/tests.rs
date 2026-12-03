@@ -270,7 +270,7 @@ fn quiet_tree_sweeps_write_nothing_and_never_call_the_callback() {
     for _ in 0..4 {
         assert!(
             cooker
-                .sweep(SystemTime::now() + Duration::from_secs(2))
+                .sweep(SystemTime::now() + Duration::from_secs(2), || true)
                 .expect("sweep")
                 .is_none()
         );
@@ -315,7 +315,7 @@ fn refused_watch_work_keeps_store_bytes_and_retries_the_same_save() {
     let now = SystemTime::now() + Duration::from_secs(2);
     assert!(
         cooker
-            .sweep_when(now, || panic!("idle sweep must not ask for admission"))
+            .sweep(now, || panic!("idle sweep must not ask for admission"))
             .expect("idle sweep")
             .is_none()
     );
@@ -324,7 +324,7 @@ fn refused_watch_work_keeps_store_bytes_and_retries_the_same_save() {
         let mut asked = false;
         assert!(
             cooker
-                .sweep_when(now, || {
+                .sweep(now, || {
                     asked = true;
                     false
                 })
@@ -335,7 +335,7 @@ fn refused_watch_work_keeps_store_bytes_and_retries_the_same_save() {
         assert_eq!(snapshot(cooker.store().root()), before);
     }
     let head = cooker
-        .sweep_when(now, || true)
+        .sweep(now, || true)
         .expect("recovered sweep")
         .expect("pending edit cooks with no further save")
         .published
@@ -363,20 +363,20 @@ fn quiet_tree_with_a_bad_save_does_not_repeat_the_error_or_write() {
     std::fs::write(fixture.source.join("a.tvol"), b"invalid volume").expect("bad save");
     let now = SystemTime::now() + Duration::from_secs(2);
     let bad = cooker
-        .sweep(now)
+        .sweep(now, || true)
         .expect("sweep")
         .expect("report bad save once");
     assert_eq!(bad.failed.len(), 1);
     assert!(bad.published.is_none());
     let before = snapshot(cooker.store().root());
     for _ in 0..4 {
-        assert!(cooker.sweep(now).expect("idle sweep").is_none());
+        assert!(cooker.sweep(now, || true).expect("idle sweep").is_none());
     }
     assert_eq!(snapshot(cooker.store().root()), before);
     fixture.write("a.tvol", 2);
     assert!(
         cooker
-            .sweep(SystemTime::now() + Duration::from_secs(2))
+            .sweep(SystemTime::now() + Duration::from_secs(2), || true)
             .expect("fixed save")
             .expect("cycle")
             .published
@@ -403,14 +403,14 @@ fn settling_save_uses_supplied_time_and_never_delays_startup_or_one_shot() {
     modified(&path, time);
     assert!(
         cooker
-            .sweep(time + Duration::from_millis(249))
+            .sweep(time + Duration::from_millis(249), || true)
             .expect("recent")
             .is_none()
     );
     assert_eq!(cooker.generation(), 1);
     assert!(
         cooker
-            .sweep(time + super::MAX_BATCH)
+            .sweep(time + super::MAX_BATCH, || true)
             .expect("first eligible sweep")
             .expect("cycle")
             .published
@@ -420,13 +420,13 @@ fn settling_save_uses_supplied_time_and_never_delays_startup_or_one_shot() {
     modified(&fixture.source.join("nested/new.tvol"), time);
     assert!(
         cooker
-            .sweep(time + Duration::from_millis(249))
+            .sweep(time + Duration::from_millis(249), || true)
             .expect("new recent source")
             .is_none()
     );
     assert!(
         cooker
-            .sweep(time + super::MAX_BATCH)
+            .sweep(time + super::MAX_BATCH, || true)
             .expect("new settled source")
             .expect("cycle")
             .published
@@ -436,7 +436,7 @@ fn settling_save_uses_supplied_time_and_never_delays_startup_or_one_shot() {
     modified(&path, time + Duration::from_secs(30));
     assert!(
         cooker
-            .sweep(time)
+            .sweep(time, || true)
             .expect("future mtime")
             .expect("cycle")
             .published
@@ -544,7 +544,7 @@ fn quiet_tree_sweep_cost_baseline() {
             let start = Instant::now();
             assert!(
                 cooker
-                    .sweep(SystemTime::now())
+                    .sweep(SystemTime::now(), || true)
                     .expect("idle sweep")
                     .is_none()
             );
@@ -628,7 +628,7 @@ fn missing_notifications_reconcile_edits_additions_and_removals_without_republis
     );
     assert!(
         cooker
-            .sweep(SystemTime::now())
+            .sweep(SystemTime::now(), || true)
             .expect("idle sweep")
             .is_none()
     );

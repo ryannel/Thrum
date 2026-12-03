@@ -218,7 +218,7 @@ fn run_cycles<Permit>(
             // Idle sweeps must not invoke the gate. Keep the token alive
             // until the successful generation has also been announced.
             let mut permit = None;
-            let report = cooker.sweep_when(SystemTime::now(), || {
+            let report = cooker.sweep(SystemTime::now(), || {
                 permit = admit();
                 permit.is_some()
             });
