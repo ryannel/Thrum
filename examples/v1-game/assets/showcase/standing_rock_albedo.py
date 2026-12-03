@@ -70,10 +70,14 @@ def sandstone_sampler(source):
         # the cylindrical projection at the crown rather than pinching.
         radial = math.hypot(x + .24, z + .18)
         crown = max(0., 1-radial/.34) * min(1., max(0., (y-1.42)*10))
-        if crown:
-            return tuple(round((1-crown)*a + crown*b) for a,b in
-                         zip(sample(u,v),sample(.63 + .62*x,.24 + .62*z)))
-        return sample(u,v)
+        colour = sample(u,v) if not crown else tuple(
+            round((1-crown)*a + crown*b) for a,b in zip(sample(u,v),sample(.63 + .62*x,.24 + .62*z)))
+        # A discontinuous pale bed across the raked shoulder. Its colour and
+        # taper come from the strata, independent of the scene's illumination.
+        shoulder = max(0., math.cos(angle-.54))**7
+        seam = max(0., 1-abs(bed-(.74+.05*math.sin(12*z)))/.13)
+        seam *= shoulder * (.59+.41*math.sin(7*x+1.3*z)**2)
+        return tuple(round(a+(b-a)*seam) for a,b in zip(colour,(247,230,206)))
 
     def sample(u, v):
         ix, iy = u*size, v*size
