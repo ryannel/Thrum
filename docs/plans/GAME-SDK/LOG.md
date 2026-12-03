@@ -1361,3 +1361,8 @@
 
 - The readiness checkout reused a cooker compiled before the SDK admission API, even though its pinned source exported that API. The outside-game proof now scopes its Cargo artifacts to the pinned revision and builds the installed tool outside the checkout.
 - The Mac repin fixture no longer fixes the deliberately refused rule before selecting the alternate SDK. It repairs the rule during recovery, after observing both refused lock states. The proof still checks the staged artifacts, the store and steering. [Clean-checkout evidence](../../../.orchestrate/evidence/GAME-SDK/WP23/clean-install-index.md)
+
+### WP6 game interface and choices
+
+- Added tick-admitted screen commands, player offers with deterministic queued hands, scene requests, frame parameter bundles and a retained interface. The `ui` feature is independent from `play`. TestScreen evaluates the same descriptions without either live dependency.
+- Verified windowless admission, rewind, device feature closures, the generated top-down template and the interface guide. Live proof follows Rockfall's score and focused restart, Skylark's pause clock, and the keyed card's stable focus and single award. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP6/index.md)
