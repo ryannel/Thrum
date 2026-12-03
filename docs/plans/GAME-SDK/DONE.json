@@ -749,7 +749,7 @@
     {
       "id": "WP23",
       "name": "A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Bevy's CLI (`bevy new`, `bevy run web`) and Flutter's `flutter create` and `flutter run`: from an empty folder to a game on screen in two commands, a save that shows without a restart, and a message for every missing piece that names its next step. Godot's one download, for needing nothing else of the engine on the machine. The look of the template's game is WP3's and is not judged again.",
       "items": [
         {
@@ -848,13 +848,7 @@
         }
       ],
       "failed_reviews": 5,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "A running tool publishes cooked assets after refusing an SDK revision change",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP6",

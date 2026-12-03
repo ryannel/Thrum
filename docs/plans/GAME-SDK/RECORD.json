@@ -2327,7 +2327,7 @@
         {
           "verdict": "fail",
           "commit": "894ddec145d8e6d25a38c3efdad2827fdb61b679",
-          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review-5.md",
           "items": {
             "WP23.1": "pass",
             "WP23.2": "pass",
@@ -2360,6 +2360,37 @@
             "turns": 1
           },
           "at": "2026-12-03T01:03:35Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "7f4275e001ba82dfa5b0fe80203136f8ff5e7445",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass",
+            "WP23.3": "pass",
+            "WP23.4": "pass",
+            "WP23.5": "pass",
+            "WP23.6": "pass",
+            "WP23.7": "pass"
+          },
+          "summary": "All seven items pass. On Metal and Chrome WebGPU I saved a visible sheet edit after the running tool refused a different SDK revision. Both games kept the accepted sprite during the mismatch and displayed the pending edit when I restored the matching revision.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 280844,
+            "cached": 4959616,
+            "output": 17462,
+            "turns": 1
+          },
+          "at": "2026-12-03T02:59:58Z"
         }
       ],
       "authorised": {
@@ -2396,6 +2427,13 @@
           "output": 67000,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "7f4275e001ba82dfa5b0fe80203136f8ff5e7445",
+        "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+        "checked": "f12149bc90e40242f781c48a401e7fe26a5aac20",
+        "at": "2026-12-03T02:59:58Z"
       }
     },
     "WP24": {
