@@ -62,9 +62,25 @@ pub fn watch(
     stop: &AtomicBool,
     on_cycle: impl FnMut(&WatchEvent),
 ) -> Result<(), CookError> {
+    watch_when(cooker, source, stop, || Some(()), on_cycle)
+}
+
+/// Watch a store whose owner must admit each cook. An admission token is held
+/// through the cook and its notification. Denied work is retried by reconciliation,
+/// without writing the store or consuming the edit.
+///
+/// # Errors
+/// As [`watch`].
+pub fn watch_when<Permit>(
+    cooker: &mut Cooker,
+    source: &std::path::Path,
+    stop: &AtomicBool,
+    admit: impl FnMut() -> Option<Permit>,
+    on_cycle: impl FnMut(&WatchEvent),
+) -> Result<(), CookError> {
     // FSEvents reports canonical paths (for example /private/var for /var).
     let root = source.canonicalize()?;
-    watch_with_registration(cooker, &root, stop, on_cycle, |root, sender| {
+    watch_with_registration(cooker, &root, stop, admit, on_cycle, |root, sender| {
         let mut watcher = notify::recommended_watcher(move |event| {
             sender.send(Notice::Event(event)).ok();
         })?;
@@ -73,10 +89,11 @@ pub fn watch(
     })
 }
 
-fn watch_with_registration<T>(
+fn watch_with_registration<T, Permit>(
     cooker: &mut Cooker,
     root: &std::path::Path,
     stop: &AtomicBool,
+    admit: impl FnMut() -> Option<Permit>,
     on_cycle: impl FnMut(&WatchEvent),
     register: impl FnOnce(&std::path::Path, mpsc::Sender<Notice>) -> notify::Result<T> + Send + 'static,
 ) -> Result<(), CookError> {
@@ -99,23 +116,37 @@ fn watch_with_registration<T>(
             // including when registration failed and the loop only sweeps.
             stopped.recv().ok();
         })?;
-    run_cycles(cooker, root, stop, &receiver, Some(SWEEP_FLOOR), on_cycle).map(|_| ())
+    run_cycles(
+        cooker,
+        root,
+        stop,
+        &receiver,
+        Some(SWEEP_FLOOR),
+        admit,
+        on_cycle,
+    )
+    .map(|_| ())
 }
 
-fn run_cycles(
+fn run_cycles<Permit>(
     cooker: &mut Cooker,
     root: &std::path::Path,
     stop: &AtomicBool,
     receiver: &mpsc::Receiver<Notice>,
     sweep_floor: Option<Duration>,
+    mut admit: impl FnMut() -> Option<Permit>,
     mut on_cycle: impl FnMut(&WatchEvent),
 ) -> Result<usize, CookError> {
     let first_event = Instant::now();
-    on_cycle(&WatchEvent {
-        first_event,
-        paths: 0,
-        report: cooker.cook_all(),
-    });
+    if let Some(_permit) = admit() {
+        on_cycle(&WatchEvent {
+            first_event,
+            paths: 0,
+            report: cooker.cook_all(),
+        });
+    } else {
+        cooker.retry_watch_cycle();
+    }
     let mut next_sweep = sweep_floor.map(|floor| Instant::now() + floor);
     let mut sweeps = 0;
     while !stop.load(Ordering::Relaxed) {
@@ -166,21 +197,31 @@ fn run_cycles(
                             .map(std::path::Path::to_path_buf)
                     })
                     .collect();
-                let report = if rescan {
-                    cooker.cook_all()
+                if let Some(_permit) = admit() {
+                    let report = if rescan {
+                        cooker.cook_all()
+                    } else {
+                        cooker.cook_changed(&relative)
+                    };
+                    on_cycle(&WatchEvent {
+                        first_event,
+                        paths: relative.len(),
+                        report,
+                    });
                 } else {
-                    cooker.cook_changed(&relative)
-                };
-                on_cycle(&WatchEvent {
-                    first_event,
-                    paths: relative.len(),
-                    report,
-                });
+                    cooker.retry_watch_cycle();
+                }
             }
         }
         if next_sweep.is_some_and(|deadline| Instant::now() >= deadline) {
             let first_event = Instant::now();
-            let report = cooker.sweep(SystemTime::now());
+            // Idle sweeps must not invoke the gate. Keep the token alive
+            // until the successful generation has also been announced.
+            let mut permit = None;
+            let report = cooker.sweep_when(SystemTime::now(), || {
+                permit = admit();
+                permit.is_some()
+            });
             sweeps += 1;
             let elapsed = first_event.elapsed();
             next_sweep = sweep_floor.map(|floor| Instant::now() + sweep_wait(floor, elapsed));

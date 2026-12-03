@@ -349,7 +349,11 @@ impl Cooker {
 
     // Only a watch sweep waits for recent writes. Startup and explicit cooks remain immediate.
     // Stamp/content changes, rather than racy rehashes, decide whether the store needs work.
-    pub(crate) fn sweep(&mut self, now: SystemTime) -> Result<Option<CookReport>, CookError> {
+    pub(crate) fn sweep_when(
+        &mut self,
+        now: SystemTime,
+        admit: impl FnOnce() -> bool,
+    ) -> Result<Option<CookReport>, CookError> {
         let start = Instant::now();
         let before = self.stat.revision();
         let scan = self
@@ -359,7 +363,20 @@ impl Cooker {
         if self.stat.revision() == before && !self.retry {
             return Ok(None);
         }
+        if !admit() {
+            self.retry_watch_cycle();
+            return Ok(None);
+        }
         self.cycle(scan, start.elapsed()).map(Some)
+    }
+
+    pub(crate) fn retry_watch_cycle(&mut self) {
+        self.retry = true;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn sweep(&mut self, now: SystemTime) -> Result<Option<CookReport>, CookError> {
+        self.sweep_when(now, || true)
     }
 
     /// Re-stat only `paths` (absolute, or relative to the source root), then cook and publish.

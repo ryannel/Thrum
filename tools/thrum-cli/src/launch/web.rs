@@ -15,7 +15,7 @@ use std::{
 use serde_json::Value;
 
 use super::{Edits, Session};
-use crate::{Result, args::GameCommand, rules::Cargo};
+use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo};
 
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
@@ -53,8 +53,9 @@ pub(super) fn serve(
     options: &GameCommand,
     output: &Path,
     wasm: &Path,
-    origin: Option<&str>,
+    watch: &AssetWatch,
 ) -> Result<()> {
+    let origin = watch.origin();
     let session = Session::new(output)?;
     let root = session.0.join("1");
     bind(wasm, &root)?;
@@ -67,7 +68,7 @@ pub(super) fn serve(
         format!("data-scene=\"{scene}\"")
     });
     let page = |generation: u64, has_sheets: bool| -> Result<String> {
-        let origin = serde_json::to_string(&origin.filter(|_| has_sheets))?;
+        let origin = serde_json::to_string(&origin.as_deref().filter(|_| has_sheets))?;
         Ok(PAGE
             .replace("__THRUM_ASSET_ORIGIN__", &origin)
             .replace("__THRUM_SCENE__", &scene)
@@ -91,7 +92,7 @@ pub(super) fn serve(
         {
             return Err("the game server stopped unexpectedly".into());
         }
-        if let Some(rebuilt) = edits.ready(cargo, output, options)? {
+        if let Some(rebuilt) = edits.ready(cargo, output, options, watch)? {
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {

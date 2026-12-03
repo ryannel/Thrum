@@ -9,6 +9,14 @@ use serde_json::Value;
 use crate::{Result, source};
 
 pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> {
+    resolve_match(directory, legacy, true)
+}
+
+pub(super) fn admit_cook(directory: &Path, legacy: Option<&Path>) -> Result<()> {
+    resolve_match(directory, legacy, false).map(|_| ())
+}
+
+fn resolve_match(directory: &Path, legacy: Option<&Path>, update_lock: bool) -> Result<Value> {
     let output = resolve(directory, true, legacy.is_some())?;
     if output.status.success() {
         let document = parse(&output)?;
@@ -31,6 +39,9 @@ pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> 
     let member = copied_workspace.join(directory.strip_prefix(&workspace)?);
     let document = parse(&resolve(&member, false, false)?)?;
     source::require_match(&document, package(&document, &member)?, None)?;
+    if !update_lock {
+        return Ok(document);
+    }
     let document = parse(&resolve(directory, false, false)?)?;
     source::require_match(&document, package(&document, directory)?, None)?;
     Ok(document)

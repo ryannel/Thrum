@@ -211,6 +211,7 @@ try {
     assert.equal(driven.magenta, 0);
     const oldAssets = await evaluate('window.thrumAssetGeneration');
     assert.ok(oldAssets);
+    const originalSheet = await fs.readFile(sheet);
     await replace(sheet, await fs.readFile(edited));
     await waitFor(() => evaluate(`window.thrumAssetGeneration !== ${JSON.stringify(oldAssets)}`),
       'fetched cooked publication without advancing time');
@@ -234,31 +235,68 @@ try {
     const unchanged = await fingerprint();
     const generation = async () => (await fetch(url + 'generation')).text();
     const previous = await generation();
-    for (const file of fixture.files) await replace(file.path, file.alternate);
-    await change('SHIP_START_Y: i32 = -3', 'SHIP_START_Y: i32 = -2');
-    await waitFor(async () => {
-      const log = await fs.readFile(path.join(output, 'tool.log'), 'utf8');
-      return log.includes(fixture.message) && log.includes(fixture.repair);
-    }, 'live SDK refusal', 120000);
-    const retained = await picture('live-repin-refused');
-    await key('KeyD', true);
-    await step(8);
-    await key('KeyD', false);
-    const moved = await picture('live-repin-still-steers');
-    assert.ok(moved.world.pose[0] > retained.world.pose[0] + 0.1);
-    assert.equal(moved.world.pose[1], -3);
-    assert.equal(await evaluate('performance.timeOrigin'), restarted.origin);
-    assert.equal(await generation(), previous);
-    assert.deepEqual(await fingerprint(), unchanged);
+    const toolLog = path.join(output, 'tool.log');
+    const assetOrigin = await evaluate('window.thrumStore');
+    const storeHead = () => fs.readFile(path.join(fixture.store, 'HEAD'));
+    const servedHead = async () => {
+      const response = await fetch(assetOrigin + '/head', {headers: {Origin: new URL(url).origin}});
+      assert.equal(response.status, 200);
+      return Buffer.from(await response.arrayBuffer());
+    };
+    const currentAssets = () => evaluate('window.thrumAssetGeneration');
+    const beforeHead = await storeHead();
+    const beforeAssets = await currentAssets();
+    const headHash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+    assert.ok(beforeAssets);
+    assert.deepEqual(await servedHead(), beforeHead);
+    const refused = {};
+    for (const lock of ['stale', 'resolved']) {
+      const offset = (await fs.readFile(toolLog, 'utf8')).length;
+      const pins = lock === 'stale' ? fixture.files.slice(0, -1) : fixture.files.slice(-1);
+      for (const file of pins) await replace(file.path, file.alternate);
+      if (lock === 'stale') await change('SHIP_START_Y: i32 = -3', 'SHIP_START_Y: i32 = -2');
+      await waitFor(async () => {
+        const log = (await fs.readFile(toolLog, 'utf8')).slice(offset);
+        return log.includes(fixture.message) && log.includes(fixture.repair);
+      }, 'live SDK refusal (' + lock + ')', 120000);
+      await replace(sheet, originalSheet);
+      // Allow multiple reconciliation cycles before inspecting the same page.
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const retained = await picture('live-repin-' + lock + '-refused');
+      await key('KeyD', true);
+      await step(8);
+      await key('KeyD', false);
+      const moved = await picture('live-repin-' + lock + '-steers');
+      assert.ok(moved.world.pose[0] > retained.world.pose[0] + 0.1);
+      assert.ok(retained.magenta > 10 && moved.magenta > 10);
+      assert.equal(moved.world.pose[1], -3);
+      assert.equal(await evaluate('performance.timeOrigin'), restarted.origin);
+      assert.equal(await generation(), previous);
+      assert.deepEqual(await fingerprint(), unchanged);
+      assert.deepEqual(await storeHead(), beforeHead);
+      assert.deepEqual(await servedHead(), beforeHead);
+      assert.equal(await currentAssets(), beforeAssets);
+      refused[lock] = {head: headHash(beforeHead), assets: beforeAssets,
+        edition: previous, retained, moved};
+    }
     for (const file of fixture.files) await replace(file.path, file.original);
     await change('SHIP_START_Y: i32 = -2', 'SHIP_START_Y: i32 = -4');
     tab = await ready(tab.origin);
     capturing = false;
-    await step(4);
+    await waitFor(async () => Number(await currentAssets()) > Number(beforeAssets), 'recovered asset generation');
+    await step(8);
     const restored = await picture('live-repin-restored');
-    assert.equal(restored.world.scene, retained.world.scene);
+    assert.equal(restored.world.scene, restarted.world.scene);
+    assert.ok(restored.cyan > 10 && restored.magenta === 0);
     assert.equal(restored.world.pose[1], -4);
     assert.equal(Number(await generation()), Number(previous) + 1);
+    const afterHead = await storeHead();
+    assert.notDeepEqual(afterHead, beforeHead);
+    assert.deepEqual(await servedHead(), afterHead);
+    await fs.writeFile(path.join(output, 'live-repin.json'), JSON.stringify({
+      before: restarted, beforeHead: headHash(beforeHead), beforeAssets, refused, restored,
+      restoredHead: headHash(afterHead), restoredAssets: await currentAssets(),
+    }, null, 2));
   } else if (game === 'first-sheet') {
     assert.equal(started.cyan, 0);
     assert.equal(await evaluate('window.thrumStore'), null);

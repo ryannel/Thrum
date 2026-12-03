@@ -27,9 +27,8 @@ pub(crate) fn run(
 ) -> Result<()> {
     if command.mode == Mode::Web {
         let wasm = build(cargo, digest, true)?;
-        let watch = cargo.assets.watch(true)?;
-        let origin = watch.origin();
-        return web::serve(cargo, command, output, &wasm, origin.as_deref());
+        let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
+        return web::serve(cargo, command, output, &wasm, &watch);
     }
     let executable = build(cargo, digest, false)?;
     if command.mode == Mode::Shot
@@ -41,7 +40,7 @@ pub(crate) fn run(
         let _watch = if command.mode == Mode::Shot {
             None
         } else {
-            Some(cargo.assets.watch(false)?)
+            Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
         };
         let result = native(cargo, command, &executable, None)?.wait()?;
         return if result.success() {
@@ -50,7 +49,7 @@ pub(crate) fn run(
             Err(format!("game exited with {result}").into())
         };
     }
-    let watch = cargo.assets.watch(false)?;
+    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, false)?;
     let session = Session::new(output)?;
     let mut edits = Edits::new(cargo)?;
     let mut generation = 0;
@@ -69,7 +68,7 @@ pub(crate) fn run(
                 Err(format!("game exited with {status}").into())
             };
         }
-        if let Some(edition) = edits.ready(cargo, output, command)? {
+        if let Some(edition) = edits.ready(cargo, output, command, &watch)? {
             let edition = edition.and_then(|(path, assets)| {
                 Ok((copy_executable(&path, &session, generation + 1)?, assets))
             });
@@ -179,9 +178,10 @@ impl<'a> Edits<'a> {
         cargo: &Cargo<'_>,
         output: &Path,
         command: &GameCommand,
+        watch: &catalog::AssetWatch,
     ) -> Result<Option<Result<(PathBuf, catalog::Assets)>>> {
         if self.changes.ready()? {
-            self.pending = match self.prepare(cargo, command) {
+            self.pending = match self.prepare(cargo, command, watch) {
                 Ok(assets) => Some((assets, None)),
                 Err(error) => {
                     self.pending = None;
@@ -201,7 +201,7 @@ impl<'a> Edits<'a> {
             Ok(true) => Ok(self
                 .pending
                 .take()
-                .map(|(assets, _)| reload(cargo, output, command, assets))),
+                .map(|(assets, _)| reload(cargo, output, command, assets, watch))),
             Err(error) => {
                 self.pending = None;
                 Ok(Some(Err(error)))
@@ -209,9 +209,15 @@ impl<'a> Edits<'a> {
         }
     }
 
-    fn prepare(&mut self, cargo: &Cargo<'_>, command: &GameCommand) -> Result<catalog::Assets> {
+    fn prepare(
+        &mut self,
+        cargo: &Cargo<'_>,
+        command: &GameCommand,
+        watch: &catalog::AssetWatch,
+    ) -> Result<catalog::Assets> {
         // A running tool has to agree with the current game before writing
         // another catalog, just as a newly dispatched command does.
+        let _admission = watch.admission();
         let metadata = metadata::matched(cargo.directory, cargo.legacy)?;
         let resolved = Cargo {
             game: metadata::package(&metadata, cargo.directory)?,
@@ -228,10 +234,14 @@ fn reload(
     output: &Path,
     command: &GameCommand,
     assets: catalog::Assets,
+    watch: &catalog::AssetWatch,
 ) -> Result<(PathBuf, catalog::Assets)> {
     // Publication of newly added sheets can delay this step. Resolve again
     // so the rule check and build don't reuse the graph from before that wait.
-    let metadata = metadata::matched(cargo.directory, cargo.legacy)?;
+    let metadata = {
+        let _admission = watch.admission();
+        metadata::matched(cargo.directory, cargo.legacy)?
+    };
     let rebuilt = Cargo {
         game: metadata::package(&metadata, cargo.directory)?,
         metadata: &metadata,
@@ -241,7 +251,10 @@ fn reload(
     let digest = crate::rules::check(&rebuilt, output)?;
     // A pin can also change during the isolated rules check. Don't build
     // or launch a game on a graph different from the one just checked.
-    let current = metadata::matched_locked(cargo.directory, cargo.legacy)?;
+    let current = {
+        let _admission = watch.admission();
+        metadata::matched_locked(cargo.directory, cargo.legacy)?
+    };
     if current["resolve"] != metadata["resolve"] {
         return Err(
             "the game's Cargo resolution changed during its rules check; save again to rebuild"

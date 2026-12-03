@@ -279,6 +279,7 @@ def repin_fixture(folder, log, game, env, revision, rules):
                    "alternate": (alternate / f).read_text()} for f in files],
         "fingerprint": list(map(str, [game / "src/art.rs", output / "catalog.json",
                                       output / "rules/Cargo.toml", executable])),
+        "store": str(output / "store"),
         "rules": str(rules),
     }
 
@@ -292,26 +293,44 @@ def build_fingerprint(paths):
     return [(Path(path).read_bytes(), Path(path).stat().st_mtime_ns) for path in paths]
 
 
-def mac_live_repin(log, captures, window, activator, pid, fixture):
-    before = len(log.read_text())
+def mac_live_repin(log, captures, window, activator, pid, fixture, ship, original):
     unchanged = build_fingerprint(fixture["fingerprint"])
+    store = Path(fixture["store"])
+    before_store = snapshot(store)
     rules = Path(fixture["rules"])
-    save_pin(fixture, "alternate")
-    edit(rules, "SHIP_START_Y: i32 = -3", "SHIP_START_Y: i32 = -2")
-    wait_for(lambda: fixture["repair"] in log.read_text()[before:], "live SDK refusal")
-    assert fixture["message"] in log.read_text()[before:]
-    retained, moved = steering(captures, window, "live-repin-refused",
-                               lambda frame: frame["rgba_magenta"] > 10)
-    assert current_pid(captures / "pid.txt") == pid and retained["world"]["pose"][1] == -3
-    assert build_fingerprint(fixture["fingerprint"]) == unchanged
+    before_frame = capture_matching(captures, window, "live-repin-before",
+                                    lambda frame: frame["rgba_magenta"] > 10)
+    refused = {}
+    for lock in ("stale", "resolved"):
+        before = len(log.read_text())
+        if lock == "stale":
+            save_pin({"files": fixture["files"][:-1]}, "alternate")
+            edit(rules, "SHIP_START_Y: i32 = -3", "SHIP_START_Y: i32 = -2")
+        else:
+            save_pin({"files": fixture["files"][-1:]}, "alternate")
+        wait_for(lambda: fixture["repair"] in log.read_text()[before:], f"live SDK refusal ({lock})")
+        assert fixture["message"] in log.read_text()[before:]
+        # Save only after the refusal, then allow multiple cooker reconciliation cycles.
+        atomic_write(ship, original)
+        time.sleep(1.5)
+        retained, moved = steering(captures, window, "live-repin-" + lock)
+        assert current_pid(captures / "pid.txt") == pid and retained["world"]["pose"][1] == -3
+        assert retained["rgba_magenta"] > 10 and moved["rgba_magenta"] > 10
+        assert moved["tick"] > retained["tick"] > before_frame["tick"]
+        assert build_fingerprint(fixture["fingerprint"]) == unchanged
+        assert snapshot(store) == before_store
+        refused[lock] = {"head": before_store["HEAD"], "retained": retained, "steered": moved}
     save_pin(fixture, "original")
     edit(rules, "SHIP_START_Y: i32 = -2", "SHIP_START_Y: i32 = -4")
     game_pid = ready_window(log, captures, window, activator, previous=pid)
     restored = capture_matching(captures, window, "live-repin-restored",
-                                lambda frame: frame["rgba_magenta"] > 10)
+                                lambda frame: frame["rgba_cyan"] > 10 and frame["rgba_magenta"] == 0)
     assert restored["world"]["pose"][1] == -4
+    after_store = snapshot(store)
+    assert after_store["HEAD"] != before_store["HEAD"]
     witness = {"tool_wrapper": window.pid, "retained_pid": pid, "restored_pid": game_pid,
-               "retained": retained["world"], "steered": moved["world"], "restored": restored["world"]}
+               "before": before_frame, "before_head": before_store["HEAD"], "refused": refused,
+               "restored": restored, "restored_head": after_store["HEAD"]}
     (captures / "live-repin.json").write_text(json.dumps(witness, indent=2) + "\n")
 
 
@@ -448,6 +467,7 @@ def prove_mac(folder, log):
     native = EVIDENCE / "native"
     native.mkdir(exist_ok=True)
     ship = game / "assets/ship/ship.png"
+    original_ship = ship.read_bytes()
     replacement = folder / "ship.png"
     run(log, ["ffmpeg", "-v", "error", "-i", ship, "-vf",
               "lutrgb=r=255:g=0:b=255", "-frames:v", "1", replacement], ROOT)
@@ -488,7 +508,7 @@ def prove_mac(folder, log):
                 assert "ship-rules/src/lib.rs:" in log.read_text()
                 fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
                 edit(rules, "let _forbidden = 2.0_f32 * 8.0;\n    ", "")
-                mac_live_repin(log, captures, window, activator, pid, repin)
+                mac_live_repin(log, captures, window, activator, pid, repin, ship, original_ship)
             else:
                 # The existing watcher publishes the new sheet, but only a
                 # source rebuild needs to generate its Rust constant.

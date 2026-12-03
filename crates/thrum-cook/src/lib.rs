@@ -33,7 +33,7 @@ pub use cooker::{CookConfig, CookReport, Cooker};
 pub use server::{AllowedOrigins, DevServer, Publications};
 pub use stat_cache::{RACY_WINDOW_NS, ScanCounts, StatCache};
 pub use texture::{Quality, encode_volume};
-pub use watch::{DEBOUNCE, MAX_BATCH, WatchEvent, watch};
+pub use watch::{DEBOUNCE, MAX_BATCH, WatchEvent, watch, watch_when};
 
 /// Failure of the cooker itself. Per-asset failures are reported in [`CookReport::failed`].
 #[derive(Debug)]

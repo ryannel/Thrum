@@ -87,6 +87,7 @@ fn initial_cook_and_sweep_publish_while_notice_registration_is_stalled() {
         &mut cooker,
         &fixture.source,
         &stop,
+        || Some(()),
         |event| {
             let head = event
                 .report
@@ -146,6 +147,7 @@ fn missed_notices_publish_edits_nested_additions_and_deletions() {
         &stop,
         &receiver,
         Some(super::SWEEP_FLOOR),
+        || Some(()),
         |event| {
             let report = event.report.as_ref().expect("cycle");
             assert!(report.failed.is_empty(), "{report:?}");
@@ -185,6 +187,7 @@ fn notice_alone_uses_named_paths_and_loss_rescans_everything() {
         &stop,
         &receiver,
         None,
+        || Some(()),
         |event| {
             let report = event.report.as_ref().expect("cycle");
             assert!(report.failed.is_empty(), "{report:?}");
@@ -284,6 +287,7 @@ fn quiet_tree_sweeps_write_nothing_and_never_call_the_callback() {
         &stop,
         &receiver,
         Some(super::SWEEP_FLOOR),
+        || Some(()),
         |event| {
             calls += 1;
             assert!(event.report.as_ref().expect("cycle").published.is_none());
@@ -299,6 +303,46 @@ fn quiet_tree_sweeps_write_nothing_and_never_call_the_callback() {
         snapshot(cooker.store().root()),
         initial.expect("startup snapshot")
     );
+}
+
+#[test]
+fn refused_watch_work_keeps_store_bytes_and_retries_the_same_save() {
+    let fixture = Fixture::new("admission");
+    fixture.write("cloud.tvol", 1);
+    let mut cooker = fixture.cooker("store");
+    cooker.cook_all().expect("initial");
+    let before = snapshot(cooker.store().root());
+    let now = SystemTime::now() + Duration::from_secs(2);
+    assert!(
+        cooker
+            .sweep_when(now, || panic!("idle sweep must not ask for admission"))
+            .expect("idle sweep")
+            .is_none()
+    );
+    fixture.write("cloud.tvol", 2);
+    for _ in 0..2 {
+        let mut asked = false;
+        assert!(
+            cooker
+                .sweep_when(now, || {
+                    asked = true;
+                    false
+                })
+                .expect("refused sweep")
+                .is_none()
+        );
+        assert!(asked, "unchanged refused input still needs admission");
+        assert_eq!(snapshot(cooker.store().root()), before);
+    }
+    let head = cooker
+        .sweep_when(now, || true)
+        .expect("recovered sweep")
+        .expect("pending edit cooks with no further save")
+        .published
+        .expect("pending edit publishes");
+    assert_eq!(head.generation, 2);
+    let manifest = cooker.store().load_manifest(&head).expect("manifest");
+    fixture.matches_fresh(&manifest, head.generation);
 }
 
 fn modified(path: &Path, time: SystemTime) {
@@ -408,6 +452,7 @@ fn settling_save_uses_supplied_time_and_never_delays_startup_or_one_shot() {
         &stop,
         &receiver,
         Some(super::SWEEP_FLOOR),
+        || Some(()),
         |event| {
             assert_eq!(event.report.as_ref().expect("startup").scan.hashed, 2);
             assert!(event.report.as_ref().expect("startup").published.is_some());
@@ -461,6 +506,7 @@ fn unrelated_notice_traffic_cannot_postpone_a_sweep() {
         &stop,
         &receiver,
         Some(super::SWEEP_FLOOR),
+        || Some(()),
         |event| {
             let report = event.report.as_ref().expect("cycle");
             if let Some(head) = report.published {
@@ -533,6 +579,7 @@ fn missing_notifications_reconcile_edits_additions_and_removals_without_republis
         &stop,
         &receiver,
         Some(super::SWEEP_FLOOR),
+        || Some(()),
         |event| {
             let report = event.report.as_ref().expect("cook cycle");
             assert!(report.failed.is_empty(), "{:?}", report.failed);
