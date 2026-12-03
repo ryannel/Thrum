@@ -30,10 +30,14 @@ fn air_sun_visibility(point: vec3<f32>) -> f32 {
     let valid_weights = select(vec4(0.0), weights, heights > vec4(-1e29));
     let support = dot(valid_weights, vec4(1.0));
     if support <= 0.0 { return 1.0; }
-    let height = dot(valid_weights, heights) / support;
-    let caster_distance = dot(valid_weights, vec4(a.y, b.y, c.y, d.y)) / support;
-    // Angular margin of the Sun's centre over the caster, in solar radii.
-    let distance = max(caster_distance, shadows.horizon.w);
-    let margin = (point.y - height) * flat * flat / (distance * SUN_TAN_RADIUS);
-    return 1.0 - support * (1.0 - disk_above(margin));
+    // The common normalization cancels in the angular margin. Classify
+    // both solar limbs before paying for the fractional disk integral.
+    let rise = point.y * support - dot(valid_weights, heights);
+    let distance = max(dot(valid_weights, vec4(a.y, b.y, c.y, d.y)), shadows.horizon.w * support);
+    let numerator = rise * flat * flat;
+    let radius = distance * SUN_TAN_RADIUS;
+    if numerator >= radius { return 1.0; }
+    let coverage = min(support, 1.0);
+    if numerator <= -radius { return 1.0 - coverage; }
+    return 1.0 - coverage * (1.0 - disk_above(numerator / radius));
 }
