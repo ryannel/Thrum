@@ -2879,7 +2879,7 @@
         {
           "verdict": "fail",
           "commit": "b79d23ac8f4db41384d36d8db55a1c10593024d1",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-2.md",
           "items": {
             "WP28.1": "pass",
             "WP28.2": "fail",
@@ -2946,6 +2946,71 @@
             "turns": 1
           },
           "at": "2026-12-03T15:52:46Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d9adfd0fc8363781db86935eda862ebdef2c1f6c",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "fail",
+            "WP28.3": "fail",
+            "WP28.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "Dev-link input drives an inactive play map",
+              "item": "WP28.3",
+              "different": "The earlier paused button tap is fixed. This occurs with the world running and the play map disabled by the shop input context.",
+              "repeat": false
+            },
+            {
+              "name": "Steering begun during pause moves the player on resume",
+              "item": "WP28.3",
+              "different": "The repaired button edge is suppressed. A steering action still admits movement from a direction first held during pause.",
+              "repeat": false
+            },
+            {
+              "name": "Valid edits to optional and bounded-list fields are refused",
+              "item": "WP28.3",
+              "repeat": true
+            },
+            {
+              "name": "Committed resource reads omit the active scene value",
+              "item": "WP28.2",
+              "different": "The named resource lookup omits the scene entry value that the typed lookup checks first. This is independent of entity ordering and per-seat projection.",
+              "repeat": false
+            },
+            {
+              "name": "Per-player reads omit the score retained on the departure tick",
+              "item": "WP28.2",
+              "different": "Occupied seats now return structured and selectable values. The new projection skips the separate value retained for a departed player.",
+              "repeat": false
+            },
+            {
+              "name": "Transition profiles drop the outgoing scene's rule times",
+              "item": "WP28.4",
+              "different": "Catalog discovery no longer counts entities. An active profile discards measured rule rows after a scene transition.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28.1 passes. WP28.2, WP28.3 and WP28.4 fail. On the M3 Max, dev-link input fired a play action in a shop where the same physical keys produced idle input. The link also admitted steering begun during pause, refused a registered prefab value, omitted two committed resource values and dropped the outgoing scene's rule timings on a transition tick.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 191538,
+            "cached": 5067648,
+            "output": 17850,
+            "turns": 1
+          },
+          "at": "2026-12-03T16:33:58Z"
         }
       ],
       "authorised": {

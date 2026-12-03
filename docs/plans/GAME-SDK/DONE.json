@@ -1009,7 +1009,7 @@
     {
       "id": "WP28",
       "name": "A running game is read and changed from outside: entities, settings, input, time and profile",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot's remote debugger and Bevy's remote protocol: a client reads a running game's own values and changes one without stopping it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1033,8 +1033,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/WP28.2.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/admission-audit.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1066,31 +1066,25 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/WP28.4.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "A tap made during pause fires on resume over the dev link",
+          "name": "Dev-link input drives an inactive play map",
           "item": "WP28.3",
-          "different": "The former overwrite of pending events is fixed. The link now retains an edge that the paused device sampler suppresses.",
+          "different": "The earlier paused button tap is fixed. This occurs with the world running and the play map disabled by the shop input context.",
           "repeat": false
         },
         {
-          "name": "Bounded entity reads disagree with TestGame after slot reuse",
-          "item": "WP28.2",
-          "different": "The bound selects entities in slot order after churn. The previous findings concerned field projection and bounded-list representation.",
-          "repeat": false
-        },
-        {
-          "name": "Per-player resources return debug text without selectable fields",
-          "item": "WP28.2",
-          "different": "List supports structured reads and entity projections now work. PerPlayer has its own Data implementation and still inherits the debug-string fallback.",
+          "name": "Steering begun during pause moves the player on resume",
+          "item": "WP28.3",
+          "different": "The repaired button edge is suppressed. A steering action still admits movement from a direction first held during pause.",
           "repeat": false
         },
         {
@@ -1099,21 +1093,21 @@
           "repeat": true
         },
         {
-          "name": "A dev edit cannot switch a derived enum field to another variant",
-          "item": "WP28.3",
-          "different": "The edit path treats the variant tag as a field of the current variant. This reproduces on a direct enum field with no optional or list wrapper.",
+          "name": "Committed resource reads omit the active scene value",
+          "item": "WP28.2",
+          "different": "The named resource lookup omits the scene entry value that the typed lookup checks first. This is independent of entity ordering and per-seat projection.",
           "repeat": false
         },
         {
-          "name": "Replacing a fixed-array field is refused",
-          "item": "WP28.3",
-          "different": "The fixed-size array adapter requires an element index to edit the array. This reproduces on a direct array field with no optional or bounded-list wrapper.",
+          "name": "Per-player reads omit the score retained on the departure tick",
+          "item": "WP28.2",
+          "different": "Occupied seats now return structured and selectable values. The new projection skips the separate value retained for a departed player.",
           "repeat": false
         },
         {
-          "name": "Catalog counts prefab entities with profiling off and hides the work",
+          "name": "Transition profiles drop the outgoing scene's rule times",
           "item": "WP28.4",
-          "different": "Phase-filtered rules now carry their phases. A separate catalog request runs the prefab census with its counter disabled.",
+          "different": "Catalog discovery no longer counts entities. An active profile discards measured rule rows after a scene transition.",
           "repeat": false
         }
       ]
