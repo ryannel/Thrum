@@ -246,3 +246,8 @@
   in merge checks and 45 stopped at the ten-second timeout in main checks. WP8 covers the failures. A
   killed process cannot clean up, so the timeouts were reported to the lead for `TEST-SUPPORT`, with the
   1,965 other `thrum-*` folders (23.6 GB) that kit scratch folders and other tests had left the same way.
+
+- 2026-12-03 Revised WP8 for [design review Must Fix 1](../../../.orchestrate/evidence/CONTENT-LOOP/design-review.md).
+  The four guard conversions can land first. TEST-SUPPORT WP8.1 now owns and proves cleanup when the runner kills a case.
+  Took the review suggestion to check guard lifetime and preservation of the 14 cases' assertions directly.
+  The kit already exercises recursive removal on unwind.

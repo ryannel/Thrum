@@ -64,3 +64,9 @@ Apply the [GPU test support design](DESIGN.md#gpu-test-progress-wp7) to the spri
 In the kit’s `gpu_progress_under_controlled_delay` regression, control delivery and watchdog expiry independently of resident time. Use the kit’s existing child-process test pattern with plain libtest output capture. With the producer connected, advance the watchdog clock past the old ten-second wait and deliver the original result before expiry. In a separate child, keep the same operation pending through expiry. The parent records exit status and standard error and kills and reaps a stuck child at a separate outer limit. Hitting that outer limit fails the regression. Keep the explicit producer-error case and the existing inline overload control.
 
 CULLING WP4 takes the completion helper into the field flythrough. PLATFORM-RUNTIME-MAC WP4 uses the resident clock for its commit during device loss. CONTENT-LOOP WP7 can land independently and owns the mapped loader’s readiness signal and paired upload comparison.
+
+## WP8 A runner timeout reclaims its cooked root while another case keeps using its own
+
+After [CONTENT-LOOP WP8](../CONTENT-LOOP/DESIGN.md#test-folders-left-behind-wp8) lands the four guards,
+use [the kit's timeout cleanup](DESIGN.md#cooked-scratch-after-a-timeout-wp8) at those sites. Prove the
+lifetime on the Mac with the two-process CPU regression in the kit's existing library test binary.

@@ -309,6 +309,25 @@ both full flythroughs. [PLATFORM-RUNTIME-MAC WP4](../PLATFORM-RUNTIME-MAC/DESIGN
 owns the exact tick committed between destruction and replacement. Both consume this support. Their
 existing checks and reviews supply those two proofs once.
 
+## Cooked scratch after a timeout (WP8)
+
+[CONTENT-LOOP WP8](../CONTENT-LOOP/DESIGN.md#test-folders-left-behind-wp8) puts four cooked roots
+under the kit's `Scratch` guard. On the Mac, the runner can terminate the case's process group while
+a cooked store is still open. Cleanup on that exit needs an owner outside the group.
+
+Give those four callers an opt-in form of `Scratch`. A helper outside the case's process group owns one
+fresh directory and creates it before handing its path to the case. The guard holds the write end of
+a private pipe for that directory. Dropping the guard closes the pipe and waits for removal. A forced
+exit also closes the pipe, so the helper sees EOF, removes its own tree and exits. Only the guard holds
+the writer. The helper uses its own I/O so it cannot keep the test runner's output pipes open.
+Concurrent attempts get separate directories even when they exercise the same creation site.
+
+The CPU regression runs two child cases under one temporary parent, each with a nested file in its
+own guarded root. Once both report ready, the harness forcibly terminates the first process group
+and reaps the case. Within five seconds its root must disappear while the second child can still
+read its original bytes. Only then may the second child return. This exercises the termination that
+leaked the leased-texels store without a GPU or a ten-second stall.
+
 ## Interfaces
 
 | Interface | For |
@@ -338,6 +357,7 @@ landing moves them, whatever your row says. The rows are in build order: WP5 and
 | WP3 | Test files only: the integration tests and unit-test modules of every crate under `crates/`, and the `tests/` folders of the kit scenes (`examples/water`, `mirror`, `starter`, `lighthouse` and `stones`); `crates/thrum-test-support/` and `crates/thrum-render/src/test_device.rs` where a conversion needs the kit extended; the exemptions of `test-readback` in `scripts/shape_matchers.py` with their fixtures | `GATE-TIME` WP2 and `DEAD-CODE` WP2, which delete tests and stubs in these files; `GATE-TIME` WP6, because some of these files hold tests behind a Cargo feature that no merge compiled before it | The widest set in track 6, so it runs beside work packages that touch no test file (`DEAD-TOOLS` WP1, WP2 and WP4, `DEAD-CODE` WP5, `GATE-TIME` WP5 and WP7) and not, where the lead can choose, beside one whose row names test files: `GATE-TIME` WP3 (`foam_scene_gpu.rs`, `support/island.rs`) and WP4 (the mirror's pool tests, `draw/tests.rs`, `scene_view_absent_gpu.rs`), `DEAD-TOOLS` WP3 (`atmosphere/gpu/tests/aerial_ground.rs`, a readback site), `DEAD-CODE` WP3 (two renderer test files), WP4 (the water scene's proof tests) and WP6. Where one of those is building anyway, whichever lands second rebases. `REVIEW-RENDER` and `HOST` build in the renderer's tests |
 | WP4 | The reflection check in `crates/thrum-test-support/`; `crates/thrum-render/tests/wgsl_records.rs`; the `wgsl_records` tests and bound-struct walks of `thrum-sea`, `thrum-asset-gpu`, `thrum-water` and `thrum-clouds`; `examples/v1-game/tests/cooked_assets_gpu.rs`, `cooked_material_gpu.rs` and the test support they share | `REVIEW-RENDER` WP2, which owns the renderer's checker | `GATE-TIME` WP5 narrows the draw-probe pass that runs `cooked_assets_gpu`, in the check command only. `DEAD-CODE` WP5 edits `cooked_rows_gpu.rs`, which this leaves alone |
 | WP7 | Test-kit progress helpers and their tests, the engineering patterns’ simulated-time entry, the proving clock entry in `examples/v1-game/src/host.rs`, the game fixtures and callers named in [GPU test progress](#gpu-test-progress-wp7) | No external prerequisite | CULLING WP4 and PLATFORM-RUNTIME-MAC WP4 consume these helpers. CONTENT-LOOP WP7 owns the cooked loader and discard test. |
+| WP8 | Scratch ownership and the CPU child-process regression in `crates/thrum-test-support/`, plus the four constructor calls in `examples/v1-game/tests/lent_products_gpu.rs` and `crates/thrum-asset-gpu/tests/cooked_fault_gpu.rs` | `CONTENT-LOOP:WP8` | The content work package lands the four guards first. |
 
 ## Not built here
 

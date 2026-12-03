@@ -466,6 +466,28 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 1
+    },
+    {
+      "id": "WP8",
+      "name": "A runner timeout reclaims its cooked root while another case keeps using its own",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP8"
+      ],
+      "quality_bar": "A timed-out case costs no leftover cooked store, and the live case can continue reading its own store.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "On the Mac the kit reclaims a runner-terminated case\u2019s cooked root at the overlapping-edits, leased-texels, coupled-switch and staging-fault creation sites. Guard: with two populated roots live, forced termination of one case\u2019s process group removes its root within five seconds of reaping it while the other case still reads its original bytes from its own root.",
+          "check": "cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(=tests::terminated_cooked_scratch_preserves_live_case)'",
+          "ask": "Do the four cooked-root constructors use the same cleanup path exercised by the two-child test, with the directory owner outside the killed process group?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

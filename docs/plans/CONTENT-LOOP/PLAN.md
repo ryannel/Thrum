@@ -60,8 +60,8 @@ Repair the existing fast GPU guard on the mapped-store path. The [discard compar
 describes when the two hosts can start comparing submitted frames. Use the same byte budget for both
 and retain the control host that advances without rendering.
 
-## WP8 A failed cooked-content test leaves nothing in the Mac's temporary folder
+## WP8 The four cooked test roots are removed on return or panic
 
-Read [test folders left behind](DESIGN.md#test-folders-left-behind-wp8). The change is to the two test files
-alone. A case stopped at its timeout still leaves its folder, and the test kit will reclaim those, so build
-no sweep here.
+Read [test folders left behind](DESIGN.md#test-folders-left-behind-wp8). Convert the four creation sites in the two test files
+to the existing scratch guard. This can land on its own. [TEST-SUPPORT WP8](../TEST-SUPPORT/DONE.json)
+then extends those sites to cover runner termination. Its item WP8.1 checks cleanup while a second case is live.

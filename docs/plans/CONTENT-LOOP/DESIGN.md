@@ -665,13 +665,9 @@ Each case names its folder by hand, with the process ID in the name, and removes
 A case that panics never reaches that statement and leaves about 145 MB behind, under a name no later run
 reuses.
 
-Each of the four is held by the test kit's scratch folder, `thrum_test_support::Scratch`, which removes
-itself when it is dropped, on a pass and while a panic unwinds. Both packages already depend on the kit.
-Use the kit's type, not a second guard written in the file and not the `tempfile` crate, which the
-workspace does not have: one type then owns every test folder, and a later fix to it reaches these four.
-The folder outlives the hosts, loaders and devices that read it, as it does today. Nothing a case cooks,
-draws or asserts changes.
+WP8 gives each root to the test kit's existing `thrum_test_support::Scratch` guard. The guard outlives
+the hosts, loaders and devices that read the root and removes the tree on return or panic unwind.
+Both packages already depend on the kit.
 
-A case the test runner stops at its timeout is killed, so nothing in its process runs and its folder stays.
-No guard inside the case can change that, and it is the test kit's to solve for every folder it makes, in
-`TEST-SUPPORT`. WP8 does not claim it and builds no sweep.
+A runner timeout can kill the process before the guard drops. [TEST-SUPPORT WP8](../TEST-SUPPORT/DESIGN.md#cooked-scratch-after-a-timeout-wp8)
+owns cleanup on that exit for the same four roots. It builds on these conversions.
