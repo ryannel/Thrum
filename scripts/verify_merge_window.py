@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from merge_check_archive import (
-    COMMAND, LEDGER_PRECISION, PLANS, SETTINGS_EXCLUSION, digest, git, git_range,
+    COMMAND, LEDGER_PRECISION, PLANS, PLAN_PUSH_EXCLUSION, SETTINGS_EXCLUSION, digest, git, git_range,
     lock_overlaps, log_key, log_time,
     merge_completion_bounds, read_json, read_stream, verify_binding,
 )
@@ -178,10 +178,21 @@ def proved_exclusion(proof, old, new, reason):
             and isinstance(proof.get("diff"), str))
 
 
+def equal_tree_proof(push, common):
+    proof = push.get("equal_tree_range")
+    if proof is not None or common is None:
+        return proof
+    try:
+        return git_range(common, push["previous"], push["commit"], fetch=False, equal_tree=True)
+    except subprocess.CalledProcessError:
+        return None
+
+
 def settings_exclusion(push, command, common):
     old, new = push["previous"], push["commit"]
-    proof = push.get("settings_range")
-    if common is not None and not proved_exclusion(proof, old, new, SETTINGS_EXCLUSION):
+    equal_range = push.get("equal_tree_range")
+    proof = equal_range if equal_range is not None else push.get("settings_range")
+    if equal_range is None and common is not None and not proved_exclusion(proof, old, new, SETTINGS_EXCLUSION):
         # Older archives did not record every kind of settings-only push.
         # Reconstruct the proof from the original Git objects, not a subject.
         try:
@@ -234,16 +245,21 @@ def window(window_dir, archive, *, reserve_gap_slots=True, common=None):
         elif discontinuous:
             row["preceding_disposition"] = "plan-only fetch advancement"
         prior = push
-        if push["checkout_key"] == push["previous_key"]:
-            row["disposition"] = "plan-only push"
-            continue
+        if push["command"] == start["command"] and push["checkout_key"] == push["previous_key"]:
+            if proof := equal_tree_proof(push, common):
+                row["equal_tree_range"] = proof
+                if (proved_exclusion(proof, push["previous"], push["commit"], PLAN_PUSH_EXCLUSION)
+                        and isinstance(proof.get("paths"), list)
+                        and all(path.startswith(PLANS) for path in proof["paths"])):
+                    row["disposition"] = PLAN_PUSH_EXCLUSION
+                    continue
         merge_low, merge_high = merge_completion_bounds(push["pushed_s"], push["pushed_s"])
         row["merges"] = [merge for merge in merges if merge["ok"] and merge_low <= merge["done_s"] <= merge_high]
         if push["command"] != start["command"]:
             row["disposition"] = "gap: configured check command differs from activation"
         else:
             row.update(resolve(push, timed, bindings, memos, locks, archive, start["command"], unbound))
-            if not row.get("record") and (proof := settings_exclusion(push, start["command"], common)):
+            if not row.get("record") and (proof := settings_exclusion(row, start["command"], common)):
                 row["settings_range"] = proof
                 row["disposition"] = "untimed settings-only push"
         if record := row.get("record"):

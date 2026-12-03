@@ -27,6 +27,7 @@ ROUTINE_BYTES = 512 * 1024 ** 2
 COLLECTOR_IDLE = 8 * 3600
 WINDOWS = ("post-WP21", "post-WP22", "post-WP25")
 SETTINGS_EXCLUSION = "settings-only push"
+PLAN_PUSH_EXCLUSION = "plan-only push"
 # Orchestrate writes command starts and lock times rounded to tenths.
 LEDGER_PRECISION = 0.05
 
@@ -36,7 +37,8 @@ def digest(text):
 
 
 def git(root, *args):
-    return subprocess.check_output(["git", *args], cwd=root, text=True, stderr=subprocess.PIPE).rstrip("\n")
+    return subprocess.check_output(["git", *args], cwd=root, text=True, errors="surrogateescape",
+                                   stderr=subprocess.PIPE).rstrip("\n")
 
 
 def checkout_key(root, commit):
@@ -386,31 +388,38 @@ def configured_command(common, commit):
     return match[1].strip() if match else None
 
 
-def git_range(common, old, new, *, fetch):
-    """Keep the Git proof for a fetch discontinuity or an administrative settings push."""
+def git_range(common, old, new, *, fetch, equal_tree=False):
+    """Keep the Git proof for a fetch, settings push or equal-key push."""
     ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", old, new], cwd=common,
                               capture_output=True, check=False).returncode == 0
     revision = f"{old}..{new}"
     commits = git(common, "rev-list", "--reverse", revision).splitlines()
-    paths = sorted(set(git(common, "log", "--format=", "--name-only", "--no-renames", "--full-history",
-                           "--diff-merges=separate", revision).splitlines()) - {""})
+    paths = sorted(set(git(common, "log", "--format=", "--name-only", "-z", "--no-renames", "--full-history",
+                           "--diff-merges=separate", revision).split("\0")) - {""})
     non_plan = [path for path in paths if not path.startswith(PLANS)]
     reason = None
     if fetch and ancestor and not non_plan and checkout_key(common, old) == checkout_key(common, new):
         reason = "plan-only fetch advancement"
+    if not fetch and equal_tree and ancestor and not non_plan:
+        reason = PLAN_PUSH_EXCLUSION
     commands = {}
     if not fetch and ancestor and non_plan == ["ORCHESTRATE.md"]:
         before, after = configured_command(common, old), configured_command(common, new)
         if before == after == COMMAND:
             reason = SETTINGS_EXCLUSION
             commands = {"previous_command": before, "command": after}
-    if not fetch and not reason:
+    if not fetch and not equal_tree and not reason:
         return None
-    # A disproved exclusion only needs the object IDs of its differing paths.
-    # Preserve the actual patch whenever it supplies the exclusion proof.
-    diff_mode = ("--no-color",) if reason else ("--raw", "--no-abbrev")
+    if equal_tree and reason != PLAN_PUSH_EXCLUSION:
+        # An endpoint diff erases restored build inputs. Keep each change.
+        diff_mode = ("--no-color", "--patch") if reason else ("--raw", "--no-abbrev")
+        diff = git(common, "log", "--no-ext-diff", "--no-renames", "--reverse", "--full-history",
+                   "--diff-merges=separate", "--format=%H", *diff_mode, revision)
+    else:
+        diff_mode = ("--no-color",) if reason else ("--raw", "--no-abbrev")
+        diff = git(common, "diff", "--no-ext-diff", *diff_mode, old, new)
     return {"from": old, "through": new, "commits": commits, "paths": paths, **commands,
-            "diff": git(common, "diff", "--no-ext-diff", *diff_mode, old, new), "exclusion": reason}
+            "diff": diff, "exclusion": reason}
 
 
 def push_identity(row):
@@ -460,7 +469,14 @@ def collect_pushes(common, archive, retained_ranges, *, opened_s=float("-inf"), 
                 except subprocess.CalledProcessError:
                     row["preceding_range"] = {"from": prior, "through": old, "error": "Git range unavailable"}
         settings = row.get("settings_range") or {}
-        if row["checkout_key"] != row["previous_key"] and (
+        if row["checkout_key"] == row["previous_key"]:
+            if "equal_tree_range" not in row:
+                try:
+                    row["equal_tree_range"] = git_range(common, old, new, fetch=False, equal_tree=True)
+                except subprocess.CalledProcessError:
+                    # The reader must not infer the paths from equal keys.
+                    pass
+        elif (
             "settings_range" not in row or refresh_settings and settings.get("exclusion") != SETTINGS_EXCLUSION
         ):
             try:

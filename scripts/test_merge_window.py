@@ -12,8 +12,8 @@ import unittest
 from unittest.mock import patch
 
 from merge_check_archive import (
-    COMMAND, MAIN, ROUTINE_AGE, WINDOWS, Collector, activation_window, archive_path, checkout_key,
-    collect_pushes, digest, prune, read_json, write_json,
+    COMMAND, MAIN, PLAN_PUSH_EXCLUSION, ROUTINE_AGE, WINDOWS, Collector, activation_window, archive_path,
+    checkout_key, collect_pushes, digest, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
@@ -83,7 +83,10 @@ def make_complete(directory, *, reused=False, over=0, activated=10000, seed="", 
 
     start = push(digest(f"{seed}activation tree"), activated, "activate")
     write_json(directory / "activation.json", {"commit": start, "pushed_s": activated, "command": COMMAND})
-    push(previous_key, activated + 15, "record a plan-only push")
+    plan = push(previous_key, activated + 15, "record a plan-only push")
+    pushes[-1]["equal_tree_range"] = {"from": start, "through": plan, "commits": [plan],
+                                     "paths": ["docs/plans/STATUS.md"], "diff": "plan fixture",
+                                     "exclusion": PLAN_PUSH_EXCLUSION}
     first = None
     for i in range(LIMIT + 1):
         stamp = activated + (i + 1) * 800
@@ -324,6 +327,7 @@ class MergeWindow(unittest.TestCase):
                            "paths": ["docs/plans/STATUS.md"], "diff": "original status diff",
                            "exclusion": "plan-only fetch advancement"}
             following.update(previous=fetched, preceding_range=followed_by)
+            following["equal_tree_range"]["from"] = fetched
             retained = old_pushes[:-1] + new_pushes
             for item in new_archive.iterdir():
                 if item.is_dir():
@@ -531,6 +535,82 @@ class MergeWindow(unittest.TestCase):
                 output.mkdir(parents=True, exist_ok=True)
                 write_json(output / "restored-fetch.json", {"endpoint_and_edit_keys": keys, "proof": proof,
                                                            "audit": audited})
+
+    def test_equal_key_push_requires_plan_only_history_after_expiry(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            common = root / ".git"
+            archive = archive_path(common)
+            directory = activation_window(archive, "post-WP25")
+            directory.mkdir(parents=True)
+            archive.mkdir()
+            fixture_git(root, "init", "-q")
+
+            def push(tip):
+                fixture_git(root, "update-ref", "-m", "update by push", MAIN, tip)
+
+            settings = f"- **Test command:** {COMMAND}\n"
+            fixture_commit(root, "ORCHESTRATE.md", settings)
+            input_path = "tools/xtask/README.md"
+            plan_path = "docs/plans/STATUS.md"
+            base = fixture_commit(root, input_path, "shared build input\n")
+            fixture_git(root, "update-ref", "--create-reflog", "-m", "fetch", MAIN, base)
+            start = fixture_commit(root, plan_path, "activation\n")
+            push(start)
+            plan = fixture_commit(root, plan_path, "only a plan\n")
+            push(plan)
+            edited = fixture_commit(root, input_path, "edited build input\n")
+            restored = fixture_commit(root, input_path, "shared build input\n")
+            batch = fixture_commit(root, plan_path, "plan bundled with restored input\n")
+            push(batch)
+            collect_pushes(common, archive, [(0, float("inf"))])
+            activation, plan_push, batch_push = read_json(archive / "pushes.json")
+            self.assertEqual((start, plan, batch), tuple(row["commit"] for row in
+                                                       (activation, plan_push, batch_push)))
+            for row in (plan_push, batch_push):
+                self.assertEqual(row["checkout_key"], row["previous_key"])
+            self.assertEqual([plan_path], plan_push["equal_tree_range"]["paths"])
+            proof = batch_push["equal_tree_range"]
+            self.assertEqual([plan_path, input_path], proof["paths"])
+            self.assertEqual([edited, restored, batch], proof["commits"])
+            self.assertEqual(2, proof["diff"].count(input_path))
+            self.assertIsNone(proof["exclusion"])
+            write_json(directory / "activation.json", {"commit": start, "pushed_s": activation["pushed_s"],
+                                                       "command": COMMAND})
+
+            later = root / "later"
+            first = make_complete(later, activated=batch_push["pushed_s"] + 20)
+            following = read_json(later / "archive/pushes.json")[2:]
+            following[0].update(previous=batch, previous_key=batch_push["checkout_key"])
+            for entry in (later / "archive").iterdir():
+                if entry.is_dir() or entry.name == "timed.json":
+                    entry.rename(archive / entry.name)
+            pushes = [activation, plan_push, batch_push, *following]
+            old_archive = [{key: value for key, value in row.items() if key != "equal_tree_range"}
+                           for row in pushes]
+            write_json(archive / "pushes.json", old_archive)
+            recovered = window(directory, archive, common=common)
+            self.assertEqual("plan-only push", recovered["pushes"][0]["disposition"])
+            self.assertEqual([batch], [gap["commit"] for gap in recovered["gaps"]])
+            self.assertEqual(("incomplete", LIMIT - 1), (recovered["verdict"], recovered["count"]))
+            self.assertEqual(following[LIMIT - 2]["commit"], recovered["pushes"][-1]["commit"])
+            self.assertEqual([plan, batch], [gap["commit"] for gap in window(directory, archive)["gaps"]])
+
+            collector = Collector(common, archive)
+            collector.poll(batch_push["pushed_s"] + 10)
+            self.assertEqual(recovered, window(directory, archive))
+            expired = archive / ("f" * 32)
+            expired.mkdir()
+            write_json(expired / "record.json", {"id": expired.name, "state": "incomplete",
+                                                "started_s": activation["pushed_s"] - 2 * ROUTINE_AGE})
+            collector.poll(following[-1]["pushed_s"] + ROUTINE_AGE + 86400)
+            self.assertFalse(expired.exists())
+            self.assertTrue((archive / first.name / "stdout.gz").is_file())
+            self.assertEqual(recovered, window(directory, archive))
+            if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                write_json(output / "restored-build-input-push.json", recovered)
 
     def test_reflog_update_keeps_expired_routine_pushes_out_of_the_archive(self):
         with tempfile.TemporaryDirectory() as scratch:
