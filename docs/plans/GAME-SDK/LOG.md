@@ -1463,3 +1463,8 @@
 - Releasing a linked control restores its sampled device field without discarding linked press edges or counting physical edges twice. The windowless loopback guard compares rule-visible edges and committed digests with two physical bindings, including each release order.
 - The shared asset-handle decoder round-trips the stable identity shown by committed reads. The guard copies a sprite frame and clip into plain, optional and bounded-list fields, checks malformed edits are refused without admission, and verifies the typed values and digests on rewind, retained replay and resending.
 - All four check commands passed on the windowless Apple M3 Max, including the feature closure and equal warmed allocation counts. No visual or device timing claim. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-4-fix/index.md)
+
+### WP28 fifth review repairs
+
+- Bound action types distinguish a centered axis or stick from a heading of zero turns. A linked heading stays at the requested angle until another heading or an explicit release. Captured mouse movement samples without a prior key.
+- The windowless loopback guard starts at 90°, compares negative zero, zero and one turn with a mouse turn back to 0°, and checks the rule values and committed digest through rewind, replay, persistence and hand-back to the mouse. All four Mac item checks passed. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-5-fix/index.md)
