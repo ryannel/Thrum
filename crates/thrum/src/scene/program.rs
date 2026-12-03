@@ -1099,6 +1099,7 @@ impl Program {
                     candidate.state.entry_counts = Some(counts.at_entry(&candidate.state));
                 }
                 candidate.state.scene_entered = candidate.state.tick_number(call.tick);
+                candidate.state.scene_entry += 1;
                 if let Some(pause) = &mut candidate.state.pause {
                     pause.by = None;
                 }
@@ -1475,7 +1476,13 @@ impl Program {
             }
             Step::Deal(when_scene, deal) if *when_scene == scene => self.deal(&mut deal.0, call)?,
             Step::Finish => {
-                if !paused
+                // Use the pause under which the ordinary rules ran (or were
+                // skipped), not the pause after installing the next scene.
+                let rules_paused = authority
+                    .inputs
+                    .pause
+                    .unwrap_or_else(|| authority.state.paused());
+                if !rules_paused
                     && matches!(
                         *authority.operation.lock().expect("operation"),
                         Operation::Tick

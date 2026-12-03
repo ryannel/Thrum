@@ -47,6 +47,52 @@ pub(crate) struct Group {
     pub(crate) elements: Vec<Element>,
 }
 
+pub(crate) enum TestTarget {
+    Label(String),
+    Key(String, u64),
+}
+
+impl TestTarget {
+    pub(crate) fn matches(&self, control: &Control) -> bool {
+        match self {
+            Self::Label(label) => control.label == *label,
+            Self::Key(_, key) => control.key == Some(*key),
+        }
+    }
+
+    pub(crate) fn label(&self) -> &str {
+        match self {
+            Self::Label(label) | Self::Key(label, _) => label,
+        }
+    }
+
+    pub(crate) fn resolve<'a>(&self, controls: impl Iterator<Item = &'a Control>) -> Result<u64> {
+        let mut matches = controls.filter(|control| self.matches(control));
+        let control = matches
+            .next()
+            .ok_or_else(|| crate::Error::invalid(self.label(), "no such control in the picture"))?;
+        if matches.next().is_some() {
+            return Err(crate::Error::invalid(
+                self.label(),
+                "more than one control matches in the picture",
+            ));
+        }
+        if !control.enabled {
+            return Err(crate::Error::invalid(
+                self.label(),
+                "the control is disabled",
+            ));
+        }
+        Ok(control.id)
+    }
+}
+
+pub(crate) struct TestActivation {
+    pub(crate) target: TestTarget,
+    pub(crate) submitted_id: Option<u64>,
+    pub(crate) consumed: Option<u64>,
+}
+
 #[derive(Default)]
 pub(crate) struct Interface {
     pub(crate) draft: Vec<Group>,
@@ -54,6 +100,7 @@ pub(crate) struct Interface {
     pub(crate) draft_pause: bool,
     pub(crate) owns_pause: bool,
     pub(crate) activation: Option<u64>,
+    pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
 }
 
@@ -81,8 +128,12 @@ impl Interface {
     }
 
     pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {
-        let modal = self.modal();
-        self.submitted
+        Self::visible_controls(&self.submitted)
+    }
+
+    pub(crate) fn visible_controls(groups: &[Group]) -> impl Iterator<Item = &Control> {
+        let modal = groups.iter().any(|group| group.place == Place::Modal);
+        groups
             .iter()
             .filter(move |group| !modal || group.place == Place::Modal)
             .flat_map(|group| &group.elements)
@@ -421,12 +472,29 @@ impl ButtonView<'_> {
     /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Back").clicked(); }
     /// ```
     pub fn clicked(self) -> bool {
-        let mut state = self.state.borrow_mut();
-        let modal = state.modal();
-        let place = state.draft[self.group].place;
-        let control = self.control(&mut state);
-        let (id, enabled) = (control.id, control.enabled);
-        if !enabled || (modal && place != Place::Modal) {
+        let state = &mut *self.state.borrow_mut();
+        let group = &state.draft[self.group];
+        let Element::Control(control) = &group.elements[self.element] else {
+            unreachable!("button builder points to its own control")
+        };
+        let id = control.id;
+        if !control.enabled {
+            return false;
+        }
+        let in_modal = group.place == Place::Modal;
+        if let Some(action) = &mut state.test_activation {
+            // Resolve a named test action on the control being drawn, not
+            // on a positional ID from a separate frame evaluation.
+            if (in_modal || !state.draft.iter().any(|group| group.place == Place::Modal))
+                && action.consumed.is_none()
+                && action.submitted_id.is_none_or(|submitted| submitted == id)
+                && action.target.matches(control)
+            {
+                action.consumed = Some(id);
+                return true;
+            }
+        }
+        if state.modal() && !in_modal {
             return false;
         }
         if state.activation == Some(id) {

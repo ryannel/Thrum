@@ -6,7 +6,7 @@ type SendEntry = Box<dyn FnMut(&str) + Send>;
 type SendEntry = Box<dyn FnMut(&str)>;
 
 pub(super) struct Report {
-    seen: Option<(u64, u64, usize)>,
+    seen: Option<(u64, u64)>,
     send: SendEntry,
 }
 
@@ -17,7 +17,7 @@ impl Report {
 
     pub(super) fn publish(&mut self, game: &TestGame) {
         let state = &game.authority.state;
-        let key = (game.runtime.timeline(), state.scene_entered, state.scene);
+        let key = (game.runtime.timeline(), state.scene_entry);
         if self.seen == Some(key) {
             return;
         }

@@ -205,3 +205,172 @@ fn ordinary_queries_and_actions_observe_local_changes_without_a_world_tick() -> 
     assert_eq!(game.digest(), digest);
     Ok(())
 }
+
+#[derive(Default)]
+struct ChoicePage {
+    speed: bool,
+    pictures: u32,
+}
+
+#[derive(LocalActions)]
+struct PageInput {
+    #[bind(Key::Tab)]
+    next: Button,
+}
+
+fn changing_choice<const KEYED: bool>(
+    mut page: Screen<'_, ChoicePage>,
+    mut ui: Ui<'_>,
+    mut out: Outbox<'_>,
+) {
+    page.pictures += 1;
+    let (label, value) = if page.speed {
+        ("Speed", 23)
+    } else {
+        ("Shield", 17)
+    };
+    let selected = if KEYED {
+        ui.card(label, "Upgrade").key(label).chosen()
+    } else {
+        ui.button(label).clicked()
+    };
+    if selected {
+        assert_eq!(out.send(Chosen(value)), Delivery::Queued);
+    }
+    // A picture counter is sent only by this control, so the rule can read it.
+    if ui.button("Picture count").clicked() {
+        assert_eq!(out.send(Chosen(page.pictures)), Delivery::Queued);
+    }
+}
+
+fn next_choice(keys: MyInput<'_, PageInput>, mut page: Screen<'_, ChoicePage>) {
+    if keys.next.pressed {
+        page.speed = true;
+    }
+}
+
+#[test]
+fn an_action_resolves_and_activates_one_picture_even_when_the_next_picture_changes() -> Result {
+    for keyed in [false, true] {
+        let mut game = Game::new("Changing choice")
+            .resource(Choice::default())
+            .scene(|scene: &mut Scene| {
+                if keyed {
+                    scene.each_frame(changing_choice::<true>);
+                } else {
+                    scene.each_frame(changing_choice::<false>);
+                }
+                scene.each_frame(next_choice);
+                scene.rules(read);
+            })
+            .test()?;
+        game.screen().key(Key::Tab, true);
+        game.screen().key(Key::Tab, false);
+        if keyed {
+            game.screen().choose("Shield")?;
+        } else {
+            game.screen().click("Shield")?;
+        }
+        game.step()?;
+        assert_eq!(game.resource::<Choice>()?, Choice(17));
+        game.screen().click("Picture count")?;
+        game.step()?;
+        assert_eq!(game.resource::<Choice>()?, Choice(2));
+
+        assert!(game.screen().choose("Shield").is_err());
+        assert!(game.screen().click("Shield").is_err());
+        game.step()?;
+        assert_eq!(game.resource::<Choice>()?, Choice(2));
+        if keyed {
+            game.screen().choose("Speed")?;
+        } else {
+            game.screen().click("Speed")?;
+        }
+        game.step()?;
+        assert_eq!(game.resource::<Choice>()?, Choice(23));
+    }
+    Ok(())
+}
+
+#[derive(Scene, Default)]
+struct Level(u32);
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies this frame parameter by value"
+)]
+fn ready_for_level(
+    level: Res<'_, Level>,
+    mut ui: Ui<'_>,
+    mut request: Request<'_>,
+    mut dismissed: Screen<'_, Option<u32>>,
+) {
+    if *dismissed != Some(level.0) {
+        ui.modal(format!("Ready for level {}", level.0), |ui| {
+            if ui.button("Next level").clicked() {
+                request.scene(Level(level.0 + 1));
+            }
+            if ui.button("Play").clicked() {
+                *dismissed = Some(level.0);
+            }
+        })
+        .pausing();
+    }
+}
+
+#[test]
+fn each_pausing_modal_stops_the_clock_after_reentry_at_the_same_tick() -> Result {
+    let mut game = Game::new("Ready for level")
+        .resource(Choice::default())
+        .scene(|scene: &mut Scene<Level>| {
+            scene.accepts::<Level>();
+            scene.each_frame(ready_for_level);
+            scene.rules(|mut steps: ResMut<'_, Choice>| steps.0 += 1);
+        })
+        .test()?;
+    game.screen().picture(true)?;
+    game.step()?;
+    let tick = |tick: Tick| tick.number();
+    let paused_at = game.run(tick)?;
+    for level in 1..=3 {
+        game.screen().click("Next level")?;
+        game.step()?;
+        assert_eq!(game.scene::<Level>()?.0, level);
+        assert_eq!(game.run(tick)?, paused_at);
+        game.screen().picture(true)?;
+        game.step_ticks(3)?;
+        assert_eq!(game.run(tick)?, paused_at);
+        assert_eq!(game.resource::<Choice>()?, Choice(0));
+        assert!(game.screen().has_text(&format!("Ready for level {level}")));
+    }
+    game.screen().click("Play")?;
+    game.screen().picture(true)?;
+    game.step()?;
+    assert_eq!(game.run(tick)?, Tick::test(1).number());
+    assert_eq!(game.resource::<Choice>()?, Choice(1));
+    Ok(())
+}
+
+#[test]
+fn an_ambiguous_activation_does_not_send_a_command() -> Result {
+    fn duplicate(mut ui: Ui<'_>, mut out: Outbox<'_>) {
+        for value in [17, 23] {
+            if ui.button("Choose").clicked() {
+                assert_eq!(out.send(Chosen(value)), Delivery::Queued);
+            }
+        }
+    }
+
+    let mut game = Game::new("Ambiguous choice")
+        .resource(Choice::default())
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(duplicate);
+            scene.rules(read);
+        })
+        .test()?;
+    let error = game.screen().click("Choose").unwrap_err().to_string();
+    assert!(error.contains("more than one control"), "{error}");
+    game.step()?;
+    assert_eq!(game.resource::<Choice>()?, Choice(0));
+    Ok(())
+}

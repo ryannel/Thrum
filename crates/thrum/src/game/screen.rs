@@ -1,6 +1,7 @@
 use crate::{Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::EventRing};
 
 use super::TestGame;
+use crate::frame::ui::{Interface, TestActivation, TestTarget};
 
 #[derive(Clone, Copy)]
 pub(super) struct SceneView {
@@ -14,14 +15,14 @@ impl TestGame {
         self.test_picture_discarded = false;
         let state = &self.authority.state;
         self.screen.input.paused(state.paused());
-        let scene = (state.scene, state.scene_entered);
-        if self.input_scene != Some(scene) {
+        let entry = state.scene_entry;
+        if self.input_scene != Some(entry) {
             self.screen.requested_scene.get_mut().take();
-            *self.screen.interface.get_mut() = crate::frame::ui::Interface::default();
+            *self.screen.interface.get_mut() = Interface::default();
             let context = self.views[state.scene].context;
             self.screen.set_value(context);
             self.screen.input.context(context);
-            self.input_scene = Some(scene);
+            self.input_scene = Some(entry);
         }
     }
 
@@ -168,15 +169,15 @@ impl TestGame {
             .get_mut()
             .dressing
             .retain(|entity, _| world.handle(entity.stable()).is_some());
-        let scene = (state.scene, state.scene_entered);
-        if self.shown_scene != Some(scene) {
+        let entry = state.scene_entry;
+        if self.shown_scene != Some(entry) {
             let view = self.views[state.scene];
             let mut camera = view.camera;
             if let Some(viewport) = viewport {
                 camera.observe_viewport(viewport);
             }
             screen.set_value(camera);
-            self.shown_scene = Some(scene);
+            self.shown_scene = Some(entry);
         } else if let Some(viewport) = viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
             && camera.observe_viewport(viewport)
@@ -396,7 +397,7 @@ impl TestScreen<'_> {
     /// # Errors
     /// The control is absent, ambiguous, or disabled, or the picture could not be drawn.
     pub fn click(&mut self, label: &str) -> Result {
-        self.activate(label, |control| control.label == label)
+        self.activate(TestTarget::Label(label.to_owned()))
     }
 
     /// Activate an enabled card by its key.
@@ -409,36 +410,66 @@ impl TestScreen<'_> {
     pub fn choose(&mut self, key: impl std::fmt::Debug) -> Result {
         let key = format!("{key:?}");
         let id = crate::frame::ui::key_id(&key);
-        self.activate(&key, |control| control.key == Some(id))
+        self.activate(TestTarget::Key(key, id))
     }
 
-    fn activate(
-        &mut self,
-        label: &str,
-        matches: impl Fn(&crate::frame::ui::Control) -> bool,
-    ) -> Result {
-        self.observe_interface()?;
-        let interface = self.0.screen.interface.get_mut();
-        let mut matches = interface.controls().filter(|control| matches(control));
-        let control = matches.next().ok_or_else(|| {
-            crate::Error::invalid(label, "no such control in the submitted picture")
-        })?;
-        if matches.next().is_some() {
-            return Err(crate::Error::invalid(
-                label,
-                "more than one control matches in the submitted picture",
-            ));
+    fn activate(&mut self, target: TestTarget) -> Result {
+        let game = &mut *self.0;
+        let interface = game.screen.interface.get_mut();
+        let submitted_id = if game.test_picture_discarded {
+            Some(target.resolve(interface.controls())?)
+        } else {
+            None
+        };
+        interface.activation = None;
+        interface.test_activation = Some(TestActivation {
+            target,
+            submitted_id,
+            consumed: None,
+        });
+
+        let outbox_len = game.screen.outbox.get_mut().len();
+        let replies_len = game.screen.replies.get_mut().len();
+        let scene = game.screen.requested_scene.get_mut().clone();
+        let pause = game.inputs.pause;
+        let drawn = game.draw(0.0);
+        let interface = game.screen.interface.get_mut();
+        let action = interface.test_activation.take().expect("named action");
+        let complete = drawn.is_ok();
+        let result = drawn.and_then(|()| {
+            let id = action
+                .target
+                .resolve(Interface::visible_controls(&interface.draft))?;
+            if action.consumed == Some(id) {
+                Ok(())
+            } else {
+                Err(crate::Error::invalid(
+                    action.target.label(),
+                    "the control did not take the action in this picture",
+                ))
+            }
+        });
+        if result.is_ok() {
+            game.submit_screen_picture();
+            game.test_picture_discarded = false;
+        } else {
+            // If a later control made the target ambiguous or a later modal
+            // hid it, don't admit effects of the rejected action to the world.
+            if action.consumed.is_some() {
+                game.screen.outbox.get_mut().truncate(outbox_len);
+                game.screen.replies.get_mut().truncate(replies_len);
+                *game.screen.requested_scene.get_mut() = scene;
+                game.inputs.pause = pause;
+                game.screen.requested_pause.set(None);
+                game.screen
+                    .input
+                    .paused(pause.unwrap_or_else(|| game.authority.state.paused()));
+            }
+            if complete && !game.test_picture_discarded {
+                game.submit_screen_interface();
+            }
         }
-        if !control.enabled {
-            return Err(crate::Error::invalid(
-                label,
-                "the submitted control is disabled",
-            ));
-        }
-        let id = control.id;
-        drop(matches);
-        interface.activation = Some(id);
-        self.picture(true)
+        result
     }
 
     /// Whether the current picture shows the text. After an explicit discard, this still reads

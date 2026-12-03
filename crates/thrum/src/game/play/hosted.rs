@@ -997,7 +997,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     ) -> Result<SpriteView, FrameError> {
         let game = self.game.lock().expect("SDK world");
         let state = &game.authority.state;
-        let camera = if game.shown_scene == Some((state.scene, state.scene_entered)) {
+        let camera = if game.shown_scene == Some(state.scene_entry) {
             game.screen.value::<Camera2d>().unwrap_or_default()
         } else {
             game.views[state.scene].camera
@@ -1054,11 +1054,7 @@ impl Source {
                     && page.timeline() == source.timeline
             })
             .ok_or("the published pair changed before the frame ran")?;
-        let scene = (
-            game.authority.state.scene,
-            game.authority.state.scene_entered,
-        );
-        let entering = game.shown_scene != Some(scene);
+        let entering = game.shown_scene != Some(game.authority.state.scene_entry);
         let now = game.screen.observed;
         let dt = now
             .saturating_sub(std::mem::replace(&mut self.clock, now))

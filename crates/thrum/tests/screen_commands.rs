@@ -154,3 +154,70 @@ fn the_command_budget_is_checked_before_the_first_tick() {
         assert!(message.contains(phrase), "{message}");
     }
 }
+
+#[derive(Scene, Default)]
+struct Room(u32);
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies this frame parameter by value"
+)]
+fn transition_menu(
+    room: Res<'_, Room>,
+    mut ui: Ui<'_>,
+    mut out: Outbox<'_>,
+    mut request: Request<'_>,
+) {
+    if room.0 == 0 {
+        ui.modal("Pause", |ui| {
+            if ui.button("Queue 41").clicked() {
+                assert_eq!(out.send(Ordinary(41)), Delivery::Queued);
+            }
+            if ui.button("Continue").clicked() {
+                request.scene(Room(1));
+            }
+        })
+        .pausing();
+    }
+}
+
+#[test]
+fn an_admitted_command_survives_the_scene_request_that_releases_its_pause() -> Result {
+    let mut game = Game::new("Paused command")
+        .resource(Readback::default())
+        .scene(|scene: &mut Scene<Room>| {
+            scene.accepts::<Room>();
+            scene.each_frame(transition_menu);
+            scene.rules(ordinary);
+        })
+        .test()?;
+
+    game.screen().picture(true)?;
+    game.step()?;
+    game.screen().click("Queue 41")?;
+    game.step()?;
+    assert!(game.resource::<Readback>()?.ordinary.is_empty());
+    assert!(game.screen().has_text("Pause"));
+    assert_eq!(game.screen().diagnostics().len(), 1);
+    game.screen().click("Continue")?;
+    game.step()?;
+    assert_eq!(game.scene::<Room>()?.0, 1);
+    assert!(game.resource::<Readback>()?.ordinary.is_empty());
+    assert_eq!(
+        game.run(|tick: Tick| tick.number())?,
+        Tick::test(0).number()
+    );
+
+    let delivered = List::from([(Player::FIRST, 41, Tick::test(1).number())]);
+    game.step()?;
+    assert_eq!(game.resource::<Readback>()?.ordinary, delivered);
+    let digest = game.digest();
+    game.step_ticks(2)?;
+    assert_eq!(game.resource::<Readback>()?.ordinary, delivered);
+    game.rewind(3)?;
+    assert!(game.resource::<Readback>()?.ordinary.is_empty());
+    assert!(game.replay_next()?);
+    assert_eq!(game.resource::<Readback>()?.ordinary, delivered);
+    assert_eq!(game.digest(), digest);
+    Ok(())
+}

@@ -426,6 +426,8 @@ pub(crate) struct State {
     pub(crate) level: Arc<crate::level::Recipe>,
     pub(crate) level_built: crate::level::Derived,
     pub(crate) scene_entered: u64,
+    // The game tick can stand still across several scene entries.
+    pub(crate) scene_entry: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
     pub(crate) presentation: bool,
@@ -459,6 +461,7 @@ impl Clone for State {
         self.level.clone_from(&source.level);
         self.level_built.clone_from(&source.level_built);
         self.scene_entered = source.scene_entered;
+        self.scene_entry = source.scene_entry;
         self.entry_counts = source.entry_counts;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
@@ -520,6 +523,7 @@ impl StateEncode for State {
             value.0.encode_value(digest);
         }
         self.scene_entered.encode(digest);
+        self.scene_entry.encode(digest);
         self.phase
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
