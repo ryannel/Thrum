@@ -1018,7 +1018,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-fix/WP28.1.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/WP28.1.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1033,8 +1033,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/WP28.2.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1050,8 +1050,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/admission-audit.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         },
@@ -1066,8 +1066,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP28/review-2-fix/WP28.4.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md"
         }

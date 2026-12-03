@@ -1445,3 +1445,9 @@
 - Bound each control key to its registered settings owner. Local readouts reopen with machine settings, integer readouts display through the panel, and the public `Settings::validate` call remains available from the prelude.
 - Added typed entity field projections, indexed list reads and edits, and construction of optional values. The link keeps ordered button edges until sampling, refuses out-of-range seats, and labels profiles for rules registered with `.during(..)`.
 - All four items passed on the windowless Apple M3 Max, including the reviewer’s independent loopback probe. The warmed tick counted 23 allocations with `dev` off, attached and idle, and after the subscriptions ended. [Target evidence and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-fix/index.md)
+
+### WP28 second review repairs
+
+- Device and dev-link edges use the presser screen's pause eligibility. A down during pause stays blocked until release, while an edge made in play before pause is retained once.
+- Bounded reads use spawn order after slot reuse. The link projects occupied per-player values without exposing roster edits, admits whole arrays, tuples and tagged enum values, and constructs durations in options and lists. Catalog discovery returns registered names without a census.
+- All four items passed on the windowless Apple M3 Max. The warmed allocation count was 25 in each of the three configurations. [Target checks and admission audit](../../../.orchestrate/evidence/GAME-SDK/WP28/review-2-fix/index.md)
