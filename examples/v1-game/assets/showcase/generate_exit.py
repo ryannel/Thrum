@@ -26,7 +26,7 @@ COUNTS = (10_000, 1_500)
 MESH_NAMES = ('exit-boulder', 'exit-scrub', 'exit-cactus', 'exit-standing-rock', 'exit-balloon')
 SWEEP = ((8, 4), (16, 8), (32, 12))
 LIGHTEST_TIER_TRIANGLES = 48
-PROP_TRIANGLES = (48, 32, 48, 48, 82)
+PROP_TRIANGLES = (48, 32, 48, 576, 82)
 
 
 def read_mesh(source, name):
@@ -144,8 +144,8 @@ LOOKOUT_PROPS = (
     (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, 1.35, -1.32),
     # A low fractured bed behind smaller detached talus. The talus does
     # not repeat the bed's scar, or hide the cactus when seen from the lane.
-    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.50, 1.46),
-    (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
+    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.13, 1.46),
+    (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 0, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
@@ -288,7 +288,10 @@ def generate_layout(terrain, keys):
                    for a, b, other in occupied.get((ix, iz), ())):
                 continue
             occupied.setdefault((cell_x, cell_z), []).append((x, z, scale))
-            entities.append([mesh, rng.randrange(4), x, round(y, 4), z,
+            # Only the authored outcrops need stone relief at player distance.
+            # Keep the distribution, sizes and RNG sequence for the small stones.
+            row = 0 if mesh == 3 else mesh
+            entities.append([row, rng.randrange(4), x, round(y, 4), z,
                              round(rng.uniform(-math.pi, math.pi), 6), scale])
             break
     return {'entities': entities, 'loops': loops}
@@ -476,53 +479,51 @@ def balloon():
 
 
 def standing_rock():
-    # Bed ends spall at different heights. Four irregular contours describe
-    # a buried foot, an exposed lower face, the undercut of a harder bed,
-    # and its weathered edge. There is no common apex or level ring.
-    rings = (
-        ((-.82, -.62, -.31), (-.40, -.61, -.76), (.73, -.65, -.63),
-         (1.01, -.61, .10), (.42, -.63, .73), (-.71, -.61, .64)),
-        ((-1.10, .35, -.39), (-.54, .48, -.82), (.78, .29, -.73),
-         (1.06, .48, .23), (.31, .68, .76), (-.84, .56, .64)),
-        ((-.91, .59, -.35), (-.34, .71, -.69), (.74, .49, -.62),
-         (.86, .73, .13), (.27, .88, .61), (-.76, .78, .55)),
-        ((-.96, 1.18, -.31), (-.43, 1.37, -.68), (.62, .94, -.54),
-         (.72, .99, .08), (.21, 1.40, .53), (-.68, 1.25, .48)),
+    # A few authored outcrops fill a substantial part of the frame on the
+    # lookout departure. Spend geometry on their shoulders and eroded bedding,
+    # not on the distant stones that project to a few pixels.
+    sides = 18
+    profile = (
+        (-.67, .54), (-.34, .74), (-.10, .94), (.12, 1.02),
+        (.29, 1.00), (.41, .96), (.54, 1.05), (.66, 1.02),
+        (.80, .89), (.91, .86), (1.02, .94), (1.13, .85),
+        (1.24, .69), (1.33, .54), (1.39, .35), (1.43, .16),
     )
-    sides = len(rings[0])
-    points = [point for ring in rings for point in ring]
-    points.extend(((.0, -.67, .0), (-.17, 1.36, -.04)))
-
-    bands = []
-    for layer in range(len(rings)-1):
-        a, b = layer*sides, (layer+1)*sides
-        faces = []
+    points = []
+    for ring, (height, radius) in enumerate(profile):
         for i in range(sides):
-            j = (i+1) % sides
-            if (i+layer) % 2:
+            theta = math.tau*(i + .16*(ring % 2))/sides
+            c, s = math.cos(theta), math.sin(theta)
+            # Unequal bedding thickness and a broad break on one shoulder.
+            angle = 1 + .10*math.cos(3*theta+.6) + .07*math.sin(5*theta+height)
+            angle -= .14*max(0., math.cos(theta-1.6))**5
+            edge = radius*angle
+            x, z = edge*c, .80*edge*s
+            # One field breaks up both sides and roof, fading at the poles.
+            # Make the creases change depth along a bed instead of extending
+            # straight across the surface like rings around a turned object.
+            grain = generate.noise(4.5+x+.27*z, height+.56*z-2.1, .14)
+            spall = generate.noise(x+.65*z-1.8, 1.4*height-.35*x, .43)
+            relief = min(1., radius*3)
+            x += relief*c*(.052*grain+.10*spall)
+            z += relief*s*(.052*grain+.10*spall)
+            y = height+relief*(.17*x-.10*z+.053*grain+.085*spall)
+            points.append((x-.17*max(0.,height), y, z-.15*max(0.,height)))
+    sole = len(points)
+    crown = sole+1
+    points.extend(((0., -.71, 0.), (-.24, 1.44, -.21)))
+    top = (len(profile)-1)*sides
+    faces = []
+    for i in range(sides):
+        j = (i+1) % sides
+        faces.extend(((sole, i, j), (crown, top+j, top+i)))
+        for ring in range(len(profile)-1):
+            a, b = ring*sides, (ring+1)*sides
+            if ring % 2:
                 faces.extend(((a+i, b+i, b+j), (a+i, b+j, a+j)))
             else:
                 faces.extend(((a+i, b+i, a+j), (a+j, b+i, b+j)))
-        bands.append(faces)
-    sole = len(points)-2
-    roof = sole+1
-    top = (len(rings)-1)*sides
-    bands.extend(([(sole, i, (i+1) % sides) for i in range(sides)],
-                  [(roof, top+(i+1) % sides, top+i) for i in range(sides)]))
-    rounded = generate.normals_from_faces(points, [face for band in bands for face in band])
-    vertices, normals, faces = [], [], []
-    # Keep the undercut light transition, but soften the exposed band and
-    # the crest into their neighbours. Do not shade the triangulation grid.
-    for band, weathering in zip(bands, (.46, .18, .46, .0, .45), strict=True):
-        indices = list(dict.fromkeys(i for face in band for i in face))
-        corners = [points[i] for i in indices]
-        local = [tuple(indices.index(i) for i in face) for face in band]
-        for i, face_normal in zip(indices, generate.normals_from_faces(corners, local), strict=True):
-            normals.append(generate.unit(tuple(a + (b-a)*weathering
-                                               for a, b in zip(face_normal, rounded[i], strict=True))))
-        faces.extend(tuple(i + len(vertices) for i in face) for face in local)
-        vertices.extend(corners)
-    return vertices, normals, [(0., 0.)]*len(vertices), faces
+    return assemble([(points, [(0., 0.)]*len(points), faces)])
 
 
 def write_props(output):
