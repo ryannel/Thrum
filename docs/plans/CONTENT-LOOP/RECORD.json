@@ -840,7 +840,7 @@
         {
           "verdict": "fail",
           "commit": "3672fad44ae4b0281dc1503ed2fcfc8e860ad7d3",
-          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review.md",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review-2.md",
           "items": {
             "WP9.1": "pass"
           },
@@ -867,6 +867,31 @@
             "turns": 1
           },
           "at": "2026-12-03T15:45:51Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "eac8cbbd1d7f5d082dd42b5eb1606d756c3ecf42",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review.md",
+          "items": {
+            "WP9.1": "pass"
+          },
+          "summary": "WP9 passes. The main and secondary views draw the authored colour at the row\u2019s UVs, and submitted geometry, colour and publication identity agree through edits, discard, refusal and recovery. In my Metal run, the bound row first reappeared after a ray retry on the same submission that reported its manifest and generation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 121008,
+            "cached": 3334912,
+            "output": 11394,
+            "turns": 1
+          },
+          "at": "2026-12-03T16:24:48Z"
         }
       ],
       "authorised": {
@@ -900,6 +925,13 @@
           "output": 145192,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "eac8cbbd1d7f5d082dd42b5eb1606d756c3ecf42",
+        "review": ".orchestrate/evidence/CONTENT-LOOP/WP9-review.md",
+        "checked": "ca31d7bedb3717662764ad8efd91c2a7089fb50c",
+        "at": "2026-12-03T16:24:48Z"
       }
     }
   },

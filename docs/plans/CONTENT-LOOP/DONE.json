@@ -561,7 +561,7 @@
     {
       "id": "WP9",
       "name": "A cooked entity row draws its authored base colour with its geometry",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CULLING:WP3",
         "APPLE-TILE:WP3"
@@ -582,13 +582,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Ray preparation retry draws a cooked row without its publication identity",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
