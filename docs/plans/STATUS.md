@@ -386,7 +386,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it (SHOWCASE WP10): In Progress · [plan](SHOWCASE/PLAN.md) · [latest review](../../.orchestrate/evidence/SHOWCASE/WP10-review.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
-- A runner timeout reclaims its cooked root while another case keeps using its own (TEST-SUPPORT WP8): Not Started · [plan](TEST-SUPPORT/PLAN.md)
+- A runner timeout reclaims its cooked root while another case keeps using its own (TEST-SUPPORT WP8): Ready for Review · [plan](TEST-SUPPORT/PLAN.md)
 - A test clicks what its screen shows, and a choice made under a pause is kept (GAME-SDK WP33): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP33-review.md)
 
 ### Recently done
@@ -489,7 +489,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A few stations check the Metal surf query against the model (WATERS WP25), 26 Nov · review `.orchestrate/evidence/WATERS/WP25-review.md` (cleared)
 - The twelve accepted cloud volumes and the growing congestus each read as themselves in the finished sky (CLOUDS WP10), 26 Nov · review `.orchestrate/evidence/CLOUDS/WP10-review.md` (cleared)
 - A warm launch compiles no pipeline: the local pipeline archive is proved by a strict fresh-process run (APPLE-PRESENTATION WP12), 26 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP12-review.md` (cleared)
-- Water runs down a channel from the lake to the sea: its surface follows the slope, its ripples and foam travel with the current, and a float is carried down to the sea (WATERS WP9), 26 Nov · review `.orchestrate/evidence/WATERS/WP9-review.md` (cleared)
 
 ## All modules
 
@@ -521,7 +520,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
-| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | WP8 of 8 · Not Started |
+| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | WP8 of 8 · Ready for Review |
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 | Done 24 Nov |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | Waiting: On Dependency, SHOWCASE:WP8 |
