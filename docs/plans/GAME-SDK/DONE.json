@@ -853,7 +853,7 @@
     {
       "id": "WP6",
       "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GAME-UI:WP4"
       ],
