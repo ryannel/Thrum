@@ -367,7 +367,7 @@ def chrome_exit_stops(run, source, row, *, lock=True):
     env = dict(os.environ, THRUM_SHOWCASE_EXIT_QUERY=urllib.parse.urlencode(row['select']))
     log_path = run.with_suffix('.log')
     with log_path.open('w') as log:
-        if bounded(locked_capture('chrome', command) if lock else command, log, 900, cwd=REPO, env=env):
+        if bounded_capture('chrome' if lock else None, command, log, 900, cwd=REPO, env=env):
             raise Failure(f'Chrome exit stops failed; see {log_path}')
     wasm_hash = sha256(WASM)
     results = json.loads((run / 'run.json').read_text())['results']
@@ -440,7 +440,7 @@ def native_exit_stops(run, store, row, stops, *, keys=ROUTE, empty=False, lock=F
         env['THRUM_EXIT_NO_ENTITIES'] = '1'
     command = [str(GAME)]
     with run.with_suffix('.log').open('w') as log:
-        if bounded(locked_capture('gpu', command) if lock else command, log, 120, cwd=REPO, env=env):
+        if bounded_capture('gpu' if lock else None, command, log, 120, cwd=REPO, env=env):
             raise Failure(f'{run.name}: native submitted stills failed')
     manifest = json.loads((run / 'stills.json').read_text())
     expected = row['expect']
@@ -571,7 +571,7 @@ def exit_compare(rows, stops, *, calibrate, baseline_path, refresh, refresh_row)
     command = ['node', str(CHECKER), '--case', 'route-diagnostic', '--cook', str(COOK),
                '--web-root', str(WEB), '--assets-source', str(source), '--output', str(diagnostic)]
     with (run / 'diagnostic.log').open('w') as log:
-        if bounded(locked_capture('chrome', command), log, 120, cwd=REPO):
+        if bounded_capture('chrome', command, log, 120, cwd=REPO):
             raise Failure('Chrome diagnostic control failed')
     phases = json.loads((diagnostic / 'run.json').read_text())['results'][0]['sky']['phases']
     report = {'builds': builds, 'identity': identity, 'encoding': 'submitted 8-bit sRGB',
@@ -1184,7 +1184,7 @@ def check(args):
         launched = time.time()
         started = time.monotonic()
         with open(run / 'native.log', 'w') as log:
-            code = bounded(capture_command('gpu', [str(GAME)]), log, 300, env=env)
+            code = bounded_capture('gpu', [str(GAME)], log, 300, env=env)
         timings['native_capture_run'] = time.monotonic() - started
         if code:
             raise Failure(f'native capture refused or failed (exit {code}; see {run / "native.log"})')
@@ -1210,7 +1210,7 @@ def check(args):
                            '--assets-source', str(source), '--output', str(run / name)]
                 if case == 'route':
                     command.append('--verify-owned-shutdown')
-                code = bounded(capture_command('chrome', command), log, 900, cwd=REPO)
+                code = bounded_capture('chrome', command, log, 900, cwd=REPO)
             timings[f'{name}_checker_run'] = time.monotonic() - started
             if code:
                 raise Failure(f'checker --case {case} failed (see {run / f"{name}.log"})')
@@ -1338,10 +1338,8 @@ def check_exit(args):
         report['builds'] = identities(web=True, built=not args.no_build)
 
         def execute(command, label, seconds=300, resource=None, **options):
-            if resource:
-                command = capture_command(resource, command)
             with open(run / f'{label}.log', 'w') as log:
-                if bounded(command, log, seconds, cwd=REPO, **options):
+                if bounded_capture(resource, command, log, seconds, cwd=REPO, **options):
                     raise Failure(f'{label} failed (see {run / f"{label}.log"})')
 
         store = run / 'store'
@@ -1479,8 +1477,13 @@ def refresh_exit_baseline(saved, grids, report, run, cause):
     delta['refreshed_sha256'] = sha256(EXIT_BASELINE)
 
 
-def capture_command(resource, command):
-    return locked_capture(resource, command) if os.environ.get('ORCHESTRATE_SCRIPT') else command
+def bounded_capture(resource, command, log, seconds, **options):
+    if resource and os.environ.get('ORCHESTRATE_SCRIPT'):
+        # The resource manager bounds the active command, after admission.
+        # Waiting in its queue is not time spent capturing.
+        return subprocess.run(locked_capture(resource, command), stdout=log,
+                              stderr=subprocess.STDOUT, **options).returncode
+    return bounded(command, log, seconds, **options)
 
 
 def locked_capture(resource, command):
