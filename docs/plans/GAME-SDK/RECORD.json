@@ -2056,7 +2056,82 @@
     },
     "WP6": {
       "definitions": "66102649e7281a1746b06d82ebf555365aa0df4cc4ebcc32a2c27103086eb15c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "c2919dd44dba12e5b1f1d6f6add9e1fffd85bea9",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md",
+          "items": {
+            "WP6.1": "fail",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "fail",
+            "WP6.5": "pass",
+            "WP6.6": "fail",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "fail",
+            "WP6.10": "pass",
+            "WP6.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "Chrome omits pointer moves from interface routing",
+              "item": "WP6.9",
+              "repeat": false
+            },
+            {
+              "name": "Screen commands bypass stalled input frames",
+              "item": "WP6.1",
+              "repeat": false
+            },
+            {
+              "name": "A Mac status display stops game pointer positions from updating",
+              "repeat": false
+            },
+            {
+              "name": "TestScreen wraps direction keys at modal edges",
+              "item": "WP6.4",
+              "repeat": false
+            },
+            {
+              "name": "TestScreen reads stale controls until an explicit submission",
+              "item": "WP6.6",
+              "repeat": false
+            },
+            {
+              "name": "A camera ease snaps to a new view height",
+              "item": "WP6.6",
+              "repeat": false
+            },
+            {
+              "name": "A command waiting under a modal pause gives no diagnostic",
+              "repeat": false
+            },
+            {
+              "name": "The shot command fails on a game that opens a pausing modal",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails. In Chrome, hovering Bloom and pressing Enter awards Aegis, and the windowless harness admits commands during a simulated loss of the very input frames that should carry them. Rockfall's score and restart, Skylark's pause clock, queued offer deals, and the retained card layout worked on the paths reviewed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 205727,
+            "cached": 10640512,
+            "output": 25880,
+            "turns": 1
+          },
+          "at": "2026-12-03T05:17:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",

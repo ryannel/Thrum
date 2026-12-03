@@ -853,7 +853,7 @@
     {
       "id": "WP6",
       "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "GAME-UI:WP4"
       ],
@@ -864,10 +864,10 @@
           "statement": "Two commands with distinct values retain their sender and order when admission is deferred. Drop the picture that sent the first command, then submit the next picture. A rule reads each once and its next read is empty. Under a modal's pause, a button's command reaches its .even_when_paused() rule once at the paused game tick. The rule's world change dismisses the modal and releases the pause. A command with only an unmarked reader waits and is read once on the first resumed tick. An oversized command type fails startup with its encoded size and the limit. Guard: frame functions and rules in small prebuilt games, with explicit submission outcomes, tick numbers and received values.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_commands::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.1.first.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.2",
@@ -876,8 +876,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.2.first.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.3",
@@ -886,18 +886,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.3.first.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.4",
           "statement": "The same context-free local action opens and closes a pause menu. Opening it suspends the play context, frees a mouse bound to Heading and routes direction and activation to the modal. Closing it restores the context and requests capture again. Outside a modal a local action chooses a card while the walk stick still moves the hero. An answer admitted under a pausing modal with only an unmarked reader produces one diagnostic naming its type, the wait and the rule modifier, then reaches that reader once on resume. Guard: public input, rule readback and TestScreen, including a repeated picture of the pending answer.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^modal_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.4.first.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.5",
@@ -906,18 +906,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.5.first.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.6",
           "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, show keyed cards A and B, describe them in order B, A, then choose B by key and read back B's value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.6.first.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.7",
@@ -926,8 +926,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/mac-layout/WP6.7.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.8",
@@ -936,18 +936,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/mac/WP6.8.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.9",
           "statement": "Rockfall carries its live score to Game over. Enter activates the initially focused Play again button and starts a run with score zero. Skylark shows the level clock and resumes or restarts from its pause menu. A small game using example E's keyed cards offers a modal choice and awards the selected card once. Exercise key, pointer and touch events through the Chrome game canvas, including releasing mouse capture for a modal opened over a Heading context and reacquiring it on return to play. Record: T2 fixed submitted views of the score, result, menu and focused cards, plus a short realtime selection with frame times and the resulting game value.",
           "inspect": "At ordinary play size and speed, work the menu and card choice over the running game. 1. Can you read the score over moving hazards and tell which choice activation will take, as in the references? 2. After dodging at least one rock, does Game over show the last score? With no pointer selection or focus movement, does pressing Enter on that page return to play with Dodged 0? 3. Does Skylark's clock stand while its menu responds, then resume or restart with the level? 4. Is focus visible as it moves, and does the chosen label match the award without moving the character underneath? 5. Does a touch on a card through the browser's touch input select it once?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP6/chrome/WP6.9.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.10",
@@ -956,8 +956,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.10.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         },
         {
           "id": "WP6.11",
@@ -966,12 +966,51 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP6/checks/WP6.11.first.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Chrome omits pointer moves from interface routing",
+          "item": "WP6.9",
+          "repeat": false
+        },
+        {
+          "name": "Screen commands bypass stalled input frames",
+          "item": "WP6.1",
+          "repeat": false
+        },
+        {
+          "name": "A Mac status display stops game pointer positions from updating",
+          "repeat": false
+        },
+        {
+          "name": "TestScreen wraps direction keys at modal edges",
+          "item": "WP6.4",
+          "repeat": false
+        },
+        {
+          "name": "TestScreen reads stale controls until an explicit submission",
+          "item": "WP6.6",
+          "repeat": false
+        },
+        {
+          "name": "A camera ease snaps to a new view height",
+          "item": "WP6.6",
+          "repeat": false
+        },
+        {
+          "name": "A command waiting under a modal pause gives no diagnostic",
+          "repeat": false
+        },
+        {
+          "name": "The shot command fails on a game that opens a pausing modal",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP28",
