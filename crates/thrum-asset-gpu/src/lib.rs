@@ -1166,7 +1166,7 @@ impl CookedAssets {
                 // cooked publication against the raster set that last drew.
                 if let Some(pending) = old.as_ref().and_then(|live| live.pending.as_ref()) {
                     if let Some(rows) = &self.config.rows {
-                        rows.updates.invalidate_device();
+                        rows.updates.discard_preparation();
                     }
                     if pending.ready
                         && (self.config.rows.is_some() || !self.config.leased.is_empty())

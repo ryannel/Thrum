@@ -1,7 +1,10 @@
 //! Submitted pixels and identity from one publication, including device takeover.
 
 use super::{Scratch, Stats};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::Duration;
 
 use glam::{Mat4, Vec3};
@@ -20,8 +23,9 @@ use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     capabilities::DeviceCapabilities,
     contribution::{
-        ContributionFrame, ContributionPasses, SceneContribution, SceneContributions, SceneSurface,
-        SecondaryView, SecondaryViewRequest, SecondaryViewSlot, ViewAir,
+        ContributionCandidate, ContributionFrame, ContributionPasses, SceneContribution,
+        SceneContributions, SceneSurface, SecondaryView, SecondaryViewRequest, SecondaryViewSlot,
+        ViewAir,
     },
     extract::{ExtractReport, RenderExtractor, SourceTick},
     present::SurfaceProfile,
@@ -137,8 +141,39 @@ struct Observe {
     request: SecondaryViewRequest,
     slot: Option<SecondaryView>,
     texture: SecondaryColour,
+    refuse_rays: Option<Arc<AtomicBool>>,
+}
+
+impl Observe {
+    fn attach(&mut self, slot: SecondaryView) {
+        *self.texture.lock().expect("secondary observation lock") =
+            Some(slot.colour().texture().clone());
+        self.slot = Some(slot);
+    }
 }
 impl SceneContribution for Observe {
+    fn supports_candidate_preparation(&self) -> bool {
+        true
+    }
+    fn prepare_candidate(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<ContributionCandidate, FrameError> {
+        if surface.ray_demand
+            && self
+                .refuse_rays
+                .as_ref()
+                .is_some_and(|refusal| refusal.load(Ordering::Relaxed))
+        {
+            return Err(FrameError::InvalidState("fixture refuses ray preparation"));
+        }
+        let slot = surface.secondary_views[0].clone();
+        Ok(ContributionCandidate::new(
+            self.passes(),
+            self.effect_graph(),
+            move |observer: &mut Self| observer.attach(slot),
+        ))
+    }
     fn secondary_view_slots(&self) -> Vec<SecondaryViewSlot> {
         vec![SecondaryViewSlot::new(1.0).expect("secondary slot")]
     }
@@ -152,10 +187,7 @@ impl SceneContribution for Observe {
         }
     }
     fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
-        let slot = surface.secondary_views[0].clone();
-        *self.texture.lock().expect("secondary observation lock") =
-            Some(slot.colour().texture().clone());
-        self.slot = Some(slot);
+        self.attach(surface.secondary_views[0].clone());
         Ok(())
     }
     fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, _: &ContributionFrame) {
@@ -246,6 +278,16 @@ impl Fixture {
         queue: &wgpu::Queue,
         configure: impl FnOnce(&mut CookedConfig),
     ) -> Self {
+        Self::with_observer(source, caps, queue, None, configure).await
+    }
+
+    async fn with_observer(
+        source: CookedSource,
+        caps: &DeviceCapabilities,
+        queue: &wgpu::Queue,
+        refuse_rays: Option<Arc<AtomicBool>>,
+        configure: impl FnOnce(&mut CookedConfig),
+    ) -> Self {
         let device = caps.site();
         let names = vec!["bound".into(), "plain".into()];
         let limit = device.limits().max_storage_buffer_binding_size;
@@ -264,6 +306,7 @@ impl Fixture {
         .expect("declare the base-colour layout");
         let mut scene = SyntheticScene::grid(2).expect("two-slot fixture scene");
         scene.view = camera();
+        scene.ray_structure = refuse_rays.is_some();
         scene.instances = vec![
             InstanceRecord::identity(0, 0),
             InstanceRecord::identity(1, 0),
@@ -304,6 +347,7 @@ impl Fixture {
                     .expect("prepare same-camera secondary request"),
                 slot: None,
                 texture: Arc::clone(&secondary),
+                refuse_rays,
             }),
             Box::new(assets),
         ])))
@@ -326,6 +370,24 @@ impl Fixture {
             CaptureSource::SceneLinear,
         )
         .expect("submitted scene-linear tap");
+    }
+
+    #[cfg(target_os = "macos")]
+    async fn publish_visual(&mut self, revision: u8) {
+        let mut candidate = self
+            .host
+            .visual_prepare_inputs()
+            .prepare(LIGHT, 1.0, Some([revision; 32]))
+            .await
+            .expect("prepare same-device visual replacement");
+        assert!(
+            self.host
+                .publish_visual(&mut candidate)
+                .expect("publish visual")
+        );
+        let generation = self.host.device_capabilities().generation();
+        self.host.disable_submitted_capture();
+        Self::tap(&mut self.host, generation);
     }
 
     fn identity(&self) -> Option<(u64, ContentHash)> {
@@ -946,4 +1008,173 @@ fn bound_visibility(pixels: &Pixels) -> [bool; 2] {
             .iter()
             .any(|c| c.to_f32() >= 0.01)
     })
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn same_device_ray_retry_keeps_submitted_pixels_and_identity_together() {
+    use thrum_render::capabilities::HardwareRequest;
+
+    let _one_at_a_time = super::CASES
+        .lock()
+        .expect("serialize in-process cooked row tests");
+    let Some(gpu) = thrum_test_support::gpu("cooked row ray retry", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    if !gpu
+        .adapter
+        .features()
+        .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
+    {
+        thrum_test_support::skip("cooked row ray retry", "Metal adapter has no ray queries");
+        return;
+    }
+    let ray_query = HardwareRequest::parse("ray-query").expect("request ray query");
+    let (_device, queue, caps) = gpu
+        .device_with_hardware(
+            thrum_test_support::Profile::Portable,
+            &thrum_test_support::Restriction::default(),
+            1,
+            &ray_query,
+        )
+        .expect("Metal ray device");
+    let caps = caps
+        .with_recipe_override("apple-tile")
+        .expect("Apple Tile recipe");
+    pollster::block_on(async {
+        for fetched in [false, true] {
+            let scratch = Scratch::new("authored-base-colour-ray-retry");
+            let drain = LoaderDrain::default();
+            let (config, mut cooker, head) = cook_fixture(&scratch);
+            let source = if fetched {
+                let mut client = DevClient::new(
+                    StoreReplies(AssetStore::new(&config.store)),
+                    "http://fixture",
+                )
+                .expect("open fixture client");
+                client.retain_portable_texture("pattern");
+                CookedSource::Remote(RemoteFeed::new(
+                    client
+                        .poll()
+                        .await
+                        .expect("fetch initial generation")
+                        .expect("initial fetched head"),
+                ))
+            } else {
+                config.store.clone().into()
+            };
+            let refuse_rays = Arc::new(AtomicBool::new(true));
+            let mut live = Fixture::with_observer(
+                source,
+                &caps,
+                &queue,
+                Some(Arc::clone(&refuse_rays)),
+                |cooked| {
+                    drain.track(cooked);
+                },
+            )
+            .await;
+            let maps = live.settle(&queue, head);
+            check_pattern(&maps, 0);
+            assert!(
+                live.host.ray_structure_instances().is_none(),
+                "initial Maps fallback"
+            );
+
+            refuse_rays.store(false, Ordering::Relaxed);
+            live.publish_visual(3).await;
+            check_pattern(&wait_for_ray_row(&mut live, &queue, head, fetched), 0);
+
+            // Going the other way retains the set. It must not clear the identity or
+            // blank the bound row merely because the renderer retires the ray arena.
+            refuse_rays.store(true, Ordering::Relaxed);
+            live.publish_visual(4).await;
+            let frame = live.frame(&queue);
+            assert!(
+                live.host.ray_structure_instances().is_none(),
+                "Maps fallback restored"
+            );
+            assert_eq!(live.identity(), Some(identity(head)));
+            check_pattern(&frame, 0);
+            assert!(frame == maps, "retiring rays retained both submitted views");
+
+            if !fetched {
+                refuse_rays.store(false, Ordering::Relaxed);
+                let mut stale = live
+                    .host
+                    .visual_prepare_inputs()
+                    .prepare(LIGHT, 1.0, Some([5; 32]))
+                    .await
+                    .expect("prepare a ray arena with the old geometry");
+                paint(&config, 1, 255);
+                demo::write_grid_gltf(&config.source, "bound", 6, 0.55)
+                    .expect("write displaced geometry");
+                let edited = publish(&mut cooker, &config);
+                assert!(
+                    live.settle(&queue, edited) != maps,
+                    "coupled edits change the visible row"
+                );
+                assert!(
+                    live.host
+                        .publish_visual(&mut stale)
+                        .expect("refresh stale ray arena")
+                );
+                live.host.disable_submitted_capture();
+                Fixture::tap(&mut live.host, caps.generation());
+                let recovered = wait_for_ray_row(&mut live, &queue, edited, fetched);
+                let mut control = Fixture::with_observer(
+                    config.store.into(),
+                    &caps,
+                    &queue,
+                    Some(refuse_rays),
+                    |cooked| drain.track(cooked),
+                )
+                .await;
+                let expected = control.settle(&queue, edited);
+                assert!(
+                    recovered == expected,
+                    "new identity drew the new geometry in both views"
+                );
+            }
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stderr,
+    reason = "nextest evidence retains visibility and identity of every retry submission"
+)]
+fn wait_for_ray_row(live: &mut Fixture, queue: &wgpu::Queue, head: Head, fetched: bool) -> Pixels {
+    let mut submissions = 0;
+    wait::until(
+        "first visible row after same-device ray retry",
+        Duration::from_secs(3),
+        || {
+            let pixels = live.frame(queue);
+            submissions += 1;
+            assert!(
+                live.host.ray_structure_instances().is_some(),
+                "ray retry accepted"
+            );
+            check_unbound(&pixels);
+            let visible = bound_visibility(&pixels);
+            let drawn = live.identity();
+            eprintln!(
+                "fetched={fetched} ray submit {submissions}: visible={visible:?}, drawn={drawn:?}"
+            );
+            if visible == [false, false] {
+                assert_eq!(drawn, None, "loading cannot report a drawn publication");
+                return None;
+            }
+            assert_eq!(visible, [true, true]);
+            assert_eq!(
+                drawn,
+                Some(identity(head)),
+                "first visible row has its drawn identity"
+            );
+            Some(pixels)
+        },
+    )
 }

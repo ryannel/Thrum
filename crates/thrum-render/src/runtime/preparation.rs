@@ -580,7 +580,14 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
     ) -> Result<SceneTransition, FrameError> {
         pollster::block_on(prepare_3d_transition(selection, async |selection| {
             let mut scene = match detached.take() {
-                Some(scene) if scene.prepared.ray_structure_selection() == selection => scene,
+                Some(scene)
+                    if scene.prepared.ray_structure_selection() == selection
+                        && self.prepared.three_d().is_none_or(|current| {
+                            scene.prepared.can_refresh_mesh_rows(current)
+                        }) =>
+                {
+                    scene
+                }
                 _ => {
                     validate_attempt(inputs.capabilities, selection, async || {
                         let mut scene = self.scene.clone();

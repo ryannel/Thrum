@@ -348,9 +348,18 @@ impl MeshRows {
         }
     }
 
-    /// Drop device-specific preparation after the host retires that device.
-    /// Committed CPU geometry stays available for reconstruction.
+    /// Drop the device-local publication when residency has to start empty,
+    /// even if the device itself stays. Committed CPU geometry remains available.
     pub fn invalidate_device(&self) {
+        if let Some(mut state) = self.state() {
+            state.pending = None;
+            state.identity = None;
+        }
+    }
+
+    /// Discard preparation for the old draw route while retaining its drawn
+    /// publication on this device.
+    pub fn discard_preparation(&self) {
         if let Some(mut state) = self.state() {
             state.pending = None;
         }

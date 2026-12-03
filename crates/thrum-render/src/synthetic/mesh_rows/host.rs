@@ -137,6 +137,14 @@ impl PreparedSynthetic {
         }
     }
 
+    /// A detached visual candidate can borrow the live arena on the same ray
+    /// route. A different route needs its own up-to-date geometry snapshot.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn can_refresh_mesh_rows(&self, previous: &Self) -> bool {
+        self.mesh_arena.ray_demand() == previous.mesh_arena.ray_demand()
+            || self.has_current_mesh_rows(previous)
+    }
+
     pub(crate) fn mesh_row_publication(&self) -> Option<super::RowPublicationIdentity> {
         self.row_updates.as_ref()?.reader().identity()
     }

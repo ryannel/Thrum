@@ -72,6 +72,12 @@ impl RowMaterials {
         let Some(state) = rows.reader().state() else {
             return;
         };
+        // A visual candidate may have inherited the old bindings before residency
+        // retired its set. Only the reader's committed publication can make them
+        // drawable. An offered switch below can still draw its pending views.
+        if state.identity.is_none() {
+            self.committed.clear();
+        }
         let publication = state
             .pending
             .as_ref()
