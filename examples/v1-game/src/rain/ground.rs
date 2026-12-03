@@ -178,8 +178,9 @@ fn rock_triangles<'a>(
     };
     let positions = span(&primitive["attributes"]["POSITION"], 5126, "VEC3", 12);
     let indices = span(&primitive["indices"], 5123, "SCALAR", 2);
-    let (triangles, remainder) = indices.as_chunks::<6>();
-    assert_eq!(remainder, []);
+    let (triangles, []) = indices.as_chunks::<6>() else {
+        panic!("authored rock indices must form triangles");
+    };
     triangles.iter().map(move |triangle| {
         std::array::from_fn(|i| {
             let index = usize::from(u16::from_le_bytes([triangle[i * 2], triangle[i * 2 + 1]]));
