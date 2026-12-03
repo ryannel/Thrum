@@ -463,3 +463,14 @@
 - 2026-12-03 WP8 handoff history. The builder kept the 18 stills from the failed look review and
   the storage record in `tmp/showcase-WP8/evidence/`. The bisect fixture in
   `scripts/test_exact_baselines.py` failed at `52b6e34e4`. BASELINE-GUARD WP5 owns the repair.
+
+- 2026-12-03 WP10 restored the selected textured exit on the revised plan. The checked layout keeps
+  8,500 grounded still props and 1,500 balloon loops at 479,448 triangles. Only slots 1504 and 1506
+  bind the authored standing-rock base colour. The exit comparisons were calibrated for the textured
+  root and pass on repeat with all three controls separating. The exit baseline went from
+  `1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a` on main to
+  `696d4f72dd87bc1341500b533a0da7fbcada80d6abdbd5d20c3101db2f139648` in the retained build.
+  The bare valley baseline remains `812041c72ac3bd240c98ec2a00ee0ce82c81821f0b9501e6a21af1d6129a8c75`.
+  Each culling arm observed the pinned publication and matched Direct on 1,351 frames per Metal
+  recipe or six checkpoints in hardware Chrome. WP14 owns the lower-slope look after WP8. These
+  checks make no display-cadence claim. [Closeout evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/closeout/README.md)

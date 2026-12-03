@@ -543,8 +543,8 @@
           "statement": "The generated layout reproduces 8,500 grounded still props and the 1,500 retained balloon loops within the original lookout and swept-camera clearances and 480,000-triangle budget. Exactly slots 1504 and 1506 resolve to the authored standing-rock base colour. The Ground weather witnesses keep their transforms and surfaces.",
           "check": "python3 scripts/run_v1_showcase.py layout",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/closeout/layout.log",
           "verdict": "",
           "review": "",
           "ask": "Does the layout check take the base-colour binding declaration used by the exit, follow the shipped mesh-row selection of each of the 10,000 slots, and compare the set resolving to the authored standing-rock texture with {1504, 1506}? Verify that an absent binding and the same texture bound to both standing-rock and boulder rows fail that comparison."
@@ -555,8 +555,8 @@
           "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert len(root)==64 and root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"; assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")); assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root'",
           "ask": "Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? Check the staging and repeat records, all six stop cues, the diagnostic, retinted and no-entities controls, and the logged baseline hashes against the existing calibration rules. Does the bare valley comparison still pass at its existing identity and thresholds?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/retained-current/calibration-audit.json",
           "verdict": "",
           "review": ""
         },
@@ -567,8 +567,8 @@
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/closeout/culling-metal.json",
           "verdict": "",
           "review": ""
         },
@@ -579,8 +579,8 @@
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-chrome.json",
           "verdict": "",
           "review": ""
         }
