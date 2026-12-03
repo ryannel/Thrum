@@ -1185,7 +1185,7 @@
     {
       "id": "WP25",
       "name": "A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP25.1",
@@ -1193,8 +1193,8 @@
           "check": "python3 - <<'PY'\nimport json\nimport re\nimport subprocess\nfrom pathlib import Path\n\nrecord = Path('.orchestrate/evidence/GATE-TIME/WP25')\ntry:\n    out = (record / 'narrow.stdout').read_text()\n    err = (record / 'narrow.stderr').read_text()\nexcept OSError as error:\n    raise SystemExit(f'the package-selected check has no saved output: {error}')\nmetadata = subprocess.check_output(['rustup', 'run', 'stable', 'cargo', 'metadata', '--no-deps',\n                                    '--offline', '--format-version', '1'])\nmembers = {package['name'] for package in json.loads(metadata)['packages']}\nlines = out.splitlines()\nat = next((index for index, line in enumerate(lines)\n           if line.startswith('selected: the test binaries of')), None)\nselected = set()\nfor line in lines[at + 1:] if at is not None else []:\n    if not line.startswith('  '):\n        break\n    selected.add(line.split(':')[0].strip())\ndispatch = re.search(r'^\\s*Starting \\d+ tests across', err, re.MULTILINE)\nif not selected or dispatch is None or 'merge verification cache: warm' not in out:\n    raise SystemExit('not a warm package-selected check that reached its first dispatch')\ncompiled = set(re.findall(r'^\\s*Compiling (\\S+) v', err[:dispatch.start()], re.MULTILINE)) & members\nprint('selected', sorted(selected))\nprint('compiled', sorted(compiled))\nraise SystemExit(0 if compiled <= selected else 1)\nPY",
           "ask": "In the WP18 archive, find the whole-workspace check and the package-selected check that followed it. Is the second's merge base the first's commit, and did both run the configured command in the detached cache? List the candidate's changed paths, then search the build scripts and the `include_str!` and `include_bytes!` lines of the workspace packages outside its selection. Does any take one of those paths as an input? Recount the workspace packages on Cargo's `Compiling` lines before the second check's first dispatch. Is each one in its selection? What did the cache hold between the two checks, against its configured size and the free-space floor? Does the record show a check started from a checkout that predates the change, with the retained test units still present after it? Are the second check's step times set beside the frozen-window row it mirrors?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP25/cache-proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1204,8 +1204,8 @@
           "check": "(cd scripts && python3 -m unittest test_merge_window) && python3 - <<'PY'\nimport json\nimport subprocess\nimport sys\n\nfrozen = '.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen'\ndone = subprocess.run([sys.executable, '.orchestrate/evidence/GATE-TIME/WP18/verify_window.py',\n                       f'{frozen}/post-WP22', '--archive', f'{frozen}/archive'],\n                      capture_output=True, text=True)\ntry:\n    audit = json.loads(done.stdout)\nexcept ValueError:\n    raise SystemExit(done.stdout + done.stderr)\nprint({key: audit[key] for key in ('verdict', 'count', 'remaining', 'median_seconds', 'over_300', 'gaps')})\nkept = audit['count'] == 14 and audit['over_300'] == 12 and abs(audit['median_seconds'] - 578.4) < 0.05\nraise SystemExit(0 if kept and audit['gaps'] == [] else 1)\nPY",
           "ask": "In the expiry fixture, does each of the three windows reproduce from its own marker while routine records expire? Do the three settings pushes of the post-WP22 window read as excluded, each with a retained diff that changes only `ORCHESTRATE.md`? In the reader's suite, does each of the three unbound ranges the statement names reserve a slot, and does one that changes the configured command? Compare `WP5/post-WP25/activation.json` and the live collector's newest window with the main push that enabled the corrected cache. Do the tip, the UTC time and the command agree?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP25/window-proof.md",
           "verdict": "",
           "review": ""
         }

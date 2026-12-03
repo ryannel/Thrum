@@ -399,3 +399,11 @@
   input audits, and actual scoped and full Mac suite dispatch. All three item checks passed. The 14
   frozen landings select the same suites as before, and the five fixture-only broadening cases stay fixed.
   [WP24 Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP24/by-name/WP24.2.md)
+
+- 2026-12-03 WP25 keeps a whole test build under a 15 GiB cap in a separate cache from pre-WP25 callers and
+  pins the post-WP25 window beside the earlier two. Verified on the Mac: a whole check followed by a seven-package
+  check compiled only thrum, thrum-cli and xtask before dispatch. The older launcher trimmed its own cache without
+  changing any of the 299 retained test units. The three-window expiry fixture passed, and the frozen post-WP22
+  reread found 14 landings, a 578.4 s median, 12 over 300 s and no gaps. This is not the WP5 timing verdict.
+  [Cache proof](../../../.orchestrate/evidence/GATE-TIME/WP25/cache-proof.md) ·
+  [Window proof](../../../.orchestrate/evidence/GATE-TIME/WP25/window-proof.md)
