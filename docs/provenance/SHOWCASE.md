@@ -35,8 +35,9 @@ for ordinary game or layout builds from the retained master.
 
 ## Exit scatter and balloons
 
-The exit boulder, scrub, cactus, standing-rock and balloon meshes and the 10,000-entity layout
+The exit boulder, scrub, cactus and balloon meshes and the 10,000-entity layout
 are authored in [generate_exit.py](../../examples/v1-game/assets/showcase/generate_exit.py).
-The generator uses the shipped terrain's indexed triangles to place the props.
-WP10's visual references guide the arrangement and silhouettes. No external meshes,
-textures or captures are embedded in these products.
+The standing-rock row reuses the normalized CC0 Namaqualand Boulder 05 geometry
+documented above. The generator fits it to the two close scatter placements and
+does not import any textures. The generator uses the shipped terrain's indexed
+triangles to place the props.
