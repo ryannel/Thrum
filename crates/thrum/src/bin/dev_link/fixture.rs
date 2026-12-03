@@ -232,7 +232,7 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
                 "points": game.get::<Health>(entity)?.points,
                 "left": game.get::<Cooldown>(entity)?.left,
                 "limit": game.get::<Cooldown>(entity)?.limit,
-                "x": game.get::<Transform2d>(entity)?.position.x.to_float(),
+                "x": game.get::<Transform2d>(entity).ok().map(|pose| pose.position.x.to_float()),
             }))
         })
         .collect::<Result<_>>()?;
