@@ -99,8 +99,9 @@ def installed(folder, log):
     # Cargo can reuse path dependencies from another Git checkout when an
     # install shares a build directory across SDK revisions. Scope all build
     # directories to the pinned source, then share only within that revision.
-    builds = ROOT / "target" / "sdk-outside-games" / revision
-    tool_build = str(builds / "tool")
+    # Native dependencies can embed their build directory in diagnostics, so
+    # keep the install build directory outside the engine checkout as well.
+    tool_build = str(cache / "tool-build" / revision)
     env.update(CARGO_TARGET_DIR=tool_build, CARGO_BUILD_BUILD_DIR=tool_build)
     cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
     # Remap diagnostic paths emitted by rustc and native dependencies, without
@@ -123,6 +124,7 @@ def installed(folder, log):
         sink.write(f"Python absent from PATH={env['PATH']}\n")
         sink.write(f"No engine checkout path in installed binary, SHA-256={hashlib.sha256(payload).hexdigest()}\n")
     env.pop("CARGO_ENCODED_RUSTFLAGS", None)
+    builds = ROOT / "target" / "sdk-outside-games" / revision
     env["CARGO_TARGET_DIR"] = str(builds / log.stem)
     env["CARGO_BUILD_BUILD_DIR"] = str(builds / "intermediates")
     wasm_bindgen = shutil.which("wasm-bindgen")
