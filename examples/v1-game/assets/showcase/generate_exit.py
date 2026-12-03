@@ -143,12 +143,12 @@ NEAR_PATCHES = (
 # x, z, mesh, scale, optional authored yaw
 LOOKOUT_PROPS = (
     (-37.8, -49.3, 1, 1.99, -.82), (-35.5, -50.5, 2, 2.57, -.31),
-    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .87, -1.32),
+    (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 0, .62, -1.32),
     # A low fractured bed behind smaller detached talus. The talus does
     # not repeat the bed's scar, or hide the cactus when seen from the lane.
-    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 2.13, 1.46),
+    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 1.23, 1.86),
     (31.0, -51.8, 3, 3.21, 2.11), (26.4, -49.2, 1, 1.95, .36),
-    (33.4, -48.3, 0, 1.50, -1.0),
+    (33.4, -48.3, 0, 1.05, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
     # Leave an unplanted break between these ledge stones and this
     # downslope pocket, including in the side-on view of the shoulder.
@@ -424,7 +424,7 @@ def scrub():
         )
         for i, ((x0, y0), (x1, y1), width) in enumerate(branches):
             dx, dy = x1-x0, y1-y0
-            offset = (-1)**i * width / math.hypot(dx, dy)
+            offset = (-1)**i * (width + .045) / math.hypot(dx, dy)
             station = .42 if y1-y0 < .65 else .25
             mx, my = x0+station*dx, y0+station*dy
             verts = [(x0, y0), (mx-dy*offset, my+dx*offset), (x1, y1)]
@@ -528,8 +528,8 @@ def standing_rock():
             # circumference. Their outer lips break at different bearings.
             joint = max(0., 1 - abs(math.remainder(theta - .54 - .36*height, math.tau)) / .36)
             bed_cut = max(0., .37 + .42*math.cos(3*theta + .9*height) + .25*broken)
-            bedding = (.102*math.sin(23*height+.74*math.sin(2*theta)) * bed_cut -
-                       .112*joint*max(0., min(1., 1.55-height)))
+            bedding = (.076*math.sin(19*height+.74*math.sin(2*theta)) * bed_cut -
+                       .154*joint*max(0., min(1., 1.55-height)))
             relief = min(1., radius*3)
             displacement = relief*(.061*worn+.077*broken+bedding*(.5+.5*math.sin(2*theta+.5)))
             x += c*displacement
@@ -569,7 +569,8 @@ def write_props(output):
         result = generate.write_mesh(name, mesh, material)
         print(f'{name}: {result["triangles"]} triangles')
         if name == 'exit-standing-rock':
-            standing_rock_albedo.bake(mesh, output / (STANDING_ROCK_ALBEDO + '.png'))
+            standing_rock_albedo.bake(mesh, EXIT / 'authored/cliff-side-diffuse-512.rgb.zlib',
+                                     output / (STANDING_ROCK_ALBEDO + '.png'))
 
 
 def verify_footing(entities, terrain):
