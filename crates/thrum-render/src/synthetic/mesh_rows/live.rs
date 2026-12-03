@@ -86,7 +86,7 @@ impl LiveRows {
     }
 
     pub(in crate::synthetic) fn observe(&self, elapsed: std::time::Duration) {
-        if let Ok(mut state) = self.updates.0.lock() {
+        if let Some(mut state) = self.updates.state() {
             let report = &mut state.report;
             report.last_write_bytes = self.recorded;
             report.max_write_bytes = report.max_write_bytes.max(self.recorded);
@@ -195,7 +195,7 @@ impl LiveRows {
             row.build_ray = false;
         }
         let updates = self.updates.clone();
-        let mut state = updates.0.lock().map_err(|_| MeshRowError::UnknownMesh)?;
+        let mut state = updates.state().ok_or(MeshRowError::UnknownMesh)?;
         let Some(publication) = state.pending.as_mut() else {
             self.abandon();
             self.generation = None;
@@ -303,7 +303,7 @@ impl LiveRows {
 
     pub(in crate::synthetic) fn submitted(&mut self) {
         let updates = self.updates.clone();
-        let Ok(mut state) = updates.0.lock() else {
+        let Some(mut state) = updates.state() else {
             return;
         };
         if state

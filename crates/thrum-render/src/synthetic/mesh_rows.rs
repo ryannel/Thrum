@@ -1,11 +1,14 @@
 //! CPU preparation and the shared publication handshake for live mesh rows.
 
 // Browser row publications hold WebGPU views on the same thread.
-#[cfg(target_arch = "wasm32")]
-use std::rc::Rc as ReaderRef;
+use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::Arc as ReaderRef;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc as ReaderRef, Mutex as ReaderCell, MutexGuard as ReaderGuard};
+#[cfg(target_arch = "wasm32")]
+use std::{
+    cell::{RefCell as ReaderCell, RefMut as ReaderGuard},
+    rc::Rc as ReaderRef,
+};
 
 use super::SyntheticMesh;
 use super::mesh_arena::{ArenaLimits, check};
@@ -135,7 +138,7 @@ pub struct RowPublicationIdentity {
 /// Generic row reader connected by the game to a publication owner.
 /// The frame host alone writes, switches and retires arena geometry.
 #[derive(Clone, Debug)]
-pub struct MeshRows(pub(super) ReaderRef<Mutex<State>>);
+pub struct MeshRows(ReaderRef<ReaderCell<State>>);
 
 impl PartialEq for MeshRows {
     fn eq(&self, other: &Self) -> bool {
@@ -144,9 +147,19 @@ impl PartialEq for MeshRows {
 }
 
 impl MeshRows {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn state(&self) -> Option<ReaderGuard<'_, State>> {
+        self.0.lock().ok()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn state(&self) -> Option<ReaderGuard<'_, State>> {
+        self.0.try_borrow_mut().ok()
+    }
+
     /// Retain the prepared geometry's identity across device reconstruction.
     pub fn from_geometry(meshes: &[MeshRowGeometry]) -> Self {
-        Self(ReaderRef::new(Mutex::new(State {
+        Self(ReaderRef::new(ReaderCell::new(State {
             next_publication: 0,
             report: MeshRowReport::default(),
             binding_limit: None,
@@ -162,7 +175,7 @@ impl MeshRows {
 
     /// Start with the same admitted geometry used by the scene's selection.
     pub fn new(meshes: Vec<SyntheticMesh>) -> Self {
-        Self(ReaderRef::new(Mutex::new(State {
+        Self(ReaderRef::new(ReaderCell::new(State {
             next_publication: 0,
             report: MeshRowReport::default(),
             binding_limit: None,
@@ -177,7 +190,7 @@ impl MeshRows {
     /// Set before preparation; initial geometry is checked against the same limit.
     #[must_use]
     pub fn with_binding_limit(self, bytes: u64) -> Self {
-        if let Ok(mut state) = self.0.lock() {
+        if let Some(mut state) = self.state() {
             state.binding_limit = Some(bytes);
         }
         self
@@ -189,7 +202,7 @@ impl MeshRows {
     /// # Errors
     /// Refuses a layout that does not cover the reader's selected rows.
     pub fn declare_base_colours(&self, rows: Vec<bool>) -> Result<(), MeshRowError> {
-        let mut state = self.0.lock().map_err(|_| MeshRowError::UnknownMesh)?;
+        let mut state = self.state().ok_or(MeshRowError::UnknownMesh)?;
         if state.current.len() != rows.len() {
             return Err(MeshRowError::UnknownMesh);
         }
@@ -198,26 +211,24 @@ impl MeshRows {
     }
 
     pub(super) fn base_colour_rows(&self) -> Vec<bool> {
-        self.0
-            .lock()
-            .map_or_else(|_| Vec::new(), |state| state.base_colour_rows.clone())
+        self.state()
+            .map_or_else(Vec::new, |state| state.base_colour_rows.clone())
     }
 
     pub(super) fn identity(&self) -> Option<RowPublicationIdentity> {
-        self.0.lock().ok()?.identity
+        self.state()?.identity
     }
 
     /// Snapshot of the host's row-write observations.
     pub fn report(&self) -> MeshRowReport {
-        self.0
-            .lock()
-            .map_or_else(|_| MeshRowReport::default(), |state| state.report.clone())
+        self.state()
+            .map_or_else(MeshRowReport::default, |state| state.report.clone())
     }
 
     /// The most recently submitted publication, without copying the write history.
     #[must_use]
     pub fn generation(&self) -> Option<u64> {
-        self.0.lock().ok()?.report.generation
+        self.state()?.report.generation
     }
 
     /// Queue geometry prepared by the publication owner. An offered publication
@@ -253,7 +264,7 @@ impl MeshRows {
         base_colours: Option<Vec<Option<wgpu::TextureView>>>,
         identity: Option<RowPublicationIdentity>,
     ) -> Result<(), MeshRowError> {
-        let mut state = self.0.lock().map_err(|_| MeshRowError::UnknownMesh)?;
+        let mut state = self.state().ok_or(MeshRowError::UnknownMesh)?;
         let matches_layout = base_colours.as_ref().map_or_else(
             || !state.base_colour_rows.contains(&true),
             |views| {
@@ -300,7 +311,7 @@ impl MeshRows {
 
     /// Observe preparation for exactly this publication, never a prior one.
     pub fn status(&self, generation: u64) -> Option<MeshRowStatus> {
-        let state = self.0.lock().ok()?;
+        let state = self.state()?;
         state
             .pending
             .as_ref()
@@ -311,7 +322,7 @@ impl MeshRows {
     /// Fix the generation every reader will show in the next recorded frame.
     /// Returns false until the host has submitted every row write.
     pub fn offer(&self, generation: u64) -> bool {
-        let Ok(mut state) = self.0.lock() else {
+        let Some(mut state) = self.state() else {
             return false;
         };
         let Some(p) = state
@@ -327,7 +338,7 @@ impl MeshRows {
 
     /// Abandon an unoffered publication when any reader refuses it.
     pub fn cancel(&self, generation: u64) {
-        if let Ok(mut state) = self.0.lock()
+        if let Some(mut state) = self.state()
             && state
                 .pending
                 .as_ref()
@@ -340,7 +351,7 @@ impl MeshRows {
     /// Drop device-specific preparation after the host retires that device.
     /// Committed CPU geometry stays available for reconstruction.
     pub fn invalidate_device(&self) {
-        if let Ok(mut state) = self.0.lock() {
+        if let Some(mut state) = self.state() {
             state.pending = None;
         }
     }

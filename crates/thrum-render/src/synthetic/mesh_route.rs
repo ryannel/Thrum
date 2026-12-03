@@ -57,7 +57,7 @@ pub(super) fn admit_meshes(
         .meshes
         .as_ref()
         .and_then(|meshes| meshes.updates.as_ref())
-        .and_then(|updates| updates.0.lock().ok().and_then(|state| state.binding_limit))
+        .and_then(|updates| updates.state().and_then(|state| state.binding_limit))
     {
         let selected = ArenaLimits::for_binding(binding);
         limits.vertices = limits.vertices.min(selected.vertices);
@@ -76,7 +76,7 @@ pub(super) fn admit_meshes(
     let current = meshes
         .updates
         .as_ref()
-        .and_then(|updates| updates.0.lock().ok().map(|state| state.current.clone()));
+        .and_then(|updates| updates.state().map(|state| state.current.clone()));
     let geometry: Vec<&SyntheticMesh> = current.as_ref().map_or_else(
         || meshes.meshes.iter().collect(),
         |rows| rows.iter().map(AsRef::as_ref).collect(),

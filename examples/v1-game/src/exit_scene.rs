@@ -82,6 +82,13 @@ pub(crate) fn layout() -> &'static Layout {
     })
 }
 
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(
+        clippy::arc_with_non_send_sync,
+        reason = "browser mesh selections stay on the WebGPU thread; the scene uses the native shared selection API"
+    )
+)]
 pub(crate) fn scene() -> Result<SyntheticScene, thrum_render::error::RenderError> {
     let count = u32::try_from(ENTITY_COUNT).expect("exit scene slot count");
     let mut scene = SyntheticScene::grid(count)?;

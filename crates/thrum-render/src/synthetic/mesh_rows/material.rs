@@ -69,7 +69,7 @@ impl RowMaterials {
         layout: &wgpu::BindGroupLayout,
     ) {
         self.switching = rows.switching();
-        let Ok(state) = rows.reader().0.lock() else {
+        let Some(state) = rows.reader().state() else {
             return;
         };
         let publication = state

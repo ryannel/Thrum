@@ -17,6 +17,13 @@ pub(crate) fn selection() -> Arc<SyntheticMeshes> {
     selection_for(ENTITY_COUNT, true)
 }
 
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(
+        clippy::arc_with_non_send_sync,
+        reason = "browser mesh selections stay on the WebGPU thread; the scene uses the native shared selection API"
+    )
+)]
 pub(crate) fn selection_for(count: usize, keep_walls: bool) -> Arc<SyntheticMeshes> {
     Arc::new(SyntheticMeshes {
         updates: None,
