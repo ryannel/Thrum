@@ -1164,7 +1164,7 @@
     {
       "id": "WP18",
       "name": "The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SHOWCASE:WP7",
         "SHOWCASE:WP11"

@@ -1510,3 +1510,13 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   stage in matched frames, repairs that stage, and changes the march only on that evidence. PLAN.md and the
   exit-light ruling agree. No item changed.
   [Record](../../../.orchestrate/evidence/ATMOSPHERE/WP18-plan/design-review-fix.md)
+- 2026-12-03 WP18 carries forward the populated exit's 50 km clear air, incident exposure and
+  portable Sun-disc reconstruction, including the view-volume source composition repair. Matched
+  fixed Metal frames at 17.4, 17.56 and 17.70 h isolate the square shadows to the air's shadow-height
+  read. Removing the cascades or the receiver horizon does not clear the blocks. The shared reader
+  now interpolates the existing heights and caster distances across texel centres and fades to
+  clear air at empty columns. The producer, receiver horizon and its tests, terrain and six poses stay.
+  [Isolating frames](../../../.orchestrate/evidence/ATMOSPHERE/WP18/isolation/ASSESSMENT.md)
+- WP18 re-records the five game graph texts for the exit's variable-aerosol chart resources.
+  Only the exit cases change (six across the five witnesses), no pass lists or comparisons change,
+  and 64 other cases compare equal. [Graph audit](../../../.orchestrate/evidence/ATMOSPHERE/WP18/graph-diff-audit.txt)
