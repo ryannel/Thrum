@@ -179,7 +179,7 @@ fn rock_triangles<'a>(
     let positions = span(&primitive["attributes"]["POSITION"], 5126, "VEC3", 12);
     let indices = span(&primitive["indices"], 5123, "SCALAR", 2);
     let (triangles, remainder) = indices.as_chunks::<6>();
-    assert!(remainder.is_empty());
+    assert_eq!(remainder, []);
     triangles.iter().map(move |triangle| {
         std::array::from_fn(|i| {
             let index = usize::from(u16::from_le_bytes([triangle[i * 2], triangle[i * 2 + 1]]));
@@ -225,8 +225,11 @@ mod tests {
         let mut bytes = [0; 60];
         bytes[4..10].copy_from_slice(&[1, 0, 2, 0, 0, 0]);
         let positions = [0.0_f32, 0., 0., 1., 0., 0., 0., 0., 1.];
-        for (position, word) in positions.into_iter().zip(bytes[24..].chunks_exact_mut(4)) {
-            word.copy_from_slice(&position.to_le_bytes());
+        for (position, word) in positions
+            .into_iter()
+            .zip(bytes[24..].as_chunks_mut::<4>().0)
+        {
+            *word = position.to_le_bytes();
         }
         let triangles: Vec<_> = rock_triangles((descriptor, &bytes)).collect();
         assert_eq!(triangles, [[[1., 0., 0.], [0., 0., 1.], [0., 0., 0.]]]);
