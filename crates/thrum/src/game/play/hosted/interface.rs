@@ -21,6 +21,9 @@ const ACCENT: [f32; 4] = [0.20, 0.63, 0.85, 1.0];
 const SURFACE: [f32; 4] = [0.012, 0.024, 0.045, 0.96];
 const INK: [f32; 4] = [0.94, 0.97, 1.0, 1.0];
 const SECONDARY: [f32; 4] = [0.61, 0.73, 0.84, 1.0];
+// Separate rounding of ascent and descent must fit at every cooked scale.
+const TITLE_HEIGHT: f64 = 36.0;
+const TEXT_HEIGHT: f64 = 23.0;
 const WHITE: Image = Image {
     sheet: 0,
     frame: 0,
@@ -325,8 +328,8 @@ impl Display {
             .elements
             .iter()
             .map(|value| match value {
-                Element::Text(_, true) => 32.0,
-                Element::Text(_, false) => 23.0,
+                Element::Text(_, true) => TITLE_HEIGHT,
+                Element::Text(_, false) => TEXT_HEIGHT,
                 Element::Bar(_) => 7.0,
                 Element::Control(control) if control.detail.is_some() => 64.0,
                 Element::Control(_) => 46.0,
@@ -574,7 +577,11 @@ fn text(id: NodeId, value: &str, points: f32, width: f64, tint: [f32; 4]) -> Nod
     );
     node.size = [
         Size::fixed(width),
-        Size::fixed(if points > 16.0 { 32.0 } else { 23.0 }),
+        Size::fixed(if points > 16.0 {
+            TITLE_HEIGHT
+        } else {
+            TEXT_HEIGHT
+        }),
     ];
     node
 }
