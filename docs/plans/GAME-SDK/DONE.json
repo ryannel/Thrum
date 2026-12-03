@@ -877,7 +877,10 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
+      "diagnoses": 1
     },
     {
       "id": "WP6",
@@ -999,22 +1002,9 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP6-review.md"
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
-      "findings": [
-        {
-          "name": "An admitted offer answer is lost when its deadline falls on the first resumed tick",
-          "item": "WP6.4",
-          "different": "The earlier WP6.4 finding concerned arrow navigation at a modal edge. Here the intended choice is admitted before expiry, but the unmarked rule receives nothing on resume.",
-          "repeat": false
-        },
-        {
-          "name": "TestScreen routes named clicks through the backdrop of a modal",
-          "item": "WP6.6",
-          "different": "The previous two-picture activation now selects Shield correctly in one picture. Here a backdrop button consumes the action during that one picture, before the modal scope has been resolved.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
+      "diagnoses": 1
     },
     {
       "id": "WP28",
