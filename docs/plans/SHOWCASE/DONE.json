@@ -573,8 +573,8 @@
           "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert len(root)==64 and root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"; assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")); assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root'",
           "ask": "Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? Check the staging and repeat records, all six stop cues, the diagnostic, retinted and no-entities controls, and the logged baseline hashes against the existing calibration rules. Does the bare valley comparison still pass at its existing identity and thresholds?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/README.md",
           "verdict": "",
           "review": ""
         },

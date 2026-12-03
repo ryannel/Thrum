@@ -375,3 +375,7 @@
 - Thresholded baseline SHA-256 changes:
   - Bare valley `a169c78c3f0ebee0fb2f3d42d0e57de701fed5645a53dbfb4ff7d184943e05ee` → `812041c72ac3bd240c98ec2a00ee0ce82c81821f0b9501e6a21af1d6129a8c75`.
   - Combined exit `be3716f268f45602f09662f026edf76682b77f08bbaa31df228f9f78aad620f5` → `d3eb7f20279948b5b45238bd2a7b69268f93b73fe4f2d54162f08a509a3f74e0`.
+- The retained bare-default exit and configured exit comparisons both passed on the staged
+  grids and their controls. The canonical bare valley check passed on its retained grids,
+  with a worst baseline cell difference of 0.024 at its unchanged thresholds.
+  [Calibration and retained receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/README.md#wp104--root-pins-and-comparisons)
