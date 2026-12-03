@@ -585,8 +585,8 @@
           "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP10/culling-metal.json",
           "verdict": "",
           "review": ""
         },
