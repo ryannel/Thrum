@@ -3056,7 +3056,7 @@
         {
           "verdict": "fail",
           "commit": "09ee4fedca16a1e57120db6ea1bdaf21fd32b2ff",
-          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review-6.md",
           "items": {
             "WP28.1": "pass",
             "WP28.2": "pass",
@@ -3088,6 +3088,42 @@
             "turns": 1
           },
           "at": "2026-12-03T18:11:27Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a46358afddf882e4585502f43184ef97b5207ad0",
+          "review": ".orchestrate/evidence/GAME-SDK/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass",
+            "WP28.3": "fail",
+            "WP28.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Fresh linked headings are ignored after returning to play",
+              "item": "WP28.3",
+              "different": "Zero turns and explicit release now match the mouse in continuous play. A stale input-context or pause entry suppresses a newly requested nonzero heading after play resumes.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP28.3 fails because the dev link accepts fresh steering after play resumes, but a rule still sees the old heading. The earlier zero-turn defect is resolved. Settings, committed reads and subscription-driven profiling pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 106526,
+            "cached": 1384320,
+            "output": 7411,
+            "turns": 1
+          },
+          "at": "2026-12-03T18:28:43Z"
         }
       ],
       "authorised": {
