@@ -55,6 +55,7 @@ struct ScenePlan {
     away: crate::Away,
     accepts: Vec<TypeId>,
     deals: Arc<[(&'static str, TypeId)]>,
+    paused_command_readers: Vec<(Option<usize>, TypeId)>,
     paused_offer_readers: Vec<(Option<usize>, TypeId)>,
 }
 
@@ -310,7 +311,7 @@ impl Program {
 
     fn validate_command_budgets(main: &[Step]) -> Result {
         for (rule, signature) in main.iter().flat_map(Step::signatures) {
-            for &(name, size) in &signature.1 {
+            for &(_, name, size) in &signature.1 {
                 let limit = crate::input::frame::ACTION_BYTES;
                 if size > limit {
                     return Err(Error::refused(
@@ -379,6 +380,18 @@ impl Program {
                 player_spawn,
                 SpawnAt::SceneEntry,
             );
+            let paused_command_readers = definition
+                .main
+                .iter()
+                .filter(|(_, rule)| rule.even_when_paused)
+                .flat_map(|(phase, rule)| {
+                    rule.invoke
+                        .signature
+                        .1
+                        .iter()
+                        .map(|(kind, _, _)| (*phase, *kind))
+                })
+                .collect();
             let paused_offer_readers = definition
                 .main
                 .iter()
@@ -465,6 +478,7 @@ impl Program {
                 away: definition.away,
                 accepts: definition.accepts,
                 deals: deal_names,
+                paused_command_readers,
                 paused_offer_readers,
             });
         }
@@ -687,6 +701,20 @@ impl Program {
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {
         (&self.scenes[scene].tiles, self.scenes[scene].level_limit)
+    }
+
+    pub(crate) fn paused_command_reader(
+        &self,
+        scene: usize,
+        phase: Option<usize>,
+        kind: TypeId,
+    ) -> bool {
+        self.scenes[scene]
+            .paused_command_readers
+            .iter()
+            .any(|&(reader_phase, reader_kind)| {
+                reader_kind == kind && (reader_phase.is_none() || reader_phase == phase)
+            })
     }
 
     pub(crate) fn paused_offer_reader(

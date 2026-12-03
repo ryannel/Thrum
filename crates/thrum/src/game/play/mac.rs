@@ -240,14 +240,14 @@ fn shot(
     }
     offscreen.enable_capture(1)?;
     let report = offscreen.step_at(Duration::from_millis(750))?;
-    if !report.submitted || report.tick != target {
+    if !report.submitted || (report.tick != target && !offscreen.host().world().paused()) {
         return Err(format!("shot was not submitted at tick {target}: {report:?}").into());
     }
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(20) {
         offscreen.completed()?;
         if let Some(image) = offscreen.image()? {
-            if image.sample.tick != target {
+            if image.sample.tick != report.tick {
                 return Err("the captured image came from another submission".into());
             }
             image::save_buffer_with_format(

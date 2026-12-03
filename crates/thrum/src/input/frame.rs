@@ -157,6 +157,12 @@ pub(crate) enum OfferedFrame {
     Neutral,
 }
 
+impl OfferedFrame {
+    pub(crate) const fn fresh(&self) -> bool {
+        matches!(self, Self::Sample(frame) if frame.axes & 1 != 0)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Map {
     id: TypeId,
@@ -348,7 +354,7 @@ impl Maps {
             (Admission::Repeat, Frame::default())
         } else {
             match offered {
-                OfferedFrame::Sample(frame) if frame.axes & 1 != 0 => (Admission::Sample, *frame),
+                OfferedFrame::Sample(frame) if offered.fresh() => (Admission::Sample, *frame),
                 OfferedFrame::Sample(_) | OfferedFrame::Repeat => {
                     (Admission::Repeat, Frame::default())
                 }

@@ -65,6 +65,12 @@ for (const [name, down] of [["keydown", true], ["keyup", false]]) {
     });
 }
 let acquiringButton;
+function mousePosition(event) {
+    const box = canvas.getBoundingClientRect();
+    window.thrum?.pointer(0,
+        (event.clientX - box.left) * devicePixelRatio,
+        (event.clientY - box.top) * devicePixelRatio);
+}
 function releaseInput() {
     acquiringButton = undefined;
     window.thrum?.focusLost();
@@ -77,7 +83,7 @@ canvas.addEventListener("mousedown", (event) => {
         event.preventDefault();
         return;
     }
-    window.thrum?.pointer(0, event.offsetX * devicePixelRatio, event.offsetY * devicePixelRatio);
+    mousePosition(event);
     window.thrum?.pointer(3, event.button, 1);
 });
 addEventListener("mouseup", (event) => {
@@ -86,6 +92,7 @@ addEventListener("mouseup", (event) => {
         event.preventDefault();
         return;
     }
+    mousePosition(event);
     window.thrum?.pointer(3, event.button, 0);
 });
 for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup", 2], ["pointercancel", 3]]) {
@@ -100,8 +107,11 @@ for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup
 }
 document.addEventListener("pointerlockchange", () =>
     window.thrum?.pointer(2, document.pointerLockElement === canvas ? 1 : 0, 0));
-canvas.addEventListener("mousemove", (event) => {
-    window.thrum?.pointer(0, event.offsetX * devicePixelRatio, event.offsetY * devicePixelRatio);
+canvas.addEventListener("mouseleave", (event) => {
+    if (event.buttons && document.pointerLockElement !== canvas) window.thrum?.pointer(0, -1, -1);
+});
+addEventListener("mousemove", (event) => {
+    mousePosition(event);
     if (document.pointerLockElement === canvas) window.thrum?.pointer(1, event.movementX, event.movementY);
 });
 document.addEventListener("visibilitychange", () => {

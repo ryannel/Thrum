@@ -409,6 +409,7 @@ impl Game {
             views,
             shown_scene: None,
             input_scene: None,
+            test_picture_current: false,
             frames_events: events,
             hosted: false,
             screen: crate::frame::ScreenState::default(),
@@ -614,6 +615,7 @@ pub struct TestGame {
     views: Vec<screen::SceneView>,
     shown_scene: Option<(usize, u64)>,
     input_scene: Option<(usize, u64)>,
+    test_picture_current: bool,
     frames_events: Option<crate::frame::EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
@@ -732,7 +734,13 @@ impl TestGame {
             self.sampler.poll_devices(&self.screen.input);
         }
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
-        self.inputs.command = self.screen.outbox.get_mut().front().cloned();
+        self.inputs.command = self
+            .screen
+            .outbox
+            .get_mut()
+            .front()
+            .filter(|message| self.inputs.frames[message.player.seat()].fresh())
+            .cloned();
         self.inputs
             .replies
             .clone_from(self.screen.replies.get_mut());

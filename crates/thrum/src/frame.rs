@@ -797,6 +797,7 @@ pub(crate) struct ScreenState {
     pub(crate) looks: RefCell<look::Looks>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
     pub(crate) player: Option<crate::Player>,
+    pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
     pub(crate) warned_replies: std::collections::HashSet<(crate::Player, crate::OfferId)>,
     pub(crate) diagnostics: Vec<String>,
     pub(crate) replies: RefCell<Vec<crate::input::offer::Reply>>,

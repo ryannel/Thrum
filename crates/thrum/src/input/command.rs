@@ -52,6 +52,20 @@ pub(crate) struct Message {
     value: ValueRef,
 }
 
+impl Message {
+    pub(crate) fn kind(&self) -> TypeId {
+        self.value.id()
+    }
+
+    pub(crate) fn name(&self) -> &'static str {
+        self.value.name()
+    }
+
+    pub(crate) fn send_identity(&self) -> usize {
+        Arc::as_ptr(&self.value).cast::<()>() as usize
+    }
+}
+
 impl PartialEq for Message {
     fn eq(&self, rhs: &Self) -> bool {
         self.player == rhs.player && self.value.equals(rhs.value.as_ref())
@@ -174,7 +188,9 @@ unsafe impl<T: Command> Param for Commands<'_, T> {
 
     fn describe(name: &str, list: &mut ParameterList) {
         list.writer::<CommandRead<T>>(name);
-        list.0.1.push((type_name::<T>(), T::MAX_ENCODED_BYTES));
+        list.0
+            .1
+            .push((TypeId::of::<T>(), type_name::<T>(), T::MAX_ENCODED_BYTES));
     }
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {

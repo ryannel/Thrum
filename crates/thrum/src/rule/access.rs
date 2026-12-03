@@ -237,7 +237,7 @@ impl Parameter {
 #[derive(Clone, Default)]
 pub(crate) struct Signature(
     pub(crate) Vec<Parameter>,
-    pub(crate) Vec<(&'static str, usize)>,
+    pub(crate) Vec<(TypeId, &'static str, usize)>,
     pub(crate) Vec<TypeId>,
 );
 

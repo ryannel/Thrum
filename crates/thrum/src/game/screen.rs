@@ -11,6 +11,7 @@ pub(super) struct SceneView {
 
 impl TestGame {
     pub(super) fn sync_input_state(&mut self) {
+        self.test_picture_current = false;
         let state = &self.authority.state;
         self.screen.input.paused(state.paused());
         let scene = (state.scene, state.scene_entered);
@@ -88,12 +89,36 @@ impl TestGame {
         clippy::print_stderr,
         reason = "publish the game-maker diagnostic in the hosted game"
     )]
-    fn record_pending_offer_waits(&mut self) {
+    fn record_pending_input_waits(&mut self) {
         let state = &self.authority.state;
         let screen = &mut self.screen;
         if !state.paused() {
             screen.warned_replies.clear();
+            screen.warned_commands.clear();
             return;
+        }
+        for command in &state.commands {
+            if self.authority.program.paused_command_reader(
+                state.scene,
+                state.phase,
+                command.kind(),
+            ) {
+                continue;
+            }
+            // Keep the send's allocation alive while its identity is in this table.
+            if let std::collections::hash_map::Entry::Vacant(entry) =
+                screen.warned_commands.entry(command.send_identity())
+            {
+                entry.insert(command.clone());
+                let message = format!(
+                    "{}: the command is waiting for the game to resume. To read it during the pause, use .even_when_paused() on its rule.",
+                    command.name()
+                );
+                if self.hosted {
+                    eprintln!("{message}");
+                }
+                screen.diagnostics.push(message);
+            }
         }
         for reply in &state.offers.waiting {
             let Some(name) = state.offers.warned_type(reply) else {
@@ -124,7 +149,7 @@ impl TestGame {
     }
 
     pub(super) fn draw_sample(&mut self, dt: f32, sample_alpha: Option<f32>) -> Result {
-        self.record_pending_offer_waits();
+        self.record_pending_input_waits();
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;
@@ -312,7 +337,10 @@ impl TestScreen<'_> {
     /// # Errors
     /// A frame parameter could not be read.
     pub fn advance(&mut self, time: Seconds) -> Result {
-        self.0.draw(time.num().float())
+        self.0.draw(time.num().float())?;
+        self.0.submit_screen_picture();
+        self.0.test_picture_current = true;
+        Ok(())
     }
 
     /// Draw and submit a picture, or draw and discard it.
@@ -328,7 +356,17 @@ impl TestScreen<'_> {
         if submitted {
             self.0.submit_screen_picture();
         }
+        // An explicitly discarded observation must keep the previous submitted controls.
+        self.0.test_picture_current = true;
         Ok(())
+    }
+
+    fn ensure_picture(&mut self) -> Result {
+        if self.0.test_picture_current {
+            Ok(())
+        } else {
+            self.picture(true)
+        }
     }
 
     /// Activate an enabled control by its label.
@@ -360,6 +398,7 @@ impl TestScreen<'_> {
         label: &str,
         matches: impl Fn(&crate::frame::ui::Control) -> bool,
     ) -> Result {
+        self.ensure_picture()?;
         let interface = self.0.screen.interface.get_mut();
         let mut matches = interface.controls().filter(|control| matches(control));
         let control = matches.next().ok_or_else(|| {
@@ -383,13 +422,17 @@ impl TestScreen<'_> {
         self.picture(true)
     }
 
-    /// Whether the last submitted interface shows the text.
+    /// Whether the current picture shows the text. After an explicit discard, this still reads
+    /// the last submitted interface.
     ///
     /// ```
-    /// fn ready(screen: &thrum::TestScreen) -> bool { screen.has_text("Ready") }
+    /// fn ready(screen: &mut thrum::TestScreen) -> bool { screen.has_text("Ready") }
     /// ```
-    pub fn has_text(&self, text: &str) -> bool {
+    pub fn has_text(&mut self, text: &str) -> bool {
         use crate::frame::ui::Element;
+        if self.ensure_picture().is_err() {
+            return false;
+        }
         self.0
             .screen
             .interface

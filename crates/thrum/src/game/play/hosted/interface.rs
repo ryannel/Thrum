@@ -501,6 +501,16 @@ impl Display {
             game.screen.input.key(key, down);
         }
         self.router.advance(now);
+        let pointer_position = match &event {
+            Event::Hover(position) | Event::Move(Contact::Pointer(_), position) => Some(*position),
+            Event::Press {
+                contact: Contact::Pointer(_),
+                position,
+                ..
+            }
+            | Event::Release(Contact::Pointer(_), position) => *position,
+            _ => None,
+        };
         let point = |p: [f64; 2]| p.map(|v| v / f64::from(self.scale));
         let event = match event {
             Event::Press {
@@ -527,7 +537,12 @@ impl Display {
             Some(Routed::Interrupted | Routed::Game(Event::Interrupted)) => {
                 game.screen.input.release_all();
             }
-            Some(Routed::Game(event)) => forward_pointer(&event, game),
+            Some(Routed::Game(event)) => {
+                if let Some(position) = pointer_position {
+                    game.screen.input.pointer(position.map(|v| v as f32), 0.0);
+                }
+                forward_pointer(&event, game);
+            }
             _ => {}
         }
     }

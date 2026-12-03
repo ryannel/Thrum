@@ -145,3 +145,29 @@ fn a_context_free_choice_does_not_take_the_player_walk_stick() -> Result {
     assert_eq!(game.get::<Transform2d>(player)?.position, vec2(1, 0));
     Ok(())
 }
+
+#[test]
+fn directional_keys_hold_the_focus_at_both_ends_of_a_modal() -> Result {
+    let mut top = game()?;
+    press(&mut top, Key::Escape)?;
+    press(&mut top, Key::Up)?;
+    press(&mut top, Key::Left)?;
+    press(&mut top, Key::Right)?;
+    press(&mut top, Key::Enter)?;
+    top.screen().picture(true)?;
+    assert!(!top.screen().has_text("Pause"));
+    top.step_ticks(2)?;
+    assert_eq!(top.resource::<Award>()?, Award(0, 0));
+
+    let mut bottom = game()?;
+    press(&mut bottom, Key::Escape)?;
+    press(&mut bottom, Key::Down)?;
+    press(&mut bottom, Key::Down)?;
+    press(&mut bottom, Key::Enter)?;
+    assert!(bottom.screen().has_text("Pause"));
+    bottom.step()?;
+    press(&mut bottom, Key::Escape)?;
+    bottom.step()?;
+    assert_eq!(bottom.resource::<Award>()?, Award(2, 1));
+    Ok(())
+}

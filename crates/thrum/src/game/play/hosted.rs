@@ -167,6 +167,8 @@ impl Hosted {
                 .map(|_| Arc::clone(&self.window_interface)),
             #[cfg(all(feature = "ui", target_arch = "wasm32"))]
             pointer_position: [0.0; 2],
+            #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+            pointer_buttons: [false; 3],
             scene_entry: self.scene_entry.take(),
             #[cfg(target_os = "macos")]
             proof_input: self.proof_input.take(),
@@ -525,6 +527,8 @@ pub(super) struct World {
     interface: Option<Arc<Mutex<interface::Display>>>,
     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
     pointer_position: [f64; 2],
+    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+    pointer_buttons: [bool; 3],
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
     proof_input: Option<std::path::PathBuf>,
@@ -540,6 +544,16 @@ pub(super) struct World {
 }
 
 impl World {
+    #[cfg(target_os = "macos")]
+    pub(super) fn paused(&self) -> bool {
+        self.game
+            .lock()
+            .expect("SDK world")
+            .authority
+            .state
+            .paused()
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(super) fn wants_pointer(&self) -> bool {
         self.game.lock().expect("SDK world").wants_pointer()
@@ -700,17 +714,38 @@ impl FrameWorld for World {
                 }
                 DeviceEvent::Pointer(PointerEvent::Captured(captured)) => input.captured(captured),
                 DeviceEvent::Pointer(PointerEvent::Position(at)) => {
-                    input.pointer(at, 0.0);
                     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
-                    {
-                        self.pointer_position = at.map(f64::from);
+                    if let Some(interface) = &self.interface {
+                        use thrum_ui::{Contact, Event};
+                        let position = at.map(f64::from);
+                        self.pointer_position = position;
+                        let mut display = interface.lock().expect("SDK interface");
+                        if self.pointer_buttons.iter().any(|down| *down) {
+                            for (button, down) in (0_u16..).zip(self.pointer_buttons) {
+                                if down {
+                                    display.route(
+                                        Event::Move(Contact::Pointer(button), position),
+                                        now,
+                                        &mut game,
+                                    );
+                                }
+                            }
+                        } else {
+                            display.route(Event::Hover(position), now, &mut game);
+                        }
+                        continue;
                     }
+                    input.pointer(at, 0.0);
                 }
                 DeviceEvent::Pointer(PointerEvent::Motion(delta)) => input.movement(delta),
                 DeviceEvent::Pointer(PointerEvent::Button(button, pressed)) => {
                     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
                     if let Some(interface) = &self.interface {
                         use thrum_ui::{Contact, Event};
+                        let Some(held) = self.pointer_buttons.get_mut(button) else {
+                            continue;
+                        };
+                        *held = pressed;
                         let contact = Contact::Pointer(u16::try_from(button).unwrap_or_default());
                         let position = Some(self.pointer_position);
                         let event = if pressed {
@@ -736,6 +771,10 @@ impl FrameWorld for World {
                 }
                 DeviceEvent::FocusLost => {
                     input.release_all();
+                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    {
+                        self.pointer_buttons.fill(false);
+                    }
                     #[cfg(feature = "ui")]
                     if let Some(interface) = &self.interface {
                         interface.lock().expect("SDK interface").route(

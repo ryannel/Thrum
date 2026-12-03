@@ -93,10 +93,11 @@ impl Interface {
     }
 
     pub(crate) fn key(&mut self, key: crate::Key) {
-        use crate::Key::{Down, Enter, Left, Right, Space, Tab, Up};
+        use crate::Key::{Down, Enter, Space, Tab, Up};
         match key {
             Enter | Space => self.activation = self.focus,
-            Left | Up | Right | Down | Tab if self.modal() => {
+            // SDK modals are columns. Left and Right have no candidate.
+            Up | Down | Tab if self.modal() => {
                 let ids: Vec<_> = self
                     .controls()
                     .filter(|control| control.enabled)
@@ -106,13 +107,15 @@ impl Interface {
                     .focus
                     .and_then(|id| ids.iter().position(|&other| id == other))
                 {
-                    self.focus = Some(
-                        ids[if matches!(key, Left | Up) {
-                            (index + ids.len() - 1) % ids.len()
-                        } else {
-                            (index + 1) % ids.len()
-                        }],
-                    );
+                    let next = match key {
+                        Up => index.checked_sub(1),
+                        Down => (index + 1 < ids.len()).then_some(index + 1),
+                        Tab => Some((index + 1) % ids.len()),
+                        _ => None,
+                    };
+                    if let Some(next) = next {
+                        self.focus = Some(ids[next]);
+                    }
                 }
             }
             _ => {}

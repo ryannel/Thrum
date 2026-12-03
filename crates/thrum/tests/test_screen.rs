@@ -64,14 +64,14 @@ fn frame_params_keyed_activation_and_camera_ease_use_the_screen_clock() -> Resul
 
     let game_tick = game.run(tick)?;
     let digest = game.digest();
-    game.screen().picture(true)?;
+    assert!(game.screen().has_text("Upgrades"));
     assert!(game.screen().has_text("A"));
     assert!(game.screen().has_text("B"));
     for label in ["Missing", "Locked"] {
         let error = game.screen().click(label).unwrap_err().to_string();
         assert!(error.contains(label), "{error}");
     }
-    game.screen().picture(true)?;
+    game.screen().advance(seconds(0.0))?;
     game.screen().choose("B")?;
     game.screen().advance(seconds(0.5))?;
     assert_eq!(game.screen().camera2d().centre(), [4.0, 0.0]);
@@ -99,4 +99,55 @@ fn ui_and_outbox_in_rules_explain_where_they_belong() {
             "{stderr}"
         );
     }
+}
+
+#[derive(Resource)]
+struct Shop(bool);
+
+fn shop(value: Res<'_, Shop>, mut ui: Ui<'_>, mut out: Outbox<'_>) {
+    ui.modal("Shop", |ui| {
+        if ui.button(if value.0 { "B" } else { "A" }).clicked() {
+            assert_eq!(
+                out.send(Chosen(if value.0 { 2 } else { 1 })),
+                Delivery::Queued
+            );
+        }
+    });
+}
+
+#[test]
+fn ordinary_queries_and_clicks_see_current_world_but_a_discard_keeps_the_old_submission() -> Result
+{
+    fn new() -> Result<thrum::TestGame> {
+        Game::new("Shop")
+            .resource(Shop(false))
+            .resource(Choice::default())
+            .scene(|scene: &mut Scene| {
+                scene.each_frame(shop);
+                scene.rules(read);
+            })
+            .test()
+    }
+    let mut direct = new()?;
+    direct.screen().click("A")?;
+    direct.step()?;
+    assert_eq!(direct.resource::<Choice>()?, Choice(1));
+
+    let mut observed = new()?;
+    assert!(observed.screen().has_text("Shop"));
+    observed.set_resource(Shop(true))?;
+    observed.screen().picture(false)?;
+    assert!(observed.screen().has_text("A"));
+    assert!(!observed.screen().has_text("B"));
+    assert!(observed.screen().click("B").is_err());
+    observed.screen().advance(seconds(0.1))?;
+    assert!(!observed.screen().has_text("A"));
+    assert!(observed.screen().has_text("B"));
+    observed.screen().click("B")?;
+    observed.step()?;
+    assert_eq!(observed.resource::<Choice>()?, Choice(2));
+
+    observed.set_resource(Shop(false))?;
+    assert!(observed.screen().has_text("A"));
+    Ok(())
 }

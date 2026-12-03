@@ -79,11 +79,16 @@ fn game(modal: bool) -> Result<thrum::TestGame> {
 #[test]
 fn drawing_then_discarding_a_picture_does_not_discard_its_command() -> Result {
     let mut game = game(false)?;
+    game.stall_input(3);
     game.screen().key(Key::A, true);
     game.screen().picture(false)?;
     game.screen().key(Key::B, true);
     game.screen().picture(true)?;
     assert!(game.resource::<Readback>()?.marked.is_empty());
+    for _ in 0..3 {
+        game.step()?;
+        assert!(game.resource::<Readback>()?.marked.is_empty());
+    }
     game.step()?;
     assert_eq!(game.resource::<Readback>()?.marked.len(), 1);
     game.step_ticks(2)?;
@@ -94,8 +99,8 @@ fn drawing_then_discarding_a_picture_does_not_discard_its_command() -> Result {
             .copied()
             .collect::<Vec<_>>(),
         [
-            (Player::FIRST, 7, Tick::test(1).number()),
-            (Player::FIRST, 13, Tick::test(2).number()),
+            (Player::FIRST, 7, Tick::test(4).number()),
+            (Player::FIRST, 13, Tick::test(5).number()),
         ]
     );
     Ok(())
@@ -112,6 +117,12 @@ fn a_pausing_modal_admits_the_marked_command_and_the_other_waits() -> Result {
     assert!(game.resource::<Readback>()?.marked.is_empty());
     assert!(game.resource::<Readback>()?.ordinary.is_empty());
     game.screen().picture(true)?;
+    game.screen().picture(true)?;
+    let warnings = game.screen().diagnostics().to_vec();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    for phrase in ["Ordinary", "command is waiting", ".even_when_paused()"] {
+        assert!(warnings[0].contains(phrase), "{warnings:?}");
+    }
     game.step()?;
     game.screen().picture(true)?;
     assert!(!game.screen().has_text("Pause"));
