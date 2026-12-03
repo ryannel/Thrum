@@ -382,6 +382,14 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
     } else {
         quote!(#(#decode)*)
     };
+    let replace_variant = has_variants.then(|| {
+        quote! {
+            if fields.contains_key("$variant") {
+                *self = Self::dev_decode(value)?;
+                return Ok(());
+            }
+        }
+    });
     quote! {
             ::thrum::__derive::dev_fields! {
                 fn dev_read(&self) -> ::thrum::__derive::FieldValue {
@@ -402,6 +410,7 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
                 fn dev_edit(&mut self, field: &[::std::string::String], value: &::thrum::__derive::FieldValue) -> ::thrum::Result {
                     if field.is_empty() {
                         if let Some(fields) = value.as_object() {
+                            #replace_variant
                             for (name, value) in fields {
                                 self.dev_edit(::core::slice::from_ref(name), value)?;
                             }

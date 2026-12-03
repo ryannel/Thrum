@@ -174,11 +174,12 @@ impl Default for ScreenInput {
 impl ScreenInput {
     pub(crate) fn key(&mut self, key: Key, pressed: bool) -> bool {
         self.physical = true;
+        let accepts_press = self.accepts_play_presses();
         let entry = &mut self.keys[key as usize];
         let down = pressed && !entry.held;
         if down {
             entry.epoch = self.epoch;
-            entry.shared = !self.paused;
+            entry.shared = accepts_press;
             entry.frames = entry.frames.saturating_add(1);
             entry.context_frames = entry.context_frames.saturating_add(1);
             if entry.shared {
@@ -202,6 +203,10 @@ impl ScreenInput {
                 key.ticks = 0;
             }
         }
+    }
+
+    pub(crate) const fn accepts_play_presses(&self) -> bool {
+        !self.paused
     }
 
     pub(crate) fn paused(&mut self, paused: bool) {

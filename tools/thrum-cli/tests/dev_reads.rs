@@ -118,3 +118,77 @@ fn groups_fields_and_watches_read_only_the_last_committed_world() {
     assert_eq!(game.oracle("snapshot")["game"], state["game"]);
     assert_eq!(state["game"]["digest"], state["twin"]["digest"]);
 }
+
+#[test]
+fn bounded_groups_keep_spawn_order_after_slot_reuse() {
+    let mut game = Game::start(true, None);
+    let group = |by, name, limit| {
+        json!({
+            "request": "entities", "group": {"by": by, "name": name}, "components": ["Health"],
+            "limit": limit,
+        })
+    };
+    let oldest = game.request(group("prefab", "enemy", 1))["result"][0]["entity"].take();
+    let removed = game.request(json!({"request":"despawn", "entity": oldest}));
+    let spawned = game.request(json!({"request":"spawn", "prefab":"enemy"}));
+    assert_eq!(spawned["tick"], removed["tick"].as_u64().unwrap() + 1);
+    let state = game.oracle("snapshot");
+    let game_state = &state["game"];
+    let oracle: Vec<_> = game_state["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["points"].clone())
+        .collect();
+    assert_eq!(oracle, [11, 12, 13, 10].map(serde_json::Value::from));
+
+    for (by, name) in [("prefab", "enemy"), ("component", "Health")] {
+        for bound in [0, 1, 3, 5] {
+            let reply = game.request(group(by, name, bound));
+            assert_eq!(reply["tick"], spawned["tick"]);
+            let selected: Vec<_> = reply["result"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    assert_ne!(row["entity"], oldest);
+                    row["components"]["Health"]["points"].clone()
+                })
+                .collect();
+            assert_eq!(selected, &oracle[..bound.min(oracle.len())]);
+        }
+    }
+    assert_eq!(game.oracle("snapshot")["game"], state["game"]);
+}
+
+#[test]
+fn per_player_reads_project_the_committed_value_of_an_occupied_seat() {
+    let mut game = Game::start(true, None);
+    let state = game.oracle("tick");
+    let score = &state["game"]["score"];
+    assert_eq!(*score, 1);
+    let catalog = game.request(json!({"request":"catalog"}));
+    let name = catalog["result"]["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|name| name.as_str().unwrap().contains("::PerPlayer<"))
+        .unwrap();
+    let whole = game.request(json!({"request":"resource", "name":name}));
+    assert_eq!(whole["tick"], 1);
+    assert_eq!(
+        whole["result"],
+        json!({"0": {"player": {"seat": 0, "stay": 1}, "value": {"points": score}}})
+    );
+    let field = game.request(json!({
+        "request":"resource", "name":name, "field":["0","value","points"],
+    }));
+    assert_eq!(field["tick"], whole["tick"]);
+    assert_eq!(&field["result"], score);
+    let absent = game.exchange(json!({
+        "request":"resource", "name":name, "field":["1","value","points"],
+    }));
+    assert_eq!(absent["tick"], whole["tick"]);
+    assert!(absent["error"].is_string());
+    assert_eq!(game.oracle("snapshot")["game"], state["game"]);
+}

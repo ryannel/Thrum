@@ -582,6 +582,54 @@ impl<T: Data + Default> Data for PerPlayer<T> {
         Ok(Self { seats, departed })
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::Value::Object(
+            self.iter()
+                .map(|(player, value)| {
+                    (
+                        player.seat().to_string(),
+                        crate::dev::fields_value([
+                            ("player", player.dev_read()),
+                            ("value", value.dev_read()),
+                        ]),
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_field(&self, field: &[String]) -> crate::Result<crate::dev::FieldValue> {
+        let Some((seat, rest)) = field.split_first() else {
+            return Ok(self.dev_read());
+        };
+        let player = self
+            .dev_player(seat)
+            .ok_or_else(|| crate::dev::field_missing(field))?;
+        let value = &self[player];
+        match rest.split_first() {
+            None => Ok(crate::dev::fields_value([
+                ("player", player.dev_read()),
+                ("value", value.dev_read()),
+            ])),
+            Some((name, path)) if name == "value" => value.dev_field(path),
+            Some((name, path)) if name == "player" => player.dev_field(path),
+            _ => Err(crate::dev::field_missing(field)),
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        if let [seat, name, path @ ..] = field
+            && name == "value"
+            && let Some(player) = self.dev_player(seat)
+        {
+            return self[player].dev_edit(path, value);
+        }
+        Err(crate::dev::field_missing(field))
+    }
+
     fn update_players(&mut self, players: Players<'_>, new_tick: bool) {
         if new_tick {
             self.departed.clear();
@@ -601,6 +649,15 @@ impl<T: Data + Default> Data for PerPlayer<T> {
 }
 
 impl<T: Data> PerPlayer<T> {
+    #[cfg(feature = "dev")]
+    fn dev_player(&self, seat: &str) -> Option<Player> {
+        self.seats
+            .players
+            .get(seat.parse::<usize>().ok()?)
+            .copied()
+            .flatten()
+    }
+
     /// The current player's value.
     ///
     /// ```

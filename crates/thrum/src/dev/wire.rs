@@ -124,7 +124,8 @@ pub(crate) struct Connection {
     pub(crate) watches: BTreeMap<u64, EntityWatch>,
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<SeatAction>,
-    pub(crate) pending_actions: Vec<SeatAction>,
+    pub(crate) pending_actions: Vec<(SeatAction, bool)>,
+    pub(crate) blocked_holds: Vec<SeatAction>,
     closed: bool,
 }
 
@@ -141,6 +142,7 @@ impl Connection {
             profiles: BTreeSet::new(),
             actions: Vec::new(),
             pending_actions: Vec::new(),
+            blocked_holds: Vec::new(),
             closed: false,
         })
     }

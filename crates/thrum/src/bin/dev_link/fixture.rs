@@ -99,11 +99,27 @@ struct Loot {
     count: u32,
 }
 
+#[derive(Data)]
+enum Mode {
+    Walk,
+    Run { stride: Num },
+}
+
+#[derive(Data, Default)]
+struct Score {
+    points: u32,
+}
+
 #[derive(Resource)]
 struct Pack {
     bonus: Option<u32>,
     loot: Option<Loot>,
     slots: List<u32, 4>,
+    mode: Mode,
+    waves: [u32; 2],
+    wait: Option<Seconds>,
+    pauses: List<Seconds, 4>,
+    pair: (u32, Seconds),
 }
 
 mod display {
@@ -147,7 +163,13 @@ fn cool(mut crowd: Query<'_, &mut Cooldown>) {
     clippy::needless_pass_by_value,
     reason = "typed SDK rule parameters are passed by value"
 )]
-fn ordinary(input: Inputs<'_, Pad>, tick: Tick, mut clock: ResMut<'_, Clock>) {
+fn ordinary(
+    input: Inputs<'_, Pad>,
+    tick: Tick,
+    mut clock: ResMut<'_, Clock>,
+    mut scores: ResMut<'_, PerPlayer<Score>>,
+) {
+    scores[Player::FIRST].points += 1;
     clock.ordinary += 1;
     clock.left = clock.timer.left(tick);
     let sample = input.of(Player::FIRST);
@@ -191,7 +213,13 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             bonus: None,
             loot: None,
             slots: List::from([5, 9]),
+            mode: Mode::Walk,
+            waves: [1, 2],
+            wait: None,
+            pauses: List::default(),
+            pair: (3, seconds(1)),
         })
+        .resource(PerPlayer::<Score>::default())
         .resource(Clock {
             edited: 0,
             seen_edited: 0,
@@ -239,6 +267,14 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
     let clock = game.resource::<Clock>()?;
     let feel = game.resource::<Feel>()?;
     let pack = game.resource::<Pack>()?;
+    let score = game
+        .resource::<PerPlayer<Score>>()?
+        .get(Player::FIRST)
+        .map(|score| score.points);
+    let stride = match pack.mode {
+        Mode::Walk => None,
+        Mode::Run { stride } => Some(stride.to_float()),
+    };
     Ok(json!({
         "digest": format!("{:016x}", game.digest()),
         "entities": entities, "edited": clock.edited, "seen_edited": clock.seen_edited,
@@ -249,6 +285,10 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
         "fire_presses": clock.fire_presses, "bonus": pack.bonus,
         "loot": pack.loot.map(|loot| loot.count), "slots": pack.slots.iter().collect::<Vec<_>>(),
         "assist": game.resource::<difficulty::Options>()?.assist,
+        "score": score, "stride": stride, "waves": pack.waves,
+        "wait": pack.wait.map(|duration| duration.num().to_float()),
+        "pauses": pack.pauses.iter().map(|duration| duration.num().to_float()).collect::<Vec<_>>(),
+        "pair": [json!(pack.pair.0), json!(pack.pair.1.num().to_float())],
     }))
 }
 
@@ -281,6 +321,8 @@ fn fixture_command(
             game.screen().key(Key::D, true);
             game.step()?;
         }
+        "fire_down" => game.screen().key(Key::F, true),
+        "fire_up" => game.screen().key(Key::F, false),
         "tap" | "double_tap" => {
             for _ in 0..if code == "tap" { 1 } else { 2 } {
                 game.screen().key(Key::F, true);

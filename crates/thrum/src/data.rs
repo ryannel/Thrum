@@ -85,8 +85,12 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
 
     #[cfg(feature = "dev")]
     #[doc(hidden)]
-    fn dev_edit(&mut self, field: &[String], _: &crate::dev::FieldValue) -> crate::Result {
-        Err(crate::dev::field_missing(field))
+    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
+        if !field.is_empty() {
+            return Err(crate::dev::field_missing(field));
+        }
+        *self = Self::dev_decode(value)?;
+        Ok(())
     }
 
     #[cfg(feature = "dev")]
@@ -409,15 +413,6 @@ macro_rules! profile_data {
             }
 
             #[cfg(feature = "dev")]
-            fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
-                if !field.is_empty() {
-                    return Err(crate::dev::field_missing(field));
-                }
-                *self = Self::dev_decode(value)?;
-                Ok(())
-            }
-
-            #[cfg(feature = "dev")]
             fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
                 crate::dev::scalar(&[], value).or_else(|error| {
                     value.as_str().and_then(|value| value.parse::<Self>().ok()).ok_or(error)
@@ -576,7 +571,8 @@ impl<T: Data, const N: usize> Data for [T; N] {
     #[cfg(feature = "dev")]
     fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
         let Some((index, rest)) = field.split_first() else {
-            return Err(crate::dev::field_missing(field));
+            *self = Self::dev_decode(value)?;
+            return Ok(());
         };
         index
             .parse::<usize>()
@@ -638,6 +634,10 @@ macro_rules! tuple_data {
             #[cfg(feature = "dev")]
             fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
                 match field.split_first() {
+                    None => {
+                        *self = Self::dev_decode(value)?;
+                        Ok(())
+                    }
                     $(Some((index, rest)) if index == stringify!($index) => self.$index.dev_edit(rest, value),)+
                     _ => Err(crate::dev::field_missing(field)),
                 }

@@ -11,6 +11,7 @@ use crate::{
     },
     prefab::Origin,
     rule::access::Column,
+    runtime::collect_entities,
     settings::Owner,
 };
 
@@ -98,7 +99,7 @@ impl TestGame {
         if !link.profiles.is_empty() {
             let profile = self.authority.profile.as_ref().expect("active profile");
             let program = &self.authority.program;
-            let prefabs = self.dev_prefab_counts(Some(profile));
+            let prefabs = self.dev_prefab_counts(profile);
             let rules = program.profile_rows(self.authority.state.scene, profile);
             let result = json!({"rules": rules, "prefabs": prefabs});
             messages.extend(
@@ -129,20 +130,43 @@ impl TestGame {
         let roster = &self.authority.state.roster;
         link.actions
             .retain(|action| roster.occupant(action.seat).is_some());
+        link.blocked_holds
+            .retain(|action| roster.occupant(action.seat).is_some());
         for action in &link.actions {
             if let Some(entry) = roster.occupant(action.seat) {
                 self.sampler.dev_control(entry.player, action)?;
             }
         }
-        // Keep button events in arrival order until a tick samples them. Only
-        // sustained controls carry forward, and a carried hold adds no edge.
-        for mut action in link.pending_actions.drain(..) {
+        // Sample button transitions in arrival order with the eligibility
+        // they had at the screen. A down during pause stays blocked until up,
+        // including if the game steps or resumes before that up arrives.
+        for (mut action, accepts_press) in link.pending_actions.drain(..) {
             let Some(entry) = roster.occupant(action.seat) else {
                 continue;
             };
             let previous = link.actions.iter().position(|old| action.same_control(old));
-            if let ActionEdit::Hold { edge } = &mut action.edit {
-                *edge = previous.is_none();
+            let blocked = link
+                .blocked_holds
+                .iter()
+                .position(|old| action.same_control(old));
+            match &mut action.edit {
+                ActionEdit::Hold { edge } => {
+                    if blocked.is_some() {
+                        continue;
+                    }
+                    if !accepts_press && previous.is_none() {
+                        link.blocked_holds.push(action);
+                        continue;
+                    }
+                    *edge = previous.is_none();
+                }
+                ActionEdit::Press if !accepts_press || blocked.is_some() => continue,
+                ActionEdit::Release => {
+                    if let Some(index) = blocked {
+                        link.blocked_holds.swap_remove(index);
+                    }
+                }
+                _ => {}
             }
             self.sampler.dev_control(entry.player, &action)?;
             match &mut action.edit {
@@ -192,7 +216,7 @@ impl TestGame {
             }
             Request::Resource { name, field } => self.dev_resource(&name)?.read_field(&field),
             Request::Catalog => Ok(json!({
-                "prefabs": self.dev_prefab_counts(None),
+                "prefabs": self.authority.program.prefabs.keys_and_names().map(|(_, name)| name).collect::<Vec<_>>(),
                 "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
                 "resources": self.authority.state.resources.dev_names().collect::<Vec<_>>(),
             })),
@@ -334,7 +358,7 @@ impl TestGame {
                         "too many events before the next sample",
                     ));
                 }
-                pending.push(action);
+                pending.push((action, self.screen.input.accepts_play_presses()));
                 Ok(Value::Null)
             }
             Request::Pause => {
@@ -432,24 +456,29 @@ impl TestGame {
     fn dev_entities(&self, group: Group, components: &[String], limit: usize) -> Result<Value> {
         let world = self.runtime.read();
         let columns = self.dev_columns(components)?;
-        let rows = match group {
+        enum Selection {
+            Prefab(u128),
+            Component(thrum_core::sim::ComponentKey),
+        }
+        let selection = match group {
             Group::Prefab { name } => {
-                let key = self.authority.program.prefabs.named(&name)?.dev_key();
-                lives(&world)
-                    .filter(|(_, handle)| self.dev_origin(&world, *handle) == Some(key))
-                    .take(limit)
-                    .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
-                    .collect()
+                Selection::Prefab(self.authority.program.prefabs.named(&name)?.dev_key())
             }
-            Group::Component { name } => {
-                let column = self.dev_column(&name)?;
-                lives(&world)
-                    .filter(|(_, handle)| world.has_component(*handle, column.key))
-                    .take(limit)
-                    .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
-                    .collect()
-            }
+            Group::Component { name } => Selection::Component(self.dev_column(&name)?.key),
         };
+        let mut ordered = Vec::new();
+        if limit != 0 {
+            collect_entities(&world, &mut ordered);
+        }
+        let rows = ordered
+            .into_iter()
+            .filter(|&(_, handle)| match selection {
+                Selection::Prefab(key) => self.dev_origin(&world, handle) == Some(key),
+                Selection::Component(key) => world.has_component(handle, key),
+            })
+            .take(limit)
+            .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
+            .collect();
         Ok(Value::Array(rows))
     }
 
@@ -505,15 +534,13 @@ impl TestGame {
         json!({"entity": format!("{:032x}", id.0), "components": fields})
     }
 
-    fn dev_prefab_counts(&self, profile: Option<&dev::Profile>) -> BTreeMap<&'static str, usize> {
+    fn dev_prefab_counts(&self, profile: &dev::Profile) -> BTreeMap<&'static str, usize> {
         let program = &self.authority.program;
         let mut counts: HashMap<_, _> = program
             .prefabs
             .keys_and_names()
             .map(|(key, name)| {
-                if let Some(profile) = profile {
-                    profile.count_prefab();
-                }
+                profile.count_prefab();
                 (key, (name, 0_usize))
             })
             .collect();

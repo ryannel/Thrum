@@ -10,6 +10,12 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
     let mut plain = Game::start(false, None);
     let mut game = Game::start(true, None);
     let status = json!({"request": "status"});
+    let discover = |game: &mut Game| {
+        let catalog = game.request(json!({"request": "catalog"}));
+        assert_eq!(catalog["result"]["prefabs"], json!(["enemy"]));
+        catalog["tick"].clone()
+    };
+    assert_eq!(discover(&mut game), 0);
     let group = json!({
         "request": "entities", "group": {"by": "prefab", "name": "enemy"},
         "components": ["Cooldown"], "limit": 4,
@@ -79,10 +85,10 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
     let stopped = active["result"]["profile_work"].clone();
     for _ in 0..12 {
         game.oracle("tick");
-        assert_eq!(
-            game.request(status.clone())["result"]["profile_work"],
-            stopped
-        );
+        let catalog_tick = discover(&mut game);
+        let after = game.request(status.clone());
+        assert_eq!(catalog_tick, after["tick"]);
+        assert_eq!(after["result"]["profile_work"], stopped);
         assert_eq!(game.events, Vec::<serde_json::Value>::new());
     }
     let ended = game.oracle("allocations");

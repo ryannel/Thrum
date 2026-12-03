@@ -209,13 +209,18 @@ fn shared_and_local_link_edits_use_the_owner_of_each_control() {
 }
 
 #[test]
-fn optional_and_list_values_are_validated_admitted_and_replayed() {
+fn composite_values_are_validated_admitted_and_replayed() {
     let mut game = Game::start(true, None);
     for (field, value) in [
         (json!(["bonus"]), json!(-4)),
         (json!(["loot"]), json!({"unknown": 1})),
         (json!(["slots", "2"]), json!(4)),
         (json!(["slots"]), json!([1, 2, 3, 4, 5])),
+        (json!(["wait"]), json!(-2.5)),
+        (json!(["pauses"]), json!([1.5, -2.5])),
+        (json!(["mode"]), json!({"$variant": "Run"})),
+        (json!(["waves"]), json!([3])),
+        (json!(["pair"]), json!([3, -1.5])),
     ] {
         let before = state(&mut game);
         let refused = game.exchange(json!({
@@ -230,6 +235,27 @@ fn optional_and_list_values_are_validated_admitted_and_replayed() {
         (json!(["loot"]), json!({"count": 6}), "loot", json!(6)),
         (json!(["slots", "1"]), json!(12), "slots", json!([5, 12])),
         (json!(["bonus"]), Value::Null, "bonus", Value::Null),
+        (json!(["wait"]), json!(2.5), "wait", json!(2.5)),
+        (
+            json!(["pauses"]),
+            json!([1.5, 2.5]),
+            "pauses",
+            json!([1.5, 2.5]),
+        ),
+        (
+            json!(["mode"]),
+            json!({"$variant": "Run", "stride": 2.5}),
+            "stride",
+            json!(2.5),
+        ),
+        (
+            json!(["mode"]),
+            json!({"$variant": "Walk"}),
+            "stride",
+            Value::Null,
+        ),
+        (json!(["waves"]), json!([3, 4]), "waves", json!([3, 4])),
+        (json!(["pair"]), json!([7, 2.5]), "pair", json!([7, 2.5])),
         (
             json!(["slots"]),
             json!([2, 4, 6]),
@@ -303,12 +329,62 @@ fn quick_taps_and_repeated_presses_match_device_edges_and_bad_seats_are_refused(
     let expired = game.oracle("tick");
     assert_eq!(expired["game"]["fire_held"], false);
     assert_eq!(expired["game"]["fire_presses"], 0);
+}
 
-    let paused = game.request(json!({"request":"pause"}));
-    assert_eq!(game.request(input(0, "hold"))["tick"], paused["tick"]);
-    assert_eq!(game.request(input(0, "release"))["tick"], paused["tick"]);
-    game.request(json!({"request":"step", "ticks":1}));
-    let sampled = state(&mut game);
-    assert_eq!(sampled["fire_held"], false);
-    assert_eq!(sampled["fire_presses"], 1);
+#[test]
+fn button_edges_follow_the_presser_screen_across_pause_and_resume() {
+    let mut device = Game::start(true, None);
+    let mut game = Game::start(true, None);
+    let input = |kind| {
+        json!({
+            "request": "input", "seat": 0, "map": "Pad", "field": "fire", "edit": {"kind": kind},
+        })
+    };
+    let pause = json!({"request": "pause"});
+    let resume = json!({"request": "resume"});
+    let step = json!({"request": "step", "ticks": 1});
+    let tap = |game: &mut Game, device: &mut Game| {
+        game.request(input("hold"));
+        game.request(input("release"));
+        device.oracle("fire_down");
+        device.oracle("fire_up");
+    };
+    let paired = |game: &mut Game, device: &mut Game, command: &Value| {
+        let linked = game.request(command.clone());
+        let keys = device.request(command.clone());
+        assert_eq!(linked["tick"], keys["tick"]);
+        let sampled = state(game);
+        assert_eq!(sampled, state(device));
+        sampled
+    };
+
+    paired(&mut game, &mut device, &pause);
+    tap(&mut game, &mut device);
+    game.request(input("press"));
+    paired(&mut game, &mut device, &resume);
+    assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 0);
+
+    paired(&mut game, &mut device, &pause);
+    tap(&mut game, &mut device);
+    assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 0);
+    game.request(input("hold"));
+    device.oracle("fire_down");
+    paired(&mut game, &mut device, &resume);
+    // Repeating a held key cannot re-arm a down that was ignored in pause.
+    game.request(input("hold"));
+    device.oracle("fire_down");
+    let held = paired(&mut game, &mut device, &step);
+    assert_eq!(held["fire_presses"], 0);
+    assert_eq!(held["fire_held"], false);
+    game.request(input("release"));
+    device.oracle("fire_up");
+    tap(&mut game, &mut device);
+    assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 1);
+
+    // An edge made in play just before pause is not lost.
+    tap(&mut game, &mut device);
+    paired(&mut game, &mut device, &pause);
+    paired(&mut game, &mut device, &resume);
+    assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 1);
+    assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 0);
 }

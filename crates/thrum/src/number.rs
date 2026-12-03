@@ -261,15 +261,6 @@ impl Data for Num {
     }
 
     #[cfg(feature = "dev")]
-    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
-        if !field.is_empty() {
-            return Err(crate::dev::field_missing(field));
-        }
-        *self = Self::dev_decode(value)?;
-        Ok(())
-    }
-
-    #[cfg(feature = "dev")]
     fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
         let number = crate::dev::scalar::<f32>(&[], value)?;
         if !number.is_finite() {

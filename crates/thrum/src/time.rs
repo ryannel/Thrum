@@ -121,8 +121,8 @@ impl Data for Seconds {
     }
 
     #[cfg(feature = "dev")]
-    fn dev_edit(&mut self, field: &[String], value: &crate::dev::FieldValue) -> crate::Result {
-        let seconds = crate::dev::scalar::<f64>(field, value)?;
+    fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+        let seconds = crate::dev::scalar::<f64>(&[], value)?;
         if !seconds.is_finite()
             || !(0.0..=(u64::MAX as f64 / NANOS_PER_SECOND as f64)).contains(&seconds)
         {
@@ -131,8 +131,7 @@ impl Data for Seconds {
                 "expected a nonnegative representable duration",
             ));
         }
-        *self = Self::lit(seconds);
-        Ok(())
+        Ok(Self::lit(seconds))
     }
 
     fn same_encoding(&self, other: &Self) -> bool {
