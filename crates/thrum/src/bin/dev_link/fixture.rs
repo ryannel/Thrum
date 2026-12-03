@@ -90,9 +90,7 @@ struct Clock {
     left: Seconds,
     held: bool,
     pressed: bool,
-    fire_held: bool,
-    fire_released: bool,
-    fire_presses: u8,
+    fire: Button,
     axis: Num,
 }
 
@@ -237,9 +235,7 @@ fn ordinary(
     let sample = input.of(Player::FIRST);
     clock.held = sample.hold.held;
     clock.pressed = sample.fire.pressed;
-    clock.fire_held = sample.fire.held;
-    clock.fire_released = sample.fire.released;
-    clock.fire_presses = sample.fire.presses;
+    clock.fire = sample.fire;
     clock.axis = *sample.move_x;
 }
 
@@ -318,9 +314,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             left: seconds(10),
             held: false,
             pressed: false,
-            fire_held: false,
-            fire_released: false,
-            fire_presses: 0,
+            fire: Button::default(),
             axis: Num::ZERO,
         })
         .scene(move |scene: &mut Scene<Room>| {
@@ -394,9 +388,9 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
         "ordinary": clock.ordinary, "marked": clock.marked,
         "left": clock.left.num().to_float(), "seen_speed": clock.speed.to_float(),
         "speed": feel.speed.to_float(), "axis": clock.axis.to_float(),
-        "held": clock.held, "pressed": clock.pressed, "fire_held": clock.fire_held,
-        "fire_released": clock.fire_released,
-        "fire_presses": clock.fire_presses, "bonus": pack.bonus,
+        "held": clock.held, "pressed": clock.pressed, "fire_held": clock.fire.held,
+        "fire_released": clock.fire.released,
+        "fire_presses": clock.fire.presses, "bonus": pack.bonus,
         "loot": pack.loot.map(|loot| loot.count), "slots": pack.slots.iter().collect::<Vec<_>>(),
         "assist": game.resource::<difficulty::Options>()?.assist,
         "score": score, "stride": stride, "waves": pack.waves,
