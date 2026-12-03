@@ -281,6 +281,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted. A draw is the same in every build by one compiler version, and may differ under another. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a phase's length is fixed before its enter functions run, so `lasts` cannot read their setup. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: an answer a pause delays outlasts its offer's end by one tick; unread then, it is reported lost. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` restarts. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: at a game's crate root only the module is named `rules`. A separate rules library needs a crate name distinct from the game's other linked targets, and a test, or a program Cargo built alone, is held to it only when the check next runs. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: 3D work packages follow the 2D and online ones the swarm game needs. ([plan](GAME-SDK/PLAN.md))
