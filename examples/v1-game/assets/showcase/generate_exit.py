@@ -144,7 +144,7 @@ LOOKOUT_PROPS = (
     (-32.8, -49.4, 1, 2.05, .61), (-30.1, -49.0, 3, 1.85, -1.32),
     # A broken upright behind a low, weathered boulder. The small block
     # beside the scrub shows the other end of the standing-rock profile.
-    (-39.9, -58.2, 3, 5.38, .05), (-33.9, -54.0, 0, 3.85, 1.46),
+    (-39.9, -58.2, 3, 4.90, -.12), (-33.9, -54.0, 0, 3.85, 1.46),
     (31.0, -51.8, 3, 3.21, .29), (26.4, -49.2, 1, 1.95, .36),
     (33.4, -48.3, 3, 1.50, -1.0),
     (50.5, -50.2, 1, 2.15, .55), (47.4, -50.8, 0, 1.71, -.28),
@@ -476,30 +476,34 @@ def balloon():
 
 
 def standing_rock():
-    # Bury the foot under the slope. The exposed mass has two high points
-    # (7 and 12), a chipped shoulder (9) and a buckled front face (13).
-    # Share normals within the broader faces, but split across fractures.
+    # A buried foot and a broad, weathered belly support the narrower,
+    # broken cap. The shoulder turns in two steps, at 10 and 11, instead
+    # of tracing a single straight flank from crown to ground.
     points = (
-        (-.79, -.52, -.58), (.41, -.52, -.77), (1.07, -.52, .04),
-        (.49, -.52, .68), (-.90, -.52, .57),
-        (-.88, .75, -.53), (-.29, 1.32, -.81), (.47, 1.71, -.54),
-        (.96, 1.34, .10), (.57, 1.04, .53), (.15, 1.36, .74),
-        (-.77, 1.08, .46), (-.15, 1.78, -.15), (.74, .52, .71),
+        (-.63, -.65, -.49), (.65, -.65, -.53), (.57, -.65, .55), (-.69, -.65, .45),
+        (-1.02, .38, -.62), (.92, .60, -.50), (.79, .46, .74), (-.86, .75, .55),
+        (-.78, 1.37, -.53), (.02, 1.88, -.67), (.72, 1.19, -.19), (.36, 1.53, .51),
+        (-.62, 1.13, .47), (-.27, 1.98, -.02),
     )
+    # Triangulate each surface in outward winding. Share the vertices of
+    # worn edges inside a surface and keep the exposed fracture joins sharp.
     surfaces = (
-        (0, 1, 2, 3, 4),  # buried sole
-        (12, 7, 6, 5), (12, 8, 7), (12, 9, 8),
-        (12, 10, 9), (12, 5, 11, 10),
-        (1, 6, 7), (1, 0, 5, 6),
-        (2, 1, 7, 8),
-        (13, 8, 9), (13, 9, 10), (13, 10, 3),
-        (13, 3, 2, 8),
-        (4, 3, 10, 11), (0, 4, 11, 5),
+        ((0, 1, 2), (0, 2, 3)),  # buried sole
+        ((13, 9, 8), (13, 10, 9)),
+        ((13, 11, 10),),
+        ((13, 12, 11), (13, 8, 12)),
+        ((1, 0, 4), (1, 4, 5), (2, 1, 5), (2, 5, 6)),
+        ((3, 2, 6), (3, 6, 7), (0, 3, 7), (0, 7, 4)),
+        ((5, 4, 9), (4, 8, 9), (5, 9, 10)),
+        ((6, 5, 10), (6, 10, 11)),
+        ((7, 6, 11), (7, 11, 12)),
+        ((4, 7, 12), (4, 12, 8)),
     )
     result = []
     for surface in surfaces:
-        corners = [points[index] for index in surface]
-        faces = [(0, i, i+1) for i in range(1, len(corners)-1)]
+        indices = list(dict.fromkeys(i for face in surface for i in face))
+        corners = [points[i] for i in indices]
+        faces = [tuple(indices.index(i) for i in face) for face in surface]
         result.append((corners, [(0., 0.)]*len(corners), faces))
     return result
 
