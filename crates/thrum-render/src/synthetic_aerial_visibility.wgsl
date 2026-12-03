@@ -14,14 +14,26 @@ fn air_sun_visibility(point: vec3<f32>) -> f32 {
     let clip = shadows.height_view_proj * vec4(point.x, 0.0, point.z, 1.0);
     let uv = vec2(clip.x * 0.5 + 0.5, 0.5 - clip.y * 0.5);
     if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return 1.0; }
-    let extent = vec2<f32>(textureDimensions(air_shadow));
-    let texel = clamp(vec2<i32>(uv * extent), vec2(0), vec2<i32>(extent) - 1);
-    let column = textureLoad(air_shadow, texel, 0).rg;
-    if column.x <= -1e29 { return 1.0; }
-    // Angular margin of the Sun's centre over the caster, in solar radii. For
-    // small angles e − θ ≈ (y − H)·cos²e / D, and cos²e is the light's flat² term.
-    let distance = max(column.y, shadows.horizon.w);
-    let margin = (point.y - column.x) * flat * flat / (distance * SUN_TAN_RADIUS);
-    return disk_above(margin);
+    let last = vec2<i32>(textureDimensions(air_shadow)) - 1;
+    let grid = clamp(uv * vec2<f32>(last + 1) - 0.5, vec2(0.0), vec2<f32>(last));
+    let lo = vec2<i32>(grid);
+    let hi = min(lo + 1, last);
+    let f = fract(grid);
+    let a = textureLoad(air_shadow, lo, 0).rg;
+    let b = textureLoad(air_shadow, vec2(hi.x, lo.y), 0).rg;
+    let c = textureLoad(air_shadow, vec2(lo.x, hi.y), 0).rg;
+    let d = textureLoad(air_shadow, hi, 0).rg;
+    let weights = vec4((1.0-f.x)*(1.0-f.y), f.x*(1.0-f.y), (1.0-f.x)*f.y, f.x*f.y);
+    // Empty columns have no caster. Reconstruct height and distance only
+    // from the covered support, then fade its occlusion into the empty air.
+    let heights = vec4(a.x, b.x, c.x, d.x);
+    let valid_weights = select(vec4(0.0), weights, heights > vec4(-1e29));
+    let support = dot(valid_weights, vec4(1.0));
+    if support <= 0.0 { return 1.0; }
+    let height = dot(valid_weights, heights) / support;
+    let caster_distance = dot(valid_weights, vec4(a.y, b.y, c.y, d.y)) / support;
+    // Angular margin of the Sun's centre over the caster, in solar radii.
+    let distance = max(caster_distance, shadows.horizon.w);
+    let margin = (point.y - height) * flat * flat / (distance * SUN_TAN_RADIUS);
+    return 1.0 - support * (1.0 - disk_above(margin));
 }
-
