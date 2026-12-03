@@ -112,6 +112,7 @@ pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
             "AGENTS.md",
             include_bytes!("../templates/AGENTS.md"),
         )?;
+        fs::create_dir_all(folder.join("assets"))?;
         crate::catalog::write_initial(folder)
     })();
     if let Err(error) = result {

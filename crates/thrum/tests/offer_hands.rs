@@ -1,4 +1,8 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use thrum::prelude::*;
+
+static DEALS_FOR_JOINERS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Scene, Default)]
 struct First;
@@ -13,6 +17,7 @@ fn shields() -> [u32; 2] {
     [21, 22]
 }
 fn per_player(asked: Asked) -> [u32; 2] {
+    DEALS_FOR_JOINERS.fetch_add(1, Ordering::Relaxed);
     [10 + asked.player.index(), 20 + asked.player.index()]
 }
 
@@ -63,6 +68,7 @@ fn a_joiner_is_dealt_their_own_hand() -> Result {
         })
         .test()?;
     let first = game.run(cards)?;
+    assert_eq!(DEALS_FOR_JOINERS.load(Ordering::Relaxed), 1);
     let joining = game.join()?;
     game.step()?;
     let next = game.run(move |offers: Offers<'_, u32>| {
@@ -71,6 +77,7 @@ fn a_joiner_is_dealt_their_own_hand() -> Result {
     })?;
     assert_eq!(next, (first.0, vec![11, 21]));
     assert_eq!(game.run(cards)?, first);
+    assert_eq!(DEALS_FOR_JOINERS.load(Ordering::Relaxed), 2);
     Ok(())
 }
 
@@ -92,14 +99,13 @@ fn must_refuse(game: Game, words: &[&str]) {
 
 #[test]
 fn startup_refuses_unnameable_foreign_and_path_colliding_dealers() {
-    fn first(scene: &mut Scene<First>) {
-        {
+    fn listed<S: thrum::SceneType>(scene: &mut Scene<S>, one: bool) {
+        if one {
             fn same() -> [u32; 1] {
                 [1]
             }
             scene.deals(same);
-        }
-        {
+        } else {
             fn same() -> [u32; 1] {
                 [2]
             }
@@ -118,8 +124,8 @@ fn startup_refuses_unnameable_foreign_and_path_colliding_dealers() {
     );
     must_refuse(
         Game::new("Same path")
-            .scene(first)
-            .scene(|_: &mut Scene<Second>| {}),
+            .scene(|scene: &mut Scene<First>| listed(scene, true))
+            .scene(|scene: &mut Scene<Second>| listed(scene, false)),
         &["::same", "full path", "another name"],
     );
     assert_eq!(rules::private_hand(), [3]);

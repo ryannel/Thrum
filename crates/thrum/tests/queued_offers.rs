@@ -1,4 +1,8 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use thrum::prelude::*;
+
+static DEALS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Data, Copy, Eq)]
 enum Upgrade {
@@ -23,6 +27,7 @@ fn open(mut offers: Offers<'_, Upgrade>) {
     reason = "the SDK supplies these frame and rule parameters by value"
 )]
 fn hand_for(_: Asked, build: Res<'_, Build>) -> List<Upgrade, 3> {
+    DEALS.fetch_add(1, Ordering::Relaxed);
     let mut hand = List::new();
     for upgrade in [Upgrade::Sword, Upgrade::Shield, Upgrade::Heart] {
         if !build.won.iter().any(|won| *won == upgrade) {
@@ -81,10 +86,12 @@ fn hands_deal_against_prior_awards_and_rewind_with_the_world() -> Result {
         game.run(hand)?,
         [Upgrade::Sword, Upgrade::Shield, Upgrade::Heart]
     );
+    assert_eq!(DEALS.load(Ordering::Relaxed), 1);
     game.away(Player::FIRST);
     game.step()?;
     game.back(Player::FIRST);
     game.step()?;
+    assert_eq!(DEALS.load(Ordering::Relaxed), 1);
     let at_front = game.digest();
     let mut digests = Vec::new();
     for rewind in [false, true] {
@@ -120,6 +127,7 @@ fn hands_deal_against_prior_awards_and_rewind_with_the_world() -> Result {
             [Upgrade::Sword, Upgrade::Shield, Upgrade::Heart]
         );
         assert_eq!(game.run(hand)?, []);
+        assert_eq!(DEALS.load(Ordering::Relaxed), if rewind { 5 } else { 3 });
     }
     Ok(())
 }

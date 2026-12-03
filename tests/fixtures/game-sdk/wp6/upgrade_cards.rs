@@ -2,6 +2,10 @@ use rules::{Award, Upgrade, deal, hero, steer, take};
 use thrum::prelude::*;
 
 fn main() -> Result {
+    game().run()
+}
+
+pub fn game() -> Game {
     Game::new("Upgrade Cards")
         .add(rules_module!(crate::rules))
         .resource(Award::default())
@@ -14,7 +18,6 @@ fn main() -> Result {
             scene.each_frame(score);
             scene.each_frame(show);
         })
-        .run()
 }
 
 #[derive(LocalActions)]
