@@ -1517,3 +1517,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   five exact 3D graph witnesses. Those witnesses are unchanged. [Current exact proof](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/compatibility/exact-proof.md) ·
   [Compatibility replay](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/compatibility/README.md) ·
   [Graph check](../../../.orchestrate/evidence/ATMOSPHERE/WP18/retry/selected/package-check-assessment.md)
+- 2026-12-03 WP18 isolated the Exit graph failure on Metal. Keeping the incident camera and disk repair
+  but switching the Exit back to the fixed air made all five graph witnesses pass unchanged. The fixed air,
+  a resolved 96 m screen-space radius, and an inline low-sky estimate from the caster height map all left
+  the wash flat at ridge cover. No trial was promoted. WP18.1 and WP18.2 remain open and WP18.3's exact record
+  stands. A next design could test precomputed directional sky visibility against the existing ridge-shadow
+  frames. If it keeps variable aerosol, settle the intentional Exit resource change with GAME-UI while
+  retaining the historical witness. [Controls and receipts](../../../.orchestrate/evidence/ATMOSPHERE/WP18/resume/ASSESSMENT.md)
