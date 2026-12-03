@@ -251,3 +251,8 @@
   The four guard conversions can land first. TEST-SUPPORT WP8.1 now owns and proves cleanup when the runner kills a case.
   Took the review suggestion to check guard lifetime and preservation of the 14 cases' assertions directly.
   The kit already exercises recursive removal on unwind.
+
+- 2026-12-03 Built WP8.1: Scratch owns the four roots. A test-only drain joins retired store loaders
+  before Scratch drops, without making retirement wait in the host or changing any cooked-content assertion.
+  Verified all 14 cases and an empty temporary folder on Mac Metal, plus the kit's unwind check.
+  Runner termination remains TEST-SUPPORT WP8.1. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP8/README.md)

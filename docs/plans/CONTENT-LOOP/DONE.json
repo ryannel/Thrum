@@ -549,8 +549,8 @@
           "ask": "At the four creation sites, does the Scratch guard own the cooked root until its last reader drops, with the original assertions still exercised in all 14 cases?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP8/README.md",
           "verdict": "",
           "review": ""
         }
