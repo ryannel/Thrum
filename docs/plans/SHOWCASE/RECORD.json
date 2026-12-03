@@ -793,6 +793,38 @@
         "by": "plan",
         "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 rul",
         "at": "2026-12-03T19:04:48Z"
+      },
+      "ready_for_review": {
+        "commit": "7e2b6773224516112612207a6b7f83706d2099f9",
+        "checked": "7e2b6773224516112612207a6b7f83706d2099f9",
+        "at": "2026-12-03T19:25:07Z",
+        "reused": [
+          "WP10.1",
+          "WP10.4",
+          "WP10.5",
+          "WP10.6"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 159341,
+          "cached": 9084672,
+          "output": 19549,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 159341,
+          "cached": 9084672,
+          "output": 19549,
+          "turns": 1
+        }
       }
     },
     "WP11": {

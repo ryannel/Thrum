@@ -531,7 +531,7 @@
     {
       "id": "WP10",
       "name": "The retained textured exit passes its layout, binding, comparison and culling checks",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "ATMOSPHERE:WP18",
         "CONTENT-LOOP:WP9"
