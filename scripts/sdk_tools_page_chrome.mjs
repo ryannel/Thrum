@@ -165,8 +165,18 @@ try {
         const opened = await wait(() => readFile(args[1]), "one F1 open");
         await sleep(150);
         assert.equal(String(await fs.readFile(args[1])), url + "\n");
-        tools = await page((await call("Target.createTarget", {url, newWindow: true})).targetId);
+        const openedTarget = await wait(async () => {
+            const {targetInfos} = await call("Target.getTargets");
+            return targetInfos.find(info => info.type === "page" && info.url === url);
+        }, "Chrome page launched by the F1 opener");
+        tools = await page(openedTarget.targetId);
     }
+    const place = async (tab, bounds) => {
+        const {windowId} = await call("Browser.getWindowForTarget", {targetId: tab.targetId});
+        await call("Browser.setWindowBounds", {windowId, bounds});
+    };
+    if (game) await place(game, {left: 36, top: 90, width: 744, height: 600});
+    await place(tools, {left: 806, top: 90, width: 730, height: 710});
     console.log("F1 and a held repeat opened one loopback tools page", url);
     await tools.command("Page.addScriptToEvaluateOnNewDocument", {source: `
       window.toolsProof = [];

@@ -61,7 +61,10 @@ def proof_key_bindings(tool, sender, opener, game, env, output, log):
 
 def proof(target, output, folder):
     log = output / "transcript.log"
+    driver = folder / "drive-tools.mjs"
+    shutil.copyfile(ROOT / "scripts/sdk_tools_page_chrome.mjs", driver)
     tool, revision, env, wasm = installed(folder, log)
+    env["CARGO_TARGET_DIR"] = str(Path(env["CARGO_TARGET_DIR"]).with_name(f"tools-page-{target}"))
     (output / "revision.txt").write_text(revision + "\n")
     env["PATH"] += os.pathsep + os.pathsep.join(
         item for item in (str(Path(wasm).parent), "/usr/bin", "/bin") if item
@@ -72,22 +75,30 @@ def proof(target, output, folder):
         shutil.copyfile(FIXTURE / f"{name}.rs.in", game / "src" / f"{name}.rs")
     opener = folder / "opened"
     helper = folder / "opener"
-    helper.write_text('#!/bin/sh\nprintf "%s\\n" "$1" >> "$THRUM_OPEN_RECORD"\n')
+    helper.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$1" >> "$THRUM_OPEN_RECORD"\n'
+        'if [ -n "$THRUM_OPEN_CHROME" ] && [ -f "$THRUM_OPEN_CHROME" ]; then\n'
+        '    IFS= read -r port < "$THRUM_OPEN_CHROME"\n'
+        '    /usr/bin/curl --fail --silent --max-time 3 -X PUT "http://127.0.0.1:$port/json/new?$1" >/dev/null\n'
+        'fi\n'
+    )
     helper.chmod(0o700)
     env.update(THRUM_BROWSER=str(helper), THRUM_OPEN_RECORD=str(opener))
     captures = output / "submitted"
     captures.mkdir(exist_ok=True)
     capture_args = ["--proof-window", captures] if target == "mac-metal" else ["--web"]
     driver_args = []
+    launch_env = dict(env)
     if target == "mac-metal":
         (captures / "fixed-step-nanos").write_text("16666667\n")
         sender = folder / "post-f1"
         run(log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift", "-o", sender], folder)
         driver_args.extend([str(sender), str(opener)])
+        launch_env["THRUM_OPEN_CHROME"] = str(folder / "chrome/DevToolsActivePort")
     launch_log = output / "game.log"
     run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
     with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
-        with process(launch_log, [tool, "run", *capture_args], game, env) as launched:
+        with process(launch_log, [tool, "run", *capture_args], game, launch_env) as launched:
             marker = game / "target/.thrum-tools"
             wait_for(marker.is_file, "the loopback tools server", launched)
             url = marker.read_text() + "/"
@@ -98,7 +109,7 @@ def proof(target, output, folder):
                     return next((line.split("=", 1)[1] for line in launch_log.read_text().splitlines()
                                  if line.startswith("THRUM_GAME_URL=")), None)
                 driver_args.append(wait_for(web_address, "Chrome game URL", launched))
-            command = ["node", ROOT / "scripts/sdk_tools_page_chrome.mjs", target, url, output,
+            command = ["node", driver, target, url, output,
                        folder / "chrome", *driver_args]
             if target == "mac-metal" and (runner := os.environ.get("ORCHESTRATE_SCRIPT")):
                 command = ["python3", runner, "lock", "--worktree", ROOT, "chrome", "--", *command]
