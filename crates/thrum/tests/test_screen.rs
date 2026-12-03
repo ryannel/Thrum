@@ -243,6 +243,10 @@ fn changing_choice<const KEYED: bool>(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies this frame parameter by value"
+)]
 fn next_choice(keys: MyInput<'_, PageInput>, mut page: Screen<'_, ChoicePage>) {
     if keys.next.pressed {
         page.speed = true;
