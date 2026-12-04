@@ -1,2 +1,2 @@
 #!/bin/sh
-exit 0
+printf "%s\n" "wasm-bindgen 0.2.130"

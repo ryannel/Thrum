@@ -372,10 +372,14 @@ impl Scratch {
             "packages": [
                 {"id": "game", "name": "game", "manifest_path": game.0.join("Cargo.toml"),
                     "targets": [{"name": "game", "kind": ["lib"], "src_path": game.0.join("src/lib.rs")}]},
-                {"id": "engine", "name": "thrum", "version": version, "source": engine}
+                {"id": "engine", "name": "thrum", "version": version, "source": engine},
+                {"id": "binding", "name": "wasm-bindgen", "version": "0.2.130"}
             ],
             "target_directory": game.0.join("target"),
-            "resolve": {"nodes": [{"id": "game", "deps": [{"name": "thrum", "pkg": "engine"}]}]}
+            "resolve": {"nodes": [
+                {"id": "game", "deps": [{"name": "thrum", "pkg": "engine"}]},
+                {"id": "engine", "deps": [{"name": "wasm_bindgen", "pkg": "binding"}]}
+            ]}
         });
         game.write("metadata.json", format!("{metadata}\n").as_bytes());
         let relocated = metadata
