@@ -60,14 +60,14 @@ class Book(unittest.TestCase):
 
 def compile_blocks():
     modules = []
-    standalone = {}
+    projects = {}
     for page in sorted(BOOK.rglob("*.md")):
         for index, (language, source) in enumerate(BLOCK.findall(page.read_text())):
             if language == "rust":
                 name = f"{page.stem}_{index}"
-                # The checked-rules declaration addresses the example crate's root.
-                if "rules_module!(crate::rules)" in source:
-                    standalone[name] = source
+                # File-labelled blocks in the same chapter belong to one example crate.
+                if match := re.match(r"^// src/(lib|rules)\.rs\n", source):
+                    projects.setdefault(page.stem, {})[match[1]] = source
                 else:
                     modules.append(f"// {page.name}\nmod {name} {{\n{source}\n}}\n")
             elif language == "toml":
@@ -80,9 +80,12 @@ def compile_blocks():
             '[workspace]\n[package]\nname="thrum-sdk-guide-tests"\nversion="0.0.0"\nedition="2024"\n'
             f'[dependencies]\nthrum={{ path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
         )
-        for name, source in standalone.items():
-            (work / f"{name}.rs").write_text("#![allow(dead_code)]\n" + source)
-            manifest += f'[[test]]\nname="{name}"\npath="{name}.rs"\n'
+        for name, sources in projects.items():
+            project = work / name
+            project.mkdir()
+            for filename, source in sources.items():
+                (project / f"{filename}.rs").write_text("#![allow(dead_code)]\n" + source)
+            manifest += f'[[test]]\nname="{name}"\npath="{name}/lib.rs"\n'
         (work / "Cargo.toml").write_text(manifest)
         (work / "src").mkdir()
         (work / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + "\n".join(modules))

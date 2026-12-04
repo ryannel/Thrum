@@ -340,9 +340,11 @@ try {
     const historyTicks = await inspect("[...document.querySelector('#history-tick').options].map(option => Number(option.value))");
     const reviewed = [];
     for (const tick of historyTicks.slice(0, 10).reverse()) {
-        const sample = await inspect(`const list = document.querySelector('#history-tick');
+        const sample = await inspect(`(() => {
+            const list = document.querySelector('#history-tick');
             list.value = '${tick}'; list.dispatchEvent(new Event('change'));
-            (${liveField});`);
+            return ${liveField};
+        })()`);
         assert.equal(sample.tick, tick);
         assert.equal(sample.value, component(byTick.get(tick), "Cooldown").ticks);
         reviewed.push(sample);

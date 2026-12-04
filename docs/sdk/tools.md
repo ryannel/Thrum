@@ -38,13 +38,16 @@ thrum new crowd --template top-down
 cd crowd
 ```
 
-Replace `src/lib.rs` with the game below. It keeps the template's top-down
-view and gives it 2,000 enemies of one prefab. It deliberately adds both
-a costly rule and one bad starting value. The generated runner still
-calls `game()`. The original `src/rules.rs` is no longer used.
+Replace `src/lib.rs` and `src/rules.rs` with the examples below. The game
+keeps the template's top-down view and gives it 2,000 enemies of one prefab.
+It deliberately adds both a costly rule and one bad starting value. Leave
+the generated runner in `src/main.rs` as it is.
 
 ```rust
+// src/lib.rs
 use thrum::prelude::*;
+
+mod rules;
 
 pub fn game() -> Game {
     Game::new("Crowd")
@@ -58,68 +61,69 @@ pub fn game() -> Game {
 fn screen(scene: &mut Scene) {
     scene.camera(Camera2d::fit(24.0, 17.0));
 }
+```
 
-mod rules {
-    use thrum::prelude::*;
+```rust
+// src/rules.rs
+use thrum::prelude::*;
 
-    #[derive(Component)]
-    struct Health {
-        points: u32,
+#[derive(Component)]
+struct Health {
+    points: u32,
+}
+
+#[derive(Resource, Default)]
+struct Scratch(u32);
+
+#[derive(Settings)]
+pub(super) struct Tuning {
+    #[slider(0.0..=2.0, default = 1.0, step = 0.1, label = "Crowd speed")]
+    speed: Num,
+}
+
+prefabs! {
+    const ENEMY: Prefab = "enemy";
+}
+
+pub(super) fn prefabs(game: Game) -> Game {
+    game.prefab(ENEMY, (
+        Health { points: 100 },
+        Shape2d::circle(0.12).color(Color::rgb(0.92, 0.43, 0.29)),
+    ))
+}
+
+pub(super) fn arena(scene: &mut Scene) {
+    scene.resource(Scratch::default());
+    scene.on_enter(populate);
+    scene.rules((drift, redundant_scan));
+}
+
+fn populate(mut entities: Entities<'_>) {
+    for index in 0..2000_u32 {
+        let points = if index == 1817 { 1000 } else { 51 + index % 50 };
+        let x = num(-10.0) + Num::from(index % 50) * num(0.38);
+        let y = num(-7.0) + Num::from(index / 50) * num(0.35);
+        entities.spawn(ENEMY.at(x, y).with(Health { points }));
     }
+}
 
-    #[derive(Resource, Default)]
-    struct Scratch(u32);
-
-    #[derive(Settings)]
-    pub(super) struct Tuning {
-        #[slider(0.0..=2.0, default = 1.0, step = 0.1, label = "Crowd speed")]
-        speed: Num,
-    }
-
-    prefabs! {
-        const ENEMY: Prefab = "enemy";
-    }
-
-    pub(super) fn prefabs(game: Game) -> Game {
-        game.prefab(ENEMY, (
-            Health { points: 100 },
-            Shape2d::circle(0.12).color(Color::rgb(0.92, 0.43, 0.29)),
-        ))
-    }
-
-    pub(super) fn arena(scene: &mut Scene) {
-        scene.resource(Scratch::default());
-        scene.on_enter(populate);
-        scene.rules((drift, redundant_scan));
-    }
-
-    fn populate(mut entities: Entities<'_>) {
-        for index in 0..2000_u32 {
-            let points = if index == 1817 { 1000 } else { 51 + index % 50 };
-            let x = num(-10.0) + Num::from(index % 50) * num(0.38);
-            let y = num(-7.0) + Num::from(index / 50) * num(0.35);
-            entities.spawn(ENEMY.at(x, y).with(Health { points }));
+fn drift(mut enemies: Query<'_, &mut Transform2d, With<Health>>, tuning: Res<'_, Tuning>, tick: Tick) {
+    for enemy in &mut enemies {
+        enemy.position.x += tuning.speed * tick.dt();
+        if enemy.position.x > num(10.0) {
+            enemy.position.x = num(-10.0);
         }
     }
+}
 
-    fn drift(mut enemies: Query<'_, &mut Transform2d, With<Health>>, tuning: Res<'_, Tuning>, tick: Tick) {
-        for enemy in &mut enemies {
-            enemy.position.x += tuning.speed * tick.dt();
-            if enemy.position.x > num(10.0) {
-                enemy.position.x = num(-10.0);
-            }
-        }
+fn redundant_scan(mut scratch: ResMut<'_, Scratch>) {
+    let mut value = scratch.0.wrapping_add(1);
+    for _ in 0..1_000_000 {
+        value ^= value << 13;
+        value ^= value >> 17;
+        value ^= value << 5;
     }
-
-    fn redundant_scan(mut scratch: ResMut<'_, Scratch>) {
-        let mut value = scratch.0.wrapping_add(1);
-        for _ in 0..1_000_000 {
-            value ^= value << 13;
-            value ^= value >> 17;
-            value ^= value << 5;
-        }
-        scratch.0 = value;
-    }
+    scratch.0 = value;
 }
 ```
 

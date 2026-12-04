@@ -207,9 +207,9 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     });
     set(&api, "wantsPointer", &capture_request.into_js_value());
     let pointer_button = |button| match button {
-        0 => 0, // left
-        2 => 1, // right
-        1 => 2, // middle
+        0.0 => 0, // left
+        2.0 => 1, // right
+        1.0 => 2, // middle
         _ => usize::MAX,
     };
     let state = Rc::clone(&page);
@@ -218,7 +218,7 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
             0 => PointerEvent::Position([a, b]),
             1 => PointerEvent::Motion([a, b]),
             2 => PointerEvent::Captured(a != 0.0),
-            3 => PointerEvent::Button(pointer_button(a as u32), b != 0.0),
+            3 => PointerEvent::Button(pointer_button(a), b != 0.0),
             _ => return,
         };
         state.borrow_mut().game.pointer_event(event);
@@ -330,7 +330,7 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         });
         set(&api, "isToolsKey", &is_tools_key.into_js_value());
         let state = Rc::clone(&page);
-        let tools_pointer = Closure::<dyn FnMut(u32, bool) -> bool>::new(move |button, pressed| {
+        let tools_pointer = Closure::<dyn FnMut(f32, bool) -> bool>::new(move |button, pressed| {
             state
                 .borrow_mut()
                 .game
