@@ -454,12 +454,12 @@
       }
     },
     "WP8": {
-      "definitions": "0d02351884fa093a7706c9ba79861c5b88298ecce39f3931b3b9b44e59d5fcee",
+      "definitions": "ee4580ff71570369e9afad6d7e2dbf1aa78ed9f3b8625b60b8a27859e9384ea8",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 rul",
-        "at": "2026-12-03T19:04:48Z"
+        "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
+        "at": "2026-12-04T06:01:35Z"
       }
     },
     "WP9": {
@@ -1229,11 +1229,15 @@
     {
       "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 ruling in DESIGN.md already sets: keep the textured checkpoint for V1, move WP10.2 and WP10.3's outstanding visual inspections out of WP10 into a work package after WP8 (alongside WP12/WP13's parked west-rock work), and make WP8 record the near-slope defect and its post-exit owner as the ruling says. WP10 then closes on WP10.1 and WP10.4-WP10.6 with the selected build's proofs. Read the builder's handoff .orchestrate/evidence/SHOWCASE/WP10-handoff.md on build/showcase-960859df (381164862ff3). Change no other bar.",
       "at": "2026-12-03T19:04:48Z"
+    },
+    {
+      "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisions to route' in .orchestrate/evidence/SHOWCASE/WP8-handoff.md (working folder), and the branch is build/showcase-f70e1611 at ed06237cfac9. (1) A Sun scene-storage policy that keeps the bright disk and dark detail, with a ruling on the pinned exact-reference changes. ATMOSPHERE owns this, and APPLE-TILE must review the reference refresh. (2) Preserving clear-Sun detail through the Apple display curve at headroom two. APPLE-PRESENTATION owns this. (3) The low-Sun lighting step, as the handoff describes it. (4) Whether numbered Mac display-link admission may hold three pending timing reports, or needs an alternative within the current bound. PLATFORM-RUNTIME-MAC and APPLE-PRESENTATION own this. Decide each within the approved designs where you can. Turn each into work for its owning module, as items or work packages, so builders can fix it. Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land. If a decision changes a C4 contract or the owner's vision, leave it as a decides: human ask with your recommendation.",
+      "at": "2026-12-04T06:01:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-03T19:04:48Z"
+    "at": "2026-12-04T06:01:35Z"
   },
   "design_history": [
     {

@@ -22,7 +22,10 @@
       "output": 5203,
       "turns": 1
     },
-    "at": "2026-12-01T18:29:28Z"
+    "at": "2026-12-01T18:29:28Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -322,6 +325,16 @@
         "checked": "f2251e9bf233db1f9291a45b49ee4a6cc641d790",
         "at": "2026-12-02T21:15:41Z"
       }
+    },
+    "WP5": {
+      "definitions": "ad16d6706080d5793b0baf289a33914f59ac5aaa13a3feeab02a27948b286142",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
+        "at": "2026-12-04T06:01:35Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -340,11 +353,15 @@
     {
       "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in .git/orchestrate/main-checks/workspace-tests/logs/, 1 Dec): sprite_sheets_gpu::sheet_that_exceeds_the_device_layers_keeps_the_last_good_sheet (20261201-191738-5fe0414f0bdc-37840-629) and host::tests::recovery_gpu::mixed_mesh_field_keeps_its_meshes_through_gpu_replacement (20261201-182746-1c9a11128aaf-37840-719), besides the cooked-uploads, field-occlusion and running-world tests already being fixed. Treat this as one pattern: find the shared cause in v1-game's GPU tests and their support (wall-clock GPU waits, frame budgets that read real time, overload rules) and plan one fix that makes the GPU tests deterministic on a busy machine without weakening what they prove, in the module that owns that support, coordinated with the fixes already planned for the other three.",
       "at": "2026-12-01T18:35:33Z"
+    },
+    {
+      "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisions to route' in .orchestrate/evidence/SHOWCASE/WP8-handoff.md (working folder), and the branch is build/showcase-f70e1611 at ed06237cfac9. (1) A Sun scene-storage policy that keeps the bright disk and dark detail, with a ruling on the pinned exact-reference changes. ATMOSPHERE owns this, and APPLE-TILE must review the reference refresh. (2) Preserving clear-Sun detail through the Apple display curve at headroom two. APPLE-PRESENTATION owns this. (3) The low-Sun lighting step, as the handoff describes it. (4) Whether numbered Mac display-link admission may hold three pending timing reports, or needs an alternative within the current bound. PLATFORM-RUNTIME-MAC and APPLE-PRESENTATION own this. Decide each within the approved designs where you can. Turn each into work for its owning module, as items or work packages, so builders can fix it. Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land. If a decision changes a C4 contract or the owner's vision, leave it as a decides: human ask with your recommendation.",
+      "at": "2026-12-04T06:01:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T18:35:33Z"
+    "at": "2026-12-04T06:01:35Z"
   },
   "design_history": [
     {

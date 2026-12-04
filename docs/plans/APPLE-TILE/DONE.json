@@ -594,7 +594,7 @@
         },
         {
           "id": "WP17.2",
-          "statement": "The defaults and affected exact references land together with a passing full candidate verification and the owner’s refresh record. Guard: the existing registry guard pins the committed references. Record: the full candidate comparison covers every registered set.",
+          "statement": "The defaults and affected exact references land together with a passing full candidate verification and the owner\u2019s refresh record. Guard: the existing registry guard pins the committed references. Record: the full candidate comparison covers every registered set.",
           "target": "mac-metal",
           "check": "python3 scripts/exact_baselines.py guard",
           "ask": "Does the full candidate verification cover both native matrices and all four Chrome sets under the existing comparisons? Do the producer and owner logs identify cause and old/new hashes, and does each changed registry entry carry only the pin and refresh authorized by the exit Sun ruling?",
@@ -603,7 +603,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

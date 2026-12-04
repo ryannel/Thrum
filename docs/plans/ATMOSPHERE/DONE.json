@@ -1231,7 +1231,7 @@
           "id": "WP19.2",
           "statement": "At the clear-Sun stop both Mac recipes preserve variation within the formerly saturated scene-linear core. Shaded rock, the twilight ridge and the night sky retain visible gradation.",
           "target": "mac-metal",
-          "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission’s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
+          "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission\u2019s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1241,13 +1241,15 @@
           "id": "WP19.3",
           "statement": "At the clear-Sun stop the hardware Chrome submissions preserve variation within the formerly saturated scene-linear core. Shaded rock, the twilight ridge and the night sky retain visible gradation.",
           "target": "chrome-webgpu",
-          "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission’s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
+          "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission\u2019s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP20",
@@ -1269,7 +1271,7 @@
           "id": "WP20.2",
           "statement": "On Mac Portable Metal, with the Apple recipe as a regression control the foreground rock and nearby ground brighten and darken continuously through both retained low-Sun transitions with their ordinary surface shadows enabled.",
           "target": "mac-metal",
-          "inspect": "1. At 1× in T2 realtime held-view dawn and dusk sequences, does the whole lookout pass as a naturally changing high-end game landscape? 2. Across both recorded solar windows, do the lit rock face and adjacent ground change without the shared brightness step visible in stock? 3. Do the sphere and rock retain attached moving shadows, the ridge still occlude the low Sun and the foreground keep its detail? Compare consecutive scene-linear pairs at matching solar times and the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame.",
+          "inspect": "1. At 1\u00d7 in T2 realtime held-view dawn and dusk sequences, does the whole lookout pass as a naturally changing high-end game landscape? 2. Across both recorded solar windows, do the lit rock face and adjacent ground change without the shared brightness step visible in stock? 3. Do the sphere and rock retain attached moving shadows, the ridge still occlude the low Sun and the foreground keep its detail? Compare consecutive scene-linear pairs at matching solar times and the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1279,13 +1281,15 @@
           "id": "WP20.3",
           "statement": "On hardware Chrome the foreground rock and nearby ground brighten and darken continuously through both retained low-Sun transitions with their ordinary surface shadows enabled.",
           "target": "chrome-webgpu",
-          "inspect": "1. At 1× in T2 realtime held-view dawn and dusk sequences, does the whole lookout pass as a naturally changing high-end game landscape? 2. Across both recorded solar windows, do the lit rock face and adjacent ground change without the shared brightness step visible in stock? 3. Do the sphere and rock retain attached moving shadows, the ridge still occlude the low Sun and the foreground keep its detail? Compare consecutive scene-linear pairs at matching solar times and the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame.",
+          "inspect": "1. At 1\u00d7 in T2 realtime held-view dawn and dusk sequences, does the whole lookout pass as a naturally changing high-end game landscape? 2. Across both recorded solar windows, do the lit rock face and adjacent ground change without the shared brightness step visible in stock? 3. Do the sphere and rock retain attached moving shadows, the ridge still occlude the low Sun and the foreground keep its detail? Compare consecutive scene-linear pairs at matching solar times and the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

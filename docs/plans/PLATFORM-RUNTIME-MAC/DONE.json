@@ -195,14 +195,14 @@
       "id": "WP5",
       "name": "The Mac window admits numbered frames while completed renders await timing readback",
       "status": "not_started",
-      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback’s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
+      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback\u2019s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
       "depends_on": [
         "APPLE-PRESENTATION:WP21"
       ],
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor’s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
+          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor\u2019s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib --no-tests=fail -E \"test(numbered_window_admission)\"",
           "ask": "Do the ordinary render actor and the admission tests exercise a free target with two pending reports, a fourth prospective report, an expired or served target, and resumption after a drain? Does each request retire its own target with the correct reason, with tick-only work progressing and the encode reserve observed?",
@@ -221,7 +221,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
