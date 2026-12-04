@@ -9,11 +9,12 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError, Weak},
 };
 
-use wgpu::{
-    hal::metal::{
-        StageTranslation, capture_stage_translations, encode_stage_records, split_stage_records,
-    },
-    naga::ShaderStage,
+use wgpu::naga::ShaderStage;
+// The direct core edge keeps its archive cache patch at the same version
+// as the HAL patch. Pipeline cache creation still goes through wgpu.
+use wgpu_core as _;
+use wgpu_hal::metal::{
+    StageTranslation, capture_stage_translations, encode_stage_records, split_stage_records,
 };
 
 use crate::runtime::PipelineInput;

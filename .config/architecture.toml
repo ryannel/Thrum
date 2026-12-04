@@ -502,6 +502,18 @@ license = "MIT OR Apache-2.0"
 purpose = "Native mobile clear surface and typed GPU renderer with prepared synthetic scene, optional timestamp queries and portable WGSL"
 target_cost = "Large target-specific graphics closure and device/surface memory; Metal/Vulkan/WebGPU feature sets and startup, GPU timestamps, surface recovery and sustained device costs require named-target measurement"
 
+[external_dependencies.wgpu-core]
+requirement = "=30.0.1"
+license = "MIT OR Apache-2.0"
+purpose = "Keep the patched Metal pipeline cache core in Cargo's pinned resolution"
+target_cost = "No additional crate instance: the normal wgpu Metal backend uses this core"
+
+[external_dependencies.wgpu-hal]
+requirement = "=30.0.1"
+license = "MIT OR Apache-2.0"
+purpose = "Use the pinned Metal stage record and library preparation"
+target_cost = "No additional crate instance: the normal wgpu Metal backend uses this HAL"
+
 [external_dependencies.pollster]
 requirement = "=1.0.1"
 license = "Apache-2.0/MIT"

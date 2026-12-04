@@ -13,7 +13,7 @@ description = "Thrum's typed GPU graph and prepared synthetic renderer foundatio
 workspace = true
 
 [features]
-pinned-metal = []
+pinned-metal = ["dep:wgpu-core", "dep:wgpu-hal"]
 # Opt-in G3t D0.3 diagnostic: GPU object creation counts by phase and the
 # after-readiness pipeline guard (`runtime::FrameHost::creation_report`).
 creation-counters = ["wgpu/counters", "dep:profiling"]
@@ -28,6 +28,10 @@ half = { version = "2.7.1", default-features = false }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# The patch has the release's version. An exact edge keeps Cargo from
+# resolving a later unpatched core or HAL when the feature is requested.
+wgpu-core = { version = "=30.0.1", default-features = false, optional = true }
+wgpu-hal = { version = "=30.0.1", default-features = false, optional = true }
 blake3 = { version = "1.8.7", default-features = false }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]

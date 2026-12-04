@@ -275,6 +275,12 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
             manifest.write_text(body)
             (output / "Cargo.toml").write_text(body)
             assert tomllib.loads(body)["dependencies"][sdk]["version"] == version
+            if target == WASM:
+                # Match the locally installed binding generator. This changes
+                # only Cargo's lock, not the manifest or any SDK package source.
+                generator = run(log, ["wasm-bindgen", "--version"], game, env).split()[1]
+                run(log, [*isolate, "cargo", "update", "-p", "wasm-bindgen",
+                          "--precise", generator], game, env)
             check = run(log, [tool, "check"], game, env)
             assert ("pinned-metal backend" if name == "pinned" else "portable backend") in check
             sources(log, output, game, env, isolate, packages, sdk, version, target, name == "pinned")
