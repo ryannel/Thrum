@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 default = ["play", "ui"]
-dev = ["dep:web-time", "dep:base64"]
+dev = ["dep:web-time"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
 play = ["dep:thrum-app", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 
@@ -31,7 +31,6 @@ thrum-ui = { path = "../thrum-ui", optional = true }
 miniz_oxide = { version = "=0.9.1", optional = true }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std"], optional = true }
 
-base64 = { version = "=0.22.1", optional = true }
 image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
