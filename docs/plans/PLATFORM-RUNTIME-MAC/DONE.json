@@ -194,7 +194,7 @@
     {
       "id": "WP5",
       "name": "The Mac window admits numbered frames while completed renders await timing readback",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback\u2019s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
       "depends_on": [
         "APPLE-PRESENTATION:WP21"

@@ -331,7 +331,33 @@
         "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
         "at": "2026-12-04T06:21:08Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "9cc3c555f3960fd572c5c43bd62a72eda47497e0",
+        "checked": "9cc3c555f3960fd572c5c43bd62a72eda47497e0",
+        "at": "2026-12-04T11:34:41Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 247476,
+          "cached": 36357248,
+          "output": 64891,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 247476,
+          "cached": 36357248,
+          "output": 64891,
+          "turns": 2
+        }
+      }
     }
   },
   "tasks": [
