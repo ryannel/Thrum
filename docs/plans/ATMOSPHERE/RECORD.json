@@ -2004,7 +2004,7 @@
         {
           "verdict": "fail",
           "commit": "033bf34c6dd9826f5b30c4f916e7db65f707216f",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review-1.md",
           "items": {
             "WP20.1": "pass",
             "WP20.2": "fail",
@@ -2039,6 +2039,47 @@
             "turns": 1
           },
           "at": "2026-12-04T14:19:04Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "3d6a5c4004a91b9d90decaeddcdc5b0caad80da3",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "fail",
+            "WP20.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "The distant blocker search drops the dawn ridge shadow from the rock face on both Metal recipes",
+              "item": "WP20.2",
+              "different": "The earlier 6.290 h jump came from a short blocker replacing the ridge radius. That crossing is smooth. At 6.30035 h the expanded search misses the ridge and skips its still-partial visibility filter.",
+              "repeat": false
+            },
+            {
+              "name": "Hardware Chrome loses the remaining ridge shadow on the rock face at 6.30035 h",
+              "item": "WP20.3",
+              "different": "The repaired Chrome output is smooth at the former short-blocker switch near 6.290 h. A later consecutive pair now jumps as the distant ridge leaves the shared blocker search.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fixes the original ground-lighting steps at dawn and dusk and the previously reported rock-face jump at 6.290 h. At 6.30035 h, the east face of the foreground rock still brightens in one submission on both Metal recipes and hardware Chrome. The distant-blocker search loses the ridge while it still covers about 19% of the solar disk, so the two visual items fail.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 242587,
+            "cached": 20700928,
+            "output": 44326,
+            "turns": 1
+          },
+          "at": "2026-12-04T15:20:31Z"
         }
       ],
       "authorised": {
