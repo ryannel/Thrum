@@ -1254,7 +1254,7 @@
     {
       "id": "WP20",
       "name": "Ground and props light continuously as the low Sun crosses the lookout",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Red Dead Redemption 2 for long moving shadows and continuous dawn and dusk lighting. The retained SHOWCASE pairs identify where to look.",
       "items": [
         {
@@ -1274,7 +1274,7 @@
           "inspect": "1. With the WP20 candidate enabled, watch the held T2 dawn and dusk sequences at 1\u00d7. Does the lookout read as a naturally changing landscape at the work package bar? 2. Across both recorded solar windows, do the lit rock face and adjacent ground retain detail and change continuously through the stock brightness step? Do the sphere and rock keep their attached moving shadows? Compare consecutive scene-linear pairs at matching solar times with the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame. 3. With the same candidate enabled, inspect the two west-facing exit stops. Is the disk visible above the ridge at sunset-clear-sun (17.4 h)? At sunset-sun (17.9 h), does the ridge hide the disk while sky glow remains visible behind it?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP20/ridge/qualified/METAL.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md"
         },
         {
@@ -1284,26 +1284,12 @@
           "inspect": "1. With the WP20 candidate enabled, watch the held T2 dawn and dusk sequences at 1\u00d7. Does the lookout read as a naturally changing landscape at the work package bar? 2. Across both recorded solar windows, do the lit rock face and adjacent ground retain detail and change continuously through the stock brightness step? Do the sphere and rock keep their attached moving shadows? Compare consecutive scene-linear pairs at matching solar times with the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame. 3. With the same candidate enabled, inspect the two west-facing exit stops. Is the disk visible above the ridge at sunset-clear-sun (17.4 h)? At sunset-sun (17.9 h), does the ridge hide the disk while sky glow remains visible behind it?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP20/ridge/qualified/CHROME.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md"
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "The distant blocker search drops the dawn ridge shadow from the rock face on both Metal recipes",
-          "item": "WP20.2",
-          "different": "The earlier 6.290 h jump came from a short blocker replacing the ridge radius. That crossing is smooth. At 6.30035 h the expanded search misses the ridge and skips its still-partial visibility filter.",
-          "repeat": false
-        },
-        {
-          "name": "Hardware Chrome loses the remaining ridge shadow on the rock face at 6.30035 h",
-          "item": "WP20.3",
-          "different": "The repaired Chrome output is smooth at the former short-blocker switch near 6.290 h. A later consecutive pair now jumps as the distant ridge leaves the shared blocker search.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     }
   ]
 }

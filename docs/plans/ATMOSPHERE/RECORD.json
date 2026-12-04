@@ -2043,7 +2043,7 @@
         {
           "verdict": "fail",
           "commit": "3d6a5c4004a91b9d90decaeddcdc5b0caad80da3",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review-2.md",
           "items": {
             "WP20.1": "pass",
             "WP20.2": "fail",
@@ -2080,6 +2080,33 @@
             "turns": 1
           },
           "at": "2026-12-04T15:20:31Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "d9661ac2b695939ed336ce4dd4086e96f79e82a1",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "summary": "WP20 passes all three items. On Portable Metal, Apple Tile MetalFX, and hardware Chrome WebGPU, the sunward face of the foreground rock and the adjacent ground now gain and lose light progressively, including at the two previously failing dawn crossings. Both props keep their attached shadows, and all three targets show the Sun clear of the west ridge at 17.4 h and hidden at 17.9 h. [Lighting curves](WP20-review/d9661ac/curves.png) \u00b7 [Held-view playback](WP20-review/d9661ac/playback.jpg)",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 180280,
+            "cached": 9890432,
+            "output": 28352,
+            "turns": 1
+          },
+          "at": "2026-12-04T16:59:46Z"
         }
       ],
       "authorised": {
@@ -2113,6 +2140,13 @@
           "output": 267222,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d9661ac2b695939ed336ce4dd4086e96f79e82a1",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md",
+        "checked": "17a7c45897015212eae74bd5e6616843c7d6ff65",
+        "at": "2026-12-04T16:59:46Z"
       }
     }
   },
