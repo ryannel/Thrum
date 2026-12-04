@@ -229,21 +229,28 @@ def sources(log, output, game, env, isolate, packages, sdk, version, target, pin
     save(output, "sources.json", records)
 
 
-def native(log, output, tool, game, env, scratch, activator, pinned):
+def native(log, output, tool, game, env, activator, pinned):
+    # The window reads capture requests from the maker's folder. Retain the
+    # captures only after the sandboxed game has stopped using the handoff.
+    capture = game.parent / f"native-{'pinned' if pinned else 'portable'}"
+    capture.mkdir()
     live_log = output / "tool.log"
-    with process(live_log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run",
-                            "--proof-window", output, "--window-witness", output / "pid.txt"],
-                 game, env) as player:
-        pid = ready_window(live_log, output, player, activator)
-        before, moved = steering(output, player, "ship")
-        assert moved["world"]["pose"][0] > before["world"]["pose"][0] + 0.1
-        rows = (output / "pid.txt").read_text().splitlines()
-        capabilities = json.loads(next(row.removeprefix("capabilities ") for row in rows
-                                       if row.startswith("capabilities ")))
-        assert capabilities["backend"] == "Metal" and "Apple M3 Max" in capabilities["adapter"]
-        assert set(capabilities["admitted"]) & PINS == (PINS if pinned else set())
-        save(output, "capabilities.json", capabilities)
-        fixed_native(log, game, env, pid, output / "fixed", "registry ship", moved, "D")
+    try:
+        with process(live_log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run",
+                                "--proof-window", capture, "--window-witness", capture / "pid.txt"],
+                     game, env) as player:
+            pid = ready_window(live_log, capture, player, activator)
+            before, moved = steering(capture, player, "ship")
+            assert moved["world"]["pose"][0] > before["world"]["pose"][0] + 0.1
+            rows = (capture / "pid.txt").read_text().splitlines()
+            capabilities = json.loads(next(row.removeprefix("capabilities ") for row in rows
+                                           if row.startswith("capabilities ")))
+            assert capabilities["backend"] == "Metal" and "Apple M3 Max" in capabilities["adapter"]
+            assert set(capabilities["admitted"]) & PINS == (PINS if pinned else set())
+            save(capture, "capabilities.json", capabilities)
+            fixed_native(log, game, env, pid, capture / "fixed", "registry ship", moved, "D")
+    finally:
+        shutil.copytree(capture, output, dirs_exist_ok=True)
 
 
 def chrome(log, output, tool, game, env, scratch):
@@ -293,7 +300,7 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
             if target == HOST:
                 args = ["--no-default-features"] if name == "portable" else []
                 run(log, [*isolate, "cargo", "test", "--locked", *args], game, env)
-                native(log, output, tool, game, env, scratch, activator, name == "pinned")
+                native(log, output, tool, game, env, activator, name == "pinned")
             else:
                 chrome(log, output, tool, game, env, scratch)
         if target == HOST:

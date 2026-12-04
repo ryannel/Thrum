@@ -160,7 +160,7 @@ threads-required = 8
 
 [[profile.default.overrides]]
 # Exercises the native executor's pool on independent query rows.
-filter = 'package(thrum) & test(=rules::parallel_query_matches_the_serial_loop)'
+filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 threads-required = 4
 
 # Nextest uses the default profile's threads-required to schedule locally. Pass the
@@ -183,5 +183,5 @@ filter = 'package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matc
 run-extra-args = ["--thrum-merge-weight=8"]
 
 [[profile.merge-first.overrides]]
-filter = 'package(thrum) & test(=rules::parallel_query_matches_the_serial_loop)'
+filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 run-extra-args = ["--thrum-merge-weight=4"]
