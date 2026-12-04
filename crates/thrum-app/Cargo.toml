@@ -14,7 +14,9 @@ autotests = false
 # Native qualification captures use compressed spools. The SDK's window
 # and fixed-picture capture don't need them.
 default = ["qualification-compression"]
-qualification-compression = ["dep:zstd", "sha2/asm-aarch64"]
+# Keep SHA-2 tuning on the target dependency, not on this feature. Cargo
+# also resolves the feature alongside the non-Apple capture test dependencies.
+qualification-compression = ["dep:zstd"]
 pinned-metal = ["thrum-render/pinned-metal"]
 browser-capture = []
 interface = ["dep:thrum-ui", "objc2-app-kit/NSResponder", "objc2-app-kit/NSPasteboard"]
