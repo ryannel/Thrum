@@ -1,0 +1,6 @@
+{
+  "commit": "5ad6df8c92f65be892770f31bac4011902c19786",
+  "pushed_s": 1796108554,
+  "pushed_utc": "2026-12-01T07:02:34+00:00",
+  "command": "THRUM_MERGE_VERIFY=1 ./dev check"
+}

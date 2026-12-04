@@ -1,0 +1,289 @@
+[
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/clouds-wp26",
+    "pid": 61621,
+    "asked_s": 1796104551.4,
+    "got_s": 1796104551.4,
+    "released_s": 1796108554.6,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-wp4",
+    "pid": 7688,
+    "asked_s": 1796108555.0,
+    "got_s": 1796108555.0,
+    "released_s": 1796113969.4,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 47365,
+    "asked_s": 1796110147.2,
+    "got_s": 1796113969.6,
+    "released_s": 1796114229.4,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/clouds-wp26",
+    "pid": 92936,
+    "asked_s": 1796113969.8,
+    "got_s": 1796114229.6,
+    "released_s": 1796115776.9,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp28",
+    "pid": 35301,
+    "asked_s": 1796115777.3,
+    "got_s": 1796115777.3,
+    "released_s": 1796117473.4,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-wp4",
+    "pid": 91532,
+    "asked_s": 1796117473.6,
+    "got_s": 1796117473.6,
+    "released_s": 1796118666.2
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 69071,
+    "asked_s": 1796118667.9,
+    "got_s": 1796118667.9,
+    "released_s": 1796119267.0,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-wp4",
+    "pid": 16391,
+    "asked_s": 1796119267.5,
+    "got_s": 1796119267.5,
+    "released_s": 1796120176.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 47653,
+    "asked_s": 1796120177.8,
+    "got_s": 1796120177.8,
+    "released_s": 1796120596.1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp28",
+    "pid": 92192,
+    "asked_s": 1796120596.5,
+    "got_s": 1796120596.5,
+    "released_s": 1796122287.1,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/v1-frame-cost",
+    "pid": 51174,
+    "asked_s": 1796122287.5,
+    "got_s": 1796122287.5,
+    "released_s": 1796123126.4,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 33250,
+    "asked_s": 1796123127.0,
+    "got_s": 1796123127.0,
+    "released_s": 1796123351.1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/v1-frame-cost",
+    "pid": 353,
+    "asked_s": 1796123351.6,
+    "got_s": 1796123351.6,
+    "released_s": 1796123864.0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-wp4",
+    "pid": 20152,
+    "asked_s": 1796125638.4,
+    "got_s": 1796125638.4,
+    "released_s": 1796127347.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp28",
+    "pid": 12308,
+    "asked_s": 1796127349.3,
+    "got_s": 1796127349.3,
+    "released_s": 1796129655.2,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp28",
+    "pid": 27008,
+    "asked_s": 1796129655.8,
+    "got_s": 1796129655.8,
+    "released_s": 1796130199.1,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 76367,
+    "asked_s": 1796130199.5,
+    "got_s": 1796130199.5,
+    "released_s": 1796130765.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/v1-frame-cost",
+    "pid": 76069,
+    "asked_s": 1796133995.3,
+    "got_s": 1796133995.3,
+    "released_s": 1796133998.2
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 8749,
+    "asked_s": 1796135388.5,
+    "got_s": 1796135388.5,
+    "released_s": 1796136747.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp28",
+    "pid": 13731,
+    "asked_s": 1796136749.7,
+    "got_s": 1796136749.7,
+    "released_s": 1796137181.3,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 87740,
+    "asked_s": 1796137182.4,
+    "got_s": 1796137182.4,
+    "released_s": 1796139958.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 71852,
+    "asked_s": 1796139958.9,
+    "got_s": 1796139958.9,
+    "released_s": 1796142156.0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 95829,
+    "asked_s": 1796142156.6,
+    "got_s": 1796142156.6,
+    "released_s": 1796152049.5,
+    "exit": 1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 88286,
+    "asked_s": 1796152050.2,
+    "got_s": 1796152050.2,
+    "released_s": 1796156139.4
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/puddles",
+    "pid": 90757,
+    "asked_s": 1796156140.1,
+    "got_s": 1796156140.1,
+    "released_s": 1796162141.8,
+    "exit": 1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-baseline-guard-3089429a",
+    "pid": 22028,
+    "asked_s": 1796162142.3,
+    "got_s": 1796162142.3,
+    "released_s": 1796162202.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-baseline-guard-3089429a",
+    "pid": 88813,
+    "asked_s": 1796176727.5,
+    "got_s": 1796176727.5,
+    "released_s": 1796177221.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/baseline-guard-baseline-guard-3089429a",
+    "pid": 88975,
+    "asked_s": 1796177893.0,
+    "got_s": 1796177893.0,
+    "released_s": 1796178242.2
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 9922,
+    "asked_s": 1796180578.0,
+    "got_s": 1796180578.0,
+    "released_s": 1796180897.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 33979,
+    "asked_s": 1796182249.8,
+    "got_s": 1796182249.8,
+    "released_s": 1796182802.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 57809,
+    "asked_s": 1796185187.5,
+    "got_s": 1796185187.5,
+    "released_s": 1796186026.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 16563,
+    "asked_s": 1796186052.3,
+    "got_s": 1796186052.3,
+    "released_s": 1796186063.3
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/content-loop",
+    "pid": 24219,
+    "asked_s": 1796188806.6,
+    "got_s": 1796188806.6,
+    "released_s": 1796192359.8,
+    "exit": 0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time",
+    "pid": 37923,
+    "asked_s": 1796192360.3,
+    "got_s": 1796192360.3,
+    "released_s": 1796193848.9,
+    "exit": 0
+  }
+]

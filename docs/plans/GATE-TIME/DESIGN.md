@@ -1347,8 +1347,8 @@ A file's type does not make a push administrative. `tests/fixtures/game-ui/statu
 `v1-game` through its declared edge, and `tools/xtask/README.md` selects the whole workspace as part of a
 shared input, so an unbound push of either could have been a Rust landing. Every unbound push outside the
 rule reserves its slot, whatever it changes, and no later landing takes its place among the 20. Read again
-with that rule, the frozen post-WP22 window has no gap and keeps its 14 rows, its 578.4 s median and its 12
-overruns.
+with that rule, the [frozen post-WP22 fixture](../../../tests/fixtures/gate-time/post-WP22/) has no
+gap and keeps its 14 rows, its 578.4 s median and its 12 overruns.
 
 ### WP26 Overlap the workspace test build and test execution
 
@@ -1387,11 +1387,11 @@ for the broad rebuild. For each arm, apply the runner to both sides of the archi
 diff so the replay selects the original packages. Start both arms with equivalent cache contents
 and compare at similar outside builder load. Use the ordinary cache mode and full command in
 each pair. A timeline must show a selected case starting before the last workspace test target is
-ready on the broad rebuild. Compare end-to-end times
-and the selected first-pass identities and verdicts. Enable only after the median of the three
-corrected whole-command times is at most 300 s and the broad rebuild also improves against its
-paired control. If the trial misses, use its critical path to adjust the schedule before cutover.
-This is one rollout qualification. Ordinary landings supply the separate WP5 verdict.
+ready on the broad rebuild. At review, match the selected first-pass cases and required checks
+in each pair and confirm all six commands passed. Enable when the revised runner saves time over
+the three complete commands in total and the broad rebuild finishes sooner than its paired control.
+Use the paired logs to attribute the saving. WP5.1 applies the five-minute bounds to the first
+20 ordinary Rust landings after the enabling push.
 
 Add `post-WP26` to the collector before cutover. The live collector pins the actual enabling
 main push even if it is a batch. Exercise expiry with this fourth marker and verify that the

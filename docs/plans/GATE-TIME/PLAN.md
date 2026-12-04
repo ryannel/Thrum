@@ -101,17 +101,18 @@ replaces that with the by-name derivation, whose reason the design gives.
 ## WP25 A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count
 
 The cache's size and eviction are in `scripts/merge_verify.py`, the collector's window list in
-`scripts/merge_check_archive.py` and the reader in `scripts/verify_merge_window.py`. WP25.1's check reads the
-package-selected check's two output streams from `narrow.stdout` and `narrow.stderr` in this work package's
-evidence folder. This landing opened the historical `post-WP25` window.
+`scripts/merge_check_archive.py` and the reader in `scripts/verify_merge_window.py`. For WP25.1,
+compare the package selection with Cargo’s compile lines before first dispatch in the paired run logs.
+WP25.2 replays the frozen December 2 window from `tests/fixtures/gate-time/post-WP22/`.
+This landing opened the historical `post-WP25` window.
 [Cache and window work](DESIGN.md#wp25-keep-the-test-build-between-checks-and-open-the-next-window)
 
 ## WP26 Selected tests start while the remaining workspace test binaries build
 
 Use the [three qualification changes](DESIGN.md#wp26-overlap-the-workspace-test-build-and-test-execution)
-to compare the existing and revised runner under ordinary builder load. Keep the matched logs and the
-three pairs of whole-command times in `WP26/qualification.json` in the evidence folder. Each key is the
-short push ID named in WP26.2, with `before_seconds` and `after_seconds` taken from the complete commands.
+to compare the existing and revised runner under comparable builder load. Keep the six full command logs
+for review. Read the elapsed time and exit status from each, compare the three-run totals, and compare the
+broad rebuild with its paired control.
 Prepare retention before enabling the qualified runner. Record the enabling main push and UTC time in
 `WP5/post-WP26/activation.json` and check them against the live collector.
 

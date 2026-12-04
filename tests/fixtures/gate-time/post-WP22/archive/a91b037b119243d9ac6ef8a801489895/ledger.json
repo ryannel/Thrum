@@ -1,0 +1,13 @@
+{
+  "id": "a91b037b119243d9ac6ef8a801489895",
+  "row": {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796129656.8,
+    "seconds": 537.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e9fa4955af9b32488fed8847-7bbd97d5869220e8-27008-1796130194589310000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e9fa4955af9b32488fed8847-7bbd97d5869220e8-27008-1796130194589310000.stderr",
+    "role": "build"
+  }
+}

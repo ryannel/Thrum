@@ -1,0 +1,882 @@
+[
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796106287.3,
+    "seconds": 853.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/983c10e7b53eccaedd139796-7bbd97d5869220e8-61621-1796107140535307000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/983c10e7b53eccaedd139796-7bbd97d5869220e8-61621-1796107140535307000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796108556.7,
+    "seconds": 1514.3,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/1c9dcb3b70dd363cb0cdd1d6-7bbd97d5869220e8-7688-1796110070967162000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/1c9dcb3b70dd363cb0cdd1d6-7bbd97d5869220e8-7688-1796110070967162000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796110071.6,
+    "seconds": 1736.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e618c1be6a261323b86c4621-7bbd97d5869220e8-7688-1796111807722638000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e618c1be6a261323b86c4621-7bbd97d5869220e8-7688-1796111807722638000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796111808.4,
+    "seconds": 533.3,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/32e63471ef2fe940aa262308-7bbd97d5869220e8-7688-1796112341713527000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/32e63471ef2fe940aa262308-7bbd97d5869220e8-7688-1796112341713527000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796112342.2,
+    "seconds": 1327.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/89e652e6ce3d7bf751a2512e-7bbd97d5869220e8-7688-1796113670131800000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/89e652e6ce3d7bf751a2512e-7bbd97d5869220e8-7688-1796113670131800000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796113670.6,
+    "seconds": 294.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc475f2cf345b6247dd17361-7bbd97d5869220e8-7688-1796113965437575000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc475f2cf345b6247dd17361-7bbd97d5869220e8-7688-1796113965437575000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796114044.2,
+    "seconds": 1683.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/acf6e0f2944bfcbb55544faf-7bbd97d5869220e8-36931-1796115728022962000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/acf6e0f2944bfcbb55544faf-7bbd97d5869220e8-36931-1796115728022962000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796114230.9,
+    "seconds": 1540.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/6b9c91b4b458f9276ebd74d1-7bbd97d5869220e8-92936-1796115771497654000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/6b9c91b4b458f9276ebd74d1-7bbd97d5869220e8-92936-1796115771497654000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796115779.3,
+    "seconds": 1688.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/2e6384fa0d0172127fe8af54-7bbd97d5869220e8-35301-1796117467481529000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/2e6384fa0d0172127fe8af54-7bbd97d5869220e8-35301-1796117467481529000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796115712.4,
+    "seconds": 1800.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/changed-7bbd97d5869220e8-1277-1796117512849485000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/changed-7bbd97d5869220e8-1277-1796117512849485000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796117835.6,
+    "seconds": 531.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ebd4044751b1246b3b91cf2d-7bbd97d5869220e8-90691-1796118366608196000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ebd4044751b1246b3b91cf2d-7bbd97d5869220e8-90691-1796118366608196000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796117474.4,
+    "seconds": 1191.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/3a479f15e483cb0c5c3f305a-7bbd97d5869220e8-91532-1796118666211991000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/3a479f15e483cb0c5c3f305a-7bbd97d5869220e8-91532-1796118666211991000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796118669.0,
+    "seconds": 595.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fe4397c6d8899c8c91868cf2-7bbd97d5869220e8-69071-1796119264117116000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fe4397c6d8899c8c91868cf2-7bbd97d5869220e8-69071-1796119264117116000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796119268.3,
+    "seconds": 908.3,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/076e9070e6e771cd47c59428-7bbd97d5869220e8-16391-1796120176590669000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/076e9070e6e771cd47c59428-7bbd97d5869220e8-16391-1796120176590669000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796120178.7,
+    "seconds": 415.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/eb26c5d3d3a63a512095a2e0-7bbd97d5869220e8-47653-1796120593608055000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/eb26c5d3d3a63a512095a2e0-7bbd97d5869220e8-47653-1796120593608055000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796120598.0,
+    "seconds": 375.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/1dd503674c7415e149f4aaf3-7bbd97d5869220e8-92192-1796120973595621000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/1dd503674c7415e149f4aaf3-7bbd97d5869220e8-92192-1796120973595621000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796119842.0,
+    "seconds": 1585.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/5b0122949900723c14c9657a-7bbd97d5869220e8-27922-1796121427589183000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/5b0122949900723c14c9657a-7bbd97d5869220e8-27922-1796121427589183000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796120974.0,
+    "seconds": 651.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/57d48f3e7d54948b78db2246-7bbd97d5869220e8-92192-1796121625523801000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/57d48f3e7d54948b78db2246-7bbd97d5869220e8-92192-1796121625523801000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796121626.1,
+    "seconds": 494.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b80eea4611422951d4895475-7bbd97d5869220e8-92192-1796122120843707000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b80eea4611422951d4895475-7bbd97d5869220e8-92192-1796122120843707000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796122121.2,
+    "seconds": 162.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/60ce2db6330c87dfe1c3af79-7bbd97d5869220e8-92192-1796122283294918000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/60ce2db6330c87dfe1c3af79-7bbd97d5869220e8-92192-1796122283294918000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796122288.4,
+    "seconds": 494.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/df9e5402e38be281925ed79d-7bbd97d5869220e8-51174-1796122782829072000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/df9e5402e38be281925ed79d-7bbd97d5869220e8-51174-1796122782829072000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796122783.2,
+    "seconds": 339.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/78e13870722d6c6cad71f84e-7bbd97d5869220e8-51174-1796123122385302000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/78e13870722d6c6cad71f84e-7bbd97d5869220e8-51174-1796123122385302000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796123127.7,
+    "seconds": 219.7,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/289c356e786a9c093f1d275a-7bbd97d5869220e8-33250-1796123347376362000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/289c356e786a9c093f1d275a-7bbd97d5869220e8-33250-1796123347376362000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796123352.2,
+    "seconds": 506.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/25cd2507622bfd405cf1fed3-7bbd97d5869220e8-353-1796123859129753000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/25cd2507622bfd405cf1fed3-7bbd97d5869220e8-353-1796123859129753000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796126122.1,
+    "seconds": 600.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/7607822ee19e31195127ca48-7bbd97d5869220e8-64499-1796126722500022000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/7607822ee19e31195127ca48-7bbd97d5869220e8-64499-1796126722500022000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796126651.9,
+    "seconds": 600.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b7ecb26f8628f3118fb57a6d-7bbd97d5869220e8-82266-1796127252843634000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b7ecb26f8628f3118fb57a6d-7bbd97d5869220e8-82266-1796127252843634000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796125639.1,
+    "seconds": 1708.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9dc1e97b06791165141f4c1f-7bbd97d5869220e8-20152-1796127347661205000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9dc1e97b06791165141f4c1f-7bbd97d5869220e8-20152-1796127347661205000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796127350.7,
+    "seconds": 882.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e71a6d92340a7c25c54d40ff-7bbd97d5869220e8-12308-1796128232673091000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e71a6d92340a7c25c54d40ff-7bbd97d5869220e8-12308-1796128232673091000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796127416.1,
+    "seconds": 827.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fa7f3a2aa1090ce23d4fb9b1-7bbd97d5869220e8-51985-1796128243456742000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fa7f3a2aa1090ce23d4fb9b1-7bbd97d5869220e8-51985-1796128243456742000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796128233.1,
+    "seconds": 245.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/cceb498a3ed434d614d633e8-7bbd97d5869220e8-12308-1796128478916624000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/cceb498a3ed434d614d633e8-7bbd97d5869220e8-12308-1796128478916624000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796128479.5,
+    "seconds": 617.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/c4c55ea7295c178eccaf19d3-7bbd97d5869220e8-12308-1796129096495256000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/c4c55ea7295c178eccaf19d3-7bbd97d5869220e8-12308-1796129096495256000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796129096.8,
+    "seconds": 556.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ba19c9d1ded25af6ce2294f2-7bbd97d5869220e8-12308-1796129652943331000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ba19c9d1ded25af6ce2294f2-7bbd97d5869220e8-12308-1796129652943331000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796129656.8,
+    "seconds": 537.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e9fa4955af9b32488fed8847-7bbd97d5869220e8-27008-1796130194589310000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/e9fa4955af9b32488fed8847-7bbd97d5869220e8-27008-1796130194589310000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796130200.4,
+    "seconds": 561.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/47954fd36553337c4f8f6949-7bbd97d5869220e8-76367-1796130761974229000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/47954fd36553337c4f8f6949-7bbd97d5869220e8-76367-1796130761974229000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796133060.1,
+    "seconds": 167.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/dd9961db5d0ec04a7590160e-7bbd97d5869220e8-3991-1796133227530202000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/dd9961db5d0ec04a7590160e-7bbd97d5869220e8-3991-1796133227530202000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796133274.8,
+    "seconds": 394.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc42f8a75faa203cf7bb8d78-7bbd97d5869220e8-18779-1796133668808235000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc42f8a75faa203cf7bb8d78-7bbd97d5869220e8-18779-1796133668808235000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796135389.3,
+    "seconds": 1358.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-8749-1796136747414364000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-8749-1796136747414364000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796136180.6,
+    "seconds": 600.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc42f8a75faa203cf7bb8d78-7bbd97d5869220e8-21817-1796136781460183000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc42f8a75faa203cf7bb8d78-7bbd97d5869220e8-21817-1796136781460183000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796136751.6,
+    "seconds": 424.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/802421d3ea14b42e78542c82-7bbd97d5869220e8-13731-1796137176177240000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/802421d3ea14b42e78542c82-7bbd97d5869220e8-13731-1796137176177240000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796136809.7,
+    "seconds": 1200.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/295c1c96d3970bf4d426cfef-7bbd97d5869220e8-77016-1796138010076604000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/295c1c96d3970bf4d426cfef-7bbd97d5869220e8-77016-1796138010076604000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796137184.0,
+    "seconds": 1072.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/6318d1d53ce0b4b2440bb655-7bbd97d5869220e8-87740-1796138256923803000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/6318d1d53ce0b4b2440bb655-7bbd97d5869220e8-87740-1796138256923803000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796138257.3,
+    "seconds": 887.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-87740-1796139144416872000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-87740-1796139144416872000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796139145.4,
+    "seconds": 813.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc42f8a75faa203cf7bb8d78-7bbd97d5869220e8-87740-1796139958490585000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/fc42f8a75faa203cf7bb8d78-7bbd97d5869220e8-87740-1796139958490585000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796139960.8,
+    "seconds": 356.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/816cb66797efc897097cd1ef-7bbd97d5869220e8-71852-1796140317154639000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/816cb66797efc897097cd1ef-7bbd97d5869220e8-71852-1796140317154639000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796140318.3,
+    "seconds": 362.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/0ac6e953847bb1fc8bb3e0a0-7bbd97d5869220e8-71852-1796140680393085000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/0ac6e953847bb1fc8bb3e0a0-7bbd97d5869220e8-71852-1796140680393085000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796140681.0,
+    "seconds": 273.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/f54c4bde612012381395f822-7bbd97d5869220e8-71852-1796140954504855000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/f54c4bde612012381395f822-7bbd97d5869220e8-71852-1796140954504855000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796140955.4,
+    "seconds": 954.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/bf76eda1546f8fc2a161ef43-7bbd97d5869220e8-71852-1796141909852643000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/bf76eda1546f8fc2a161ef43-7bbd97d5869220e8-71852-1796141909852643000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796141910.7,
+    "seconds": 245.3,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/aa29d51fd9a2cf0d2d5d9f90-7bbd97d5869220e8-71852-1796142156012597000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/aa29d51fd9a2cf0d2d5d9f90-7bbd97d5869220e8-71852-1796142156012597000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796139958.6,
+    "seconds": 2336.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/295c1c96d3970bf4d426cfef-7bbd97d5869220e8-43857-1796142295109958000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/295c1c96d3970bf4d426cfef-7bbd97d5869220e8-43857-1796142295109958000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796141195.5,
+    "seconds": 1800.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/64f2fc935f10b45c49bbefbb-7bbd97d5869220e8-65769-1796142996008618000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/64f2fc935f10b45c49bbefbb-7bbd97d5869220e8-65769-1796142996008618000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796142159.2,
+    "seconds": 2908.7,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b9783ca13a6e86b8f53317ec-7bbd97d5869220e8-95829-1796145067841591000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b9783ca13a6e86b8f53317ec-7bbd97d5869220e8-95829-1796145067841591000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796144644.9,
+    "seconds": 457.7,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/02bec7d212a4ce96c5e148a5-7bbd97d5869220e8-37537-1796145102609891000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/02bec7d212a4ce96c5e148a5-7bbd97d5869220e8-37537-1796145102609891000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796145530.3,
+    "seconds": 562.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/c46d8269dc8a7fe1367bd2d7-7bbd97d5869220e8-19537-1796146093121873000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/c46d8269dc8a7fe1367bd2d7-7bbd97d5869220e8-19537-1796146093121873000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796145963.9,
+    "seconds": 600.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/changed-7bbd97d5869220e8-37777-1796146564149512000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/changed-7bbd97d5869220e8-37777-1796146564149512000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796145068.5,
+    "seconds": 1789.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/d974d1c1815de8885020f71a-7bbd97d5869220e8-95829-1796146857637005000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/d974d1c1815de8885020f71a-7bbd97d5869220e8-95829-1796146857637005000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796146615.1,
+    "seconds": 540.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/195b4c1c113ea3575451ad52-7bbd97d5869220e8-47085-1796147155374203000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/195b4c1c113ea3575451ad52-7bbd97d5869220e8-47085-1796147155374203000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796146858.2,
+    "seconds": 1734.8,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-95829-1796148592912226000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-95829-1796148592912226000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796148593.4,
+    "seconds": 1412.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/64f2fc935f10b45c49bbefbb-7bbd97d5869220e8-95829-1796150005613363000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/64f2fc935f10b45c49bbefbb-7bbd97d5869220e8-95829-1796150005613363000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796148510.4,
+    "seconds": 1863.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9bd6f25526925372b568e60d-7bbd97d5869220e8-12496-1796150373360946000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9bd6f25526925372b568e60d-7bbd97d5869220e8-12496-1796150373360946000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796150006.1,
+    "seconds": 1076.7,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/8ff90163ed54cd6fa642099e-7bbd97d5869220e8-95829-1796151082835269000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/8ff90163ed54cd6fa642099e-7bbd97d5869220e8-95829-1796151082835269000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796151083.1,
+    "seconds": 964.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/295c1c96d3970bf4d426cfef-7bbd97d5869220e8-95829-1796152047274233000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/295c1c96d3970bf4d426cfef-7bbd97d5869220e8-95829-1796152047274233000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796152053.4,
+    "seconds": 288.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/0f0b25213fb2be353266c1a4-7bbd97d5869220e8-88286-1796152341580169000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/0f0b25213fb2be353266c1a4-7bbd97d5869220e8-88286-1796152341580169000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796152342.6,
+    "seconds": 186.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/48c17bd4ec4bc25fce5b7109-7bbd97d5869220e8-88286-1796152529132660000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/48c17bd4ec4bc25fce5b7109-7bbd97d5869220e8-88286-1796152529132660000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796152529.8,
+    "seconds": 1377.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/7aec98c4979cbf135bf693af-7bbd97d5869220e8-88286-1796153907693451000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/7aec98c4979cbf135bf693af-7bbd97d5869220e8-88286-1796153907693451000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796153907.9,
+    "seconds": 1650.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/2707f71126112f2c7aabde5b-7bbd97d5869220e8-88286-1796155557893837000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/2707f71126112f2c7aabde5b-7bbd97d5869220e8-88286-1796155557893837000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796155558.1,
+    "seconds": 578.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/2707f71126112f2c7aabde5b-7bbd97d5869220e8-88286-1796156136335036000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/2707f71126112f2c7aabde5b-7bbd97d5869220e8-88286-1796156136335036000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796156144.6,
+    "seconds": 1651.7,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/4c8582fb4e2cc1d5f74e35b9-7bbd97d5869220e8-90757-1796157796313307000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/4c8582fb4e2cc1d5f74e35b9-7bbd97d5869220e8-90757-1796157796313307000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796157798.1,
+    "seconds": 1714.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/138097c720b8f5fdf683c883-7bbd97d5869220e8-90757-1796159512149256000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/138097c720b8f5fdf683c883-7bbd97d5869220e8-90757-1796159512149256000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796158785.6,
+    "seconds": 1200.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/729ebcd2b57de48136aec14c-7bbd97d5869220e8-36816-1796159986062650000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/729ebcd2b57de48136aec14c-7bbd97d5869220e8-36816-1796159986062650000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796159513.7,
+    "seconds": 941.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/dd474ad3588622b676629768-7bbd97d5869220e8-90757-1796160454960311000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/dd474ad3588622b676629768-7bbd97d5869220e8-90757-1796160454960311000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796160044.7,
+    "seconds": 976.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/41dff761543623c390dc51ee-7bbd97d5869220e8-45942-1796161020765475000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/41dff761543623c390dc51ee-7bbd97d5869220e8-45942-1796161020765475000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796160456.9,
+    "seconds": 1594.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/66ede7f42399ef3d98ec3ef8-7bbd97d5869220e8-90757-1796162051458043000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/66ede7f42399ef3d98ec3ef8-7bbd97d5869220e8-90757-1796162051458043000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796176728.1,
+    "seconds": 490.9,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9e140d8fa3826fa20bb88fc3-7bbd97d5869220e8-88813-1796177219073949000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9e140d8fa3826fa20bb88fc3-7bbd97d5869220e8-88813-1796177219073949000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796177893.7,
+    "seconds": 346.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/8353d11c39f145aef79576c5-7bbd97d5869220e8-88975-1796178239860531000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/8353d11c39f145aef79576c5-7bbd97d5869220e8-88975-1796178239860531000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796180599.2,
+    "seconds": 296.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9fc01c56b8537817408d9338-7bbd97d5869220e8-9922-1796180895312612000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/9fc01c56b8537817408d9338-7bbd97d5869220e8-9922-1796180895312612000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796182259.8,
+    "seconds": 522.0,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/a17a709f888a8c1cad2b2ae7-7bbd97d5869220e8-33979-1796182781773691000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/a17a709f888a8c1cad2b2ae7-7bbd97d5869220e8-33979-1796182781773691000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796185207.9,
+    "seconds": 796.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/3920eb4c4b90573ec09f247a-7bbd97d5869220e8-57809-1796186003930290000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/3920eb4c4b90573ec09f247a-7bbd97d5869220e8-57809-1796186003930290000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 143,
+    "started_s": 1796188805.5,
+    "seconds": 286.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-24218-1796189091856081000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/71113909a590d9cda4f14269-7bbd97d5869220e8-24218-1796189091856081000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796189650.9,
+    "seconds": 900.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/6636c3cd0ea2289fa63a8258-7bbd97d5869220e8-79278-1796190551137073000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/6636c3cd0ea2289fa63a8258-7bbd97d5869220e8-79278-1796190551137073000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796188809.3,
+    "seconds": 2185.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/0da2664a2b12608c5055877c-7bbd97d5869220e8-24219-1796190994797114000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/0da2664a2b12608c5055877c-7bbd97d5869220e8-24219-1796190994797114000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796189814.4,
+    "seconds": 1800.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/18d076d8a02bf59c13a4a747-7bbd97d5869220e8-8924-1796191615017470000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/18d076d8a02bf59c13a4a747-7bbd97d5869220e8-8924-1796191615017470000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796190995.2,
+    "seconds": 1360.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/5aa7dd2e41598b1a4f47a8bd-7bbd97d5869220e8-24219-1796192355650419000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/5aa7dd2e41598b1a4f47a8bd-7bbd97d5869220e8-24219-1796192355650419000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796192369.1,
+    "seconds": 65.4,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b26d7278760f4e970ce6896c-7bbd97d5869220e8-37923-1796192434542940000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/b26d7278760f4e970ce6896c-7bbd97d5869220e8-37923-1796192434542940000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "started_s": 1796192435.1,
+    "seconds": 649.7,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/4d698d9c6392c020d4ea52be-7bbd97d5869220e8-37923-1796193084728087000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/4d698d9c6392c020d4ea52be-7bbd97d5869220e8-37923-1796193084728087000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796193086.3,
+    "seconds": 194.6,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ccfe8c8648d99bd3ceaee7a3-7bbd97d5869220e8-37923-1796193280885869000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ccfe8c8648d99bd3ceaee7a3-7bbd97d5869220e8-37923-1796193280885869000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 1,
+    "started_s": 1796193281.1,
+    "seconds": 563.2,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ddc95943bf3be890873dec80-7bbd97d5869220e8-37923-1796193844355143000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/ddc95943bf3be890873dec80-7bbd97d5869220e8-37923-1796193844355143000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796193895.5,
+    "seconds": 600.1,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/f1adda4cb6cb114ad36e3833-7bbd97d5869220e8-33560-1796194495577275000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/f1adda4cb6cb114ad36e3833-7bbd97d5869220e8-33560-1796194495577275000.stderr",
+    "role": "build"
+  },
+  {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 124,
+    "started_s": 1796194324.6,
+    "seconds": 1200.5,
+    "lock": null,
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/f1adda4cb6cb114ad36e3833-7bbd97d5869220e8-42221-1796195525013555000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/f1adda4cb6cb114ad36e3833-7bbd97d5869220e8-42221-1796195525013555000.stderr",
+    "role": "build"
+  }
+]

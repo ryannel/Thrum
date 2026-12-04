@@ -439,3 +439,13 @@
   selected test execution, with paired Mac qualification on three archived changes before activation.
   WP5.1 judges the first 20 ordinary Rust landings after that enabling push at the original bounds.
   Took the wording suggestion in WP24’s design to distinguish a dotted module import from a spelled filename.
+
+- 2026-12-04 Design review at `a862bf5f742d`, Must Fix 1. WP26.2 qualifies the runner when the
+  three paired whole-command replays save time in total and the broad rebuild beats its control
+  under comparable builder load. WP5.1 applies both five-minute bounds to the first 20 ordinary
+  Rust landings after activation.
+- 2026-12-04 Must Fix 2. WP26.2 compares the six elapsed times at review from the full command logs.
+  WP14.2, WP22.2 and WP25.1 likewise use reviewer questions for their one-time run comparisons.
+  WP25.2 now runs the tracked verifier on the bundled December 2 post-WP22 inputs. The bundle
+  reproduces the full frozen audit through `8300f8a01`, with 14 landings, a 578.4 s median,
+  12 over 300 s and zero gaps.
