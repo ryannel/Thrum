@@ -103,3 +103,9 @@ Stop rules, for every work package:
 Review the two producer candidates on their integrated shipping selection before promoting the default.
 Record the disposition of all five sets and share the hashes with ATMOSPHERE.
 [Owner review and landing](DESIGN.md#reviewing-the-exit-sun-references-wp17)
+
+## WP18 The reviewed exit lighting and SDR highlights ship with verified references
+
+Compare matched samples from the individual and combined repairs. Activate the reviewed defaults with
+their exact-reference disposition and give SHOWCASE the shipping revision.
+[Activation and verification](DESIGN.md#promoting-the-integrated-exit-repairs-wp18)

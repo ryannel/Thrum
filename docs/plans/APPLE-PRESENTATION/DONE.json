@@ -1482,6 +1482,77 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP24",
+      "name": "The bright core of the setting Sun retains detail in SDR on Mac and Chrome",
+      "status": "not_started",
+      "quality_bar": "Red Dead Redemption 2 for a compact bright Sun, graded edge and coloured haze over an open landscape. The WP22 Apple headroom-two sunset and noon glint control the extended-range look.",
+      "items": [
+        {
+          "id": "WP24.1",
+          "statement": "At the 32 measured core positions the shoulder carries distinct, ordered input highlights into undithered 8-bit SDR. The H=1 float path agrees within one code. Guard: the display transform sweep covers the measured inputs at output precision alongside the existing knee, monotonicity, bounds and H=2 cases.",
+          "target": "mac-metal",
+          "ask": "Does the guard exercise the actual display shader with the retained colours and their exposure? Do read-back codes distinguish brighter and dimmer samples in the interior with dither off? Does the H=1 comparison use undithered SDR, and does H=2 preserve the measured post-MetalFX core?",
+          "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --test edr_transform --no-tests=fail",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.2",
+          "statement": "On Portable Metal the submitted SDR sunset retains a visible gradient across the formerly white core. Record: matched clear-Sun, noon, twilight and night submissions.",
+          "target": "mac-metal",
+          "inspect": "1. At player size in T2 fixed stills, does the whole Portable Metal sunset read as a bright setting Sun over the valley? 2. At the same 32 positions in the native SDR pixels, does the interior follow the gradient in the exposed input, with a graded rim and halo? 3. Do the noon glint and shaded ground retain their form and do twilight and night retain their dark detail? 4. In the actual Apple H=2 float submission, do the bright graded core and edge still read clearly?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.3",
+          "statement": "On hardware Chrome the submitted SDR sunset retains a visible gradient across the formerly white core. Record: matched clear-Sun, noon, twilight and night submissions.",
+          "target": "chrome-webgpu",
+          "inspect": "1. At player size in T2 fixed stills, does the whole hardware Chrome sunset read as a bright setting Sun over the valley? 2. At the same 32 positions in the native SDR pixels, does the interior follow the gradient in the exposed input, with a graded rim and halo? 3. Do the noon glint and shaded ground retain their form and do twilight and night retain their dark detail?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP25",
+      "name": "Distant scatter stays steady in the held Chrome view",
+      "status": "not_started",
+      "depends_on": [
+        "ATMOSPHERE:WP22"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for stable distant silhouettes under moving light. The integrated Chrome held-day sequence identifies the affected scatter.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "Matched Chrome controls locate the first stage that produces or removes the recurring bright flecks. Record: consecutive current-input, reconstructed and submitted frames with the shell and accepted-history identities.",
+          "target": "chrome-webgpu",
+          "ask": "At the patches near ticks 964 and 968, do paired arms at the same scale, jitter and history distinguish scene lighting, reconstruction and a skipped or mismatched shell submission? Does the evidence establish which correction clears the flecks? For each low-Sun jump WP22 traced to presentation, do the repaired output and consecutive input pair now show the same continuous transition on the affected rows?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP25.2",
+          "statement": "The corrected Chrome held day resolves the distant scatter without recurring square flashes. Record: hardware Chrome T2 realtime at the authored rate and matching Portable Metal controls.",
+          "target": "chrome-webgpu",
+          "inspect": "1. At player size and 1\u00d7, does the landscape remain steady as low light crosses the scatter? 2. In consecutive native crops around ticks 964 and 968, do the dark objects keep their silhouettes as the light moves? 3. Do the same objects remain visible on both portable rows and do moving balloon edges stay sharp without a trail in the flythrough excerpt?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP17",
       "name": "The valley holds the display's full 120 Hz at full screen on the built-in display",
       "status": "not_started",

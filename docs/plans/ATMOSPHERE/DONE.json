@@ -1290,6 +1290,72 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 1
+    },
+    {
+      "id": "WP21",
+      "name": "The moonless exit shows depth from the near ground to the ridge",
+      "status": "not_started",
+      "quality_bar": "Red Dead Redemption 2 for a dark open-country night with readable layers of land beneath a starry sky.",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "The near ground, middle slope and far ridge read at different depths on Apple Metal at H=2 and Portable Metal in SDR. Record: matched night, twilight and noon T2 fixed views.",
+          "target": "mac-metal",
+          "inspect": "1. At player size, does night-upslope on Apple Metal at H=2 and Portable Metal in SDR read as a moonless valley with land receding into distance? 2. Can the viewer place a near prop against its ground, distinguish the middle slope and follow the distant ridge? 3. Do the stars, horizon gradient and dark balloons remain distinct, and do the twilight and noon controls preserve their lighting? Inspect native ground crops alongside the whole frames.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP21.2",
+          "statement": "The near ground, middle slope and far ridge read at different depths on hardware Chrome SDR. Record: matched night, twilight and noon T2 fixed views.",
+          "target": "chrome-webgpu",
+          "inspect": "1. At player size, does night-upslope on hardware Chrome SDR read as a moonless valley with land receding into distance? 2. Can the viewer place a near prop against its ground, distinguish the middle slope and follow the distant ridge? 3. Do the stars, horizon gradient and dark balloons remain distinct, and do the twilight and noon controls preserve their lighting? Inspect native ground crops alongside the whole frames.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP22",
+      "name": "The ridge at dawn and the foreground at dusk change light continuously at the authored rate",
+      "status": "not_started",
+      "quality_bar": "Red Dead Redemption 2 for continuous moving sunlight and attached long shadows across open ground at dawn and dusk.",
+      "items": [
+        {
+          "id": "WP22.1",
+          "statement": "The current full-rate release sweep locates the first discontinuity at the dawn ridge and dusk foreground. Record: isolated and restored terms at both receivers with consecutive submission identities and timing.",
+          "target": "mac-metal",
+          "ask": "Do fresh matched controls explain the release change at ticks 345\u2013346 and 915\u2013917 separately? Does the corrected light advance continuously across each receiver with shadows and air enabled? For a residual introduced by presentation, do the matched scene-linear and displayed crops identify the handoff to WP25?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP22.2",
+          "statement": "At the original held-day sweep speed the scene lighting at both low-Sun transitions is continuous on Apple and Portable Metal. Record: T2 realtime with native consecutive crops and intervals through both windows and fixed west-stop controls.",
+          "target": "mac-metal",
+          "inspect": "1. At player size and 1\u00d7 on Apple and Portable Metal, does low sunlight move continuously across the held landscape? 2. Around ticks 345\u2013346 does the lit edge travel across the ridge, and around 915\u2013917 does the foreground pass into shade without a flash? 3. Do long shadows stay attached, with the clear setting disk above the west ridge at 17.4 h and hidden at 17.9 h? If the final output steps, inspect the matched scene-linear sequence and locate the first discontinuity for WP25.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP22.3",
+          "statement": "At the original held-day sweep speed the scene lighting at both low-Sun transitions is continuous on hardware Chrome. Record: T2 realtime with native consecutive crops and intervals through both windows and fixed west-stop controls.",
+          "target": "chrome-webgpu",
+          "inspect": "1. At player size and 1\u00d7 on hardware Chrome, does low sunlight move continuously across the held landscape? 2. Around ticks 345\u2013346 does the lit edge travel across the ridge, and around 915\u2013917 does the foreground pass into shade without a flash? 3. Do long shadows stay attached, with the clear setting disk above the west ridge at 17.4 h and hidden at 17.9 h? If the final output steps, inspect the matched scene-linear sequence and locate the first discontinuity for WP25.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

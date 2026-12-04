@@ -612,3 +612,18 @@ candidate switches and align the metered storage range in the render specificati
 references and registry together using the [exit Sun ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
 and the [refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard).
 Give APPLE-PRESENTATION and SHOWCASE the landed revision and the matched controls.
+
+## Promoting the integrated exit repairs (WP18)
+
+Apply the [WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake) after APPLE-PRESENTATION WP24
+and WP25 and ATMOSPHERE WP21 and WP22. Compare the current registered default, each producer selection
+and the combined selection where they differ. Use WP17's sample identities. In particular an SDR-only
+change must reproduce the input colour and exposure exactly, and a lighting change must explain its
+scene-linear difference before any downstream display difference is accepted. Verify retained exposure
+values against the applicable single-producer arm. Use the integrated WP8 checkpoint to review the exit
+and the registered valley for exact verification. These scenes have different roots.
+
+Inspect the shipping combination at the two west stops, night and the two full-rate transitions, and
+the held Chrome fleck positions. Then promote the reviewed defaults, retire temporary selections, and
+align the render specification with the display operator that ships. Return the landing revision,
+the per-set disposition and the matched controls to SHOWCASE.

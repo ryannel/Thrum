@@ -6,15 +6,15 @@
 | 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
-| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17 |
+| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24 and WP25 and ATMOSPHERE WP21 and WP22 for WP18 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22 |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and SIM-3D WP3 for route streaming in WP10 |
-| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting |
+| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 |
@@ -1344,6 +1344,38 @@ PLATFORM-RUNTIME-MAC WP5 integrates this policy in the ordinary window. SHOWCASE
 owners and the three Sun owners’ packages before requesting its attended retake. APPLE-PRESENTATION’s
 full-screen WP17 stays after V1.
 [Matched runs and delivery order](../../.orchestrate/evidence/SHOWCASE/WP8/mac-deferred-trial/README.md)
+
+<a id="ruling-on-the-wp8-retake"></a>
+
+**The five open exit inspections, 4 December 2026.** The handoff at `ccf6279a8b7a` records submissions from
+`6212c6c7f46a`. Use that release's cook, layout, capture fixes and temporal shader when reproducing these faults.
+The completed headroom-two and numbered-window repairs are controls for this work.
+[Fixed stills](../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md) ·
+[Full-rate motion](../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
+
+| Exit finding | Owner and delivery |
+|---|---|
+| The Portable Metal and Chrome SDR disk loses the detail preserved in scene storage. | APPLE-PRESENTATION WP24 preserves the gradient through the final 8-bit encode and qualifies the H=1 and H=2 controls. |
+| Moonless ground loses relief on all three rows. The ridge at dawn and the foreground at dusk change light abruptly. | ATMOSPHERE WP21 repairs night depth. WP22 isolates both recurring steps at the authored sweep rate and corrects their lighting contributions. A step isolated to presentation passes to WP25 with the matched frames. |
+| Distant scatter flashes square bright flecks in the held Chrome view. | APPLE-PRESENTATION WP25 compares the corrected light before and after reconstruction on matching Chrome submissions using PLATFORM-RUNTIME-WEB's shell records. The web shell owns any demonstrated history or submission handoff fault at its boundary. |
+| The sphere appears lifted at sunrise and twilight despite its measured contact. | SHOWCASE WP8 judges and, where needed, corrects the foreground cue in its exit content after the lighting lands. |
+| Registered output changes. | Producers supply independently selectable internal candidates. APPLE-TILE WP18 reviews and activates the combined shipping defaults. SHOWCASE then retakes its five open visual items. |
+
+Under [exact-baseline rule 2](#exact-baselines), APPLE-TILE WP18 compares `apple-tile-native`,
+`chrome-day-scene-linear`, `chrome-day-sdr`, `chrome-night-scene-linear` and `chrome-night-sdr`
+with their registered defaults. Match route, checkpoint or ordinal, extent, submission and history using
+WP17's identity rules. Compare one correction at a time where changes overlap. The SDR shoulder can
+change display pixels only. A scene-linear difference requires the corresponding lighting or reconstruction
+arm to reproduce it at that tap. An exposure change requires WP21's night-only arm to reproduce the
+specific physical or camera value in words 0–3. Match the metadata words and every other identity field.
+Trace unexplained differences before promotion, including any from reconciling the unmerged WP8 branch.
+
+For a reviewed change, regenerate only affected references with the owner's tools. Run the existing
+`verify --full` on the candidate under the GPU lock. Land activation with the approved bytes and each
+affected set's computed `pin` and `refresh` naming `ruling-on-the-wp8-retake`, `APPLE-TILE`, `WP18`.
+Keep exact equality, sampling and comparison definitions. Record each set's disposition and old/new
+hashes for replacements in the owner and affected producer logs. If all five reproduce, activate with
+the existing references and pins. SHOWCASE's thresholded route grids follow its own WP7 refresh rule.
 
 <a id="ruling-on-the-valley-fix"></a>
 

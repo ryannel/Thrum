@@ -930,3 +930,5 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   only 13 highlight pixels. The H=1 control stayed within one undithered SDR code across all four stops.
   The existing 1280×720 present pass measured 0.222 ms median and 0.231 ms p95 under shared load.
   [Matched stills and guard](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/shoulder-proof.md)
+
+- 2026-12-04 WP24 extends the clear-Sun repair through 8-bit SDR on Portable Metal and Chrome. WP25 traces the held Chrome scatter flashes through the corrected lighting, reconstruction and web shell. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)

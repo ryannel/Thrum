@@ -985,16 +985,15 @@ an exact comparison is a proposal in this log, and the builder ends `BLOCKED nee
 
 ### Owner repairs before the WP8 sitting
 
-WP8’s `depends_on` includes ATMOSPHERE WP19 (metered scene storage) and WP20 (low-Sun surface shadows),
-APPLE-TILE WP17 (owner-reviewed exact refresh and default), APPLE-PRESENTATION WP21 (ordered timing)
-and WP22 (headroom-two display), and PLATFORM-RUNTIME-MAC WP5 (numbered window admission). The
-checkpoint on `build/showcase-f70e1611` at `ed06237cfac9` retains the diagnostic evidence and eight
-builder passes. Integrate the landed work with its shipping Chrome and capture fixes before the quiet
-sitting. WP8 judges the integrated release with its existing visual and cadence criteria. The two
-diagnostic 120 Hz routes do not qualify WP8.6. Its two capture-off shipping takes use the Apple recipe,
-1920×1080 backing and drawable, unforced 120 Hz and 100% output. The OS witness covers the whole
-route at the shipping governor settings.
-[Routing and retakes](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md)
+The integrated checkpoint at `ccf6279a8b7a` holds the target receipts from release `6212c6c7f46a`,
+including both ordinary-window 120 Hz takes. The release includes the previously required storage,
+shadow, EDR and numbered-window landings. WP8.1–WP8.5 remain open. The
+[retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake) places the outstanding SDR, night,
+low-Sun and Chrome temporal work with their producers and the exact references with APPLE-TILE.
+On those shipping defaults, SHOWCASE owns the apparent contact of the grounded foreground sphere at
+sunrise and twilight and the full six-stop and 1× route judgements on all three rows. Use the
+[WP8 plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)
+for the retained release identities, thresholded comparison and the proof carried at its original revision.
 
 ### The exit record
 

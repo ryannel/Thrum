@@ -603,7 +603,12 @@
         "APPLE-TILE:WP17",
         "APPLE-PRESENTATION:WP21",
         "APPLE-PRESENTATION:WP22",
-        "PLATFORM-RUNTIME-MAC:WP5"
+        "PLATFORM-RUNTIME-MAC:WP5",
+        "APPLE-PRESENTATION:WP24",
+        "APPLE-PRESENTATION:WP25",
+        "ATMOSPHERE:WP21",
+        "ATMOSPHERE:WP22",
+        "APPLE-TILE:WP18"
       ],
       "items": [
         {

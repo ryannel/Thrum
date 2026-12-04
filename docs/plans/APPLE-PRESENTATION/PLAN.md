@@ -99,6 +99,20 @@ guard. Tune the scene-wide shoulder and inspect the submitted half-float output 
 WP6 identity controls.
 [Display design](DESIGN.md#clear-sun-detail-at-headroom-two-wp22)
 
+## WP24 The bright core of the setting Sun retains detail in SDR on Mac and Chrome
+
+Start with the [Portable shoulder audit and three submitted disks](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md).
+Use release `6212c6c7f46a` from `build/showcase-29afac37`, with the same 32 positions and resolved
+exposure through quantization. Keep WP24 and WP25 independently selectable for APPLE-TILE WP18.
+[SDR shoulder](DESIGN.md#the-clear-sun-on-an-sdr-surface-wp24)
+
+## WP25 Distant scatter stays steady in the held Chrome view
+
+Use the [consecutive Chrome crops](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
+and ATMOSPHERE WP22's corrected full-rate lighting. Trace the first differing stage with the shell's records,
+resolve the flecks and hand the matched Chrome and Portable controls to APPLE-TILE WP18.
+[Temporal comparison](DESIGN.md#temporal-stability-of-distant-scatter-in-chrome-wp25)
+
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 After V1-FRAME-COST WP10 delivers its [qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10),

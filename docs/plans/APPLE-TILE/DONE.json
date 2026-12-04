@@ -606,6 +606,41 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP18",
+      "name": "The reviewed exit lighting and SDR highlights ship with verified references",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP24",
+        "APPLE-PRESENTATION:WP25",
+        "ATMOSPHERE:WP21",
+        "ATMOSPHERE:WP22"
+      ],
+      "quality_bar": "The producer inspections establish the exit look. The default must reproduce the accepted native and hardware Chrome samples under the existing exact comparisons.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "Each of the five registered sets has a disposition attributable to the reviewed repairs on matching submissions. Record: per-set comparisons on the isolated and joint selections and the integrated exit visual controls.",
+          "target": "mac-metal",
+          "ask": "Do the native matrices and four Chrome sets use the original sample identities? Do the isolated arms explain all changes at each tap and any changed exposure value under the WP8 retake ruling? Do the combined ordinary exit controls retain the SDR and H=2 cores, moonless depth, continuous dawn and dusk and stable held Chrome scatter?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP18.2",
+          "statement": "The ordinary recipes use the reviewed repairs. The full candidate verifier reproduces the accepted native matrices and four Chrome sets exactly. Guard: the checkout-local registry guard verifies the registered pins.",
+          "target": "mac-metal",
+          "ask": "Does the full verification record cover the shipping defaults with the existing byte, exposure and sample comparisons? Do the diff and logs tie each changed reference and pin to its reviewed cause, with hashes for replacements and the disposition of unaffected sets?",
+          "check": "python3 scripts/exact_baselines.py guard",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

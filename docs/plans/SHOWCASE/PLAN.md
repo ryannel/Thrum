@@ -48,24 +48,39 @@ Verify those four items and the branch checks before handing WP10 back for merge
 
 ## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
 
-Resume `build/showcase-f70e1611` at `ed06237cfac9`. Its eight builder passes, Chrome admission and
-export repairs, route witnesses and day sweep are in the checkpoint. Reconcile that work with the
-landed owner fixes and current plan. The generation-1 cook, evidence by item and remaining five
-claims are in the [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md).
+Resume the unmerged `build/showcase-29afac37` checkpoint at `ccf6279a8b7a`. Its release captures
+used `6212c6c7f46a`, layout `552bb1dfb470`, flythrough `fd863ed9a176`, held day `2f36f685474d`
+and generation 1 of root `3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08`.
+Recover its Chrome admission/export work, route clock, TAAU edge repair, reviewed scatter and eight
+builder passes. Reconcile renderer changes with the versions landed by their owners.
+[Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) ·
+[Release build identities](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/builds.json)
 
-Wait for **all six owner work packages to be Done** before requesting the follow-up sitting. On the
-integrated release, verify the cook and evidence storage allowance and run `THRUM_MERGE_VERIFY=1 ./dev check`.
-Retake the six stops on Apple Metal, Portable Metal and hardware Chrome ahead of the sitting. With
-other builders paused in the sitting, review the complete Portable and Chrome
-flythrough and held day at 1×, including the distant edges and both low-Sun windows. Take WP8.6 twice at
-the ordinary unforced window settings on the awake built-in display. The release identity, OS-reported
-intervals for every submission, route positions and load belong with those capture-off takes.
-[Motion on the built-in display](DESIGN.md#motion-on-the-built-in-display)
+Two steps remain for the five open items after APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21
+and WP22, and APPLE-TILE WP18 land. Verify the integrated cook and storage allowance and run
+`THRUM_MERGE_VERIFY=1 ./dev check` before the retake.
 
-WP10’s culling receipt is historical. It covers layout `e97c2b1981d4`. The resumed WP8 checkpoint
-uses layout `552bb1dfb470` with the same flythrough, cooked root and generation.
-[WP10 receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json) ·
-[WP8 checkpoint receipt](../../../.orchestrate/evidence/SHOWCASE/WP8/culling-integrated/build-layout-route.json)
+1. For WP8.1, WP8.3 and WP8.4, retake all six fixed stops on Apple Metal at headroom two, Portable
+   Metal SDR and hardware Chrome SDR. Read the actual submitted disks, night depth and the foreground
+   sphere at sunrise and twilight. Its base already intersects the terrain by 2.5 cm. Compare the
+   contact shadow and adjacent ground on the same lit receiver. If the sphere still appears to float,
+   correct the exit's authored contact cue and verify it at both stops on all three rows.
+2. For WP8.2, WP8.3 and WP8.5, review the complete T2 realtime flythrough and held day at 1× on
+   **each** release row in the WP8 sitting. Retain the full-rate dawn ridge at 345–346, dusk
+   foreground at 915–917, distant Chrome scatter near 964 and 968, and the Portable first-light
+   intervals. Join any perceived hitch to the submitted sequence, timestamps and load. The previous
+   32.8–33.2 ms Portable gaps were measured during capture with Gemini running. Use the capture-off
+   panel witnesses for claims about presentation timing.
+   [Retained stills](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md) ·
+   [Retained motion](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
+
+For the exit comparison, review the five failed Mac per-row thresholds, including the clear and hidden
+Apple sunset differences that survive comparison to the prior checkpoint. Compare the layout and each
+reviewed renderer change at matching stops. Once the full frames pass review and each moved grid has an
+explained cause, use the [WP7 refresh](DESIGN.md#the-route-check-sees-a-missing-prop) at matching identity
+and fixed thresholds. Require the cross-row comparison and separation controls to pass. Retain the
+per-row deltas and old/new hashes. An unexplained difference stays open.
+[Integrated comparison](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/exit-comparison.json)
 
 For WP8.8, identify the integrated exit build and hash its exit layout and flythrough. For each row,
 cite a culling receipt with that build identity and both hashes. Rerun the comparison on the release
@@ -79,11 +94,13 @@ for any row without a matching receipt.
 For each arm, including Direct, retain the manifest hash and generation reported by its draws alongside
 the equality result. Both values must match the publication pinned by the release flythrough.
 
-Carry the other checkpoint receipts forward with their build identities and repeat affected evidence
-where integration changes its subject. Retain the prior Chrome callback, full-screen and startup
-records at their measured revisions. Update the
-digest, README and maturity ledger with the final independent review and outstanding device evidence.
-WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 Hz remains due after V1.
+Carry WP8.6–WP8.10 and WP8.12–WP8.14 forward from the checkpoint at their measured revisions.
+The two qualified ordinary-window Apple takes, both full-screen and startup records, the Chrome page
+clock and the WP8.13 carry have separate receipts. Repeat a proof where integration changes the
+behaviour it qualifies. Refresh the release-specific visual digest, exit record, README and maturity
+ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 Hz remains due after V1.
+[Window pair](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/WINDOW-120.md) ·
+[Full screen and startup](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/FULLSCREEN.md)
 
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
 

@@ -1561,22 +1561,16 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [Package check](../../../.orchestrate/evidence/ATMOSPHERE/WP18/package-check.log)
 
 - 2026-12-04 WP19 adopts a lower floor for valid metered storage and protects dark detail. WP20 traces and corrects the isolated low-Sun surface cascade discontinuity. APPLE-TILE WP17 reviews both before default activation. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+  The builder used the generation-1 SHOWCASE cook and capture driver from `ed06237cfac9`.
+  [Meter design](DESIGN.md#scene-storage-for-the-clear-sun-wp19) · [Dawn and dusk controls](DESIGN.md#dawn-and-dusk-surface-shadows-wp20)
 
 - 2026-12-04 Design review, Must Fix 1. WP20.2 and WP20.3 use the held dawn and dusk sequences for the
   rock and ground lighting and the sphere’s and rock’s attached shadows. The disk is outside that view.
   Both inspections now check the candidate at SHOWCASE’s existing west-facing stops, where the disk is
   visible above the ridge at 17.4 h and hidden at 17.9 h. [WP20 design](DESIGN.md#dawn-and-dusk-surface-shadows-wp20)
 
-- 2026-12-04 WP19 keeps extended scene storage behind a proving-build selection.
-  On Apple Tile, Portable Metal and hardware Chrome the same clear-Sun
-  submission scale fell from 1/1024 to 0.0000532023 without changing camera
-  gain. The Metal meter guard also passed for bright and dim valid input,
-  Fixed and invalid input, including both ends of the candidate range.
-  The 52 clipped stock pixels separated into 40 RGB triples on each
-  target. Twilight and night were byte-identical across both arms in
-  scene-linear and displayed output. No reference or display operator
-  changed. APPLE-TILE WP17 owns default activation and the exact reference
-  refresh. [Matched captures and candidate receipt](../../../.orchestrate/evidence/ATMOSPHERE/WP19/README.md)
+- 2026-12-04 WP19's metered storage recovered the clear Sun on all three targets and preserved twilight and night.
+  APPLE-TILE WP17 owned promotion and the exact-reference refresh. [Meter results and matched-frame findings](../../../.orchestrate/evidence/ATMOSPHERE/WP19/metered-storage-record.md)
 
 - 2026-12-04 WP19 review follow-up. Centre and sparse cloud stops rescale retained in-scatter
   with the exposure carried alongside their accepted history. The Sun no longer contributes a
@@ -1628,3 +1622,5 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `chrome-day-scene-linear` | `e32fa1610e182dced3ed279af2d400fa90a7d19990a52531deb0335481a1fea1` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` |
   | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` |
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` |
+
+- 2026-12-04 The integrated WP8 sweep reproduced dawn and dusk steps on ordinary submission intervals after WP20. WP21 repairs moonless ground depth and WP22 isolates the two transitions on the full-rate release. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)

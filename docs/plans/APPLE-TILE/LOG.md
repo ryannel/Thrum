@@ -895,3 +895,5 @@
   | `chrome-day-scene-linear` | `e32fa1610e182dced3ed279af2d400fa90a7d19990a52531deb0335481a1fea1` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` |
   | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` |
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` |
+
+- 2026-12-04 WP18 reviews the four producer candidates and promotes the integrated defaults with a disposition for the native and four Chrome registered sets. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)

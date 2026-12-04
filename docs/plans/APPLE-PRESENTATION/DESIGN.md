@@ -675,6 +675,47 @@ slope there, monotonicity and the per-surface upper bound through headroom chang
 exposure and C08 light contracts. Judge the written float disk and graded edge in
 the whole sunset, with the noon glint, twilight and night as controls.
 
+### The clear Sun on an SDR surface (WP24)
+
+At `sunset-clear-sun` the integrated Portable control retains 21 distinct scene-linear colours at the 32
+original core positions. The present curve maps their peaks to 0.999999530–0.999999554. Both Portable
+Metal and hardware Chrome write white at all 32 positions and at 62 disk pixels in total.
+[Matched samples and submitted output](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md)
+
+WP24 revises WP22's requirement to reproduce the old SDR shoulder. Use the existing scene-wide display
+operator above its 0.76 knee. Allocate a resolvable range of encoded highlight values to the high exposed
+radiances before they round to 8-bit sRGB. Choose the roll-off and highlight colour retention against the
+whole sunset and noon glint. Use exposed colour from the matched C07 sample in the existing present pass.
+The function of radiance must carry the spatial gradient even with dither disabled.
+
+Retain the linear foot and smooth knee, monotonic response, finite output within headroom, H=1 agreement
+with undithered SDR within one code, and a continuous transition to the reviewed H=2 result. Check the
+matched 32 positions through an 8-bit attachment and through the ordinary submitted outputs. At H=2
+inspect the actual half-float core and halo. Use the shaded land, noon glint, twilight and night controls
+to catch an overcompressed shoulder or a black-level change. Record the present-pass cost under load.
+Deliver the internal selection and the revised operator specification for APPLE-TILE WP18 to activate.
+[Landing and reference ownership](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+
+### Temporal stability of distant scatter in Chrome (WP25)
+
+Use the ordinary hardware Chrome held day around ticks 964 and 968. Compare identical receiver patches in
+successive submitted frames at native resolution. Reconcile the checkpoint's mixed sky/geometry TAAU
+filter first. Match extent, render scale, jitter, exposure, current and accepted history identities in
+each diagnostic arm. Compare scene colour before reconstruction, reconstructed colour and submitted SDR
+on the same Chrome row. Use a spatial-only or history-disabled arm and the same view on Portable Metal to
+distinguish undersampled scene detail, a temporal filter error and an invalid history handoff. Check the
+shell's acquisition, skip and submission records against the history the renderer used. Match by route
+time on different targets and by submission within each target.
+
+Use the reviewed lighting and SDR selections for the final comparison. If they already clear the flecks,
+deliver the isolating pair. Otherwise correct the first failing stage with its owner. APPLE-PRESENTATION
+owns sample support, rejection and reconstruction. PLATFORM-RUNTIME-WEB owns shell input and submission
+identity. If the controls show a shell fault, WP25 may correct the handoff within the existing
+[WebShell contract](../PLATFORM-RUNTIME-WEB/DESIGN.md#shell-design) and record the fix in both logs.
+Also resolve any dawn or dusk jump WP22 isolates to presentation using its matched input/output pair.
+Retain resolved fine scatter and a moving balloon's clean silhouette. Record any added pass cost under load.
+[Consecutive release crops and clocks](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
+
 ### The governor's knobs and state (WP7)
 
 The governor owns one registry of **quality knobs**. A knob is a named runtime value with a short list of

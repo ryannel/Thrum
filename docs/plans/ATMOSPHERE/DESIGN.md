@@ -3111,3 +3111,38 @@ hides the disk and the sky glow remains visible behind it. [Exit sight lines](..
 Record the affected shadow-pass cost before and after with host
 load. Deliver the candidate to APPLE-TILE under the same reference ruling as WP19. SHOWCASE owns the
 complete flythrough and held-day review.
+
+## Depth in the moonless exit valley (WP21)
+
+At `night-upslope` the three released images retain the stars and the ridge silhouette. The near ground,
+middle slope and distant terrain collapse together. Portable Metal and Chrome ground crops average about
+4.4 codes out of 255. That value locates the problem. Readability at normal viewing size sets the bar.
+[Release crops and capture identities](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md)
+
+Trace the same ground patches through disk-free sky irradiance, surface normal and occlusion, aerial
+transmittance and in-scatter, then through the submitted exposure and display. Compare a near prop, its
+foot and the adjacent slope at night with twilight on the same camera. Recover terrain separation at the
+stage losing it using the existing shared sky light, air products or incident low-light policy. Terrain,
+props and balloons receive that light at their own orientation and distance. Retain the moonless profile,
+display black, the dark horizon gradient and visible stars. The noon and twilight stops control the
+transition. Reuse prepared products and record the affected pass cost under load. Hand APPLE-TILE the candidate and matched frames.
+
+## Dawn and dusk on the full-rate exit sweep (WP22)
+
+The WP20 correction is active in release `6212c6c7f46a`. On the authored held day the distant lit edge
+steps at ticks 345–346 and the foreground darkens over 915–917 on all three rows. Dusk neighbours are
+16–18 ms apart and lose 4.45–5.25 luma codes. WP20's earlier bypass isolated a surface-shadow contribution
+on older source. The contributing terms on this release still need isolation.
+[Consecutive frames and timing](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
+
+Replay the shipping sweep at its authored rate with settled history leading into each window. Keep the
+clock, camera and receivers fixed between control arms. Compare the surface-shadow factor, terrain-horizon
+visibility, incident light, aerial contribution, exposure and reconstructed output until a matched term
+explains each observed jump. Correct the responsible lighting calculation so the changing solar angle moves
+the light boundary continuously across the receivers. Confirm at 1× with all terms enabled on both Metal
+recipes and hardware Chrome, retaining the consecutive submitted images, tick or solar time, history and
+interval at both transitions. If a jump first appears downstream of continuous scene lighting, qualify
+the lighting at the scene-linear tap and give WP25 that matched input/output pair. WP25 owns the
+presentation correction in that case, and WP18 checks the ordinary submitted transitions before promotion. A slower scrub can diagnose the calculation but cannot qualify either
+transition. Keep the long shadows attached and the disk above the west ridge at 17.4 h and hidden at
+17.9 h. Record affected pass costs under comparable load. Hand APPLE-TILE the isolated candidate.
