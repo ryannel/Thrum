@@ -1312,8 +1312,9 @@ no other module's work package changes.
 scene-storage range. WP20 corrects the caster or receiver operation responsible for the low-Sun step.
 Each lands behind an internal candidate selection. Both can therefore be judged on the retained exit
 while the registered default still reproduces. APPLE-TILE WP17 owns the review and the single landing
-that makes both corrections the default and refreshes the affected references. APPLE-PRESENTATION WP22
-then qualifies the extended-range display shoulder. C07 supplies the matched exposure sample. C08 keeps
+that makes both corrections the default and refreshes the affected references. APPLE-PRESENTATION WP23
+repairs the loss of the clear-Sun gradient in its MetalFX provider and delivers the matched display
+input to WP22, which qualifies the extended-range display shoulder. C07 supplies the matched exposure sample. C08 keeps
 the physical light, stored radiance and display transform distinct.
 [Fixed-stop evidence](../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/README.md)
 · [Cascade isolation](../../.orchestrate/evidence/SHOWCASE/WP8/solar-stages/README.md)

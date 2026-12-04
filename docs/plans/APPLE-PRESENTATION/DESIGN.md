@@ -633,22 +633,37 @@ and exposure from `PreToneInput` in `synthetic/display.rs`. Under seam 6, T2-CAP
 the written float target in EDR and the existing 8-bit stage in SDR. The game can read the resolved display
 mode and H. [Seam 6 ruling](../ARCHITECTURE.md#interfaces)
 
+### MetalFX and the clear setting Sun (WP23)
+
+At the 32 retained positions in the 1280×720 `sunset-clear-sun` still, the scene has 21 RGB
+triplets and an exposed peak ranging from 122,432 to 129,152. The native output bound to
+`PreToneInput.colour` has 511.75 in every channel at every position. With the matched GPU exposure,
+that gives an exposed peak of 2,047 throughout the core. The H=2 drawable is also uniform there.
+[Matched T2 stills, exposure words and frame identities](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/README.md)
+
+WP23 repairs WP8’s native MetalFX provider. Trace the stored scene colour, the prepared exposure
+texture and the scalar pre-exposure together at the native encode. Isolate the loss on the matched
+stop before choosing a correction. If the provider needs to rescale its colour, pair the conversion
+with its inverse inside reconstruction so the display receives scene-linear colour in the domain
+of its resolved C07 sample. The conversion must work across accepted history and a storage-scale
+step. Use the existing prepared resources where possible. Account for the GPU time and texture
+traffic of any added full-frame pass. C08 scene lighting, the meter, the display transform and
+the prepared TAAU twin keep their existing contracts.
+
+Repeat the three-arm T2 still capture on APPLE-TILE WP17’s shipping exit with native MetalFX
+confirmed. Sample the original 32 coordinates even if the brightest output pixels move. Match
+the stop, render and output grids, submission, history, jitter and all eight exposure words.
+Use the same-submission drawable copy in each diagnostic arm to verify it reproduces the ordinary
+H=2 capture on the repaired build. Read the scene and display input in exposed units to check
+that brighter and dimmer parts of the core survive in corresponding places. Retain the raw
+buffers and per-coordinate half words with their GPU exposure for WP22. A registered difference
+goes to its baseline owner under the [exact-baseline rules](../ARCHITECTURE.md#exact-baselines).
+
 ### Clear-Sun detail at headroom two (WP22)
 
-The retained 1280×720 `sunset-clear-sun` still has 32 plateau pixels at H=2. At those positions the
-pre-MetalFX scene has 21 RGB triplets with exposed peaks of 122,432–129,152. The written drawable
-has one triplet. The [handoff](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/solar-trial-edr-shoulder.json)
-leaves the range entering the display curve unmeasured.
-
-On APPLE-TILE WP17’s shipping configuration, match the H=2 exit stop, submission, history and output
-grid. At the 32 plateau positions within x=732–737, y=262–267, retain the post-MetalFX colour sampled by
-the display pass, its resolved C07 exposure from `PreToneInput`, and the written RGBA16Float values.
-Use that exposure as the shader does to recover the exposed RGB at each position. If the scene disk
-has a gradient that reconstruction has lost, hand the matched scene, reconstructed input and drawable
-to the MetalFX reconstruction owner. Keep WP22 open and remeasure the input after the repair.
-
-Where the gradient reaches the curve, extend the existing CPU and GPU transform sweep with those
-measured inputs. At H=2 the Metal attachment must store distinct, ordered half-float highlights
+Use WP23’s reviewed post-MetalFX colour and resolved exposure at the 32 retained drawable
+positions within x=732–737, y=262–267 for the H=2 guard. Extend the existing CPU and GPU
+transform sweep with those inputs. At H=2 the Metal attachment must store distinct, ordered half-float highlights
 across the disk gradient. For **H > 1**, distribute the extra luminance above SDR white over stops of
 exposed peak, with a smooth onset and a headroom weight that vanishes at H=1. Choose the shoulder
 width and colour retention from the written gradient and the whole sunset. Use one scene-wide

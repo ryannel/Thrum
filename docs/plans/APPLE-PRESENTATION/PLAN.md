@@ -5,20 +5,15 @@ Reconstruction, display and the quality governor (gate G4), governed by
 [Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list and seam rulings](../ARCHITECTURE.md#interfaces) · paired plan [APPLE-TILE](../APPLE-TILE/PLAN.md)
 
-Read the [design](DESIGN.md#wp4-to-wp12-settled-14-november-2026) and seams 5–9 before starting.
-Build in the order below.
-
 ## Open for the owner
 
 - Assumption: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target.
 - Assumption: the governor drops scale after three frames over budget, recovers at most one step per second,
   and makes at most two scale changes on an unloaded route.
-- Assumption: at full window size the frame rate may dip until the governor lands in WP7. Record times for
-  that interval without applying a frame-time gate.
 - Assumption: WP10 pins wgpu-hal 30.0.1 for the Metal library loader. WP12 adds the archive to that copy.
 - Assumption: WP12 also pins wgpu-core 30.0.1, changed only so that a pipeline cache's header can be written and
   checked on Metal. Released wgpu-core does that for Vulkan alone, so the archive cannot be saved or loaded
-  through wgpu without it. The lead took this route on 26 November; the owner can overturn it.
+  through wgpu without it.
 - Assumption: WP16 keeps the device safe for timestamp query sets created at the engine's one call site. Code
   that creates one with wgpu directly, in the same process and at the same moment as an engine request, is not
   protected, because that needs a change to wgpu's Metal backend. The owner can ask for that change.
@@ -78,68 +73,40 @@ Build in the order below.
 ## WP11 Apple tile with MetalFX and EDR is compared with portable TAAU on the route, and each clause of G4 is proved: done
 [review](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP11-review.md)
 
-## WP19 The long tests pass again: the output-scale device test passes beside the other tests of its binary
+## WP19 The long tests pass again: the output-scale device test passes beside the other tests of its binary: done
+[review record](RECORD.json)
 
-Read [the generation tests in one process](DESIGN.md#the-generation-tests-in-one-process-wp19) first. It comes
-before WP18's rework because the main-branch check `long-tests` fails until it merges.
-[The planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP19-plan/README.md) has the runs that
-show the fault and two scratch changes that each cleared it. The creation trace the test reads is in
-`crates/thrum-test-support`, which `TEST-SUPPORT` owns and `CLOUDS`' depth contract test in the game also
-reads. This work package needs no change there. WP18's rework edits the same test file, so merge one after the
-other.
+## WP18 A launch setting draws the valley below the window's pixel size and the display scales it to fill, with no hitch at the change: done
+[review record](RECORD.json)
 
-## WP18 A launch setting draws the valley below the window's pixel size and the display scales it to fill, with no hitch at the change
+## WP20 The Mac render worker spends its deadline on work the current display interval needs: done
+[review record](RECORD.json)
 
-Read [the output scale](DESIGN.md#the-output-scale-wp18) and
-[the surface across a transition](DESIGN.md#the-surface-across-a-transition-wp4) first. The registry's
-full-screen value stays 100% here and the 60 Hz rule for full screen stays: WP17 changes both, after its
-sitting. `ATMOSPHERE` WP12 is built beside this work package and changes the knob registry in the governor's
-files, so merge one after the other. D18.5's 75% comes through the game's proof options, never the launch
-setting.
+## WP21 Numbered Mac submissions can deliver three ordered timing reports across two render slots: done
+[review record](RECORD.json)
 
-## WP20 The Mac render worker spends its deadline on work the current display interval needs
+## WP23 MetalFX delivers the clear setting Sun’s gradient to the display pass
 
-Build the [policy and admission repair](DESIGN.md#mac-frame-policy-and-slot-admission-wp20) before WP17.
-Extract the host changes from the saved WP17 branch onto the current redraw parent. WP20 owns the Mac actor,
-display request/reply and refresh ledger, plus completion observations and the ordered report drain in the
-frame timing module. APPLE-TILE WP16 owns encoder finalization and queue submission. Exchange traces by
-request, slot and submission ID. Keep each package's measurements beside its own evidence.
-
-## WP21 Numbered Mac submissions can deliver three ordered timing reports across two render slots
-
-Implement the [bounded ordered report policy](DESIGN.md#ordered-timing-on-numbered-mac-requests-wp21)
-in FrameHost. Give PLATFORM-RUNTIME-MAC the admission path, delayed-map tests and trace fields.
-Its WP5 selects the policy in the shipping numbered window.
+Start with the three-arm capture at `8518f5c5f6cf` on `build/apple-presentation-4677b76c`.
+Its diagnostic patch and raw captures are in the [builder’s handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/README.md).
+Trace the colour and exposure bindings in the native scaler encode, repair the provider, and
+hand WP22 the repaired capture after review. [Reconstruction design](DESIGN.md#metalfx-and-the-clear-setting-sun-wp23)
 
 ## WP22 The clear setting Sun retains highlight detail on the Apple output at headroom two
 
-Measure the post-MetalFX colour and matched exposure entering the H=2 display pass at the retained
-32 disk positions on APPLE-TILE WP17’s shipping configuration. Route a lost input gradient to
-reconstruction. Use the measured gradient for the shoulder guard and inspect the submitted half-float
-output alongside the WP6 identity controls.
+Use WP23’s reviewed 32 post-MetalFX samples and their GPU exposure for the Metal RGBA16Float
+guard. Tune the scene-wide shoulder and inspect the submitted half-float output alongside the
+WP6 identity controls.
 [Display design](DESIGN.md#clear-sun-detail-at-headroom-two-wp22)
 
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
-Read [reaching the full refresh at full screen](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17) first.
-Resume the unmerged WP17 work at `4680422f5c42` when post-V1 `V1-FRAME-COST:WP10` delivers its
-[qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10).
-Integrate that source with WP17’s rate change and WP20’s admission once. Verify the release identity and
-retain fresh D17.5 under-load witnesses for both routes at each eligible step. Start a new sitting directory
-and record the lead's drain of main checks and their workers. Verify the drain against process activity
-during each selection take, closing attempt and timing arm. Retain and repeat any take with overlapping
-repository work or unverified drain. Apply the largest-step rule down to the 67% floor, take the unforced
-closing runs at the selected step, capture D17.3’s cues and complete the ledger.
-Carry the D17.1 proof through integration. During this sitting, rerun the redraw parent and WP16 producer
-at 67% on the governed exit for D17.6. Keep the 1 December pair as the under-load result.
-[1 December handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
-
-[The planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) has four takes at
-100% and the scripts that made them, which are a place to start and no part of the proof. Its exit take
-stopped after 300 ticks, because the live route replay ends at 560 frames; D17.2 needs the whole flythrough.
-The evidence page is `.orchestrate/evidence/render/G4-PAIRED-<date>.md`, which WP11 wrote, and the ledger is
-`docs/design/maturity.json`. Ask for the owner's look at the panel there and in your report, and never wait
-for it.
+After V1-FRAME-COST WP10 delivers its [qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10),
+integrate WP17’s rate change from `4680422f5c42` with WP20’s admission and carry forward the D17.1 proof.
+Collect D17.5’s under-load witnesses before the sitting. Follow the [full-screen qualification](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)
+for selection, closing, visual cues and the D17.6 timing pair. Use the complete exit flythrough for D17.2.
+Record the result in `.orchestrate/evidence/render/G4-PAIRED-<date>.md` and the maturity ledger.
+Invite the owner to look at the panel and continue while they review. [Builder handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
 
 ## U1 The owner can read, in one reviewed document, what Thrum's Metal pipeline cache would offer wgpu and what to settle there first: done
 [review record](RECORD.json)

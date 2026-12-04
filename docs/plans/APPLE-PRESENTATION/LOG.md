@@ -908,3 +908,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Ambiguous misses still require a traced repeat at the same step. [Review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md)
 - 2026-12-04 WP21 adds opt-in numbered FrameHost admission with two render slots and three pending reports, including retiring surfaces. On M3 Max Metal the held-map MetalFX case reused its target, refused the fourth request, and drained in order with an explicit readback refusal. Resize and device replacement preserved report ownership and isolated late callbacks. PLATFORM-RUNTIME-MAC WP5 owns the window selection and SHOWCASE owns cadence. [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md)
 - 2026-12-04 WP21 review fix. Once the ordered drain frees a spare readback, its slot moves any completed waiter into it and releases the target. On M3 Max Metal a partial drain admitted a third report with an earlier map still held, refused a fourth, and delivered all five exactly once in order. The same slot and report limits held with timestamp queries disabled. Resize and device replacement passed again. [Review-fix evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP21/review-fix.md)
+- 2026-12-04 The matched capture traced WP22’s flat core to native reconstruction. WP23 now
+  repairs the MetalFX provider and repeats the capture before WP22 uses the measured gradient to
+  qualify the shoulder. [WP22 handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22-handoff.md)
+- 2026-12-04 Archived the planning notes for the period before WP7, when full-window frame times
+  were recorded without a gate, and for WP17’s preliminary runs. Those four runs used 100% output
+  scale. The exit take stopped at 300 ticks in a 560-frame replay. WP17 qualifies the complete
+  flythrough. [Preliminary runs and scripts](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md)
