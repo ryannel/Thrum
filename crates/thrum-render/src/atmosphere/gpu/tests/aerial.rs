@@ -527,7 +527,11 @@ fn finite_night_radiance_survives_the_aerial_composite() {
             &directional,
             &super::sky_samples(&device),
         );
-        let [off, on] = [frame, frame.with_nightglow()].map(|frame| {
+        assert!(frame.with_night_aerial_gain(f32::NAN).is_err());
+        assert!(frame.with_night_aerial_gain(4.01).is_err());
+        let night = frame.with_nightglow();
+        let gained = night.with_night_aerial_gain(2.0).expect("aerial gain");
+        let [off, on, deep, reset] = [frame, night, gained, night].map(|frame| {
             atmosphere.update(&queue, frame, &view, [1, 1], None);
             let mut encoder =
                 device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
@@ -548,6 +552,10 @@ fn finite_night_radiance_survives_the_aerial_composite() {
             )
         });
         assert_eq!(off.map(f32::to_bits), [0; 4]);
+        assert_eq!(on.map(f32::to_bits), reset.map(f32::to_bits));
+        for (calibrated, stock) in deep.into_iter().zip(on).take(3) {
+            assert_eq!(calibrated.to_bits(), (2.0 * stock).to_bits());
+        }
         // Sum of the dense shell and diffuse f64 reference paths, mixed-2.csv.
         let expected = [1.241_665_2e-6, 1.178_059_1e-5, 3.150_029e-5];
         for ((distance, actual), expected) in [1, 10, 30].into_iter().zip(on).zip(expected) {

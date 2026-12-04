@@ -140,7 +140,7 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             baseline.hi.radiance + correction.hi.radiance);
         if has_medium { joint = project_spectrum(joint_medium.lo.radiance, joint_medium.hi.radiance); }
         textureStore(scatter_out, xy, i32(layer + 1u), vec4(joint * SKY_LUT_GAIN, ambient));
-        textureStore(trans_out, xy, i32(layer + 1u), vec4(throughput * relative, night));
+        textureStore(trans_out, xy, i32(layer + 1u), vec4(throughput * relative, night_aerial_radiance(night)));
     }
     let baseline_rgb = project_spectrum(baseline.lo.radiance, baseline.hi.radiance);
     var joint_rgb = project_spectrum(baseline.lo.radiance + correction.lo.radiance,

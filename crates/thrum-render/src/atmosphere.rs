@@ -116,6 +116,7 @@ pub struct AtmosphereFrame {
     camera_altitude_m: f32,
     profile_epoch: u64,
     nightglow: bool,
+    night_aerial_gain: f32,
     simulation_time_seconds: f64,
     aerosol: Option<Aerosol>,
     view_volume: bool,
@@ -163,6 +164,7 @@ impl AtmosphereFrame {
             camera_altitude_m,
             profile_epoch,
             nightglow: false,
+            night_aerial_gain: 1.0,
             simulation_time_seconds: 0.0,
             aerosol: None,
             view_volume: false,
@@ -241,6 +243,21 @@ impl AtmosphereFrame {
     pub fn with_nightglow(mut self) -> Self {
         self.nightglow = true;
         self
+    }
+
+    /// Scale the existing night in-scatter along finite view paths. This
+    /// presentation calibration keeps transmittance, the disk-free sky and
+    /// physical incident illumination unchanged. Unit gain keeps the Earth
+    /// profile's uncalibrated aerial perspective.
+    ///
+    /// # Errors
+    /// Returns invalid lighting for a gain outside 1–4, including nonfinite gain.
+    pub fn with_night_aerial_gain(mut self, gain: f32) -> Result<Self, RenderError> {
+        if !(1.0..=4.0).contains(&gain) {
+            return Err(RenderError::InvalidLighting);
+        }
+        self.night_aerial_gain = gain;
+        Ok(self)
     }
 
     /// Set the simulation's sampled presentation time in seconds. Static callers

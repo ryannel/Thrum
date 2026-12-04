@@ -39,6 +39,12 @@ fn aerosol(range: f64, exponent: f64) -> thrum_render::atmosphere::Aerosol {
 }
 
 #[derive(Clone, Copy)]
+enum ExitNightDepth {
+    Stock,
+    Candidate,
+}
+
+#[derive(Clone, Copy)]
 struct ExitNight {
     weight: f32,
 }
@@ -59,18 +65,10 @@ impl ExitNight {
         Self { weight }
     }
 
-    fn visual_range(self) -> f64 {
-        // Interpolate extinction, which is affine in reciprocal visual range.
-        // Keep the settled charts reusable on either side of the ramp.
-        const CLEAR_METRES: f64 = 50_000.0;
-        const NIGHT_METRES: f64 = 17_000.0;
-        match self.weight {
-            0.0 => CLEAR_METRES,
-            1.0 => NIGHT_METRES,
-            weight => {
-                1.0 / ((1.0 - f64::from(weight)) / CLEAR_METRES + f64::from(weight) / NIGHT_METRES)
-            }
-        }
+    fn aerial_gain(self) -> f32 {
+        // Bring the existing distance-dependent in-scatter out from under
+        // the nearly cancelling ground transmission. Leave terminal sky alone.
+        1.0 + 2.4 * self.weight
     }
 
     fn incident_policy(self, toward_sun_y: f32) -> (f32, f32) {
@@ -107,11 +105,18 @@ fn atmosphere_lighting(
     .expect("the sampled game clock is finite");
     let frame = if let Some(weather) = haze {
         frame.with_aerosol(weather).with_view_volume()
-    } else if let Some(night) = exit_night {
+    } else if exit_night.is_some() {
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct
         // and diffuse light, and forward aerial perspective use one medium.
-        frame.with_aerosol(aerosol(night.visual_range(), 1.2))
+        frame.with_aerosol(aerosol(50_000.0, 1.2))
+    } else {
+        frame
+    };
+    let frame = if let Some(night) = exit_night {
+        frame
+            .with_night_aerial_gain(night.aerial_gain())
+            .expect("authored night aerial gain is within the checked range")
     } else {
         frame
     };
@@ -480,7 +485,7 @@ pub struct GameScene {
     pub(super) cooked_rows: Option<thrum_asset_gpu::rows::CookedRows>,
     native_witness: thrum_render::synthetic::NativeWitness,
     content: GameContent,
-    exit_night_depth: bool,
+    exit_night_depth: ExitNightDepth,
     #[cfg(feature = "proving")]
     exit_entities: crate::ExitEntities,
     valley_stars: bool,
@@ -839,7 +844,11 @@ impl GameScene {
             },
             cooked_rows: None,
             content: setup.content,
-            exit_night_depth: setup.exit_night_depth,
+            exit_night_depth: if setup.exit_night_depth {
+                ExitNightDepth::Candidate
+            } else {
+                ExitNightDepth::Stock
+            },
             #[cfg(feature = "proving")]
             exit_entities: setup.exit_entities,
             valley_stars: !setup.content.is_field() && setup.valley_stars,
@@ -1261,8 +1270,12 @@ impl SceneSource<PublishedPage> for GameScene {
         } else {
             sun
         };
-        let exit_night = (self.content == GameContent::Exit)
-            .then(|| ExitNight::new(sun.toward_sun[1], self.exit_night_depth));
+        let exit_night = (self.content == GameContent::Exit).then(|| {
+            ExitNight::new(
+                sun.toward_sun[1],
+                matches!(self.exit_night_depth, ExitNightDepth::Candidate),
+            )
+        });
         let haze = self.ground_aerosol.get();
         #[cfg(feature = "proving")]
         let haze = self.haze.or(haze);
@@ -1322,28 +1335,28 @@ mod tests {
     fn exit_night_depth_leaves_twilight_and_day_unchanged_and_eases_into_deep_night() {
         let policy = |sun_y, enabled| {
             let night = super::ExitNight::new(sun_y, enabled);
-            (night.incident_policy(sun_y), night.visual_range())
+            (night.incident_policy(sun_y), night.aerial_gain())
         };
         assert!(!crate::GameSetup::default().exit_night_depth);
         for sun_y in [-0.207_911_69, -0.08, 0.0, 0.65, 1.0] {
             assert_eq!(policy(sun_y, true), policy(sun_y, false));
         }
-        let ((stock_compensation, stock_limit), stock_range) = policy(-1.0, false);
+        let ((stock_compensation, stock_limit), stock_gain) = policy(-1.0, false);
         let full = policy(-1.0, true);
-        let ((full_compensation, full_limit), full_range) = full;
-        let ((eased_compensation, eased_limit), eased_range) = policy(-0.25, true);
+        let ((full_compensation, full_limit), full_gain) = full;
+        let ((eased_compensation, eased_limit), eased_gain) = policy(-0.25, true);
         assert!(full_compensation > eased_compensation && eased_compensation > stock_compensation);
         assert!(full_limit < eased_limit && eased_limit < stock_limit);
-        assert!(full_range < eased_range && eased_range < stock_range);
+        assert!(full_gain > eased_gain && eased_gain > stock_gain);
         assert_eq!(full, policy(-0.4, true));
-        let mut previous = (stock_limit, stock_range);
+        let mut previous = (stock_limit, stock_gain);
         for step in 1_u16..=100 {
-            let ((_, limit), range) = policy(-0.2 - f32::from(step) / 800.0, true);
+            let ((_, limit), gain) = policy(-0.2 - f32::from(step) / 800.0, true);
             assert!(limit <= previous.0 && previous.0 - limit < 0.055);
-            assert!(range <= previous.1 && previous.1 - range < 850.0);
-            previous = (limit, range);
+            assert!(gain >= previous.1 && gain - previous.1 < 0.05);
+            previous = (limit, gain);
         }
-        assert_eq!(previous, (full_limit, full_range));
+        assert_eq!(previous, (full_limit, full_gain));
     }
 
     #[test]
@@ -1607,7 +1620,7 @@ mod tests {
             cooked_rows: None,
             native_witness: thrum_render::synthetic::NativeWitness::Off,
             content: scene::GameContent::Grid,
-            exit_night_depth: false,
+            exit_night_depth: super::ExitNightDepth::Stock,
             #[cfg(feature = "proving")]
             exit_entities: crate::ExitEntities::Draw,
             valley_stars: true,

@@ -15,7 +15,8 @@ pub(super) struct NightProfile {
     texture: wgpu::Texture,
     pub(super) control: wgpu::Buffer,
     pub(super) view: wgpu::TextureView,
-    pub(super) enabled: bool,
+    enabled: bool,
+    aerial_gain: f32,
 }
 
 impl NightProfile {
@@ -26,6 +27,7 @@ impl NightProfile {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         enabled: bool,
+        aerial_gain: f32,
     ) -> Self {
         let control = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("observer night transport control"),
@@ -38,12 +40,18 @@ impl NightProfile {
             view: self.view.clone(),
             control,
             enabled: !enabled,
+            aerial_gain,
         };
-        profile.select(queue, enabled);
+        profile.select(queue, enabled, aerial_gain);
         profile
     }
 
-    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, enabled: bool) -> Self {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        enabled: bool,
+        aerial_gain: f32,
+    ) -> Self {
         let size = wgpu::Extent3d {
             width: WIDTH,
             height: HEIGHT,
@@ -72,7 +80,7 @@ impl NightProfile {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let control = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Earth night profile selection"),
-            contents: bytemuck::bytes_of(&night_control(enabled)),
+            contents: bytemuck::bytes_of(&night_control(enabled, aerial_gain)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         Self {
@@ -80,20 +88,25 @@ impl NightProfile {
             control,
             view,
             enabled,
+            aerial_gain,
         }
     }
 
-    pub(super) fn select(&mut self, queue: &wgpu::Queue, enabled: bool) -> bool {
-        if self.enabled == enabled {
+    /// Return whether the profile itself changed. A gain edit invalidates only
+    /// the aerial product, and does not change sky or diffuse irradiance.
+    pub(super) fn select(&mut self, queue: &wgpu::Queue, enabled: bool, aerial_gain: f32) -> bool {
+        let changed = self.enabled != enabled;
+        if !changed && self.aerial_gain == aerial_gain {
             return false;
         }
         self.enabled = enabled;
+        self.aerial_gain = aerial_gain;
         queue.write_buffer(
             &self.control,
             0,
-            bytemuck::bytes_of(&night_control(enabled)),
+            bytemuck::bytes_of(&night_control(enabled, aerial_gain)),
         );
-        true
+        changed
     }
 
     pub(super) fn graph_reads(&self, graph: &mut FrameGraph) -> Result<[Access; 2], GraphError> {
@@ -140,6 +153,6 @@ pub(super) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
     ]
 }
 
-fn night_control(enabled: bool) -> [u32; 4] {
-    [u32::from(enabled), 0, 0, 0]
+fn night_control(enabled: bool, aerial_gain: f32) -> [u32; 4] {
+    [u32::from(enabled), (aerial_gain - 1.0).to_bits(), 0, 0]
 }

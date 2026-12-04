@@ -73,9 +73,12 @@ impl AtmospherePrepared {
         let charts = self
             .textures
             .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()));
-        let night = self
-            .night
-            .observer(device, queue, self.frame.nightglow_active());
+        let night = self.night.observer(
+            device,
+            queue,
+            self.frame.nightglow_active(),
+            self.frame.night_aerial_gain,
+        );
         let entries = [
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -147,7 +150,9 @@ impl SecondaryAerial {
         let datum = world.frame.camera_altitude_m - camera_height;
         let mut frame = world.frame;
         frame.camera_altitude_m = (observer_world_height + datum).clamp(0.0, 100_000.0);
-        self.night.write().select(queue, frame.nightglow_active());
+        self.night
+            .write()
+            .select(queue, frame.nightglow_active(), frame.night_aerial_gain);
         queue.write_buffer(
             &self.uniform,
             0,

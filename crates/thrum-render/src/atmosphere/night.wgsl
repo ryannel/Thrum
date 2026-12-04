@@ -3,6 +3,12 @@
 @group(0) @binding(6) var night_profile: texture_2d<f32>;
 @group(0) @binding(7) var<uniform> night_control: vec4<u32>;
 
+// Word 1 stores only the excess over unit gain. The terminal and incident
+// lookups never use it. Store the calibrated finite column at its native gain.
+fn night_aerial_radiance(radiance: f32) -> f32 {
+    return fma(bitcast<f32>(night_control.y), radiance, radiance);
+}
+
 fn night_terminal(h: f32, mu: f32, tangent: f32, ground: bool, sampler_linear: sampler) -> f32 {
     if night_control.x == 0u { return 0.0; }
     let size = vec2<f32>(textureDimensions(night_profile));

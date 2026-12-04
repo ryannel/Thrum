@@ -121,7 +121,7 @@ pub struct GameSetup {
     /// Initial display diagnostic; TemporalInputs also prepares stored reconstruction inputs.
     #[cfg(feature = "proving")]
     pub display_overlay: DisplayOverlay,
-    /// Opt in to the exit’s deeper night exposure and shorter visual range.
+    /// Opt in to the exit’s deeper night exposure and stronger aerial perspective.
     pub exit_night_depth: bool,
     /// Main view's Sun shadow method.
     pub sun_shadow_method: SunShadowMethod,

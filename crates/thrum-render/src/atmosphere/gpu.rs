@@ -283,7 +283,12 @@ impl AtmospherePrepared {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let night = NightProfile::new(device, queue, frame.nightglow_active());
+        let night = NightProfile::new(
+            device,
+            queue,
+            frame.nightglow_active(),
+            frame.night_aerial_gain,
+        );
         let aerosol = frame.aerosol.map(|sample| {
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("atmosphere aerosol"),
@@ -540,6 +545,7 @@ impl AtmospherePrepared {
             self.aerial_sky_dirty = true;
             aerosol::write(queue, aerosol, frame.aerosol.unwrap_or_default());
         }
+        self.aerial_sky_dirty |= frame.night_aerial_gain != self.frame.night_aerial_gain;
         self.frame = frame;
         self.environment.update(frame);
         if let Some(volume) = &mut self.view_volume {
@@ -560,7 +566,9 @@ impl AtmospherePrepared {
             frame.toward_sun[2].to_bits(),
             frame.camera_altitude_m.to_bits(),
         ];
-        let night_changed = self.night.select(queue, frame.nightglow_active());
+        let night_changed =
+            self.night
+                .select(queue, frame.nightglow_active(), frame.night_aerial_gain);
         if dependencies != self.sky_dependencies || night_changed {
             self.validity &= !(SKY_VALID | REFLECTION_VALID);
             self.sky_dependencies = dependencies;

@@ -182,7 +182,7 @@ impl Fixture {
             label: None,
             source: wgpu::ShaderSource::Wgsl(EARTH.shader(LUT_SHADER).into()),
         });
-        let night = super::super::NightProfile::new(&device, &queue, false);
+        let night = super::super::NightProfile::new(&device, &queue, false, 1.0);
         let producers = [AtmosphereStage::SkyView, AtmosphereStage::Ground].map(|stage| {
             prepare_compute(
                 &crate::runtime::DeviceSite::untracked(wgpu::Device::clone(&device)),
