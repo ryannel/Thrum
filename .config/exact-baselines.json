@@ -35,11 +35,11 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-exit-light",
-        "module": "ATMOSPHERE",
-        "milestone": "WP18"
+        "anchor": "ruling-on-the-exit-sun",
+        "module": "APPLE-TILE",
+        "milestone": "WP17"
       },
-      "pin": "245c186f5d3787f2d6338b8fb08a1cb1d849a0ed808cbeb0f10da9a77c6ee7d1"
+      "pin": "a1cb217fa34c3c65eb9809f99233f4578c459613af564528220eb06e7ba13613"
     },
     {
       "id": "chrome-day-sdr",
@@ -55,11 +55,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-exit-light",
-        "module": "ATMOSPHERE",
-        "milestone": "WP18"
+        "anchor": "ruling-on-the-exit-sun",
+        "module": "APPLE-TILE",
+        "milestone": "WP17"
       },
-      "pin": "34258d258a2136a998c9fc8b379546dd8ad9b2b65bdb6aebd9e7e578b09a6fc0"
+      "pin": "6f80876e420ebde87c16e2efc8177ff3d3c007b88013fff5a23f29f4812cfe78"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -75,11 +75,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-exit-light",
-        "module": "ATMOSPHERE",
-        "milestone": "WP18"
+        "anchor": "ruling-on-the-exit-sun",
+        "module": "APPLE-TILE",
+        "milestone": "WP17"
       },
-      "pin": "ed104f2769f88c84928849a9fba7f1ff3058719310318ffacfe3d0c393703cb4"
+      "pin": "b0a3d53b874922677bcf7f3d86c9742c99ae7faa93de2f2c50a4a4e54b339de3"
     },
     {
       "id": "chrome-night-sdr",
