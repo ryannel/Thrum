@@ -1213,6 +1213,32 @@
             "turns": 1
           },
           "at": "2026-11-24T04:26:35Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "8837e129e97cae623b751c7d18a773a30ead84ab",
+          "review": ".orchestrate/evidence/GATE-TIME/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass"
+          },
+          "summary": "WP14 passes both items. On the 14-core M3 Max, the full workspace check exited zero under CPU and Metal contention, and all six incident cases passed. The focused replay recovered the river chop case in 24.290 seconds after a 10.006-second stop. A heavier replay failed when two exact retries reached the 30-second cap.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 71346,
+            "cached": 1165056,
+            "output": 6301,
+            "turns": 1
+          },
+          "at": "2026-12-04T22:55:55Z"
         }
       ],
       "authorised": {
@@ -1245,6 +1271,13 @@
           "output": 81320,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8837e129e97cae623b751c7d18a773a30ead84ab",
+        "review": ".orchestrate/evidence/GATE-TIME/WP14-review.md",
+        "checked": "0339aa474267a3cb480b4fc3f8b0fba3932f410b",
+        "at": "2026-12-04T22:55:55Z"
       }
     },
     "WP15": {
