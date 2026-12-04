@@ -1896,7 +1896,7 @@
         {
           "verdict": "fail",
           "commit": "ffee835e1171d1a0693f1298c69fb040bb3f060d",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review-1.md",
           "items": {
             "WP19.1": "fail",
             "WP19.2": "pass",
@@ -1930,6 +1930,33 @@
             "turns": 1
           },
           "at": "2026-12-04T09:32:00Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "0dde8885aa380e7aea55fecd9cd4311afed048f2",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md",
+          "items": {
+            "WP19.1": "pass",
+            "WP19.2": "pass",
+            "WP19.3": "pass"
+          },
+          "summary": "WP19 passes all three items. On Apple Tile, Portable Metal and hardware Chrome, the candidate recovered 40 distinct colours across the same 52 previously clipped Sun pixels while preserving foreground texture and every byte of the twilight and night frames. The cloud resolve now preserves radiance across exposure changes, and the frame report no longer counts a predicted Sun clamp as an authored-light preparation event.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 168356,
+            "cached": 10504704,
+            "output": 23642,
+            "turns": 1
+          },
+          "at": "2026-12-04T10:47:27Z"
         }
       ],
       "authorised": {
@@ -1962,6 +1989,13 @@
           "output": 129327,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0dde8885aa380e7aea55fecd9cd4311afed048f2",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md",
+        "checked": "43fcd79b0b7d0a4f44ec8637b90b428133228218",
+        "at": "2026-12-04T10:47:27Z"
       }
     },
     "WP20": {

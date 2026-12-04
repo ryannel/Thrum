@@ -1209,7 +1209,7 @@
     {
       "id": "WP19",
       "name": "The metered clear Sun retains its scene-linear detail from bright sky to shaded ground",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Red Dead Redemption 2 and Horizon Forbidden West for a compact bright Sun, readable shaded ground and a graded twilight sky, judged in the exit scene.",
       "depends_on": [
         "SHOWCASE:WP10"
@@ -1224,7 +1224,7 @@
           "ask": "Does the GPU meter regression exercise a bright valid sample below the old floor, a dim valid sample, Fixed and invalid input, and verify the submitted scale and independent inverse gain in each case? Do all scene writers and reconstruction read that same sample or the copy retained with their history?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/REVIEW-FIXES.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md"
         },
         {
@@ -1249,18 +1249,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Cloud history reuses radiance at the previous storage scale",
-          "item": "WP19.1",
-          "repeat": false
-        },
-        {
-          "name": "The frame reports Sun channels clamped at the superseded floor",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP20",
