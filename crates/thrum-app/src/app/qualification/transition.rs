@@ -239,6 +239,39 @@ impl MediaClock {
     }
 }
 
+struct PresentedClockBrackets {
+    output: PathBuf,
+    bounds: Vec<(f64, f64)>,
+}
+
+impl PresentedClockBrackets {
+    fn observe(&mut self, sequence: u64) {
+        // Keep the markers apart in the trace and finish calibration during
+        // warm-up, without doing per-frame I/O on the measured route.
+        const MARKER_SEQUENCES: [u64; 4] = [1, 16, 64, 128];
+        let stage = self.bounds.len();
+        if MARKER_SEQUENCES
+            .get(stage)
+            .is_some_and(|&target| sequence >= target)
+        {
+            let before = CACurrentMediaTime();
+            super::super::qualification_signpost::mark(
+                u32::try_from(stage).expect("four signpost stages"),
+            );
+            self.bounds.push((before, CACurrentMediaTime()));
+        }
+    }
+
+    fn write(&self) -> io::Result<()> {
+        let mut out = BufWriter::new(File::create(&self.output)?);
+        writeln!(out, "stage\tmedia_before\tmedia_after")?;
+        for (stage, (before, after)) in self.bounds.iter().enumerate() {
+            writeln!(out, "{stage}\t{before:.9}\t{after:.9}")?;
+        }
+        out.flush()
+    }
+}
+
 pub(in crate::app) struct TransitionProof {
     output: BufWriter<File>,
     configure_log: BufWriter<File>,
@@ -251,6 +284,7 @@ pub(in crate::app) struct TransitionProof {
     pub(in crate::app) trace_policy: bool,
     admission: Option<AdmissionTrace>,
     media_clock: Option<MediaClock>,
+    presented_clock: Option<PresentedClockBrackets>,
     arm: TransitionArm,
     faulted: bool,
     governor: Option<GovernorProof>,
@@ -278,6 +312,14 @@ impl TransitionProof {
                 | TransitionArm::OutputScaleFullscreen
                 | TransitionArm::OutputScaleMode
         );
+        let bracket_presented_clock = !options.tap
+            && matches!(
+                options.arm,
+                TransitionArm::Route | TransitionArm::Fullscreen
+            )
+            && (matches!(options.governor, Some(GovernorProof::CadenceOnly))
+                || options.trace_policy
+                    && matches!(options.governor, Some(GovernorProof::Observed)));
         Ok(Self {
             identity: closing_route.then(|| options.output.join("prepared.json")),
             #[cfg(feature = "creation-counters")]
@@ -299,6 +341,10 @@ impl TransitionProof {
             trace_policy: options.trace_policy,
             admission: None,
             media_clock: options.trace_policy.then(MediaClock::observe),
+            presented_clock: bracket_presented_clock.then(|| PresentedClockBrackets {
+                output: options.output.join("signposts.tsv"),
+                bounds: Vec::with_capacity(4),
+            }),
             arm: options.arm,
             faulted: false,
             governor: options.governor,
@@ -314,6 +360,9 @@ impl TransitionProof {
         samples: &[thrum_render::runtime::FrameSample],
         last_submission: Option<u64>,
     ) -> Result<(), String> {
+        if let Some(clock) = &self.presented_clock {
+            clock.write().map_err(|error| error.to_string())?;
+        }
         if let Some(path) = &self.final_samples {
             let records = samples.iter().map(sample_record).collect::<Vec<_>>();
             let receipt = json!({"last_submission": last_submission, "samples": records});
@@ -544,6 +593,9 @@ impl TransitionProof {
         self.sequence = None;
         let presented =
             matches!(&reply.outcome, RenderOutcome::Frame(Ok(report)) if report.surface_presented);
+        if presented && let Some(clock) = &mut self.presented_clock {
+            clock.observe(reply.sequence);
+        }
         let governor = self.governor.map(|proof| {
             let samples = if matches!(proof, GovernorProof::CadenceOnly) {
                 Vec::new()

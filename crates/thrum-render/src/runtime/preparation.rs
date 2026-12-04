@@ -837,13 +837,12 @@ impl TargetPreparation {
                 FrameTarget::ThreeD(target) => target.timing_metadata_capacity(),
                 FrameTarget::TwoD(target) => target.timing_metadata_capacity(),
             };
-            // Native 3D releases the render slot while a separate batch maps.
-            let native_3d =
-                cfg!(not(target_arch = "wasm32")) && matches!(&target, FrameTarget::ThreeD(_));
-            let deferred_readback = native_3d && timings.is_enabled();
+            // Governed 3D releases the render slot while a separate batch maps.
+            let three_d = matches!(&target, FrameTarget::ThreeD(_));
+            let deferred_readback = three_d && timings.is_enabled();
             // The numbered Mac path also queues reports when the device has
             // no query support. Its spare then owns no buffers or metadata.
-            let deferred_report = deferred_readback || (native_3d && cfg!(target_os = "macos"));
+            let deferred_report = deferred_readback || (three_d && cfg!(target_os = "macos"));
             let metadata = || super::frame_timing::FrameTimingMetadata::new(graph_passes);
             let deferred_timing = if deferred_report {
                 let queries = timings.spare_readback(capabilities.device());
