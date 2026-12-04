@@ -335,12 +335,12 @@
       }
     },
     "WP5": {
-      "definitions": "360b0efd75754b97c5d12b6697d30ba64e71803458b0c8bb7c48abcbbf9d400b",
+      "definitions": "e1fe9c28ca542c346944941d0d00f87df00a35f3830f9af5af356122bec09a4e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GATE-TIME WP5 (parked) names .orchestrate/evidence/GATE-TIME/WP18/verify_window.py in its reopen condition and in an ite",
-        "at": "2026-12-04T19:55:23Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-04T20:07:33Z"
       },
       "ends_stretch": true
     },
@@ -2793,6 +2793,15 @@
         "checked": "cfb190a37f4670c3f2607791da3174d5f812bc1d",
         "at": "2026-12-03T02:37:21Z"
       }
+    },
+    "WP26": {
+      "definitions": "f7749c2e827508f3945c80ae9658ba7dcb77b1a382c7425c1914171a72edafae",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-04T20:07:33Z"
+      }
     }
   },
   "tasks": [
@@ -2923,11 +2932,15 @@
     {
       "task": "GATE-TIME WP5 (parked) names .orchestrate/evidence/GATE-TIME/WP18/verify_window.py in its reopen condition and in an item's check, but the orchestrate evidence cleanup removed that untracked file on 4 Dec because WP18 is Done (defect recorded). Checks must not depend on untracked evidence. Repoint WP5's park reason and items to a tracked verifier: scripts/verify_merge_window.py with scripts/test_merge_window.py may already be it; confirm, or have the work recreate the verifier as tracked test code. Check whether WP5's other evidence paths (WP5/dec02-frozen, WP5/post-WP25) are still present and still needed, and move anything a check reads into tests/fixtures/gate-time/. Keep WP5 parked on the same 20-landing window.",
       "at": "2026-12-04T19:55:23Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-04T20:07:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T19:55:23Z"
+    "at": "2026-12-04T20:07:33Z"
   },
   "design_history": [
     {
