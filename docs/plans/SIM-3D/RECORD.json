@@ -3,8 +3,8 @@
   "design": {
     "verdict": "changes",
     "review": ".orchestrate/evidence/SIM-3D/design-review.md",
-    "commit": "eae37e05f47a8c700a06f3b6b2cfe38ccff8f0dc",
-    "hash": "be57c375a514ea1207b31667d55144a9504ee19b65a7aa02f5a97c7f273854c8",
+    "commit": "db580aabd2942ebca27b7a45d8fd69d969e88e3c",
+    "hash": "f3c418edab791a811b57b4b55b9a230426cd6edbd5e1fd8d9508fc2a3ef73a74",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 66626,
-      "cached": 699904,
-      "output": 4282,
+      "input": 55635,
+      "cached": 508032,
+      "output": 3093,
       "turns": 1
     },
-    "at": "2026-12-04T21:06:03Z"
+    "at": "2026-12-04T21:17:15Z"
   },
   "work_packages": {
     "WP1": {
@@ -1327,7 +1327,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/SIM-3D/design-review.md",
+      "review": ".orchestrate/evidence/SIM-3D/design-review-1.md",
       "commit": "6a31db51c529e5a9dce1db0587d8bd12c7e1626a",
       "hash": "017d1ab940fc10fbcbca3c073eb330683f3b0e21bd521a8f26b9e38416e64bf7",
       "by": "review",
@@ -1372,6 +1372,29 @@
       "at": "2026-12-04T14:39:18Z",
       "unreviewed_revision": "81d37098dcfeebc34852df417e3a7e65a1e0d8a9",
       "reason": "approved by the round limit without another design review"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/SIM-3D/design-review-1.md",
+      "commit": "eae37e05f47a8c700a06f3b6b2cfe38ccff8f0dc",
+      "hash": "be57c375a514ea1207b31667d55144a9504ee19b65a7aa02f5a97c7f273854c8",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 66626,
+        "cached": 699904,
+        "output": 4282,
+        "turns": 1
+      },
+      "at": "2026-12-04T21:06:03Z"
     }
   ]
 }
