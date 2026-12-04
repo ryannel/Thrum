@@ -2,13 +2,26 @@
   "module": "REPO-RULES",
   "design": {
     "verdict": "ok",
-    "by": "review_limit",
+    "review": ".orchestrate/evidence/REPO-RULES/design-review.md",
+    "commit": "ebf07895db4d0a913889d5e023edc5dbe1ac7844",
     "hash": "a481f0574d83928fd70a3f799728d5b96acbe10d75a4173ebee8aca9a1b7ba83",
-    "after": [
-      ".orchestrate/evidence/REPO-RULES/design-review-4.md",
-      ".orchestrate/evidence/REPO-RULES/design-review.md"
-    ],
-    "at": "2026-11-24T20:12:34Z"
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 52086,
+      "cached": 422528,
+      "output": 3080,
+      "turns": 1
+    },
+    "at": "2026-12-04T19:35:11Z"
   },
   "work_packages": {
     "WP1": {
@@ -377,7 +390,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/REPO-RULES/design-review.md",
+      "review": ".orchestrate/evidence/REPO-RULES/design-review-5.md",
       "commit": "f0a2f57cabfd82b47ba4393965befb0809ebc9c5",
       "hash": "b23e675f99b9f6e4b780bc62526978056437343a5a7f7081be89b6c6365acc6d",
       "by": "review",
@@ -397,6 +410,16 @@
         "turns": 1
       },
       "at": "2026-11-24T19:38:09Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "a481f0574d83928fd70a3f799728d5b96acbe10d75a4173ebee8aca9a1b7ba83",
+      "after": [
+        ".orchestrate/evidence/REPO-RULES/design-review-4.md",
+        ".orchestrate/evidence/REPO-RULES/design-review.md"
+      ],
+      "at": "2026-11-24T20:12:34Z"
     }
   ]
 }
