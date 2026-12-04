@@ -922,7 +922,7 @@ impl GameScene {
                 .with_temporal_inputs(setup.display_overlay == DisplayOverlay::TemporalInputs);
             scene.ray_structure = setup.display_overlay == DisplayOverlay::TracedGeometry;
             if setup.wide_sun_penumbra {
-                scene.view = scene.view.with_wide_sun_penumbra();
+                scene = scene.with_wide_sun_penumbra();
             }
         }
         scene.sun_shadow_method = setup.sun_shadow_method;
