@@ -1219,6 +1219,32 @@
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts b",
         "at": "2026-12-04T20:44:31Z"
+      },
+      "ready_for_review": {
+        "commit": "0339aa474267a3cb480b4fc3f8b0fba3932f410b",
+        "checked": "0339aa474267a3cb480b4fc3f8b0fba3932f410b",
+        "at": "2026-12-04T22:03:00Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 506135,
+          "cached": 43322880,
+          "output": 81320,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 506135,
+          "cached": 43322880,
+          "output": 81320,
+          "turns": 4
+        }
       }
     },
     "WP15": {
