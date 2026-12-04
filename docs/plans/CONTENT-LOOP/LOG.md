@@ -290,3 +290,10 @@
   [Metal evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/fix-2/README.md)
 
 - 2026-12-04 “terrain and scenery streaming at racing speed” (planning request). WP10 adds region demand and safe activation over the existing cook and upload paths after SHOWCASE WP8.
+
+- 2026-12-04 WP10 design review, Must Fix 1. WP10.1 now follows a rival beyond the solo camera's demand.
+  Its approach must request missing fixed collision before entry, and its crossing must find the new
+  region's ground within the declared budgets.
+- 2026-12-04 WP10 design review, Must Fix 2. WP10.1 now rewinds across a delayed fetch with collision
+  already cached. The replay must match the live opening tick and the mover's committed state on each
+  held tick through the crossing.

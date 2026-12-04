@@ -596,9 +596,9 @@
       "items": [
         {
           "id": "WP10.1",
-          "statement": "A route larger than its declared budget shares overlapping regions, keeps both separated movers supported, caps resident and in-flight bytes, and never opens a region missing required collision. A late old generation cannot replace the active one after reversal or respawn.",
+          "statement": "On a route larger than the residency cap, overlapping regions share products and separated movers retain support. After reversal and respawn, a late old generation leaves the active generation intact. On a warm lap with one camera, the off-camera rival's approach requests the next region's absent fixed collision before entry. With an on-time fetch it crosses on the first tick its input carries it past the boundary. The region stays outside camera demand and a fixed collision query beneath the rival's committed position on that tick hits its ground. Resident and in-flight bytes and per-frame uploads stay within the declared budgets. With one required fetch delayed, the live mover waits at the closed boundary until the collision is admitted and then crosses. Replaying the same inputs from before the wait with that collision already cached yields the same opening tick and identical committed mover state on every tick from the first held tick through the crossing.",
           "target": "mac-metal",
-          "check": "rg -q 'mod route_residency;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^route_residency::/)' --no-tests=fail",
+          "check": "rg -q 'mod route_residency;' crates/thrum-asset-gpu/tests/it.rs && for scenario in shared_residency off_camera_rival replay_admission; do cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E \"test(/^route_residency::${scenario}/)\" --no-tests=fail || exit 1; done",
           "ask": "Trace one cold request through the C05 world activation boundary and retirement while its last submitted view and a moving collider still reference it. Who owns each lease?",
           "builder_result": "open",
           "evidence": "",

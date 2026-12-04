@@ -729,18 +729,28 @@ The exit's layout is a fixed set of placements. The staged upload ring in `thrum
 already caps copy bytes per frame and retires submitted work. Racing needs spatial selection and eviction above
 it. Cook a route's terrain and placements in regions indexed along travel, with a coarse visible fallback,
 shared edges and manifest bindings to fixed collision from the same source. The game declares maximum speed and
-the memory and upload budgets. Use the union of both players' current and approaching regions, deduplicated by
-product. The required lead distance covers speed times the measured fetch, preparation and upload delay plus
-braking or controlled entry distance. A turn, reversal or respawn reprioritises demand. Retain the previous
-usable detail until the replacement is ready.
+the memory and upload budgets. Request terrain and scenery for both players' current and approaching views,
+and fixed collision for each simulated mover's current and approaching regions. Deduplicate by product. Lead distance covers
+speed times the measured fetch, preparation and upload delay plus braking or controlled entry distance. A
+turn, reversal or respawn reprioritises demand. Retain the previous usable detail until the replacement is ready.
 
 Under C05 the loader owns product availability and leases. WP10 delivers the W2 region activation step over that
 loader. It admits required collision before traversal at a tick boundary, pins swept support and closes entry
 before retirement. If the required set cannot arrive in time or fit, report a loading boundary and hold entry.
-Optional scenery can fall back independently. Commit and record traversal admission on the game timeline so
-replay never consults the current loader clock. Account for all simulated movers, including a bot beyond the
-cameras. One player's progress must never evict the other's floor. Exercise a route larger than the residency
-cap at the shared fixture’s 100 m/s cruise and 200 m/s boost, with a cold start, split demand, a slow fetch and
-repeated laps. Record per-frame upload bytes, peak CPU/GPU residency including retiring products, visible
-transitions and frame-time tails on Mac and Chrome. [Consumer and
+Optional scenery can fall back independently. One player's progress must never evict the other's floor.
+On a warm lap with one camera, place a rival a bend ahead, approaching a region outside camera demand whose
+fixed collision is absent. Its approach requests that collision before entry. With an on-time fetch the rival
+crosses on the first tick its motion takes it past the boundary. A fixed collision query beneath its committed
+position on that tick must hit the new region's ground while camera demand stays elsewhere and the declared
+budgets hold.
+
+Record the tick at which W2 admits the region and its collision generation on the game timeline. Replay applies
+that admission before movement on the recorded tick. To prove it, delay one required collision fetch while the
+mover tries to cross. Record the held ticks and the first tick of admitted movement. Rewind to before the wait
+and replay the same inputs with the matching collision already cached. Compare the opening tick and the
+mover's committed state at each tick from the first held tick through the crossing.
+
+Exercise a route larger than the residency cap at the shared fixture’s 100 m/s cruise and 200 m/s boost,
+with a cold start, split demand, a slow fetch and repeated laps. Record per-frame upload bytes, peak CPU/GPU
+residency including retiring products, visible transitions and frame-time tails on Mac and Chrome. [Consumer and
 gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).
