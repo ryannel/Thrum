@@ -1509,3 +1509,8 @@
 - Cargo built the 13 release crates from their archives. A registry-installed tool generated the first game, and the same registry served its SDK dependencies for both manifests on Mac and Chrome.
 - Both manifests steered the ship in T2 submissions. Only the pinned Mac run admitted the two Metal capabilities. The pin and manifest guards, the Mac and wasm references, and the reference doctests passed. [All six target checks and their evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/index.md)
 - The Cargo package selector is now `thrum-engine`. Rust code still imports `thrum`. Retained plan checks that use `-p thrum` need the release selector when the planner next revises them.
+
+## 4 December 2026 design review
+
+- Must Fix, shared emitter settings. The audio contract gives the selected listener's screen control of volume and pitch for each shared entity loop. SPLIT-SCREEN WP3.1 compares the output tap in both viewport orders with that screen playing the loop alone.
+- Adopted the build-order suggestion. The first outside game's requirements now link to the current work-package table so its dependency order has one source.

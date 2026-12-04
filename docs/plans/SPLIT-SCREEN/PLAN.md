@@ -5,6 +5,7 @@ Every package depends on SHOWCASE WP8. The game is developed separately against 
 ## Open for the user
 
 - Assumption: the engine fixture uses 100 m/s cruise and 200 m/s boost at 60 ticks/s. The game sets its speeds in its own design.
+- Assumption: on a shared output, the screen selected as listener supplies the shown volume and pitch for every entity sound.
 
 ## WP1 Two cameras show independent views of the same world in one frame
 

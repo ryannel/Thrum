@@ -101,10 +101,10 @@
       "items": [
         {
           "id": "WP3.1",
-          "statement": "A public SDK client varies pitch and gain independently on two live emitters. A committed impact observed by both screens plays once. The selected listener stays fixed when a view is added. Releasing a source, pausing and restoring the device leave no stale voice or repeated impact.",
+          "statement": "A public SDK client varies pitch and volume independently on two live emitters. For one isolated loop, screen one sets volume 0.25 and pitch 0.75, and screen two sets volume 0.5 and pitch 1.5. With screen two selected as listener, both viewport orders give the silenced output tap the settled level and frequency of a single control loop at volume 0.5 and pitch 1.5 under the same listener and routing. Adding a view preserves the listener. Both screens observe one committed impact and the output plays it once. Source release, pause and device recovery leave no stale voice or repeated impact.",
           "target": "mac-metal",
-          "check": "rg -q 'mod local_audio;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^local_audio::/)' --no-tests=fail",
-          "ask": "Trace a persistent emitter and a committed impact to the existing AUDIO handle. How does one output reconcile both views, and where does the game choose its local feedback mix?",
+          "check": "rg -q 'mod local_audio;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^local_audio::/)' --no-tests=fail",
+          "ask": "Trace the selected screen's shown volume and pitch to the shared loop's single emitter update, including unpositioned local feedback. Where does the game choose that routing, and which identity keeps a committed impact from playing twice?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

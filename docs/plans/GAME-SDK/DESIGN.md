@@ -2835,14 +2835,19 @@ Needs the engine module [`AUDIO`](../ARCHITECTURE.md#track-7-the-game-sdk). No a
 proves what was played and that it reaches the mix, and how it sounds is the owner's to judge, in WP19.*
 
 In two-player local play, [SPLIT-SCREEN WP3](../SPLIT-SCREEN/DESIGN.md#local-input-and-sound-wp2-and-wp3)
-extends the entity sound's shown parameters with live pitch. Both cameras share one output, reconciled by
-emitter and event identity, with one explicitly selected listener under C11.
+adds live pitch to `Shown<Sound>`. Both players hear one loop per sounding entity through the shared output.
+The screen whose camera the game selects as the C11 listener supplies the volume and pitch for **both**
+players' engines, including loops routed as unpositioned local feedback. Each frame, the entity's `Sound`
+supplies the defaults and only that screen's `Shown<Sound>` overrides apply. For example, if that screen
+turns up a boosting craft and the other screen turns it down, both players hear the louder setting in
+either viewport order. Positioned sounds also take their pan and distance falloff from the selected listener.
 
 Sound is presentation. A rule cannot take `Audio`, and nothing heard changes the world. There are three forms,
 and each has an owner, so nothing leaks:
 
 - **A sound that happens** is played by a frame function on an event, as a burst is drawn. A predicted event
-  is heard once.
+  is heard once. On a shared output, two screens observing the same event produce one voice for each
+  distinct play authored for that event.
 - **`.limit(n)` bounds how many voices of one sound play at once, and never how many start.** A play asked
   for while `n` voices of that sound are sounding is dropped, and one asked for once a voice has ended
   plays. So forty hits spread through a second with a sound a second long are four voices and thirty-six
@@ -2862,9 +2867,9 @@ and each has an owner, so nothing leaks:
   `assets/sounds/kick.wav` as `art::sounds::KICK`. One whose small file beside it says `Music(..)`, with
   where it loops from, is a `MusicAsset`, which is streamed. A missing or misnamed one fails
   `cargo play --check`, as any asset does.
-- **Where a sound is heard from** is this screen's camera: a sound played `.at(place)` and a thing's `Sound`
-  fall off with distance from it, and pan by where they are in its view. A sound with no place is heard as
-  it is.
+- **The listener is the screen's camera in single-screen play and the selected camera on a shared output.**
+  A sound played `.at(place)` and a positioned entity sound fall off with distance from the listener and
+  pan by where they are in its view. A sound with no place is heard as it is.
 - **A pause holds what the world makes and leaves what the screen makes.** A thing's `Sound` waits with the
   world. A menu's click and the music play on.
 - **A test asks what was played**, with no device: `screen.sounds()` gives each sound a `TestScreen`'s
@@ -3366,11 +3371,8 @@ Where each is answered. A module that already owns a thing answers for it, and o
 | R9 | [`AUDIO`'s music in layers](../AUDIO/DESIGN.md#13-music-in-layers), and [layers and saved sounds](#layers-and-saved-sounds) here | `AUDIO` WP5; WP18 |
 
 **The order follows the game** (O12). Its next milestone is a working game for one player, on the Mac and
-in Chrome, and it needs nothing of a match and nothing of 3D. So [the work packages](#the-work-packages)
-after WP3 run: the tool; the interface; the dev link and the tools page, for a game played alone; then an
-agent's connection over the same link, the crate made ready to publish, saves, the match, the dev link in a
-match, the simulator, hosted play, export,
-the book, sound, code that reloads, and pads. The 3D work packages follow them. **Until WP24 a game names
+in Chrome, and it needs nothing of a match and nothing of 3D. The [work-package table](#the-work-packages)
+gives the current build order and dependencies, including the foundations the racer will reuse. **Until WP24 a game names
 `thrum` by the repository and a revision**, with the two patch lines its template writes, as the game does
 today. **A guide that stands on its own arrives with each thing a maker works**: WP23, WP6 and WP29 each
 write the chapter for what they build, as WP32 does after them, and [the book's](#the-book) rule against

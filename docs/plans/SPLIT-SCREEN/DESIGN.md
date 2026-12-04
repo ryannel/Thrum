@@ -47,8 +47,14 @@ keeps its usual first player and may seat a game-controlled rival.
 GAME-SDK WP18 supplies the public Sound look and event-driven Audio over AUDIO's cooked assets and device
 outputs. The audio handle already updates a running emitter's pitch, volume and place. Expose live pitch
 alongside volume on the existing look, so a change in thrust or damage can change a continuous engine tone
-without restarting it. The game supplies the mapping and samples. Reconcile each entity's emitter once per
-output. Dispatch each event-driven play once using the C11 event identity plus its authored play within that
+without restarting it. The game supplies the mapping and samples. For each sounding entity, start with its
+`Sound` volume and pitch each frame and apply only the `Shown<Sound>` overrides from the screen whose camera
+the game selected as the C11 listener. Submit that result once to the entity's existing emitter for the output,
+whichever viewport runs first. The same screen supplies these settings for unpositioned loops. In WP3's
+output tap, a loop given different volume and pitch by each screen must have the level and frequency of the
+selected screen playing it alone in both viewport orders.
+
+Dispatch each event-driven play once using the C11 event identity plus its authored play within that
 event. Two screens observing a hit must not double it; distinct sounds authored for that hit still play. Keep
 one selected spatial listener per output under C11. For an engine or hit the game may choose unpositioned local
 feedback so both players hear it even when far apart. Select its routing once for that play or emitter. An
