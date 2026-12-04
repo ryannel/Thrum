@@ -179,3 +179,7 @@
 - 2026-12-04 Revised WP6 to retest rival paths after a stop, check intermediate steering and corridor taper,
   and verify the impact normal and relative closing speed delivered to the damage rule.
   [Changes for each review finding](../../../.orchestrate/evidence/SIM-3D/design-revision-2026-12-04.md).
+- 2026-12-04 Design review, Must Fix 1. WP6 treats a fraction-zero contact as blocking only when the
+  current legs are closing along its normal. WP6.1 continues the overtake from the committed impact poses.
+  At 50 and 100 m/s the craft must finish their legs and gain 5/6 m of separation without another impact
+  or damage. WP6.2 checks that outcome in both the Mac and Chrome traces.

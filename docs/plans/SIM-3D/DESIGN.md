@@ -963,8 +963,14 @@ sweep limits and craft size. Sweep these legs against fixed collision. For rival
 two-motion pair sweep](#4-the-collider-index) on the proposed paths, sweeping both shapes over the common
 time interval of each pair of legs. The original boxes remain conservative when a path stops early.
 
-Resolve the earliest fixed or rival contact in tick time, breaking ties by stable collider identity. A fixed
-hit stops its mover. A rival hit stops both participants. At that fraction replace each newly stopped mover's
+At the start of each common leg interval, a sweep can report a contact at fraction zero because the shapes
+are already within the sweep gap. It blocks the guided move only when the signed `approach_speed` defined
+below is positive. For zero or negative speed, travel along or away from that contact is free and produces
+no impact. Continue checking other candidates on the interval and evaluate the pair again when either leg
+changes, including after a stop.
+
+Resolve the earliest blocking fixed or rival contact in tick time, breaking ties by stable collider identity.
+A fixed hit stops its mover. A rival hit stops both participants. At that fraction replace each newly stopped mover's
 remaining legs with a stationary leg at the reached pose through tick end. Discard its pending contacts and
 resweep its candidate pairs over the remaining time against their current legs, including rivals that can
 now hit the stopped shape. Consume each stopping contact once. When no further mover stops, return the resolved
@@ -985,6 +991,7 @@ Damage, tuning and lap rules belong to the game.
 | Outer limit of the clear bend | Repeat one tick with the same outward request from the interior, inside the taper and at the limit. Choose a request whose full interior displacement fits in the clearance at the taper sample. The taper sample advances outward by less than the interior sample and more than zero. At the limit the outward displacement is zero. All three advance along the bend without impact. |
 | Right-angle crossing | Two spheres of radius 0.2 m at 200 m/s would pass through the intersection together halfway through the tick. Both stop at their first shared impact. Repeat with a 0.25 m barrier between endpoints on one approach, positioned to stop its mover 0.8 m short of the intersection. Only the barrier impact is reported. The other mover finishes its leg. |
 | Impact fields on straight legs | For a 200 m/s mover catching a 100 m/s rival along +X, the mover sees a −X normal and a closing speed of 100 m/s. For a 200 m/s mover hitting a stationary barrier head-on along +Z, it sees −Z and 200 m/s. Read the fields delivered to the fixture's damage rule, to profile precision. |
+| Tick after the +X overtake | Start from the committed impact poses on the clear straight. Damage changes the rear craft's acceleration. With the rear craft now requesting 50 m/s and the leader 100 m/s along +X, their signed approach speed is −50 m/s. Both finish their requested legs. The gap grows by 5/6 m to profile precision, the impact list is empty and damage stays at its post-impact value. |
 
 The fixture applies damage once per impact and changes acceleration on the following tick. Compare resolved
 tick state and ordered impacts on replay and between Mac and Chrome. Record tick cost separately from rendering.
