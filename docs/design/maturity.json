@@ -60,6 +60,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU for function. No device performance measurements were taken.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP23/asset-admission-index.md"
   },
+  "game_sdk_packaged_release": {
+    "scope": "GAME-SDK WP24 versioned SDK archives, registry-installed tool and optional Metal backend",
+    "implementation": "The release closure packages 13 crates. A game names one SDK package with feature choices. The installed tool queries Cargo for the selected game's features and admits the Metal backend only with the renderer's patched dependencies.",
+    "correctness": "The packaged archives build from the staging registry. Its installed tool checks and runs the generated game with both manifests. Mixed-workspace tests distinguish an unrelated or test-only Metal request from a normal dependency. The wgpu and manifest guards and the Mac and wasm reference builds pass.",
+    "visuals": "Submitted pictures verify ship steering. Template art quality is not judged here.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The two pinned Metal capabilities appear only in the pinned Mac window. Fixed submissions do not measure display cadence.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP24/workspace-fix.md"
+  },
   "game_sdk_levels": {
     "scope": "GAME-SDK WP12 typed content, fixed collision, followed 2D moves and Skylark's windowless rules",
     "implementation": "The SDK admits typed RON records at startup and loads a scene's level recipe at rule boundaries. A fixed collision index is reused across sheet changes and rewind. Timed move legs live in tick scratch. Skylark uses registered shared settings and publicly documented SDK queries.",

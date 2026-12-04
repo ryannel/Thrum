@@ -1521,3 +1521,9 @@
 - Internal package notices now ship on the registry front pages. The manifest guard checks versioned dev edges and retains all three exact wgpu pins. The release name comes from the SDK manifest, with a checked copy inside the standalone tool.
 - Mac checks explain how to restore the pin without deleting an existing portable lockfile. The web rules probe uses the portable backend even when the game keeps the Metal feature. The package's Mac reference builds without a target C compiler in docs.rs mode.
 - Rebuilt all 13 archives and passed all six named target checks. The extra Chrome run steered with the feature and no patches. A scratch release under a different package name kept the `thrum` Rust import. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/review-fix.md)
+
+### WP24 second review repair
+
+- Backend reporting and Metal patch admission now use the selected game's Cargo features, not the workspace's merged feature list. Patch validation follows the renderer's resolved dependencies.
+- The registry-installed tool passed the mixed-workspace Mac controls. An unrelated or test-only Metal request left the game portable. A normal dependency carrying the same request required both patches. In the patched workspace, the portable Mac window admitted neither pinned capability and steered.
+- All six target checks passed, including the repeated Chrome run with the Metal feature and no patches. No display-cadence or template-art claim. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/workspace-fix.md)
