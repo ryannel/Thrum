@@ -3250,7 +3250,7 @@
         {
           "verdict": "fail",
           "commit": "d492882317cd9132802f4cf48b28b4358cf4e47c",
-          "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP29-review-1.md",
           "items": {
             "WP29.1": "fail",
             "WP29.2": "fail",
@@ -3306,6 +3306,48 @@
             "turns": 1
           },
           "at": "2026-12-03T21:24:12Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "ef41f2437a48ccf9828625983bcdcd5b85070e7d",
+          "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md",
+          "items": {
+            "WP29.1": "pass",
+            "WP29.2": "fail",
+            "WP29.3": "fail",
+            "WP29.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "The Mac game keeps its old speed while the tools slider is dragged",
+              "item": "WP29.2",
+              "different": "The repaired history and continuous range work. A held drag of the stepped shared control sends no edit until pointer release.",
+              "repeat": false
+            },
+            {
+              "name": "The WebGPU game keeps its old speed while the tools slider is dragged",
+              "item": "WP29.3",
+              "different": "The repaired focused field and reverse panel updates work. A held drag originating in Tools sends no edit to the browser game until pointer release.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP29 fails the live settings inspection on Metal and Chrome WebGPU. On both targets, the Crowd speed thumb reached 8 while the tools still displayed 1.00 and the running rule still read 1 across multiple committed ticks. The six previous findings are resolved, and the shortcut and book items pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 341019,
+            "cached": 13936256,
+            "output": 27875,
+            "turns": 1
+          },
+          "at": "2026-12-04T09:04:50Z"
         }
       ],
       "authorised": {
