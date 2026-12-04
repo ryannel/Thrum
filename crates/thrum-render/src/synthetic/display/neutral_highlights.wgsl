@@ -24,15 +24,23 @@ fn neutral_highlights(stored: vec3<f32>, storage_inverse_gain: f32, headroom: f3
     }
     let chromaticity = stored / maximum;
     let q = storage_inverse_gain / maximum;
-    var peak: f32;
-    if edr {
-        let extra = headroom - 1.0;
-        let d = 0.24 + extra;
-        peak = headroom - d * d * q / (1.0 + (extra - 0.52) * q);
-    } else {
-        // Preserve the SDR operation order through quantization to 8-bit sRGB.
-        peak = 1.0 - (0.24 * 0.24) * q / (1.0 - 0.52 * q);
-    }
+    // Preserve the SDR operation order through quantization to 8-bit sRGB.
+    let peak = 1.0 - (0.24 * 0.24) * q / (1.0 - 0.52 * q);
     let retained_colour = q / (0.15 * (1.0 - peak * q) + q);
-    return mix(vec3(peak), chromaticity * peak, retained_colour);
+    let sdr = mix(vec3(peak), chromaticity * peak, retained_colour);
+    if edr && headroom > 1.0 && q < 1.0 {
+        // Stops above SDR white, in reciprocal form to avoid exposed RGB overflow.
+        // Give ordinary highlights and bright scatter most of the lift within
+        // the first few stops. Save the rest for the long roll-off from +5 to +23.
+        // Both ramps have zero slope at their own endpoints.
+        let stops = -log2(max(q, 1.0 / 8388608.0));
+        let progress = 0.60 * smoothstep(0.0, 2.6, stops)
+            + 0.40 * smoothstep(5.0, 23.0, stops);
+        let lift = (headroom - 1.0) * progress;
+        // Carry some colour in the lift itself. At the limit all channels tend
+        // to headroom, with no channel turning down on a fixed-colour ramp.
+        let colour = 0.85 * (1.0 - progress);
+        return sdr + lift * mix(vec3(1.0), chromaticity, colour);
+    }
+    return sdr;
 }

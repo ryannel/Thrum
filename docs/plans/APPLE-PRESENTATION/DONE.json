@@ -1449,7 +1449,7 @@
     {
       "id": "WP22",
       "name": "The clear setting Sun retains highlight detail on the Apple output at headroom two",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Neutral Highlights at SDR white and below the knee, and the compact bright disk, coloured sky and glints of the approved WP6 and SHOWCASE lighting lists above white.",
       "depends_on": [
         "APPLE-TILE:WP17"
@@ -1462,8 +1462,8 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --test edr_transform --no-tests=fail",
           "lock": "gpu",
           "ask": "Do the 32 guard samples match the post-MetalFX PreToneInput colour and resolved exposure for the H=2 submission, history and drawable positions in the exit capture? Does the Metal attachment read back distinct, ordered half-float highlights across that input gradient? Do the sweep cases cover the knee, monotonicity and bounds at H=1, 1.5, 2, 4, 8 and 16 and the SDR identity at H=1?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP22/guard-check.json",
           "verdict": "",
           "review": ""
         },
@@ -1472,8 +1472,8 @@
           "statement": "At headroom two the submitted Apple float image shows a bright clear disk with internal highlight detail and a graded edge while the noon glint, twilight and night retain their appearance.",
           "target": "mac-metal",
           "inspect": "1. In the matched T2 Apple MetalFX views, does the whole H=2 sunset read as a naturally bright Sun over the valley? 2. At sunset-clear-sun, compare WP23\u2019s reviewed exposed post-MetalFX input with the written RGBA16Float disk at the same 32 positions and frame identity. Does the written core show a spatial gradient above SDR white, within headroom two, with a graded edge and halo? 3. Do the noon glint and coloured highlights retain their shape, and twilight and night their dark detail? Inspect native-pixel crops and the float values, with H=1 and ordinary SDR as controls.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP22/shoulder-proof.md",
           "verdict": "",
           "review": ""
         }

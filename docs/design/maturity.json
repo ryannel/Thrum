@@ -1468,6 +1468,16 @@
         },
         "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md",
         "scope": "Opt-in FrameHost policy, real Metal fixtures and lifecycle checks. No change to shipping Mac window selection or other hosts' admission policies."
+      },
+      "WP22": {
+        "implementation": "The existing EDR present pass adds two smooth ramps over exposed stops to the SDR Neutral Highlights result. It keeps SDR arithmetic and the per-surface ceiling. C07 exposure and C08 scene light are unchanged.",
+        "functional_validation": "The M3 Max Metal RGBA16Float sweep verified the 32 matched WP23 post-MetalFX Sun samples, their ordering through quantization, six headrooms and the H=1 SDR identity. Four Apple Tile MetalFX stills stayed within one undithered SDR code at H=1.",
+        "experienced_quality": "The submitted clear-Sun still keeps a bright compact disk with graded edge and 10 half-float peak levels at the 32 retained positions. The noon glint retains its shape, twilight is unchanged at H=2, and night retains its dark detail.",
+        "platform_performance": {
+          "mac": "The existing 1280×720 present pass measured 0.222 ms median and 0.231 ms p95 over 80 submissions with the capture tap disabled under shared load. No comparative speed or physical cadence claim."
+        },
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/shoulder-proof.md",
+        "scope": "T2 submitted Apple Tile MetalFX stills on M3 Max Metal. No physical EDR display, iPhone, or browser qualification."
       }
     }
   },

@@ -923,3 +923,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   same colour output binding and exposure, and matched independent TAAU's drawable exactly.
   [Matched still and raw samples](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP23/README.md)
   · [Exposure and rejection evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP23/RECONSTRUCTION.md)
+- 2026-12-04 WP22 spreads excess display headroom over exposed stops in the existing present pass.
+  On M3 Max Metal, the clear-Sun still wrote 10 ordered half-float peak values and 16 RGB triplets
+  at the 32 retained positions, up from one of each. The interior alone kept three peaks. The
+  noon glint stayed above white with its shape intact, twilight was byte-identical, and night changed
+  only 13 highlight pixels. The H=1 control stayed within one undithered SDR code across all four stops.
+  The existing 1280×720 present pass measured 0.222 ms median and 0.231 ms p95 under shared load.
+  [Matched stills and guard](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/shoulder-proof.md)

@@ -1,4 +1,7 @@
-//! Compare the shared tone function's Metal output with the exposed-colour formula.
+//! Guard the shared tone function at the Apple drawable's actual precision.
+mod edr_sun;
+
+use half::f16;
 use thrum_test_support::{Profile, Restriction, gpu};
 
 const KNEE: f64 = 0.76;
@@ -15,10 +18,16 @@ fn reference(rgb: [f64; 3], headroom: f64) -> [f64; 3] {
     if x <= KNEE {
         return rgb;
     }
-    let d = headroom - KNEE;
-    let peak = headroom - d * d / (x + d - KNEE);
-    let g = 1.0 / (0.15 * (x - peak) + 1.0);
-    rgb.map(|channel| (1.0 - g) * peak + channel / x * peak * g)
+    let stops = x.log2();
+    let ramp = |start: f64, width: f64| {
+        let t = ((stops - start) / width).clamp(0.0_f64, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let progress = 0.60 * ramp(0.0, 2.6) + 0.40 * ramp(5.0, 18.0);
+    let lift = (headroom - 1.0) * progress;
+    let colour = 0.85 * (1.0 - progress);
+    let sdr = sdr_reference(rgb);
+    std::array::from_fn(|i| sdr[i] + lift * (1.0 - colour * (1.0 - rgb[i] / x)))
 }
 
 fn sdr_reference(rgb: [f64; 3]) -> [f64; 3] {
@@ -32,13 +41,22 @@ fn sdr_reference(rgb: [f64; 3]) -> [f64; 3] {
 }
 
 fn peaks() -> Vec<f32> {
-    let mut values = vec![0.0, 0.76 - 0.001, 0.76, 0.76 + 0.001];
-    values.extend((-128_i16..=288).map(|step| (f32::from(step) / 16.0).exp2()));
+    let mut values = vec![0.0, 0.759, 0.76, 0.761, 0.999, 1.001, 31.999, 32.001];
+    values.extend((-128_i16..=384).map(|step| (f32::from(step) / 16.0).exp2()));
     values.sort_by(f32::total_cmp);
     values
 }
 
-fn samples() -> Vec<[f32; 4]> {
+// RGB as loaded, followed by H and the two uncombined C07 words. The shader
+// multiplies them in f32 just as the present pass does. A set final word
+// selects the SDR branch on the H=1 control rows.
+type Sample = [[f32; 4]; 2];
+
+fn sample([r, g, b]: [f32; 3], headroom: f32, exposure: [f32; 2]) -> Sample {
+    [[r, g, b, headroom], [exposure[0], exposure[1], 0.0, 0.0]]
+}
+
+fn samples() -> Vec<Sample> {
     let peaks = peaks();
     HEADROOM
         .into_iter()
@@ -46,10 +64,9 @@ fn samples() -> Vec<[f32; 4]> {
             CHROMA.into_iter().flat_map({
                 let peaks = &peaks;
                 move |chroma| {
-                    peaks.iter().map(move |x| {
-                        let [r, g, b] = chroma.map(|channel| x * channel);
-                        [r, g, b, headroom]
-                    })
+                    peaks
+                        .iter()
+                        .map(move |x| sample(chroma.map(|channel| x * channel), headroom, [1.0; 2]))
                 }
             })
         })
@@ -76,7 +93,7 @@ fn cpu_reference_has_the_sdr_identity_and_matches_knee_slopes() {
             }
         }
     }
-    for [r, g, b, h] in samples() {
+    for [[r, g, b, h], _] in samples() {
         let rgb = [r, g, b].map(f64::from);
         let mapped = reference(rgb, f64::from(h));
         assert!(
@@ -93,45 +110,94 @@ fn cpu_reference_has_the_sdr_identity_and_matches_knee_slopes() {
 }
 
 #[test]
-fn metal_float_attachment_matches_the_cpu_curve_and_is_monotone() {
+fn metal_half_attachment_preserves_the_measured_sun_and_is_monotone() {
     let Some(gpu) = gpu("EDR transform", Some(wgpu::Backend::Metal)) else {
         return;
     };
     let (device, queue) = gpu.device(Profile::Portable, &Restriction::default());
-    let samples = samples();
     let width = u32::try_from(peaks().len()).unwrap();
-    let height = u32::try_from(HEADROOM.len() * CHROMA.len()).unwrap();
+    let mut samples = samples();
+    let sweep_len = samples.len();
+    let exposure = edr_sun::EXPOSURE.map(f32::from_bits);
+    samples.extend(
+        edr_sun::TEXELS.map(|(_, _, rgb)| {
+            sample(rgb.map(|word| f16::from_bits(word).to_f32()), 2.0, exposure)
+        }),
+    );
+    samples.resize(sweep_len + width as usize, sample([0.0; 3], 2.0, exposure));
+    let sdr_start = samples.len();
+    let sdr_len = width as usize * CHROMA.len();
+    samples.extend_from_within(..sdr_len);
+    for sample in &mut samples[sdr_start..] {
+        sample[1][3] = 1.0;
+    }
+    let height = u32::try_from(samples.len()).unwrap() / width;
     let output = read_float_target(&device, &queue, &samples, width, height);
-    for (inputs, colours) in samples
+    for (inputs, colours) in samples[..sweep_len]
         .chunks_exact(width as usize)
         .zip(output.chunks_exact(width as usize))
     {
         let mut prior = [0.0; 3];
-        for (&[r, g, b, h], &[red, green, blue, _]) in inputs.iter().zip(colours) {
+        for (&[[r, g, b, h], _], &[red, green, blue, _]) in inputs.iter().zip(colours) {
             let rgb = [r, g, b];
             let expected = reference(rgb.map(f64::from), f64::from(h));
             let actual = [red, green, blue];
             for channel in 0..3 {
                 let value = actual[channel];
                 assert!((0.0..=h).contains(&value), "{rgb:?} H={h}: {actual:?}");
-                assert!((f64::from(value) - expected[channel]).abs() < 4e-6);
-                if rgb.into_iter().all(|v| f64::from(v) <= KNEE) {
-                    assert_eq!(value.to_bits(), rgb[channel].to_bits());
-                }
+                assert_half_matches(value, expected[channel], rgb, h);
                 assert!(
-                    value + 2e-6 >= prior[channel],
+                    value >= prior[channel],
                     "{rgb:?} H={h}: {actual:?} after {prior:?}"
                 );
             }
             prior = actual;
         }
     }
+    for (edr, sdr) in output[..sdr_len].iter().zip(&output[sdr_start..]) {
+        assert_eq!(edr.map(f32::to_bits), sdr.map(f32::to_bits));
+    }
+    let mut gradient = Vec::new();
+    let mut interior = Vec::new();
+    for (i, &(x, y, _)) in edr_sun::TEXELS.iter().enumerate() {
+        let [[r, g, b, h], _] = samples[sweep_len + i];
+        let rgb = [r, g, b];
+        let exposed = rgb.map(|v| f64::from(v) / f64::from(exposure[0] * exposure[1]));
+        let expected = reference(exposed, f64::from(h));
+        let [red, green, blue, _] = output[sweep_len + i];
+        for (value, expected) in [red, green, blue].into_iter().zip(expected) {
+            assert_half_matches(value, expected, rgb, h);
+        }
+        let input_peak = rgb.into_iter().fold(0.0, f32::max);
+        let output_peak = red.max(green).max(blue);
+        assert!(output_peak > 1.0 && output_peak <= h, "Sun at ({x}, {y})");
+        gradient.push((input_peak, output_peak));
+        if edr_sun::INTERIOR & (1 << i) != 0 {
+            interior.push(output_peak);
+        }
+    }
+    gradient.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(gradient.windows(2).all(|pair| pair[0].1 <= pair[1].1));
+    assert!(gradient.first().unwrap().1 < gradient.last().unwrap().1);
+    // Also guard the bright interior: an unclipped edge alone can hide a plateau.
+    interior.sort_by(f32::total_cmp);
+    assert!(interior.first().unwrap() < interior.last().unwrap());
+}
+
+fn assert_half_matches(value: f32, expected: f64, rgb: [f32; 3], headroom: f32) {
+    let actual = f16::from_f32(value).to_bits();
+    let nearest = f16::from_f64(expected).to_bits();
+    // Metal attachment conversion can land one binary16 code below round-to-nearest.
+    assert!(
+        actual.abs_diff(nearest) <= 1,
+        "{rgb:?} H={headroom}: {value} differs from {expected}"
+    );
 }
 
 fn read_float_target(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    samples: &[[f32; 4]],
+    samples: &[Sample],
     width: u32,
     height: u32,
 ) -> Vec<[f32; 4]> {
@@ -141,13 +207,19 @@ fn read_float_target(
         "{}\nconst WIDTH: u32 = {width}u;\n{}",
         include_str!("../src/synthetic/display/neutral_highlights.wgsl"),
         r"
-@group(0) @binding(0) var<storage, read> samples: array<vec4<f32>>;
+struct Sample {
+    colour_and_headroom: vec4<f32>,
+    exposure: vec4<f32>,
+}
+@group(0) @binding(0) var<storage, read> samples: array<Sample>;
 @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     return vec4(array(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0))[i], 0.0, 1.0);
 }
 @fragment fn fragment(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
     let sample = samples[u32(p.y) * WIDTH + u32(p.x)];
-    return vec4(neutral_highlights(sample.xyz, 1.0, sample.w, true), 1.0);
+    let c = sample.colour_and_headroom;
+    return vec4(neutral_highlights(c.xyz, sample.exposure.x * sample.exposure.y,
+        c.w, sample.exposure.w == 0.0), 1.0);
 }
 "
     );
@@ -156,7 +228,7 @@ fn read_float_target(
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("EDR float reference comparison"),
+        label: Some("EDR half float comparison"),
         layout: None,
         vertex: wgpu::VertexState {
             module: &shader,
@@ -171,7 +243,7 @@ fn read_float_target(
             module: &shader,
             entry_point: Some("fragment"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::TextureFormat::Rgba32Float.into())],
+            targets: &[Some(wgpu::TextureFormat::Rgba16Float.into())],
         }),
         multiview_mask: None,
         cache: None,
@@ -195,12 +267,12 @@ fn read_float_target(
         depth_or_array_layers: 1,
     };
     let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("EDR output before display quantization"),
+        label: Some("EDR output at drawable precision"),
         size: extent,
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba32Float,
+        format: wgpu::TextureFormat::Rgba16Float,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
@@ -232,5 +304,8 @@ fn read_float_target(
     );
     let submission = queue.submit([encoder.finish()]);
     let bytes = readback.wait(device, submission);
-    bytemuck::cast_slice::<_, [f32; 4]>(&bytes).to_vec()
+    bytemuck::cast_slice::<_, [u16; 4]>(&bytes)
+        .iter()
+        .map(|rgba| rgba.map(|word| f16::from_bits(word).to_f32()))
+        .collect()
 }
