@@ -2048,26 +2048,29 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "11498f9db2edf25016ccfba7d326a0cee1aec125",
-        "checked": "11498f9db2edf25016ccfba7d326a0cee1aec125",
-        "at": "2026-12-04T14:02:27Z",
+        "commit": "f610985a60054b4aa8358d18cd75f36c100b6b9b",
+        "checked": "f610985a60054b4aa8358d18cd75f36c100b6b9b",
+        "at": "2026-12-04T14:53:09Z",
         "host": "codex",
         "model": "gpt-6.2-sol",
         "effort": "medium",
-        "observed": {},
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
         "cli": "codex-cli 0.171.0-alpha.13.2",
         "path": "headless",
         "usage": {
-          "input": 465587,
-          "cached": 58403840,
-          "output": 103975,
-          "turns": 3
+          "input": 136627,
+          "cached": 23431936,
+          "output": 48193,
+          "turns": 1
         },
         "session_usage": {
-          "input": 465587,
-          "cached": 58403840,
-          "output": 103975,
-          "turns": 3
+          "input": 602214,
+          "cached": 81835776,
+          "output": 152168,
+          "turns": 4
         }
       }
     }
