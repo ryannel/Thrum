@@ -1082,12 +1082,12 @@
       }
     },
     "WP6": {
-      "definitions": "7a5b1bec156affa53df0fceb67c823fae32c5e28c67f1e4de2eeaf937197574f",
+      "definitions": "80c69e15a53717ea8c86f3a92efb2e4af1f325caf875c1b1e1e914186d020ed5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
-        "at": "2026-12-04T14:39:18Z"
+        "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-12-04T21:14:41Z"
       },
       "ends_stretch": true
     }
@@ -1136,11 +1136,15 @@
     {
       "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/NEXT-GOAL-RACER-GAME.md (read it first; it quotes the owner's choices). Owner answers in chat: build starts AFTER V1 exits; local split screen on Xbox controllers; the bar is a fun, designed game; the racer is the showcase centrepiece (Thrum's sky, atmosphere, terrain, and the visual modules now held visual-last). Like the swarm game, the game lives in its own repository as an outside SDK user; this task plans only Thrum's side. Add to the module list the engine capabilities the racer needs that Thrum lacks (verify against the code and existing modules: gamepad input on Mac and Chrome, several viewports/cameras per frame at split-screen cost, terrain and scenery streaming at racing speed, track-constrained craft movement with collisions and damage, speed effects, engine and impact audio), as new modules or work packages, each depending on the V1 exit (SHOWCASE WP8) so nothing starts before it. Reuse existing contracts and modules; change them only with their producers and consumers. Do not release the visual-last or MATCH-HOSTING holds; note in the plan where the racer will need the held visual modules so the owner can release them after V1. List any default from the goal document you change, with reasons, for the owner.",
       "at": "2026-12-04T14:39:18Z"
+    },
+    {
+      "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-12-04T21:14:41Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T14:39:18Z"
+    "at": "2026-12-04T21:14:41Z"
   },
   "design_history": [
     {
