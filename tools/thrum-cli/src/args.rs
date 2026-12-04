@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
     Help,
     Version,
     Tools,
+    Mcp,
     New { folder: PathBuf, template: String },
     Game(GameCommand),
 }
@@ -18,11 +19,13 @@ pub(crate) enum Mode {
     Web,
     Check,
     Shot,
+    Offscreen,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct GameCommand {
     pub(crate) mode: Mode,
+    pub(crate) mcp: bool,
     pub(crate) json: bool,
     pub(crate) game_args: Vec<String>,
     pub(crate) scene: Option<String>,
@@ -62,6 +65,13 @@ pub(crate) fn parse(
                     ));
                 }
                 return Ok(Action::New { folder, template });
+            }
+            Some("mcp") => {
+                return match input.next().as_deref() {
+                    None => Ok(Action::Mcp),
+                    Some("--help" | "-h") => Ok(Action::Help),
+                    Some(other) => Err(format!("unexpected argument {other}")),
+                };
             }
             Some("tools") => {
                 return match input.next().as_deref() {

@@ -91,6 +91,7 @@ pub struct Offscreen<G: Game> {
     origin: Instant,
     lifecycle: WorldLifecyclePolicy,
     replay_pending: bool,
+    picture: crate::next_picture::NextPicture,
 }
 
 /// Explicit boundary diagnostic, never enabled by the ordinary game loop.
@@ -268,6 +269,7 @@ impl<G: Game> Offscreen<G> {
             origin: prepared.origin.unwrap_or_else(Instant::now),
             lifecycle: WorldLifecyclePolicy::default(),
             replay_pending: false,
+            picture: crate::next_picture::NextPicture::default(),
         })
     }
 
@@ -433,6 +435,12 @@ impl<G: Game> Offscreen<G> {
         apply_frame_edits(&mut self.game, &mut self.host, self.replay_pending)
             .map_err(OffscreenError::Game)?;
         self.replay_pending = false;
+        if let Some(requested) = self.game.frame_timing_demand() {
+            self.host.set_timing_requested(requested);
+        }
+        let picture = self
+            .picture
+            .arm(&mut self.host, self.game.picture_request());
         let report = self
             .host
             .drive(
@@ -452,6 +460,9 @@ impl<G: Game> Offscreen<G> {
             self.game.interface_submitted(&readback, index, observation);
         }
         self.game.observe(readback);
+        if let Some((id, image)) = picture.or_else(|| self.picture.collect(&mut self.host)) {
+            self.game.observe_picture(id, image);
+        }
         Ok(report)
     }
 
@@ -483,7 +494,11 @@ impl<G: Game> Offscreen<G> {
     /// # Errors
     /// Returns a GPU completion failure.
     pub fn completed(&mut self) -> Result<Option<FrameSample>, FrameError> {
-        self.host.poll_completed()
+        let sample = self.host.poll_completed()?;
+        if let Some(sample) = &sample {
+            self.game.observe_frame(sample);
+        }
+        Ok(sample)
     }
 
     /// Number of ordinary GPU frames still in flight.

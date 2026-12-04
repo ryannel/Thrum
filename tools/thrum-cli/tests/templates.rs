@@ -44,6 +44,8 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
             assert!(text("src/lib.rs").contains("ui.bar"));
             assert!(text("src/rules.rs").contains("Follower"));
         }
+        let agents = fs::read_to_string(game.join("AGENTS.md")).expect("template guidance");
+        assert!(agents.contains("`thrum mcp`"), "{name}");
         fs::remove_dir_all(game).expect("remove one generated game");
     }
 }

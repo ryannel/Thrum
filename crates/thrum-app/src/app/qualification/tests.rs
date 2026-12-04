@@ -87,6 +87,7 @@ fn reply(report: DriveReport, lost: bool) -> RenderReply<()> {
             surface_format: wgpu::TextureFormat::Bgra8Unorm,
             readback: (),
             presented: None,
+            picture: None,
         },
     }
 }

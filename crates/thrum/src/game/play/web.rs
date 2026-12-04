@@ -46,6 +46,10 @@ pub(super) fn launch(game: Game) -> Result {
             .ok()
             .and_then(|value| value.as_string());
         if tools_url.is_some() {
+            if canvas.has_attribute("data-dev-paused") {
+                game.pause();
+                game.step()?;
+            }
             game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
         }
         (game, tools_url)

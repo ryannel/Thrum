@@ -1,0 +1,50 @@
+use crate::art;
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub(crate) struct Pilot {
+    #[bind(Keys::A_D, Keys::LEFT_RIGHT)]
+    steer: Axis,
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct Clock {
+    ordinary: u32,
+    marked: u32,
+    timer: Timer,
+    left: Seconds,
+    speed: Num,
+    refuse: bool,
+}
+
+#[derive(Settings)]
+pub(crate) struct Tuning {
+    #[slider(1.0..=2.0, default = 1.0, step = 0.1, label = "Ship speed")]
+    speed: Num,
+}
+
+pub(crate) fn ship() -> impl Spawn {
+    (Transform2d::at(0, -6), Sprite::new(art::ship::SHIP))
+}
+
+pub(crate) fn steer(at: &mut Transform2d, pilot: &Pilot, tuning: Res<'_, Tuning>, tick: Tick) {
+    at.position.x = (at.position.x + pilot.steer * tuning.speed * Num::from(9) * tick.dt())
+        .clamp(num(-11.0), num(11.0));
+}
+
+pub(crate) fn ordinary(mut clock: ResMut<'_, Clock>, tick: Tick) -> thrum::Result {
+    if clock.refuse {
+        return Err(thrum::Error::invalid("ship clock", "planned refusal"));
+    }
+    clock.ordinary += 1;
+    if clock.ordinary == 1 {
+        clock.timer.start(tick, seconds(10));
+    }
+    Ok(())
+}
+
+pub(crate) fn marked(mut clock: ResMut<'_, Clock>, tuning: Res<'_, Tuning>, tick: Tick) {
+    clock.marked += 1;
+    clock.left = clock.timer.left(tick);
+    clock.speed = tuning.speed;
+}

@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 
 use super::SeatAction;
 
+pub(crate) const VERSION: u32 = 1;
+
 const MAX_REQUEST: usize = 64 * 1024;
 const MAX_TURN_REQUESTS: usize = 64;
 const MAX_IO_PER_TURN: usize = 64 * 1024;
@@ -49,6 +51,7 @@ pub(crate) enum Group {
 #[serde(tag = "request", rename_all = "snake_case")]
 pub(crate) enum Request {
     Status,
+    Picture,
     Catalog,
     Census,
     Entities {
@@ -125,6 +128,7 @@ pub(crate) struct Connection {
     stream: Option<TcpStream>,
     input: Vec<u8>,
     output: VecDeque<u8>,
+    pub(crate) picture: Option<u64>,
     pub(crate) watches: BTreeMap<u64, EntityWatch>,
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<super::LinkedAction>,
@@ -150,6 +154,7 @@ impl Connection {
             stream,
             input: Vec::new(),
             output: VecDeque::new(),
+            picture: None,
             watches: BTreeMap::new(),
             profiles: BTreeSet::new(),
             actions: Vec::new(),

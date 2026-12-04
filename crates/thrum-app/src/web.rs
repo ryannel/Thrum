@@ -162,6 +162,7 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     profile_enabled: bool,
     observed_frame: Option<FrameSample>,
     observe_completion: bool,
+    picture: crate::next_picture::NextPicture,
     held_contribution: Option<Box<dyn SceneContribution>>,
     attach_error: Option<String>,
     governor: Option<BrowserCadence>,
@@ -277,6 +278,7 @@ where
         profile_enabled: false,
         observed_frame: None,
         observe_completion: false,
+        picture: crate::next_picture::NextPicture::default(),
         held_contribution: None,
         attach_error: None,
         governor: None,
@@ -349,6 +351,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             self.host
                 .set_timing_requested(requested || self.profile_enabled);
         }
+        let picture = self.picture.arm(&mut self.host, game.picture_request());
         let result = self.frame_with_edits(timestamp_ms, |host, replaced| {
             #[cfg(feature = "interface")]
             if let Some(metrics) = metrics
@@ -359,6 +362,9 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             }
             apply_frame_edits(game, host, replaced).map_err(WebHostError::Edit)
         });
+        if let Some((id, image)) = picture.or_else(|| self.picture.collect(&mut self.host)) {
+            game.observe_picture(id, image);
+        }
         if let Some(sample) = self.observed_frame.take() {
             game.observe_frame(&sample);
         }

@@ -7,5 +7,10 @@
 
 ## Unreleased
 
+- `thrum mcp` lets an agent start a development game offscreen, in a Mac
+  window or in Chrome, then read and edit its committed world, drive input
+  and time, read settings and profiles, and get submitted pictures with
+  their tick endpoints. See the [agent guide](../../docs/sdk/agent.md).
+
 - Standalone authoring commands and embedded 2D and platformer templates.
 - The tool resolves the game's SDK source before cooking assets or building.

@@ -1072,6 +1072,9 @@ impl<G: WindowGame + 'static> App<G> {
 
     fn receive_render(&mut self, mut reply: RenderReply<G::Readback>) -> Result<(), String> {
         self.trim_history();
+        if let Some((id, image)) = reply.platform.picture.take() {
+            self.game.observe_picture(id, image);
+        }
         if let RenderOutcome::Recovered { attempted, result } = reply.outcome {
             let success = result.is_ok();
             if !self
@@ -1383,6 +1386,7 @@ impl<G: WindowGame + 'static> App<G> {
                 dispatched_at: None,
                 profile_revision: crate::profile::revision(self.game.controls()),
                 timing_requested: self.timing_requested(),
+                picture: self.game.picture_request(),
                 extent: output.generation(
                     backing_scale,
                     self.surface_format.ok_or("surface format missing")?,

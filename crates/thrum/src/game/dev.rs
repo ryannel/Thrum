@@ -55,6 +55,14 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
+            if matches!(request, Request::Picture)
+                && self.hosted
+                && let Some(link) = &mut self.dev_link
+                && link.picture.is_none()
+            {
+                link.picture = Some(id);
+                continue;
+            }
             let response = match self.dev_request(id, request) {
                 Ok(result) => json!({"id": id, "tick": self.runtime.tick(), "result": result}),
                 Err(error) => {
@@ -83,6 +91,22 @@ impl TestGame {
             return false;
         }
         true
+    }
+
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn publish_dev_picture(&mut self, id: u64, result: Result<Value>) {
+        if let Some(link) = &mut self.dev_link
+            && link.picture == Some(id)
+        {
+            link.picture = None;
+            let response = match result {
+                Ok(result) => json!({"id": id, "tick": result["newer_tick"], "result": result}),
+                Err(error) => json!({"id": id, "tick": self.runtime.tick(),
+                                     "error": error.to_string(), "error_code": error.code()}),
+            };
+            link.send(&response);
+            link.flush();
+        }
     }
 
     #[cfg(all(feature = "play", target_os = "macos"))]
@@ -276,7 +300,12 @@ impl TestGame {
 
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Value> {
         match request {
+            Request::Picture => Err(Error::invalid(
+                "dev picture",
+                "a picture needs a running renderer and no other outstanding picture",
+            )),
             Request::Status => Ok(json!({
+                "version": dev::VERSION,
                 "paused": self.authority.state.paused(),
                 "game_tick": self.authority.state.tick_number(self.runtime.tick()),
                 "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),

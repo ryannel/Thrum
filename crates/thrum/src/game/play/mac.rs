@@ -9,6 +9,8 @@ use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
 use super::{Game, hosted::Hosted};
 
 mod capture;
+#[cfg(feature = "dev")]
+mod dev_session;
 use crate::{Error, Result};
 
 pub(super) fn measure(
@@ -89,6 +91,10 @@ pub(super) fn launch(game: Game) -> Result {
     #[cfg(feature = "dev")]
     let game = {
         let mut game = game;
+        if options.dev_paused {
+            game.pause();
+            game.step()?;
+        }
         if let Some(address) = options.dev_link {
             game.__dev_connect(address)?;
         }
@@ -105,6 +111,10 @@ pub(super) fn launch(game: Game) -> Result {
         hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
             super::scene_entry::write(&output, record);
         })));
+    }
+    #[cfg(feature = "dev")]
+    if options.dev_offscreen {
+        return dev_session::run(hosted).map_err(|error| Error::invalid(name, error.to_string()));
     }
     if let Some(output) = options.capture {
         return capture::record(
@@ -158,6 +168,10 @@ pub(super) fn launch(game: Game) -> Result {
 struct LaunchOptions {
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
+    #[cfg(feature = "dev")]
+    dev_paused: bool,
+    #[cfg(feature = "dev")]
+    dev_offscreen: bool,
     #[cfg(feature = "ui")]
     interface_script: Option<std::path::PathBuf>,
     proof_window: Option<std::path::PathBuf>,
@@ -189,6 +203,11 @@ impl LaunchOptions {
                 #[cfg(feature = "ui")]
                 "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
                 "--thrum-proof-window" => options.proof_window = Some(value.into()),
+                #[cfg(feature = "dev")]
+                "--thrum-dev-session" => {
+                    options.dev_paused = true;
+                    options.dev_offscreen = value == "offscreen";
+                }
                 #[cfg(feature = "dev")]
                 "--thrum-dev-link" => {
                     let address = value.to_string_lossy().parse().map_err(

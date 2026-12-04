@@ -40,6 +40,16 @@ impl Bridge {
         self.0.lock().expect("tools broker").disconnect();
     }
 
+    pub(super) fn ready(&self) -> bool {
+        self.0.lock().expect("tools broker").ready()
+    }
+
+    pub(super) fn poll(&self, input: &Value) -> Option<std::collections::VecDeque<Value>> {
+        let mut broker = self.0.lock().expect("tools broker");
+        broker.expire_game();
+        broker.poll(input, true)
+    }
+
     pub(super) fn exchange(&self, input: &[u8]) -> String {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();
@@ -311,7 +321,7 @@ fn respond(mut socket: TcpStream, address: SocketAddr, bridge: &Bridge) -> io::R
             .ok()
             .and_then(|request| {
                 let mut broker = bridge.0.lock().expect("tools broker");
-                let events = broker.poll(&request)?;
+                let events = broker.poll(&request, false)?;
                 Some(json!({"ready": broker.ready(), "events": events}).to_string())
             });
         return if let Some(events) = events {

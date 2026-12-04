@@ -3369,6 +3369,7 @@ dependencies = [
 name = "thrum"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "image",
  "js-sys",
  "miniz_oxide 0.9.1",

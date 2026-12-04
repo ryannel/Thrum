@@ -44,6 +44,8 @@ use web_time::Instant;
 mod extraction;
 #[cfg(feature = "ui")]
 mod interface;
+#[cfg(feature = "dev")]
+mod pictures;
 use extraction::Retained;
 
 #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -54,6 +56,7 @@ type WindowInterface = Arc<Mutex<Option<serde_json::Value>>>;
 struct DevFrames {
     active: std::sync::atomic::AtomicBool,
     latest: Mutex<Option<thrum_render::runtime::FrameSample>>,
+    pictures: Mutex<pictures::Pictures>,
 }
 
 #[cfg(feature = "dev")]
@@ -268,6 +271,13 @@ impl Hosted {
             .then(interface::Display::new)
             .transpose()?
             .map(|display| Arc::new(Mutex::new(display)));
+        let clock = {
+            let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
+            if game.lock().expect("SDK world").authority.state.paused() {
+                clock.pause();
+            }
+            clock
+        };
         let mut world = World {
             #[cfg(feature = "ui")]
             interface: interface.clone(),
@@ -293,7 +303,7 @@ impl Hosted {
 
             game: Arc::clone(&game),
             input: Arc::clone(&self.input),
-            clock: TickClock::new(settings, Duration::ZERO).map_err(rejected)?,
+            clock,
             host_paused: false,
             #[cfg(feature = "dev")]
             dev_frames: self.dev_frames.clone(),
@@ -544,6 +554,27 @@ impl Game for Hosted {
         }
     }
 
+    #[cfg(feature = "dev")]
+    fn picture_request(&self) -> Option<u64> {
+        self.dev_frames
+            .as_ref()?
+            .pictures
+            .lock()
+            .expect("dev pictures")
+            .request
+    }
+
+    #[cfg(feature = "dev")]
+    fn observe_picture(
+        &mut self,
+        id: u64,
+        image: Result<thrum_render::runtime::SubmittedImage, FrameError>,
+    ) {
+        if let Some(frames) = &self.dev_frames {
+            pictures::receive(&frames.pictures, id, image);
+        }
+    }
+
     fn take_edits(&mut self) -> (ScreenEdits, Option<bool>) {
         (self.frame_edits(), None)
     }
@@ -788,6 +819,11 @@ pub(super) struct World {
 
 impl World {
     #[cfg(target_os = "macos")]
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn dev_attached(&self) -> bool {
+        self.game.lock().expect("SDK world").dev_link.is_some()
+    }
+
     pub(super) fn paused(&self) -> bool {
         self.game
             .lock()
@@ -1054,7 +1090,17 @@ impl FrameWorld for World {
         }
         #[cfg(feature = "dev")]
         if let Some(frames) = &self.dev_frames {
-            game.__dev_pump();
+            {
+                let mut pictures = frames.pictures.lock().expect("dev pictures");
+                if let Some((id, result)) = pictures.reply.take() {
+                    game.publish_dev_picture(id, result);
+                }
+                game.__dev_pump();
+                pictures.request = game.dev_link.as_ref().and_then(|link| link.picture);
+                if pictures.request.is_none() {
+                    pictures.endpoints.clear();
+                }
+            }
             let active = game
                 .dev_link
                 .as_ref()
@@ -1136,6 +1182,14 @@ impl FrameWorld for World {
             .runtime
             .latest()
             .ok_or(FrameError::InvalidState("SDK world has no publication"))?;
+        #[cfg(feature = "dev")]
+        if let Some(frames) = &self.dev_frames {
+            frames
+                .pictures
+                .lock()
+                .expect("dev pictures")
+                .remember(&page);
+        }
         Ok(WorldPublication {
             id: page.id(),
             timeline: page.timeline(),

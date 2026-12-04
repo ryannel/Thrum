@@ -237,6 +237,21 @@ pub trait Game {
     /// Observe a completed frame on the platform thread, including its submitted output policy.
     fn observe_frame(&mut self, _sample: &thrum_render::runtime::FrameSample) {}
 
+    /// Identify an outstanding request to read the next submitted picture.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn picture_request(&self) -> Option<u64> {
+        None
+    }
+
+    /// Receive the pixels or refusal for a submitted-picture request.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn observe_picture(
+        &mut self,
+        _id: u64,
+        _image: Result<thrum_render::runtime::SubmittedImage, FrameError>,
+    ) {
+    }
+
     /// Opt in to output extent, density and safe-area reports from the platform shell.
     #[cfg(feature = "interface")]
     fn wants_interface_output(&self) -> bool {

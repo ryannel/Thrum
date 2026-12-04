@@ -22,6 +22,7 @@ pub(crate) struct Cargo<'a> {
     pub(crate) metadata: &'a Value,
     pub(crate) assets: &'a Assets,
     pub(crate) legacy: Option<&'a Path>,
+    pub(crate) structured_findings: bool,
     pub(crate) compiler: std::ffi::OsString,
     pub(crate) path: Option<std::ffi::OsString>,
 }
@@ -403,6 +404,56 @@ fn digest(files: &BTreeMap<String, String>) -> String {
     format!("{:x}", hash.finalize())
 }
 
+fn compiler_findings(output: &[u8], root: &Path) -> Vec<Value> {
+    let mut findings = Vec::new();
+    for line in output.split(|byte| *byte == b'\n') {
+        let Ok(line) = serde_json::from_slice::<Value>(line) else {
+            continue;
+        };
+        let message = &line["message"];
+        if line["reason"] != "compiler-message" || message["level"] != "error" {
+            continue;
+        }
+        let Some(span) = message["spans"]
+            .as_array()
+            .and_then(|spans| spans.iter().find(|span| span["is_primary"] == true))
+        else {
+            continue;
+        };
+        let Some(file) = span["file_name"].as_str() else {
+            continue;
+        };
+        let file = if file == "src/lib.rs" {
+            root.to_owned()
+        } else if let Some(relative) = file.strip_prefix("src/") {
+            root.with_file_name(relative)
+        } else {
+            file.into()
+        };
+        let code = message["code"]["code"].as_str().unwrap_or("rule-compile");
+        let suggestion = if code == "clippy::float_arithmetic" {
+            Value::from("Use thrum::Num (or a typed unit built on it) for arithmetic in rules.")
+        } else {
+            message["children"]
+                .as_array()
+                .and_then(|children| children.iter().find(|child| child["level"] == "help"))
+                .map_or(
+                    Value::from("Fix the compiler error at the indicated span."),
+                    |child| child["message"].clone(),
+                )
+        };
+        let finding = serde_json::json!({
+            "code": code, "message": message["message"], "suggestion": suggestion,
+            "span": {"file": file, "line": span["line_start"], "column": span["column_start"],
+                     "line_end": span["line_end"], "column_end": span["column_end"]}
+        });
+        if !findings.contains(&finding) {
+            findings.push(finding);
+        }
+    }
+    findings
+}
+
 fn check_isolated(
     cargo: &Cargo<'_>,
     output: &Path,
@@ -449,12 +500,24 @@ fn check_isolated(
             "CARGO_TARGET_DIR",
             Path::new(text(cargo.metadata, "target_directory")?).join("rules-check"),
         )
-        .args(["--target", "host-tuple", "--all-targets", "--no-deps", "--"]);
+        .args(["--target", "host-tuple", "--all-targets", "--no-deps"]);
+    if cargo.structured_findings {
+        command.arg("--message-format=json");
+    }
+    command.arg("--");
     for lint in LINTS {
         command.arg("-F").arg(format!("clippy::{lint}"));
     }
     let clippy = command.output()?;
     if !clippy.status.success() {
+        if cargo.structured_findings {
+            let findings = compiler_findings(&clippy.stdout, root);
+            if !findings.is_empty() {
+                return Err(serde_json::json!({"success": false, "findings": findings})
+                    .to_string()
+                    .into());
+            }
+        }
         let mut report = String::from_utf8_lossy(&clippy.stderr)
             .replace("src/lib.rs", &root.display().to_string());
         if let Some(parent) = root.parent() {

@@ -55,13 +55,16 @@ impl Broker {
         self.routes.clear();
     }
 
-    pub(super) fn poll(&mut self, poll: &Value) -> Option<VecDeque<Value>> {
+    pub(super) fn poll(&mut self, poll: &Value, internal: bool) -> Option<VecDeque<Value>> {
         let client = poll["client"].as_str().filter(|id| {
             id.len() <= 64
                 && id
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         })?;
+        if (client == "mcp") != internal {
+            return None;
+        }
         let messages = poll["requests"].as_array()?;
         if messages.len() > MAX_REQUESTS
             || (!self.clients.contains_key(client) && self.clients.len() >= MAX_CLIENTS)
@@ -95,7 +98,8 @@ impl Broker {
             Some("watch_entity" | "watch_profile") => true,
             Some(
                 "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
-                | "set_component" | "status" | "resource",
+                | "set_component" | "status" | "resource" | "picture" | "input" | "pause"
+                | "resume" | "step" | "set_resource" | "spawn" | "despawn",
             ) => false,
             Some("stop") => {
                 let key = self.routes.iter().find_map(|(&key, route)| {
@@ -179,7 +183,9 @@ impl Broker {
         let expired: Vec<_> = self
             .clients
             .iter()
-            .filter(|(_, observer)| observer.seen.elapsed() >= LEASE)
+            .filter(|(client, observer)| {
+                client.as_str() != "mcp" && observer.seen.elapsed() >= LEASE
+            })
             .map(|(client, _)| client.clone())
             .collect();
         for client in expired {

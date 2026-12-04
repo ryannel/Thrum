@@ -1,0 +1,335 @@
+//! MCP stdio front end for the same broker as the tools page.
+
+use std::{
+    collections::VecDeque,
+    io::{self, BufRead, Write},
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
+
+use serde_json::{Value, json};
+
+use crate::{
+    ProcessEnvironment, Result,
+    args::{GameCommand, Mode},
+    launch::{self, AgentGame},
+    prepared_game, source,
+    tools_page::Bridge,
+};
+
+const PROTOCOL: &str = "2025-11-25";
+const POLL: Duration = Duration::from_millis(12);
+const DEADLINE: Duration = Duration::from_secs(15);
+const MAX_EVENTS: usize = 256;
+const MAX_REQUEST: usize = 256 * 1024;
+
+pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()> {
+    let mut session = Session {
+        game,
+        environment,
+        running: None,
+        serial: 0,
+        session: 0,
+        events: VecDeque::new(),
+        errors: VecDeque::new(),
+    };
+    let mut input = io::stdin().lock();
+    let mut output = io::stdout().lock();
+    loop {
+        use io::Read as _;
+        let mut data = Vec::new();
+        if (&mut input)
+            .take(MAX_REQUEST as u64)
+            .read_until(b'\n', &mut data)?
+            == 0
+        {
+            return Ok(());
+        }
+        if data.len() == MAX_REQUEST && !data.ends_with(b"\n") {
+            loop {
+                let part = input.fill_buf()?;
+                if part.is_empty() {
+                    break;
+                }
+                let newline = part.iter().position(|byte| *byte == b'\n');
+                let length = newline.map_or(part.len(), |position| position + 1);
+                input.consume(length);
+                if newline.is_some() {
+                    break;
+                }
+            }
+        }
+        let response = match serde_json::from_slice::<Value>(&data) {
+            Ok(request) => session.dispatch(&request),
+            Err(_) => Some(rpc_error(Value::Null, -32700, "Invalid JSON")),
+        };
+        if let Some(response) = response {
+            writeln!(output, "{response}")?;
+            output.flush()?;
+        }
+    }
+}
+
+fn rpc_error(id: Value, code: i32, message: &str) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
+struct Session<'a> {
+    game: &'a Path,
+    environment: &'a ProcessEnvironment,
+    running: Option<AgentGame>,
+    serial: u64,
+    session: u64,
+    events: VecDeque<Value>,
+    errors: VecDeque<Value>,
+}
+
+impl Session<'_> {
+    fn dispatch(&mut self, message: &Value) -> Option<Value> {
+        let id = message["id"].clone();
+        let method = message["method"].as_str();
+        if message["jsonrpc"] != "2.0" || method.is_none() {
+            return Some(rpc_error(id, -32600, "Invalid request"));
+        }
+        message.get("id")?;
+        let params = &message["params"];
+        let result = match method? {
+            "initialize" => {
+                let version = params["protocolVersion"].as_str().unwrap_or(PROTOCOL);
+                let version = match version {
+                    "2025-03-26" | "2025-06-18" | PROTOCOL => version,
+                    _ => PROTOCOL,
+                };
+                json!({"protocolVersion": version, "serverInfo": {"name": "thrum", "version": source::VERSION},
+                       "capabilities": {"tools": {}}})
+            }
+            "ping" => json!({}),
+            "tools/list" => json!({"tools": schemas::list()}),
+            "tools/call" => {
+                let name = params["name"].as_str().unwrap_or_default();
+                if !schemas::contains(name) {
+                    return Some(rpc_error(id, -32602, "Unknown Thrum tool"));
+                }
+                match self.call(
+                    name,
+                    params
+                        .get("arguments")
+                        .cloned()
+                        .unwrap_or_else(|| json!({})),
+                ) {
+                    Ok(mut result) => {
+                        let failed = result.get("error").is_some();
+                        let png = result
+                            .get_mut("result")
+                            .and_then(Value::as_object_mut)
+                            .and_then(|picture| picture.remove("png"));
+                        let mut content = vec![json!({"type": "text", "text": result.to_string()})];
+                        if let Some(png) = png {
+                            content.push(
+                                json!({"type": "image", "mimeType": "image/png", "data": png}),
+                            );
+                        }
+                        json!({"isError": failed, "structuredContent": result, "content": content})
+                    }
+                    Err(error) => json!({"isError": true,
+                        "content": [{"type": "text", "text": error.to_string()}]}),
+                }
+            }
+            _ => return Some(rpc_error(id, -32601, "Method not found")),
+        };
+        Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
+    }
+
+    fn call(&mut self, name: &str, mut input: Value) -> Result<Value> {
+        if !input.is_object() {
+            return Err("expected tool arguments as an object".into());
+        }
+        match name {
+            "start" => return self.start(&input),
+            "stop" => {
+                let stopped = self.running.take().is_some();
+                self.events.clear();
+                return Ok(json!({"stopped": stopped}));
+            }
+            "check" => return Ok(self.check()),
+            "log" => return Ok(json!({"errors": std::mem::take(&mut self.errors)})),
+            "events" => {
+                let until = Instant::now()
+                    + Duration::from_millis(
+                        input["wait_ms"].as_u64().unwrap_or_default().min(3000),
+                    );
+                loop {
+                    for mut event in self.poll(None)? {
+                        event["session"] = self.session.into();
+                        self.remember(event);
+                    }
+                    if !self.events.is_empty() || Instant::now() >= until {
+                        return Ok(json!({"events": std::mem::take(&mut self.events)}));
+                    }
+                    thread::sleep(POLL);
+                }
+            }
+            _ => {}
+        }
+        let action = input["operation"].as_str().unwrap_or_default();
+        let request = match (name, action) {
+            (
+                "status" | "entities" | "entity" | "resource" | "input" | "picture"
+                | "watch_entity",
+                _,
+            ) => name,
+            ("settings", "list" | "") => "settings",
+            ("settings", "set") => "set_setting",
+            ("time", "pause") => "pause",
+            ("time", "resume") => "resume",
+            ("time", "step") => "step",
+            ("profile", "start") => "watch_profile",
+            ("profile", "stop") | ("unsubscribe", _) => "stop",
+            ("edit", "component") => "set_component",
+            ("edit", "resource") => "set_resource",
+            ("edit", "spawn") => "spawn",
+            ("edit", "despawn") => "despawn",
+            _ => return Err(format!("unknown operation for {name}").into()),
+        };
+        self.serial += 1;
+        let id = self.serial;
+        input
+            .as_object_mut()
+            .expect("input object")
+            .remove("operation");
+        input["request"] = request.into();
+        input["id"] = id.into();
+        let start = Instant::now();
+        let mut next = Some(input);
+        loop {
+            let messages = self.poll(next.take())?;
+            let mut answer = None;
+            for mut message in messages {
+                message["session"] = self.session.into();
+                if message.get("error_code").is_some() {
+                    if self.errors.len() == MAX_EVENTS {
+                        self.errors.pop_front();
+                    }
+                    self.errors.push_back(message.clone());
+                }
+                if message["id"] == id && message.get("event").is_none() {
+                    answer = Some(message);
+                } else {
+                    self.remember(message);
+                }
+            }
+            if let Some(answer) = answer {
+                return Ok(answer);
+            }
+            if start.elapsed() >= DEADLINE {
+                return Err(format!("the game did not answer {request}").into());
+            }
+            thread::sleep(POLL);
+        }
+    }
+
+    fn check(&self) -> Value {
+        let command = GameCommand {
+            mode: Mode::Check,
+            mcp: true,
+            json: true,
+            ..GameCommand::default()
+        };
+        match prepared_game(
+            self.game,
+            &command,
+            None,
+            self.environment,
+            |_, _, digest| Ok(json!({"success": true, "digest": digest, "findings": []})),
+        ) {
+            Ok(result) => result,
+            Err(error) => serde_json::from_str(&error.to_string()).unwrap_or_else(|_| {
+                json!({"success": false, "findings": [{
+                    "code": "startup-refused", "message": error.to_string()
+                }]})
+            }),
+        }
+    }
+
+    fn start(&mut self, input: &Value) -> Result<Value> {
+        if self.running.is_some() {
+            return Err("stop the current game before starting another".into());
+        }
+        let target = input["target"].as_str().unwrap_or("offscreen");
+        let mode = match target {
+            "offscreen" => Mode::Offscreen,
+            "mac-metal" => Mode::Mac,
+            "chrome-webgpu" => Mode::Web,
+            _ => return Err("target must be offscreen, mac-metal or chrome-webgpu".into()),
+        };
+        let mut command = GameCommand {
+            mode,
+            mcp: true,
+            json: true,
+            scene: input["scene"].as_str().map(str::to_owned),
+            ..GameCommand::default()
+        };
+        if let Some(scene) = &command.scene {
+            command
+                .game_args
+                .extend(["--thrum-scene".into(), scene.clone()]);
+        }
+        if command.mode != Mode::Web {
+            command
+                .game_args
+                .extend(["--thrum-dev-session".into(), target.into()]);
+        }
+        let mut game = prepared_game(
+            self.game,
+            &command,
+            None,
+            self.environment,
+            |cargo, path, digest| launch::agent_game(cargo, &command, path, digest),
+        )?;
+        let started = Instant::now();
+        while !game.tools.bridge.ready() {
+            if let Some(status) = game.exited()? {
+                return Err(format!("game exited before attaching: {status}").into());
+            }
+            if started.elapsed() > Duration::from_secs(45) {
+                return Err("no dev link from the launched game".into());
+            }
+            thread::sleep(POLL);
+        }
+        self.session += 1;
+        let tools = game.tools.address.clone();
+        self.running = Some(game);
+        match self.call("status", json!({})) {
+            Ok(status) => Ok(
+                json!({"session": self.session, "target": target, "tools": tools, "status": status}),
+            ),
+            Err(error) => {
+                self.running.take();
+                Err(error)
+            }
+        }
+    }
+
+    fn remember(&mut self, message: Value) {
+        if self.events.len() == MAX_EVENTS {
+            self.events.pop_front();
+        }
+        self.events.push_back(message);
+    }
+
+    fn poll(&mut self, request: Option<Value>) -> Result<VecDeque<Value>> {
+        let game = self.running.as_mut().ok_or("start a game first")?;
+        if let Some(status) = game.exited()? {
+            self.running.take();
+            return Err(format!("the game exited: {status}").into());
+        }
+        let bridge: &Bridge = &game.tools.bridge;
+        let pending: Vec<_> = request.into_iter().collect();
+        bridge
+            .poll(&json!({"client": "mcp", "requests": pending}))
+            .ok_or_else(|| "cannot open a dev link client".into())
+    }
+}
+
+mod schemas;

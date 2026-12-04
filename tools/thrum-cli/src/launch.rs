@@ -117,6 +117,75 @@ pub(crate) fn run(
     }
 }
 
+pub(super) struct AgentGame {
+    child: Running,
+    _web: Option<web::Server>,
+    pub(super) tools: tools_page::Server,
+    _watch: catalog::AssetWatch,
+    _session: Session,
+}
+
+impl AgentGame {
+    pub(super) fn exited(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
+        self.child.0.try_wait()
+    }
+}
+
+pub(super) fn agent_game(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    output: &Path,
+    digest: &str,
+) -> Result<AgentGame> {
+    let is_web = command.mode == Mode::Web;
+    let executable = build(cargo, digest, is_web, true)?;
+    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
+    let session = Session::new(output)?;
+    if is_web {
+        let (tools, server) = web::mcp(cargo, command, &session, &executable, &watch)?;
+        let chrome = match std::env::consts::OS {
+            "macos" => "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            _ => "google-chrome",
+        };
+        let profile = session.0.join("chrome");
+        let child = Command::new(chrome)
+            .arg(format!("--user-data-dir={}", profile.display()))
+            .args([
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--window-size=960,640",
+                "--disable-backgrounding-occluded-windows",
+            ])
+            .arg(format!("{}/", server.address))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .spawn()?;
+        Ok(AgentGame {
+            child: Running(child),
+            _web: Some(server),
+            tools,
+            _watch: watch,
+            _session: session,
+        })
+    } else {
+        let tools = tools_page::Server::start(cargo.directory, false, None)?;
+        let child = native(
+            cargo,
+            command,
+            &copy_executable(&executable, &session, 0)?,
+            Some((&session.0.join("entry"), None)),
+            tools.link.as_ref(),
+        )?;
+        Ok(AgentGame {
+            child: Running(child),
+            _web: None,
+            tools,
+            _watch: watch,
+            _session: session,
+        })
+    }
+}
+
 struct Running(Child);
 
 impl Drop for Running {
@@ -170,6 +239,11 @@ fn native(
         if let Some(resume) = resume {
             launch.arg("--thrum-entry-in").arg(resume);
         }
+    }
+    if command.mode == Mode::Offscreen || command.mcp {
+        launch
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null());
     }
     Ok(launch.spawn()?)
 }

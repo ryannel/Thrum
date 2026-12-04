@@ -57,39 +57,8 @@ pub(super) fn serve(
     watch: &AssetWatch,
     dev: bool,
 ) -> Result<()> {
-    let origin = watch.origin();
-    let tools = dev
-        .then(|| tools_page::Server::start(cargo.directory, true, None))
-        .transpose()?;
-    let tools_url =
-        serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let session = Session::new(output)?;
-    let root = session.0.join("1");
-    bind(wasm, &root)?;
-    let scene = options.scene.as_ref().map_or_else(String::new, |scene| {
-        let scene = scene
-            .replace('&', "&amp;")
-            .replace('"', "&quot;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
-        format!("data-scene=\"{scene}\"")
-    });
-    let page = |generation: u64, has_sheets: bool| -> Result<String> {
-        let origin = serde_json::to_string(&origin.as_deref().filter(|_| has_sheets))?;
-        Ok(PAGE
-            .replace("__THRUM_ASSET_ORIGIN__", &origin)
-            .replace("__THRUM_TOOLS_URL__", &tools_url)
-            .replace("__THRUM_SCENE__", &scene)
-            .replace("__THRUM_GENERATION__", &generation.to_string()))
-    };
-    let initial = Edition {
-        generation: 1,
-        root,
-        page: page(1, cargo.assets.has_sheets())?,
-        resume: None,
-        latest: None,
-    };
-    let server = Server::start(initial, tools.as_ref().map(|server| server.bridge.clone()))?;
+    let (tools, server, page) = initial(cargo, options, &session, wasm, watch, dev, false)?;
     let mut edits = Edits::new(cargo)?;
     let mut generation = 1;
     loop {
@@ -133,6 +102,77 @@ pub(super) fn serve(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "both launch modes prepare the same page and tools server"
+)]
+fn initial(
+    cargo: &Cargo<'_>,
+    options: &GameCommand,
+    session: &Session,
+    wasm: &Path,
+    watch: &AssetWatch,
+    dev: bool,
+    paused: bool,
+) -> Result<(
+    Option<tools_page::Server>,
+    Server,
+    impl Fn(u64, bool) -> Result<String> + use<>,
+)> {
+    let origin = watch.origin();
+    let tools = dev
+        .then(|| tools_page::Server::start(cargo.directory, true, None))
+        .transpose()?;
+    let tools_url =
+        serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
+    let root = session.0.join("1");
+    bind(wasm, &root)?;
+    let scene = options.scene.as_ref().map_or_else(String::new, |scene| {
+        let scene = scene
+            .replace('&', "&amp;")
+            .replace('"', "&quot;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        format!("data-scene=\"{scene}\"")
+    });
+    let page = move |generation: u64, has_sheets: bool| -> Result<String> {
+        let origin = serde_json::to_string(&origin.as_deref().filter(|_| has_sheets))?;
+        Ok(PAGE
+            .replace("__THRUM_ASSET_ORIGIN__", &origin)
+            .replace("__THRUM_TOOLS_URL__", &tools_url)
+            .replace("__THRUM_SCENE__", &scene)
+            .replace(
+                "__THRUM_DEV_PAUSED__",
+                if paused { "data-dev-paused" } else { "" },
+            )
+            .replace("__THRUM_GENERATION__", &generation.to_string()))
+    };
+    let initial = Edition {
+        generation: 1,
+        root,
+        page: page(1, cargo.assets.has_sheets())?,
+        resume: None,
+        latest: None,
+    };
+    let server = Server::start(
+        initial,
+        tools.as_ref().map(|server| server.bridge.clone()),
+        !paused,
+    )?;
+    Ok((tools, server, page))
+}
+
+pub(super) fn mcp(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    session: &Session,
+    wasm: &Path,
+    watch: &AssetWatch,
+) -> Result<(tools_page::Server, Server)> {
+    let (tools, server, _) = initial(cargo, command, session, wasm, watch, true, true)?;
+    Ok((tools.expect("MCP uses the dev link"), server))
+}
+
 fn bind(wasm: &Path, root: &Path) -> Result<()> {
     fs::create_dir_all(root)?;
     let status = Command::new("wasm-bindgen")
@@ -146,18 +186,22 @@ fn bind(wasm: &Path, root: &Path) -> Result<()> {
     Ok(())
 }
 
-struct Server {
+pub(super) struct Server {
+    pub(super) address: String,
     edition: Arc<Mutex<Edition>>,
     stop: Arc<AtomicBool>,
     thread: Option<thread::JoinHandle<io::Result<()>>>,
 }
 
 impl Server {
-    fn start(edition: Edition, tools: Option<tools_page::Bridge>) -> Result<Self> {
+    fn start(edition: Edition, tools: Option<tools_page::Bridge>, announce: bool) -> Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
         let address = format!("http://{}", listener.local_addr()?);
-        writeln!(io::stdout().lock(), "THRUM_GAME_URL={address}/")?;
+        if announce {
+            writeln!(io::stdout().lock(), "THRUM_GAME_URL={address}/")?;
+        }
+        let url = address.clone();
         let edition = Arc::new(Mutex::new(edition));
         let current = Arc::clone(&edition);
         let stop = Arc::new(AtomicBool::new(false));
@@ -186,6 +230,7 @@ impl Server {
                 Ok(())
             })?;
         Ok(Self {
+            address: url,
             edition,
             stop,
             thread: Some(thread),

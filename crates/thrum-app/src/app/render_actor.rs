@@ -35,6 +35,7 @@ pub(super) struct FrameEdits<E> {
     pub(super) dispatched_at: Option<f64>,
     pub(super) profile_revision: u64,
     pub(super) timing_requested: bool,
+    pub(super) picture: Option<u64>,
     pub(super) extent: ExtentRequest,
     pub(super) edits_revision: u64,
     pub(super) mode_held: bool,
@@ -138,6 +139,7 @@ pub(super) type RenderReply<R> = crate::frame::FrameReply<RenderOutcome, FrameRe
 pub(super) struct FrameReadback<R> {
     pub(super) profile_revision: u64,
     pub(super) profile_minimum: u64,
+    pub(super) picture: Option<crate::next_picture::Reply>,
     pub(super) counters: FrameCounters,
     pub(super) worker_wall: Duration,
     pub(super) retire_target: bool,
@@ -198,6 +200,7 @@ struct Actor<G: Game> {
     wake: EventLoopProxy<UserEvent>,
     observer: Option<super::qualification::Observer>,
     extent_capture: Option<super::qualification::ExtentCapture>,
+    picture: crate::next_picture::NextPicture,
     profile_minimum: u64,
     profile_revision: u64,
     refresh_account: Arc<Mutex<Account>>,
@@ -260,6 +263,7 @@ pub(super) fn start<G: Game<World: Send, Scene: Send> + 'static>(
         extent_policy: None,
         observer,
         extent_capture,
+        picture: crate::next_picture::NextPicture::default(),
         profile_minimum: 0,
         profile_revision: 0,
         refresh_account,
@@ -321,6 +325,7 @@ impl<G: Game> Actor<G> {
                 surface_format: self.gpu.config.format,
                 readback: G::readback(&self.host),
                 presented: None,
+                picture: None,
             },
         };
         let mut backing = None;
@@ -341,6 +346,7 @@ impl<G: Game> Actor<G> {
                 backing = Some((request.platform.extent, request.platform.governor_display));
                 let mut drawable_late = false;
                 let mut present_call = None;
+                reply.platform.picture = self.picture.arm(&mut self.host, request.platform.picture);
                 let frame = self
                     .frame(
                         &request,
@@ -425,6 +431,9 @@ impl<G: Game> Actor<G> {
             &mut self.host,
             self.observer.as_mut(),
         );
+        if reply.platform.picture.is_none() {
+            reply.platform.picture = self.picture.collect(&mut self.host);
+        }
         if let RenderOutcome::Frame(Ok(frame)) = &reply.outcome
             && let Some(proof) = &mut self.display_proof
             && let Err(error) = proof.frame(&mut self.host, reply.sequence, frame, &self.gpu.config)

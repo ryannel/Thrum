@@ -1,0 +1,20 @@
+mod art;
+mod rules;
+
+use thrum::prelude::*;
+
+pub fn game() -> Game {
+    Game::new("Starboard")
+        .add(rules_module!(crate::rules))
+        .resource(rules::Clock::default())
+        .settings::<rules::Tuning>()
+        .tick_rate(12)
+        .scene(play)
+}
+
+fn play(scene: &mut Scene) {
+    scene.background(Color::NIGHT);
+    scene.camera(Camera2d::exactly(24.0, 18.0));
+    scene.players().spawn(rules::ship).control(rules::steer);
+    scene.rules((rules::ordinary, rules::marked.even_when_paused()));
+}

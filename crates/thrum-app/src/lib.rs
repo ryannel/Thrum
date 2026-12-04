@@ -45,6 +45,8 @@ mod interface;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod key;
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+mod next_picture;
 #[cfg(target_os = "macos")]
 pub mod offscreen;
 pub mod profile;

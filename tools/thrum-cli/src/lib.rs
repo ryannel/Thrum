@@ -10,6 +10,7 @@ mod args;
 mod catalog;
 pub mod dev_link;
 mod launch;
+mod mcp;
 mod metadata;
 mod rules;
 mod source;
@@ -75,6 +76,9 @@ pub fn entry(
             .and_then(|directory| {
                 tools_page::open_running(&directory, environment.browser.as_deref())
             }),
+        Action::Mcp => std::env::current_dir()
+            .map_err(Into::into)
+            .and_then(|directory| mcp::serve(&directory, &environment)),
         Action::Game(game) => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| dispatch(&directory, &game, legacy, environment)),
@@ -102,9 +106,43 @@ fn dispatch(
     legacy: Option<&Path>,
     environment: ProcessEnvironment,
 ) -> Result<()> {
+    prepared_game(
+        directory,
+        command,
+        legacy,
+        &environment,
+        |cargo, output, digest| {
+            if command.mode == Mode::Check {
+                if command.json {
+                    let response = serde_json::json!({"reason": "rules-check", "digest": digest, "success": true});
+                    writeln!(io::stdout().lock(), "{response}")?;
+                } else {
+                    writeln!(io::stdout().lock(), "Checked rules {digest}")?;
+                }
+                Ok(())
+            } else {
+                launch::run(
+                    cargo,
+                    command,
+                    output,
+                    digest,
+                    environment.browser.as_deref(),
+                )
+            }
+        },
+    )
+}
+
+fn prepared_game<T>(
+    directory: &Path,
+    command: &GameCommand,
+    legacy: Option<&Path>,
+    environment: &ProcessEnvironment,
+    ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
+) -> Result<T> {
     let metadata = metadata::matched(directory, legacy)?;
     let game = metadata::package(&metadata, directory)?;
-    let compiler = rules::compiler(environment.rustc);
+    let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
     if command.mode == Mode::Web {
         launch::web::prerequisites(&compiler)?;
@@ -117,7 +155,7 @@ fn dispatch(
         output.clone(),
         command.mode == Mode::Check,
         command.json,
-        legacy.and(environment.fixture),
+        legacy.and(environment.fixture.clone()),
     )?;
     let cargo = rules::Cargo {
         directory,
@@ -125,28 +163,12 @@ fn dispatch(
         metadata: &metadata,
         assets: &assets,
         legacy,
+        structured_findings: command.mcp,
         compiler,
         path,
     };
     let digest = rules::check(&cargo, &output)?;
-    if command.mode == Mode::Check {
-        if command.json {
-            let response =
-                serde_json::json!({"reason": "rules-check", "digest": digest, "success": true});
-            writeln!(io::stdout().lock(), "{response}")?;
-        } else {
-            writeln!(io::stdout().lock(), "Checked rules {digest}")?;
-        }
-        Ok(())
-    } else {
-        launch::run(
-            &cargo,
-            command,
-            &output,
-            &digest,
-            environment.browser.as_deref(),
-        )
-    }
+    ready(&cargo, &output, &digest)
 }
 
 /// Test the installed tool's syntax without running a command.

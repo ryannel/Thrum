@@ -11,7 +11,7 @@ output { color: white; position: absolute; top: 1rem; left: 1rem; }
 #game-settings output { position: static; color: inherit; }
 #game-settings summary { cursor: pointer; }
 </style>
-<canvas id="game" __THRUM_SCENE__ aria-label="Game"></canvas><output id="error"></output>
+<canvas id="game" __THRUM_SCENE__ __THRUM_DEV_PAUSED__ aria-label="Game"></canvas><output id="error"></output>
 <details id="game-settings" hidden><summary>Game settings</summary><div id="game-controls"></div></details>
 <script type="module">
 import init from "./game.js";

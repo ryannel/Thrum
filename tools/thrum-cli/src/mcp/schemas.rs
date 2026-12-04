@@ -1,0 +1,139 @@
+use serde_json::{Value, json};
+
+// Keep the argument shapes close to the actions that interpret them.
+const TOOLS: &[(&str, &str, &[(&str, &str, bool)])] = &[
+    (
+        "start",
+        "Start paused. Default target is offscreen. Other targets are mac-metal and chrome-webgpu.",
+        &[("target", "string", false), ("scene", "string", false)],
+    ),
+    ("stop", "Stop the game and retire its dev link.", &[]),
+    (
+        "check",
+        "Check the rules and report findings with source spans and suggested fixes.",
+        &[],
+    ),
+    (
+        "status",
+        "Read the current committed tick, game tick and pause state.",
+        &[],
+    ),
+    (
+        "entities",
+        "Read a bounded group. Use group.by prefab, component or unassigned, and group.name for a named group.",
+        &[
+            ("group", "object", true),
+            ("has", "string", false),
+            ("components", "array", false),
+            ("limit", "integer", true),
+        ],
+    ),
+    (
+        "entity",
+        "Read one stable entity ID and selected registered components.",
+        &[
+            ("entity", "string", true),
+            ("components", "array", false),
+            ("field", "array", false),
+        ],
+    ),
+    (
+        "resource",
+        "Read a registered resource, optionally at a field path.",
+        &[("name", "string", true), ("field", "array", false)],
+    ),
+    (
+        "settings",
+        "List registered settings and their owners, or set a setting by key.",
+        &[
+            ("operation", "string", false),
+            ("key", "string", false),
+            ("value", "", false),
+        ],
+    ),
+    (
+        "input",
+        "Queue a seat action. edit.kind is hold, release, press or steer. Steering takes x and, for sticks, y.",
+        &[
+            ("seat", "integer", true),
+            ("map", "string", true),
+            ("field", "string", true),
+            ("edit", "object", true),
+        ],
+    ),
+    (
+        "time",
+        "Pause, resume or step. A step takes ticks, up to 120.",
+        &[("operation", "string", true), ("ticks", "integer", false)],
+    ),
+    (
+        "picture",
+        "Capture the next submitted image with its two committed ticks and fraction.",
+        &[],
+    ),
+    (
+        "profile",
+        "Start a profile subscription for rule and frame pass timings, or stop it by subscription ID. Read rows with events.",
+        &[
+            ("operation", "string", true),
+            ("subscription", "integer", false),
+        ],
+    ),
+    (
+        "watch_entity",
+        "Subscribe to committed reads of one entity. Read them with events.",
+        &[
+            ("entity", "string", true),
+            ("components", "array", false),
+            ("field", "array", false),
+        ],
+    ),
+    (
+        "unsubscribe",
+        "End a subscription by ID.",
+        &[("subscription", "integer", true)],
+    ),
+    (
+        "events",
+        "Drain pending subscription events. Optionally wait up to 3000 ms.",
+        &[("wait_ms", "integer", false)],
+    ),
+    (
+        "edit",
+        "Admit a dev edit. operation is component, resource, spawn or despawn.",
+        &[
+            ("operation", "string", true),
+            ("entity", "string", false),
+            ("prefab", "string", false),
+            ("name", "string", false),
+            ("field", "array", false),
+            ("value", "", false),
+        ],
+    ),
+    (
+        "log",
+        "Drain errors reported by the dev link since the last log read.",
+        &[],
+    ),
+];
+
+pub(super) fn contains(name: &str) -> bool {
+    TOOLS.iter().any(|(tool, _, _)| *tool == name)
+}
+
+pub(super) fn list() -> Vec<Value> {
+    TOOLS.iter().map(|(name, description, fields)| {
+        let properties: serde_json::Map<_, _> = fields.iter().map(|&(field, kind, _)| {
+            let property = match kind {
+                "" => json!({}),
+                "array" => json!({"type":"array","items":{"type":"string"}}),
+                _ => json!({"type":kind}),
+            };
+            (field.to_owned(), property)
+        }).collect();
+        let required: Vec<_> = fields.iter().filter_map(|&(field, _, required)| required.then_some(field)).collect();
+        json!({"name": name, "description": description, "inputSchema": {
+            "type": "object", "properties": properties, "required": required, "additionalProperties": false
+        }})
+    }).collect()
+}
