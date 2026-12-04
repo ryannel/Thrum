@@ -597,7 +597,13 @@
         "CREATOR:WP3",
         "APPLE-PRESENTATION:WP18",
         "ATMOSPHERE:WP18",
-        "BASELINE-GUARD:WP5"
+        "BASELINE-GUARD:WP5",
+        "ATMOSPHERE:WP19",
+        "ATMOSPHERE:WP20",
+        "APPLE-TILE:WP17",
+        "APPLE-PRESENTATION:WP21",
+        "APPLE-PRESENTATION:WP22",
+        "PLATFORM-RUNTIME-MAC:WP5"
       ],
       "items": [
         {

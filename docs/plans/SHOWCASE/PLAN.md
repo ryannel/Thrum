@@ -48,25 +48,26 @@ Verify those four items and the branch checks before handing WP10 back for merge
 
 ## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
 
-Integrate the day sweep from `347e88f58` on `build/showcase` (saved tip `97e0be2b93c2`).
-Confirm BASELINE-GUARD WP5 has landed and `THRUM_MERGE_VERIFY=1 ./dev check` passes on integrated
-main with the sweep, lighting and content. Capture fresh fixed stills on all three rows. Before the
-first day-cycle take, update the builder worktree's storage record in `tmp/showcase-WP8/evidence/`
-with the new cook, capture extents and [storage allowance](DESIGN.md#open-questions).
+Resume `build/showcase-f70e1611` at `ed06237cfac9`. Its eight builder passes, Chrome admission and
+export repairs, route witnesses and day sweep are in the checkpoint. Reconcile that work with the
+landed owner fixes and current plan. The generation-1 cook, evidence by item and remaining five
+claims are in the [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md).
 
-Request one `BLOCKED needs_access` sitting from the lead for WP8.6, WP8.7 and WP8.14. With the
-other builders paused and the built-in display awake, take those three attended records, the real-time
-captures for WP8.2, WP8.3 and WP8.5, and WP8.13's capture-off timings. Match surviving WP7 entries by
-row and route position and document the [gap in the frame records](DESIGN.md#frame-records-startup-and-hitches).
-Record [windowed 120 Hz and both recipes' full-screen cadence](DESIGN.md#motion-on-the-built-in-display),
-including the full-screen 120 Hz run owed after V1.
+Wait for **all six owner work packages to be Done** before requesting the follow-up sitting. On the
+integrated release, verify the cook and evidence storage allowance and run `THRUM_MERGE_VERIFY=1 ./dev check`.
+Retake the six stops on Apple Metal, Portable Metal and hardware Chrome ahead of the sitting. With
+other builders paused in the sitting, review the complete Portable and Chrome
+flythrough and held day at 1×, including the distant edges and both low-Sun windows. Take WP8.6 twice at
+the ordinary unforced window settings on the awake built-in display. The release identity, OS-reported
+intervals for every submission, route positions and load belong with those capture-off takes.
+[Motion on the built-in display](DESIGN.md#motion-on-the-built-in-display)
 
-Get an independent review against WP8.1–WP8.5 and repeat after fixes until the findings are resolved.
-Write [the exit record](DESIGN.md#the-exit-record) and bring the G7 ledger rows and README into line.
-In WP8.10's exit record and the maturity ledger, name WP12 for the close form of the west rock and WP14
-for the strings of isolated stones on nearly uniform sand on the lower slope during ordinary departure.
-WP8.12 still requires WP10 to be Done. For WP8.8, match the claimed build, layout, flythrough and
-publication to the [per-arm culling receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json).
+Carry the checkpoint receipts forward with their build identities and repeat affected evidence where
+integration changes its subject. Complete WP8.8 on the claimed release, matching the layout, flythrough
+and publication to [WP10’s culling receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json).
+Retain the prior Chrome callback, full-screen and startup records at their measured revisions. Update the
+digest, README and maturity ledger with the final independent review and outstanding device evidence.
+WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 Hz remains due after V1.
 
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
 

@@ -470,3 +470,5 @@
   Exit baseline SHA-256 moved from `1c09acfe02f46ba19e30c3fae665ab399b230dac66dd7e96beaa14a3a6c2721a`
   to `696d4f72dd87bc1341500b533a0da7fbcada80d6abdbd5d20c3101db2f139648`. The bare valley baseline was unchanged.
   WP14 owns the lower-slope look after WP8. [Closeout evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/closeout/README.md)
+
+- 2026-12-04 The owner asked, “Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land.” WP8 now waits on the six named owner packages and resumes from ed06237cfac9 with the earlier receipts. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)

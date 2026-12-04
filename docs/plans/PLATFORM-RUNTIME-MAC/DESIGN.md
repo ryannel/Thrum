@@ -58,6 +58,23 @@ as well. Wall time bounds waiting for acknowledgement or GPU completion. Keep th
 coverage, including builds outside the Mac proving configuration. If the owner cannot commit the admitted
 tick independently with this clock, trace and repair the actual dependency before accepting the proof.
 
+## Numbered admission in the ordinary Mac window (WP5)
+
+Select APPLE-PRESENTATION WP21’s three-report policy in the shipping governed 3D numbered window.
+The render actor asks FrameHost for capacity. FrameHost owns the count across both render slots and
+the deferred timing batches. Keep late drawable acquisition, tick-only service on refusal, and the
+retirement of expired and already-served targets. A pending map alone can coexist with a free target.
+A real outstanding render still owns that target. The fourth prospective report gets backpressure even
+if a target is free. Preserve ordered drain and the surface/device transition boundaries, without runtime
+allocation or a longer deadline. Other hosts retain their existing admission policy.
+
+At all 1,115 stock refusals dispatch had at most the 3 ms already reserved for encode and submit.
+Shortening the wait poll cannot recover those requests. Exercise the normal numbered actor with
+controlled completion/report ordering and check its per-request decisions under a held map. Hand
+SHOWCASE the shipping selection and a trace that joins request, target, submission and report.
+Only WP8.6 takes the two attended, capture-off, OS-qualified windowed measurements.
+[Window traces and timing delivery](../../../.orchestrate/evidence/SHOWCASE/WP8/mac-deferred-trial/README.md)
+
 ## Engine motion and console witnesses
 
 WP2.1 consumes accepted T2 WP0's renderer-owned submitted-output tap and offscreen opportunity adapter. Actual

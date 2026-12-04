@@ -571,6 +571,39 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP17",
+      "name": "The reviewed Sun storage and low-Sun shadows become the default with exact references",
+      "status": "not_started",
+      "quality_bar": "The corrected disk and natural moving shadows meet the ATMOSPHERE WP19 and WP20 look. Native and hardware Chrome registered comparisons remain byte-exact at their original sample identities.",
+      "depends_on": [
+        "ATMOSPHERE:WP19",
+        "ATMOSPHERE:WP20"
+      ],
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "The exact-reference owner independently reviews the default candidate on the registered native Sun and the affected native and Chrome checkpoints before accepting their replacement bytes.",
+          "target": "mac-metal",
+          "ask": "Can the owner reproduce the loss of the 121-pixel saturated RGB core in native sun-linear, account for changed storage bytes using their own exposure samples, and trace the remaining differences to the reviewed caster or receiver change? Do matched dark and unaffected controls retain their intended output? Is there a disposition for the native matrix and each of the four Chrome sets?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.2",
+          "statement": "The defaults and affected exact references land together with a passing full candidate verification and the owner’s refresh record. Guard: the existing registry guard pins the committed references. Record: the full candidate comparison covers every registered set.",
+          "target": "mac-metal",
+          "check": "python3 scripts/exact_baselines.py guard",
+          "ask": "Does the full candidate verification cover both native matrices and all four Chrome sets under the existing comparisons? Do the producer and owner logs identify cause and old/new hashes, and does each changed registry entry carry only the pin and refresh authorized by the exit Sun ruling?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

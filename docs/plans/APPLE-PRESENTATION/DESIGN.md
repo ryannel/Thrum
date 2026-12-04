@@ -633,6 +633,24 @@ and exposure from `PreToneInput` in `synthetic/display.rs`. Under seam 6, T2-CAP
 the written float target in EDR and the existing 8-bit stage in SDR. The game can read the resolved display
 mode and H. [Seam 6 ruling](../ARCHITECTURE.md#interfaces)
 
+### Clear-Sun detail at headroom two (WP22)
+
+WP22 revises the WP6 expression above for **H > 1**. After storage recovers the clear disk, the current
+shoulder sends 21 different RGB triplets at 32 positions into roughly 0.00009 output units near 2.
+All round to one drawable code. Preserve Neutral Highlights through the knee. Above it, distribute the
+extra luminance available between SDR white and H over stops of exposed peak, with a smooth onset
+and a tail that still has slope across the measured 122,432–129,152 clear-Sun range. Use a continuous
+headroom weight that vanishes at H=1. Choose the shoulder width and colour retention together from the
+written half-float gradient and whole-frame look. Use one display transform for the scene, without a
+Sun mask, dither in the float output or a change to the incident meter. The existing present pass
+already has all inputs. Record its cost as a tripwire.
+
+Keep exact SDR arithmetic, the H=1 equivalence, unit slope at the 0.76 knee, monotonicity and the
+per-surface upper bound through headroom changes. Extend the existing CPU and GPU transform sweep with
+the measured Sun inputs written to the actual binary16 format. Inspect their spatial order and colour
+on the integrated MetalFX exit, including the ordinary noon glint and the dim controls. No C07 exposure
+field or C08 light changes. [Matched source and binary16 output](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/solar-trial-edr-shoulder.json)
+
 ### The governor's knobs and state (WP7)
 
 The governor owns one registry of **quality knobs**. A knob is a named runtime value with a short list of
@@ -1248,6 +1266,24 @@ admission alone and admission with policy reuse in reversed orders on both gover
 and scale forced identically for this comparison. WP17 owns the change to the unforced rate, registry and sitting.
 [WP17 admission evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/optimization/README.md) ·
 [WP7 diagnosis](../../../.orchestrate/evidence/V1-FRAME-COST/WP7/README.md#render-worker-diagnosis)
+
+### Ordered timing on numbered Mac requests (WP21)
+
+Allow **three submitted frames awaiting a timing report in total, at most two still rendering**, on
+the governed numbered Mac 3D window path. Count outstanding active and deferred samples, including
+retiring generations, once per submission. Admit only if both a render slot and report capacity exist.
+Reuse a target after GPU and native provider completion while its timestamp buffers map in the prepared
+deferred batch. Reserve capacity before submission. A fourth prospective report takes ordinary bounded
+backpressure. Keep the two query sets, slot resources and the current submission/history protocol.
+
+Publish in submission order despite reversed or delayed callbacks. Preserve counter validation,
+generation and submission identities, explicit timing refusal and the governor’s once-only observation.
+On resize, drain or retire with the owning generation. On loss, account for abandoned old samples
+and reject late callbacks. Test stalled maps at the limit and resumption. PLATFORM-RUNTIME-MAC WP5
+selects this bounded policy in the window. The diagnostic switch by itself did not prove a hard
+three-report cap. The stock/deferred trials showed 91.67/98.90 Hz versus 120 Hz twice, with 5,403
+ordered reports in the two deferred takes. SHOWCASE owns the shipping cadence verdict.
+[Diagnostic patch, queue and wait-budget evidence](../../../.orchestrate/evidence/SHOWCASE/WP8/mac-deferred-trial/README.md)
 
 ### Reaching the full refresh at full screen (WP17)
 

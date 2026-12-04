@@ -97,3 +97,9 @@ Stop rules, for every work package:
   OS capture process. Missing setup leaves those rows open while unblocked work proceeds; never automate a grant.
 - WP12's cooked simulator scene waits on `COOKED-DRAW`; never build a substitute.
 - Never silently refresh a baseline, and never widen a comparison metric in place of exact bytes.
+
+## WP17 The reviewed Sun storage and low-Sun shadows become the default with exact references
+
+Review the two producer candidates on their integrated shipping selection before promoting the default.
+Record the disposition of all five sets and share the hashes with ATMOSPHERE.
+[Owner review and landing](DESIGN.md#reviewing-the-exit-sun-references-wp17)

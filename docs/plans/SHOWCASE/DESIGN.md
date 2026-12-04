@@ -983,6 +983,19 @@ Assembly finds defects no single module could. The builder fixes one in place wh
 design, tests and exact comparisons true, and notes it in both logs. A fix that changes an interface, a design or
 an exact comparison is a proposal in this log, and the builder ends `BLOCKED needs_dependency`.
 
+### Owner repairs before the WP8 sitting
+
+WP8’s `depends_on` includes ATMOSPHERE WP19 (metered scene storage) and WP20 (low-Sun surface shadows),
+APPLE-TILE WP17 (owner-reviewed exact refresh and default), APPLE-PRESENTATION WP21 (ordered timing)
+and WP22 (headroom-two display), and PLATFORM-RUNTIME-MAC WP5 (numbered window admission). The
+checkpoint on `build/showcase-f70e1611` at `ed06237cfac9` retains the diagnostic evidence and eight
+builder passes. Integrate the landed work with its shipping Chrome and capture fixes before the quiet
+sitting. WP8 judges the integrated release with its existing visual and cadence criteria. The two
+diagnostic 120 Hz routes do not qualify WP8.6. Its two capture-off shipping takes use the Apple recipe,
+1920×1080 backing and drawable, unforced 120 Hz and 100% output. The OS witness covers the whole
+route at the shipping governor settings.
+[Routing and retakes](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md)
+
 ### The exit record
 
 One page, `.orchestrate/evidence/SHOWCASE/V1-EXIT.md`: each clause of the V1 exit and of gate G7 with its evidence at the

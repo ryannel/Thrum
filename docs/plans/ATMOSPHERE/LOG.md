@@ -1559,3 +1559,5 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [Target captures](../../../.orchestrate/evidence/ATMOSPHERE/WP18/final-fixed/ASSESSMENT.md) ·
   [Cost](../../../.orchestrate/evidence/ATMOSPHERE/WP18/performance-screen.md) ·
   [Package check](../../../.orchestrate/evidence/ATMOSPHERE/WP18/package-check.log)
+
+- 2026-12-04 WP19 adopts a lower floor for valid metered storage and protects dark detail. WP20 traces and corrects the isolated low-Sun surface cascade discontinuity. APPLE-TILE WP17 reviews both before default activation. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)

@@ -105,6 +105,18 @@ display request/reply and refresh ledger, plus completion observations and the o
 frame timing module. APPLE-TILE WP16 owns encoder finalization and queue submission. Exchange traces by
 request, slot and submission ID. Keep each package's measurements beside its own evidence.
 
+## WP21 Numbered Mac submissions can deliver three ordered timing reports across two render slots
+
+Implement the [bounded ordered report policy](DESIGN.md#ordered-timing-on-numbered-mac-requests-wp21)
+in FrameHost. Give PLATFORM-RUNTIME-MAC the admission path, delayed-map tests and trace fields.
+Its WP5 selects the policy in the shipping numbered window.
+
+## WP22 The clear setting Sun retains highlight detail on the Apple output at headroom two
+
+Use APPLE-TILE WP17’s shipping scene-linear input and the retained 32-pixel footprint. Inspect the
+submitted H=2 half-float output alongside the WP6 identity controls.
+[Display design](DESIGN.md#clear-sun-detail-at-headroom-two-wp22)
+
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 Read [reaching the full refresh at full screen](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17) first.

@@ -120,3 +120,17 @@ level line across the frame at a stop. Name the stop, the row and the form. A pl
 correction in `SHOWCASE` ahead of WP18.
 `SHOWCASE` WP10 waits for WP18, so only a change of land that WP18 does not need in order to pass goes to
 WP10 in the log.
+
+## WP19 The metered clear Sun retains its scene-linear detail from bright sky to shaded ground
+
+Use the [meter policy and matched controls](DESIGN.md#scene-storage-for-the-clear-sun-wp19). The WP8
+checkpoint `build/showcase-f70e1611` at `ed06237cfac9` identifies generation 1 of
+`3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08`. Use the retained cook
+and the checkpoint’s capture driver for matching views while building on current main. Hand APPLE-TILE the candidate selection and receipts for all three rows.
+
+## WP20 Ground and props light continuously as the low Sun crosses the lookout
+
+Start with the paired dawn and dusk submissions in [the isolation record](../../../.orchestrate/evidence/SHOWCASE/WP8/solar-stages/README.md).
+Trace the first differing caster/receiver operation and compare the candidate with and without that
+correction on the same WP19 storage. Hand APPLE-TILE the selection and affected sample identities.
+[Shadow repair](DESIGN.md#dawn-and-dusk-surface-shadows-wp20)

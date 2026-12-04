@@ -580,3 +580,20 @@ frame actually submitted, including after a refusal, camera cut or replaced gene
 Scope the edits to the renderer's command preparation, scene execution, native segment and submission. The
 Mac policy/admission code and frame-timing drain belong to APPLE-PRESENTATION WP20. ATMOSPHERE WP16 owns chart
 decisions and shaders. Use the same request and submission identifiers in all receipts.
+
+## Reviewing the exit Sun references (WP17)
+
+The native `sun-linear` reference contains 121 adjacent pixels at RGB 65,504. Removing that plateau
+necessarily moves a registered image. WP17 is the exact-reference owner’s decision on the completed
+candidate. Run the two ATMOSPHERE selections on matched registered samples, independently inspect
+the raw disk and the shaded, twilight and night controls, and attribute the deltas. Use storage-only
+and shadow-only comparisons where the two corrections overlap. Check the original scene-linear words
+and decoded radiance. A new storage scale alone can move stored bytes even where the scene looks the
+same. The Chrome day and night SDR and scene-linear sets each retain their 481 sample identities.
+[Registered disk audit](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/registered-sun-plateau.json)
+
+Activate the accepted paths for ordinary metered storage and surface shadows, retire the temporary
+candidate switches and align the metered storage range in the render specification. Land the default,
+references and registry together using the [exit Sun ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+and the [refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard).
+Give APPLE-PRESENTATION and SHOWCASE the landed revision and the matched controls.

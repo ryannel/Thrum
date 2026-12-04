@@ -895,3 +895,5 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   requires a traced repeat at the same step and a resolved cause before the step decision.
 
 - 2026-12-01 The owner moved the full-screen 120 Hz run after V1. WP17 takes the post-exit WP10 candidate into its sitting with the same 67% floor. [Owner decision](../VISION.md)
+
+- 2026-12-04 WP21 allows three pending numbered reports with two render slots. WP22 reworks the H>1 highlight shoulder on APPLE-TILE’s reviewed input. Both precede post-V1 WP17. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)

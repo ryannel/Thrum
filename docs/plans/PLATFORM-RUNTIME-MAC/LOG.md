@@ -214,3 +214,5 @@ loss after the present call. Times are relative to the measured arm's start.
 
 - 2026-12-01 WP4 follows the 19:17 `long-tests` failure at `ff151c16d`. The real-time world lane refused 12 due ticks before replacement began. The Mac WP1 running-loss proof owns this case. Core's queue limit and lifecycle policy govern genuine overload.
 - 2026-12-02 WP4.1 replaces wall time in the native loss fixture with TEST-SUPPORT WP7's resident clock and retains the production world worker and overload policy. The [M3 Max Metal proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4/README.md) records tick 0 after destruction, tick 1 before replacement preparation, and an opaque nonblank frame at tick 1 on generation 12. The world epoch and timeline survived. This is a correctness proof under ordinary builder load, not a recovery latency or panel measurement.
+
+- 2026-12-04 WP5 integrates the three-report policy from APPLE-PRESENTATION WP21 on the ordinary numbered Mac path. SHOWCASE WP8.6 retains the two shipping panel takes. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)

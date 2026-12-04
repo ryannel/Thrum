@@ -83,3 +83,9 @@ Follow [the running-world recovery protocol](DESIGN.md#running-world-recovery-un
 `GameHost` currently requires macOS and `proving`. The native unit test can also reach the private
 threaded-world constructor. Reuse that clock seam while retaining the test's native build coverage.
 Run the named case with the main-tier features and shared GPU admission during ordinary builder load.
+
+## WP5 The Mac window admits numbered frames while completed renders await timing readback
+
+Integrate [the numbered window policy](DESIGN.md#numbered-admission-in-the-ordinary-mac-window-wp5)
+after APPLE-PRESENTATION WP21. Exercise the actor without a panel sitting. Give SHOWCASE the
+release revision and ordinary configuration for WP8.6.

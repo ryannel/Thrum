@@ -3061,3 +3061,48 @@ them again, as WP13 did in `df8f3a5d5` and `V1-FRAME-COST` WP2 in `9c1023cee`, a
 [the module list](../ARCHITECTURE.md#ruling-on-the-exit-light) says so for WP18. After its last change to the
 graph, the builder records the five texts and the revision the test names. Every case but the exit's compares
 equal before and after, no comparison changes, and the log gives the cause.
+
+## Scene storage for the clear Sun (WP19)
+
+At the 17.4 h exit stop the Apple, Portable Metal and hardware Chrome rows hit the RGB16F ceiling
+at the old metered floor of 1/1024. In the native trial the GPU selected 0.0000532024 when allowed
+down to 1/32768. On both recipes the former 52-pixel plateau resolved into 38 RGB values. The maximum
+scene red recovered there was about 613 million. These figures locate the loss and provide a control.
+[Exposure words and matched trials](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/README.md)
+
+Use the existing per-view GPU meter. For a valid incident sample, clamp the existing pre-grade storage
+key to **[1/32768, 64]**. In dimmer light it rises with the existing key, which protects low radiances
+against half-float underflow. Fixed exposure and the invalid-meter fallback retain their 1/1024 storage
+and prepared gain. Keep the existing labelled forced-scale diagnostic. A global change to the shared
+fixed scale would also affect those paths. The selected storage scale applies once to all scene writers,
+including the disk. Tone and reconstruction consume that submission’s exposure, including the immutable
+sample associated with temporal history. The Sun source, incident lux, camera gain, SDR operator and
+finite clamp keep their meanings under C07 and C08. This scalar change fits the existing resolve.
+
+Prove the metered candidate on the retained exit root with both native recipes and hardware Chrome.
+Pair the clear-Sun core with shaded rock **in the same bright view** and the twilight and night
+stops. Decode stored colour using each frame’s scale and compare the ordinary displayed dark
+detail too. At the new floor the smallest positive half represents 32 times as much scene radiance
+as at the old one. A vanished gradient or shadow texture costs the candidate its pass even if the
+core clears. Hand the tested internal selection and matched controls to APPLE-TILE. Its WP17 promotes
+the default and updates the metered range in the render specification in the same landing.
+[Reference ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+
+## Dawn and dusk surface shadows (WP20)
+
+In the retained held view, stock foreground luminance changes by about 12–13% across the dawn and
+dusk windows. The step persists without aerial composition, without surface terrain-horizon visibility,
+and with cascade centre snapping off. Bypassing the surface shadow factor greatly reduces it. Chrome
+shows the dusk change over an ordinary 16.7 ms interval at ticks 916–917. The shared cascade visibility
+branch is the repair site. The precise caster or receiver operation is still open.
+[Portable scene-linear pairs and bypass controls](../../../.orchestrate/evidence/SHOWCASE/WP8/solar-stages/README.md)
+· [Chrome timing and submitted frames](../../../.orchestrate/evidence/SHOWCASE/WP8/chrome-slot-cause/README.md)
+
+Reproduce the pairs around 6.288 h and 17.695 h. Follow the same foreground receivers from caster
+membership, depth and coverage through cascade choice, projection, bias, comparison and overlap.
+Use the paired traces to identify where a small change in solar angle changes visibility across a
+whole lit face. Correct that operation in the ordinary shadow path. Keep off-camera casters, attached
+long shadows and continuous handoff to the terrain horizon. Verify both transitions at their original
+sweep speed with all stages enabled. Record the affected shadow-pass cost before and after with host
+load. Deliver the candidate to APPLE-TILE under the same reference ruling as WP19. SHOWCASE owns the
+complete flythrough and held-day review.

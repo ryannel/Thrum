@@ -868,3 +868,5 @@
   comparisons) and all four hardware Chrome sets (481 submissions each) byte for byte.
   [Verifier record](../../../.orchestrate/evidence/ATMOSPHERE/WP18/exact-full/record.json) ·
   [Guard and registry audit](../../../.orchestrate/evidence/ATMOSPHERE/WP18/registry-audit.txt)
+
+- 2026-12-04 WP17 reviews ATMOSPHERE’s disk and cascade corrections, promotes their default and owns the atomic refresh of affected native and Chrome references. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
