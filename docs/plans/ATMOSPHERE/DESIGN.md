@@ -3102,7 +3102,12 @@ Reproduce the pairs around 6.288 h and 17.695 h. Follow the same foreground rece
 membership, depth and coverage through cascade choice, projection, bias, comparison and overlap.
 Use the paired traces to identify where a small change in solar angle changes visibility across a
 whole lit face. Correct that operation in the ordinary shadow path. Keep off-camera casters, attached
-long shadows and continuous handoff to the terrain horizon. Verify both transitions at their original
-sweep speed with all stages enabled. Record the affected shadow-pass cost before and after with host
+long shadows and continuous handoff to the terrain horizon. With the candidate and all stages enabled,
+use the held view at the original sweep speed to judge foreground lighting and attached shadows at dawn
+and dusk. Judge disk occlusion at the two west-facing exit stops on both Mac recipes and hardware Chrome.
+At `sunset-clear-sun` (17.4 h) the disk is visible above the ridge. At `sunset-sun` (17.9 h) the ridge
+hides the disk and the sky glow remains visible behind it. [Exit sight lines](../SHOWCASE/DESIGN.md#what-each-stop-must-show)
+
+Record the affected shadow-pass cost before and after with host
 load. Deliver the candidate to APPLE-TILE under the same reference ruling as WP19. SHOWCASE owns the
 complete flythrough and held-day review.

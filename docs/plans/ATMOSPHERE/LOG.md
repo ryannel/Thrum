@@ -1561,3 +1561,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [Package check](../../../.orchestrate/evidence/ATMOSPHERE/WP18/package-check.log)
 
 - 2026-12-04 WP19 adopts a lower floor for valid metered storage and protects dark detail. WP20 traces and corrects the isolated low-Sun surface cascade discontinuity. APPLE-TILE WP17 reviews both before default activation. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+
+- 2026-12-04 Design review, Must Fix 1. WP20.2 and WP20.3 use the held dawn and dusk sequences for the
+  rock and ground lighting and the sphere’s and rock’s attached shadows. The disk is outside that view.
+  Both inspections now check the candidate at SHOWCASE’s existing west-facing stops, where the disk is
+  visible above the ridge at 17.4 h and hidden at 17.9 h. [WP20 design](DESIGN.md#dawn-and-dusk-surface-shadows-wp20)
