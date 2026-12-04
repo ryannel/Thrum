@@ -1415,7 +1415,7 @@
     },
     {
       "id": "WP23",
-      "name": "MetalFX delivers the clear setting Sun’s gradient to the display pass",
+      "name": "MetalFX delivers the clear setting Sun\u2019s gradient to the display pass",
       "status": "not_started",
       "depends_on": [
         "APPLE-TILE:WP17"
@@ -1424,9 +1424,9 @@
       "items": [
         {
           "id": "WP23.1",
-          "statement": "On M3 Max Metal, a matched T2 still at sunset-clear-sun delivers the scene’s core gradient through the native MetalFX provider. The record pairs all 32 original positions across scene colour, post-MetalFX PreToneInput and the actual H=2 drawable, with their half-float words, GPU exposure and frame identities.",
+          "statement": "On M3 Max Metal, a matched T2 still at sunset-clear-sun delivers the scene\u2019s core gradient through the native MetalFX provider. The record pairs all 32 original positions across scene colour, post-MetalFX PreToneInput and the actual H=2 drawable, with their half-float words, GPU exposure and frame identities.",
           "target": "mac-metal",
-          "inspect": "In the whole reconstructed sunset and a native-pixel crop, does the compact Sun retain a graded core over the valley? Decode the scene and post-MetalFX buffers at the retained coordinates with the submitted C07 exposure. Do the brighter and dimmer regions correspond spatially across the disk? Replay the capture audit against the December 4 failing capture and the repair. Does it reject the uniform 511.75 input and confirm the gradient on the repair? Verify the native provider ran, the frame identities match and the diagnostic arms reproduce the repaired build’s ordinary H=2 drawable byte for byte.",
+          "inspect": "In the whole reconstructed sunset and a native-pixel crop, does the compact Sun retain a graded core over the valley? Decode the scene and post-MetalFX buffers at the retained coordinates with the submitted C07 exposure. Do the brighter and dimmer regions correspond spatially across the disk? Replay the capture audit against the December 4 failing capture and the repair. Does it reject the uniform 511.75 input and confirm the gradient on the repair? Verify the native provider ran, the frame identities match and the diagnostic arms reproduce the repaired build\u2019s ordinary H=2 drawable byte for byte.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1434,20 +1434,22 @@
         },
         {
           "id": "WP23.2",
-          "statement": "The native repair returns scene-linear colour paired with the original resolved exposure. WP8’s storage-step and scrub comparisons still pass, and a forced native rejection still delivers the prepared TAAU output.",
+          "statement": "The native repair returns scene-linear colour paired with the original resolved exposure. WP8\u2019s storage-step and scrub comparisons still pass, and a forced native rejection still delivers the prepared TAAU output.",
           "target": "mac-metal",
-          "ask": "From the matched probe and the actual native encode, which colour or exposure operation restores the gradient? Trace any rescaling through to the display input. Do the repaired provider’s submitted storage-step and scrub comparisons meet D8.3, and does the rejection witness identify TAAU supplying the same output binding and matching exposure? Verify these results on the repair with the shipping scene, meter and display arithmetic intact.",
+          "ask": "From the matched probe and the actual native encode, which colour or exposure operation restores the gradient? Trace any rescaling through to the display input. Do the repaired provider\u2019s submitted storage-step and scrub comparisons meet D8.3, and does the rejection witness identify TAAU supplying the same output binding and matching exposure? Verify these results on the repair with the shipping scene, meter and display arithmetic intact.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP22",
       "name": "The clear setting Sun retains highlight detail on the Apple output at headroom two",
-      "status": "blocked",
+      "status": "not_started",
       "quality_bar": "Neutral Highlights at SDR white and below the knee, and the compact bright disk, coloured sky and glints of the approved WP6 and SHOWCASE lighting lists above white.",
       "depends_on": [
         "APPLE-TILE:WP17"
@@ -1469,7 +1471,7 @@
           "id": "WP22.2",
           "statement": "At headroom two the submitted Apple float image shows a bright clear disk with internal highlight detail and a graded edge while the noon glint, twilight and night retain their appearance.",
           "target": "mac-metal",
-          "inspect": "1. In the matched T2 Apple MetalFX views, does the whole H=2 sunset read as a naturally bright Sun over the valley? 2. At sunset-clear-sun, compare WP23’s reviewed exposed post-MetalFX input with the written RGBA16Float disk at the same 32 positions and frame identity. Does the written core show a spatial gradient above SDR white, within headroom two, with a graded edge and halo? 3. Do the noon glint and coloured highlights retain their shape, and twilight and night their dark detail? Inspect native-pixel crops and the float values, with H=1 and ordinary SDR as controls.",
+          "inspect": "1. In the matched T2 Apple MetalFX views, does the whole H=2 sunset read as a naturally bright Sun over the valley? 2. At sunset-clear-sun, compare WP23\u2019s reviewed exposed post-MetalFX input with the written RGBA16Float disk at the same 32 positions and frame identity. Does the written core show a spatial gradient above SDR white, within headroom two, with a graded edge and halo? 3. Do the noon glint and coloured highlights retain their shape, and twilight and night their dark detail? Inspect native-pixel crops and the float values, with H=1 and ordinary SDR as controls.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1477,17 +1479,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "Repair MetalFX reconstruction so the clear-Sun gradient reaches the display pass, then rerun the matched capture.",
-        "work": {
-          "commit": "8518f5c5f6cf25d5607d52aa7a42615bf42df08d",
-          "branch": "build/apple-presentation-4677b76c",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/APPLE-PRESENTATION/WP22-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP17",

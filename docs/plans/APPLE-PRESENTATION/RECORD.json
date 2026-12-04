@@ -21,7 +21,10 @@
       "output": 3143,
       "turns": 1
     },
-    "at": "2026-12-04T06:25:28Z"
+    "at": "2026-12-04T06:25:28Z",
+    "items_owed": [
+      "WP23"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2629,12 +2632,21 @@
       }
     },
     "WP22": {
-      "definitions": "ba84bd5828633e6a5b5f7c5e55b0a0768f7832ef18323e7043cd4b9f22c28a3b",
+      "definitions": "8aab664e351773f59ba73af0f73ea767f33141f8646f4710af1340b8bfbbab67",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
-        "at": "2026-12-04T06:21:08Z"
+        "task": "APPLE-PRESENTATION WP22 needs something no plan provides yet. The builder wrote: Repair MetalFX reconstruction so the cl",
+        "at": "2026-12-04T19:27:48Z"
+      }
+    },
+    "WP23": {
+      "definitions": "a9febc91fd2781808540bf65b3e01fa430d2ca3edad7263028dfd35bb3f75a9b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "APPLE-PRESENTATION WP22 needs something no plan provides yet. The builder wrote: Repair MetalFX reconstruction so the cl",
+        "at": "2026-12-04T19:27:48Z"
       }
     }
   },
@@ -2794,11 +2806,15 @@
     {
       "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 2 Must Fix findings. Revise APPLE-PRESENTATION and PLATFORM-RUNTIME-MAC wherever those findings call for a plan change.",
       "at": "2026-12-04T06:21:08Z"
+    },
+    {
+      "task": "APPLE-PRESENTATION WP22 needs something no plan provides yet. The builder wrote: Repair MetalFX reconstruction so the clear-Sun gradient reaches the display pass, then rerun the matched capture. The builder's handoff, .orchestrate/evidence/APPLE-PRESENTATION/WP22-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/apple-presentation-4677b76c at 8518f5c5f6cf, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP APPLE-PRESENTATION WP22: builder: <where the plan provides it>`.",
+      "at": "2026-12-04T19:27:48Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T06:21:08Z"
+    "at": "2026-12-04T19:27:48Z"
   },
   "design_history": [
     {
