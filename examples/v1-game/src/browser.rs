@@ -267,7 +267,7 @@ pub async fn create_browser_game(
         canvas,
         crate::GameSetup {
             content,
-            exit_night_exposure: exit_night_exposure(content),
+            exit_night_depth: exit_night_depth(content),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
                 content,
                 cooked_valley.unwrap_or(false),
@@ -551,12 +551,12 @@ async fn create_game(
     create_game_with_shapes(canvas, setup, None).await
 }
 
-fn exit_night_exposure(content: crate::GameContent) -> bool {
+fn exit_night_depth(content: crate::GameContent) -> bool {
     content == crate::GameContent::Exit
         && web_sys::window()
             .and_then(|window| window.location().search().ok())
             .and_then(|search| web_sys::UrlSearchParams::new_with_str(&search).ok())
-            .and_then(|query| query.get("exit-night-exposure"))
+            .and_then(|query| query.get("exit-night-depth"))
             .as_deref()
             == Some("on")
 }
@@ -806,7 +806,7 @@ pub async fn create_route_game(
         canvas,
         crate::GameSetup {
             content,
-            exit_night_exposure: exit_night_exposure(content),
+            exit_night_depth: exit_night_depth(content),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
                 content,
                 !exit,

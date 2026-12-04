@@ -312,10 +312,10 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             Ok("on") => thrum_render::synthetic::DisplayOverlay::TracedGeometry,
             _ => return Err("THRUM_TRACED_VIEW must be off or on".to_owned()),
         },
-        exit_night_exposure: match launch_value("THRUM_EXIT_NIGHT_EXPOSURE").as_deref() {
+        exit_night_depth: match launch_value("THRUM_EXIT_NIGHT_DEPTH").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("off") => false,
             Ok("on") => true,
-            _ => return Err("THRUM_EXIT_NIGHT_EXPOSURE must be off or on".into()),
+            _ => return Err("THRUM_EXIT_NIGHT_DEPTH must be off or on".into()),
         },
         sun_shadow_profile: None,
         #[cfg(feature = "proving")]

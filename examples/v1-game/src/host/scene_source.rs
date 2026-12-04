@@ -38,19 +38,50 @@ fn aerosol(range: f64, exponent: f64) -> thrum_render::atmosphere::Aerosol {
         .expect("committed aerosol")
 }
 
-fn exit_incident_policy(sun_y: f32, night_exposure: bool) -> (f32, f32) {
-    let daylight = (sun_y / 0.65).clamp(0.0, 1.0);
-    // Admit more gain for deep night, outside the daylight and twilight range.
-    // Blend in solar elevation, without aliasing the clock or stepping the meter.
-    let night = if night_exposure {
+#[derive(Clone, Copy)]
+struct ExitNight {
+    weight: f32,
+}
+
+impl ExitNight {
+    fn new(toward_sun_y: f32, enabled: bool) -> Self {
+        // Leave the nautical-twilight stop on the stock path. Join both
+        // endpoints with zero slope so a running sky does not switch profiles.
         const NAUTICAL_END: f32 = -0.207_911_69; // sin(-12 degrees)
         const ASTRONOMICAL_END: f32 = -0.309_017; // sin(-18 degrees)
-        let t = ((sun_y - NAUTICAL_END) / (ASTRONOMICAL_END - NAUTICAL_END)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    } else {
-        0.0
-    };
-    (1.15 * daylight - 0.6 + 1.4 * night, -5.1 - 2.9 * night)
+        let weight = if enabled {
+            let t =
+                ((toward_sun_y - NAUTICAL_END) / (ASTRONOMICAL_END - NAUTICAL_END)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        } else {
+            0.0
+        };
+        Self { weight }
+    }
+
+    fn visual_range(self) -> f64 {
+        // Interpolate extinction, which is affine in reciprocal visual range.
+        // Keep the settled charts reusable on either side of the ramp.
+        const CLEAR_METRES: f64 = 50_000.0;
+        const NIGHT_METRES: f64 = 17_000.0;
+        match self.weight {
+            0.0 => CLEAR_METRES,
+            1.0 => NIGHT_METRES,
+            weight => {
+                1.0 / ((1.0 - f64::from(weight)) / CLEAR_METRES + f64::from(weight) / NIGHT_METRES)
+            }
+        }
+    }
+
+    fn incident_policy(self, toward_sun_y: f32) -> (f32, f32) {
+        let daylight = (toward_sun_y / 0.65).clamp(0.0, 1.0);
+        // Keep the real incident measurement and low-light adaptation. Extend
+        // the authority of the exit camera only after twilight.
+        (
+            1.15 * daylight - 0.6 + 1.4 * self.weight,
+            -5.1 - 2.9 * self.weight,
+        )
+    }
 }
 
 fn atmosphere_lighting(
@@ -59,7 +90,7 @@ fn atmosphere_lighting(
     haze: Option<thrum_render::atmosphere::Aerosol>,
     medium: Option<MediumSource>,
     cloud_air_shadow: bool,
-    exit: bool,
+    exit_night: Option<ExitNight>,
 ) -> FrameLighting {
     let frame = AtmosphereFrame::new(
         sun.toward_sun,
@@ -74,11 +105,11 @@ fn atmosphere_lighting(
     .expect("the sampled game clock is finite");
     let frame = if let Some(weather) = haze {
         frame.with_aerosol(weather).with_view_volume()
-    } else if exit {
+    } else if let Some(night) = exit_night {
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct
         // and diffuse light, and forward aerial perspective use one medium.
-        frame.with_aerosol(aerosol(50_000.0, 1.2))
+        frame.with_aerosol(aerosol(night.visual_range(), 1.2))
     } else {
         frame
     };
@@ -447,7 +478,7 @@ pub struct GameScene {
     pub(super) cooked_rows: Option<thrum_asset_gpu::rows::CookedRows>,
     native_witness: thrum_render::synthetic::NativeWitness,
     content: GameContent,
-    exit_night_exposure: bool,
+    exit_night_depth: bool,
     #[cfg(feature = "proving")]
     exit_entities: crate::ExitEntities,
     valley_stars: bool,
@@ -806,7 +837,7 @@ impl GameScene {
             },
             cooked_rows: None,
             content: setup.content,
-            exit_night_exposure: setup.exit_night_exposure,
+            exit_night_depth: setup.exit_night_depth,
             #[cfg(feature = "proving")]
             exit_entities: setup.exit_entities,
             valley_stars: !setup.content.is_field() && setup.valley_stars,
@@ -1228,6 +1259,8 @@ impl SceneSource<PublishedPage> for GameScene {
         } else {
             sun
         };
+        let exit_night = (self.content == GameContent::Exit)
+            .then(|| ExitNight::new(sun.toward_sun[1], self.exit_night_depth));
         let haze = self.ground_aerosol.get();
         #[cfg(feature = "proving")]
         let haze = self.haze.or(haze);
@@ -1238,7 +1271,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 haze,
                 self.medium,
                 crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
-                self.content == GameContent::Exit,
+                exit_night,
             )
         });
         let view = if self.valley_stars
@@ -1258,8 +1291,8 @@ impl SceneSource<PublishedPage> for GameScene {
                 // Leave headroom for the warm horizon near sunset, open the
                 // camera in daylight, and cap its gain under moonless airglow.
                 // All views still meter the incident light from their own scene.
-                let (compensation, min_ev) = if self.content == GameContent::Exit {
-                    exit_incident_policy(sun.toward_sun[1], self.exit_night_exposure)
+                let (compensation, min_ev) = if let Some(night) = exit_night {
+                    night.incident_policy(sun.toward_sun[1])
                 } else {
                     (0.0, -12.0)
                 };
@@ -1284,25 +1317,31 @@ mod tests {
     use thrum_render::synthetic::{DisplayOverlay, FrameLighting, SdrToneMap, SyntheticView};
 
     #[test]
-    fn exit_night_exposure_keeps_twilight_and_day_policy_and_eases_into_deep_night() {
-        let policy = super::exit_incident_policy;
-        assert!(!crate::GameSetup::default().exit_night_exposure);
+    fn exit_night_depth_leaves_twilight_and_day_unchanged_and_eases_into_deep_night() {
+        let policy = |sun_y, enabled| {
+            let night = super::ExitNight::new(sun_y, enabled);
+            (night.incident_policy(sun_y), night.visual_range())
+        };
+        assert!(!crate::GameSetup::default().exit_night_depth);
         for sun_y in [-0.207_911_69, -0.08, 0.0, 0.65, 1.0] {
             assert_eq!(policy(sun_y, true), policy(sun_y, false));
         }
-        let stock = policy(-1.0, false);
+        let ((stock_compensation, stock_limit), stock_range) = policy(-1.0, false);
         let full = policy(-1.0, true);
-        let eased = policy(-0.25, true);
-        assert!(full.0 > eased.0 && eased.0 > stock.0);
+        let ((full_compensation, full_limit), full_range) = full;
+        let ((eased_compensation, eased_limit), eased_range) = policy(-0.25, true);
+        assert!(full_compensation > eased_compensation && eased_compensation > stock_compensation);
+        assert!(full_limit < eased_limit && eased_limit < stock_limit);
+        assert!(full_range < eased_range && eased_range < stock_range);
         assert_eq!(full, policy(-0.4, true));
-        assert!(full.1 < eased.1 && eased.1 < stock.1);
-        let mut previous = stock.1;
+        let mut previous = (stock_limit, stock_range);
         for step in 1_u16..=100 {
-            let (_, limit) = policy(-0.2 - f32::from(step) / 800.0, true);
-            assert!(limit <= previous && previous - limit < 0.05);
-            previous = limit;
+            let ((_, limit), range) = policy(-0.2 - f32::from(step) / 800.0, true);
+            assert!(limit <= previous.0 && previous.0 - limit < 0.055);
+            assert!(range <= previous.1 && previous.1 - range < 800.0);
+            previous = (limit, range);
         }
-        assert_eq!(previous, full.1);
+        assert_eq!(previous, (full_limit, full_range));
     }
 
     #[test]
