@@ -91,7 +91,13 @@ pub(super) fn mapped_sun_pipeline(
         ),
         observer
     );
-    let source = crate::synthetic::scene_source::select_mapped_sun(source, false, wide);
+    use crate::synthetic::scene_source::{MappedSunFilter, select_mapped_sun};
+    let filter = if wide {
+        MappedSunFilter::WideGather
+    } else {
+        MappedSunFilter::StockGather
+    };
+    let source = select_mapped_sun(source, filter);
     visibility_pipeline(device, source)
 }
 

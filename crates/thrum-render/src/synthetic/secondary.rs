@@ -407,9 +407,10 @@ impl SecondaryPrepared {
                 .as_ref()
                 .map(crate::sun_path::SunPathTarget::source),
             shadows: prepared.shadow.is_some().into(),
-            scalar_mapped_sun: prepared.capabilities().adapter().backend
-                == wgpu::Backend::BrowserWebGpu,
-            wide_sun_penumbra: false,
+            mapped_sun: super::scene_source::MappedSunFilter::for_backend(
+                prepared.capabilities().adapter().backend,
+                false,
+            ),
             sun: crate::capabilities::SunShadowMethod::Maps,
             traced_lamps: false,
             soft_sun: false,
@@ -1025,7 +1026,7 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
             super::scene_source::surface_source(false, variant.sun_path.map(|_| variant.shadows)),
         )
     };
-    let scene = super::scene_source::select_mapped_sun(scene, variant.scalar_mapped_sun, false);
+    let scene = super::scene_source::select_mapped_sun(scene, variant.mapped_sun);
     let source = super::scene_source::cloud_variant(shader_source(&scene), variant.cloud);
     let source = crate::wetness::compose(source, variant.wetness);
     let source = crate::sun_path::compose(

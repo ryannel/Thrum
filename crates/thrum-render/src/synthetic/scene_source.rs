@@ -22,6 +22,27 @@ impl From<bool> for SunShadows {
     }
 }
 
+/// Prepared mapped Sun sources. Browser WebGPU needs scalar depth lookup
+/// and accumulation to preserve its retained coverage.
+#[derive(Clone, Copy)]
+pub(crate) enum MappedSunFilter {
+    StockGather,
+    StockScalar,
+    WideGather,
+    WideScalar,
+}
+
+impl MappedSunFilter {
+    pub(super) fn for_backend(backend: wgpu::Backend, wide: bool) -> Self {
+        match (backend == wgpu::Backend::BrowserWebGpu, wide) {
+            (false, false) => Self::StockGather,
+            (true, false) => Self::StockScalar,
+            (false, true) => Self::WideGather,
+            (true, true) => Self::WideScalar,
+        }
+    }
+}
+
 /// Prepare one coherent forward source, shader module and entry selection.
 pub(super) fn prepare(
     device: &crate::runtime::DeviceSite,
@@ -31,7 +52,7 @@ pub(super) fn prepare(
     sun_path: Option<&'static str>,
     shadowed: SunShadows,
     selection: ShadowSelection,
-    (backend, wide_sun_penumbra): (wgpu::Backend, bool),
+    mapped_sun: MappedSunFilter,
     (soft_sun, occlusion): (bool, Option<AmbientOcclusionMethod>),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
@@ -50,8 +71,7 @@ pub(super) fn prepare(
         wetness,
         sun_path,
         shadows: shadowed,
-        scalar_mapped_sun: backend == wgpu::Backend::BrowserWebGpu,
-        wide_sun_penumbra,
+        mapped_sun,
         sun: selection.sun,
         traced_lamps: selection.lamps,
         soft_sun,
@@ -320,9 +340,12 @@ pub(super) fn secondary_with_lighting(
     }
 }
 
-/// Browser WebGPU needs the scalar lookup and accumulation for exact mapped Sun coverage.
 /// Each opaque draw consumes the same prepared source.
-pub(super) fn select_mapped_sun(mut source: String, scalar: bool, wide: bool) -> String {
+pub(super) fn select_mapped_sun(mut source: String, filter: MappedSunFilter) -> String {
+    let scalar = matches!(
+        filter,
+        MappedSunFilter::StockScalar | MappedSunFilter::WideScalar
+    );
     if scalar {
         let start = source.find("fn receiver_gap(").expect("mapped Sun filter");
         let end = start
@@ -334,9 +357,12 @@ pub(super) fn select_mapped_sun(mut source: String, scalar: bool, wide: bool) ->
             wgsl!(@bytes "synthetic/forward/scalar_mapped_sun.wgsl"),
         );
     }
-    if wide {
-        // A runtime-uniform branch still changes Metal's compiled stock
-        // filter. Assemble the proving code only into the opted-in source.
+    if matches!(
+        filter,
+        MappedSunFilter::WideGather | MappedSunFilter::WideScalar
+    ) {
+        // A runtime-uniform switch did not preserve the retained Metal bytes.
+        // Keep the proving code out of the stock shader module.
         let search = source
             .find("fn nearest_blocker(")
             .expect("mapped Sun search");
@@ -394,7 +420,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             variant.lighting,
         )
     };
-    let source = select_mapped_sun(source, variant.scalar_mapped_sun, variant.wide_sun_penumbra);
+    let source = select_mapped_sun(source, variant.mapped_sun);
     let source = apply_providers(source, variant.cloud.present(), variant.shadows);
     let source = if ambient {
         let (closure, transmission) = if atmosphere {
@@ -638,8 +664,7 @@ mod ambient_occlusion_selection {
                 wetness: None,
                 sun_path: None,
                 shadows: SunShadows::Disabled,
-                scalar_mapped_sun: false,
-                wide_sun_penumbra: false,
+                mapped_sun: MappedSunFilter::StockGather,
                 sun: SunShadowMethod::Maps,
                 traced_lamps: false,
                 soft_sun: false,
