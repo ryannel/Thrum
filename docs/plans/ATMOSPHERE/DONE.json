@@ -1222,8 +1222,8 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(gpu_meter_calibration)\"",
           "lock": "gpu",
           "ask": "Does the GPU meter regression exercise a bright valid sample below the old floor, a dim valid sample, Fixed and invalid input, and verify the submitted scale and independent inverse gain in each case? Do all scene writers and reconstruction read that same sample or the copy retained with their history?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/REVIEW-FIXES.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md"
         },

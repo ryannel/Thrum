@@ -1577,3 +1577,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   scene-linear and displayed output. No reference or display operator
   changed. APPLE-TILE WP17 owns default activation and the exact reference
   refresh. [Matched captures and candidate receipt](../../../.orchestrate/evidence/ATMOSPHERE/WP19/README.md)
+
+- 2026-12-04 WP19 review follow-up. Centre and sparse cloud stops rescale retained in-scatter
+  with the exposure carried alongside their accepted history. The Sun no longer contributes a
+  fixed-floor estimate to the authored-light preparation count. The Metal and hardware Chrome
+  proofs cover the scale step and the clear-Sun stock and candidate frames.
+  [Review follow-up evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP19/REVIEW-FIXES.md)
