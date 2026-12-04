@@ -266,7 +266,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: mesh and terrain shape edits take effect on restart. Appearance edits redraw immediately. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: pads work on Mac and Chrome. Phones use touch. WP19 is the owner’s sitting for pad feel and sound. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the SDK includes the [round-four additions](GAME-SDK/DESIGN.md#what-round-4-found). ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a save restores kept children under kept parents and a carried relic on the ground. It resumes the phase clock and restarts the scene clock. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a save restores kept children under kept parents and a carried relic without its parent at its saved world position. It resumes the phase clock and restarts the scene clock. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a windowless host reads its save once and continues through the lobby. The lowest seat supplies shared settings. Screen saves, screen restores and dev edits are refused. A service-started host keeps no save. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: the [rules](GAME-SDK/DESIGN.md#3-rules-and-the-tick) govern named random draws and dealers, uncounted test and save draws, function pointers and the checked rules module. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: phase length is fixed before entry. An expired hand holds a paused answer through the first resumed tick and reports an unread answer lost. ([plan](GAME-SDK/PLAN.md))
