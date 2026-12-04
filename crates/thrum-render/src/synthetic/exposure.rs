@@ -16,6 +16,8 @@ use crate::shader_constants::{EXPOSURE_INCIDENT, EXPOSURE_LOW_LIGHT};
 use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
 
+pub(super) const EXTENDED_METER_STORAGE_FLOOR: f32 = 1.0 / 32768.0;
+
 pub(super) const SAMPLE_BYTES: u64 = size_of::<crate::records::ExposureSample>() as u64;
 const POLICY_BYTES: u64 = size_of::<crate::records::Policy>() as u64;
 macro_rules! exposure_source {
@@ -73,6 +75,7 @@ pub(super) enum ExposurePolicy {
         /// Render dim scenes below mid-grey, as an incompletely adapted eye sees them.
         low_light_key: bool,
         medium_factor: [f32; 3],
+        storage_floor: f32,
     },
 }
 
@@ -97,6 +100,7 @@ impl ExposurePolicy {
             min_ev100,
             max_ev100,
             low_light_key: false,
+            storage_floor: PRE_EXPOSURE,
             medium_factor: [1.0; 3],
         })
     }
@@ -109,14 +113,15 @@ impl ExposurePolicy {
         overlay: DisplayOverlay,
         forced_storage_scale: Option<f32>,
     ) -> [u8; size_of::<crate::records::Policy>()] {
-        let (inverse, compensation, min, max, mode, factor) = match self {
-            Self::Fixed { inverse } => (inverse, 0.0, 0.0, 0.0, 0, [1.0; 3]),
+        let (inverse, compensation, min, max, mode, factor, storage_floor) = match self {
+            Self::Fixed { inverse } => (inverse, 0.0, 0.0, 0.0, 0, [1.0; 3], PRE_EXPOSURE),
             Self::IncidentHorizontal {
                 compensation_ev,
                 min_ev100,
                 max_ev100,
                 low_light_key,
                 medium_factor,
+                storage_floor,
             } => (
                 fallback_inverse,
                 compensation_ev,
@@ -128,6 +133,7 @@ impl ExposurePolicy {
                     EXPOSURE_INCIDENT
                 },
                 medium_factor,
+                storage_floor,
             ),
         };
         bytemuck::cast(crate::records::Policy {
@@ -137,7 +143,8 @@ impl ExposurePolicy {
             pre_exposure: forced_storage_scale.map_or(PRE_EXPOSURE, |scale| -scale),
             atmosphere: u32::from(atmosphere),
             display_selectors: display_selectors(tone_map, overlay),
-            medium_factor: [factor[0], factor[1], factor[2], 0.0],
+            medium_factor: factor,
+            meter_storage_floor: storage_floor,
         })
     }
 }

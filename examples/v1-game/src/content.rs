@@ -314,6 +314,12 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         },
         sun_shadow_profile: None,
         #[cfg(feature = "proving")]
+        extended_meter_storage: match launch_value("THRUM_EXTENDED_METER_STORAGE").as_deref() {
+            Err(std::env::VarError::NotPresent) | Ok("off") => false,
+            Ok("on") if content == crate::GameContent::Exit => true,
+            _ => return Err("THRUM_EXTENDED_METER_STORAGE must be off or on in the exit scene".into()),
+        },
+        #[cfg(feature = "proving")]
         sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("maps") => {
                 thrum_render::synthetic::SunShadowMethod::Maps

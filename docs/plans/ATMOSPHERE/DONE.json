@@ -1209,7 +1209,7 @@
     {
       "id": "WP19",
       "name": "The metered clear Sun retains its scene-linear detail from bright sky to shaded ground",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2 and Horizon Forbidden West for a compact bright Sun, readable shaded ground and a graded twilight sky, judged in the exit scene.",
       "depends_on": [
         "SHOWCASE:WP10"

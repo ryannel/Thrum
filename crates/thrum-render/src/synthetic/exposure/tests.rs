@@ -90,14 +90,22 @@ fn policy_shader_layouts_validate_without_a_device() {
             };
             assert_eq!(span, expected_span, "{name}");
             if name == "Policy" {
-                let member = members
-                    .iter()
-                    .find(|member| member.name.as_deref() == Some("medium_factor"))
-                    .unwrap();
-                assert_eq!(
-                    usize::try_from(member.offset).unwrap(),
-                    std::mem::offset_of!(crate::records::Policy, medium_factor)
-                );
+                for (field, offset) in [
+                    (
+                        "medium_factor",
+                        std::mem::offset_of!(crate::records::Policy, medium_factor),
+                    ),
+                    (
+                        "meter_storage_floor",
+                        std::mem::offset_of!(crate::records::Policy, meter_storage_floor),
+                    ),
+                ] {
+                    let member = members
+                        .iter()
+                        .find(|member| member.name.as_deref() == Some(field))
+                        .unwrap();
+                    assert_eq!(usize::try_from(member.offset).unwrap(), offset, "{field}");
+                }
             }
         }
     }

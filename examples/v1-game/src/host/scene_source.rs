@@ -456,6 +456,8 @@ pub struct GameScene {
     reconstruction: GameReconstruction,
     sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "proving")]
+    extended_meter_storage: bool,
+    #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
     temporal_star_edit: u64,
@@ -816,6 +818,8 @@ impl GameScene {
             native_witness: native_witness_selection(),
             reconstruction: setup.reconstruction,
             sun_shadow_profile: setup.sun_shadow_profile,
+            #[cfg(feature = "proving")]
+            extended_meter_storage: setup.extended_meter_storage,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
@@ -1240,6 +1244,13 @@ impl SceneSource<PublishedPage> for GameScene {
                 };
                 view.with_incident_exposure(compensation, min_ev, 18.0)
                     .and_then(SyntheticView::with_low_light_adaptation)
+                    .and_then(|view| {
+                        #[cfg(feature = "proving")]
+                        if self.extended_meter_storage {
+                            return view.with_extended_meter_storage();
+                        }
+                        Ok(view)
+                    })
             }
             FrameLighting::Diagnostic(_) | FrameLighting::Photometric(_) => {
                 view.with_exposure(1.0 / 16_000.0)
@@ -1540,6 +1551,8 @@ mod tests {
             temporal_inputs: false,
             reconstruction: GameReconstruction::Off,
             sun_shadow_profile: None,
+            #[cfg(feature = "proving")]
+            extended_meter_storage: false,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]

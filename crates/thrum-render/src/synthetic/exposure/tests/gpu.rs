@@ -101,6 +101,7 @@ fn assert_night_policy(
         compensation_ev: 0.0,
         max_ev100: 18.0,
         low_light_key: true,
+        storage_floor: PRE_EXPOSURE,
         medium_factor: [1.0; 3],
     };
     for (lux, expected, flags) in [(0.0, -12.0, 3), (0.000_671, -6.757, 0)] {
@@ -121,6 +122,91 @@ fn assert_night_policy(
         assert!((sample.values[2] - expected).abs() < 0.005, "{sample:?}");
         assert_eq!(sample.flags, flags);
         assert!((1.7e-6 * sample.values[0]) >= 2.0_f32.powi(-14));
+    }
+}
+
+fn assert_extended_meter_storage(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    exposure: &ExposureResolve,
+    light_buffers: [&wgpu::Buffer; 2],
+) {
+    let stock = SyntheticView::default()
+        .with_incident_exposure(0.0, -12.0, 18.0)
+        .unwrap();
+    let candidate = stock.with_extended_meter_storage().unwrap();
+    let fixed = stock.with_exposure(0.125).unwrap();
+    let fallback = 1.0 / 16_000.0;
+    for (name, view, lux, want_scale, want_inverse, want_flags) in [
+        ("bright", candidate, 6250.0, 0.25 / 3000.0, 3000.0, 0),
+        (
+            "bright floor",
+            candidate,
+            100_000.0,
+            1.0 / 32768.0,
+            48_000.0,
+            0,
+        ),
+        ("dim", candidate, 2.5, 0.25 / 1.2, 1.2, 0),
+        ("dim ceiling", candidate, 0.0, 64.0, 1.2 / 4096.0, 3),
+        ("fixed", fixed, 100_000.0, PRE_EXPOSURE, 8.0, 4),
+        ("invalid", candidate, f32::NAN, PRE_EXPOSURE, 16_000.0, 12),
+    ] {
+        let values = light(1.0, [lux; 3], [0.0; 3]);
+        let result = resolve(
+            device,
+            queue,
+            exposure,
+            light_buffers,
+            view.exposure_policy(fallback, true),
+            values,
+        );
+        let control = resolve(
+            device,
+            queue,
+            exposure,
+            light_buffers,
+            (if name == "fixed" { fixed } else { stock }).exposure_policy(fallback, true),
+            values,
+        );
+        assert_eq!(result.flags, want_flags, "{name}: {result:?}");
+        assert_eq!(result.serial, 17, "{name}: {result:?}");
+        if matches!(name, "bright floor" | "dim ceiling" | "fixed" | "invalid") {
+            assert_eq!(
+                result.values[0].to_bits(),
+                want_scale.to_bits(),
+                "{name}: {result:?}"
+            );
+        } else {
+            assert!(
+                (result.values[0] / want_scale - 1.0).abs() < 1e-4,
+                "{name}: {result:?}"
+            );
+        }
+        assert!(
+            (result.values[1] / want_inverse - 1.0).abs() < 1e-4,
+            "{name}: {result:?}"
+        );
+        assert_eq!(
+            result.values[1..],
+            control.values[1..],
+            "{name}: {result:?}"
+        );
+        if matches!(name, "bright" | "bright floor") {
+            assert_eq!(control.values[0].to_bits(), PRE_EXPOSURE.to_bits());
+            assert!(result.values[0] < control.values[0]);
+        }
+        if name == "fixed" || name == "invalid" {
+            assert_eq!(
+                result.values[1].to_bits(),
+                want_inverse.to_bits(),
+                "{name}: {result:?}"
+            );
+        }
+        eprintln!(
+            "{name}: scale={}, inverse={}, lux={}, flags={}",
+            result.values[0], result.values[1], result.values[3], result.flags
+        );
     }
 }
 
@@ -341,6 +427,7 @@ fn gpu_meter_calibration_fixed_bits_bounds_zero_and_invalid_inputs() {
             min_ev100,
             max_ev100,
             low_light_key: true,
+            storage_floor: PRE_EXPOSURE,
             medium_factor: [1.0; 3],
         };
         for (direct, stops) in [
@@ -373,6 +460,7 @@ fn gpu_meter_calibration_fixed_bits_bounds_zero_and_invalid_inputs() {
             assert_eq!(dim.flags, plain.flags);
         }
         assert_night_policy(&device, &queue, &exposure, light_buffers);
+        assert_extended_meter_storage(&device, &queue, &exposure, light_buffers);
         assert!(scope.pop().await.is_none());
     });
 }
