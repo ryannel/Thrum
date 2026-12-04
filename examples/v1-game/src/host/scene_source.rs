@@ -407,6 +407,13 @@ enum MeterStorage {
     Extended,
 }
 
+#[cfg(feature = "proving")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MappedSunFilter {
+    Stock,
+    WidePenumbra,
+}
+
 /// The game's scene: its content, camera, solar day and display choices, which
 /// the engine's frame host samples for each frame.
 pub struct GameScene {
@@ -447,6 +454,8 @@ pub struct GameScene {
     ground_aerosol: std::cell::Cell<Option<thrum_render::atmosphere::Aerosol>>,
     #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
     pub(crate) solar_sweep: Option<SolarSweep>,
+    #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
+    pub(crate) solar_window: Option<SolarSweep>,
     #[cfg(all(target_os = "macos", feature = "proving"))]
     pub(crate) chart_jump: Option<(u64, f32)>,
     #[cfg(all(target_os = "macos", feature = "proving"))]
@@ -464,6 +473,8 @@ pub struct GameScene {
     sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "proving")]
     meter_storage: MeterStorage,
+    #[cfg(feature = "proving")]
+    mapped_sun_filter: MappedSunFilter,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
@@ -540,7 +551,7 @@ impl GameScene {
             };
         }
         #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
-        if let Some(([first, last], [from, to])) = self.solar_sweep {
+        if let Some(([first, last], [from, to])) = self.solar_window.or(self.solar_sweep) {
             #[expect(
                 clippy::cast_precision_loss,
                 reason = "a proof sweep fits within the route's bounded tick range"
@@ -549,7 +560,12 @@ impl GameScene {
                 + if tick < first { 0.0 } else { alpha })
                 / (last - first) as f32;
             let time = ((from + (to - from) * progress.clamp(0.0, 1.0)) / 24.0).rem_euclid(1.0);
-            return DayCycle::offset_for_time(tick, time).unwrap_or(self.day_phase_offset);
+            let offset = if self.solar_window.is_some() {
+                DayCycle::offset_for_rendered_time(tick, alpha, time)
+            } else {
+                DayCycle::offset_for_time(tick, time)
+            };
+            return offset.unwrap_or(self.day_phase_offset);
         }
         #[cfg(not(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving")))]
         let _ = (tick, alpha);
@@ -808,6 +824,8 @@ impl GameScene {
             }),
             #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
             solar_sweep: None,
+            #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
+            solar_window: None,
             #[cfg(all(target_os = "macos", feature = "proving"))]
             chart_jump: None,
             #[cfg(all(target_os = "macos", feature = "proving"))]
@@ -830,6 +848,12 @@ impl GameScene {
                 MeterStorage::Extended
             } else {
                 MeterStorage::Stock
+            },
+            #[cfg(feature = "proving")]
+            mapped_sun_filter: if setup.wide_sun_penumbra {
+                MappedSunFilter::WidePenumbra
+            } else {
+                MappedSunFilter::Stock
             },
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
@@ -1242,6 +1266,12 @@ impl SceneSource<PublishedPage> for GameScene {
         } else {
             view
         };
+        #[cfg(feature = "proving")]
+        let view = if self.mapped_sun_filter == MappedSunFilter::WidePenumbra {
+            view.with_wide_sun_penumbra()
+        } else {
+            view
+        };
         let view = match lighting {
             FrameLighting::Atmosphere(_) => {
                 // Leave headroom for the warm horizon near sunset, open the
@@ -1550,6 +1580,8 @@ mod tests {
             ground_aerosol: std::cell::Cell::default(),
             #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
             solar_sweep: None,
+            #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
+            solar_window: None,
             #[cfg(all(target_os = "macos", feature = "proving"))]
             chart_jump: None,
             #[cfg(all(target_os = "macos", feature = "proving"))]
@@ -1565,6 +1597,8 @@ mod tests {
             sun_shadow_profile: None,
             #[cfg(feature = "proving")]
             meter_storage: super::MeterStorage::Stock,
+            #[cfg(feature = "proving")]
+            mapped_sun_filter: super::MappedSunFilter::Stock,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]

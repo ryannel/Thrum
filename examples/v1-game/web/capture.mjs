@@ -10,6 +10,7 @@ const control = query.get('control');
 const source = query.get('source') ?? 'sdr';
 const governed = query.get('governor') === 'on';
 const exitRecord = query.get('exit-record');
+const solarWindow = query.has('solar-window') ? JSON.parse(query.get('solar-window')) : null;
 const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
 const detailedRecord = exitRecord || frameCost === 'detailed';
@@ -113,7 +114,7 @@ async function runCapture() {
   }
   record.diagnostic_clouds = query.get('diagnostic-clouds') === 'on';
   if (clouds !== 'off') record.clouds = clouds;
-  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, view ? JSON.stringify({preset: view.preset, rate: view.weather_rate, wind: view.wind, placed_origin: query.get("cloud-store") ?? undefined, placement: view.placement}) : undefined, query.get("extended-meter-storage") === "on");
+  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, view ? JSON.stringify({preset: view.preset, rate: view.weather_rate, wind: view.wind, placed_origin: query.get("cloud-store") ?? undefined, placement: view.placement}) : undefined, query.get("extended-meter-storage") === "on", query.get("wide-sun-penumbra") === "on");
   if (detailedRecord) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();
@@ -173,6 +174,10 @@ async function runCapture() {
   else if (atmosphere === 'off' && !chartProof) {
     game.set_time_of_day(witness === 'stars' ? 0 : 0.5);
     if (witness === 'stars') game.set_camera_pitch(7*Math.PI/180);
+  }
+  if (solarWindow !== null) {
+    game.begin_exit_solar_window(route.origin_tick, route.origin_tick + route.keys.at(-1).tick, ...solarWindow);
+    record.solar_window = solarWindow;
   }
   if (governed) {
     if (!chartProof) game.route_render_scale(108);

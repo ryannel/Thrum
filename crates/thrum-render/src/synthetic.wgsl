@@ -210,6 +210,7 @@ fn surface_tolerance_per_uv(gradient: vec2<f32>, uv_metres_span: f32) -> f32 {
 }
 
 const SUN_SEARCH_TEXELS: f32 = 8.0;
+const MAX_WIDE_PENUMBRA_TEXELS: f32 = 64.0;
 const SUN_MIN_FILTER_RADIUS: f32 = 1.25;
 const NO_BLOCKER: f32 = 1e30;
 
@@ -399,6 +400,48 @@ fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
     return layer;
 }
 
+// On the last map only, a distant caster can have a much wider penumbra
+// than eight texels. Interior receivers have spare raster around them.
+// Leave space for bilinear taps and retain the standard guard at the fringe.
+fn far_penumbra_support(receiver: CascadeReceiver, size: f32) -> f32 {
+    let edge = min(receiver.uv, 1.0 - receiver.uv) * size;
+    return clamp(min(edge.x, edge.y) - 1.0, SUN_SEARCH_TEXELS, MAX_WIDE_PENUMBRA_TEXELS);
+}
+
+fn wide_penumbra(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, split: f32) -> f32 {
+    var coverage = 0.0;
+    for (var tap = 0u; tap < 32u; tap++) {
+        let pixel = receiver.uv * size + SHADOW_DISK[tap] * radius - 0.5;
+        let first = floor(pixel);
+        let f = fract(pixel);
+        for (var corner = 0u; corner < 4u; corner++) {
+            let step = vec2(f32(corner & 1u), f32(corner >> 1u));
+            let weight = mix(1.0 - f, f, step);
+            let gap = caster_gap(index, receiver, vec2<i32>(first + step), size, vec2(0.0));
+            coverage += weight.x * weight.y * select(0.0, 1.0, gap > split);
+        }
+    }
+    return clamp(1.0 - coverage / 32.0, 0.0, 1.0);
+}
+
+fn far_visibility(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32, split: f32,
+    allow_wide: bool) -> f32 {
+    let standard_radius = clamp(radius, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
+    if allow_wide && radius > SUN_SEARCH_TEXELS {
+        let wide_radius = min(radius, far_penumbra_support(receiver, size));
+        if wide_radius > SUN_SEARCH_TEXELS {
+            let wide = wide_penumbra(layer, receiver, size, wide_radius, split);
+            let crossover = 2.0 * SUN_SEARCH_TEXELS;
+            if wide_radius >= crossover { return wide; }
+            // Both filters cover the same caster set. Blend the tap patterns
+            // rather than changing the coverage estimate at one distance.
+            let standard = filtered_shadow(layer, receiver, size, standard_radius, split, NO_BLOCKER);
+            return mix(standard, wide, smoothstep(SUN_SEARCH_TEXELS, crossover, wide_radius));
+        }
+    }
+    return filtered_shadow(layer, receiver, size, standard_radius, split, NO_BLOCKER);
+}
+
 fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
     let size = f32(textureDimensions(shadow_maps).x);
     let local = cascade_receiver(index, receiver, size);
@@ -422,15 +465,22 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
         select(near_radius, SUN_MIN_FILTER_RADIUS, near.x == NO_BLOCKER), 0.0, split);
     if near_filtered <= 0.0 || search_layer == index { return near_filtered; }
     let remote = cascade_receiver(search_layer, receiver, size);
-    let far = nearest_blocker(search_layer, remote, size,
+    var far = nearest_blocker(search_layer, remote, size,
         min(SUN_SEARCH_TEXELS, gap_bound * SUN_TAN_RADIUS / remote.texel_metres), split, NO_BLOCKER);
+    let allow_wide = shadows.height_support.z > 0.0 && search_layer + 1u == u32(shadows.profile.x);
+    if allow_wide && far.x == NO_BLOCKER {
+        let search_radius = min(far_penumbra_support(remote, size), gap_bound * SUN_TAN_RADIUS / remote.texel_metres);
+        if search_radius > SUN_SEARCH_TEXELS {
+            far.x = nearest_blocker(search_layer, remote, size, search_radius, split, NO_BLOCKER).x;
+        }
+    }
     let nearest = min(far.x, select(NO_BLOCKER, near.y, near.y > split));
     if nearest == NO_BLOCKER { return near_filtered; }
     let world_radius = nearest * SUN_TAN_RADIUS;
     let filter_layer = penumbra_layer(index, world_radius);
     let filtered = cascade_receiver(filter_layer, receiver, size);
-    let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
-    let far_filtered = filtered_shadow(filter_layer, filtered, size, radius, split, NO_BLOCKER);
+    let far_filtered = far_visibility(filter_layer, filtered, size, world_radius / filtered.texel_metres,
+        split, allow_wide && filter_layer == search_layer);
     if far.x == NO_BLOCKER && near.y > split && far_filtered >= 1.0 {
         // A small caster omitted from the broader search keeps its soft core
         // where the fine map saw it in the receiver's own texel.

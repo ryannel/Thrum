@@ -745,17 +745,23 @@ pub async fn create_route_game(
     haze: Option<String>,
     capture_weather: Option<String>,
     extended_meter_storage: Option<bool>,
+    wide_sun_penumbra: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     let extended_meter_storage = extended_meter_storage.unwrap_or(false);
     if extended_meter_storage && !exit {
         return Err(js_error("extended meter storage requires the exit scene"));
     }
+    let wide_sun_penumbra = wide_sun_penumbra.unwrap_or(false);
+    if wide_sun_penumbra && !exit {
+        return Err(js_error("wide Sun penumbra requires the exit scene"));
+    }
     #[cfg(not(feature = "proving"))]
     if diagnostic_clouds == Some(true)
         || haze.is_some()
         || capture_weather.is_some()
         || extended_meter_storage
+        || wide_sun_penumbra
     {
         return Err(js_error("diagnostic scenes require the proving build"));
     }
@@ -822,6 +828,8 @@ pub async fn create_route_game(
             route_overlay: overlay,
             #[cfg(feature = "proving")]
             extended_meter_storage,
+            #[cfg(feature = "proving")]
+            wide_sun_penumbra,
             #[cfg(feature = "proving")]
             diagnostic_clouds: diagnostic_clouds.unwrap_or(false),
             clouds: cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?,
@@ -1028,6 +1036,29 @@ impl BrowserGame {
         }
         self.page.shell.phase_source_mut().solar_sweep =
             Some(([u64::from(first), u64::from(last)], [0.0, 24.0]));
+        Ok(())
+    }
+
+    /// Sweep a selected range of solar hours on the held exit route.
+    /// # Errors
+    /// Returns an inactive exit scene, invalid hours or an invalid tick range.
+    #[cfg(feature = "proving")]
+    pub fn begin_exit_solar_window(
+        &mut self,
+        first: u32,
+        last: u32,
+        from: f32,
+        to: f32,
+    ) -> Result<(), JsValue> {
+        if self.content != crate::GameContent::Exit
+            || first >= last
+            || last > 1800
+            || ![from, to].iter().all(|hour| (0.0..=24.0).contains(hour))
+        {
+            return Err(js_error("invalid exit scene solar sweep"));
+        }
+        self.page.shell.phase_source_mut().solar_window =
+            Some(([u64::from(first), u64::from(last)], [from, to]));
         Ok(())
     }
 

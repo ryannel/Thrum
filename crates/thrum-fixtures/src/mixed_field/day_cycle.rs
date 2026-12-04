@@ -31,17 +31,33 @@ impl DayCycle {
         if !time_of_day.is_finite() || !(0.0..=1.0).contains(&time_of_day) {
             return None;
         }
-        // User-facing 0/1 is midnight, 0.25 sunrise, 0.5 noon and 0.75
-        // sunset. The simulation's zero phase is noon.
+        Some(Self::offset_from_phase(
+            time_of_day,
+            Self::committed_phase(tick),
+        ))
+    }
+
+    /// Phase offset for an authored hour at the rendered sample, not the tick endpoint.
+    pub fn offset_for_rendered_time(tick: u64, alpha: f32, time_of_day: f32) -> Option<f32> {
+        if !(0.0..=1.0).contains(&alpha) || !(0.0..=1.0).contains(&time_of_day) {
+            return None;
+        }
+        Some(Self::offset_from_phase(
+            time_of_day,
+            Self::rendered_phase(tick, alpha, 0.0),
+        ))
+    }
+
+    fn offset_from_phase(time_of_day: f32, clock_phase: f32) -> f32 {
+        // User time zero is midnight. Clock phase zero is noon.
         let solar_phase = if time_of_day < 0.5 {
             time_of_day + 0.5
         } else {
             time_of_day - 0.5
         };
-        let committed_phase = Self::committed_phase(tick);
-        let offset = (solar_phase - committed_phase).rem_euclid(1.0);
+        let offset = (solar_phase - clock_phase).rem_euclid(1.0);
         // f32 can round a tiny negative residue plus one to exactly one.
-        Some(if offset >= 1.0 { 0.0 } else { offset })
+        if offset >= 1.0 { 0.0 } else { offset }
     }
 
     /// Time of day at the committed tick, with midnight at zero.
@@ -110,6 +126,16 @@ impl DayCycle {
 #[cfg(test)]
 mod tests {
     use super::DayCycle;
+
+    #[test]
+    fn authored_rendered_hour_does_not_move_with_tick_fraction() {
+        let hour = 17.695 / 24.0;
+        for (tick, alpha) in [(0, 0.5), (141, 0.0), (141, 0.9), (142, 0.1), (18_000, 1.0)] {
+            let offset = DayCycle::offset_for_rendered_time(tick, alpha, hour).unwrap();
+            let actual = DayCycle::rendered_time_of_day(tick, alpha, offset);
+            assert!((actual - hour).abs() < 3e-7, "{tick}/{alpha}: {actual}");
+        }
+    }
 
     #[test]
     fn committed_day_has_continuous_sunrise_noon_sunset_and_night() {

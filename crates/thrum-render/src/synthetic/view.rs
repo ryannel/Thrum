@@ -77,6 +77,7 @@ pub struct SyntheticView {
     output_extent: Option<[u32; 2]>,
     render_scale: super::RenderScale,
     sun_shadow_profile: Option<(u32, f32)>,
+    wide_sun_penumbra: bool,
 }
 
 impl Default for SyntheticView {
@@ -112,6 +113,7 @@ impl Default for SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            wide_sun_penumbra: false,
         }
     }
 }
@@ -255,6 +257,7 @@ impl SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            wide_sun_penumbra: false,
         })
     }
 
@@ -275,6 +278,19 @@ impl SyntheticView {
 
     pub(super) fn sun_shadow_profile(&self) -> Option<(u32, f32)> {
         self.sun_shadow_profile
+    }
+
+    /// Select the proving path for a finite Sun disk wider than the coarsest
+    /// cascade's ordinary eight-texel filter.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_wide_sun_penumbra(mut self) -> Self {
+        self.wide_sun_penumbra = true;
+        self
+    }
+
+    pub(super) fn wide_sun_penumbra(&self) -> bool {
+        self.wide_sun_penumbra
     }
 
     /// Select one checked scene-to-display exposure for this view. The

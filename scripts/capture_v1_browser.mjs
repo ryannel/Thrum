@@ -39,6 +39,8 @@ args['frame-cost'] = 'off';
 args['capture-source'] = '';
 args.culling = 'default';
 args['extended-meter-storage'] = 'off';
+args['solar-window'] = '';
+args['wide-sun-penumbra'] = 'off';
 for (let i = 2; i < process.argv.length; i += 2) {
   const key = process.argv[i].slice(2);
   if (!Object.hasOwn(args, key) || !process.argv[i + 1]) throw new Error(`Unknown or incomplete option ${process.argv[i]}`);
@@ -50,6 +52,8 @@ if (!['day', 'night', 'noon', 'exit', 'sprites-field', 'sprites-scroll', 'sprite
 if (!['off', 'on'].includes(args['wasm-receipt'])) throw new Error('Invalid Wasm receipt option');
 if (!['off', 'on'].includes(args['extended-meter-storage']) ||
     (args['extended-meter-storage'] === 'on' && args.scene !== 'exit')) throw new Error('Extended meter storage requires the exit scene');
+if (!['off', 'on'].includes(args['wide-sun-penumbra']) ||
+    (args['wide-sun-penumbra'] === 'on' && args.scene !== 'exit')) throw new Error('Wide Sun penumbra requires the exit scene');
 const governed = args.governor === 'on';
 const chartTake = args['chart-take'];
 const chartCadence = args['chart-cadence'];
@@ -62,6 +66,14 @@ if (!['off', 'scrub', 'clock', 'fast'].includes(chartTake) ||
   throw new Error('Chart-take requires a realtime TAAU route, parameters and cadence 1, 4 or 8');
 }
 const exitRecord = args['exit-record'];
+const solarWindow = args['solar-window'] && JSON.parse(args['solar-window']);
+if (args['solar-window'] &&
+    (!Array.isArray(solarWindow) || solarWindow.length !== 2 ||
+     !solarWindow.every(hour => Number.isFinite(hour) && hour >= 0 && hour <= 24) ||
+     args.scene !== 'exit' || args.mode !== 'realtime' || exitRecord !== 'off' ||
+     args.control !== 'ordinary' || !args['route-file'])) {
+  throw new Error('A solar window requires two hours and a real-time exit route with ordinary capture');
+}
 if (!['off', 'flythrough', 'day'].includes(exitRecord) ||
     (exitRecord !== 'off' && (args.mode !== 'realtime' || args.scene !== 'exit' || args.control !== 'off'))) {
   throw new Error('Exit frame records require the capture-off real-time exit scene');
@@ -197,6 +209,8 @@ if (downloadSpool || args.scene === 'exit' || spoolRaw) {
   manifest.export_working_byte_cap = 4 * manifest.export_slots * frameBytes;
 }
 if (args['extended-meter-storage'] === 'on') manifest.extended_meter_storage = true;
+if (args['wide-sun-penumbra'] === 'on') manifest.wide_sun_penumbra = true;
+if (solarWindow) manifest.solar_window = solarWindow;
 if (args.clouds !== 'off') manifest.clouds = args.clouds;
 if (cloudView) manifest.cloud_view = JSON.parse(cloudView);
 if (cloudFiles.size) manifest.cloud_store = Object.fromEntries([...cloudFiles].map(([name, file]) => [name, file.sha256]));
@@ -331,7 +345,8 @@ try {
   const exitQuery = exitRecord === 'off' ? '' : `&exit-record=${exitRecord}`;
   const costQuery = frameCost === 'off' ? '' : `&frame-cost=${frameCost}`;
   const cullingQuery = args.culling === 'default' ? '' : `&culling=${args.culling}`;
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}${args['extended-meter-storage'] === 'on' ? '&extended-meter-storage=on' : ''}` }, sessionId);
+  const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}${solarQuery}${args['extended-meter-storage'] === 'on' ? '&extended-meter-storage=on' : ''}${args['wide-sun-penumbra'] === 'on' ? '&wide-sun-penumbra=on' : ''}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;

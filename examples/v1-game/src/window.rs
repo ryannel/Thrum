@@ -443,6 +443,7 @@ struct WindowGame {
 enum RouteStart {
     Immediate,
     Paused,
+    ElapsedSolar,
 }
 
 /// Inclusive tick endpoints and starting/ending hours for the fullscreen solar cue.
@@ -539,6 +540,20 @@ fn capture_game_with_route_limit(
     cloud_capture: bool,
     capture_cooked: Option<CaptureCooked>,
 ) -> Result<HostedGame<WindowGame>, String> {
+    let solar_sweep = match crate::content::launch_value("THRUM_CAPTURE_SOLAR_SWEEP") {
+        Ok(value) => {
+            let (ticks, hours): WindowSolarSweep =
+                serde_json::from_str(&value).map_err(|error| error.to_string())?;
+            if ticks[0] >= ticks[1]
+                || ticks[1] - ticks[0] > 1800
+                || !hours.iter().all(|hour| (0.0..=24.0).contains(hour))
+            {
+                return Err("invalid capture solar sweep".to_owned());
+            }
+            Some((ticks, hours))
+        }
+        Err(_) => None,
+    };
     Ok(HostedGame(WindowGame {
         demo: crate::selected_setup()?
             .game_controls()
@@ -563,8 +578,12 @@ fn capture_game_with_route_limit(
             .map_err(|error| error.to_string())?
             .map(|text| RouteInput {
                 text,
-                start: RouteStart::Immediate,
-                solar_sweep: None,
+                start: if solar_sweep.is_some() {
+                    RouteStart::ElapsedSolar
+                } else {
+                    RouteStart::Immediate
+                },
+                solar_sweep,
                 chart_jump: None,
             }),
     }))
@@ -873,18 +892,23 @@ impl RuntimeSetup for WindowGame {
             return Err("governor requires a prepared TAAU scene".to_owned());
         }
         #[cfg(feature = "proving")]
-        if self
-            .capture_route
-            .as_ref()
-            .is_some_and(|route| matches!(route.start, RouteStart::Immediate))
-            && self.replay_controls
+        if self.capture_route.as_ref().is_some_and(|route| {
+            matches!(
+                route.start,
+                RouteStart::Immediate | RouteStart::ElapsedSolar
+            )
+        }) && self.replay_controls
         {
             host.world_mut().resume(offset)?;
         }
         #[cfg(feature = "proving")]
         if let Some(route) = &self.capture_route {
             let scene = host.continuous_source_mut();
-            scene.solar_sweep = route.solar_sweep;
+            if matches!(route.start, RouteStart::ElapsedSolar) {
+                scene.solar_window = route.solar_sweep;
+            } else {
+                scene.solar_sweep = route.solar_sweep;
+            }
             scene.chart_jump = route.chart_jump;
         }
         #[cfg(not(feature = "proving"))]

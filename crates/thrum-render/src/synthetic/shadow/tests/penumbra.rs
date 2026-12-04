@@ -98,6 +98,7 @@ fn render_planes(
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     for (layer, gap) in [0.05, 0.4].into_iter().enumerate() {
+        let kind = if kind == 6 && layer == 0 { 1 } else { kind };
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
             contents: [slope, gap, f32::from(kind), 0.0]
@@ -187,6 +188,71 @@ fn observe(device: &wgpu::Device, queue: &wgpu::Queue, slope: f32, kind: u8) -> 
         u32::try_from(SAMPLES * 2).expect("two small sample rows"),
         true,
     )
+}
+
+#[test]
+fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
+    let Some((device, queue)) = device(
+        "distant_sun_penumbra_spans_the_disk_on_the_last_cascade",
+        None,
+    ) else {
+        return;
+    };
+    let mut samples = super::super::ShadowCascades {
+        profile: [2.0, 64.0, 40.0, 2.0],
+        ..bytemuck::Zeroable::zeroed()
+    };
+    let inverse_span = crate::shader_constants::SUN_ANGULAR_RADIUS.tan() / 0.5;
+    for (layer, texel) in [1.0 / SIDE as f32, 2.0 / SIDE as f32]
+        .into_iter()
+        .enumerate()
+    {
+        samples.light_view_proj[layer] = glam::Mat4::IDENTITY.to_cols_array_2d();
+        samples.cascade_metrics[layer] = [32.0 * (layer + 1) as f32, texel, inverse_span, 0.000_03];
+    }
+    let depth = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("last cascade oversized penumbra"),
+        size: wgpu::Extent3d {
+            width: SIDE,
+            height: SIDE,
+            depth_or_array_layers: 2,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: super::super::FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    render_planes(&device, &queue, &depth, 0.0, 6);
+    let view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+    let observe = |samples: &super::super::ShadowCascades| {
+        let words = *bytemuck::from_bytes(bytemuck::bytes_of(samples));
+        read_visibility(
+            &device,
+            &queue,
+            &pipeline(&device, OBSERVER),
+            &words,
+            &view,
+            [0.0, 0.0, 1.0, 0.0],
+            66,
+            true,
+        )
+    };
+    let stock = observe(&samples);
+    samples.height_support[2] = 1.0;
+    let candidate = observe(&samples);
+    // At 0.45 and 0.55 the 0.10 UV disk crosses the half-plane edge.
+    // Eight texels cover only 0.031 UV, giving fully lit and fully blocked.
+    assert!(stock[8] > 0.98 && stock[24] < 0.02, "{stock:?}");
+    assert!((0.72..0.90).contains(&candidate[8]), "{candidate:?}");
+    assert!((0.10..0.29).contains(&candidate[24]), "{candidate:?}");
+    assert!(
+        candidate[..SAMPLES]
+            .windows(2)
+            .all(|pair| (pair[0] - pair[1]).abs() < 0.15),
+        "{candidate:?}"
+    );
 }
 
 #[test]
