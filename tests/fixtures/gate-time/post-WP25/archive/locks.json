@@ -1,0 +1,250 @@
+[
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time-wp24",
+    "pid": 109,
+    "asked_s": 1796260016.0,
+    "got_s": 1796260016.0,
+    "released_s": 1796260173.0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 84396,
+    "asked_s": 1796260734.8,
+    "got_s": 1796260734.8,
+    "released_s": 1796261551.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time-wp24",
+    "pid": 17927,
+    "asked_s": 1796261551.8,
+    "got_s": 1796261551.8,
+    "released_s": 1796261830.1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time-wp24",
+    "pid": 62553,
+    "asked_s": 1796263692.4,
+    "got_s": 1796263692.4,
+    "released_s": 1796263695.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 66702,
+    "asked_s": 1796263768.9,
+    "got_s": 1796263768.9,
+    "released_s": 1796264365.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/gate-time-wp24",
+    "pid": 63060,
+    "asked_s": 1796264653.4,
+    "got_s": 1796264653.4,
+    "released_s": 1796265032.1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/showcase-showcase-f0db5a7d-atmosphere-ceb30ef2",
+    "pid": 76894,
+    "asked_s": 1796266174.6,
+    "got_s": 1796266174.6,
+    "released_s": 1796267271.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 17046,
+    "asked_s": 1796271266.1,
+    "got_s": 1796271266.1,
+    "released_s": 1796273400.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/showcase-showcase-f0db5a7d-showcase-7006581c",
+    "pid": 70790,
+    "asked_s": 1796273401.1,
+    "got_s": 1796273401.1,
+    "released_s": 1796273406.8
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 87072,
+    "asked_s": 1796273413.5,
+    "got_s": 1796273413.5,
+    "released_s": 1796274098.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/showcase-showcase-f0db5a7d-showcase-7006581c",
+    "pid": 89185,
+    "asked_s": 1796275804.5,
+    "got_s": 1796275804.5,
+    "released_s": 1796275809.2
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 3222,
+    "asked_s": 1796275948.9,
+    "got_s": 1796275948.9,
+    "released_s": 1796276199.3
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 33731,
+    "asked_s": 1796276250.0,
+    "got_s": 1796276250.0,
+    "released_s": 1796276371.5
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 64223,
+    "asked_s": 1796278131.7,
+    "got_s": 1796278131.7,
+    "released_s": 1796278604.2
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/showcase-showcase-f0db5a7d-showcase-7006581c",
+    "pid": 53059,
+    "asked_s": 1796279166.6,
+    "got_s": 1796279166.6,
+    "released_s": 1796279837.9
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/showcase-showcase-f0db5a7d-showcase-7006581c",
+    "pid": 10924,
+    "asked_s": 1796279913.0,
+    "got_s": 1796279913.0,
+    "released_s": 1796280372.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 96357,
+    "asked_s": 1796280980.1,
+    "got_s": 1796280980.1,
+    "released_s": 1796281096.9
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/showcase-showcase-f0db5a7d-showcase-7006581c",
+    "pid": 97047,
+    "asked_s": 1796284728.0,
+    "got_s": 1796284728.0,
+    "released_s": 1796284732.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/content-loop",
+    "pid": 30954,
+    "asked_s": 1796295297.0,
+    "got_s": 1796295297.0,
+    "released_s": 1796296236.1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 13986,
+    "asked_s": 1796296236.5,
+    "got_s": 1796296236.5,
+    "released_s": 1796296381.1
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/test-support-wp8",
+    "pid": 93981,
+    "asked_s": 1796297178.8,
+    "got_s": 1796297178.8,
+    "released_s": 1796298094.6
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 45109,
+    "asked_s": 1796298094.9,
+    "got_s": 1796298094.9,
+    "released_s": 1796298302.8
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 32452,
+    "asked_s": 1796300119.6,
+    "got_s": 1796300119.7,
+    "released_s": 1796300411.0
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/test-support-wp8",
+    "pid": 75136,
+    "asked_s": 1796300411.2,
+    "got_s": 1796300411.2,
+    "released_s": 1796301102.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 58286,
+    "asked_s": 1796301102.9,
+    "got_s": 1796301102.9,
+    "released_s": 1796301107.2
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 41804,
+    "asked_s": 1796303396.3,
+    "got_s": 1796303396.3,
+    "released_s": 1796303400.4
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/content-loop-wp9",
+    "pid": 51862,
+    "asked_s": 1796303602.8,
+    "got_s": 1796303602.8,
+    "released_s": 1796305531.3
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/content-loop-wp9",
+    "pid": 10849,
+    "asked_s": 1796305580.0,
+    "got_s": 1796305580.0,
+    "released_s": 1796306868.7
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum",
+    "pid": 90252,
+    "asked_s": 1796307016.8,
+    "got_s": 1796307016.8,
+    "released_s": 1796307021.4
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 6421,
+    "asked_s": 1796307213.0,
+    "got_s": 1796307213.0,
+    "released_s": 1796307869.4
+  },
+  {
+    "lock": "merge",
+    "worktree": "/Users/ryannel/Workspace/thrum/.claude/worktrees/game-sdk",
+    "pid": 76900,
+    "asked_s": 1796308087.0,
+    "got_s": 1796308087.0,
+    "released_s": 1796308827.6
+  }
+]

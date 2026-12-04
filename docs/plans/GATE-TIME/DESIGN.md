@@ -77,8 +77,8 @@ trend and the failed 45-landing sample also stay in the record. [WP5 handoff](..
 **Post-WP21 window.** The activation push was `33782e2c9e8225f43929736ba4fa095daad14414` at
 07:23:48 UTC on 30 November. Through `c7d300fb0`, 13 of the first 14 verified landings exceeded 300 s.
 Their median was 751.7 s. Even six zero-second landings would leave the final median at 584.15 s.
-Preserve the frozen audit and finish accounting for the original 20 as their records arrive. The outcome
-is already a miss, so WP22 can start now. [Post-WP21 audit](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP21/record.md)
+The completed window had a 779.0 s median and 18 of 20 over 300 s. Its frozen audit records the historical
+miss. [Post-WP21 closeout](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP21/closeout.md)
 
 **Post-WP22 window.** The activation push was `5ad6df8c92f65be892770f31bac4011902c19786` at 07:02:34 UTC
 on 1 December. Through `8300f8a01`, the 14 bound landings had a 578.4 s median and 12 over 300 s. Six
@@ -100,11 +100,19 @@ recur in their logs:
 
 **WP5 acceptance window.** WP24 and WP25 remove those three costs. The boundary is the **first main push
 that enables WP25's corrected cache** in the ordinary configured check, with WP24's selection already on
-main. Record the full pushed tip (including a batch), UTC push time and
-`THRUM_MERGE_VERIFY=1 ./dev check` in `WP5/post-WP25/activation.json` in the common evidence folder.
-Count the first 20 ordinary Rust landings strictly after that push whose verifying invocation started
-after activation. The activation push itself and qualification replays supply no observations. A later
-review, guide edit or collector restart keeps the original boundary.
+main. The pushed tip was `87c9ab3525503e437c0e879ffcde0c31a7a3e017` at 01:09:32 UTC on 3 December 2026.
+The collector pins that tip, push time and `THRUM_MERGE_VERIFY=1 ./dev check` in
+`WP5/post-WP25/activation.json` in the common evidence folder. Count the first 20 ordinary Rust landings
+strictly after that push whose verifying invocation started after activation. The activation push and
+qualification replays supply no observations. A later review, guide edit or collector restart keeps the boundary.
+
+WP5.1 runs `scripts/verify_merge_window.py` on [the tracked window fixture](../../../tests/fixtures/gate-time/post-WP25/).
+Its activation marker matches the collector's. The bundled `archive/` holds push order from activation through the
+last slot examined, the range proofs, timed rows, memos, locks, merge rows, invocation bindings and original streams
+the reader uses. For the reopen decision, run the same reader and marker with
+`--archive .orchestrate/evidence/GATE-TIME/merge-verification` to see new observations and binding repairs.
+When that audit changes, refresh the fixture from those original records and compare both JSON audits through
+the same slot. A gap reserves its place. An incomplete audit and a completed miss both exit 1.
 
 One cost stays as it was. A change to a package most others depend on still rebuilds and runs nearly
 everything. In the frozen window those checks ran 2,043 to 2,389 tests, 71 to 85% of whose summed time was
@@ -1403,7 +1411,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP23 | First-pass supervision, exact serial retry handling and their tests under `tools/xtask/src/`, plus focused Mac records in the working folder | WP22 | The runner owns execution and verdicts. The water tests supply the incident cases |
 | WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table, the paragraph **What `./dev check` runs** and the sentences of **How it selects** about script suites; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
 | WP25 | `scripts/merge_verify.py`, `scripts/merge_check_archive.py` and `scripts/verify_merge_window.py` with their suites, the cache's size and location, and the Mac records and `WP5/post-WP25/activation.json` in the working folder | WP24 | The retained cache grows from 8 GiB to about what one whole-workspace check builds, 14 GB in the frozen window, so the lead checks free disk first. Checkouts that predate the landing keep the earlier launcher until they rebase. The running collector must pin the new window at this landing's push |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP25 and `DEAD-TOOLS` WP2 | Collection starts at WP25's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | WP25 and `DEAD-TOOLS` WP2 | Collection starts at WP25's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 

@@ -426,3 +426,9 @@
   when it cannot. On the Mac, two batches that restored a changed command reserved slots, leaving 18 counted
   landings after expiry. The original activation and frozen post-WP22 result were unchanged.
   [Mac settings range proof](../../../.orchestrate/evidence/GATE-TIME/WP25/command-range-review-fix/window-proof.md)
+
+- 2026-12-04 WP5 cleanup defect. Replaced the deleted WP18 launcher with the tracked window reader.
+  Both WP5 directories survived. WP25.2 used the frozen December 2 archive. WP5 uses those windows for
+  historical comparison and replays its post-WP25 marker and inputs from `tests/fixtures/gate-time/post-WP25/`.
+  Both audits count 19 landings through `c487c7312` and leave one unresolved push at `63330b8bc`,
+  with one timed success and another success lacking a timed binding. WP5 stays parked on the original window.

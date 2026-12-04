@@ -1217,7 +1217,7 @@
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
       "status": "parked",
-      "park_reason": "It waits for main to accrue the 20 ordinary Rust landings of the window that opened at WP25's push 87c9ab352 on 3 December; other modules' merges supply them and no work package can. At f2ad03aef the window held 1 of 20 with no gaps. Reopen it when `python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP25` prints `remaining` 0, or a gap that needs repair. The builder then resumes from a17c1f9d3d78.",
+      "park_reason": "WP5 waits on the first 20 ordinary Rust landings after WP25's main push 87c9ab352 on 3 December. Run `python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP25` for the retained audit. Append `--archive .orchestrate/evidence/GATE-TIME/merge-verification` for the latest collector records. Reopen when the audit reports `remaining` 0 or a nonempty `gaps` list. On 4 December it reported 19 counted and a gap at 63330b8bc. Resume from a17c1f9d3d78.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -1229,13 +1229,13 @@
         {
           "id": "WP5.1",
           "statement": "The first 20 ordinary Rust landings after the main push that enables WP25's corrected cache, with WP24's selection already on main, have a median configured-command wall time at most 300 s and at most five strictly above 300 s. Each row links the pushed tree to its successful pre-push invocation started after activation, its ledger time and its WP18 output, and every other push in the range is accounted for with its reason, leaving no gap. The audit gives each row's selection, cache mode, step times, test build, first pass and retries, and explains each run over 600 s from its own logs. The record keeps the earlier samples and the post-WP15, post-WP21 and post-WP22 windows as the misses they were, each with its boundary. The contributor guide reports this window's merge times and the latest successful workspace-tests and long-tests durations.",
-          "ask": "Does the recorded tip and UTC time identify the main push that enabled WP25's corrected cache, and was WP24's selection on main before it? Walk forward to observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse, fallback and excluded push? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the earlier windows keep their boundaries and results, and do the guide's times match the records?",
+          "ask": "Does the fixture's activation match WP25's enabling main push and UTC time, with WP24's selection already on main? Compare the fixture audit with the live collector through observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse, fallback and excluded push? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the earlier windows keep their boundaries and results, and do the guide's times match the records?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "check": "python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP25"
+          "check": "python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP25"
         },
         {
           "id": "WP5.2",

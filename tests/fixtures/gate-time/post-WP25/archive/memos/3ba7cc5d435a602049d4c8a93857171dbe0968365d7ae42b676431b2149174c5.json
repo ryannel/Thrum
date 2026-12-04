@@ -1,0 +1,13 @@
+{
+  "memo": {
+    "command": "THRUM_MERGE_VERIFY=1 ./dev check",
+    "exit": 0,
+    "at": "2026-12-03T06:46:07Z",
+    "stdout": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/a3a46d975c0715b8cc9a6a52-7bbd97d5869220e8-10924-1796280367450143000.stdout",
+    "stderr": "/Users/ryannel/Workspace/thrum/.git/orchestrate/checks/a3a46d975c0715b8cc9a6a52-7bbd97d5869220e8-10924-1796280367450143000.stderr",
+    "role": "build"
+  },
+  "written_s": 1796280367.5732422,
+  "observed_from_s": 1796280368.222615,
+  "observed_through_s": 1796319601.294846
+}
