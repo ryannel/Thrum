@@ -167,6 +167,15 @@ from the presented-time witness. Keep the frame profiler closed and leave
 `THRUM_REPORT` unset for ordinary play. Set `THRUM_REPORT=1` when the run
 needs per-pass GPU timestamps.
 
+For the governed 3D window's numbered frame admission, enable
+`THRUM_MAC_FRAME_POLICY_TRACE=1` with `THRUM_MAC_TRANSITION` and retain the
+launch receipt, the content and route identities, and the transition trace.
+Run `python3 scripts/mac_numbered_window_audit.py TRACE_DIR --route ROUTE_JSON`
+on the resulting cooked exit trace. It joins requests, slot occupancy, timing
+reports and present calls. It uses the refresh account's boundaries, including
+deadlines synthesized across missing callbacks. This is a match of app calls
+to intervals, not a measurement of when the OS presented the frames.
+
 On the unlocked Mac, `python3 scripts/cloud_cost.py cadence --scene wind`
 records the 1920×1080 game on the built-in panel. It alternates the five cloud
 wind settings with clouds-absent runs, each measured for 20 seconds after

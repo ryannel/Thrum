@@ -1,14 +1,17 @@
 //! Test control for delivery of a genuine Metal map result.
 
+#[cfg(target_os = "macos")]
 use super::{Completion, CompletionTicket, GpuTimings, Phase};
 
 /// A held timing callback. GPU work and timestamp validation are unchanged.
+#[cfg(target_os = "macos")]
 #[doc(hidden)]
 pub struct HeldMapping {
     actual: Completion,
     delivery: CompletionTicket,
 }
 
+#[cfg(target_os = "macos")]
 impl HeldMapping {
     /// Deliver the already-completed map with the given status.
     ///
@@ -20,6 +23,7 @@ impl HeldMapping {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn hold_mapping(timings: &mut GpuTimings) -> HeldMapping {
     let enabled = timings.enabled.as_mut().expect("timestamps enabled");
     assert!(matches!(enabled.phase, Phase::Mapping));

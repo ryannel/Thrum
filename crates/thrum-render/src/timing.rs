@@ -1186,7 +1186,7 @@ pub(crate) fn validate_pair(start: u64, end: u64, last_counter: u64) -> Result<(
     Err(TimingError::InvalidTimestamp { reason, start, end })
 }
 
-#[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) mod held_mapping;
 
 #[cfg(test)]
