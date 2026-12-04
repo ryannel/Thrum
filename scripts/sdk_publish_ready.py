@@ -328,9 +328,9 @@ def main():
     scratch.mkdir(exist_ok=True)
     (scratch / "package").mkdir(exist_ok=True)
     cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
-    # Serialize registry proof commands in the same checkout only. In different
-    # worktrees and for other tasks the Mac's resource slots remain independent.
-    with (WORK / "registry.lock").open("a") as lease:
+    # A revision keeps one registry identity across the named proofs. Separate
+    # revisions have independent archives, ports and target directories.
+    with (scratch / "registry.lock").open("a") as lease:
         fcntl.flock(lease, fcntl.LOCK_EX)
         port_file = scratch / "registry-port"
         port = int(port_file.read_text()) if port_file.is_file() else 0
