@@ -12,6 +12,8 @@
   `thrum check` explains how to restore the pin without discarding the game's lockfile.
   In a Cargo workspace it reports the selected game's backend, not a sibling package's.
   The web runner never requires the Mac patches.
+- The workspace's default capture configuration no longer pulls SHA-2 assembly into
+  Linux, Windows, or WebGPU builds. Default Mac builds still compress qualification spools.
 
 ## 0.1.0
 
