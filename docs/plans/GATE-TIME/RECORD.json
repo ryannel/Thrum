@@ -1187,7 +1187,7 @@
       }
     },
     "WP14": {
-      "definitions": "37d5d3cc7481075a05bef2e6ba112b4b03bd77abd33a77fe465d885474fc376c",
+      "definitions": "078f78b02f795e4992e312f73010bb537b55304af8f3f1662774f2fbe29b999a",
       "reviews": [
         {
           "verdict": "pass",
@@ -1217,44 +1217,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
-        "at": "2026-11-24T03:15:50Z"
-      },
-      "ready_for_review": {
-        "commit": "21c9296e55121464560b2b720ad4d7f594214080",
-        "checked": "a864268f5ce228af432525baddb2378c1305d754",
-        "at": "2026-11-24T04:23:05Z",
-        "reused": [
-          "Test command"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13",
-        "path": "headless",
-        "usage": {
-          "input": 266457,
-          "cached": 31692672,
-          "output": 72681,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 266457,
-          "cached": 31692672,
-          "output": 72681,
-          "turns": 1
-        }
-      },
-      "done": {
-        "by": "review",
-        "commit": "23772f97510f789cc99b40e675022b0ffa6eeae6",
-        "review": ".orchestrate/evidence/GATE-TIME/WP14-review.md",
-        "checked": "a864268f5ce228af432525baddb2378c1305d754",
-        "at": "2026-11-24T04:26:35Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts b",
+        "at": "2026-12-04T20:44:31Z"
       }
     },
     "WP15": {
@@ -2144,7 +2108,7 @@
       }
     },
     "WP22": {
-      "definitions": "4905159772417e4c0047502078a61acba5225d53044ace08641bf82b4327ec4b",
+      "definitions": "981fbe1cc1d592bb83055a071e2a877f24c922c1b9a583981cd9a44a0d03ae8a",
       "reviews": [
         {
           "verdict": "fail",
@@ -2250,46 +2214,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at compa",
-        "at": "2026-12-01T05:35:32Z"
-      },
-      "ready_for_review": {
-        "commit": "72f1eafee6f581252efd37ea454a59b254263583",
-        "checked": "72f1eafee6f581252efd37ea454a59b254263583",
-        "at": "2026-12-01T11:10:28Z",
-        "reused": [
-          "WP22.1",
-          "WP22.2",
-          "WP22.3"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 59675,
-          "cached": 35363968,
-          "output": 18057,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 1305374,
-          "cached": 231472256,
-          "output": 278651,
-          "turns": 9
-        }
-      },
-      "done": {
-        "by": "review",
-        "commit": "37993ff1a65079afde99207f93a3e6ce15410b38",
-        "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
-        "checked": "72f1eafee6f581252efd37ea454a59b254263583",
-        "at": "2026-12-01T11:40:52Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts b",
+        "at": "2026-12-04T20:44:31Z"
       }
     },
     "WP23": {
@@ -2621,7 +2547,7 @@
       }
     },
     "WP25": {
-      "definitions": "8af740416925e54029b2febfd0552834701edb7ff20de7eb711988e37ffed0e7",
+      "definitions": "c74cd90b860af78a04f55b48c237bb5cce9af5cca111c12a65d49ebef9dc4f3d",
       "reviews": [
         {
           "verdict": "fail",
@@ -2757,50 +2683,17 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
-        "at": "2026-12-02T08:13:02Z"
-      },
-      "ready_for_review": {
-        "commit": "cfb190a37f4670c3f2607791da3174d5f812bc1d",
-        "checked": "cfb190a37f4670c3f2607791da3174d5f812bc1d",
-        "at": "2026-12-03T02:32:03Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 104239,
-          "cached": 6647552,
-          "output": 17927,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 104239,
-          "cached": 6647552,
-          "output": 17927,
-          "turns": 1
-        }
-      },
-      "done": {
-        "by": "review",
-        "commit": "804834aaecdb74a10779564636b7f263c44cafae",
-        "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
-        "checked": "cfb190a37f4670c3f2607791da3174d5f812bc1d",
-        "at": "2026-12-03T02:37:21Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts b",
+        "at": "2026-12-04T20:44:31Z"
       }
     },
     "WP26": {
-      "definitions": "f7749c2e827508f3945c80ae9658ba7dcb77b1a382c7425c1914171a72edafae",
+      "definitions": "7e78607706bdb8a6ee2222fd8c6bf46b099b0bef4966913197a3a202bc3c4985",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
-        "at": "2026-12-04T20:07:33Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts b",
+        "at": "2026-12-04T20:44:31Z"
       }
     }
   },
@@ -2936,11 +2829,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-04T20:07:33Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts both Must Fix findings. (1) WP26.2: the paired replays establish a whole-command saving under comparable builder load; do not require two of the three replays under an absolute 300 s, and keep the absolute five-minute bounds for the first 20 ordinary landings in WP5.1. (2) No item check may read an untracked .orchestrate/evidence path: track the compact input a check reads under tests/fixtures/gate-time/, or judge the one-time comparison from logs at review. Also remove the remaining reference to the deleted .orchestrate/evidence/GATE-TIME/WP18/verify_window.py in the dec02-frozen item check (use scripts/verify_merge_window.py and tracked fixtures).",
+      "at": "2026-12-04T20:44:31Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T20:07:33Z"
+    "at": "2026-12-04T20:44:31Z"
   },
   "design_history": [
     {
