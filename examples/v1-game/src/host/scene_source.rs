@@ -1242,15 +1242,16 @@ impl SceneSource<PublishedPage> for GameScene {
                 } else {
                     (0.0, -12.0)
                 };
-                view.with_incident_exposure(compensation, min_ev, 18.0)
-                    .and_then(SyntheticView::with_low_light_adaptation)
-                    .and_then(|view| {
-                        #[cfg(feature = "proving")]
-                        if self.extended_meter_storage {
-                            return view.with_extended_meter_storage();
-                        }
-                        Ok(view)
-                    })
+                let view = view
+                    .with_incident_exposure(compensation, min_ev, 18.0)
+                    .and_then(SyntheticView::with_low_light_adaptation);
+                #[cfg(feature = "proving")]
+                let view = if self.extended_meter_storage {
+                    view.and_then(SyntheticView::with_extended_meter_storage)
+                } else {
+                    view
+                };
+                view
             }
             FrameLighting::Diagnostic(_) | FrameLighting::Photometric(_) => {
                 view.with_exposure(1.0 / 16_000.0)
