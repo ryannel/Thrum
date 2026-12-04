@@ -66,6 +66,12 @@ fn render_planes(
     if parameters.z==7.0 && all(vec2<u32>(p.xy)==vec2(121u,131u)) {
         return 0.33;
     }
+    // At u=0.45 this strip intersects the 32-texel disk, but lies
+    // between both the old eight-texel and 48-texel search taps.
+    if parameters.z==8.0 {
+        let inside = all(p.xy >= vec2(127.0,118.0)) && all(p.xy < vec2(145.0,134.0));
+        return select(0.25, 0.75, inside);
+    }
     let covered=select(p.x>=128.0,all(abs(p.xy-vec2(128.0))<=vec2(1.0)),parameters.z==2.0);
     let gap=select(0.0,parameters.y,covered);
     return clamp(0.25+parameters.x*x+gap,0.0,1.0);
@@ -103,7 +109,7 @@ fn render_planes(
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     for (layer, gap) in [0.05, 0.4].into_iter().enumerate() {
-        let kind = if (6..=7).contains(&kind) && layer == 0 {
+        let kind = if (6..=8).contains(&kind) && layer == 0 {
             1
         } else {
             kind
@@ -269,6 +275,12 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
         "a short blocker must not erase the ridge penumbra: mixed={}, ridge only={}",
         mixed[8],
         candidate[8]
+    );
+    render_planes(&device, &queue, &depth, 0.0, 8);
+    let strip = observe(&samples);
+    assert!(
+        (0.85..0.94).contains(&strip[8]),
+        "a far caster between search taps still covers part of the solar disk: {strip:?}"
     );
 }
 

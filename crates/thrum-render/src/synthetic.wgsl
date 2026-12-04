@@ -265,8 +265,8 @@ fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32
 // Depth gather reads the four original texels of an interior filter cell.
 // Use explicit clamping on the fringe so material sampler addressing never
 // changes the shadow footprint. The mapped Sun uses only mip zero.
-fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f32,
-    lower: f32, upper: f32, phase: vec2<f32>) -> vec4<f32> {
+fn caster_cell_gaps(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f32,
+    phase: vec2<f32>) -> vec4<f32> {
     let extent = vec2(size - 1.0);
     var top_left = first;
     var top_right = first + vec2(1.0, 0.0);
@@ -287,12 +287,17 @@ fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f3
             textureLoad(shadow_maps, vec2<i32>(bottom_left), i32(layer), 0),
             textureLoad(shadow_maps, vec2<i32>(bottom_right), i32(layer), 0));
     }
-    if all(depths <= vec4(max(0.0, receiver.depth + receiver.epsilon))) { return vec4(1.0); }
-    let gaps = vec4(
+    if all(depths <= vec4(max(0.0, receiver.depth + receiver.epsilon))) { return vec4(0.0); }
+    return vec4(
         receiver_gap(receiver, top_left, size, phase, depths.x),
         receiver_gap(receiver, top_right, size, phase, depths.y),
         receiver_gap(receiver, bottom_left, size, phase, depths.z),
         receiver_gap(receiver, bottom_right, size, phase, depths.w));
+}
+
+fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f32,
+    lower: f32, upper: f32, phase: vec2<f32>) -> vec4<f32> {
+    let gaps = caster_cell_gaps(layer, receiver, first, size, phase);
     let lit = select(gaps > vec4(upper), vec4(true), gaps <= vec4(lower));
     return select(vec4(0.0), vec4(1.0), lit);
 }
@@ -376,9 +381,9 @@ fn filtered_shadow(index: u32, receiver: CascadeReceiver, size: f32, radius: f32
     return visible * 0.25;
 }
 
-fn nearest_blockers(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
-    split: f32, upper: f32) -> vec3<f32> {
-    var nearest = vec2(NO_BLOCKER);
+fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
+    upper: f32) -> vec2<f32> {
+    var nearest = NO_BLOCKER;
     var centre_gap = 0.0;
     for (var tap = 0u; tap < 9u; tap++) {
         let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
@@ -386,17 +391,9 @@ fn nearest_blockers(index: u32, receiver: CascadeReceiver, size: f32, radius: f3
         if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
         let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
         if tap == 0u { centre_gap = gap; }
-        if gap > lower && gap <= upper {
-            if gap <= split { nearest.x = min(nearest.x, gap); }
-            else { nearest.y = min(nearest.y, gap); }
-        }
+        if gap > lower && gap <= upper { nearest = min(nearest, gap); }
     }
-    return vec3(nearest, centre_gap);
-}
-
-fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
-    upper: f32) -> vec2<f32> {
-    return nearest_blockers(index, receiver, size, radius, lower, upper, upper).xz;
+    return vec2(nearest, centre_gap);
 }
 
 fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
@@ -416,30 +413,41 @@ fn far_penumbra_support(receiver: CascadeReceiver, size: f32) -> f32 {
     return clamp(min(edge.x, edge.y) - 1.0, SUN_SEARCH_TEXELS, MAX_WIDE_PENUMBRA_TEXELS);
 }
 
-fn wide_penumbra(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, split: f32) -> f32 {
-    var visibility = 0.0;
-    for (var tap = 0u; tap < 32u; tap++) {
-        let pixel = receiver.uv * size + SHADOW_DISK[tap] * radius - 0.5;
-        let first = floor(pixel);
-        let f = fract(pixel);
-        let lit = filter_cell(index, receiver, first, size, split, NO_BLOCKER, vec2(0.0));
-        let inverse = 1.0 - f;
-        visibility += dot(lit, vec4(inverse.x * inverse.y, f.x * inverse.y, inverse.x * f.y, f.x * f.y));
+// Integrate angular coverage without asking a sparse depth search whether
+// the Sun is fully visible. A caster contributes to the two neighbouring
+// projected radii, with complementary weights as its separation changes.
+fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, support: f32, lower: f32) -> f32 {
+    let gap_to_texels = SUN_TAN_RADIUS / receiver.texel_metres;
+    // Clip the footprint, not the depth bands or their angular patterns.
+    // Crossing a raster guard then moves taps without changing their weights.
+    let radii = vec4(SUN_SEARCH_TEXELS, 16.0, 32.0, MAX_WIDE_PENUMBRA_TEXELS);
+    let centre = receiver.uv * size - 0.5;
+    var coverage = 0.0;
+    for (var band = 0u; band < 4u; band++) {
+        let radius = radii[band];
+        let left = radii[max(band, 1u) - 1u];
+        let right = radii[min(band + 1u, 3u)];
+        // The end knots own the entire tail beyond their last neighbour.
+        let from_left = select(0.0, 1.0 / max(radius - left, 1e-5), band > 0u);
+        let from_right = select(0.0, 1.0 / max(right - radius, 1e-5), band < 3u);
+        // Spend the dense pattern where the disk covers tens of texels.
+        // Each pattern still spans the whole disk, not just its inner taps.
+        let taps = select(8u, 24u, band == 2u);
+        var band_coverage = 0.0;
+        for (var tap = 0u; tap < taps; tap++) {
+            let pixel = centre + SHADOW_DISK[tap * 32u / taps] * min(radius, support);
+            let gaps = caster_cell_gaps(layer, receiver, floor(pixel), size, vec2(0.0));
+            if all(gaps <= vec4(lower)) { continue; }
+            let f = fract(pixel);
+            let inverse = 1.0 - f;
+            let offset = gaps * gap_to_texels - vec4(radius);
+            let weight = max(vec4(0.0), 1.0 - max(-offset * from_left, offset * from_right));
+            let covered = select(vec4(0.0), weight, gaps > vec4(lower));
+            band_coverage += dot(covered, vec4(inverse.x * inverse.y, f.x * inverse.y, inverse.x * f.y, f.x * f.y));
+        }
+        coverage += band_coverage / f32(taps);
     }
-    return clamp(visibility / 32.0, 0.0, 1.0);
-}
-
-fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32) -> f32 {
-    let wide_radius = min(radius, far_penumbra_support(receiver, size));
-    if wide_radius > SUN_SEARCH_TEXELS {
-        let wide = wide_penumbra(layer, receiver, size, wide_radius, lower);
-        let crossover = 2.0 * SUN_SEARCH_TEXELS;
-        if wide_radius >= crossover { return wide; }
-        // Blend between tap patterns on the same caster set.
-        let standard = filtered_shadow(layer, receiver, size, SUN_SEARCH_TEXELS, lower, NO_BLOCKER);
-        return mix(standard, wide, smoothstep(SUN_SEARCH_TEXELS, crossover, wide_radius));
-    }
-    return filtered_shadow(layer, receiver, size, wide_radius, lower, NO_BLOCKER);
+    return clamp(1.0 - coverage, 0.0, 1.0);
 }
 
 fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceiver, size: f32,
@@ -490,27 +498,22 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
             // the footprint of a ridge kilometres behind it. At the last
             // cascade's eight-texel reach, split the search and comparisons.
             let distant_split = SUN_SEARCH_TEXELS * remote.texel_metres / SUN_TAN_RADIUS;
-            let blockers = nearest_blockers(search_layer, remote, size, SUN_SEARCH_TEXELS,
-                split, distant_split, NO_BLOCKER);
+            let middle_hit = nearest_blocker(search_layer, remote, size, SUN_SEARCH_TEXELS,
+                split, distant_split).x;
             let middle = remote_visibility(index, receiver, local, size, split, distant_split,
-                blockers.x, near.y);
-            var visibility = min(near_filtered, middle);
-            if visibility <= 0.0 { return visibility; }
-            var distant_hit = blockers.y;
-            if distant_hit == NO_BLOCKER {
-                distant_hit = nearest_blocker(search_layer, remote, size, search_radius, distant_split, NO_BLOCKER).x;
+                middle_hit, near.y);
+            var banded = min(near_filtered, middle);
+            if banded > 0.0 {
+                banded = min(banded, distant_visibility(search_layer, remote, size, search_radius, distant_split));
             }
-            let fine_hit = near.y > distant_split;
-            let distant = min(distant_hit, select(NO_BLOCKER, near.y, fine_hit));
-            if distant != NO_BLOCKER {
-                let radius = distant * SUN_TAN_RADIUS / remote.texel_metres;
-                var ridge = distant_visibility(search_layer, remote, size, radius, distant_split);
-                if distant_hit == NO_BLOCKER && fine_hit && ridge >= 1.0 {
-                    ridge = filtered_shadow(index, local, size, SUN_MIN_FILTER_RADIUS, distant_split, NO_BLOCKER);
-                }
-                visibility = min(visibility, ridge);
-            }
-            return visibility;
+            let wide_mix = smoothstep(SUN_SEARCH_TEXELS, 12.0, search_radius);
+            if wide_mix >= 1.0 { return banded; }
+            // Both the geometry bound and the raster guard can end the wide
+            // path. Fade to the standard comparison as its footprint takes over.
+            let ordinary = nearest_blocker(search_layer, remote, size, SUN_SEARCH_TEXELS, split, NO_BLOCKER).x;
+            let standard = min(near_filtered, remote_visibility(index, receiver, local, size,
+                split, NO_BLOCKER, ordinary, near.y));
+            return mix(standard, banded, wide_mix);
         }
     }
     let far = nearest_blocker(search_layer, remote, size,
