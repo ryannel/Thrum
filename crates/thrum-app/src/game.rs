@@ -225,6 +225,12 @@ pub trait Game {
     fn frame_edits(&mut self) -> Self::Edits {
         Self::Edits::default()
     }
+    /// Bring the application's own window forward when it opens.
+    #[cfg(target_os = "macos")]
+    fn wants_window_focus(&self) -> bool {
+        false
+    }
+
     /// Observe the display record when the Mac shell presents a picture.
     #[cfg(target_os = "macos")]
     fn observe_display(&mut self, _display: DisplayRecord) {}

@@ -85,6 +85,8 @@ pub(super) struct Hosted {
     tools_key: Option<(Key, bool)>,
     #[cfg(feature = "dev")]
     dev_frames: Option<Arc<DevFrames>>,
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    dev_front: bool,
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
     tools_url: Option<String>,
     #[cfg(feature = "ui")]
@@ -155,6 +157,8 @@ impl Hosted {
                 .then_some(game.dev_key)
                 .flatten()
                 .map(|key| (key, false)),
+            #[cfg(all(feature = "dev", target_os = "macos"))]
+            dev_front: false,
             #[cfg(all(feature = "dev", target_arch = "wasm32"))]
             tools_url: None,
             #[cfg(feature = "dev")]
@@ -178,6 +182,11 @@ impl Hosted {
             #[cfg(all(feature = "ui", target_os = "macos"))]
             window_interface: Arc::default(),
         })
+    }
+
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn request_window_focus(&mut self) {
+        self.dev_front = true;
     }
 
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
@@ -308,7 +317,7 @@ impl Hosted {
             #[cfg(feature = "dev")]
             dev_frames: self.dev_frames.clone(),
             #[cfg(feature = "dev")]
-            next_dev_frame: Duration::ZERO,
+            next_dev_frame: None,
             overload: None,
         };
         if let Some(entry) = &mut world.scene_entry {
@@ -537,6 +546,11 @@ impl Game for Hosted {
             .expect("platform input")
             .push(DeviceEvent::FocusLost);
         Ok(())
+    }
+
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    fn wants_window_focus(&self) -> bool {
+        self.dev_front
     }
 
     #[cfg(feature = "dev")]
@@ -813,7 +827,7 @@ pub(super) struct World {
     #[cfg(feature = "dev")]
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
-    next_dev_frame: Duration,
+    next_dev_frame: Option<Instant>,
     overload: Option<u64>,
 }
 
@@ -1106,12 +1120,16 @@ impl FrameWorld for World {
                 .as_ref()
                 .is_some_and(|link| !link.profiles.is_empty());
             frames.set_active(active);
-            if active && now >= self.next_dev_frame {
-                let frame = frames.latest.lock().expect("frame timing").take();
-                if let Some(frame) = frame {
+            if active {
+                let observer_now = Instant::now();
+                if self.next_dev_frame.is_none_or(|next| observer_now >= next)
+                    && let Some(frame) = frames.latest.lock().expect("frame timing").take()
+                {
                     game.publish_dev_frame(&frame);
-                    self.next_dev_frame = now + Duration::from_millis(200);
+                    self.next_dev_frame = Some(observer_now + Duration::from_millis(200));
                 }
+            } else {
+                self.next_dev_frame = None;
             }
         }
         let paused = game.authority.state.paused();

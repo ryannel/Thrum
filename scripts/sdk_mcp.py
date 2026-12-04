@@ -114,6 +114,7 @@ def drive(mcp, game, output, target):
     reads = {}
     pictures = []
     baseline = None
+    profile_events = []
 
     def remember(row):
         reads[row["tick"]] = row
@@ -143,6 +144,8 @@ def drive(mcp, game, output, target):
         for event in events:
             if event.get("event") == "entity":
                 remember(event)
+            elif event.get("event") in ("frame", "profile"):
+                profile_events.append(event)
         return events
 
     def verify(record, at_least):
@@ -232,9 +235,8 @@ def drive(mcp, game, output, target):
         mcp.tool("time", operation="pause")
 
     mcp.tool("time", operation="step", ticks=1)
-    profile_events = []
     for _ in range(4):
-        profile_events.extend(drain(800))
+        drain(800)
         kinds = {row.get("event") for row in profile_events if row.get("id") == profile}
         if {"frame", "profile"} <= kinds:
             break
@@ -283,7 +285,9 @@ def main():
         env["PATH"] += os.pathsep + os.pathsep.join(
             item for item in (str(Path(wasm).parent), "/usr/bin", "/bin") if item
         )
-        game = work / "starboard"
+        # Cargo can share compiled dependencies, but each running game needs
+        # its own cooked store and isolated rule/check project in that target.
+        game = work / f"starboard-{os.getpid()}"
         run(build_log, [tool, "new", game, "--template", "2d"], work, env)
         for stem in ("lib", "rules"):
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")

@@ -146,11 +146,9 @@ pub(super) fn launch(game: Game) -> Result {
     let title = Box::leak(name.into_boxed_str());
     let config = thrum_app::Config::new("thrum", title);
     #[cfg(feature = "dev")]
-    let config = {
-        let mut config = config;
-        config.window_focus_on_open = options.dev_paused;
-        config
-    };
+    if options.dev_paused {
+        hosted.request_window_focus();
+    }
     if let Some(output) = options.proof_window {
         hosted.proof_input(output.clone());
         thrum_app::run_with_extent_capture(
