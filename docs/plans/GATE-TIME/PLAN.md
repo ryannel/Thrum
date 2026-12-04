@@ -103,20 +103,29 @@ replaces that with the by-name derivation, whose reason the design gives.
 The cache's size and eviction are in `scripts/merge_verify.py`, the collector's window list in
 `scripts/merge_check_archive.py` and the reader in `scripts/verify_merge_window.py`. WP25.1's check reads the
 package-selected check's two output streams from `narrow.stdout` and `narrow.stderr` in this work package's
-evidence folder. This landing's push opens WP5's window, so the collector must already pin
-`WP5/post-WP25` when it lands.
+evidence folder. This landing opened the historical `post-WP25` window.
 [Cache and window work](DESIGN.md#wp25-keep-the-test-build-between-checks-and-open-the-next-window)
 
-## WP5 The first 20 Rust landings after the speedups meet the five-minute target
+## WP26 Selected tests start while the remaining workspace test binaries build
 
-Resume the guide from commit `a17c1f9d3d78`, which covers WP24's selection and WP25's cache.
+Use the [three qualification changes](DESIGN.md#wp26-overlap-the-workspace-test-build-and-test-execution)
+to compare the existing and revised runner under ordinary builder load. Keep the matched logs and the
+three pairs of whole-command times in `WP26/qualification.json` in the evidence folder. Each key is the
+short push ID named in WP26.2, with `before_seconds` and `after_seconds` taken from the complete commands.
+Prepare retention before enabling the qualified runner. Record the enabling main push and UTC time in
+`WP5/post-WP26/activation.json` and check them against the live collector.
+
+## WP5 The first 20 Rust landings after WP26 meet the five-minute target
+
+Resume the contributor guide from `a17c1f9d3d78`.
 [Mac guide proof](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/contributor-guide.md).
-The completed post-WP21 window and the 14-row post-WP22 miss in `WP5/dec02-frozen` supply the earlier results.
-The collector still needs `WP5/post-WP25/activation.json` to retain the [acceptance window](DESIGN.md#the-goal).
+Keep the completed post-WP21 window, the 14-row post-WP22 miss and the tracked post-WP25 miss.
+The latter has 19 bound rows and a reserved slot at `63330b8bc`. Any later attribution belongs
+with that historical window.
 
-Use the live command in the park reason to find new landings or a gap. On reopening, resolve any gap against
-the original push and refresh `tests/fixtures/gate-time/post-WP25/archive/` through the first 20 slots.
-Run WP5.1 against the bundled archive and compare its output with the live audit. Other modules' ordinary
-merges supply the landings. At 20 with no gaps, finish the attribution and replace the guide's provisional
-times. If the window misses, keep its boundary and report where the time went.
-[WP5 handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md)
+After WP26's enabling push, run the tracked reader on `WP5/post-WP26` in the evidence folder with
+`--archive .orchestrate/evidence/GATE-TIME/merge-verification`. Bundle its marker and original
+inputs through slot 20 in `tests/fixtures/gate-time/post-WP26/`. Compare the bundled and live
+audits through the same push. Other modules' ordinary landings supply the observations. At 20
+with no gaps, update the guide with the measured times. On a miss, retain the figures and the
+boundary and return the dominant cost to planning.

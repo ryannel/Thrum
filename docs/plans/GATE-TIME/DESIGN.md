@@ -8,7 +8,9 @@ tests behind a Cargo feature. [WP17](#merge-timeouts-under-load) goes first to r
 hit their time limit while builders and other checks share the Mac. Revised 2 December after the post-WP22
 window missed: [WP24](#wp24-select-test-data-and-script-suites-by-what-reads-them) and
 [WP25](#wp25-keep-the-test-build-between-checks-and-open-the-next-window) ship before a new
-[acceptance window](#the-goal) opens.
+post-WP25 window opens. Revised 4 December after that window missed both bounds.
+[WP26](#wp26-overlap-the-workspace-test-build-and-test-execution) qualifies a change to the test runner
+before the next [acceptance window](#the-goal) opens.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -98,26 +100,27 @@ recur in their logs:
 
 [Post-WP22 record](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/record.md) · [Landing table](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/landing-times.md) · [Reader audit](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/audit.json)
 
-**WP5 acceptance window.** WP24 and WP25 remove those three costs. The boundary is the **first main push
-that enables WP25's corrected cache** in the ordinary configured check, with WP24's selection already on
-main. The pushed tip was `87c9ab3525503e437c0e879ffcde0c31a7a3e017` at 01:09:32 UTC on 3 December 2026.
-The collector pins that tip, push time and `THRUM_MERGE_VERIFY=1 ./dev check` in
-`WP5/post-WP25/activation.json` in the common evidence folder. Count the first 20 ordinary Rust landings
-strictly after that push whose verifying invocation started after activation. The activation push and
-qualification replays supply no observations. A later review, guide edit or collector restart keeps the boundary.
+**Post-WP25 window.** The push that enabled WP25's cache with WP24's selection was
+`87c9ab3525503e437c0e879ffcde0c31a7a3e017` at 01:09:32 UTC on 3 December 2026.
+Through `c487c7312`, the reader binds 19 distinct successes. Eleven exceeded 300 s. Push
+`63330b8bc` has two possible successes and reserves the remaining slot. Even inserting 0 s puts
+320.4 and 347.6 s in the middle, so **334.0 s is a lower bound** on the final median. Both targets
+were missed. Keep the marker, the 19 rows and both possible bindings in the
+[tracked fixture](../../../tests/fixtures/gate-time/post-WP25/). The reader correctly reports
+incomplete. Only original evidence identifying the verification used can settle the last time.
 
-WP5.1 runs `scripts/verify_merge_window.py` on [the tracked window fixture](../../../tests/fixtures/gate-time/post-WP25/).
-Its activation marker matches the collector's. The bundled `archive/` holds push order from activation through the
-last slot examined, the range proofs, timed rows, memos, locks, merge rows, invocation bindings and original streams
-the reader uses. For the reopen decision, run the same reader and marker with
-`--archive .orchestrate/evidence/GATE-TIME/merge-verification` to see new observations and binding repairs.
-When that audit changes, refresh the fixture from those original records and compare both JSON audits through
-the same slot. A gap reserves its place. An incomplete audit and a completed miss both exit 1.
+**WP5 acceptance window.** The boundary is the first main push that enables the qualified WP26
+runner in the ordinary configured command. Record that push's tip, UTC push time and command in
+`WP5/post-WP26/activation.json`. The collector must retain pushes, bindings and original streams
+from that boundary through observation 20 and review. Count only later ordinary Rust landings whose
+verification started after activation. The enabling push and qualification replays contribute zero observations.
+Review fixes and collector restarts keep the original boundary.
 
-One cost stays as it was. A change to a package most others depend on still rebuilds and runs nearly
-everything. In the frozen window those checks ran 2,043 to 2,389 tests, 71 to 85% of whose summed time was
-the 691 GPU-named tests, with a first pass of 126 to 513 s and up to 139 s of serial retries. If the new
-window misses on such landings, that is the remaining cost WP5 returns to planning.
+WP5.1 runs `scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP26`. Bundle that
+marker's archive from activation through the first 20 slots, as for post-WP25. Read the same marker
+with `--archive .orchestrate/evidence/GATE-TIME/merge-verification` to check progress and compare
+both audits through the same slot. A gap reserves its place. An incomplete audit and a complete
+miss both exit 1.
 
 Walk actual main pushes in order. Match the pushed non-plan tree and command to its successful pre-push
 verification and the unique invocation in the run ledger and WP18 archive. A Rust landing is one whose check
@@ -1252,8 +1255,8 @@ a failing suite without saying so: a dotted import, a command returned by a func
 an imported module, and a sibling of an imported module's `__file__` named by a loop. No reading of Python
 source finds every file a program opens, so an exact derivation has no last case, and each case it misses
 hides a failure. The by-name rule replaces it. Remove the path following from the selector; do not keep it
-beside the names. Every one of those four expressions spells the script's file name, so the names select all
-four. On `4900b9808` the by-name inputs of each of the six suites hold every input the exact derivation
+beside the names. The dotted import names the module. The other three expressions spell the script's file name.
+Those links select all four. On `4900b9808` the by-name inputs of each of the six suites hold every input the exact derivation
 found and at most seven files more, and the 14 frozen landings select the same suites
 ([comparison](../../../.orchestrate/evidence/GATE-TIME/WP24-plan/README.md)).
 
@@ -1347,6 +1350,54 @@ rule reserves its slot, whatever it changes, and no later landing takes its plac
 with that rule, the frozen post-WP22 window has no gap and keeps its 14 rows, its 578.4 s median and its 12
 overruns.
 
+### WP26 Overlap the workspace test build and test execution
+
+WP25 retained test products, but the runner still waits for Cargo to finish the last workspace
+test binary before starting the first selected test. The [post-WP25 archive](../../../tests/fixtures/gate-time/post-WP25/archive/)
+shows both sides of that wait. At `c804217b5` (two packages, 452.6 s total) the test build took
+219 s and the first pass took 37.3 s. At `3b83061f7` (39 packages, 912.9 s total) the 806.8 s
+test step included a 298 s build, a 172.6 s first pass and 163.6 s for 41 serial retries.
+The 39-package `8349d097e` took 347.6 s with an already-built inventory, including 93.9 s for
+32 retries. Shortening compilation alone cannot recover that landing.
+
+Start the workspace test build early. On the two-package rebuild, the 2D guard and Wasm lint
+alone took 20.4 and 42.7 s ahead of it. Run independent controls alongside the build when their
+Cargo outputs are isolated. Count retained outputs against WP25's cache cap and free-space floor.
+Keep one Cargo workspace test build with its normal features and freshness checks. Feed ready selected
+test binaries to Nextest in disjoint batches while the remaining targets build. A binary is ready
+when Cargo has confirmed its artifact for this candidate and the executable, runtime inputs and
+setup its tests need are ready. Keep a batch with unresolved prerequisites for the completed build.
+Bound simultaneous compilation and execution on this Mac. Apply the existing Nextest group limits
+and host admission across active batches as a whole. Use measured first-pass weights for the
+contending water-scene and game GPU cases if their retries still dominate. Once Cargo has released
+the target, overlap independent remaining checks with test execution where their outputs are
+isolated. Count setup, discovery, queueing and cleanup inside the command. Report build, first-pass
+and retry intervals on one clock so the WP18 reader can attribute overlapping phases from the raw
+streams. Keep its existing interpretation for pre-WP26 logs.
+
+Collect one candidate-wide first-pass inventory. Join the full build and the batches before
+retrying the exact timed-out cases serially under WP17 and WP23. A late compile error fails the
+check even if early tests passed. A first-pass assertion fails it too. Preserve the workspace
+feature build, selected suites, guards, doc tests and separate draw-probe pass. The builder can
+choose batch size and order from the timings without changing the selection or the main tiers.
+
+Qualify on the Mac before enabling this route. Replay three fixed changes from the archive.
+Use `c804217b5` for the two-package rebuild, `8349d097e` for warm GPU contention and `3b83061f7`
+for the broad rebuild. For each arm, apply the runner to both sides of the archived candidate/base
+diff so the replay selects the original packages. Start both arms with equivalent cache contents
+and compare at similar outside builder load. Use the ordinary cache mode and full command in
+each pair. A timeline must show a selected case starting before the last workspace test target is
+ready on the broad rebuild. Compare end-to-end times
+and the selected first-pass identities and verdicts. Enable only after the median of the three
+corrected whole-command times is at most 300 s and the broad rebuild also improves against its
+paired control. If the trial misses, use its critical path to adjust the schedule before cutover.
+This is one rollout qualification. Ordinary landings supply the separate WP5 verdict.
+
+Add `post-WP26` to the collector before cutover. The live collector pins the actual enabling
+main push even if it is a batch. Exercise expiry with this fourth marker and verify that the
+frozen post-WP25 fixture still reproduces its reserved slot. A collector-only landing can prepare
+retention without starting the window.
+
 ## Interfaces
 
 | Interface | For |
@@ -1411,7 +1462,8 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP23 | First-pass supervision, exact serial retry handling and their tests under `tools/xtask/src/`, plus focused Mac records in the working folder | WP22 | The runner owns execution and verdicts. The water tests supply the incident cases |
 | WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table, the paragraph **What `./dev check` runs** and the sentences of **How it selects** about script suites; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
 | WP25 | `scripts/merge_verify.py`, `scripts/merge_check_archive.py` and `scripts/verify_merge_window.py` with their suites, the cache's size and location, and the Mac records and `WP5/post-WP25/activation.json` in the working folder | WP24 | The retained cache grows from 8 GiB to about what one whole-workspace check builds, 14 GB in the frozen window, so the lead checks free disk first. Checkouts that predate the landing keep the earlier launcher until they rebase. The running collector must pin the new window at this landing's push |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | WP25 and `DEAD-TOOLS` WP2 | Collection starts at WP25's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP26 | The merge test runner, scheduling, reports and tests in `tools/xtask/src/`, merge-first weights in `.config/nextest.toml` if needed, and the WP18 collector, reader and window tests in `scripts/` | WP25 | The configured command, package selection, whole-workspace build and main checks retain their contracts. The collector records the enabling push |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | WP26 and `DEAD-TOOLS` WP2 | Collection starts at WP26's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 
@@ -1498,7 +1550,7 @@ adding a suite input would. WP25's retention is proved by the packages Cargo com
 check that follows a whole-workspace check, for a candidate no package outside its selection takes as a build
 input. Its reader is proved by the frozen post-WP22 window read with no gap, and by fixtures of unbound pushes
 that keep their slots.
-WP5 uses the saved wall times in [the window that opens at WP25's push](#the-goal).
+WP5 uses the saved wall times in [the window that opens at WP26's enabling push](#the-goal).
 
 One test binary a package is proved by the names of every test before and after, which a reviewer lists again; by
 the count of test targets; by a check that no open item lost the binary it names; by a scratch test file that the

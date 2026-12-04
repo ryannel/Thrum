@@ -1214,10 +1214,50 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP26",
+      "name": "Selected tests start while the remaining workspace test binaries build",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP26.1",
+          "statement": "On the two-package and broad rebuild replays, the configured runner builds the workspace with its normal features and runs the same selected first-pass cases and draw-probe inventory as the control, each once per applicable pass. On the broad rebuild a selected case starts before the last workspace test target is ready. A late build failure and a first-pass assertion each fail the check. A timed-out case receives its single serial retry after the first pass under the existing deadline and admission rules.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_build_overlap/)'",
+          "ask": "Compare the before/after inventories and the broad rebuild timeline. Do setup, inputs, group limits and host capacity cover the batches that overlap? Trace the runner tests for late build failure, assertion and exact timeout retry through the production scheduler. Does each produce the claimed outcome?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP26.2",
+          "statement": "On the Mac, the paired whole-command replays of c804217b5, 8349d097e and 3b83061f7 all pass. The revised runner\u2019s median across the three is at most 300 s and its broad rebuild at 3b83061f7 finishes sooner than the control. Both arms include setup, queueing and cleanup under comparable outside builder load.",
+          "check": "python3 - <<'PY'\nimport json\nfrom pathlib import Path\nfrom statistics import median\n\npath = Path('.orchestrate/evidence/GATE-TIME/WP26/qualification.json')\nif not path.is_file():\n    raise SystemExit('WP26 paired qualification has not been recorded')\npairs = json.loads(path.read_text())\nafter = [pairs[push]['after_seconds'] for push in ('c804217b5', '8349d097e', '3b83061f7')]\nbroad = pairs['3b83061f7']\nprint('corrected median', median(after), 'broad rebuild', broad)\nassert all(0 < value for value in after)\nassert median(after) <= 300 and broad['after_seconds'] < broad['before_seconds']\nPY",
+          "ask": "Reconcile the six elapsed times and successful exits with the two sets of full command logs. Do the pairs have the original change and selection, equivalent starting cache contents, comparable outside load and the same required checks? Do their timelines show which build, execution or retry costs account for the difference?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP26.3",
+          "statement": "The collector retains post-WP26 from the first main push that enables the qualified runner. In an expiry fixture the fourth window reproduces its audit from that marker after routine records expire. The tracked post-WP25 archive still yields 19 counted rows, 11 above 300 s and the unresolved slot at 63330b8bc.",
+          "check": "(cd scripts && python3 -m unittest test_merge_window) && python3 - <<'PY'\nimport json\nfrom pathlib import Path\nimport subprocess\nimport sys\n\nsys.path.insert(0, 'scripts')\nfrom merge_check_archive import WINDOWS\n\nassert 'post-WP26' in WINDOWS, 'collector does not retain post-WP26 yet'\nold = Path('tests/fixtures/gate-time/post-WP25')\nrun = subprocess.run([sys.executable, 'scripts/verify_merge_window.py', str(old)], capture_output=True, text=True)\naudit = json.loads(run.stdout)\nassert run.returncode == 1 and audit['count'] == 19 and audit['over_300'] == 11\nassert [gap['commit'][:9] for gap in audit['gaps']] == ['63330b8bc']\nPY",
+          "ask": "Match the live post-WP26 marker to the enabling push, UTC time and configured command. Does the expiry fixture re-read the fourth window from the retained data? On the broad rebuild, do the reader\u2019s phase times match the overlapping build and execution intervals in the streams?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
-      "name": "The first 20 Rust landings after the speedups meet the five-minute target",
+      "name": "The first 20 Rust landings after WP26 meet the five-minute target",
       "status": "parked",
-      "park_reason": "WP5 waits on the first 20 ordinary Rust landings after WP25's main push 87c9ab352 on 3 December. Run `python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP25` for the retained audit. Append `--archive .orchestrate/evidence/GATE-TIME/merge-verification` for the latest collector records. Reopen when the audit reports `remaining` 0 or a nonempty `gaps` list. On 4 December it reported 19 counted and a gap at 63330b8bc. Resume from a17c1f9d3d78.",
+      "park_reason": "WP26 runs first. After its enabling main push, use python3 scripts/verify_merge_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP26 --archive .orchestrate/evidence/GATE-TIME/merge-verification. Reopen when the audit binds 20 landings, reports a gap needing attribution, or proves a timing miss with the remaining slots set to zero. Resume the contributor guide from a17c1f9d3d78.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -1228,14 +1268,14 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The first 20 ordinary Rust landings after the main push that enables WP25's corrected cache, with WP24's selection already on main, have a median configured-command wall time at most 300 s and at most five strictly above 300 s. Each row links the pushed tree to its successful pre-push invocation started after activation, its ledger time and its WP18 output, and every other push in the range is accounted for with its reason, leaving no gap. The audit gives each row's selection, cache mode, step times, test build, first pass and retries, and explains each run over 600 s from its own logs. The record keeps the earlier samples and the post-WP15, post-WP21 and post-WP22 windows as the misses they were, each with its boundary. The contributor guide reports this window's merge times and the latest successful workspace-tests and long-tests durations.",
-          "ask": "Does the fixture's activation match WP25's enabling main push and UTC time, with WP24's selection already on main? Compare the fixture audit with the live collector through observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse, fallback and excluded push? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the earlier windows keep their boundaries and results, and do the guide's times match the records?",
+          "statement": "The first 20 ordinary Rust landings after the main push that enables WP26 have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. The bundled post-WP26 audit accounts for every push through slot 20, binds 20 distinct successful pre-push invocations started after activation to their ledger times and WP18 streams, and has zero gaps. The record gives each landing\u2019s selection, cache mode, step times, test build, first pass and retries, and explains each time over 600 s from that landing\u2019s streams. It keeps the earlier samples and the post-WP15, post-WP21, post-WP22 and post-WP25 misses at their original boundaries. The contributor guide gives the measured window times and the latest successful workspace-tests and long-tests durations.",
+          "ask": "Does the post-WP26 marker match the first main push that enabled the qualified runner, its UTC time and configured command? Compare the bundled audit with the live archive through slot 20. Trace inclusions, exclusions, memo reuses and fallbacks to their bindings. Do the 20 unique ledger times give both claimed bounds? Do the streams explain each run over 600 s, the historical windows retain their original results and the guide\u2019s times match the records?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "check": "python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP25"
+          "check": "python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP26"
         },
         {
           "id": "WP5.2",

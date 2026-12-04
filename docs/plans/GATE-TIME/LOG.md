@@ -432,3 +432,10 @@
   historical comparison and replays its post-WP25 marker and inputs from `tests/fixtures/gate-time/post-WP25/`.
   Both audits count 19 landings through `c487c7312` and leave one unresolved push at `63330b8bc`,
   with one timed success and another success lacking a timed binding. WP5 stays parked on the original window.
+
+- 2026-12-04 Design review at `53680402dc0e`, Must Fix 1. Preserved the post-WP25 miss through
+  `c487c7312`, including the unresolved push `63330b8bc`. Eleven of 19 bound times exceeded 300 s
+  and the lowest possible final median is 334.0 s. WP26 now overlaps the workspace test build and
+  selected test execution, with paired Mac qualification on three archived changes before activation.
+  WP5.1 judges the first 20 ordinary Rust landings after that enabling push at the original bounds.
+  Took the wording suggestion in WP24’s design to distinguish a dotted module import from a spelled filename.
