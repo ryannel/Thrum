@@ -190,6 +190,15 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
     selected_setup_with_route(None)
 }
 
+#[cfg(feature = "proving")]
+fn selected_extended_meter_storage(content: crate::GameContent) -> Result<bool, String> {
+    match launch_value("THRUM_EXTENDED_METER_STORAGE").as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("off") => Ok(false),
+        Ok("on") if content == crate::GameContent::Exit => Ok(true),
+        _ => Err("THRUM_EXTENDED_METER_STORAGE must be off or on in the exit scene".into()),
+    }
+}
+
 #[cfg_attr(
     feature = "proving",
     expect(
@@ -314,11 +323,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         },
         sun_shadow_profile: None,
         #[cfg(feature = "proving")]
-        extended_meter_storage: match launch_value("THRUM_EXTENDED_METER_STORAGE").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("off") => false,
-            Ok("on") if content == crate::GameContent::Exit => true,
-            _ => return Err("THRUM_EXTENDED_METER_STORAGE must be off or on in the exit scene".into()),
-        },
+        extended_meter_storage: selected_extended_meter_storage(content)?,
         #[cfg(feature = "proving")]
         sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("maps") => {
