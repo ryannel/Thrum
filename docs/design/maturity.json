@@ -1072,11 +1072,11 @@
       "scope": "Hosting, controls, render-owner messages and observation. Cadence and physical-device performance remain outside this verification."
     },
     "V1_bounded_frame_host": {
-      "implementation": "partial_engine_runtime_lifecycle_Metal_and_browser_gpu_reconstruction_retry",
-      "functional_validation": "Mac_live_held_drawable_Metal_recovery_preserves_authority_with_zero_old_queue_calls;_Mac_overload_drain_resume_and_Chrome_reconstruction_and_real_tab_switches_pass;_iOS_simulator_off_main_input_surface_replacement_rotation_and_injected_device_loss_recovery_pass;_Mac_Metal_WP4_commits_one_resident_tick_during_injected_device_loss_and_draws_that_tick_on_the_successor",
+      "implementation": "partial_engine_runtime_lifecycle_Metal_and_browser_gpu_reconstruction_retry. Mac WP5 selects the bounded three-report policy in the ordinary governed 3D window.",
+      "functional_validation": "Mac_live_held_drawable_Metal_recovery_preserves_authority_with_zero_old_queue_calls;_Mac_overload_drain_resume_and_Chrome_reconstruction_and_real_tab_switches_pass;_iOS_simulator_off_main_input_surface_replacement_rotation_and_injected_device_loss_recovery_pass;_Mac_Metal_WP4_commits_one_resident_tick_during_injected_device_loss_and_draws_that_tick_on_the_successor. The Mac WP5 Metal actor and renderer checks cover report saturation and ordered recovery. The shipping-window trace joins requests, slots, present calls and timing reports.",
       "experienced_quality": "Mac_M1_and_M2_independently_reviewed;_post_APPLE_TILE_M3_runtime_and_window_motion_builder_agent_reviewed_at_1x;_481_824_843_originals_verified;_independent_M3_review_pending",
       "platform_performance": {
-        "mac": "M3Max_14Nov_release_490_marked_OFF_submissions_join_OS_presented_rows;_two_marked_two_refresh_intervals_investigated;_capture_trace_and_viewer_observer_costs_recorded;_physical_scanout_and_input_latency_unmeasured",
+        "mac": "M3Max_14Nov_release_490_marked_OFF_submissions_join_OS_presented_rows;_two_marked_two_refresh_intervals_investigated;_capture_trace_and_viewer_observer_costs_recorded;_physical_scanout_and_input_latency_unmeasured. WP5 traces run under builder load and claim no panel cadence or speed gain. SHOWCASE WP8.6 owns the shipping-window OS cadence measurement.",
         "windows": "not_run",
         "browser": "Chrome156_M3Max_Metal_real_tabs_with_input_release_and_manual_pause_pass;_physical_cadence_unqualified",
         "ios": "iPhone18Pro_iOS27.2_simulator_function_only;_physical_device_pending",
@@ -1093,7 +1093,8 @@
         "../../.orchestrate/evidence/render/mac-m2-presented-20261111/README.md",
         "../../.orchestrate/evidence/render/mac-m2-20261113/README.md",
         "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/M3-proof.md",
-        "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4/README.md"
+        "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4/README.md",
+        "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/README.md"
       ],
       "scope": "Core owns clock/lane; renderer owns FrameHost and the AppKit actor owns the surface. Historical Mac M1 recovery and independently accepted M2 qualify their recorded builds. Fresh M3 requalifies the post-APPLE-TILE assembly through denied-permission elapsed motion, actual-window channel/row correspondence, pending-readback replacement, stale-image refusal, OFF direct output and matched observer arms. All 538 build inputs agree with the merged assembly. Both Deferred traces span the marked interval; one ON startup row is unmatched outside it. Exactly one recording per traced arm exhausts M3's commission. OFF supplies OS-reported drawable cadence; ON intervals are under capture. Kernel display tables remain empty. Both items pass builder inspection; independent M3 review remains required before final Mac V1 qualification. Callback targets, opportunities, present calls, GPU queries, image time, movie PTS and OS presented times remain distinct. Kernel swaps, scan-out, photons, input-to-photon and physical iPhone qualification remain unmeasured."
     },

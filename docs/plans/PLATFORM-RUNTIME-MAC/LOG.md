@@ -221,3 +221,10 @@ loss after the present call. Times are relative to the measured arm's start.
   when the actor refuses a timely fourth request with a free render slot. Joining the target,
   capacity and disposition to actual present calls distinguishes a refusal that left an interval
   empty from one whose interval another call served. [Review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md)
+
+- 2026-12-04 WP5 selects the three-report policy in the ordinary governed 3D Mac window. Native
+  Metal tests and numbered traces separate render pressure from report pressure, preserve tick service
+  and join request, slot, submission, host completion observation, timing report and app present call.
+  The free-slot fourth-request case is controlled. No OS cadence was measured by WP5.
+  [Builder evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/README.md) ·
+  [SHOWCASE WP8.6 handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/SHOWCASE-WP8.6.md)
