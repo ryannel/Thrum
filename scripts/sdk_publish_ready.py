@@ -33,11 +33,18 @@ def save(folder, name, data):
     (folder / name).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
+def cargo_metadata(log, command, folder, env=None):
+    combined = run(log, command, folder, env)
+    # Cargo emits index and fetch diagnostics to stderr. The proof log keeps
+    # them alongside the one-line metadata document from stdout.
+    return json.loads(next(line for line in combined.splitlines() if line.startswith('{"packages":')))
+
+
 def closure(log):
     policy = tomllib.loads((ROOT / ".config/architecture.toml").read_text())
     roots = policy["published_manifests"]["roots"]
-    metadata = json.loads(run(log, [*CARGO, "metadata", "--offline", "--locked",
-                                   "--no-deps", "--format-version", "1"], ROOT))
+    metadata = cargo_metadata(log, [*CARGO, "metadata", "--offline", "--locked",
+                                    "--no-deps", "--format-version", "1"], ROOT)
     workspace = {p["name"]: p for p in metadata["packages"]}
     included = published_closure(workspace, roots)
     ordered = []
@@ -206,8 +213,8 @@ def installed(log, scratch, index, version, revision):
 
 
 def sources(log, output, game, env, isolate, packages, sdk, version, target, pinned):
-    data = json.loads(run(log, [*isolate, "cargo", "metadata", "--locked", "--format-version", "1",
-                               "--filter-platform", target], game, env))
+    data = cargo_metadata(log, [*isolate, "cargo", "metadata", "--locked", "--format-version", "1",
+                                "--filter-platform", target], game, env)
     index_url = env["CARGO_REGISTRIES_WP24_INDEX"]
     engine = set(packages)
     by_id = {p["id"]: p for p in data["packages"]}
@@ -273,8 +280,8 @@ def chrome(log, output, tool, game, env, scratch):
 def web_binding(log, game, env, isolate):
     # Fresh registry consumers may resolve a newer compatible release than the
     # workspace lockfile. Install the generator matching this game's resolution.
-    resolved = json.loads(run(log, [*isolate, "cargo", "metadata", "--format-version", "1",
-                                    "--filter-platform", WASM], game, env))
+    resolved = cargo_metadata(log, [*isolate, "cargo", "metadata", "--format-version", "1",
+                                    "--filter-platform", WASM], game, env)
     (version,) = {p["version"] for p in resolved["packages"] if p["name"] == "wasm-bindgen"}
     binaries = game.parent / "path"
     command = binaries / "wasm-bindgen"
