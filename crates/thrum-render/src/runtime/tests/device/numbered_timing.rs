@@ -16,7 +16,7 @@ use crate::{
 };
 #[cfg(target_os = "macos")]
 use std::{
-    sync::atomic::AtomicBool,
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 #[cfg(target_os = "macos")]
@@ -328,6 +328,126 @@ thrum_test_support::macos_gpu_test! {
                 Some(TimingSource::Gpu)
             );
             assert_eq!(host.dropped_reports(), 0);
+        });
+    }
+}
+
+thrum_test_support::macos_gpu_test! {
+    fn numbered_timing_reports_reuse_a_target_after_a_partial_drain() {
+        let Some(gpu) = crate::test_device::open(
+            "staggered numbered timing reports",
+            Some(wgpu::Backend::Metal),
+            DeviceProfile::Native,
+            &DeviceRestriction::default(),
+        ) else {
+            return;
+        };
+        pollster::block_on(async {
+            let caps = gpu.capabilities.with_recipe_override("apple-tile").unwrap();
+            let generation = caps.generation();
+            let mut host = governed(&caps, &gpu.queue, true).await;
+            assert_eq!(host.reconstruction(), Reconstruction::MetalFx);
+            let extent = [target::SIZE; 2];
+            let drawable = target::new(&host.device, target::Depth::Without);
+            let view = &drawable.colour.view;
+
+            assert_eq!(submit(&mut host, 1, view, extent), 0);
+            assert_eq!(submit(&mut host, 2, view, extent), 1);
+            resolve_completed_renders(&mut host);
+            let first = hold_deferred(&mut host, 0);
+            let second = hold_deferred(&mut host, 1);
+            wait_queue(&host);
+
+            assert_eq!(submit(&mut host, 3, view, extent), 2);
+            resolve_completed_renders(&mut host);
+            let third = timing_test::hold_mapping(&mut host.slots[0].timing.queries);
+            wait_queue(&host);
+            first.deliver(true);
+            report(&mut host, 0, generation, true);
+
+            assert_eq!(submit(&mut host, 4, view, extent), 3);
+            resolve_completed_renders(&mut host);
+            wait_queue(&host);
+            second.deliver(true);
+            report(&mut host, 1, generation, true);
+            assert!(host.poll_completed().unwrap().is_none());
+            assert_eq!(host.last_governor_order(), Some(1));
+            capacity(&host, 2, 0, true);
+
+            assert_eq!(submit(&mut host, 5, view, extent), 4);
+            assert_eq!(host.slots[0].deferred_sample().unwrap().submission_order, 2);
+            let now = Duration::from_millis(6);
+            host.governor_display_tick(now, 6);
+            let rejected = host.advance(now).unwrap();
+            assert!(!rejected.can_acquire_serial());
+            let rejected = rejected
+                .submit(Some(&SurfaceOutput { view, extent }))
+                .unwrap();
+            assert!(!rejected.submitted && rejected.dropped_view);
+            assert_eq!(host.last_submission(), Some(4));
+
+            resolve_completed_renders(&mut host);
+            wait_queue(&host);
+            assert!(host.poll_completed().unwrap().is_none());
+            assert_eq!(host.last_governor_order(), Some(1));
+            third.deliver(true);
+            for expected in 2..=4 {
+                report(&mut host, expected, generation, true);
+            }
+            assert!(host.poll_completed().unwrap().is_none());
+            assert_eq!(host.timing_stats().published, 5);
+            assert_eq!(host.last_governor_order(), Some(4));
+            assert_eq!(host.dropped_reports(), 0);
+            capacity(&host, 0, 0, true);
+        });
+    }
+}
+
+thrum_test_support::macos_gpu_test! {
+    fn numbered_timing_reports_release_targets_without_timestamp_queries() {
+        let Some(gpu) = crate::test_device::open(
+            "numbered timing reports without timestamp queries",
+            Some(wgpu::Backend::Metal),
+            DeviceProfile::Native,
+            &DeviceRestriction {
+                remove_features: wgpu::Features::TIMESTAMP_QUERY,
+                ..DeviceRestriction::default()
+            },
+        ) else {
+            return;
+        };
+        pollster::block_on(async {
+            let mut host = governed(&gpu.capabilities, &gpu.queue, false).await;
+            let extent = [target::SIZE; 2];
+            let drawable = target::new(&host.device, target::Depth::Without);
+            let view = &drawable.colour.view;
+            assert!(!host.slots[0].timing.queries.is_enabled());
+            assert_eq!(submit(&mut host, 1, view, extent), 0);
+            assert_eq!(submit(&mut host, 2, view, extent), 1);
+            wait_queue(&host);
+
+            // Hold the host's observation of submission 0, not its GPU work.
+            let oldest = host.slots[0].render_done.clone();
+            assert!(oldest.swap(false, Ordering::AcqRel));
+            assert!(host.poll_completed().unwrap().is_none());
+            capacity(&host, 2, 1, true);
+            assert_eq!(submit(&mut host, 3, view, extent), 2);
+            resolve_completed_renders(&mut host);
+            capacity(&host, 3, 1, false);
+            assert!(host.take_completed().is_none());
+            oldest.store(true, Ordering::Release);
+
+            for expected in 0..=2 {
+                let sample = host.poll_completed().unwrap().expect("ordered untimed report");
+                assert_eq!(sample.submission_order, expected);
+                assert!(sample.timing_requested);
+                assert!(sample.gpu_pass_ns.is_none() && !sample.timing_fault);
+                eprintln!("report={expected} timestamp_queries=unavailable");
+            }
+            assert!(host.poll_completed().unwrap().is_none());
+            assert_eq!(host.last_governor_order(), Some(2));
+            assert_eq!(host.dropped_reports(), 0);
+            capacity(&host, 0, 0, true);
         });
     }
 }

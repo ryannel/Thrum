@@ -1394,8 +1394,8 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(numbered_timing_reports)\"",
           "lock": "gpu",
           "ask": "Does the production admission path enforce the cap across active, deferred and retiring submissions, including a delayed oldest map and callbacks arriving out of order? Does the governor receive one correctly attributed result per completed submission, with timing refusal or loss explicit, using the existing query sets and prepared buffers?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP21/review-fix.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md"
         },

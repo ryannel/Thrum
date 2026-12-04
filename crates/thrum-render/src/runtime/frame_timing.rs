@@ -222,10 +222,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 break;
             }
             let sample = if deferred {
-                slot.deferred_timing
+                let sample = slot
+                    .deferred_timing
                     .as_mut()
                     .and_then(|timing| timing.sample.take())
-                    .expect("collected deferred sample")
+                    .expect("collected deferred sample");
+                if numbered {
+                    slot.defer_waiting_report();
+                }
+                sample
             } else {
                 let SlotState::Resolving(sample) =
                     std::mem::replace(&mut slot.state, SlotState::Free)
@@ -313,6 +318,23 @@ impl FrameSlot {
             deferred.sample = Some(sample);
         } else {
             self.state = SlotState::Resolving(sample);
+        }
+    }
+
+    // The preceding deferred report just drained. A completed render that
+    // was waiting for this batch can now free its target, even if its own map
+    // or an earlier submission on another slot still blocks publication.
+    fn defer_waiting_report(&mut self) {
+        if matches!(self.state, SlotState::Resolving(_)) {
+            let SlotState::Resolving(mut sample) =
+                std::mem::replace(&mut self.state, SlotState::Free)
+            else {
+                unreachable!();
+            };
+            sample.camera_culling = sample
+                .camera_culling
+                .or_else(|| self.target.take_culling_counts_if_3d());
+            self.defer_timing(sample);
         }
     }
 

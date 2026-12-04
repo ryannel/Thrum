@@ -1441,8 +1441,8 @@
         "scope": "Mac frame admission and present-call measurements. WP17 owns full-refresh qualification."
       },
       "WP21": {
-        "implementation": "The governed numbered Mac path can select three outstanding timing reports across two render slots. It counts retiring surface work, reuses prepared readbacks and preserves submission-order governor observation. The window selection remains with PLATFORM-RUNTIME-MAC WP5.",
-        "functional_validation": "Apple M3 Max Metal passed the held-map MetalFX case with a reused target, fourth-request backpressure and ordered delivery including a readback refusal. On the same target, a resized presenter retained old reports in order and device replacement accounted for two abandoned reports without accepting a late old map.",
+        "implementation": "The governed numbered Mac path can select three outstanding timing reports across two render slots. It counts retiring surface work, rotates waiting reports into freed readbacks on a partial drain and preserves submission-order governor observation. The same admission works without timestamp queries. The window selection remains with PLATFORM-RUNTIME-MAC WP5.",
+        "functional_validation": "Apple M3 Max Metal passed the held-map MetalFX cases with target reuse after partial drain, fourth-request backpressure and ordered delivery including a readback refusal. With timestamp queries disabled, ordered reports did not hold a completed target. On the same target, a resized presenter retained old reports in order and device replacement accounted for two abandoned reports without accepting a late old map.",
         "experienced_quality": "No visual qualification was performed.",
         "platform_performance": {
           "mac": "The tests establish capacity and ordering, not a window cadence or performance gain. SHOWCASE owns cadence qualification."
