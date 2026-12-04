@@ -7,7 +7,7 @@ use thrum_render::graph::{AccessKind, ResourceDescriptor, ResourceScope};
 
 pub(super) const PASS: &str = "cloud resolve";
 pub(super) const SCALE_BYTES: u64 = size_of::<f32>() as u64;
-const HISTORY_SCALE_OWNER: u64 = 107;
+const HISTORY_SCALE_OWNER: u64 = 120;
 pub(super) const SHADER: &str = concat!(
     include_str!("params.wgsl"),
     "\n",
