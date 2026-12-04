@@ -409,8 +409,10 @@ try {
     const sharedControl = settings.result.controls.find(control => control.owner === "shared");
     assert.deepEqual([sharedControl.min, sharedControl.max, sharedControl.step], [0, 8, 1]);
     const drag = async label => {
-        const rect = await inspect(`const b = document.querySelector('[aria-label="${label}"]').getBoundingClientRect();
-            ({x: b.left + b.width * 0.15, y: b.top + b.height / 2, end: b.left + b.width * 0.75});`);
+        const rect = await inspect(`(() => {
+            const b = document.querySelector('[aria-label="${label}"]').getBoundingClientRect();
+            return {x: b.left + b.width * 0.15, y: b.top + b.height / 2, end: b.left + b.width * 0.75};
+        })()`);
         for (const [type, x, buttons] of [["mousePressed", rect.x, 1], ["mouseMoved", rect.end, 1], ["mouseReleased", rect.end, 0]]) {
             await tools.command("Input.dispatchMouseEvent", {type, x, y: rect.y, button: "left", buttons, clickCount: 1});
         }
