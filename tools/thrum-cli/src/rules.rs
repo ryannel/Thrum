@@ -23,6 +23,7 @@ pub(crate) struct Cargo<'a> {
     pub(crate) assets: &'a Assets,
     pub(crate) legacy: Option<&'a Path>,
     pub(crate) structured_findings: bool,
+    pub(crate) web: bool,
     pub(crate) compiler: std::ffi::OsString,
     pub(crate) path: Option<std::ffi::OsString>,
 }

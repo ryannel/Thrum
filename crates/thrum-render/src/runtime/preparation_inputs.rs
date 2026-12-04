@@ -3,9 +3,9 @@
 use std::ops::Deref;
 
 use super::DeviceSite;
-#[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+#[cfg(native_pinned_metal)]
 use crate::capabilities::metallib::{InputKeys, KeyedInput};
-#[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+#[cfg(native_pinned_metal)]
 use std::sync::Arc;
 
 /// A shader or layout created by a device site. Clones share its optional Metal
@@ -16,7 +16,7 @@ pub struct PipelineInput<T>(Input<T>);
 #[derive(Clone, Debug)]
 enum Input<T> {
     Raw(T),
-    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    #[cfg(native_pinned_metal)]
     Keyed(Arc<KeyedInput<T>>),
 }
 
@@ -26,7 +26,7 @@ impl<T> PipelineInput<T> {
         Self(Input::Raw(handle))
     }
 
-    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    #[cfg(native_pinned_metal)]
     pub(crate) fn keyed(handle: T, keys: &InputKeys, key: blake3::Hash) -> Self {
         Self(Input::Keyed(keys.track(handle, key)))
     }
@@ -39,7 +39,7 @@ impl<T: Clone> PipelineInput<T> {
     pub fn into_raw(self) -> T {
         match self.0 {
             Input::Raw(handle) => handle,
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Input::Keyed(input) => input.handle.clone(),
         }
     }
@@ -52,7 +52,7 @@ impl<T> Deref for PipelineInput<T> {
     fn deref(&self) -> &T {
         match &self.0 {
             Input::Raw(handle) => handle,
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Input::Keyed(input) => &input.handle,
         }
     }
@@ -65,7 +65,7 @@ impl DeviceSite {
         desc: &wgpu::BindGroupLayoutDescriptor<'_>,
     ) -> PipelineInput<wgpu::BindGroupLayout> {
         let layout = wgpu::Device::create_bind_group_layout(self, desc);
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         if let Some(preparation) = self.metal_preparation() {
             return preparation.bindings(layout, desc.entries);
         }
@@ -79,7 +79,7 @@ impl DeviceSite {
         desc: &wgpu::PipelineLayoutDescriptor<'_>,
     ) -> PipelineInput<wgpu::PipelineLayout> {
         let layout = wgpu::Device::create_pipeline_layout(self, desc);
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         if let Some(preparation) = self.metal_preparation() {
             return preparation.layout(layout, desc);
         }

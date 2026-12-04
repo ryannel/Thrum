@@ -16,7 +16,7 @@ pub(super) struct WindowDevice {
     pub(super) instance: wgpu::Instance,
     pub(super) surface: Arc<wgpu::Surface<'static>>,
     pub(super) hardware: Vec<HardwareRequest>,
-    #[cfg(feature = "pinned-metal")]
+    #[cfg(native_pinned_metal)]
     pub(super) metal_preparation: Option<thrum_render::capabilities::metallib::Preparation>,
     pub(super) headroom: Option<Arc<Headroom>>,
     pub(super) edr_readback: bool,
@@ -73,7 +73,7 @@ impl WindowDevice {
         })
         .await
         .map_err(|error| error.to_string())?;
-        #[cfg(feature = "pinned-metal")]
+        #[cfg(native_pinned_metal)]
         let capabilities = {
             let mut capabilities = capabilities;
             capabilities.set_metal_preparation(self.metal_preparation.clone());

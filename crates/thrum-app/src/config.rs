@@ -26,7 +26,7 @@ pub struct Config {
     /// When unset, the render owner starts as soon as the frame is ready.
     pub frame_budget: Option<std::time::Duration>,
     /// Build-authored Metal libraries and preparation mode for initial setup and recovery.
-    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    #[cfg(native_pinned_metal)]
     pub metal_preparation: Option<thrum_render::capabilities::metallib::Preparation>,
     /// Override the Mac display-link request for this launch.
     #[cfg(target_os = "macos")]
@@ -53,7 +53,7 @@ impl Config {
             window_position: None,
             window_always_on_top: false,
             frame_budget: None,
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             metal_preparation: None,
             #[cfg(target_os = "macos")]
             mac_frame_rate: None,

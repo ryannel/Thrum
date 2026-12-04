@@ -183,6 +183,7 @@ fn prepared_game<T>(
         assets: &assets,
         legacy,
         structured_findings: command.mcp,
+        web: command.mode == Mode::Web,
         compiler,
         path,
     };

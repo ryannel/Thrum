@@ -918,10 +918,10 @@ impl PreparedSynthetic {
                 .map(|_| create_pipeline(None, CameraDraw::AmbientReceiver));
             (pipeline, depth, ambient)
         };
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         let (front, two_sided) =
             prepare_pipeline_pair(device, front_pipelines, two_sided_pipelines)?;
-        #[cfg(not(all(target_os = "macos", feature = "pinned-metal")))]
+        #[cfg(not(native_pinned_metal))]
         let (front, two_sided) = (front_pipelines(), two_sided_pipelines());
         let (pipeline, depth_front, ambient_front) = front;
         let (pipeline_two_sided, depth_two_sided, ambient_two_sided) = two_sided;
@@ -1019,10 +1019,10 @@ impl PreparedSynthetic {
             });
             (temporal, taau)
         };
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         let (display, (temporal, taau)) =
             prepare_pipeline_pair(device, prepare_display, prepare_temporal)?;
-        #[cfg(not(all(target_os = "macos", feature = "pinned-metal")))]
+        #[cfg(not(native_pinned_metal))]
         let (display, (temporal, taau)) = (prepare_display(), prepare_temporal());
         let stars = if atmosphere.is_some() {
             scene
@@ -1179,7 +1179,7 @@ impl PreparedSynthetic {
 
 // The scoped worker owns its wgpu error scopes. The parent still records errors
 // in the existing preparation transaction, and neither side can outlive it.
-#[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+#[cfg(native_pinned_metal)]
 fn prepare_pipeline_pair<A: Send, B: Send>(
     device: &crate::runtime::DeviceSite,
     front: impl FnOnce() -> A + Send,
@@ -1204,7 +1204,7 @@ fn prepare_pipeline_pair<A: Send, B: Send>(
     })
 }
 
-#[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+#[cfg(native_pinned_metal)]
 fn run_pipeline_worker<T>(
     device: &crate::runtime::DeviceSite,
     create: impl FnOnce() -> T,

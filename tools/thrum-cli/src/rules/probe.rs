@@ -12,11 +12,21 @@ use super::{Cargo, Result, has_kind, text};
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
 const PROBE: &str = include_str!("../../support/rules-entry.rs.in");
 
+fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Command {
+    let mut command = cargo.command(subcommand);
+    // Compile the actual game's rules and validate them on the host. A web
+    // game's Metal feature must not require patched crates for this helper.
+    if cargo.web {
+        command.env("THRUM_WEB_RULES_PROBE", "1");
+    }
+    command
+}
+
 /// Inspect the compiler's root items, including private items emitted by macros.
 pub(super) fn check_root_name(cargo: &Cargo<'_>, target: &Value, root: &Path) -> Result<()> {
     let package = text(cargo.game, "name")?;
     let name = text(target, "name")?;
-    let mut command = cargo.command("rustdoc");
+    let mut command = host_command(cargo, "rustdoc");
     cargo.assets.apply(&mut command);
     command
         .env("RUSTC_BOOTSTRAP", name.replace('-', "_"))
@@ -76,7 +86,7 @@ pub(super) fn check_root_name(cargo: &Cargo<'_>, target: &Value, root: &Path) ->
 
 pub(super) fn build(cargo: &Cargo<'_>, target: &Value, work: &Path) -> Result<PathBuf> {
     let name = text(target, "name")?;
-    let mut command = cargo.command("rustc");
+    let mut command = host_command(cargo, "rustc");
     cargo.assets.apply(&mut command);
     command.args([
         "--locked",

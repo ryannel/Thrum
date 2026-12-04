@@ -1532,7 +1532,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// Replacement device generations publish readiness through [Self::publish_device].
     pub fn finish_preparation(&mut self) {
         if self.initial_preparation == InitialPreparation::Pending {
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             if let Some(preparation) = self.device_capabilities().site().metal_preparation() {
                 preparation.finish_archive_recovery();
             }

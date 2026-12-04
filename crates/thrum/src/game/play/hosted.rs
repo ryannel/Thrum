@@ -459,7 +459,7 @@ impl Game for Hosted {
     type Edits = ScreenEdits;
     type Readback = Readback;
 
-    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    #[cfg(native_pinned_metal)]
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
         use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
         const REQUESTS: [HardwareRequest; 2] = [

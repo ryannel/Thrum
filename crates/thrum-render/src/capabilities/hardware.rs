@@ -11,10 +11,10 @@ pub enum HardwareFeature {
     /// Ray queries in shaders.
     RayQuery,
     /// Direct loading of Metal shader libraries during pipeline preparation.
-    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    #[cfg(native_pinned_metal)]
     MetalShaderPassthrough,
     /// Local Metal pipeline archives.
-    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    #[cfg(native_pinned_metal)]
     MetalPipelineArchive,
 }
 
@@ -25,9 +25,9 @@ impl HardwareFeature {
         match self {
             Self::MeshStages => "mesh-stages",
             Self::RayQuery => "ray-query",
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Self::MetalShaderPassthrough => "metal-shader-passthrough",
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Self::MetalPipelineArchive => "metal-pipeline-archive",
         }
     }
@@ -36,9 +36,9 @@ impl HardwareFeature {
         match self {
             Self::MeshStages => wgpu::Features::EXPERIMENTAL_MESH_SHADER,
             Self::RayQuery => wgpu::Features::EXPERIMENTAL_RAY_QUERY,
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Self::MetalShaderPassthrough => wgpu::Features::PASSTHROUGH_SHADERS,
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Self::MetalPipelineArchive => wgpu::Features::PIPELINE_CACHE,
         }
     }
@@ -72,7 +72,7 @@ impl HardwareFeature {
                 base.max_mesh_output_vertices = base.max_mesh_output_vertices.max(64);
                 base.max_mesh_output_primitives = base.max_mesh_output_primitives.max(124);
             }
-            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+            #[cfg(native_pinned_metal)]
             Self::MetalShaderPassthrough | Self::MetalPipelineArchive => {}
             Self::RayQuery => {
                 let minimum =
@@ -124,9 +124,9 @@ impl HardwareRequest {
             let feature = match name {
                 "mesh-stages" => HardwareFeature::MeshStages,
                 "ray-query" => HardwareFeature::RayQuery,
-                #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+                #[cfg(native_pinned_metal)]
                 "metal-shader-passthrough" => HardwareFeature::MetalShaderPassthrough,
-                #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+                #[cfg(native_pinned_metal)]
                 "metal-pipeline-archive" => HardwareFeature::MetalPipelineArchive,
                 _ => return Err(HardwareLaunchError::Unknown(name.to_owned())),
             };

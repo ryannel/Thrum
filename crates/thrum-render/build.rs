@@ -69,6 +69,15 @@ fn emit_scene_shadows(out: &std::path::Path, shader_tangent: f32) {
 }
 
 fn main() {
+    // Web's host-side rules probe runs validation, never the Metal renderer.
+    println!("cargo:rustc-check-cfg=cfg(native_pinned_metal)");
+    println!("cargo:rerun-if-env-changed=THRUM_WEB_RULES_PROBE");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos")
+        && std::env::var_os("CARGO_FEATURE_PINNED_METAL").is_some()
+        && std::env::var_os("THRUM_WEB_RULES_PROBE").is_none()
+    {
+        println!("cargo:rustc-cfg=native_pinned_metal");
+    }
     println!("cargo:rerun-if-changed=src/shader_constants.rs");
     println!("cargo:rerun-if-changed=build.rs");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo output directory"));

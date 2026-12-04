@@ -708,15 +708,15 @@ impl crate::runtime::DeviceSite {
         &self,
         desc: wgpu::ShaderModuleDescriptor<'_>,
     ) -> PipelineInput<wgpu::ShaderModule> {
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         let preparation = self.metal_preparation();
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         let source = preparation.and_then(|_| match &desc.source {
             wgpu::ShaderSource::Wgsl(source) => Some(blake3::hash(source.as_bytes())),
             _ => None,
         });
         let shader = wgpu::Device::create_shader_module(self, desc);
-        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+        #[cfg(native_pinned_metal)]
         if let (Some(preparation), Some(source)) = (preparation, source) {
             return preparation.shader(shader, source);
         }
@@ -729,7 +729,7 @@ impl crate::runtime::DeviceSite {
 /// # Safety
 /// The recipe must admit passthrough, and the caller must verify the library belongs to the
 /// same shader and pipeline layout as the checked WGSL catalog entry.
-#[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+#[cfg(native_pinned_metal)]
 #[expect(
     unsafe_code,
     reason = "wgpu requires the caller to establish native shader provenance"
