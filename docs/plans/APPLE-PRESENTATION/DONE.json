@@ -1416,7 +1416,7 @@
     {
       "id": "WP22",
       "name": "The clear setting Sun retains highlight detail on the Apple output at headroom two",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "Neutral Highlights at SDR white and below the knee, and the compact bright disk, coloured sky and glints of the approved WP6 and SHOWCASE lighting lists above white.",
       "depends_on": [
         "APPLE-TILE:WP17"
@@ -1446,7 +1446,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "Repair MetalFX reconstruction so the clear-Sun gradient reaches the display pass, then rerun the matched capture.",
+        "work": {
+          "commit": "8518f5c5f6cf25d5607d52aa7a42615bf42df08d",
+          "branch": "build/apple-presentation-4677b76c",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/APPLE-PRESENTATION/WP22-handoff.md"
+      }
     },
     {
       "id": "WP17",
