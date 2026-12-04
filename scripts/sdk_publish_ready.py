@@ -157,20 +157,27 @@ def docs(log, scratch, archives, index, sdk):
             crate, env)
 
 
-def sandbox(folder):
-    # Deny tracked engine inputs and the shared Git store. The independent
-    # loopback registry and shallow pin mirror live in the proof's scratch.
-    deny = [ROOT / path for path in ("crates", "tools", "examples", "vendor", ".config", "scripts",
-                                    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml")]
-    gitdir = subprocess.check_output(["git", "rev-parse", "--path-format=absolute",
-                                      "--git-common-dir"], cwd=ROOT, text=True).strip()
+def sandbox(log, folder, mirror, env):
+    gitdir = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute",
+                                          "--git-common-dir"], cwd=ROOT, text=True).strip()).resolve()
+    # Orchestrate's verifier lives under the shared Git directory. Within
+    # either tree the only readable content is the independent pin mirror.
+    # Cargo can inspect ancestor metadata when canonicalizing mirror paths.
     profile = folder / "checkout-denied.sb"
-    profile.write_text("(version 1)\n(allow default)\n" + "\n".join(
-        f"(deny file-read* (subpath {json.dumps(str(path))}))" for path in [*deny, gitdir]))
-    denied = subprocess.run(["/usr/bin/sandbox-exec", "-f", profile, "/bin/cat",
-                             ROOT / "crates/thrum/Cargo.toml"], capture_output=True)
-    assert denied.returncode != 0 and b"Operation not permitted" in denied.stderr
-    return ["/usr/bin/sandbox-exec", "-f", profile]
+    checkout, shared, allowed = (json.dumps(str(path.resolve())) for path in (ROOT, gitdir, mirror))
+    profile.write_text(
+        "(version 1)\n(allow default)\n"
+        "(deny file-read-data (require-all\n"
+        f"  (require-any (subpath {checkout}) (subpath {shared}))\n"
+        f"  (require-not (subpath {allowed}))))\n")
+    isolate = ["/usr/bin/sandbox-exec", "-f", profile]
+    for protected in (ROOT / "crates/thrum/Cargo.toml", gitdir / "HEAD"):
+        assert protected.is_file(), protected
+        denied = run(log, [*isolate, "/bin/cat", protected], folder, env, expect=1)
+        assert "Operation not permitted" in denied, denied
+    # Positive control through the same sanitized PATH used by cargo install.
+    run(log, [*isolate, "cargo", "--version"], folder, env)
+    return isolate
 
 
 @contextmanager
@@ -185,19 +192,21 @@ def installed(log, scratch, index, version, revision):
             bare.rename(mirror)
     assert not (mirror / "objects/info/alternates").exists()
     assert run(log, ["git", "rev-parse", "HEAD"], mirror).strip() == revision
-    with tempfile.TemporaryDirectory(prefix="maker-", dir=scratch) as temporary:
+    # Cargo searches for .cargo files from both the game and the generated
+    # rules crate under its target directory. Keep both outside the checkout.
+    with tempfile.TemporaryDirectory(prefix="thrum-wp24-maker-", dir="/private/tmp") as temporary:
         folder = Path(temporary)
         env = isolated_path(folder)
         bindgen = shutil.which("wasm-bindgen")
         if bindgen:
             (folder / "path/wasm-bindgen").symlink_to(bindgen)
-        env.update(CARGO_TARGET_DIR=str(scratch / "built"),
-                   CARGO_BUILD_BUILD_DIR=str(scratch / "built"),
+        env.update(CARGO_TARGET_DIR=str(folder / "built"),
+                   CARGO_BUILD_BUILD_DIR=str(folder / "built"),
                    CARGO_PROFILE_TEST_DEBUG="0",
                    CARGO_REGISTRIES_WP24_INDEX=index + "/release/",
                    THRUM_REGISTRY="wp24", THRUM_SOURCE_URL=mirror.as_uri(),
                    TMPDIR=str(folder))
-        isolate = sandbox(folder)
+        isolate = sandbox(log, folder, mirror, env)
         prefix = folder / "installed"
         run(log, [*isolate, "cargo", "install", "--debug", "--locked", *stage_args(index), "--registry", "wp24",
                   "--version", f"={version}", "--root", prefix, "thrum-cli"], folder, env)
@@ -295,7 +304,9 @@ def web_binding(log, game, env, isolate):
         run(log, ["cargo", "install", "--locked", "--debug", "--version", f"={version}",
                   "--root", install, "--bin", "wasm-bindgen", "wasm-bindgen-cli"], WORK, setup)
     command.unlink(missing_ok=True)
-    command.symlink_to(binary)
+    # The cache is outside this candidate's scratch and is not readable
+    # from the sandbox. Stage the matching standalone binary in the maker.
+    shutil.copy2(binary, command)
 
 
 def exercise(log, scratch, index, packages, version, sdk, revision, target):

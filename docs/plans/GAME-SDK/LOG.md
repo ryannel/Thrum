@@ -1509,6 +1509,7 @@
 - Cargo built the 13 release crates from their archives. A registry-installed tool generated the first game, and the same registry served its SDK dependencies for both manifests on Mac and Chrome.
 - Both manifests steered the ship in T2 submissions. Only the pinned Mac run admitted the two Metal capabilities. The pin and manifest guards, the Mac and wasm references, and the reference doctests passed. [All six target checks and their evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/index.md)
 - The Cargo package selector is now `thrum-engine`. Rust code still imports `thrum`. Retained plan checks that use `-p thrum` need the release selector when the planner next revises them.
+- The merged verifier's checkout sits inside the shared Git directory. WP24.2 and WP24.3 could not start Cargo because the checkout denial also covered their isolated PATH. The maker and its build directory now live outside the checkout so Cargo cannot discover engine configuration when compiling the generated rules crate. The sandbox denies file contents in the checkout and Git store, except for the independent shallow pin mirror. [Sandbox controls](../../../.orchestrate/evidence/GAME-SDK/WP24/verifier-layout-sandbox.log)
 
 ## 4 December 2026 design review
 
