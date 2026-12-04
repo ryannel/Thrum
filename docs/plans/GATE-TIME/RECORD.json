@@ -2269,6 +2269,40 @@
             "turns": 1
           },
           "at": "2026-12-01T11:40:52Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "514e12874f2a23119d1d72f3b6f8f13b6ddc2d16",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "items": {
+            "WP22.1": "pass",
+            "WP22.2": "fail",
+            "WP22.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The Cargo qualification omits 13 compiled package/version pairs with interleaved progress output",
+              "item": "WP22.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP22 fails the Cargo qualification report. Both ordinary merge routes regained warm detached-cache admission and both timing windows survived expiry, but the report omits 13 compiled package/version pairs. Counting every Cargo message through first dispatch gives 330 pairs on WP21 and 83 on WP22, a reduction of 247.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 92980,
+            "cached": 2432128,
+            "output": 13341,
+            "turns": 1
+          },
+          "at": "2026-12-04T23:12:37Z"
         }
       ],
       "authorised": {
