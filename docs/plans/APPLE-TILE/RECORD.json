@@ -1045,7 +1045,34 @@
     },
     "WP17": {
       "definitions": "1a36b12813e60cefd274fdc8cbb581268fb134154721c7f8284582af92d086c5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "45501e48e19e14aa48531970ff30f4d01115d100",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP17-review.md",
+          "items": {
+            "WP17.1": "pass",
+            "WP17.2": "pass"
+          },
+          "summary": "WP17 passes both items. On matched native submissions, the 121 clipped Sun pixels resolve into 56 distinct RGB values, and the separate shadow selection accounts for changes on the ground. The candidate verifier reproduced all 42 native comparisons and 1,924 hardware Chrome records against the references that landed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 127597,
+            "cached": 3740032,
+            "output": 17053,
+            "turns": 1
+          },
+          "at": "2026-12-04T19:13:04Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes, with its 1 Must ",
@@ -1077,6 +1104,13 @@
           "output": 79207,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "45501e48e19e14aa48531970ff30f4d01115d100",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP17-review.md",
+        "checked": "2f1670393d89d6d5daa5fc65d25d8fd084d0b4bd",
+        "at": "2026-12-04T19:13:04Z"
       }
     }
   },

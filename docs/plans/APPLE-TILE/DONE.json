@@ -575,7 +575,7 @@
     {
       "id": "WP17",
       "name": "The reviewed Sun storage and low-Sun shadows become the default with exact references",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The corrected disk and natural moving shadows meet the ATMOSPHERE WP19 and WP20 look. The same submitted samples reproduce the approved native and hardware Chrome image bytes exactly. The only exposure word eligible for refresh is word 0 where WP19 changes that submission's storage scale.",
       "depends_on": [
         "ATMOSPHERE:WP19",
@@ -589,8 +589,8 @@
           "ask": "For each set, do the original and proposed samples match on the route, checkpoint or ordinal and the submission and history fields listed in the design? In the native identity files and Chrome manifests, does each changed word 0 equal the WP19 storage-only result for that submission, with words 1\u20137 identical to the originals? Does decoding with each sample's own scale confirm removal of the 121-pixel saturated native Sun core, preserve the shaded, twilight and night controls, and account for image differences together with the shadow-only comparison?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP17/ATTRIBUTION.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP17-review.md"
         },
         {
           "id": "WP17.2",
@@ -600,8 +600,8 @@
           "ask": "Does the full verifier record pass both native matrices and all four Chrome sets against the approved replacements using the existing byte and exposure comparisons? Do the producer and owner logs give the cause and old/new hashes, with registry pin and refresh changes confined to the sets authorized and affected under the exit Sun ruling?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP17/VERIFICATION.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP17-review.md"
         }
       ],
       "failed_reviews": 0,
