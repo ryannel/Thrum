@@ -1527,3 +1527,7 @@
 - Backend reporting and Metal patch admission now use the selected game's Cargo features, not the workspace's merged feature list. Patch validation follows the renderer's resolved dependencies.
 - The registry-installed tool passed the mixed-workspace Mac controls. An unrelated or test-only Metal request left the game portable. A normal dependency carrying the same request required both patches. In the patched workspace, the portable Mac window admitted neither pinned capability and steered.
 - All six target checks passed, including the repeated Chrome run with the Metal feature and no patches. No display-cadence or template-art claim. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/workspace-fix.md)
+
+- 2026-12-04 Planned WP34 before WP13. The cross-target log for `5696989aeb75` shows the Windows compiler rejecting `sha2-asm 0.6.4`. WP24 commit `efdd452dcd48` enabled that dependency through the default qualification-compression feature. WP34 checks the resolved targets, the full cross-target script and WP24’s packaged release paths. The next two packages now have items in their existing order, WP13 for saves and recordings and WP5 for the ticketed match.
+
+- 2026-12-04 WP29 delivered the tools page, followed by WP32’s MCP client and WP24’s versioned packages. Before WP24, outside games selected the SDK by Git revision.

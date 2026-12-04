@@ -5746,7 +5746,7 @@ measurement or a collapse:
 
 ## The work packages
 
-Thirty-three, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+Thirty-four, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -5820,6 +5820,7 @@ each capture by its own two ticks and fraction.
 | WP29 | [The tools page](#the-tools-page), opened by a key: its entities, profile and settings parts beside a game on the Mac and in Chrome, with the link attached to the game in the Mac window and in the Chrome page through the tool's own server, the frame's profile over it, and the book's chapter | Its own WP28, and WP6 for the `top-down` template's crowd its proof tunes |
 | WP32 | [`thrum mcp`](#an-agents-connection), the link's second client: its tools, the session drawn offscreen, [a picture](#the-dev-link) with its two ticks and fraction, with no window, in the Mac window and in Chrome, and the book's chapter, with the link's messages | Its own WP29, so that the inspector the game's milestone needs waits for nothing of an agent's connection (O12) |
 | WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; the tool installed from a registry on this Mac and a game it makes built from that registry, with no patch and with no path and no git source among what it depends on, on the Mac and in Chrome, each as the template wrote it and with the one engine line alone; the pinned backend as an opt-in the running game's capability selection shows; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
+| WP34 | The default workspace build keeps qualification capture compression on Mac. SHA-2 assembly is optional and may be enabled only for Apple targets. Linux and Windows type-check the workspace and its tests, and the packaged SDK retains WP24’s archive, pinned and portable game, and docs.rs paths | Its own WP24 |
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick, a dev edit and a shared setting set over [the dev link](#the-dev-link) among them | Its own WP6, WP28 for the dev edit, and WP32 for the session with no window its proof records |
 | WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7` |
 | WP31 | [The dev link](#the-dev-link) in a match: the authority of the screen a link is attached to, each setting with its owner across machines, network conditions with the link's figures, `thrum mcp`'s network tool and [the tools page](#the-tools-page)'s network part | Its own WP5, for the match, WP13, for the match's recording, WP29 and WP32. [Ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8) for the conditioner |
@@ -5998,7 +5999,7 @@ first work package that has everything it uses, so no item waits on a later one.
   a modal holds the pause and no marked rule takes it, reported once with its type; a struct of frame
   parameters taken by two frame functions; and `advance`, after which an eased camera has arrived with no
   tick stepped.
-- **WP13:** example A as it stands, one file with its `rules` block, recorded by `cargo play --record` on
+- <a id="wp13-proof-cases"></a>**WP13:** example A as it stands, one file with its `rules` block, recorded by `cargo play --record` on
   the Mac and replayed by `--replay` in Chrome and by `play_recording` in its own test, each to the run's
   digest; a game with no `rules` module refused by `play_recording` with the step to take; two recordings of
   one run alone that differ only in a pause, during which two commands are admitted in one tick in the first
@@ -6063,7 +6064,7 @@ first work package that has everything it uses, so no item waits on a later one.
   by a game built without `dev`; and the recording of a `thrum mcp` session with no window, which holds
   the edit made under its pause at that committed tick and replays in a test to that tick's digest, with
   the new place and the marked rule's new count read back.
-- **WP5:** a control function that reads a shared setting, the phase, the level and `tick.in_scene()`, run
+- <a id="wp5-proof-cases"></a>**WP5:** a control function that reads a shared setting, the phase, the level and `tick.in_scene()`, run
   ahead for a player who joined at a tick other than zero, in a scene entered at a tick other than zero:
   every step it runs ahead with the frame the host then admits for that tick, while nothing it reads has
   changed, equals the host's, and a hero the function holds still for the scene's first two seconds is
@@ -6817,6 +6818,11 @@ their tests passing. The package's name is one setting, `thrum-engine` until the
 the library stays `thrum`. Nothing is published or tagged and no licence is added: `publish` stays off in the
 tracked manifests, the registry of WP24.2 is a folder on this Mac, and the workspace's version stays where it
 is.
+
+**WP34.** The workspace uses the Mac shell’s default qualification compression. The packaged SDK opts
+out so the Mac reference can build with its target C compiler disabled. Both paths use the same
+`thrum-app` manifest. The default feature must keep SHA-2 assembly off non-Apple targets, including
+when Cargo resolves the native test dependencies.
 
 **WP33.** WP6's code is on the main branch, and WP33 changes two places in it. `TestScreen::activate` in
 `crates/thrum/src/game/screen.rs` hands a named target to `ButtonView::clicked` in
