@@ -449,3 +449,11 @@
   WP25.2 now runs the tracked verifier on the bundled December 2 post-WP22 inputs. The bundle
   reproduces the full frozen audit through `8300f8a01`, with 14 landings, a 578.4 s median,
   12 over 300 s and zero gaps.
+
+- 2026-12-04 WP14 requalification. The Mac runner guard passed on the original landing and on current main.
+  The loaded Mac check at `d40cd4e34` exited zero at median load 40.7 with all 15 exact retries passing.
+  Five incident cases passed those retries, and the warmed foam replay passed at load 46.9–47.8.
+  The six-case replay reported the river chop recovery at 24.290 s after its ten-second stop.
+  This requalifies the historical WP14 policy without changing WP17's subsequent merge overlap rule.
+  [Runner inspection](../../../.orchestrate/evidence/GATE-TIME/WP14/runner-inspection.md) ·
+  [Loaded qualification](../../../.orchestrate/evidence/GATE-TIME/WP14/record.md).
