@@ -304,6 +304,57 @@ try {
     await json("committed-table.json", {census, health: data, selected: ten});
     await screenshot(tools, "entities");
 
+    const cooldown = '#entity-detail input[aria-label="Cooldown.ticks"]';
+    const liveField = `(() => {
+        const input = document.querySelector('${cooldown}');
+        return {tick: Number(document.querySelector('#entity-tick').textContent.split(' ').at(-1)),
+            value: Number(input.value), focused: input === document.activeElement};
+    })()`;
+    await inspect(`document.querySelector('${cooldown}').focus()`);
+    const focusStart = await inspect(liveField);
+    const focusEnd = await find(`(() => {
+        const sample = ${liveField};
+        return sample.tick >= ${focusStart.tick + 5} && sample;
+    })()`);
+    assert(focusStart.focused && focusEnd.focused);
+    assert.equal(focusEnd.value - focusStart.value, focusEnd.tick - focusStart.tick);
+    const draft = await inspect(`(() => {
+        const input = document.querySelector('${cooldown}');
+        input.value = '99999';
+        input.dispatchEvent(new Event('input'));
+        return {draft: input.value, committed: input.nextElementSibling.textContent};
+    })()`);
+    const draftTick = await inspect(liveField);
+    const draftLater = await find(`(() => {
+        const input = document.querySelector('${cooldown}');
+        const sample = ${liveField};
+        const observed = input.nextElementSibling;
+        return sample.tick > ${draftTick.tick} && {sample, observed: observed.textContent, visible: !observed.hidden};
+    })()`);
+    assert.equal(draftLater.sample.value, 99999);
+    assert(draftLater.visible);
+    assert.notEqual(draftLater.observed, draft.committed);
+    await inspect(`document.querySelector('${cooldown}').dispatchEvent(new KeyboardEvent('keydown', {key:"Escape"}))`);
+    await inspect("document.querySelector('#review-ticks').click()");
+    const byTick = new Map((await all("message.event === 'entity' && !!message.result")).map(read => [read.tick, read]));
+    const historyTicks = await inspect("[...document.querySelector('#history-tick').options].map(option => Number(option.value))");
+    const reviewed = [];
+    for (const tick of historyTicks.slice(0, 10).reverse()) {
+        const sample = await inspect(`const list = document.querySelector('#history-tick');
+            list.value = '${tick}'; list.dispatchEvent(new Event('change'));
+            (${liveField});`);
+        assert.equal(sample.tick, tick);
+        assert.equal(sample.value, component(byTick.get(tick), "Cooldown").ticks);
+        reviewed.push(sample);
+    }
+    assert.equal(reviewed.length, 10);
+    for (let i = 1; i < reviewed.length; i++) assert.equal(reviewed[i].tick, reviewed[i - 1].tick + 1);
+    await screenshot(tools, "entity-history");
+    await inspect("document.querySelector('#review-ticks').click()");
+    await find("document.querySelector('#entity-tick').textContent.startsWith('Tick ')");
+    await json("entity-history.json", {focusStart, focusEnd, draft, draftLater, reviewed});
+    console.log("The untouched focused field stayed live, the draft showed its separate committed value, and history showed ten consecutive committed ticks");
+
     await watchPoses(planted);
     const submitted = [];
     let edit;
@@ -352,20 +403,38 @@ try {
     await view("settings");
     await find('document.querySelector(\'[aria-label="Crowd speed"]\')');
     const settings = await latest("message.result?.controls");
-    assert.deepEqual(settings.result.controls.map(({owner}) => owner).sort(), ["local", "shared"]);
+    assert.deepEqual(settings.result.controls.map(({owner}) => owner).sort(), ["local", "local", "shared"]);
     const sharedControl = settings.result.controls.find(control => control.owner === "shared");
     assert.deepEqual([sharedControl.min, sharedControl.max, sharedControl.step], [0, 8, 1]);
-    const rect = await inspect(`const slider = document.querySelector('[aria-label="Crowd speed"]');
-      const b = slider.getBoundingClientRect();
-      ({x: b.left + b.width * 0.15, y: b.top + b.height / 2, end: b.left + b.width * 0.75});`);
-    for (const [type, x, buttons] of [["mousePressed", rect.x, 1], ["mouseMoved", rect.end, 1], ["mouseReleased", rect.end, 0]]) {
-        await tools.command("Input.dispatchMouseEvent", {type, x, y: rect.y, button: "left", buttons, clickCount: 1});
-    }
+    const drag = async label => {
+        const rect = await inspect(`const b = document.querySelector('[aria-label="${label}"]').getBoundingClientRect();
+            ({x: b.left + b.width * 0.15, y: b.top + b.height / 2, end: b.left + b.width * 0.75});`);
+        for (const [type, x, buttons] of [["mousePressed", rect.x, 1], ["mouseMoved", rect.end, 1], ["mouseReleased", rect.end, 0]]) {
+            await tools.command("Input.dispatchMouseEvent", {type, x, y: rect.y, button: "left", buttons, clickCount: 1});
+        }
+    };
+    const sliderRead = label => `(() => {
+        const input = document.querySelector('[aria-label="${label}"]');
+        const output = input.closest('label').querySelector('output').textContent;
+        return {value: input.valueAsNumber, step: input.step, output};
+    })()`;
+    const continuousDefault = await inspect(sliderRead("Status intensity"));
+    assert.equal(continuousDefault.step, "any");
+    assert(Math.abs(continuousDefault.value - 0.37) < 0.00001);
+    await drag("Status intensity");
+    const continuous = await wait(async () => {
+        const latestSettings = await latest("message.result?.controls");
+        const canonical = latestSettings?.result.controls.find(control => control.label === "Status intensity");
+        const shown = await inspect(sliderRead("Status intensity"));
+        return canonical?.value > 0.5 && canonical.value < 0.9 && shown.value === canonical.value &&
+            shown.output === canonical.text && shown;
+    }, "continuous control rounds trips as a fraction");
+    await drag("Crowd speed");
     await inspect(`document.querySelector('[aria-label="Bright status"]').click()`);
     await find("toolsProof.filter(message => message.request?.request === 'set_setting').length >= 2");
     const updated = await wait(async () => {
         const result = await latest("message.result?.controls");
-        return result?.result.controls.find(control => control.owner === "local")?.value ? result : null;
+        return result?.result.controls.find(control => control.label === "Bright status")?.value ? result : null;
     }, "updated canonical settings");
     const speed = updated.result.controls.find(control => control.owner === "shared").value;
     assert(speed > 1);
@@ -402,6 +471,30 @@ try {
     assert.equal(observed.result.observed_at?.[0] ?? observed.result.observed_at, admission.tick);
     console.log("Shared speed read by the rule at its admission tick", admission.tick, "and drawn beside the local setting");
     await json("settings.json", {settings, updated, admission, observed, panel, settled: bright.record});
+    // Make the last-focused widget disagree, then edit the actual game panel in the other window.
+    const reverse = web ? "Crowd speed" : "Bright status";
+    await inspect(`document.querySelector('[aria-label="${reverse}"]').focus()`);
+    if (web) {
+        await game.command("Page.bringToFront");
+        await game.evaluate(`const slider = document.querySelector('#tuning-speed');
+            slider.value = 3; slider.dispatchEvent(new Event('input', {bubbles: true}));`);
+    } else {
+        execFileSync(args[0], [args[2], "toggle-bright"]);
+    }
+    const fromGame = await find(`(() => {
+        const widget = document.querySelector('[aria-label="${reverse}"]');
+        const output = widget.closest('label').querySelector('output').textContent;
+        return (${web ? "widget.valueAsNumber === 3 && parseFloat(output) === 3" : "!widget.checked && output === 'false'"})
+            && {checked: widget.checked, value: widget.value, output, focused: widget === document.activeElement};
+    })()`);
+    assert(fromGame.focused);
+    const panelFromGame = web ? await game.evaluate("document.querySelector('#tuning-speed').valueAsNumber") :
+        JSON.parse(execFileSync(args[0], [args[2], "panel"], {encoding: "utf8"}));
+    if (web) assert.equal(panelFromGame, 3);
+    else assert.equal(panelFromGame[panelFromGame.findIndex(row => row.AXValue === "Bright status") + 1].AXValue, 0);
+    await screenshot(tools, "settings-round-trip");
+    await json("settings-round-trip.json", {continuousDefault, continuous, fromGame, panelFromGame});
+    console.log("Continuous slider selected a fraction, and the last-focused control followed a game-panel edit");
     await call("Target.closeTarget", {targetId: tools.targetId});
     await sleep(3500);
     const closedA = await status(2, "status");

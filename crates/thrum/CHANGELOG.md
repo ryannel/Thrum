@@ -2,7 +2,7 @@
 
 - `thrum run` opens the local tools page on F1 in the Mac window and in Chrome.
   Use `thrum tools` from the game's folder or bind a different key with `Game::dev_key`.
-  Inspect committed entity fields, sort a prefab's table, edit a running world,
+  Inspect live and recent committed entity fields, sort a prefab's table, edit a running world,
   and tune the game's shared and local settings alongside its tick and frame profiles.
 
 ## Unreleased

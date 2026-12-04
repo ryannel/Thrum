@@ -31,28 +31,122 @@ pub fn game() -> Game {
 
 ## Find out what is slow
 
-Start with the [top-down template](new.md) and try the scene at a crowd size
-that feels slow. Open **Profile**. The tick table names the rules in the
-order the scene runs them. The highlighted row took the most time in that
-tick. Watch several ticks before deciding what to change. Check the frame
-table too. A slow rule costs simulation time, whereas an expensive render
-pass can slow the picture even when the rules are fast.
+For a repeatable tuning session, make a [top-down game](new.md).
+
+```sh
+thrum new crowd --template top-down
+cd crowd
+```
+
+Replace `src/lib.rs` with the game below. It keeps the template's top-down
+view and gives it 2,000 enemies of one prefab. It deliberately adds both
+a costly rule and one bad starting value. The generated runner still
+calls `game()`. The original `src/rules.rs` is no longer used.
+
+```rust
+use thrum::prelude::*;
+
+pub fn game() -> Game {
+    Game::new("Crowd")
+        .add(rules_module!(crate::rules))
+        .max_entities(2048)
+        .settings::<rules::Tuning>()
+        .scene((rules::arena, screen))
+        .add(rules::prefabs)
+}
+
+fn screen(scene: &mut Scene) {
+    scene.camera(Camera2d::fit(24.0, 17.0));
+}
+
+mod rules {
+    use thrum::prelude::*;
+
+    #[derive(Component)]
+    struct Health {
+        points: u32,
+    }
+
+    #[derive(Resource, Default)]
+    struct Scratch(u32);
+
+    #[derive(Settings)]
+    pub(super) struct Tuning {
+        #[slider(0.0..=2.0, default = 1.0, step = 0.1, label = "Crowd speed")]
+        speed: Num,
+    }
+
+    prefabs! {
+        const ENEMY: Prefab = "enemy";
+    }
+
+    pub(super) fn prefabs(game: Game) -> Game {
+        game.prefab(ENEMY, (
+            Health { points: 100 },
+            Shape2d::circle(0.12).color(Color::rgb(0.92, 0.43, 0.29)),
+        ))
+    }
+
+    pub(super) fn arena(scene: &mut Scene) {
+        scene.resource(Scratch::default());
+        scene.on_enter(populate);
+        scene.rules((drift, redundant_scan));
+    }
+
+    fn populate(mut entities: Entities<'_>) {
+        for index in 0..2000_u32 {
+            let points = if index == 1817 { 1000 } else { 51 + index % 50 };
+            let x = num(-10.0) + Num::from(index % 50) * num(0.38);
+            let y = num(-7.0) + Num::from(index / 50) * num(0.35);
+            entities.spawn(ENEMY.at(x, y).with(Health { points }));
+        }
+    }
+
+    fn drift(mut enemies: Query<'_, &mut Transform2d, With<Health>>, tuning: Res<'_, Tuning>, tick: Tick) {
+        for enemy in &mut enemies {
+            enemy.position.x += tuning.speed * tick.dt();
+            if enemy.position.x > num(10.0) {
+                enemy.position.x = num(-10.0);
+            }
+        }
+    }
+
+    fn redundant_scan(mut scratch: ResMut<'_, Scratch>) {
+        let mut value = scratch.0.wrapping_add(1);
+        for _ in 0..1_000_000 {
+            value ^= value << 13;
+            value ^= value >> 17;
+            value ^= value << 5;
+        }
+        scratch.0 = value;
+    }
+}
+```
+
+Run it with `thrum run` or `thrum run --web`, then press F1. Open
+**Profile** and watch several ticks. The highlighted `redundant_scan`
+row is the slow one. It loops a million times and only writes
+`Scratch`, which no gameplay rule reads. Remove it from the rule list
+and compare the next run. Check the frame table separately. A slow rule
+costs simulation time, whereas an expensive render pass can slow the
+picture even when the rules are fast.
 
 ## Find the enemy with the wrong value
 
-In **Entities**, select the enemy prefab. Filter by an enemy component if
-you need to narrow the group. Select the components you want in **Fields
-from** and click a field's column heading to sort. For example, with health
-in the table, sort it highest first to find a value above the prefab's
-usual maximum. The heading gives the sort direction and the table names its
-committed tick. The sort includes the whole group, not just the visible rows.
+In **Entities**, select the `enemy` prefab. There should be 2,000 rows.
+Select `Health` in **Fields from** and sort **Health.points** highest
+first. The first row has 1,000 points, while the next row has 100, the
+prefab's default. No name or appearance identifies the outlier. The
+sort covers all rows, and the table names its committed tick.
 
-Choose an entity to watch all of its component fields as the game runs.
-The watch has its own committed tick. A field need not be used by a frame
-function to appear here. Edit a field and press Enter to try a value. The
-world changes at the tick that admits the edit, and its movement is drawn
-between committed poses just like a move made by a rule. The edit changes
-the running game, not your source or prefab.
+Choose that row to watch all its component fields as the game runs.
+Use **Review ticks** to look back through recent committed reads, then
+**Back to live** to resume watching. In the live view, change
+`Health.points` to `100` and press Enter. That fixes the running world
+at the tick that admits the edit, not your source or prefab. Fix the
+starting value in `populate` to keep it fixed next run. You can also
+edit a position. It is drawn between committed poses, just like a
+move made by a rule.
 
 ## Tune the controls already in your game
 
@@ -61,3 +155,7 @@ marked **World · shared** reaches the rules at a committed tick. A control
 marked **This screen · local** changes this game screen, without changing
 the world. The tools page and your game's own settings panel show the same
 values.
+
+In the example, drag **Crowd speed** to zero to stop the drift, then
+raise it to see the crowd move again. This control is shared, so the
+rule reads the new value once the world admits it.

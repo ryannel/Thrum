@@ -53,6 +53,9 @@ details { border-bottom: 1px solid var(--line); padding: .4rem .55rem }
 summary { cursor: pointer; color: var(--accent) }
 .field { display: grid; grid-template-columns: minmax(45px, 1fr) minmax(50px, 1.45fr); align-items: center; gap: .3rem; padding: .2rem 0 }
 .field input { width: 100%; font: 12px ui-monospace, monospace !important }
+.history { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .3rem .55rem; background: var(--panel); border-inline: 1px solid var(--line) }
+.history span, .field small { color: var(--quiet); font: 11px ui-monospace, monospace }
+.field small { grid-column: 2 }
 #profile .caption { margin-top: 1.2rem }
 #profile tr.slow td { color: var(--accent); background: #24352b }
 #controls { border: 1px solid var(--line); border-top: 0 }

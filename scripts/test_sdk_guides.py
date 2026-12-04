@@ -60,10 +60,16 @@ class Book(unittest.TestCase):
 
 def compile_blocks():
     modules = []
+    standalone = {}
     for page in sorted(BOOK.rglob("*.md")):
         for index, (language, source) in enumerate(BLOCK.findall(page.read_text())):
             if language == "rust":
-                modules.append(f"// {page.name}\nmod {page.stem}_{index} {{\n{source}\n}}\n")
+                name = f"{page.stem}_{index}"
+                # The checked-rules declaration addresses the example crate's root.
+                if "rules_module!(crate::rules)" in source:
+                    standalone[name] = source
+                else:
+                    modules.append(f"// {page.name}\nmod {name} {{\n{source}\n}}\n")
             elif language == "toml":
                 tomllib.loads(source)
     scratch = ROOT / "tmp" / "sdk-guides"
@@ -74,10 +80,13 @@ def compile_blocks():
             '[workspace]\n[package]\nname="thrum-sdk-guide-tests"\nversion="0.0.0"\nedition="2024"\n'
             f'[dependencies]\nthrum={{ path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
         )
+        for name, source in standalone.items():
+            (work / f"{name}.rs").write_text("#![allow(dead_code)]\n" + source)
+            manifest += f'[[test]]\nname="{name}"\npath="{name}.rs"\n'
         (work / "Cargo.toml").write_text(manifest)
         (work / "src").mkdir()
         (work / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + "\n".join(modules))
-        subprocess.run(["cargo", "check", "--offline", "--target-dir", ROOT / "target",
+        subprocess.run(["cargo", "check", "--tests", "--offline", "--target-dir", ROOT / "target",
                         "--manifest-path", work / "Cargo.toml"], cwd=ROOT, check=True)
 
 

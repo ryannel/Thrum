@@ -105,6 +105,12 @@ struct WindowWitness {
     taps_remaining: u8,
 }
 
+fn mouse_key(button: usize) -> Option<Key> {
+    [Key::MouseLeft, Key::MouseRight, Key::MouseMiddle]
+        .get(button)
+        .copied()
+}
+
 pub(super) type SharedInput = Arc<Mutex<Vec<DeviceEvent>>>;
 
 pub(super) enum DeviceEvent {
@@ -184,10 +190,20 @@ impl Hosted {
 
     #[cfg(feature = "dev")]
     fn tools_key(&mut self, code: thrum_app::KeyCode, pressed: bool) -> bool {
+        key(code).is_some_and(|key| self.tools_press(key, pressed))
+    }
+
+    #[cfg(feature = "dev")]
+    pub(super) fn tools_pointer(&mut self, button: usize, pressed: bool) -> bool {
+        mouse_key(button).is_some_and(|key| self.tools_press(key, pressed))
+    }
+
+    #[cfg(feature = "dev")]
+    fn tools_press(&mut self, key: Key, pressed: bool) -> bool {
         let Some((binding, held)) = &mut self.tools_key else {
             return false;
         };
-        if key(code) != Some(*binding) {
+        if key != *binding {
             return false;
         }
         let opens = pressed && !*held;
@@ -472,6 +488,12 @@ impl Game for Hosted {
     }
 
     fn pointer_event(&mut self, event: PointerEvent) {
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        if let PointerEvent::Button(button, pressed) = event
+            && self.tools_pointer(button, pressed)
+        {
+            return;
+        }
         let mut input = self.input.lock().expect("platform input");
         input.push(DeviceEvent::Pointer(event));
         #[cfg(target_os = "macos")]
@@ -591,6 +613,14 @@ impl Game for Hosted {
                 | Event::Repeat(Contact::Key(code)) => self.tools_key(*code, true),
                 Event::Release(Contact::Key(code), _) | Event::Cancel(Contact::Key(code)) => {
                     self.tools_key(*code, false)
+                }
+                Event::Press {
+                    contact: Contact::Pointer(button),
+                    ..
+                } => self.tools_pointer(usize::from(*button), true),
+                Event::Release(Contact::Pointer(button), _)
+                | Event::Cancel(Contact::Pointer(button)) => {
+                    self.tools_pointer(usize::from(*button), false)
                 }
                 Event::Interrupted => {
                     if let Some((_, held)) = &mut self.tools_key {
@@ -986,9 +1016,7 @@ impl FrameWorld for World {
                             .route(event, now, &mut game);
                         continue;
                     }
-                    if let Some(&key) =
-                        [Key::MouseLeft, Key::MouseRight, Key::MouseMiddle].get(button)
-                    {
+                    if let Some(key) = mouse_key(button) {
                         input.key(key, pressed);
                     }
                 }

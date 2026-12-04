@@ -206,22 +206,19 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         state.borrow().shell.host().world().wants_pointer()
     });
     set(&api, "wantsPointer", &capture_request.into_js_value());
+    let pointer_button = |button| match button {
+        0 => 0, // left
+        2 => 1, // right
+        1 => 2, // middle
+        _ => usize::MAX,
+    };
     let state = Rc::clone(&page);
     let pointer = Closure::<dyn FnMut(u32, f32, f32)>::new(move |kind, a, b| {
         let event = match kind {
             0 => PointerEvent::Position([a, b]),
             1 => PointerEvent::Motion([a, b]),
             2 => PointerEvent::Captured(a != 0.0),
-            3 => PointerEvent::Button(
-                if a == 0.0 {
-                    0
-                } else if a == 2.0 {
-                    1
-                } else {
-                    2
-                },
-                b != 0.0,
-            ),
+            3 => PointerEvent::Button(pointer_button(a as u32), b != 0.0),
             _ => return,
         };
         state.borrow_mut().game.pointer_event(event);
@@ -332,6 +329,14 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
                 .is_some_and(|code| state.borrow().game.is_tools_key(code))
         });
         set(&api, "isToolsKey", &is_tools_key.into_js_value());
+        let state = Rc::clone(&page);
+        let tools_pointer = Closure::<dyn FnMut(u32, bool) -> bool>::new(move |button, pressed| {
+            state
+                .borrow_mut()
+                .game
+                .tools_pointer(pointer_button(button), pressed)
+        });
+        set(&api, "toolsPointer", &tools_pointer.into_js_value());
         let exchange = Closure::<dyn FnMut(String) -> String>::new(move |input: String| {
             page.borrow().shell.host().world().exchange_dev(&input)
         });

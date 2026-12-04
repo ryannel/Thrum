@@ -71,8 +71,8 @@ try {
 let panel, mounting = false;
 async function mountPanel(game) {
     if (mounting) return;
-    if (!JSON.parse(game.controls_json()).controls.length) return;
     mounting = true;
+    if (!JSON.parse(game.controls_json()).controls.length) return;
     const script = URL.createObjectURL(new Blob([game.controlsView], {type: "text/javascript"}));
     try {
         const { bindControls } = await import(script);
@@ -117,6 +117,10 @@ function releaseInput() {
 }
 addEventListener("blur", releaseInput);
 canvas.addEventListener("mousedown", (event) => {
+    if (window.thrum?.toolsPointer?.(event.button, true)) {
+        event.preventDefault();
+        return;
+    }
     if (window.thrum?.wantsPointer() && document.pointerLockElement !== canvas) {
         acquiringButton = event.button;
         canvas.requestPointerLock()?.catch(fail);
@@ -127,6 +131,10 @@ canvas.addEventListener("mousedown", (event) => {
     window.thrum?.pointer(3, event.button, 1);
 });
 addEventListener("mouseup", (event) => {
+    if (window.thrum?.toolsPointer?.(event.button, false)) {
+        event.preventDefault();
+        return;
+    }
     if (event.button === acquiringButton) {
         acquiringButton = undefined;
         event.preventDefault();

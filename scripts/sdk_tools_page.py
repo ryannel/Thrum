@@ -51,7 +51,7 @@ def wake_display(log, sender=None):
 
 
 def proof_key_bindings(tool, sender, opener, game, env, output, log):
-    for binding, expected in (("F2", ("F2",)), ("none", ())):
+    for binding, opens_with in (("F1", "F1"), ("F2", "F2"), ("mouse", "MouseLeft"), ("none", None)):
         work = output / f"key-{binding.lower()}"
         work.mkdir()
         opener.unlink(missing_ok=True)
@@ -62,17 +62,19 @@ def proof_key_bindings(tool, sender, opener, game, env, output, log):
             run(log, [sender, pid, "prepare"], game)
             wait_for((work / "ready.json").is_file, "native game submitted its first frame", game_tool)
             marker = (game / "target/.thrum-tools").read_text() + "/"
-            for key in ("F1", "F2"):
+            expected = []
+            for key in ("F1", "F2", "MouseLeft", "F1", "F2", "MouseLeft"):
                 run(log, [sender, pid, key], game)
-                if key in expected:
-                    wait_for(opener.is_file, f"{key} to open the tools", game_tool, seconds=5)
-                else:
-                    time.sleep(0.25)
+                if key == opens_with:
+                    expected.append(marker)
+                    wait_for(lambda: opener.exists() and len(opener.read_text().splitlines()) >= len(expected),
+                             f"{key} to open the tools", game_tool, seconds=5)
+                time.sleep(0.25)
                 opened = opener.read_text().splitlines() if opener.exists() else []
-                assert opened == ([marker] if key in expected else []), (binding, key, opened)
+                assert opened == expected, (binding, key, opened, expected)
             (work / "ready.rgba").unlink(missing_ok=True)
             with log.open("a") as sink:
-                sink.write(f"binding={binding}, expected presses={expected}, observed opens={opened}\n")
+                sink.write(f"binding={binding}, expected presses={opens_with}, observed opens={opened}\n")
             os.killpg(game_tool.pid, signal.SIGINT)
             game_tool.wait(timeout=10)
 

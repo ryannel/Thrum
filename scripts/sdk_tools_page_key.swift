@@ -30,6 +30,26 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 guard AXIsProcessTrusted() else { fail("no existing accessibility access") }
+if requested == "toggle-bright" {
+    func checkbox(_ node: AXUIElement) -> AXUIElement? {
+        let children = attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        for (index, child) in children.enumerated() {
+            if attribute(child, kAXValueAttribute) as? String == "Bright status",
+               children.indices.contains(index + 1),
+               attribute(children[index + 1], kAXRoleAttribute) as? String == kAXCheckBoxRole {
+                return children[index + 1]
+            }
+            if let found = checkbox(child) { return found }
+        }
+        return nil
+    }
+    let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    guard let button = windows.lazy.compactMap(checkbox).first,
+          AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else {
+        fail("could not press Bright status in the game panel")
+    }
+    exit(0)
+}
 if requested == "panel" {
     let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
     func controls(_ node: AXUIElement) -> [[String: Any]] {
@@ -82,6 +102,26 @@ guard CGPreflightPostEventAccess() else {
     fatalError("cannot post a key to the game without existing event access")
 }
 Thread.sleep(forTimeInterval: 0.3)
+if requested == "MouseLeft" {
+    guard let window = gameWindow(),
+          let position = attribute(window, kAXPositionAttribute) else {
+        fail("game window has no position")
+    }
+    var origin = CGPoint.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &origin) else {
+        fail("could not read game window position")
+    }
+    let point = CGPoint(x: origin.x + 120, y: origin.y + 120)
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: point, mouseButton: .left) else {
+            fail("cannot prepare the left button")
+        }
+        event.postToPid(pid)
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    exit(0)
+}
 let key = requested == "F2" ? 120 : 122
 for down in [true, true, false] {
     guard let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: down) else {

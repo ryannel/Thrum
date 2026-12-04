@@ -6,6 +6,8 @@ mod rules;
 struct Display {
     #[toggle(default = false, label = "Bright status")]
     bright: bool,
+    #[slider(0.0..=1.0, default = 0.37, label = "Status intensity")]
+    intensity: f32,
 }
 
 pub fn game() -> Game {

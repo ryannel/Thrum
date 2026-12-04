@@ -13,6 +13,8 @@ const client = crypto.randomUUID();
 const replies = new Map(), subscriptions = new Map();
 let serial = 0, outbox = [], connected = false, view = "entities";
 let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch, profileWatch;
+const historyLimit = 120;
+let history = [], review, entityDirty = false;
 let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
 
 function error(message) {
@@ -56,6 +58,7 @@ function reset() {
     replies.clear();
     subscriptions.clear();
     outbox = [];
+    clearDetail();
 }
 async function pump() {
     try {
@@ -67,6 +70,10 @@ async function pump() {
         const { ready, events } = await response.json();
         if (!ready && connected) reset();
         for (const event of events) receive(event);
+        if (entityDirty && !review) {
+            entityDirty = false;
+            detail(history.at(-1));
+        }
         if (ready && !connected) {
             connected = true;
             error(null);
@@ -268,60 +275,128 @@ function renderWindow() {
 $("grid").onscroll = renderWindow;
 new ResizeObserver(renderWindow).observe($("grid"));
 
+function clearDetail() {
+    history = [];
+    review = null;
+    entityDirty = false;
+    entityShape = null;
+    $("review-ticks").disabled = true;
+    $("review-ticks").textContent = "Review ticks";
+    $("history-tick").hidden = true;
+    $("history-tick").replaceChildren();
+    $("entity-tick").textContent = "";
+    $("entity-status").textContent = "";
+    $("entity-detail").textContent = "Pick a row to watch and edit its fields.";
+    $("entity-detail").classList.add("empty");
+}
+function rememberDetail(message) {
+    if (!Number.isInteger(message.tick) || message.tick <= (history.at(-1)?.tick ?? -1)) return;
+    if (history.length === historyLimit) history.shift();
+    history.push(message);
+    entityDirty = true;
+    $("review-ticks").disabled = false;
+}
+$("review-ticks").onclick = () => {
+    const select = $("history-tick");
+    if (review) {
+        review = null;
+        select.hidden = true;
+        select.replaceChildren();
+        $("review-ticks").textContent = "Review ticks";
+        detail(history.at(-1));
+    } else {
+        review = new Map([...history].reverse().map(message => [message.tick, message]));
+        select.replaceChildren(...[...review.keys()].map(value => new Option(tick(value), value)));
+        select.hidden = false;
+        $("review-ticks").textContent = "Back to live";
+        detail(review.get(Number(select.value)));
+    }
+};
+$("history-tick").onchange = event => detail(review?.get(Number(event.target.value)));
+
 function watch(entity) {
     selection = entity;
     stop(entityWatch);
-    entityShape = null;
+    clearDetail();
     renderWindow();
-    send("entity", { entity }, message => { if (entity === selection) detail(message); });
+    send("entity", { entity }, message => {
+        if (entity === selection && view === "entities" && !message.error) rememberDetail(message);
+    });
     entityWatch = send("watch_entity", { entity }, undefined, message => {
-        if (entity === selection) detail(message);
+        if (entity === selection) rememberDetail(message);
     });
 }
-function detail({ tick: committed, result }) {
+function detail(message) {
+    if (!message) return;
+    const { tick: committed, result } = message;
     const container = $("entity-detail");
-    $("entity-tick").textContent = tick(committed);
+    $("entity-tick").textContent = review ? `History · ${tick(committed)}` : tick(committed);
     if (!result) {
         container.textContent = "The entity is no longer present.";
         entityShape = null;
         return;
     }
     const entries = Object.entries(result.components).map(([name, object]) => [name, flatten(object)]);
-    const shape = JSON.stringify(entries.map(([name, fields]) => [name, fields.map(field => field.path)]));
+    const shape = JSON.stringify([Boolean(review), entries.map(([name, fields]) => [name, fields.map(field => field.path)])]);
     if (shape !== entityShape) {
         entityShape = shape;
         container.classList.remove("empty");
+        const entity = selection;
         container.replaceChildren(...entries.map(([name, fields]) => {
             const group = el("details");
             group.open = true;
             const summary = el("summary", short(name));
             summary.title = name;
             group.append(summary);
-            for (const { path, value } of fields) {
+            for (const { path } of fields) {
                 const label = el("label", path.join(".") || "Value"), input = el("input");
+                const committedValue = el("small");
                 label.className = "field";
                 input.setAttribute("aria-label", `${short(name)}.${path.join(".")}`);
-                input.value = shown(value);
+                input.readOnly = Boolean(review);
+                input.oninput = () => {
+                    input.dataset.draft = "";
+                    committedValue.hidden = false;
+                    committedValue.textContent = `Committed: ${input.dataset.committed}`;
+                };
+                const restore = () => {
+                    delete input.dataset.draft;
+                    input.value = input.dataset.committed;
+                    committedValue.hidden = true;
+                };
+                input.onblur = restore;
+                input.onkeydown = event => {
+                    if (event.key === "Escape") restore();
+                    if (event.key === "Enter") input.blur();
+                };
                 input.onchange = () => {
+                    const draft = input.value;
+                    restore();
+                    if (input.readOnly) return;
                     let value;
-                    try { value = JSON.parse(input.value); }
+                    try { value = JSON.parse(draft); }
                     catch { error("Enter a JSON value, with quotes around text."); return; }
-                    send("set_component", { entity: selection, name, field: path, value }, message => {
-                        if (!message.error) $("entity-tick").textContent = `Edit committed · ${tick(message.tick)}`;
+                    send("set_component", { entity, name, field: path, value }, message => {
+                        if (!message.error && entity === selection) {
+                            $("entity-status").textContent = `Edit committed · ${tick(message.tick)}`;
+                        }
                     });
                 };
-                label.append(input);
+                label.append(input, committedValue);
+                committedValue.hidden = true;
                 group.append(label);
             }
             return group;
         }));
-    } else {
-        const inputs = container.querySelectorAll("input");
-        const values = entries.flatMap(([, fields]) => fields.map(field => field.value));
-        inputs.forEach((input, index) => {
-            if (document.activeElement !== input) input.value = shown(values[index]);
-        });
     }
+    const inputs = container.querySelectorAll("input");
+    const values = entries.flatMap(([, fields]) => fields.map(field => field.value));
+    inputs.forEach((input, index) => {
+        const value = shown(values[index]);
+        input.dataset.committed = value;
+        if ("draft" in input.dataset) input.nextElementSibling.textContent = `Committed: ${value}`;
+        else if (input.value !== value) input.value = value;
+    });
 }
 function profile(message) {
     if (view !== "profile" || !message.result) return;
@@ -358,11 +433,7 @@ function readSettings() {
         }
         for (const control of controls) {
             const entry = settingsNodes.get(control.key);
-            if (entry.widget !== document.activeElement) {
-                entry.value.textContent = control.text ?? shown(control.value);
-                if (control.kind === "toggle") entry.widget.checked = control.value;
-                else if (entry.widget) entry.widget.value = control.value;
-            }
+            entry.update(control);
         }
     });
 }
@@ -370,13 +441,27 @@ function setting(control) {
     const row = el("label"), label = el("span", control.label), value = el("output");
     row.className = "control";
     label.append(el("small", control.owner === "shared" ? "World · shared" : "This screen · local"));
-    let widget;
+    let widget, editing = false, current = control;
+    const update = next => {
+        current = next;
+        value.textContent = next.text ?? shown(next.value);
+        if (editing || !widget) return;
+        if (next.kind === "toggle") widget.checked = next.value;
+        else if (widget.value !== String(next.value)) widget.value = next.value;
+    };
     if (control.kind === "slider") {
         widget = el("input");
         widget.type = "range";
-        for (const key of ["min", "max", "step"]) widget[key] = control[key];
+        widget.min = control.min;
+        widget.max = control.max;
+        widget.step = control.step > 0 ? control.step : "any";
         label.append(el("small", `${control.min}–${control.max} ${control.display?.unit || ""}`));
-        widget.oninput = () => { value.textContent = widget.value; };
+        widget.onpointerdown = () => { editing = true; };
+        // Release after the range's change event, including when dragged off the widget.
+        const endDrag = () => setTimeout(() => { editing = false; }, 0);
+        widget.onlostpointercapture = endDrag;
+        widget.onpointerup = endDrag;
+        widget.onpointercancel = endDrag;
     } else if (control.kind === "toggle") {
         widget = el("input");
         widget.type = "checkbox";
@@ -385,21 +470,21 @@ function setting(control) {
         options(widget, control.choices);
     } else if (control.kind === "text") {
         widget = el("input");
+        widget.oninput = () => { editing = true; };
     }
     if (widget) {
+        widget.onblur = () => { editing = false; update(current); };
         widget.setAttribute("aria-label", control.label);
         widget.onchange = () => {
             const updated = control.kind === "toggle" ? widget.checked :
                 control.kind === "slider" ? widget.valueAsNumber : widget.value;
-            send("set_setting", { key: control.key, value: updated }, message => {
-                if (!message.error) {
-                    value.textContent = String(updated);
-                    $("settings-tick").textContent = tick(message.tick);
-                }
+            editing = false;
+            send("set_setting", { key: control.key, value: updated }, () => {
+                if (view === "settings") readSettings();
             });
         };
     }
     row.append(label, widget || el("span"), value);
-    return { row, widget, value };
+    return { row, update };
 }
 pump();
