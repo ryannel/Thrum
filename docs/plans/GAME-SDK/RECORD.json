@@ -2863,7 +2863,7 @@
         {
           "verdict": "fail",
           "commit": "8506153ca8bba9f0374526b7ed8941c7ee7a0f7a",
-          "review": ".orchestrate/evidence/GAME-SDK/WP24-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP24-review-2.md",
           "items": {
             "WP24.1": "pass",
             "WP24.2": "pass",
@@ -2895,6 +2895,36 @@
             "turns": 1
           },
           "at": "2026-12-04T19:02:04Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "22fb9b5863180a750dc5bf0f9ca6d7dd2a374512",
+          "review": ".orchestrate/evidence/GAME-SDK/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "pass",
+            "WP24.3": "pass",
+            "WP24.4": "pass",
+            "WP24.5": "pass",
+            "WP24.6": "pass"
+          },
+          "summary": "WP24 passes all six items. The registry-installed tool now reports the backend used by the selected game, even when another workspace member requests pinned Metal. On the M3 Max, moving that feature request from a browser-only dependency to a Mac dependency switched both the CLI result and the capabilities admitted by the running game.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 108176,
+            "cached": 3057920,
+            "output": 13624,
+            "turns": 1
+          },
+          "at": "2026-12-04T19:39:47Z"
         }
       ],
       "authorised": {
@@ -2927,6 +2957,13 @@
           "output": 293211,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "22fb9b5863180a750dc5bf0f9ca6d7dd2a374512",
+        "review": ".orchestrate/evidence/GAME-SDK/WP24-review.md",
+        "checked": "f9c9278f674bf85d6b008f274a6c1c8a786d4cc0",
+        "at": "2026-12-04T19:39:47Z"
       }
     },
     "WP28": {
