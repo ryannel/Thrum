@@ -460,12 +460,10 @@
   [Loaded qualification](../../../.orchestrate/evidence/GATE-TIME/WP14/record.md).
 
 - 2026-12-05 WP22 requalification after the plan reset. The production implementation and its review
-  repairs were already on main. Recovered both production cutover traces and the collector markers.
-  Recounted the original four Mac Cargo logs through first dispatch: 329 + 1 pairs on stock and
-  42 + 41 with the change, 247 fewer in total. The review found that the original whitespace-only
-  count omitted Cargo messages interleaved with test progress dots. No new measurement or
-  production change was needed. The caller-local verdict and window-expiry fixtures passed on the current
-  Mac checkout. The failed historical trials remain build evidence, not successful checks.
+  repairs were already on main. Both production caller traces and collector markers were recovered.
+  The original Mac logs show 329 + 1 pairs on stock and 42 + 41 with the fix, 247 fewer. The
+  corrected count includes Cargo messages prefixed by progress dots. The caller and expiry
+  fixtures passed. The failed historical trials supply build evidence only.
   [Caller](../../../.orchestrate/evidence/GATE-TIME/WP22/river-proof.md) ·
   [Cargo](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md) ·
   [Retention](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md)
