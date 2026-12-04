@@ -1449,7 +1449,7 @@
     {
       "id": "WP22",
       "name": "The clear setting Sun retains highlight detail on the Apple output at headroom two",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Neutral Highlights at SDR white and below the knee, and the compact bright disk, coloured sky and glints of the approved WP6 and SHOWCASE lighting lists above white.",
       "depends_on": [
         "APPLE-TILE:WP17"
