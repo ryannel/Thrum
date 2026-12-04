@@ -1595,3 +1595,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   Metal, Apple Tile and hardware Chrome retained gradual dawn and dusk lighting, attached shadows
   and both west disk states in the new held captures. The default is unchanged.
   [Target captures and loaded-host cost](../../../.orchestrate/evidence/ATMOSPHERE/WP20/face/README.md)
+
+- 2026-12-04 WP20 second review repair removed the sparse blocker-search cutoff for distant solar coverage.
+  The selected filter apportions depth contributions across stable footprints while keeping the near and
+  intermediate comparisons. Fresh Portable, Apple Tile and hardware Chrome captures covered both dawn
+  watchpoints, dusk and the six west stops. The default remains unchanged.
+  [Target captures, depth trace and cost](../../../.orchestrate/evidence/ATMOSPHERE/WP20/ridge/README.md)
