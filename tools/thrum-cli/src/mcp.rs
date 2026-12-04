@@ -75,6 +75,23 @@ fn rpc_error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
+fn tool_result(name: &str, mut result: Value) -> Value {
+    let failed = result.get("error").is_some();
+    let png = if name == "picture" {
+        result
+            .get_mut("result")
+            .and_then(Value::as_object_mut)
+            .and_then(|picture| picture.remove("png"))
+    } else {
+        None
+    };
+    let mut content = vec![json!({"type": "text", "text": result.to_string()})];
+    if let Some(png) = png {
+        content.push(json!({"type": "image", "mimeType": "image/png", "data": png}));
+    }
+    json!({"isError": failed, "structuredContent": result, "content": content})
+}
+
 struct Session<'a> {
     game: &'a Path,
     environment: &'a ProcessEnvironment,
@@ -118,20 +135,7 @@ impl Session<'_> {
                         .cloned()
                         .unwrap_or_else(|| json!({})),
                 ) {
-                    Ok(mut result) => {
-                        let failed = result.get("error").is_some();
-                        let png = result
-                            .get_mut("result")
-                            .and_then(Value::as_object_mut)
-                            .and_then(|picture| picture.remove("png"));
-                        let mut content = vec![json!({"type": "text", "text": result.to_string()})];
-                        if let Some(png) = png {
-                            content.push(
-                                json!({"type": "image", "mimeType": "image/png", "data": png}),
-                            );
-                        }
-                        json!({"isError": failed, "structuredContent": result, "content": content})
-                    }
+                    Ok(result) => tool_result(name, result),
                     Err(error) => json!({"isError": true,
                         "content": [{"type": "text", "text": error.to_string()}]}),
                 }
@@ -333,3 +337,24 @@ impl Session<'_> {
 }
 
 mod schemas;
+
+#[cfg(test)]
+mod tests {
+    use super::tool_result;
+    use serde_json::json;
+
+    #[test]
+    fn only_a_picture_moves_png_bytes_to_image_content() {
+        let reply = json!({"result":{"png":"value","submission":12}});
+        let resource = tool_result("resource", reply.clone());
+        assert_eq!(resource["structuredContent"], reply);
+        assert!(resource["content"].get(1).is_none());
+        let picture = tool_result("picture", reply);
+        assert_eq!(
+            picture["structuredContent"]["result"],
+            json!({"submission":12})
+        );
+        assert_eq!(picture["content"][1]["type"], "image");
+        assert_eq!(picture["content"][1]["data"], "value");
+    }
+}
