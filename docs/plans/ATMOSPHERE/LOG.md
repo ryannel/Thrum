@@ -1608,3 +1608,23 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   The loaded Portable opaque median was 3.01–3.13 ms off and 3.83–3.92 ms on. APPLE-TILE WP17 still owns activation.
   [Exact-image regression](../../../.orchestrate/evidence/ATMOSPHERE/WP20/EXACT-IMAGES.md) ·
   [Qualified target proof](../../../.orchestrate/evidence/ATMOSPHERE/WP20/ridge/qualified/README.md)
+
+- 2026-12-04 APPLE-TILE WP17 accepts WP19's incident storage floor and WP20's last-cascade angular
+  coverage as the ordinary defaults. The separate Metal and Chrome captures attribute the registered
+  daylight replacements to the lowered storage scale and the mapped shadow correction.
+  The Sun core no longer clips in stored scene-linear RGB. Fixed and invalid storage, the display
+  transform, the twilight and night controls and the Chrome night registrations are unchanged.
+  [Exit Sun ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+  The full verifier passed both native matrices and four Chrome sets on `5c8d64628914`.
+  [Producer handoff](../../../.orchestrate/evidence/APPLE-TILE/WP17/VERIFICATION.md) · [Matched controls](../../../.orchestrate/evidence/APPLE-TILE/WP17/ATTRIBUTION.md)
+
+  Old and new SHA-256 values are the manifest bytes for Chrome and the sorted file-digest listing for
+  the native set. [Native per-file hashes and manifest hashes](../../../.orchestrate/evidence/APPLE-TILE/WP17/file-hashes.md)
+
+  | Reference set | Old SHA-256 | New SHA-256 |
+  |---|---|---|
+  | `apple-tile-native` | `3f2051c7b4de0357fe3a4ff92c4f16ae84149c73fc48c5e6dd9ac0452701e35c` | `15aadde1ab5ba29f7617a1efa5e0dd93fbe73b8ddf5c6d3d1a4bf04ac385eb74` |
+  | `chrome-day-sdr` | `e38f2b43f0a9f91654ce6eb50a1a247fd4514fa39fe1f265443249610c649cde` | `4e6e2f55dc8f815c5e4b13525db1d1121b0e4696bdba8bb69153dfd61c39a0ad` |
+  | `chrome-day-scene-linear` | `e32fa1610e182dced3ed279af2d400fa90a7d19990a52531deb0335481a1fea1` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` |
+  | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` |
+  | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` |

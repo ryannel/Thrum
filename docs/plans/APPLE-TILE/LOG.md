@@ -875,3 +875,23 @@
   files and Chrome manifests. WP17.1 checks that scale against the same submission’s storage-only result
   and matches the other seven words to the originals. WP17.2 keeps the full verifier’s exact image and
   eight-word exposure comparisons against the approved references.
+
+- 2026-12-04 WP17 promotes ATMOSPHERE's reviewed incident storage range and distant mapped Sun filter.
+  Matched storage-only and shadow-only captures remove the registered 121-pixel Sun plateau while
+  retaining the shaded, twilight and night controls. Only exposure word 0 changes where the
+  storage-only resolve says it should. Refreshed the native and both Chrome day sets under
+  [the exit Sun ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun). Both Chrome night sets and
+  their pins stay unchanged.
+  The full verifier passed both native matrices and four Chrome sets on `5c8d64628914`.
+  [Owner verification](../../../.orchestrate/evidence/APPLE-TILE/WP17/VERIFICATION.md) · [Matched controls](../../../.orchestrate/evidence/APPLE-TILE/WP17/ATTRIBUTION.md)
+
+  Old and new SHA-256 values are the manifest bytes for Chrome and the sorted file-digest listing for
+  the native set. [Native per-file hashes and manifest hashes](../../../.orchestrate/evidence/APPLE-TILE/WP17/file-hashes.md)
+
+  | Reference set | Old SHA-256 | New SHA-256 |
+  |---|---|---|
+  | `apple-tile-native` | `3f2051c7b4de0357fe3a4ff92c4f16ae84149c73fc48c5e6dd9ac0452701e35c` | `15aadde1ab5ba29f7617a1efa5e0dd93fbe73b8ddf5c6d3d1a4bf04ac385eb74` |
+  | `chrome-day-sdr` | `e38f2b43f0a9f91654ce6eb50a1a247fd4514fa39fe1f265443249610c649cde` | `4e6e2f55dc8f815c5e4b13525db1d1121b0e4696bdba8bb69153dfd61c39a0ad` |
+  | `chrome-day-scene-linear` | `e32fa1610e182dced3ed279af2d400fa90a7d19990a52531deb0335481a1fea1` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` |
+  | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` |
+  | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` |

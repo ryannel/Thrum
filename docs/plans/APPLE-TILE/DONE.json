@@ -587,8 +587,8 @@
           "statement": "The exact-reference owner independently attributes the proposed image and storage-scale replacements in the native set and four Chrome sets to the reviewed corrections on matching submitted samples.",
           "target": "mac-metal",
           "ask": "For each set, do the original and proposed samples match on the route, checkpoint or ordinal and the submission and history fields listed in the design? In the native identity files and Chrome manifests, does each changed word 0 equal the WP19 storage-only result for that submission, with words 1\u20137 identical to the originals? Does decoding with each sample's own scale confirm removal of the 121-pixel saturated native Sun core, preserve the shaded, twilight and night controls, and account for image differences together with the shadow-only comparison?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP17/ATTRIBUTION.md",
           "verdict": "",
           "review": ""
         },
@@ -598,8 +598,8 @@
           "target": "mac-metal",
           "check": "python3 scripts/exact_baselines.py guard",
           "ask": "Does the full verifier record pass both native matrices and all four Chrome sets against the approved replacements using the existing byte and exposure comparisons? Do the producer and owner logs give the cause and old/new hashes, with registry pin and refresh changes confined to the sets authorized and affected under the exit Sun ruling?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP17/VERIFICATION.md",
           "verdict": "",
           "review": ""
         }
