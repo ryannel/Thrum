@@ -68,7 +68,7 @@ impl ExitNight {
     fn aerial_gain(self) -> f32 {
         // Bring the existing distance-dependent in-scatter out from under
         // the nearly cancelling ground transmission. Leave terminal sky alone.
-        1.0 + 2.4 * self.weight
+        1.0 + 3.0 * self.weight
     }
 
     fn incident_policy(self, toward_sun_y: f32) -> (f32, f32) {
@@ -79,7 +79,7 @@ impl ExitNight {
         if self.weight == 0.0 {
             (compensation, -5.1)
         } else {
-            (compensation + 1.4 * self.weight, -5.1 - 2.9 * self.weight)
+            (compensation + 1.8 * self.weight, -5.1 - 3.4 * self.weight)
         }
     }
 }
@@ -1352,8 +1352,8 @@ mod tests {
         let mut previous = (stock_limit, stock_gain);
         for step in 1_u16..=100 {
             let ((_, limit), gain) = policy(-0.2 - f32::from(step) / 800.0, true);
-            assert!(limit <= previous.0 && previous.0 - limit < 0.055);
-            assert!(gain >= previous.1 && gain - previous.1 < 0.05);
+            assert!(limit <= previous.0 && previous.0 - limit < 0.065);
+            assert!(gain >= previous.1 && gain - previous.1 < 0.06);
             previous = (limit, gain);
         }
         assert_eq!(previous, (full_limit, full_gain));
