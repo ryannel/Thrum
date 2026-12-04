@@ -81,7 +81,7 @@ fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
     // The test only needs the declaration, not Cargo metadata or a checkout.
     let graph = Graph {
         packages: vec![Package {
-            name: "thrum".into(),
+            name: "thrum-engine".into(),
             folder: "crates/thrum".into(),
             dependencies: Vec::new(),
         }],
