@@ -396,10 +396,6 @@ fn numbered_window_admission_retired_target_submits_work_posted_by_its_tick_on_m
 }
 
 #[test]
-#[allow(
-    clippy::print_stderr,
-    reason = "record the controlled admission rows in the item proof"
-)]
 fn numbered_window_admission_distinguishes_held_reports_from_busy_render_slots() {
     use super::{NumberedFrameAdmission, SurfaceStatus, TargetLeadStatus, numbered_window_refusal};
 
@@ -444,9 +440,7 @@ fn numbered_window_admission_distinguishes_held_reports_from_busy_render_slots()
         ),
         (2, 0, true, TargetLeadStatus::Future, false, None),
     ];
-    for (index, (pending_reports, rendering, render_slot_available, lead, served, expected)) in
-        rows.into_iter().enumerate()
-    {
+    for (pending_reports, rendering, render_slot_available, lead, served, expected) in rows {
         let capacity = NumberedFrameAdmission {
             pending_reports,
             rendering,
@@ -461,10 +455,6 @@ fn numbered_window_admission_distinguishes_held_reports_from_busy_render_slots()
         if matches!(disposition, Some(SurfaceStatus::TimingReportsFull)) {
             assert!(render_slot_available);
         }
-        eprintln!(
-            "request={} lead={lead:?} interval_served={served} capacity={capacity:?} disposition={disposition:?}",
-            index + 1
-        );
     }
 }
 
