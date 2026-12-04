@@ -280,7 +280,9 @@ pub(in crate::synthetic) fn assert_history_rescale(
         bytes[..2].try_into().expect("R16 exposure"),
     ))
     .to_f32();
-    let expected_exposure = 1.0 / (current_p * current_inverse);
+    // The provider-only MetalFX texture carries two stops less gain than the
+    // C07 sample. The history test below still uses C07's actual storage scale.
+    let expected_exposure = 0.25 / (current_p * current_inverse);
     assert!(
         (actual_exposure - expected_exposure).abs() < expected_exposure * 0.002,
         "resolved exposure {actual_exposure} vs {expected_exposure}"

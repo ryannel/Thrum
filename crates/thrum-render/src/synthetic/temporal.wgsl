@@ -7,10 +7,11 @@
 fn rescale_storage(value: f32, previous_p: f32, current_p: f32) -> f32 {
     return value * (current_p / previous_p);
 }
-// The inverse gain is the reciprocal of tone exposure. p belongs to this
-// immutable GPU sample, never a delayed CPU estimate of the meter.
+// This R16Float texture belongs to MetalFX, not tone or TAAU. Bias its gain
+// by two stops before native encode (see WORKING_PRE_EXPOSURE in scaler.rs).
+// The same immutable C07 sample still determines each frame's gain ratio.
 @fragment fn resolve() -> @location(0) f32 {
-    return rescale_storage(1.0 / exposure.values.y, exposure.values.x, 1.0);
+    return rescale_storage(0.25 / exposure.values.y, exposure.values.x, 1.0);
 }
 @group(0) @binding(1) var depth: texture_depth_2d;
 @group(0) @binding(2) var motion: texture_2d<f32>;

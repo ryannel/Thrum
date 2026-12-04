@@ -10,6 +10,13 @@ use objc2::{
 use objc2_metal::MTLPixelFormat;
 use std::time::Duration;
 
+// MetalFX uses this divisor in its working exposure, then writes colour back
+// in the input's stored domain. Use it with the quarter-gain texture prepared
+// in temporal.wgsl. The gain reduction avoids overflow on bright stored
+// texels that scalar pre-exposure alone did not prevent. Keep both constant
+// biases across frames so the GPU sample still supplies the history ratio.
+const WORKING_PRE_EXPOSURE: f32 = 428.0;
+
 // The iOS Simulator SDK omits MetalFX. Keep the prepared TAAU path linkable.
 #[cfg(not(target_abi = "sim"))]
 #[expect(
@@ -181,7 +188,7 @@ impl Scaler {
             let _: () = msg_send![scaler, setMotionVectorScaleY: motion_scale];
             let _: () = msg_send![scaler, setJitterOffsetX: jitter_x];
             let _: () = msg_send![scaler, setJitterOffsetY: jitter_y];
-            let _: () = msg_send![scaler, setPreExposure: 1.0_f32];
+            let _: () = msg_send![scaler, setPreExposure: WORKING_PRE_EXPOSURE];
             let _: () = msg_send![scaler, setDepthReversed: Bool::YES];
             let reset = Bool::new(reset);
             let _: () = msg_send![scaler, setReset: reset];
