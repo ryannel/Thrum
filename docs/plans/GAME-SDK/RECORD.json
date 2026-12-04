@@ -3795,7 +3795,37 @@
     },
     "WP34": {
       "definitions": "8bf094ef70425c9d1279c747cf6a68dfe4042636cf845b69b43dac2f035f6fe5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "44760a3b35e5b9dcf603478bfc96c34ca0567d49",
+          "review": ".orchestrate/evidence/GAME-SDK/WP34-review.md",
+          "items": {
+            "WP34.1": "pass",
+            "WP34.2": "pass",
+            "WP34.3": "pass",
+            "WP34.4": "pass",
+            "WP34.5": "pass"
+          },
+          "summary": "WP34 passes all five items. The default Mac capture writer round-tripped two submitted game frames byte for byte, and the target graphs confine the SHA-2 assembly request to iOS. The scheduled Linux and Windows type-checks passed, and the archive-built game visibly steered on Mac Metal and Chrome WebGPU with the required manifests.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 76709,
+            "cached": 1320576,
+            "output": 8715,
+            "turns": 1
+          },
+          "at": "2026-12-04T23:12:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 8 Must Fix ",
@@ -3830,6 +3860,13 @@
           "output": 30430,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "44760a3b35e5b9dcf603478bfc96c34ca0567d49",
+        "review": ".orchestrate/evidence/GAME-SDK/WP34-review.md",
+        "checked": "d94dcaae2ec68b62aecc82bf68dc1c1a132bf3ae",
+        "at": "2026-12-04T23:12:34Z"
       }
     },
     "WP13": {
