@@ -1583,3 +1583,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   fixed-floor estimate to the authored-light preparation count. The Metal and hardware Chrome
   proofs cover the scale step and the clear-Sun stock and candidate frames.
   [Review follow-up evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP19/REVIEW-FIXES.md)
+
+- 2026-12-04 WP20 traced the held lookout's low-Sun step to the last cascade truncating a 30–33 texel ridge penumbra to eight.
+  The candidate widens that read where the map has room and leaves near contact shadows and the scene's horizon in place.
+  The held ground and rock transition and the clear/hidden west stops were verified on Portable Metal, Apple Tile and hardware Chrome.
+  The existing default and exact baselines are unchanged. [Target evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP20/README.md) ·
+  [APPLE-TILE WP17 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP20/APPLE-TILE-WP17.md)
