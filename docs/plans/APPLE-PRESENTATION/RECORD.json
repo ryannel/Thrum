@@ -2630,7 +2630,34 @@
     },
     "WP22": {
       "definitions": "8aab664e351773f59ba73af0f73ea767f33141f8646f4710af1340b8bfbbab67",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "121121fd195e7bdc7e84572ce786af24a21723eb",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP22-review.md",
+          "items": {
+            "WP22.1": "pass",
+            "WP22.2": "pass"
+          },
+          "summary": "WP22 passes both items. On the M3 Max, the submitted H=2 sunset shows a compact bright disk against a warm sky. The same 32 positions that previously held one RGB value now span ten ordered peak levels, including three inside the disk, and the noon glint, twilight reflection and night silhouettes retain their shape.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 110695,
+            "cached": 2953600,
+            "output": 13143,
+            "turns": 1
+          },
+          "at": "2026-12-04T22:03:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "APPLE-PRESENTATION WP22 needs something no plan provides yet. The builder wrote: Repair MetalFX reconstruction so the cl",
@@ -2661,6 +2688,13 @@
           "output": 62842,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "121121fd195e7bdc7e84572ce786af24a21723eb",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP22-review.md",
+        "checked": "f2026700a41ed776ed1b7f59abac75023401015e",
+        "at": "2026-12-04T22:03:55Z"
       }
     },
     "WP23": {
