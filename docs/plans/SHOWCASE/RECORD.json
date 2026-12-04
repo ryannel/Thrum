@@ -454,12 +454,12 @@
       }
     },
     "WP8": {
-      "definitions": "ee4580ff71570369e9afad6d7e2dbf1aa78ed9f3b8625b60b8a27859e9384ea8",
+      "definitions": "55ecc5558bf1cd897ef536ed6f2994b7a0d7eeb03f6e9c37a0cf25a649dcf53c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
-        "at": "2026-12-04T06:01:35Z"
+        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
+        "at": "2026-12-04T23:07:00Z"
       }
     },
     "WP9": {
@@ -1233,11 +1233,15 @@
     {
       "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisions to route' in .orchestrate/evidence/SHOWCASE/WP8-handoff.md (working folder), and the branch is build/showcase-f70e1611 at ed06237cfac9. (1) A Sun scene-storage policy that keeps the bright disk and dark detail, with a ruling on the pinned exact-reference changes. ATMOSPHERE owns this, and APPLE-TILE must review the reference refresh. (2) Preserving clear-Sun detail through the Apple display curve at headroom two. APPLE-PRESENTATION owns this. (3) The low-Sun lighting step, as the handoff describes it. (4) Whether numbered Mac display-link admission may hold three pending timing reports, or needs an alternative within the current bound. PLATFORM-RUNTIME-MAC and APPLE-PRESENTATION own this. Decide each within the approved designs where you can. Turn each into work for its owning module, as items or work packages, so builders can fix it. Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land. If a decision changes a C4 contract or the owner's vision, leave it as a decides: human ask with your recommendation.",
       "at": "2026-12-04T06:01:35Z"
+    },
+    {
+      "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SDR highlight and lighting fixes before SHOWCASE can retest the five open items. The builder's handoff, .orchestrate/evidence/SHOWCASE/WP8-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/showcase-29afac37 at ccf6279a8b7a, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP8: builder: <where the plan provides it>`.",
+      "at": "2026-12-04T23:07:00Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T06:01:35Z"
+    "at": "2026-12-04T23:07:00Z"
   },
   "design_history": [
     {
