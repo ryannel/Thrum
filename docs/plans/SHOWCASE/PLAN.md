@@ -67,11 +67,17 @@ uses layout `552bb1dfb470` with the same flythrough, cooked root and generation.
 [WP10 receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json) ·
 [WP8 checkpoint receipt](../../../.orchestrate/evidence/SHOWCASE/WP8/culling-integrated/build-layout-route.json)
 
-For WP8.8, take the build identity and the layout and flythrough hashes from the integrated release
-named in the exit record. Cite culling receipts for that build and those hashes, repeating the comparison
-where the receipts cover an earlier build or different inputs. On Apple Metal, Portable Metal and
-hardware Chrome, each arm must match Direct and draw the manifest hash and generation pinned by the
-release flythrough.
+For WP8.8, identify the integrated exit build and hash its exit layout and flythrough. For each row,
+cite a culling receipt with that build identity and both hashes. Rerun the comparison on the release
+for any row without a matching receipt.
+
+| Release row | Required equality to Direct |
+|---|---|
+| Apple Metal and Portable Metal, each measured separately | Frustum, Occlusion and DirectControl match bucket-ordered Direct on every submitted exit flythrough frame. |
+| Hardware Chrome | Default, Frustum and Occlusion match Direct at all six exit flythrough checkpoints. |
+
+For each arm, including Direct, retain the manifest hash and generation reported by its draws alongside
+the equality result. Both values must match the publication pinned by the release flythrough.
 
 Carry the other checkpoint receipts forward with their build identities and repeat affected evidence
 where integration changes its subject. Retain the prior Chrome callback, full-screen and startup

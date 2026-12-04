@@ -474,6 +474,8 @@
 - 2026-12-04 The owner asked, “Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land.” WP8 now waits on the six named owner packages and resumes from ed06237cfac9 with the earlier receipts. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
 - 2026-12-04 Design review, Must Fix 1. The WP8 handoff now links both culling receipts and identifies
   their layouts. WP10’s historical layout (`e97c2b1981d4`) and the resumed WP8 layout (`552bb1dfb470`)
-  share the flythrough, cooked root and generation. For WP8.8 the builder uses the integrated release
-  to select or retake the per-arm comparisons on both Mac recipes and hardware Chrome.
+  share the flythrough, cooked root and generation. The WP8.8 handoff now tells the builder to retake
+  any row missing a receipt for the exit build and both hashes. It names the arms compared to Direct
+  on every submitted frame of each Mac recipe and at the six Chrome checkpoints, and requires the
+  drawn manifest hash and generation from each arm, including Direct.
   [WP8 handoff in the plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)
