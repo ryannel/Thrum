@@ -378,7 +378,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The Mac window admits numbered frames while completed renders await timing readback (PLATFORM-RUNTIME-MAC WP5): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
+- The Mac window admits numbered frames while completed renders await timing readback (PLATFORM-RUNTIME-MAC WP5): Ready for Review · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Ground and props light continuously as the low Sun crosses the lookout (ATMOSPHERE WP20): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - An agent sees into a running game and drives it through `thrum mcp`, with pictures (GAME-SDK WP32): Not Started · [plan](GAME-SDK/PLAN.md)
@@ -475,14 +475,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The ground itself gets wet: paving and earth darken as the rain starts, a sheen gathers in the paving's joints and mirrors what stands on it, the ground under the roof stays dry, sand is dark where waves have run, and it dries sheen first and darkness last (PUDDLES WP5), 27 Nov · review `.orchestrate/evidence/PUDDLES/WP5-review.md` (cleared)
 - Through a day mist forms after dusk and burns off in the morning, haze runs from crisp to murky, and a visitor sets them, on the Mac and in Chrome (CLOUDS WP16), 27 Nov · [review](../../.orchestrate/evidence/CLOUDS/WP16-review.md)
 - The long tests pass again: the output-scale device test passes beside the other tests of its binary (APPLE-PRESENTATION WP19), 27 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP19-review.md` (cleared)
-- A launch setting draws the valley below the window's pixel size and the display scales it to fill, with no hitch at the change (APPLE-PRESENTATION WP18), 27 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP18-review.md` (cleared)
 
 ## All modules
 
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP5 of 6 · Not Started |
+| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP5 of 6 · Ready for Review |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17 | Waiting: On Dependency, ATMOSPHERE:WP20 |
