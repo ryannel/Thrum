@@ -2800,6 +2800,32 @@
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix ",
         "at": "2026-12-02T06:34:22Z"
+      },
+      "ready_for_review": {
+        "commit": "6dc5112fe850d1b27efa93d34d6f7cdd04a26d1f",
+        "checked": "6dc5112fe850d1b27efa93d34d6f7cdd04a26d1f",
+        "at": "2026-12-04T16:44:19Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 548955,
+          "cached": 131151616,
+          "output": 156262,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 548955,
+          "cached": 131151616,
+          "output": 156262,
+          "turns": 3
+        }
       }
     },
     "WP28": {

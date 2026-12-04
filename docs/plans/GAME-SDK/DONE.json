@@ -1205,7 +1205,7 @@
     {
       "id": "WP24",
       "name": "`thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Bevy on crates.io: one line and a list of features, a reference on docs.rs, and a first build from the registry that needs nothing else. Held to what Cargo itself checks when it packages a crate. The look of the game is WP3's and is not judged again.",
       "items": [
         {
