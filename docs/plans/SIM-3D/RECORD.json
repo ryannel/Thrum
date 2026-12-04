@@ -3,12 +3,14 @@
   "design": {
     "verdict": "ok",
     "by": "review_limit",
-    "hash": "06ae42b498c0673c074f39dac3cdef5e5671338481ace82e4de9744be18d9fb0",
+    "hash": "be57c375a514ea1207b31667d55144a9504ee19b65a7aa02f5a97c7f273854c8",
     "after": [
       ".orchestrate/evidence/SIM-3D/design-review-7.md",
       ".orchestrate/evidence/SIM-3D/design-review.md"
     ],
-    "at": "2026-11-29T14:05:39Z"
+    "at": "2026-12-04T14:39:18Z",
+    "unreviewed_revision": "81d37098dcfeebc34852df417e3a7e65a1e0d8a9",
+    "reason": "approved by the round limit without another design review"
   },
   "work_packages": {
     "WP1": {
@@ -1067,6 +1069,16 @@
         "checked": "e038d4d3b5a13fe3109c1cdabb87fb1e3fa4f338",
         "at": "2026-11-29T19:52:35Z"
       }
+    },
+    "WP6": {
+      "definitions": "7a5b1bec156affa53df0fceb67c823fae32c5e28c67f1e4de2eeaf937197574f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
+        "at": "2026-12-04T14:39:18Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1109,11 +1121,15 @@
     {
       "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-29T14:05:39Z"
+    },
+    {
+      "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/NEXT-GOAL-RACER-GAME.md (read it first; it quotes the owner's choices). Owner answers in chat: build starts AFTER V1 exits; local split screen on Xbox controllers; the bar is a fun, designed game; the racer is the showcase centrepiece (Thrum's sky, atmosphere, terrain, and the visual modules now held visual-last). Like the swarm game, the game lives in its own repository as an outside SDK user; this task plans only Thrum's side. Add to the module list the engine capabilities the racer needs that Thrum lacks (verify against the code and existing modules: gamepad input on Mac and Chrome, several viewports/cameras per frame at split-screen cost, terrain and scenery streaming at racing speed, track-constrained craft movement with collisions and damage, speed effects, engine and impact audio), as new modules or work packages, each depending on the V1 exit (SHOWCASE WP8) so nothing starts before it. Reuse existing contracts and modules; change them only with their producers and consumers. Do not release the visual-last or MATCH-HOSTING holds; note in the plan where the racer will need the held visual modules so the owner can release them after V1. List any default from the goal document you change, with reasons, for the owner.",
+      "at": "2026-12-04T14:39:18Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T14:05:39Z"
+    "at": "2026-12-04T14:39:18Z"
   },
   "design_history": [
     {
@@ -1316,6 +1332,19 @@
         "turns": 1
       },
       "at": "2026-11-29T14:03:17Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "06ae42b498c0673c074f39dac3cdef5e5671338481ace82e4de9744be18d9fb0",
+      "after": [
+        ".orchestrate/evidence/SIM-3D/design-review-7.md",
+        ".orchestrate/evidence/SIM-3D/design-review.md"
+      ],
+      "at": "2026-11-29T14:05:39Z",
+      "items_owed": [
+        "WP6"
+      ]
     }
   ]
 }

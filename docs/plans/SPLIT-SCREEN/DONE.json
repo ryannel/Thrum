@@ -22,7 +22,7 @@
         },
         {
           "id": "WP1.2",
-          "statement": "Capture moving and stationary cameras side by side under the same sky, first together and then beyond one another’s culling and shadow coverage. Compare each half to its own single-camera control at the same extent.",
+          "statement": "Capture moving and stationary cameras side by side under the same sky, first together and then beyond one another\u2019s culling and shadow coverage. Compare each half to its own single-camera control at the same extent.",
           "target": "mac-metal",
           "inspect": "Inspect T2 fixed and realtime views. 1. Does each half read as a complete independently lit V1 scene? 2. Does each show its own landmarks, sky, shadows and haze as its control does? 3. Through an odd-width resize and a cut on just one side, do both halves keep correct framing without stale trails or a gap at the divider?",
           "builder_result": "open",
@@ -32,7 +32,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "Capture moving and stationary cameras side by side under the same sky, first together and then beyond one another’s culling and shadow coverage. Compare each half to its own single-camera control at the same extent.",
+          "statement": "Capture moving and stationary cameras side by side under the same sky, first together and then beyond one another\u2019s culling and shadow coverage. Compare each half to its own single-camera control at the same extent.",
           "target": "chrome-webgpu",
           "inspect": "Inspect T2 fixed and realtime views. 1. Does each half read as a complete independently lit V1 scene? 2. Does each show its own landmarks, sky, shadows and haze as its control does? 3. Through an odd-width resize and a cut on just one side, do both halves keep correct framing without stale trails or a gap at the divider?",
           "builder_result": "open",
@@ -40,7 +40,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
@@ -54,7 +56,7 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "Opposing sticks, independent analog triggers and simultaneous button edges reach the two assigned players for the same tick. A modal consumes only its owner’s bindings. Focus loss and disconnect clear held values; reclaiming one seat preserves the other. The one-pad control can run with a bot.",
+          "statement": "Opposing sticks, independent analog triggers and simultaneous button edges reach the two assigned players for the same tick. A modal consumes only its owner\u2019s bindings. Focus loss and disconnect clear held values; reclaiming one seat preserves the other. The one-pad control can run with a bot.",
           "target": "mac-metal",
           "check": "rg -q 'mod local_pads;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^local_pads::/)' --no-tests=fail",
           "builder_result": "open",
@@ -82,7 +84,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",
@@ -93,7 +97,7 @@
         "GAME-SDK:WP18",
         "AUDIO:WP4"
       ],
-      "quality_bar": "A sustained pitched loop and an isolated impact in AUDIO’s device output tap are the controls for what the combined output receives.",
+      "quality_bar": "A sustained pitched loop and an isolated impact in AUDIO\u2019s device output tap are the controls for what the combined output receives.",
       "items": [
         {
           "id": "WP3.1",
@@ -108,7 +112,7 @@
         },
         {
           "id": "WP3.2",
-          "statement": "Run cooked tones and an identifiable impact through the target’s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
+          "statement": "Run cooked tones and an identifiable impact through the target\u2019s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
           "target": "mac-metal",
           "inspect": "Inspect the tap and event records. 1. Do the two loops vary independently without restarting on each update? 2. Is the shared impact present once and can both players receive local feedback when far apart? 3. Does recovery restore the continuous sources without replaying the old impact?",
           "builder_result": "open",
@@ -118,7 +122,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "Run cooked tones and an identifiable impact through the target’s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
+          "statement": "Run cooked tones and an identifiable impact through the target\u2019s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
           "target": "chrome-webgpu",
           "inspect": "Inspect the tap and event records. 1. Do the two loops vary independently without restarting on each update? 2. Is the shared impact present once and can both players receive local feedback when far apart? 3. Does recovery restore the continuous sources without replaying the old impact?",
           "builder_result": "open",
@@ -126,7 +130,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
@@ -156,7 +162,7 @@
           "id": "WP4.2",
           "statement": "One world serves two divergent cameras, screen-local HUDs and streamed scenery. Switching from one player with a bot to the two-player configuration requires no second rules implementation.",
           "target": "mac-metal",
-          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover’s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
+          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover\u2019s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -166,13 +172,15 @@
           "id": "WP4.3",
           "statement": "One world serves two divergent cameras, screen-local HUDs and streamed scenery. Switching from one player with a bot to the two-player configuration requires no second rules implementation.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover’s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
+          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover\u2019s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
@@ -187,7 +195,7 @@
           "id": "WP5.1",
           "statement": "An SDK frame function varies bounded motion blur and camera shake independently per view. Record motion at cruise, boost, impact and cut, and a matched effects-off control with world digests and GPU pass timings.",
           "target": "mac-metal",
-          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player’s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
+          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player\u2019s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -197,13 +205,15 @@
           "id": "WP5.2",
           "statement": "An SDK frame function varies bounded motion blur and camera shake independently per view. Record motion at cruise, boost, impact and cut, and a matched effects-off control with world digests and GPU pass timings.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player’s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
+          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player\u2019s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",
@@ -213,7 +223,7 @@
         "SHOWCASE:WP8",
         "APPLE-PRESENTATION:WP17"
       ],
-      "quality_bar": "The 4 December goal sets the bar: full screen at the display’s refresh, with smoothness judged by the owner. The V1 sunset sets the sky and terrain reference.",
+      "quality_bar": "The 4 December goal sets the bar: full screen at the display\u2019s refresh, with smoothness judged by the owner. The V1 sunset sets the sky and terrain reference.",
       "items": [
         {
           "id": "WP6.1",
@@ -239,7 +249,7 @@
           "id": "WP6.3",
           "statement": "The owner tries two physical Xbox controllers on native Mac and Chrome, including disconnect and reclaim, and judges full-screen smoothness and whether both players can distinguish their engine and impact cues.",
           "target": "mac-metal",
-          "inspect": "Record the owner’s observations for each target. 1. Can both steer and boost independently after connection and reclaim? 2. Is the motion smooth at full screen? 3. Can both hear the response to throttle and impacts?",
+          "inspect": "Record the owner\u2019s observations for each target. 1. Can both steer and boost independently after connection and reclaim? 2. Is the motion smooth at full screen? 3. Can both hear the response to throttle and impacts?",
           "needs": {
             "type": "human_feedback",
             "what": "One sitting with two connected Xbox controllers and sound on, for Mac and Chrome."
@@ -249,7 +259,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

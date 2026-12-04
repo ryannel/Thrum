@@ -592,7 +592,7 @@
         "SHOWCASE:WP8",
         "SIM-3D:WP3"
       ],
-      "quality_bar": "The V1 valley sets the ground and scenery quality. Successive bends remain continuous at the fixture’s authored maximum speed on both targets.",
+      "quality_bar": "The V1 valley sets the ground and scenery quality. Successive bends remain continuous at the fixture\u2019s authored maximum speed on both targets.",
       "items": [
         {
           "id": "WP10.1",
@@ -625,7 +625,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
