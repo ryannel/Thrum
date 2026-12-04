@@ -322,6 +322,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - MATCH-HOSTING assumes: a game says its own website address, on the line where it names the match service. The invite link is that address with the code. The service is not told it. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: Linux is proved on the architecture this Mac's containers run, arm64. A rented machine of another architecture runs the same conformance first, as the opening step of WP4. ([plan](MATCH-HOSTING/PLAN.md))
 - SPLIT-SCREEN assumes: the engine fixture uses 100 m/s cruise and 200 m/s boost at 60 ticks/s. The game sets its speeds in its own design. ([plan](SPLIT-SCREEN/PLAN.md))
+- SPLIT-SCREEN assumes: on a shared output, the screen selected as listener supplies the shown volume and pitch for every entity sound. ([plan](SPLIT-SCREEN/PLAN.md))
 - A name in the glossary waits for your agreement: Game SDK (the planner chose the name and the crate's name, `thrum`)
 - A name in the glossary waits for your agreement: Scene (the planner chose this meaning for game code)
 - A name in the glossary waits for your agreement: Rule (the planner chose "rule" over "system" and "behaviour" for game code)
