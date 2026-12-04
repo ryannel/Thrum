@@ -176,3 +176,6 @@
   [Target records and review controls](../../../.orchestrate/evidence/SIM-3D/WP5/review-follow-up.md).
 
 - 2026-12-04 “track-constrained craft movement with collisions and damage” (planning request). WP6 supplies the guided move and contacts after SHOWCASE WP8. The outside game owns damage rules.
+- 2026-12-04 Revised WP6 to retest rival paths after a stop, check intermediate steering and corridor taper,
+  and verify the impact normal and relative closing speed delivered to the damage rule.
+  [Changes for each review finding](../../../.orchestrate/evidence/SIM-3D/design-revision-2026-12-04.md).

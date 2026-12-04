@@ -950,15 +950,42 @@ a missing measurement or a missing `SIM-2D` figure:
 Provide a deterministic move along an authored 3D course with continuous lateral line choice and a permitted
 hover-height range. Cook connected segments with cumulative distance, a continuous local frame and corridor
 limits. Store segment identity, progress and offsets with the mover. Advance along connected segments, including
-the lap seam. A nearby section at a crossing is reachable only through its authored connection. Steering
-approaches a lateral limit smoothly. Following a clear bend must not generate a wall impact each tick.
+the lap seam. A nearby section at a crossing is reachable only through its authored connection.
 
-Advance the proposed motion through the existing fixed collision and moving collider index. Divide the travelled
-arc at segment boundaries and as needed for curvature, sweep limits and the declared craft size. Sweep each leg,
-including relative motion against a rival; resolve the earliest contact with stable ties. Commit the resolved
-pose and progress together. Reject an unsupported course, profile or step before mutation. Contacts report
-identity, tick, direction and closing speed so game rules can reduce durability and change thrust or handling.
-Authoritative damage, tuning and lap rules belong to the game. In the shared fixture use 100 and 200 m/s at 60
-ticks/s, with a 0.25 m hazard between tick endpoints. Compare tick state and ordered impacts through a bend, a
-crossing, a thin hazard and two crossing movers. Record tick cost separately from rendering. [Consumer and
-gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).
+The game supplies a signed lateral request in the local frame. Apply it continuously across the corridor,
+tapering outward travel to zero as the available clearance tends to zero. The game chooses its steering
+response. Following a clear bend, including its lateral limit, produces no wall impact.
+
+**One resolution for the tick.** Before committing any pose, the caller supplies the tick-start state, shape
+and requested motion of each participating mover together. The SIM-3D guided move constructs their proposed
+timed legs in reusable tick scratch, splitting the arc at segment boundaries and as needed for curvature,
+sweep limits and craft size. Sweep these legs against fixed collision. For rivals, use the [path boxes and
+two-motion pair sweep](#4-the-collider-index) on the proposed paths, sweeping both shapes over the common
+time interval of each pair of legs. The original boxes remain conservative when a path stops early.
+
+Resolve the earliest fixed or rival contact in tick time, breaking ties by stable collider identity. A fixed
+hit stops its mover. A rival hit stops both participants. At that fraction replace each newly stopped mover's
+remaining legs with a stationary leg at the reached pose through tick end. Discard its pending contacts and
+resweep its candidate pairs over the remaining time against their current legs, including rivals that can
+now hit the stopped shape. Consume each stopping contact once. When no further mover stops, return the resolved
+poses, segment progress, offsets and ordered impacts together. The caller commits that result as one tick. An
+unsupported course, profile or step is rejected before mutation.
+
+Each impact identifies the participants and tick. Its unit normal points out of the struck shape toward the
+mover. At contact, before applying the stop, `approach_speed` is the dot product of that normal with the
+struck shape's leg velocity minus the mover's leg velocity, in world units per second. Fixed collision and
+a stationary leg have zero velocity. This is the [SDK hit convention](../GAME-SDK/DESIGN.md).
+Damage, tuning and lap rules belong to the game.
+
+**WP6 fixture at 60 ticks/s.** The following comparisons use the public guided move.
+
+| Case | Expected observation |
+|---|---|
+| Banked bend, lap seam and track crossing at 200 m/s | From the same centred start, neutral, quarter, half and full outward input give strictly ordered local offsets at the same tick in the bend, before saturation. Each run stays in the corridor and follows the authored connections through the seam and crossing without impacts. |
+| Outer limit of the clear bend | Repeat one tick with the same outward request from the interior, inside the taper and at the limit. Choose a request whose full interior displacement fits in the clearance at the taper sample. The taper sample advances outward by less than the interior sample and more than zero. At the limit the outward displacement is zero. All three advance along the bend without impact. |
+| Right-angle crossing | Two spheres of radius 0.2 m at 200 m/s would pass through the intersection together halfway through the tick. Both stop at their first shared impact. Repeat with a 0.25 m barrier between endpoints on one approach, positioned to stop its mover 0.8 m short of the intersection. Only the barrier impact is reported. The other mover finishes its leg. |
+| Impact fields on straight legs | For a 200 m/s mover catching a 100 m/s rival along +X, the mover sees a −X normal and a closing speed of 100 m/s. For a 200 m/s mover hitting a stationary barrier head-on along +Z, it sees −Z and 200 m/s. Read the fields delivered to the fixture's damage rule, to profile precision. |
+
+The fixture applies damage once per impact and changes acceleration on the following tick. Compare resolved
+tick state and ordered impacts on replay and between Mac and Chrome. Record tick cost separately from rendering.
+[Consumer and gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).

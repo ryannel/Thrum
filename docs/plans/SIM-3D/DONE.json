@@ -950,10 +950,10 @@
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Two steering inputs take different legal lines at 200 m/s through a banked bend, the lap seam and a crossing. Neutral steering follows the clear course without impacts. A 0.25 m obstacle between 60 Hz tick endpoints stops the mover and two crossing movers report their first contact. The fixture applies damage once and its next tick changes acceleration; replay repeats poses, contacts and damage.",
+          "statement": "At 60 Hz the banked-bend fixture gives strictly ordered offsets for neutral, quarter, half and full steering before saturation. All four traverse the authored seam and crossing inside the corridor without hits. For the same outward request the interior, taper and limit samples advance along the bend with successively smaller lateral displacements, positive in the taper and zero at the limit. The open right-angle crossing stops both craft at one rival impact. Adding the thin barrier stops one craft short, reports only its barrier impact and lets the other finish. The catching mover's damage rule receives −X and 100 m/s for the +X overtake, and the barrier fixture receives −Z and 200 m/s for the +Z head-on hit. Damage applies once per impact, changes acceleration on the next tick and replays with identical poses, contacts and damage. Guard: the WP6 guided-course CPU fixture.",
           "target": "mac-metal",
-          "check": "rg -q 'mod guided_course;' crates/thrum-sim3d/tests/it.rs && cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^guided_course::/)' --no-tests=fail",
-          "ask": "Trace the resolved pose and progress after a blocked sweep at a segment boundary. Where does a rejected move leave the prior state intact, and where does the fixture own its damage rule?",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^guided_course::/)' --no-tests=fail",
+          "ask": "In the obstructed crossing, do both proposals come from the same tick-start state, and does the barrier stop replace the remaining motion before rival contacts are accepted? Trace pose and progress together at a blocked segment boundary, prior state on a rejected move, and damage ownership in the fixture.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -961,9 +961,9 @@
         },
         {
           "id": "WP6.2",
-          "statement": "Native and Wasm runs of the same headless fixture produce matching tick digests and ordered contacts, including a fast rival and a lap seam. Both record tick cost at the declared maximum speed.",
+          "statement": "Mac native and Chrome Wasm runs of the WP6 fixture agree on tick digests and ordered impact records through the banked bend, lap seam, open and obstructed crossings, overtake, head-on hit and first tick of altered acceleration. Both record simulation tick cost at 200 m/s separately from rendering. Record: the paired target traces and tick costs.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect the paired target records. 1. Do both runs identify the same course, speed, inputs and rule set? 2. Do all committed digests and impact identities agree including the altered acceleration after damage?",
+          "inspect": "Do the records identify the same course, inputs, speeds and rule set? Compare the committed digests and ordered impact identities, ticks, normals and closing speeds for the named cases. Do they match, including the digest after damage changes acceleration? Does each target give its own simulation tick cost at 200 m/s?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
