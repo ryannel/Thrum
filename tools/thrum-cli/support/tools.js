@@ -58,6 +58,8 @@ function reset() {
     replies.clear();
     subscriptions.clear();
     outbox = [];
+    settingsNodes.clear();
+    $("controls").replaceChildren();
     clearDetail();
 }
 async function pump() {
@@ -442,13 +444,18 @@ function setting(control) {
     row.className = "control";
     label.append(el("small", control.owner === "shared" ? "World · shared" : "This screen · local"));
     let widget, editing = false, current = control;
+    let writing = false, pending;
     const update = next => {
         current = next;
         value.textContent = next.text ?? shown(next.value);
-        if (editing || !widget) return;
+        if (editing || writing || !widget) return;
         if (next.kind === "toggle") widget.checked = next.value;
         else if (widget.value !== String(next.value)) widget.value = next.value;
     };
+    const write = (value, done) => send("set_setting", { key: control.key, value }, () => {
+        if (view === "settings") readSettings();
+        done?.();
+    });
     if (control.kind === "slider") {
         widget = el("input");
         widget.type = "range";
@@ -456,9 +463,24 @@ function setting(control) {
         widget.max = control.max;
         widget.step = control.step > 0 ? control.step : "any";
         label.append(el("small", `${control.min}–${control.max} ${control.display?.unit || ""}`));
+        // Keep the latest thumb position while a write is outstanding. Each admitted
+        // edit can step the world, so don't queue every pointer sample.
+        const flush = () => {
+            if (writing || pending === undefined) return;
+            writing = true;
+            const next = pending;
+            pending = undefined;
+            write(next, () => {
+                writing = false;
+                flush();
+            });
+        };
+        widget.oninput = () => {
+            pending = widget.valueAsNumber;
+            flush();
+        };
         widget.onpointerdown = () => { editing = true; };
-        // Release after the range's change event, including when dragged off the widget.
-        const endDrag = () => setTimeout(() => { editing = false; }, 0);
+        const endDrag = () => { editing = false; };
         widget.onlostpointercapture = endDrag;
         widget.onpointerup = endDrag;
         widget.onpointercancel = endDrag;
@@ -475,13 +497,9 @@ function setting(control) {
     if (widget) {
         widget.onblur = () => { editing = false; update(current); };
         widget.setAttribute("aria-label", control.label);
-        widget.onchange = () => {
-            const updated = control.kind === "toggle" ? widget.checked :
-                control.kind === "slider" ? widget.valueAsNumber : widget.value;
+        if (control.kind !== "slider") widget.onchange = () => {
             editing = false;
-            send("set_setting", { key: control.key, value: updated }, () => {
-                if (view === "settings") readSettings();
-            });
+            write(control.kind === "toggle" ? widget.checked : widget.value);
         };
     }
     row.append(label, widget || el("span"), value);

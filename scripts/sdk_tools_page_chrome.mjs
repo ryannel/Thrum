@@ -408,14 +408,15 @@ try {
     assert.deepEqual(settings.result.controls.map(({owner}) => owner).sort(), ["local", "local", "shared"]);
     const sharedControl = settings.result.controls.find(control => control.owner === "shared");
     assert.deepEqual([sharedControl.min, sharedControl.max, sharedControl.step], [0, 8, 1]);
-    const drag = async label => {
+    const sliderPointer = async label => {
         const rect = await inspect(`(() => {
             const b = document.querySelector('[aria-label="${label}"]').getBoundingClientRect();
-            return {x: b.left + b.width * 0.15, y: b.top + b.height / 2, end: b.left + b.width * 0.75};
+            return {left: b.left, width: b.width, y: b.top + b.height / 2};
         })()`);
-        for (const [type, x, buttons] of [["mousePressed", rect.x, 1], ["mouseMoved", rect.end, 1], ["mouseReleased", rect.end, 0]]) {
-            await tools.command("Input.dispatchMouseEvent", {type, x, y: rect.y, button: "left", buttons, clickCount: 1});
-        }
+        return (type, fraction) => tools.command("Input.dispatchMouseEvent", {
+            type, x: rect.left + rect.width * fraction, y: rect.y, button: "left",
+            buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1,
+        });
     };
     const sliderRead = label => `(() => {
         const input = document.querySelector('[aria-label="${label}"]');
@@ -425,7 +426,10 @@ try {
     const continuousDefault = await inspect(sliderRead("Status intensity"));
     assert.equal(continuousDefault.step, "any");
     assert(Math.abs(continuousDefault.value - 0.37) < 0.00001);
-    await drag("Status intensity");
+    const intensityPointer = await sliderPointer("Status intensity");
+    await intensityPointer("mousePressed", 0.37);
+    await intensityPointer("mouseMoved", 0.75);
+    await intensityPointer("mouseReleased", 0.75);
     const continuous = await wait(async () => {
         const latestSettings = await latest("message.result?.controls");
         const canonical = latestSettings?.result.controls.find(control => control.label === "Status intensity");
@@ -433,7 +437,47 @@ try {
         return canonical?.value > 0.5 && canonical.value < 0.9 && shown.value === canonical.value &&
             shown.output === canonical.text && shown;
     }, "continuous control round-trips as a fraction");
-    await drag("Crowd speed");
+    let readId = 0;
+    const status = async (request, extra) => {
+        const id = ++readId;
+        const initial = await pollDev("verification", [{id, request, ...extra}]);
+        return initial.find(event => event.id === id) || wait(async () =>
+            (await pollDev("verification")).find(event => event.id === id), request);
+    };
+    const nativePanel = () => JSON.parse(execFileSync(args[0], [args[2], "panel"], {encoding: "utf8"}));
+    const afterLabel = (rows, label) => rows[rows.findIndex(row => row.AXValue === label) + 1];
+    if (web) await game.evaluate("document.querySelector('#game-settings').open = true");
+    const panelSpeed = () => web
+        ? game.evaluate("document.querySelector('#tuning-speed').valueAsNumber")
+        : afterLabel(nativePanel(), "Crowd speed")?.AXValue;
+    const speedPointer = await sliderPointer("Crowd speed");
+    await speedPointer("mousePressed", 0.15);
+    const heldDrag = [];
+    for (const [fraction, expected] of [[0.38, 3], [0.87, 7]]) {
+        await speedPointer("mouseMoved", fraction);
+        const match = await wait(async () => {
+            const sent = await latest(`message.request?.key === 'tuning.speed' && message.request.value === ${expected}`);
+            if (!sent) return null;
+            const admission = await latest(`message.id === ${sent.request.id} && !message.request && !message.event`);
+            if (!admission) return null;
+            assert(!admission.error, admission.error);
+            const toolsValue = await inspect(sliderRead("Crowd speed"));
+            const panelValue = await panelSpeed();
+            if (toolsValue.value !== expected || parseFloat(toolsValue.output) !== expected ||
+                panelValue !== expected) return null;
+            const read = await status("resource", {name: "Crowd"});
+            assert.equal(read.result.observed_speed, expected);
+            assert.equal(read.result.observed_at?.[0] ?? read.result.observed_at, admission.tick);
+            return {sent, admission, read, toolsValue, panelValue};
+        }, `speed ${expected} admitted and visible in both panels before pointer release`);
+        heldDrag.push(match);
+        await screenshot(tools, `settings-held-${expected}`);
+        console.log("During one held drag: speed", expected, "shown in both panels and read by the rule at tick",
+            match.admission.tick);
+    }
+    assert(heldDrag[0].admission.tick < heldDrag[1].admission.tick);
+    await json("settings-held-drag.json", heldDrag);
+    await speedPointer("mouseReleased", 0.87);
     await inspect(`document.querySelector('[aria-label="Bright status"]').click()`);
     await find("toolsProof.filter(message => message.request?.request === 'set_setting').length >= 2");
     const updated = await wait(async () => {
@@ -449,13 +493,11 @@ try {
         panel = await game.evaluate(`JSON.parse(thrum.controls_json())`);
         assert.equal(panel.controls.find(control => control.label === "Crowd speed").value, speed);
         assert.equal(panel.controls.find(control => control.label === "Bright status").value, true);
-        await game.evaluate("document.querySelector('#game-settings').open = true");
         await screenshot(game, "game-panel");
     } else {
         panel = await wait(() => {
-            const rows = JSON.parse(execFileSync(args[0], [args[2], "panel"], {encoding: "utf8"}));
-            const afterLabel = label => rows[rows.findIndex(row => row.AXValue === label) + 1];
-            const slider = afterLabel("Crowd speed"), toggle = afterLabel("Bright status");
+            const rows = nativePanel();
+            const slider = afterLabel(rows, "Crowd speed"), toggle = afterLabel(rows, "Bright status");
             return slider?.AXRole === "AXSlider" && slider.AXValue === speed &&
                 slider.AXMinValue === 0 && slider.AXMaxValue === 8 &&
                 toggle?.AXRole === "AXCheckBox" && toggle.AXValue === 1 ? rows : null;
@@ -463,15 +505,11 @@ try {
     }
     await screenshot(tools, "settings");
     await json("settings.json", {settings, updated, settled: bright.record});
-    const status = async (id, request, extra) => {
-        const initial = await pollDev("verification", [{id, request, ...extra}]);
-        return initial.find(event => event.id === id) || wait(async () =>
-            (await pollDev("verification")).find(event => event.id === id), request);
-    };
-    const observed = await status(1, "resource", {name: "Crowd"});
+    const observed = await status("resource", {name: "Crowd"});
     assert.equal(observed.result.observed_speed, speed);
     const shared = await latest("message.request?.key === 'tuning.speed'");
     const admission = await latest(`message.id === ${shared.request.id} && !message.request && !message.event`);
+    assert.equal(shared.request.id, heldDrag.at(-1).sent.request.id, "release does not resubmit the same setting");
     assert.equal(observed.result.observed_at?.[0] ?? observed.result.observed_at, admission.tick);
     console.log("Shared speed read by the rule at its admission tick", admission.tick, "and drawn beside the local setting");
     await json("settings.json", {settings, updated, admission, observed, panel, settled: bright.record});
@@ -501,9 +539,9 @@ try {
     console.log("Continuous slider selected a fraction, and the last-focused control followed a game-panel edit");
     await call("Target.closeTarget", {targetId: tools.targetId});
     await sleep(3500);
-    const closedA = await status(2, "status");
+    const closedA = await status("status");
     await sleep(400);
-    const closedB = await status(3, "status");
+    const closedB = await status("status");
     assert.equal(closedA.result.profile_work, closedB.result.profile_work);
     assert(closedB.tick > closedA.tick);
     const closed = await capture("profile-closed");
