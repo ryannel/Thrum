@@ -2,7 +2,7 @@
 """Author the exit layout, cooked prop sources and sizing stand-ins."""
 import argparse
 import bisect
-from collections import Counter
+from collections import Counter, defaultdict
 import json
 import math
 import random
@@ -311,6 +311,94 @@ def balloon_flights(rng, terrain):
             yield [4, color, *position, 0, scale], authored
 
 
+def redistribute_far_scatter(entities, terrain, keys, first_broad_slot):
+    """Break up distant lines where the lookout sees a terrain fold edge-on."""
+    camera = json.loads((SOURCE / 'scene.json').read_text())['camera']
+    eye = camera['position_m']
+    focal = 360 / math.tan(math.radians(camera['vertical_fov_degrees'] / 2))
+    ground_bins = defaultdict(set)
+    view_bins = defaultdict(set)
+
+    def ground_cell(x, z):
+        return math.floor(x / 8), math.floor(z / 8)
+
+    def lookout_pixel(x, y, z):
+        # A level approximation of the 720-line lookout view is enough to
+        # guard spacing. World positions and terrain heights stay authoritative.
+        depth = eye[2] - z
+        return 640 + focal * (x - eye[0]) / depth, 360 - focal * (y - eye[1]) / depth
+
+    def view_cell(px, py):
+        return math.floor(px / 5), math.floor(py / 5)
+
+    def facing(x, y, z):
+        dx = (terrain.height(x + 2, z) - terrain.height(x - 2, z)) / 4
+        dz = (terrain.height(x, z + 2) - terrain.height(x, z - 2)) / 4
+        normal = (-dx, 1, -dz)
+        toward_eye = (eye[0] - x, eye[1] - y, eye[2] - z)
+        return (sum(a * b for a, b in zip(normal, toward_eye, strict=True))
+                / math.hypot(*normal) / math.hypot(*toward_eye))
+
+    def view_clear(slot, pixel):
+        px, py = pixel
+        if not (0 <= px <= 1280 and 280 <= py <= 435):
+            return True
+        cx, cy = view_cell(px, py)
+        for ix in range(cx - 1, cx + 2):
+            for iy in range(cy - 1, cy + 2):
+                for other in view_bins.get((ix, iy), ()):
+                    if other != slot:
+                        _, _, x, y, z, _, _ = entities[other]
+                        if math.dist(pixel, lookout_pixel(x, y, z)) < 4.2:
+                            return False
+        return True
+
+    def ground_clear(slot, x, y, z, scale):
+        if not clear_still_position(x, z, scale, keys):
+            return False
+        cx, cz = ground_cell(x, z)
+        for ix in range(cx - 4, cx + 5):
+            for iz in range(cz - 4, cz + 5):
+                for other in ground_bins.get((ix, iz), ()):
+                    if other != slot:
+                        _, _, ox, _, oz, _, other_scale = entities[other]
+                        if math.hypot(x - ox, z - oz) < max(25, .91 * (scale + other_scale)):
+                            return False
+        return all(abs(terrain.height(x + dx, z + dz) - y) <= 1.12 * scale
+                   for dx, dz in ((scale, 0), (-scale, 0), (0, scale), (0, -scale)))
+
+    for slot, (_, _, x, y, z, _, _) in enumerate(entities[COUNTS[1]:], COUNTS[1]):
+        ground_bins[ground_cell(x, z)].add(slot)
+        if z < -1100:
+            view_bins[view_cell(*lookout_pixel(x, y, z))].add(slot)
+
+    for slot in range(first_broad_slot, len(entities)):
+        mesh, color, x, y, z, yaw, scale = entities[slot]
+        if z > -1400 or slot in RAIN_BOULDERS:
+            continue
+        # Give each slot its own stream so earlier placement retries do not
+        # change the choices made for later props.
+        rng = random.Random(0xB530000 + slot)
+        keep = max(.02, min(1, (max(0, facing(x, y, z)) / .135) ** 2))
+        if rng.random() < keep:
+            continue
+        for _ in range(220):
+            nx = round(rng.uniform(-2450, 2080), 4)
+            nz = round(rng.uniform(-3700, -1475), 4)
+            ny = terrain.height(nx, nz)
+            acceptance = min(1, .03 + .97 * (max(0, facing(nx, ny, nz)) / .13) ** 2)
+            pixel = lookout_pixel(nx, ny, nz)
+            if (rng.random() > acceptance or not view_clear(slot, pixel)
+                    or not ground_clear(slot, nx, ny, nz, scale)):
+                continue
+            ground_bins[ground_cell(x, z)].remove(slot)
+            ground_bins[ground_cell(nx, nz)].add(slot)
+            view_bins[view_cell(*lookout_pixel(x, y, z))].remove(slot)
+            view_bins[view_cell(*pixel)].add(slot)
+            entities[slot] = [mesh, color, nx, round(ny, 4), nz, yaw, scale]
+            break
+
+
 def generate_layout(terrain, keys):
     rng = random.Random(0x76A11E7)
     entities, loops = map(list, zip(*balloon_flights(rng, terrain), strict=True))
@@ -327,12 +415,13 @@ def generate_layout(terrain, keys):
         sampled_yaw = round(rng.uniform(-math.pi, math.pi), 6)
         entities.append([mesh, color, x, round(terrain.height(x, z), 4), z,
                          sampled_yaw if yaw is None else yaw, scale])
+    first_broad_slot = COUNTS[1] + 680
     for index in range(len(entities), COUNTS[0]):
         if index in RAIN_BOULDERS:
             x, z, yaw, scale, color = RAIN_BOULDERS[index]
             entities.append([0, color, x, round(terrain.height(x, z), 4), z, yaw, scale])
             continue
-        close = index < COUNTS[1] + 680
+        close = index < first_broad_slot
         while True:
             if close:
                 px, pz, radius = rng.choice(NEAR_PATCHES)
@@ -387,6 +476,7 @@ def generate_layout(terrain, keys):
             prop[-2] = yaw
     assert not anchors, anchors
     shape_departure_patches(entities, terrain, keys)
+    redistribute_far_scatter(entities, terrain, keys, first_broad_slot)
     return {'entities': entities, 'loops': loops}
 
 

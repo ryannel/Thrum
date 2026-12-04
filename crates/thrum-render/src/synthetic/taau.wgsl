@@ -119,6 +119,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var low = vec3(1e30);
     var high = vec3(-1e30);
     let centre = textureLoad(colour,p,0).rgb;
+    var lower_rgb = vec3(1e30);
+    var upper_rgb = vec3(-1e30);
+    var has_sky_tap = false;
     var source = vec3(0.0);
     var source_weight = 0.0;
     for (var y = -1; y <= 1; y++) {
@@ -127,6 +130,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let z = textureLoad(depth,at,0);
             if z > front { front = z; nearest = at; }
             let sample = textureLoad(colour,at,0).rgb;
+            lower_rgb = min(lower_rgb,sample);
+            upper_rgb = max(upper_rgb,sample);
+            has_sky_tap = has_sky_tap || z == 0.0;
             let offset = vec2<f32>(f32(x),f32(y))-params.jitter.xy-phase_offset;
             let filter_weight = reconstruction_filter(offset.x)*reconstruction_filter(offset.y);
             source += (sample-centre)*filter_weight;
@@ -139,6 +145,10 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // centre, including when disocclusion leaves no usable temporal history.
     // The view-volume shader substitutes this expression before compilation.
     let filtered = max(vec3(0.0),centre+source/source_weight);
+    // Mitchell's negative lobes can create a dark or bright outline at a
+    // depth discontinuity. Bound mixed sky and geometry to its sampled RGB.
+    let edge_filtered = select(filtered,clamp(filtered,lower_rgb,upper_rgb),
+        has_sky_tap && front > 0.0);
     let velocity = textureLoad(motion,nearest,0).xy;
     let previous = output_pixel+velocity/render_per_output;
     let source_depth = textureLoad(depth,p,0);
@@ -157,7 +167,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Negative spatial lobes around an unoccluded solar sample can cancel
     // the sky radiance entirely. Use the original sky sample when a
     // high-contrast highlight drives the interpolant below its support.
-    let bounded_spatial = select(filtered, centre,
+    let bounded_spatial = select(edge_filtered, centre,
         sky && high.x > 32.0 * max(low.x, luminance_scale) && ycocg(filtered).x < low.x);
     let support = depth_confidence(old_depth,expected,sky);
     let nominal_history_weight = 0.97;
