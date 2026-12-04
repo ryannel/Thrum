@@ -1,8 +1,7 @@
 """Known-answer refresh joins without a display or GPU."""
-from bisect import bisect_left
 import unittest
 
-from mac_numbered_window_audit import RefreshIntervals
+from mac_numbered_window_audit import RefreshIntervals, calls_in_interval
 
 
 class RefreshJoinTests(unittest.TestCase):
@@ -26,10 +25,11 @@ class RefreshJoinTests(unittest.TestCase):
             dict(target=1.375, interval_start=1.25, first_interval_end=1.125),
         ])
         calls = [1.124, 1.125, 1.20, 1.25, 1.375]
-        start, end = intervals.for_request(1.375, 1.375, 1.32)
-        self.assertEqual(calls[bisect_left(calls, start):bisect_left(calls, end)], [1.25])
-        start, end = intervals.for_request(1.0, 1.125, 1.02)
-        self.assertEqual(calls[bisect_left(calls, start):bisect_left(calls, end)], [1.124])
+        bounds = intervals.for_request(1.375, 1.375, 1.32)
+        self.assertEqual(calls_in_interval(calls, calls, bounds), [1.25])
+        bounds = intervals.for_request(1.0, 1.125, 1.02)
+        self.assertEqual(calls_in_interval(calls, calls, bounds), [1.124])
+        self.assertIsNone(calls_in_interval(calls, calls, None))
 
     def test_legacy_replay_keeps_fixed_and_variable_gap_thresholds_distinct(self):
         callbacks = [dict(target=1.0), dict(target=1.203125)]

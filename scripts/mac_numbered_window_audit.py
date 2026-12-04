@@ -4,9 +4,8 @@ from bisect import bisect_left
 from collections import Counter
 import gzip
 import json
-from pathlib import Path
-
 from math import floor, isfinite
+from pathlib import Path
 
 
 class RefreshIntervals:
@@ -52,6 +51,13 @@ class RefreshIntervals:
         return None
 
 
+def calls_in_interval(present_calls, call_times, bounds):
+    if bounds is None:
+        return None
+    start, end = bounds
+    return present_calls[bisect_left(call_times, start):bisect_left(call_times, end)]
+
+
 def rows(run, name):
     raw = run / name
     with (raw.open("rt") if raw.exists() else gzip.open(raw.with_suffix(".jsonl.gz"), "rt")) as stream:
@@ -89,7 +95,6 @@ def main():
     callbacks = {row["sequence"]: row for row in display_rows}
     assert len(callbacks) == len(display_rows)
     intervals = RefreshIntervals(display_rows, args.legacy_fixed_rate, args.legacy_period_hz)
-    admissions = {}
     submissions = {}
     completed = {}
     reports = {}
@@ -101,7 +106,6 @@ def main():
         a = row["admission"]
         seq = row["sequence"]
         g = row["device_generation"]
-        admissions[seq, row["status"]] = a
         assert a["target"] == callbacks[seq]["target"]
         assert callbacks[seq]["dispatched"] <= a["dispatched_at"] <= a["actor_arrived"]
         assert abs(a["dispatch_lead_seconds"] - (a["admission_target"] - a["dispatched_at"])) < 1e-12
@@ -136,6 +140,8 @@ def main():
             key = (g, report["submission"])
             assert key not in reports
             reports[key] = dict(request=seq, **report)
+        if row["status"] == "TimingReportsFull":
+            assert c is not None, "report-capacity refusal lacks its capacity snapshot"
         if row["status"] in ("TimingReportsFull", "FrameSlotsOccupied") and c:
             assert a["admitted"] is None and not a["drawable_acquire_attempted"]
             assert a["retired_target"]
@@ -146,9 +152,16 @@ def main():
                     assert a["dispatch_lead_seconds"] > 0
             else:
                 assert not c["render_slot_available"]
-            capacity_rows.append(dict(request=seq, status=row["status"], world_tick=row["world_tick"],
-                                      dispatch_lead_seconds=a["dispatch_lead_seconds"],
-                                      actual_target=a["target"], target=a["admission_target"], **c))
+            lead = a["admission_target"] - a["slot_admission_checked"]
+            bounds = intervals.for_request(a["target"], a["admission_target"], a["actor_arrived"])
+            capacity_rows.append(dict(
+                request=seq, status=row["status"], world_tick=row["world_tick"],
+                dispatch_lead_seconds=a["dispatch_lead_seconds"],
+                actual_target=a["target"], target=a["admission_target"],
+                actor_arrived=a["actor_arrived"], callback_interval=bounds,
+                admission_lead_seconds=lead, timely_at_admission=lead > 0,
+                drawable_acquire_attempted=a["drawable_acquire_attempted"],
+                retired_target=a["retired_target"], **c))
 
     final_path = run / "final-samples.json"
     final = {"samples": []} if args.partial and not final_path.is_file() else json.loads(final_path.read_text())
@@ -162,19 +175,8 @@ def main():
     present_calls.sort()
     call_times = [time for time, *_ in present_calls]
     for row in capacity_rows:
-        a = admissions[row["request"], row["status"]]
-        bounds = intervals.for_request(row["actual_target"], row["target"], a["actor_arrived"])
-        row["callback_interval"] = bounds
-        row["present_calls_in_interval"] = None
-        if bounds is not None:
-            start, end = bounds
-            row["present_calls_in_interval"] = present_calls[
-                bisect_left(call_times, start):bisect_left(call_times, end)
-            ]
-        row["admission_lead_seconds"] = a["admission_target"] - a["slot_admission_checked"]
-        row["timely_at_admission"] = row["admission_lead_seconds"] > 0
-        row["drawable_acquire_attempted"] = a["drawable_acquire_attempted"]
-        row["retired_target"] = a["retired_target"]
+        row["present_calls_in_interval"] = calls_in_interval(
+            present_calls, call_times, row["callback_interval"])
     assert list(reports) == sorted(reports), "report delivery must be ordered"
     assert reports.keys() <= submissions.keys()
     undelivered = sorted(submissions.keys() - reports.keys())

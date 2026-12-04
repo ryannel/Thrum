@@ -206,8 +206,8 @@
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib --no-tests=fail -E \"test(numbered_window_admission)\"",
           "ask": "Do the ordinary render actor and the admission tests exercise a free target with two pending reports, a fourth prospective report, an expired or served target, and resumption after a drain? Does each request retire its own target with the correct reason, with tick-only work progressing and the encode reserve observed?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/review-repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md"
         },
@@ -216,8 +216,8 @@
           "statement": "On the shipping path, the request trace distinguishes a timely fourth request refused with a render slot free and three reports outstanding from a refusal with both slots busy. Its target and the present-call times let WP17 identify whether the interval was served. SHOWCASE receives the shipping configuration and trace for WP8.6.",
           "target": "mac-metal",
           "ask": "Can the target and request be joined to dispatch lead, pending report count, busy slots and admission disposition, including a report-capacity refusal before drawable acquisition? For admitted work, do slot, submission, completion, timing report and present call join by identity? Does the WP8.6 handoff identify the release selection and cook and distinguish measured OS intervals from callback and report delivery times?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/review-repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md"
         }

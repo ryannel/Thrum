@@ -118,7 +118,7 @@ pub(super) struct Admission {
 }
 
 /// Boundaries just established by the account, on the Core Animation clock.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct CallbackInterval {
     pub(super) start: Option<f64>,
     // The first deadline after the previous delivered target. It can be

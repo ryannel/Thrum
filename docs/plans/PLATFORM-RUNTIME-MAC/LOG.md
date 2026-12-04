@@ -228,3 +228,5 @@ loss after the present call. Times are relative to the measured arm's start.
   The free-slot fourth-request case is controlled. No OS cadence was measured by WP5.
   [Builder evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/README.md) ·
   [SHOWCASE WP8.6 handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/SHOWCASE-WP8.6.md)
+
+- 2026-12-04 WP5 review repair. The numbered actor guard drives real Metal submissions through the shared admission and reply path with maps held. It verifies refusal at the report limit, tick-only service and ordered recovery. Substituting the busy-slot reply now fails the guard. The shipping trace exports the refresh account's interval boundaries, including synthesized deadlines. The corrected audit leaves request 227 empty and retains submission 482 in request 630's interval. No OS cadence was measured. [Review repair and native proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/review-repair.md)
