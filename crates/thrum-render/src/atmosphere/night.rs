@@ -96,7 +96,7 @@ impl NightProfile {
     /// the aerial product, and does not change sky or diffuse irradiance.
     pub(super) fn select(&mut self, queue: &wgpu::Queue, enabled: bool, aerial_gain: f32) -> bool {
         let changed = self.enabled != enabled;
-        if !changed && self.aerial_gain == aerial_gain {
+        if !changed && self.aerial_gain.to_bits() == aerial_gain.to_bits() {
             return false;
         }
         self.enabled = enabled;

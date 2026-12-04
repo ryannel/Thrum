@@ -545,7 +545,8 @@ impl AtmospherePrepared {
             self.aerial_sky_dirty = true;
             aerosol::write(queue, aerosol, frame.aerosol.unwrap_or_default());
         }
-        self.aerial_sky_dirty |= frame.night_aerial_gain != self.frame.night_aerial_gain;
+        self.aerial_sky_dirty |=
+            frame.night_aerial_gain.to_bits() != self.frame.night_aerial_gain.to_bits();
         self.frame = frame;
         self.environment.update(frame);
         if let Some(volume) = &mut self.view_volume {
