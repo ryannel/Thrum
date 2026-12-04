@@ -1897,6 +1897,35 @@
         "by": "plan",
         "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
         "at": "2026-12-04T06:01:35Z"
+      },
+      "ready_for_review": {
+        "commit": "1a6a0fc4daed7330c33601a0c24ddb785b059cdb",
+        "checked": "1a6a0fc4daed7330c33601a0c24ddb785b059cdb",
+        "at": "2026-12-04T09:14:58Z",
+        "reused": [
+          "WP19.1"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 759130,
+          "cached": 72477952,
+          "output": 90652,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 759130,
+          "cached": 72477952,
+          "output": 90652,
+          "turns": 2
+        }
       }
     },
     "WP20": {
