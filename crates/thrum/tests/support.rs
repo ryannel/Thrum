@@ -69,7 +69,7 @@ fn compiler_dependencies() -> (PathBuf, Vec<PathBuf>) {
             .map(|unit| unit.join("out"))
             .filter(|out| out.is_dir())
             .collect();
-        (build.join("thrum"), dependencies)
+        (build.join(env!("CARGO_PKG_NAME")), dependencies)
     } else {
         // A package-only Cargo test may keep every linked unit in deps/.
         (directory.to_path_buf(), vec![directory.to_path_buf()])

@@ -208,7 +208,7 @@ allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-core"
 [packages.thrum-render]
 manifest = "crates/thrum-render/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-asset", "thrum-core", "thrum-test-support", "thrum-fixtures", "thrum-cook"]
-implicit_dependencies = { profiling = "Enable native wgpu resource-creation spans for the opt-in creation counter proof" }
+implicit_dependencies = { profiling = "Enable native wgpu resource-creation spans for the opt-in creation counter proof", wgpu-core = "Keep the Metal archive cache on the patched core that matches the pinned HAL" }
 
 [packages.thrum-ui]
 manifest = "crates/thrum-ui/Cargo.toml"
