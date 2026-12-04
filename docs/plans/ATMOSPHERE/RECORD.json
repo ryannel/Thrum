@@ -1892,7 +1892,46 @@
     },
     "WP19": {
       "definitions": "0a9804cf5202c7f5d5e1b90921cf627ab4f9ad7e468c8540be0e327a9dc9df8c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ffee835e1171d1a0693f1298c69fb040bb3f060d",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md",
+          "items": {
+            "WP19.1": "fail",
+            "WP19.2": "pass",
+            "WP19.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Cloud history reuses radiance at the previous storage scale",
+              "item": "WP19.1",
+              "repeat": false
+            },
+            {
+              "name": "The frame reports Sun channels clamped at the superseded floor",
+              "repeat": false
+            }
+          ],
+          "summary": "WP19 fails because the cloud resolve reuses radiance stored at an earlier exposure, and the frame report still counts three Sun channels as clamped after the candidate clears all three. Both visual items pass. On Apple Tile, Portable Metal and hardware Chrome, the same 52 clipped Sun pixels became 40 distinct RGB values, and the twilight and night images matched their controls byte for byte.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 186348,
+            "cached": 12370944,
+            "output": 29668,
+            "turns": 1
+          },
+          "at": "2026-12-04T09:32:00Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",

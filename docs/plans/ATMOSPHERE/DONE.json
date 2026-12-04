@@ -1209,7 +1209,7 @@
     {
       "id": "WP19",
       "name": "The metered clear Sun retains its scene-linear detail from bright sky to shaded ground",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2 and Horizon Forbidden West for a compact bright Sun, readable shaded ground and a graded twilight sky, judged in the exit scene.",
       "depends_on": [
         "SHOWCASE:WP10"
@@ -1222,10 +1222,10 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(gpu_meter_calibration)\"",
           "lock": "gpu",
           "ask": "Does the GPU meter regression exercise a bright valid sample below the old floor, a dim valid sample, Fixed and invalid input, and verify the submitted scale and independent inverse gain in each case? Do all scene writers and reconstruction read that same sample or the copy retained with their history?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/METER.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md"
         },
         {
           "id": "WP19.2",
@@ -1234,8 +1234,8 @@
           "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission\u2019s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md"
         },
         {
           "id": "WP19.3",
@@ -1244,12 +1244,23 @@
           "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission\u2019s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP19-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Cloud history reuses radiance at the previous storage scale",
+          "item": "WP19.1",
+          "repeat": false
+        },
+        {
+          "name": "The frame reports Sun channels clamped at the superseded floor",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP20",
