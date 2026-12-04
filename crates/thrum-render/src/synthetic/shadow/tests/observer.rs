@@ -1,4 +1,5 @@
 //! Shared GPU readback for the production Sun visibility referees.
+use crate::synthetic::scene_source::{MappedSunFilter, select_mapped_sun};
 use wgpu::util::DeviceExt;
 
 pub(super) const SAMPLE_FLOATS: usize = super::super::SAMPLE_BYTES / 4;
@@ -91,7 +92,6 @@ pub(super) fn mapped_sun_pipeline(
         ),
         observer
     );
-    use crate::synthetic::scene_source::{MappedSunFilter, select_mapped_sun};
     let filter = if wide {
         MappedSunFilter::WideGather
     } else {

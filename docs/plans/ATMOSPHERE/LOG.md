@@ -1601,3 +1601,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   intermediate comparisons. Fresh Portable, Apple Tile and hardware Chrome captures covered both dawn
   watchpoints, dusk and the six west stops. The default remains unchanged.
   [Target captures, depth trace and cost](../../../.orchestrate/evidence/ATMOSPHERE/WP20/ridge/README.md)
+
+- 2026-12-04 WP20 isolates the candidate at scene preparation. The stock shader again reproduces all 42 native
+  comparisons and all four 481-record Chrome sets. No references changed. The retake on both Metal recipes and
+  hardware Chrome verifies both dawn crossings, attached shadows through dawn and dusk, and the two west stops.
+  The loaded Portable opaque median was 3.01–3.13 ms off and 3.83–3.92 ms on. APPLE-TILE WP17 still owns activation.
+  [Exact-image regression](../../../.orchestrate/evidence/ATMOSPHERE/WP20/EXACT-IMAGES.md) ·
+  [Qualified target proof](../../../.orchestrate/evidence/ATMOSPHERE/WP20/ridge/qualified/README.md)
