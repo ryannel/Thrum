@@ -1,16 +1,27 @@
 {
   "module": "MATCH-HOSTING",
   "design": {
-    "verdict": "ok",
-    "by": "review_limit",
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
+    "commit": "61da2d4b65e564e2b2f89672a5e4966c8c7ecbf2",
     "hash": "40d7ced7b412775164baab7b2bdddd5ac1ab3033604a398d6a9dfb0e30c13470",
-    "after": [
-      ".orchestrate/evidence/MATCH-HOSTING/design-review-1.md",
-      ".orchestrate/evidence/MATCH-HOSTING/design-review.md"
-    ],
-    "at": "2026-12-02T08:36:43Z",
-    "unreviewed_revision": "287ae1b7eb4d4010c2eda3d74c3c84a2c83fba4b",
-    "reason": "approved by the round limit without another design review"
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 75351,
+      "cached": 756480,
+      "output": 4831,
+      "turns": 1
+    },
+    "at": "2026-12-04T21:27:41Z"
   },
   "work_packages": {
     "WP1": {
@@ -191,7 +202,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
+      "review": ".orchestrate/evidence/MATCH-HOSTING/design-review-2.md",
       "commit": "fda1fdf36567bd2a995a541da458eef086e769aa",
       "hash": "6a38064b95d6ccfd1382df04f36acfa4cb5923830698afcea61f5d7ba65c9247",
       "by": "review",
@@ -211,6 +222,18 @@
         "turns": 1
       },
       "at": "2026-12-02T08:25:36Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "40d7ced7b412775164baab7b2bdddd5ac1ab3033604a398d6a9dfb0e30c13470",
+      "after": [
+        ".orchestrate/evidence/MATCH-HOSTING/design-review-1.md",
+        ".orchestrate/evidence/MATCH-HOSTING/design-review.md"
+      ],
+      "at": "2026-12-02T08:36:43Z",
+      "unreviewed_revision": "287ae1b7eb4d4010c2eda3d74c3c84a2c83fba4b",
+      "reason": "approved by the round limit without another design review"
     }
   ]
 }
