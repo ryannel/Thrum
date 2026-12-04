@@ -335,12 +335,12 @@
       }
     },
     "WP5": {
-      "definitions": "d3ce2127e90bc3210872e45382658df93383a24aa6aa444b3f3f09b12910ff3f",
+      "definitions": "360b0efd75754b97c5d12b6697d30ba64e71803458b0c8bb7c48abcbbf9d400b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 ru",
-        "at": "2026-12-02T07:48:58Z"
+        "task": "GATE-TIME WP5 (parked) names .orchestrate/evidence/GATE-TIME/WP18/verify_window.py in its reopen condition and in an ite",
+        "at": "2026-12-04T19:55:23Z"
       },
       "ends_stretch": true
     },
@@ -2919,11 +2919,15 @@
     {
       "task": "GATE-TIME WP5 needs something no plan provides yet. The builder wrote: WP5.1 needs 19 more ordinary Rust landings after the pinned WP25 activation before the timing window can be scored. The builder's handoff, .orchestrate/evidence/GATE-TIME/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/gate-time-wp24 at a17c1f9d3d78, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GATE-TIME WP5: builder: <where the plan provides it>`. This is a wait for ordinary landings to accrue on main, not missing work. Keep it cheap: record the wait so WP5 resumes when the landings exist (or park it until then), and say whether anything else in GATE-TIME can build meanwhile.",
       "at": "2026-12-03T02:48:01Z"
+    },
+    {
+      "task": "GATE-TIME WP5 (parked) names .orchestrate/evidence/GATE-TIME/WP18/verify_window.py in its reopen condition and in an item's check, but the orchestrate evidence cleanup removed that untracked file on 4 Dec because WP18 is Done (defect recorded). Checks must not depend on untracked evidence. Repoint WP5's park reason and items to a tracked verifier: scripts/verify_merge_window.py with scripts/test_merge_window.py may already be it; confirm, or have the work recreate the verifier as tracked test code. Check whether WP5's other evidence paths (WP5/dec02-frozen, WP5/post-WP25) are still present and still needed, and move anything a check reads into tests/fixtures/gate-time/. Keep WP5 parked on the same 20-landing window.",
+      "at": "2026-12-04T19:55:23Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-03T02:48:01Z"
+    "host": "codex",
+    "at": "2026-12-04T19:55:23Z"
   },
   "design_history": [
     {
