@@ -204,6 +204,14 @@ impl TestGame {
             return Ok(());
         }
         let sampled = poll.then_some(screen);
+        for index in (0..link.actions.len()).rev() {
+            if link.actions[index].action.ticks == Some(0) {
+                let hold = link.actions.swap_remove(index);
+                if hold.eligible(screen) {
+                    self.sampler.neutralize_dev_control(&hold, sampled)?;
+                }
+            }
+        }
         for hold in &mut link.actions {
             if matches!(hold.action.edit, ActionEdit::Heading { .. }) {
                 // Like the captured mouse, retain the last angle but only
@@ -246,7 +254,13 @@ impl TestGame {
                     }
                     continue;
                 }
-                ActionEdit::Hold { .. } if previous.is_some() => continue,
+                ActionEdit::Hold { .. } if previous.is_some() => {
+                    let hold = &mut link.actions[previous.expect("existing hold")];
+                    if eligible && hold.eligible(screen) && pending.action.ticks.is_some() {
+                        hold.action.ticks = pending.action.ticks;
+                    }
+                    continue;
+                }
                 ActionEdit::Hold { .. } if eligible => {
                     pending.action.edit = ActionEdit::Hold { edge: true };
                     self.sampler
@@ -273,8 +287,14 @@ impl TestGame {
                 }
                 ActionEdit::Steer { .. } => {
                     if let Some(index) = previous {
-                        let hold = &link.actions[index];
-                        if !hold.eligible(screen) || hold.action.edit == pending.action.edit {
+                        let hold = &mut link.actions[index];
+                        if !hold.eligible(screen) {
+                            continue;
+                        }
+                        if hold.action.edit == pending.action.edit {
+                            if eligible && pending.action.ticks.is_some() {
+                                hold.action.ticks = pending.action.ticks;
+                            }
                             continue;
                         }
                         if !eligible {
@@ -296,6 +316,18 @@ impl TestGame {
             link.actions.push(pending);
         }
         Ok(())
+    }
+
+    pub(super) fn count_dev_action_tick(&mut self) {
+        if let Some(link) = &mut self.dev_link {
+            for action in &mut link.actions {
+                if action.eligible(&self.screen.input)
+                    && let Some(left) = &mut action.action.ticks
+                {
+                    *left = left.saturating_sub(1);
+                }
+            }
+        }
     }
 
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Value> {
@@ -512,6 +544,16 @@ impl TestGame {
         let (name, context, edit) = self.sampler.validate_dev_control(player, &action)?;
         name.clone_into(&mut action.map);
         action.edit = edit;
+        if let Some(ticks) = action.ticks
+            && (!(1..=120).contains(&ticks)
+                || matches!(edit, ActionEdit::Release)
+                || (matches!(edit, ActionEdit::Press) && ticks != 1))
+        {
+            return Err(Error::invalid(
+                "dev input",
+                "hold or steer for 1 to 120 ticks, press for 1, or release without a duration",
+            ));
+        }
         let pending = &mut self
             .dev_link
             .as_mut()
@@ -524,9 +566,10 @@ impl TestGame {
             ));
         }
         let screen = &self.screen.input;
-        // A captured mouse can update its angle while time is paused. Only
-        // controls that begin a hold or press need the screen's press gate.
+        // An explicitly timed action is queued for eligible game ticks. Without
+        // a duration, play presses still obey the device's ordinary pause gate.
         let epoch = (matches!(edit, ActionEdit::Release | ActionEdit::Heading { .. })
+            || action.ticks.is_some()
             || screen.accepts_play_presses())
         .then(|| screen.binding_epoch(context))
         .flatten();

@@ -1,6 +1,7 @@
 use std::{collections::VecDeque, sync::Mutex};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use image::ImageEncoder as _;
 use serde_json::{Value, json};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
@@ -63,7 +64,6 @@ pub(super) fn receive(
                 image.source.tick
             };
             let mut png = Vec::new();
-            use image::ImageEncoder as _;
             image::codecs::png::PngEncoder::new(&mut png)
                 .write_image(
                     &image.rgba,

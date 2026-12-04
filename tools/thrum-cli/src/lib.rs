@@ -52,7 +52,7 @@ impl ProcessEnvironment {
 pub fn entry(
     input: impl IntoIterator<Item = String>,
     legacy: Option<&Path>,
-    environment: ProcessEnvironment,
+    environment: &ProcessEnvironment,
 ) -> ExitCode {
     let action = match args::parse(input, legacy.is_some()) {
         Ok(action) => action,
@@ -78,7 +78,7 @@ pub fn entry(
             }),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| mcp::serve(&directory, &environment)),
+            .and_then(|directory| mcp::serve(&directory, environment)),
         Action::Game(game) => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| dispatch(&directory, &game, legacy, environment)),
@@ -104,13 +104,13 @@ fn dispatch(
     directory: &Path,
     command: &GameCommand,
     legacy: Option<&Path>,
-    environment: ProcessEnvironment,
+    environment: &ProcessEnvironment,
 ) -> Result<()> {
     prepared_game(
         directory,
         command,
         legacy,
-        &environment,
+        environment,
         |cargo, output, digest| {
             if command.mode == Mode::Check {
                 if command.json {

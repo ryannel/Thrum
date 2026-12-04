@@ -74,7 +74,7 @@ pub(super) fn serve(
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
                 bind(&wasm, &root)?;
-                page(next, assets.has_sheets())
+                page.render(next, assets.has_sheets())
             });
             match rebuilt {
                 Ok(page) => {
@@ -102,10 +102,28 @@ pub(super) fn serve(
     }
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "both launch modes prepare the same page and tools server"
-)]
+struct GamePage {
+    origin: Option<String>,
+    tools_url: String,
+    scene: String,
+    paused: bool,
+}
+
+impl GamePage {
+    fn render(&self, generation: u64, has_sheets: bool) -> Result<String> {
+        let origin = serde_json::to_string(&self.origin.as_deref().filter(|_| has_sheets))?;
+        Ok(PAGE
+            .replace("__THRUM_ASSET_ORIGIN__", &origin)
+            .replace("__THRUM_TOOLS_URL__", &self.tools_url)
+            .replace("__THRUM_SCENE__", &self.scene)
+            .replace(
+                "__THRUM_DEV_PAUSED__",
+                if self.paused { "data-dev-paused" } else { "" },
+            )
+            .replace("__THRUM_GENERATION__", &generation.to_string()))
+    }
+}
+
 fn initial(
     cargo: &Cargo<'_>,
     options: &GameCommand,
@@ -114,11 +132,7 @@ fn initial(
     watch: &AssetWatch,
     dev: bool,
     paused: bool,
-) -> Result<(
-    Option<tools_page::Server>,
-    Server,
-    impl Fn(u64, bool) -> Result<String> + use<>,
-)> {
+) -> Result<(Option<tools_page::Server>, Server, GamePage)> {
     let origin = watch.origin();
     let tools = dev
         .then(|| tools_page::Server::start(cargo.directory, true, None))
@@ -135,22 +149,16 @@ fn initial(
             .replace('>', "&gt;");
         format!("data-scene=\"{scene}\"")
     });
-    let page = move |generation: u64, has_sheets: bool| -> Result<String> {
-        let origin = serde_json::to_string(&origin.as_deref().filter(|_| has_sheets))?;
-        Ok(PAGE
-            .replace("__THRUM_ASSET_ORIGIN__", &origin)
-            .replace("__THRUM_TOOLS_URL__", &tools_url)
-            .replace("__THRUM_SCENE__", &scene)
-            .replace(
-                "__THRUM_DEV_PAUSED__",
-                if paused { "data-dev-paused" } else { "" },
-            )
-            .replace("__THRUM_GENERATION__", &generation.to_string()))
+    let page = GamePage {
+        origin,
+        tools_url,
+        scene,
+        paused,
     };
     let initial = Edition {
         generation: 1,
         root,
-        page: page(1, cargo.assets.has_sheets())?,
+        page: page.render(1, cargo.assets.has_sheets())?,
         resume: None,
         latest: None,
     };

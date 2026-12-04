@@ -7,16 +7,18 @@ type Requests = BTreeMap<String, Vec<String>>;
 #[test]
 fn book_requests_match_the_dev_link_in_both_directions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let source = fs::read_to_string(root.join("crates/thrum/src/dev/wire.rs")).unwrap();
-    let seat = fs::read_to_string(root.join("crates/thrum/src/dev.rs")).unwrap();
-    let chapter = fs::read_to_string(root.join("docs/sdk/agent.md")).unwrap();
+    let source =
+        fs::read_to_string(root.join("crates/thrum/src/dev/wire.rs")).expect("read dev wire");
+    let seat =
+        fs::read_to_string(root.join("crates/thrum/src/dev.rs")).expect("read action declaration");
+    let chapter = fs::read_to_string(root.join("docs/sdk/agent.md")).expect("read agent chapter");
     let expected = decoder(&source, &seat);
     let documented = book(&chapter);
     assert_eq!(documented, expected);
     let version = source
         .lines()
         .find_map(|line| line.strip_prefix("pub(crate) const VERSION: u32 = "))
-        .unwrap()
+        .expect("dev link version declaration")
         .trim_end_matches(';');
     assert!(chapter.contains(&format!("| Request (v{version}) |")));
 
@@ -33,10 +35,10 @@ fn book_requests_match_the_dev_link_in_both_directions() {
 fn book(chapter: &str) -> Requests {
     let requests = chapter
         .split_once("| Request (v")
-        .unwrap()
+        .expect("request table start")
         .1
         .split_once("\n\n")
-        .unwrap()
+        .expect("request table end")
         .0;
     let mut result = BTreeMap::new();
     for row in requests.lines().skip(2) {
@@ -56,7 +58,7 @@ fn book(chapter: &str) -> Requests {
 }
 
 fn decoder(source: &str, seat: &str) -> Requests {
-    let syntax = syn::parse_file(source).unwrap();
+    let syntax = syn::parse_file(source).expect("parse dev wire or a planted change");
     let request = syntax
         .items
         .iter()
@@ -64,8 +66,8 @@ fn decoder(source: &str, seat: &str) -> Requests {
             syn::Item::Enum(item) if item.ident == "Request" => Some(item),
             _ => None,
         })
-        .unwrap();
-    let syntax = syn::parse_file(seat).unwrap();
+        .expect("request enum");
+    let syntax = syn::parse_file(seat).expect("parse action declaration");
     let action = syntax
         .items
         .iter()
@@ -73,7 +75,7 @@ fn decoder(source: &str, seat: &str) -> Requests {
             syn::Item::Struct(item) if item.ident == "SeatAction" => Some(item),
             _ => None,
         })
-        .unwrap();
+        .expect("seat action struct");
     request.variants.iter().map(|variant| {
         let mut name = String::new();
         for ch in variant.ident.to_string().chars() {
@@ -83,18 +85,30 @@ fn decoder(source: &str, seat: &str) -> Requests {
             name.push(ch.to_ascii_lowercase());
         }
         let fields = variant.fields.iter().flat_map(|field| {
-            let name = field.ident.as_ref().unwrap().to_string();
+            let name = field.ident.as_ref().expect("named request fields").to_string();
             let option = |keyword| {
                 field.attrs.iter().any(|attr| attr.path().is_ident("serde")
                     && matches!(&attr.meta, syn::Meta::List(list) if list.tokens.to_string() == keyword))
             };
             if option("flatten") {
                 assert_eq!(name, "action");
-                action.fields.iter().map(|field| field.ident.as_ref().unwrap().to_string()).collect()
+                action.fields.iter().map(field_name).collect()
             } else {
-                vec![if option("default") { format!("{name}?") } else { name }]
+                vec![field_name(field)]
             }
         }).collect();
         (name, fields)
     }).collect()
+}
+
+fn field_name(field: &syn::Field) -> String {
+    let name = field.ident.as_ref().expect("named message field");
+    if field.attrs.iter().any(|attr| {
+        attr.path().is_ident("serde")
+            && matches!(&attr.meta, syn::Meta::List(list) if list.tokens.to_string() == "default")
+    }) {
+        format!("{name}?")
+    } else {
+        name.to_string()
+    }
 }

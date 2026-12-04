@@ -174,7 +174,7 @@ def drive(mcp, game, output, target):
     first_picture = capture("first")
     verify(first_picture, first["tick"])
 
-    mcp.tool("input", seat=0, map="Pilot", field="steer", edit={"kind": "steer", "x": 1})
+    mcp.tool("input", seat=0, map="Pilot", field="steer", edit={"kind": "steer", "x": 1}, ticks=50)
     profile = mcp.tool("profile", operation="start")["id"]
     stepped = mcp.tool("time", operation="step", ticks=4)
     second = read()
@@ -289,7 +289,10 @@ def main():
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
         display = nullcontext()
         if args.target != "offscreen":
-            wake_display(build_log)
+            console = work / "console"
+            run(build_log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift",
+                            "-o", console], work)
+            wake_display(build_log, console)
             display = process(build_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], work, env)
         with display, (output / "tool-stderr.log").open("w") as stderr, \
                 (output / "transcript.jsonl").open("w") as transcript:

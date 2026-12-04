@@ -201,6 +201,8 @@ pub(crate) struct SeatAction {
     pub(crate) map: String,
     pub(crate) field: String,
     pub(crate) edit: ActionEdit,
+    #[serde(default)]
+    pub(crate) ticks: Option<u32>,
 }
 
 impl SeatAction {

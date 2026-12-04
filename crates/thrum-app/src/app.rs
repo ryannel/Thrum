@@ -897,6 +897,9 @@ impl<G: WindowGame + 'static> App<G> {
                 .create_window(attributes.with_title(self.config.window_title))
                 .map_err(|error| format!("window: {error}"))?,
         );
+        if self.config.window_focus_on_open {
+            window.focus_window();
+        }
         if let Some(capture) = &self.extent_capture {
             capture.prepare_window(&window)?;
         }

@@ -72,6 +72,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
     },
     Edge {
+        path: "docs/sdk/",
+        package: "thrum-cli",
+        reader: "the named-command and dev-link message tests read the SDK guides",
+    },
+    Edge {
         path: "crates/thrum-derive/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",

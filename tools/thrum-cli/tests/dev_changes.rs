@@ -811,3 +811,18 @@ fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
         "an explicit release while inactive clears the saved heading"
     );
 }
+
+#[test]
+fn explicitly_timed_steering_waits_for_and_expires_after_a_game_tick() {
+    let mut game = Game::start(true, None);
+    game.request(json!({"request": "pause"}));
+    game.request(json!({
+        "request": "input", "seat": 0, "map": "Pad", "field": "move_x",
+        "edit": {"kind": "steer", "x": 1}, "ticks": 1,
+    }));
+    assert_eq!(state(&mut game)["axis"], 0.0);
+    game.request(json!({"request": "step", "ticks": 1}));
+    assert_eq!(state(&mut game)["axis"], 1.0);
+    game.request(json!({"request": "step", "ticks": 1}));
+    assert_eq!(state(&mut game)["axis"], 0.0);
+}

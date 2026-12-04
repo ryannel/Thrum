@@ -20,7 +20,7 @@ They are not part of an exported game.
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
-| `input` | Hold, press, release or steer a registered action on a seat. Set it before stepping the ticks that consume it. |
+| `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
 | `time` | Use `operation` of `pause`, `resume`, or `step`. A step takes `ticks` from zero through 120. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
@@ -73,7 +73,7 @@ list of nested field names.
 | `despawn` | `entity` | Acknowledgement at the admitting tick |
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
-| `input` | `seat`, `map`, `field`, `edit` | Acknowledgement that the input was queued |
+| `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |
@@ -81,7 +81,9 @@ list of nested field names.
 `group` uses `by` of `prefab` or `component` with `name`, or
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
 `release`, `press` or `steer`. Steering takes a numeric `x` and optional
-`y`. A steering value for a heading is in turns.
+`y`. A steering value for a heading is in turns. A timed hold or steer
+lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
+has no duration. A paused edit does not consume any of those ticks.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and

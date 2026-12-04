@@ -1,7 +1,10 @@
 use serde_json::{Value, json};
 
 // Keep the argument shapes close to the actions that interpret them.
-const TOOLS: &[(&str, &str, &[(&str, &str, bool)])] = &[
+type Field = (&'static str, &'static str, bool);
+type Tool = (&'static str, &'static str, &'static [Field]);
+
+const TOOLS: &[Tool] = &[
     (
         "start",
         "Start paused. Default target is offscreen. Other targets are mac-metal and chrome-webgpu.",
@@ -53,12 +56,13 @@ const TOOLS: &[(&str, &str, &[(&str, &str, bool)])] = &[
     ),
     (
         "input",
-        "Queue a seat action. edit.kind is hold, release, press or steer. Steering takes x and, for sticks, y.",
+        "Queue a seat action. edit.kind is hold, release, press or steer. Steering takes x and, for sticks, y. Specify ticks to queue a timed action while paused.",
         &[
             ("seat", "integer", true),
             ("map", "string", true),
             ("field", "string", true),
             ("edit", "object", true),
+            ("ticks", "integer", false),
         ],
     ),
     (

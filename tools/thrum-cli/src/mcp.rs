@@ -30,7 +30,7 @@ pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()>
         environment,
         running: None,
         serial: 0,
-        session: 0,
+        generation: 0,
         events: VecDeque::new(),
         errors: VecDeque::new(),
     };
@@ -62,7 +62,7 @@ pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()>
         }
         let response = match serde_json::from_slice::<Value>(&data) {
             Ok(request) => session.dispatch(&request),
-            Err(_) => Some(rpc_error(Value::Null, -32700, "Invalid JSON")),
+            Err(_) => Some(rpc_error(&Value::Null, -32700, "Invalid JSON")),
         };
         if let Some(response) = response {
             writeln!(output, "{response}")?;
@@ -71,7 +71,7 @@ pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()>
     }
 }
 
-fn rpc_error(id: Value, code: i32, message: &str) -> Value {
+fn rpc_error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
@@ -80,14 +80,14 @@ struct Session<'a> {
     environment: &'a ProcessEnvironment,
     running: Option<AgentGame>,
     serial: u64,
-    session: u64,
+    generation: u64,
     events: VecDeque<Value>,
     errors: VecDeque<Value>,
 }
 
 impl Session<'_> {
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
-        let id = message["id"].clone();
+        let id = &message["id"];
         let method = message["method"].as_str();
         if message["jsonrpc"] != "2.0" || method.is_none() {
             return Some(rpc_error(id, -32600, "Invalid request"));
@@ -161,7 +161,7 @@ impl Session<'_> {
                     );
                 loop {
                     for mut event in self.poll(None)? {
-                        event["session"] = self.session.into();
+                        event["session"] = self.generation.into();
                         self.remember(event);
                     }
                     if !self.events.is_empty() || Instant::now() >= until {
@@ -206,7 +206,7 @@ impl Session<'_> {
             let messages = self.poll(next.take())?;
             let mut answer = None;
             for mut message in messages {
-                message["session"] = self.session.into();
+                message["session"] = self.generation.into();
                 if message.get("error_code").is_some() {
                     if self.errors.len() == MAX_EVENTS {
                         self.errors.pop_front();
@@ -297,12 +297,12 @@ impl Session<'_> {
             }
             thread::sleep(POLL);
         }
-        self.session += 1;
+        self.generation += 1;
         let tools = game.tools.address.clone();
         self.running = Some(game);
         match self.call("status", json!({})) {
             Ok(status) => Ok(
-                json!({"session": self.session, "target": target, "tools": tools, "status": status}),
+                json!({"session": self.generation, "target": target, "tools": tools, "status": status}),
             ),
             Err(error) => {
                 self.running.take();

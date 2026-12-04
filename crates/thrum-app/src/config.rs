@@ -22,6 +22,9 @@ pub struct Config {
     pub window_position: Option<[i32; 2]>,
     /// Keep the Mac window above normal windows for the lifetime of the run.
     pub window_always_on_top: bool,
+    /// Bring the application's own window forward when it opens on macOS.
+    #[cfg(target_os = "macos")]
+    pub window_focus_on_open: bool,
     /// Mac time reserved before the display target for advancing and drawing.
     /// When unset, the render owner starts as soon as the frame is ready.
     pub frame_budget: Option<std::time::Duration>,
@@ -52,6 +55,8 @@ impl Config {
             window_size: [1600, 900],
             window_position: None,
             window_always_on_top: false,
+            #[cfg(target_os = "macos")]
+            window_focus_on_open: false,
             frame_budget: None,
             #[cfg(target_os = "macos")]
             metal_preparation: None,

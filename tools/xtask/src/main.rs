@@ -1031,7 +1031,7 @@ fn main() -> TaskResult {
         return if thrum_cli::entry(
             rest.to_vec(),
             Some(&root),
-            thrum_cli::ProcessEnvironment::from_vars(env::vars_os()),
+            &thrum_cli::ProcessEnvironment::from_vars(env::vars_os()),
         ) == std::process::ExitCode::SUCCESS
         {
             Ok(())

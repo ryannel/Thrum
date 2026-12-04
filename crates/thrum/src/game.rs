@@ -800,6 +800,12 @@ impl TestGame {
         self.candidate
             .level_cache
             .discard_before(self.history.oldest_tick());
+        #[cfg(feature = "dev")]
+        let samples_dev_actions = self.inputs.time_step
+            || !self
+                .inputs
+                .pause
+                .unwrap_or_else(|| self.authority.state.paused());
         let poll = self.screen.input.physical
             && !self
                 .inputs
@@ -841,6 +847,10 @@ impl TestGame {
             self.inputs.time_step = false;
         }
         stepped.map_err(history_error)?;
+        #[cfg(feature = "dev")]
+        if samples_dev_actions {
+            self.count_dev_action_tick();
+        }
         if self.inputs.command.take().is_some() {
             self.screen.outbox.get_mut().pop_front();
         }
