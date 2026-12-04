@@ -70,13 +70,21 @@ pub(super) fn measure(
     })
 }
 
-pub(super) fn launch(game: Game) -> Result {
+pub(super) fn launch(mut game: Game) -> Result {
     let name = game.description.name.clone();
     let assets =
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
     let options = LaunchOptions::read()?;
     let output = options.entry_output;
-    let game = if output.is_some() {
+    let package = game
+        .description
+        .rules_module
+        .expect("checked digest")
+        .package();
+    game.description.save_setup.backend = crate::save::Backend::native(package);
+    let mut game = if let Some(replay) = options.replay {
+        game.open_recording(crate::Recording::read(replay)?)?
+    } else if output.is_some() {
         let resume = options
             .entry_input
             .as_ref()
@@ -88,6 +96,9 @@ pub(super) fn launch(game: Game) -> Result {
         game.test()?
     };
     assets.verify(&game)?;
+    if let Some(path) = options.record {
+        game.record_to_file(&path)?;
+    }
     #[cfg(feature = "dev")]
     let game = {
         let mut game = game;
@@ -182,6 +193,8 @@ struct LaunchOptions {
     entry_input: Option<std::path::PathBuf>,
     entry_output: Option<std::path::PathBuf>,
     scene: Option<String>,
+    record: Option<std::path::PathBuf>,
+    replay: Option<std::path::PathBuf>,
     shot: Option<std::path::PathBuf>,
     shot_witness: Option<std::path::PathBuf>,
     shot_size: Option<[u32; 2]>,
@@ -221,6 +234,8 @@ impl LaunchOptions {
                     )?;
                     options.dev_link = Some(address);
                 }
+                "--thrum-record" => options.record = Some(value.into()),
+                "--thrum-replay" => options.replay = Some(value.into()),
                 "--thrum-entry-in" => options.entry_input = Some(value.into()),
                 "--thrum-entry-out" => options.entry_output = Some(value.into()),
                 "--thrum-fixed" => options.capture = Some(value.into()),

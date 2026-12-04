@@ -34,6 +34,8 @@ pub(crate) fn run(
     }
     let executable = build(cargo, digest, false, dev)?;
     if command.mode == Mode::Shot
+        || command.record.is_some()
+        || command.replay.is_some()
         || command
             .game_args
             .iter()

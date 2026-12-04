@@ -981,6 +981,7 @@ impl World {
             "interface": interface,
             "ui_text": ui_text,
             "commit_tick": tick,
+            "digest": (game.replay_finished || game.playback.is_some() || game.recording.is_some()).then(|| format!("{:016x}", game.digest())),
             "timeline": game.runtime.timeline(),
             "previous_tick": previous,
             "game_tick": state.tick_number(tick),
@@ -1026,6 +1027,10 @@ impl FrameWorld for World {
         false
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "drain device and tool input before advancing the chosen live or replay clock"
+    )]
     fn advance(&mut self, now: Duration) -> Result<WorldAdvance, FrameError> {
         #[cfg(target_os = "macos")]
         if let Some(folder) = &self.proof_input {
@@ -1170,16 +1175,28 @@ impl FrameWorld for World {
             }
         }
         let paused = game.authority.state.paused();
-        if !self.host_paused && paused != was_paused {
+        if game.playback.is_none() && !self.host_paused && paused != was_paused {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
         let request = game.inputs.pause.is_some();
         let mut completed = 0;
         let mut queued = 0;
-        if !self.host_paused
+        if game.playback.is_some() {
+            let report = self
+                .clock
+                .advance(now, u32::MAX, || game.replay_commit())
+                .map_err(|error| FrameError::World(error.to_string()))?;
+            if let Some(error) = report.step_error {
+                return Err(FrameError::World(error.to_string()));
+            }
+            completed = report.completed;
+            queued = report.queued;
+        } else if !game.replay_finished
+            && !self.host_paused
             && (request
                 || (paused
                     && (game.screen.requested_scene.borrow().is_some()
+                        || game.restore.is_some()
                         || !game.screen.outbox.borrow().is_empty()
                         || !game.screen.replies.borrow().is_empty()
                         || !game.inputs.roster.is_empty()
@@ -1189,7 +1206,7 @@ impl FrameWorld for World {
                 .map_err(|error| FrameError::World(error.to_string()))?;
             completed = 1;
             sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
-        } else if !paused {
+        } else if !paused && !game.replay_finished {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.step())

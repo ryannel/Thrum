@@ -65,6 +65,12 @@ impl<'a> StateReader<'a> {
         Ok(())
     }
 
+    /// Whether the caller has consumed exactly one complete payload.
+    #[must_use]
+    pub const fn is_finished(&self) -> bool {
+        self.bytes.is_empty()
+    }
+
     pub(crate) fn remaining(&self) -> usize {
         self.bytes.len()
     }

@@ -19,6 +19,8 @@ mod player;
 mod prefab;
 mod rule;
 mod runtime;
+mod save;
+pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving, Slot};
 mod scene;
 mod settings;
 mod space;
@@ -30,6 +32,7 @@ pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
 pub use entity::family::{Family, Part};
 pub use entity::{Attach, Detach, Entities, Entity, Reparenting, Spawn};
 pub use error::{Diagnostic, Error, Result};
+pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::input::Key;
 pub use frame::look::{
@@ -40,7 +43,9 @@ pub use frame::{
     ButtonView, Frame, InputContext, Modal, MyInput, Pause, Pointer, PointerCapture, Pose2d,
     Request, Screen, Ui,
 };
-pub use game::{Game, NewGame, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup};
+pub use game::{
+    Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
+};
 pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
@@ -200,6 +205,13 @@ pub use thrum_derive::Content;
 #[doc(inline)]
 pub use thrum_derive::Settings;
 
+/// Declare a versioned save.
+///
+/// ```
+/// #[derive(thrum::Save)] struct Progress(u32);
+/// ```
+pub use thrum_derive::Save;
+
 /// Game data derives and their marker traits.
 /// ```
 /// use thrum::prelude::*;
@@ -223,6 +235,9 @@ pub mod prelude {
         Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, prefabs,
         rules_module, seconds, test_id, vec2, vec3,
     };
+    pub use crate::{
+        Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,
+    };
 }
 
 /// Implementation details used by the game SDK's derives.
@@ -244,6 +259,8 @@ pub mod __derive {
     pub use crate::dev::{ActionEdit, FieldValue, field_missing, fields_value};
     pub use crate::level::{GlyphSpawn, TileSpawn};
     pub use crate::rule::PhaseSelection;
+    pub use crate::save::kept::Respawn;
+    pub use crate::save::{SaveCheck, SaveHeader, read_save_data, read_saved};
     #[cfg(feature = "dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
     pub use serde_json::Value as DevValue;

@@ -1,0 +1,86 @@
+use thrum::prelude::*;
+
+fn main() -> Result { game().run() }
+
+fn game() -> Game {
+    Game::new("Chrome rowboat")
+        .add(rules_module!(crate::rules))
+        .profile::<rules::Best>(Slot::new("personal"))
+        .save(rules::capture)
+        .resource(rules::Checkpoint::default())
+        .tick_rate(12)
+        .scene(|scene: &mut Scene<rules::Course>| {
+            scene.accepts::<rules::Course>();
+            scene.camera(Camera2d::fit(24.0, 18.0));
+            scene.players().spawn(rules::boat);
+            scene.on_enter(rules::resume);
+            scene.rules(rules::row);
+            scene.each_frame(hud);
+        })
+}
+
+#[derive(LocalActions)]
+struct Local {
+    #[bind(Key::R)]
+    resume: Button,
+}
+
+fn hud(
+    mut ui: Ui<'_>, keys: MyInput<'_, Local>, saves: Saves<'_>,
+    mut request: Request<'_>, here: Res<'_, rules::Checkpoint>, best: Res<'_, PerPlayer<rules::Best>>,
+) {
+    ui.top_left(|ui| {
+        ui.text(format!("Checkpoint {}", here.at));
+        ui.text(format!("Personal best {}", best[Player::FIRST].0));
+        if matches!(saves.status(Slot::AUTO), SaveStatus::Written { .. })
+            && matches!(saves.status(Slot::new("personal")), SaveStatus::Written { .. }) {
+            ui.text("Both writes complete");
+        }
+    });
+    if keys.resume.pressed {
+        request.scene(rules::Course).restoring::<rules::Run>(Slot::AUTO);
+    }
+}
+
+mod rules {
+    use thrum::prelude::*;
+
+    #[derive(Scene, Default)]
+    pub(crate) struct Course;
+    #[derive(Save, Default)]
+    pub(crate) struct Best(pub(crate) u32);
+    #[derive(Save)]
+    pub(crate) struct Run(u32);
+    #[derive(Resource, Default)]
+    pub(crate) struct Checkpoint { pub(crate) at: u32 }
+    #[derive(Actions)]
+    pub(crate) struct Pilot {
+        #[bind(Key::D)]
+        row: Button,
+    }
+
+    pub(crate) fn boat() -> impl Spawn {
+        (Transform2d::at(0, -6), Shape2d::triangle(1.0))
+    }
+
+    pub(crate) fn row(
+        controls: Inputs<'_, Pilot>, mut here: ResMut<'_, Checkpoint>,
+        mut best: ResMut<'_, PerPlayer<Best>>, mut saving: Saving<'_>,
+        mut boat: Single<'_, &mut Transform2d, With<Player>>,
+    ) {
+        if controls.of(Player::FIRST).row.pressed {
+            here.at += 7;
+            boat.position.x = Num::from(here.at);
+            best[Player::FIRST].0 = here.at;
+            saving.request::<Run>(Slot::AUTO);
+        }
+    }
+
+    pub(crate) fn capture(here: Res<'_, Checkpoint>) -> Run { Run(here.at) }
+
+    pub(crate) fn resume(run: Restored<'_, Run>, mut here: ResMut<'_, Checkpoint>) {
+        if let Some(run) = run.get() {
+            here.at = run.0;
+        }
+    }
+}

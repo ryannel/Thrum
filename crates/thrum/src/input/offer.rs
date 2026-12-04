@@ -22,7 +22,7 @@ use crate::{
 /// ```
 /// fn hold(_: thrum::OfferId) {}
 /// ```
-#[derive(crate::Data, Copy, Eq, Hash, Default)]
+#[derive(crate::Data, Copy, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct OfferId {
     entry: u64,
     ordinal: u64,
@@ -275,6 +275,10 @@ impl Reply {
             offer,
             choice: Arc::new(choice),
         }
+    }
+
+    pub(crate) fn choice(&self) -> &dyn crate::runtime::Value {
+        self.choice.as_ref()
     }
 
     pub(crate) fn key(&self) -> (Player, OfferId) {
@@ -570,6 +574,33 @@ impl Book {
                     .find(|hand| hand.player == player && hand.answer.is_none())
                     .map(|hand| (offer, hand))
             })
+    }
+
+    pub(crate) fn replay_reply(
+        &self,
+        player: Player,
+        id: OfferId,
+        schema: u128,
+        bytes: &[u8],
+    ) -> Result<Reply> {
+        let choice = self
+            .entries
+            .iter()
+            .find(|offer| offer.id == id)
+            .and_then(|offer| offer.hands.iter().find(|hand| hand.player == player))
+            .and_then(|hand| hand.cards.as_ref())
+            .and_then(|cards| {
+                cards.iter().find(|card| {
+                    card.schema() == schema
+                        && crate::game::restart::encode(card.as_ref()).as_deref() == Some(bytes)
+                })
+            })
+            .ok_or_else(|| Error::invalid("recording", "recorded offer choice is unavailable"))?;
+        Ok(Reply {
+            player,
+            offer: id,
+            choice: Arc::clone(choice),
+        })
     }
 
     fn pending<T: Data>(&self, player: Player) -> Option<Pending<T>> {

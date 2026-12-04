@@ -2,6 +2,8 @@
 
 use thrum::prelude::*;
 
+mod save_level;
+
 mod rules {
     use super::outside;
     use thrum::prelude::*;
@@ -87,20 +89,26 @@ fn outside(placed: Placed) -> impl Spawn {
 }
 
 fn description() -> Game {
-    Game::new("Glyph placement")
-        .add(rules_module!(crate::rules))
-        .prefab(
-            rules::CRATE,
-            (Transform2d::ORIGIN.turned(Angle::degrees(90)).scaled(2),),
-        )
-        .resource(rules::Readback::default())
-        .content::<rules::LevelRecord>(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/levels/placed"),
-        )
-        .scene(|scene: &mut Scene| scene.rules(rules::switch))
+    save_level::register(
+        Game::new("Glyph placement")
+            .add(rules_module!(crate::rules))
+            .prefab(
+                rules::CRATE,
+                (Transform2d::ORIGIN.turned(Angle::degrees(90)).scaled(2),),
+            )
+            .resource(rules::Readback::default())
+            .content::<rules::LevelRecord>(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/fixtures/levels/placed"),
+            )
+            .scene(|scene: &mut Scene| scene.rules(rules::switch)),
+    )
 }
 
 fn main() -> Result {
+    if std::env::args().nth(1).as_deref() == Some("save-level") {
+        return save_level::prove();
+    }
     let error = description()
         .scene(rules::invalid)
         .test()

@@ -1,6 +1,6 @@
-use std::{cell::RefCell, sync::Arc};
+use std::sync::Arc;
 
-use crate::{Result, SceneType, runtime::ValueRef};
+use crate::{Result, SceneType};
 
 use super::{EventCursor, FrameArgument, FrameContext};
 
@@ -11,7 +11,40 @@ use super::{EventCursor, FrameArgument, FrameContext};
 /// #[derive(Scene)] struct Results { score: u32 }
 /// fn show(mut request: Request) { request.scene(Results { score: 12 }); }
 /// ```
-pub struct Request<'a>(&'a RefCell<Option<ValueRef>>);
+pub struct Request<'a>(&'a FrameContext<'a>);
+
+/// The scene request just queued by a frame.
+///
+/// ```
+/// use thrum::{Request, Scene, Slot};
+/// #[derive(Scene)] struct Arena;
+/// #[derive(thrum::Save)] struct Checkpoint(u32);
+/// fn go(mut request: Request) { request.scene(Arena).restoring::<Checkpoint>(Slot::AUTO); }
+/// ```
+pub struct SceneRequest<'a> {
+    context: &'a FrameContext<'a>,
+    queued: bool,
+}
+
+impl SceneRequest<'_> {
+    /// Enter the scene using the named slot's typed value.
+    ///
+    /// ```
+    /// use thrum::{Request, Scene, Slot};
+    /// #[derive(Scene)] struct Arena;
+    /// #[derive(thrum::Save)] struct Checkpoint(u32);
+    /// fn go(mut request: Request) { request.scene(Arena).restoring::<Checkpoint>(Slot::AUTO); }
+    /// ```
+    pub fn restoring<T: crate::SaveType>(self, slot: crate::Slot) {
+        if self.queued {
+            self.context
+                .requested_restore
+                .replace(Some(crate::save::params::RestoreRequest {
+                    save: crate::save::params::SaveRequest::for_type::<T>(slot),
+                }));
+        }
+    }
+}
 
 impl Request<'_> {
     /// Ask to enter a scene at the next admitting tick. The running scene must
@@ -22,10 +55,15 @@ impl Request<'_> {
     /// #[derive(Scene)] struct Results;
     /// fn show(mut request: Request) { request.scene(Results); }
     /// ```
-    pub fn scene<S: SceneType>(&mut self, scene: S) {
-        let mut next = self.0.borrow_mut();
-        if next.is_none() {
+    pub fn scene<S: SceneType>(&mut self, scene: S) -> SceneRequest<'_> {
+        let mut next = self.0.requested_scene.borrow_mut();
+        let queued = next.is_none();
+        if queued {
             *next = Some(Arc::new(scene));
+        }
+        SceneRequest {
+            context: self.0,
+            queued,
         }
     }
 }
@@ -39,6 +77,6 @@ impl FrameArgument for Request<'_> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Self::Item<'a>> {
-        Ok(Request(context.requested_scene))
+        Ok(Request(context))
     }
 }

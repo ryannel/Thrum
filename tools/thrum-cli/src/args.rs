@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>] [--record <file>|--replay <file>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -29,6 +29,8 @@ pub(crate) struct GameCommand {
     pub(crate) json: bool,
     pub(crate) game_args: Vec<String>,
     pub(crate) scene: Option<String>,
+    pub(crate) record: Option<PathBuf>,
+    pub(crate) replay: Option<PathBuf>,
 }
 
 fn argument(input: &mut impl Iterator<Item = String>, option: &str) -> Result<String, String> {
@@ -131,6 +133,18 @@ pub(crate) fn parse(
                     .extend(["--thrum-scene".to_owned(), scene.clone()]);
                 game.scene = Some(scene);
             }
+            "--record" if game.mode != Mode::Check && game.record.is_none() => {
+                let file = argument(&mut input, &option)?;
+                game.game_args
+                    .extend(["--thrum-record".into(), file.clone()]);
+                game.record = Some(file.into());
+            }
+            "--replay" if game.mode != Mode::Check && game.replay.is_none() => {
+                let file = argument(&mut input, &option)?;
+                game.game_args
+                    .extend(["--thrum-replay".into(), file.clone()]);
+                game.replay = Some(file.into());
+            }
             "--proof-window"
             | "--capture-fixed"
             | "--capture-realtime"
@@ -152,6 +166,15 @@ pub(crate) fn parse(
             }
             _ => return Err(format!("unexpected argument {option}")),
         }
+    }
+    if game.replay.is_some() && (game.record.is_some() || game.scene.is_some()) {
+        return Err(
+            "--replay supplies its own entry and cannot be combined with --scene or --record"
+                .into(),
+        );
+    }
+    if game.record.is_some() && game.mode == Mode::Web {
+        return Err("record on Mac, then use thrum run --web --replay to play it in Chrome".into());
     }
     Ok(Action::Game(game))
 }

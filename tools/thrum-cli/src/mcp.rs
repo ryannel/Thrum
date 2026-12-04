@@ -279,6 +279,15 @@ impl Session<'_> {
                 .game_args
                 .extend(["--thrum-scene".into(), scene.clone()]);
         }
+        if let Some(file) = input["record"].as_str() {
+            if command.mode == Mode::Web {
+                return Err("recording a dev session requires a Mac target".into());
+            }
+            command.record = Some(file.into());
+            command
+                .game_args
+                .extend(["--thrum-record".into(), file.into()]);
+        }
         if command.mode != Mode::Web {
             command
                 .game_args

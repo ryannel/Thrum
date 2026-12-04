@@ -8,7 +8,11 @@ const TOOLS: &[Tool] = &[
     (
         "start",
         "Start paused. Default target is offscreen. Other targets are mac-metal and chrome-webgpu.",
-        &[("target", "string", false), ("scene", "string", false)],
+        &[
+            ("target", "string", false),
+            ("scene", "string", false),
+            ("record", "string", false),
+        ],
     ),
     ("stop", "Stop the game and retire its dev link.", &[]),
     (

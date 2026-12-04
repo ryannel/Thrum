@@ -61,3 +61,9 @@ fn fixture(binary: &str, args: &[&str]) -> Output {
     );
     output
 }
+mod recorded_ticks;
+mod save_capture;
+mod save_kept;
+mod save_level;
+mod save_profile;
+mod save_restore;

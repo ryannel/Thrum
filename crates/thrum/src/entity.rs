@@ -124,6 +124,22 @@ impl Entities<'_> {
         self.0.spawn(tuple)
     }
 
+    /// Rebuild every kept field of a run save, replacing earlier spawns of those prefabs.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Save)] struct Course { coins: Kept<Transform2d> }
+    /// fn restore(mut entities: Entities, saved: Restored<Course>) {
+    ///     if let Some(saved) = saved.get() { entities.respawn(saved); }
+    /// }
+    /// ```
+    pub fn respawn(&mut self, save: &impl crate::SaveType) {
+        let mut plan = crate::save::kept::Respawn::default();
+        if let Err(error) = save.__kept(&mut plan).and_then(|()| plan.run(self.0)) {
+            self.0.error.get_or_insert(error);
+        }
+    }
+
     /// Stage the retirement of a life, once.
     /// ```
     /// use thrum::{Entities, Entity};
@@ -200,6 +216,14 @@ impl Changes {
 
 impl Changes {
     pub(crate) fn spawn(&mut self, tuple: impl Spawn) -> Entity {
+        if tuple
+            .prefab()
+            .is_some_and(|spawn| self.skip_glyphs.contains(&spawn.kept_key()))
+        {
+            // A glyph slot earlier in this rule's authored order was replaced by the save.
+            // Its callback cannot see or use the ID returned to the adapter.
+            return Entity(0);
+        }
         let entity = self.reserve();
         if tuple.prefab().is_some() {
             if let Err(error) = self.spawn_prefab(entity, &tuple, None) {
@@ -270,7 +294,11 @@ pub struct Changes {
     has_moves: bool,
     family_retired: Vec<Entity>,
     error: Option<Error>,
-    prefabs: Arc<Catalog>,
+    pub(crate) prefabs: Arc<Catalog>,
+    kept_roots: Vec<(Entity, u128)>,
+    kept_glyphs: Vec<(u64, std::collections::BTreeSet<u128>)>,
+    pub(crate) skip_glyphs: std::collections::BTreeSet<u128>,
+    level_order: Option<Arc<Mutex<crate::runtime::Requests>>>,
     staging: Arc<Mutex<Staging>>,
     staged_spawns: bool,
     next_entity: u128,
@@ -327,6 +355,10 @@ impl Changes {
         }
         self.despawns.clear();
         self.family_edits.clear();
+        self.kept_roots.clear();
+        self.kept_glyphs.clear();
+        self.skip_glyphs.clear();
+        self.level_order = None;
         self.has_moves = false;
         self.family_retired.clear();
         self.error = None;
@@ -414,6 +446,55 @@ impl Changes {
         spawn.patch(&mut patch)?;
         self.staged_spawns |= patch.changed;
         Ok(patch.changed)
+    }
+
+    pub(crate) fn retire_kept(&mut self, names: &std::collections::BTreeSet<u128>) {
+        if names.is_empty() {
+            return;
+        }
+        let roots: Vec<_> = self
+            .kept_roots
+            .iter()
+            .filter(|(_, key)| names.contains(key))
+            .map(|&(entity, _)| entity)
+            .chain(self.spawns.iter().filter_map(|(entity, birth)| {
+                if birth.defined_child || birth.player.is_some() {
+                    return None;
+                }
+                if let BirthValue::Prefab(Some(prefab)) = &birth.value
+                    && names.contains(&prefab.key())
+                {
+                    return Some(*entity);
+                }
+                None
+            }))
+            .collect();
+        for entity in roots {
+            self.retire(entity);
+        }
+        if let Some(requests) = &self.level_order {
+            let at = requests.lock().expect("level edits").level_order;
+            self.kept_glyphs.push((at, names.clone()));
+        }
+    }
+
+    pub(crate) fn spawn_kept(
+        &mut self,
+        prefab: &Arc<Prepared>,
+        parent: Option<Entity>,
+        disabled: bool,
+    ) -> Result<Entity> {
+        let entity = self.reserve();
+        self.stage_prepared(
+            entity,
+            Some(prefab),
+            Placement {
+                parent,
+                disabled,
+                ..Placement::default()
+            },
+        )?;
+        Ok(entity)
     }
 
     fn stage_prepared(
@@ -767,6 +848,28 @@ unsafe impl Param for Entities<'_> {
         state.next_entity = context.candidate.state.next_entity;
         state.reset();
         state.pool = Arc::clone(&context.candidate.edit_pool);
+        if context.candidate.restored.is_some() && !state.prefabs.is_empty() {
+            let world = context.world.expect("preparing structural edits");
+            for &(entity, handle) in context.entities.iter() {
+                if let Some(origin) = crate::save::kept::component::<crate::prefab::Origin>(
+                    world,
+                    context.bindings,
+                    handle,
+                ) && !origin.child
+                    && origin.prefab != 0
+                    && !context
+                        .candidate
+                        .state
+                        .roster
+                        .iter()
+                        .any(|entry| entry.character == Some(entity))
+                {
+                    state.kept_roots.push((entity, origin.prefab));
+                }
+            }
+            state.level_order = Some(Arc::clone(&context.candidate.requests));
+        }
+
         state.world_capacity = context
             .world
             .expect("preparing structural edits")
@@ -794,6 +897,10 @@ unsafe impl Param for Entities<'_> {
         let world = context.world.read();
         state.apply_family(context.candidate, &world, context.bindings)?;
         state.family_edits.clear();
+        context
+            .candidate
+            .replaced_glyphs
+            .append(&mut state.kept_glyphs);
         state.check(&world, context.columns, context.name)?;
         context.candidate.state.next_entity = state.next_entity;
         Ok(())

@@ -242,6 +242,7 @@ macro_rules! functions {
                         let read = ReadContext {
                             world: None,
                             loans: None,
+                            columns: context.columns,
                             bindings: context.bindings,
                             candidate: context.candidate,
                             entities: parts.entities,

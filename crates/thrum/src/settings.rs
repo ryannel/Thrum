@@ -470,6 +470,8 @@ pub(crate) struct Local {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Shared {
+    pub(crate) name: &'static str,
+    pub(crate) decode: crate::runtime::DecodeValue,
     #[cfg(feature = "dev")]
     pub(crate) kind: TypeId,
     group: fn() -> String,
@@ -559,6 +561,8 @@ impl Local {
 impl Shared {
     pub(crate) fn of<T: Settings>() -> Self {
         Self {
+            name: type_name::<T>(),
+            decode: crate::game::restart::decode::<T>,
             #[cfg(feature = "dev")]
             kind: TypeId::of::<T>(),
             group: group::<T>,

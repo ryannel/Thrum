@@ -52,6 +52,7 @@ struct Edition {
     generation: u64,
     root: PathBuf,
     page: String,
+    replay: Option<Arc<[u8]>>,
     resume: Option<String>,
     latest: Option<String>,
 }
@@ -86,6 +87,7 @@ pub(super) fn serve(
             match rebuilt {
                 Ok(page) => {
                     let mut edition = server.edition.lock().expect("game server edition");
+                    let replay = edition.replay.clone();
                     let resume = edition.latest.take().or_else(|| edition.resume.take());
                     if let Some(tools) = &tools {
                         tools.bridge.reset();
@@ -94,6 +96,7 @@ pub(super) fn serve(
                         generation: next,
                         root,
                         page,
+                        replay,
                         resume,
                         latest: None,
                     };
@@ -162,10 +165,26 @@ fn initial(
         scene,
         paused,
     };
+    let replay = options
+        .replay
+        .as_ref()
+        .map(|path| -> Result<_> {
+            const LIMIT: u64 = 128 * 1024 * 1024;
+            let mut bytes = Vec::new();
+            fs::File::open(cargo.directory.join(path))?
+                .take(LIMIT + 1)
+                .read_to_end(&mut bytes)?;
+            if bytes.len() as u64 > LIMIT {
+                return Err("recording exceeds the file limit".into());
+            }
+            Ok(Arc::from(bytes))
+        })
+        .transpose()?;
     let initial = Edition {
         generation: 1,
         root,
         page: page.render(1, cargo.assets.has_sheets())?,
+        replay,
         resume: None,
         latest: None,
     };
@@ -335,7 +354,23 @@ fn respond(
             "text/plain",
             edition.resume.as_deref().unwrap_or("").as_bytes().to_vec(),
         ),
+        (Some("GET"), "/replay") if generation == Some(edition.generation) => {
+            if let Some(replay) = &edition.replay {
+                ("application/octet-stream", replay.to_vec())
+            } else {
+                return response(
+                    &mut socket,
+                    "204 No Content",
+                    "application/octet-stream",
+                    b"",
+                );
+            }
+        }
         (Some("GET"), "/game.js") => ("text/javascript", fs::read(edition.root.join("game.js"))?),
+        (Some("GET"), script) if bindgen_snippet(script) => (
+            "text/javascript",
+            fs::read(edition.root.join(&script[1..]))?,
+        ),
         (Some("GET"), "/game_bg.wasm") => (
             "application/wasm",
             fs::read(edition.root.join("game_bg.wasm"))?,
@@ -415,6 +450,17 @@ fn receive_entry(
         }
     }
     response(reader.get_mut(), "204 No Content", "text/plain", b"")
+}
+
+fn bindgen_snippet(path: &str) -> bool {
+    path.strip_prefix("/snippets/").is_some_and(|script| {
+        script.ends_with(".js")
+            && !script.contains('%')
+            && !script.contains('\\')
+            && script
+                .split('/')
+                .all(|segment| !matches!(segment, "" | "." | ".."))
+    })
 }
 
 fn response(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) -> io::Result<()> {

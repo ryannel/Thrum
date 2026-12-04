@@ -21,6 +21,8 @@ const generation = __THRUM_GENERATION__;
 const restartPath = "./entry?generation=" + generation;
 const response = await fetch("./resume?generation=" + generation, {cache: "no-store"});
 window.thrumRestartRecord = response.ok ? await response.text() : null;
+const replay = await fetch("./replay?generation=" + generation, {cache: "no-store"});
+window.thrumReplay = replay.status === 200 ? new Uint8Array(await replay.arrayBuffer()) : null;
 let entryQueue = Promise.resolve();
 window.thrumReportEntry = (record, warning) => {
     entryQueue = entryQueue.catch(() => {}).then(() => fetch(restartPath, {

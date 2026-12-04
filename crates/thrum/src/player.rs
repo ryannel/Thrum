@@ -5,7 +5,7 @@ use crate::{Component, Data, Entity, Event, Resource, TickNumber};
 pub(crate) const SEAT_COUNT: usize = 4;
 
 /// One player's stay in a seat. A later occupant receives a new identity.
-#[derive(Data, Copy, Eq, Hash)]
+#[derive(Data, Copy, Eq, Hash, serde::Serialize, serde::Deserialize)]
 ///
 /// ```
 /// assert_eq!(thrum::Player::FIRST.index(), 0);
@@ -761,7 +761,7 @@ impl<T: Data> IndexMut<Player> for PerPlayer<T> {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) enum RosterChange {
     Join { seat: usize, bot: bool },
     Leave(Player),
@@ -770,6 +770,15 @@ pub(crate) enum RosterChange {
 }
 
 impl RosterChange {
+    pub(crate) const fn valid_seat(self) -> bool {
+        match self {
+            Self::Join { seat, .. } => seat < SEAT_COUNT,
+            Self::Leave(player) | Self::Away(player) | Self::Back(player) => {
+                player.seat() < SEAT_COUNT
+            }
+        }
+    }
+
     pub(crate) fn preview(self, roster: &mut Roster) {
         match self {
             Self::Join { seat, bot } => {
@@ -866,10 +875,14 @@ pub(crate) struct TickInputs {
     #[cfg(feature = "dev")]
     pub(crate) edit: Option<crate::dev::WorldEdit>,
     #[cfg(feature = "dev")]
+    pub(crate) recorded_edit: Option<crate::game::recording::DevEdit>,
+    #[cfg(feature = "dev")]
     pub(crate) time_step: bool,
     pub(crate) pause: Option<bool>,
     pub(crate) scene: Option<crate::runtime::ValueRef>,
-    pub(crate) command: Option<crate::input::command::Message>,
+    pub(crate) restore: Option<crate::game::save::Piece>,
+    pub(crate) cancel_restore: bool,
+    pub(crate) commands: Vec<crate::input::command::Message>,
     pub(crate) replies: Vec<crate::input::offer::Reply>,
     pub(crate) roster: Vec<RosterChange>,
     pub(crate) frames: Box<[crate::input::frame::OfferedFrame; SEAT_COUNT]>,
@@ -892,10 +905,14 @@ impl Clone for TickInputs {
             #[cfg(feature = "dev")]
             edit: self.edit.clone(),
             #[cfg(feature = "dev")]
+            recorded_edit: self.recorded_edit.clone(),
+            #[cfg(feature = "dev")]
             time_step: self.time_step,
             pause: self.pause,
             scene: self.scene.clone(),
-            command: self.command.clone(),
+            restore: self.restore.clone(),
+            cancel_restore: self.cancel_restore,
+            commands: self.commands.clone(),
             replies: self.replies.clone(),
             roster: self.roster.clone(),
             frames: self.frames.clone(),
@@ -908,10 +925,13 @@ impl Clone for TickInputs {
         #[cfg(feature = "dev")]
         {
             self.edit.clone_from(&source.edit);
+            self.recorded_edit.clone_from(&source.recorded_edit);
             self.time_step = source.time_step;
         }
         self.scene.clone_from(&source.scene);
-        self.command.clone_from(&source.command);
+        self.restore.clone_from(&source.restore);
+        self.cancel_restore = source.cancel_restore;
+        self.commands.clone_from(&source.commands);
         self.replies.clone_from(&source.replies);
         self.roster.clone_from(&source.roster);
         self.frames.copy_from_slice(source.frames.as_slice());

@@ -49,10 +49,19 @@ pub enum Delivery {
 #[derive(Clone)]
 pub(crate) struct Message {
     pub(crate) player: Player,
-    value: ValueRef,
+    pub(crate) value: ValueRef,
 }
 
 impl Message {
+    pub(crate) fn new<T: Command>(player: Player, command: T) -> Option<Self> {
+        (T::MAX_ENCODED_BYTES <= super::frame::ACTION_BYTES
+            && crate::runtime::check_value(&command).is_ok())
+        .then(|| Self {
+            player,
+            value: Arc::new(command),
+        })
+    }
+
     pub(crate) fn kind(&self) -> TypeId {
         self.value.id()
     }
@@ -97,15 +106,10 @@ impl Outbox<'_> {
     /// fn send(mut outbox: thrum::Outbox) { let _ = outbox.send(Buy(12)); }
     /// ```
     pub fn send<T: Command>(&mut self, command: T) -> Delivery {
-        if T::MAX_ENCODED_BYTES > super::frame::ACTION_BYTES
-            || crate::runtime::check_value(&command).is_err()
-        {
+        let Some(message) = Message::new(self.1, command) else {
             return Delivery::Closed;
-        }
-        self.0.borrow_mut().push_back(Message {
-            player: self.1,
-            value: Arc::new(command),
-        });
+        };
+        self.0.borrow_mut().push_back(message);
         Delivery::Queued
     }
 }
@@ -188,9 +192,12 @@ unsafe impl<T: Command> Param for Commands<'_, T> {
 
     fn describe(name: &str, list: &mut ParameterList) {
         list.writer::<CommandRead<T>>(name);
-        list.0
-            .1
-            .push((TypeId::of::<T>(), type_name::<T>(), T::MAX_ENCODED_BYTES));
+        list.0.1.push((
+            TypeId::of::<T>(),
+            type_name::<T>(),
+            T::MAX_ENCODED_BYTES,
+            crate::game::restart::decode::<T>,
+        ));
     }
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {

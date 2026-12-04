@@ -1,0 +1,612 @@
+use std::io::Read;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use super::{Game, TestGame, restart};
+use crate::{
+    Command, Delivery, Error, Player, Result,
+    input::{command::Message, frame::OfferedFrame},
+    player::{RosterChange, SEAT_COUNT, TickInputs},
+    runtime::{State, Value, ValueRef},
+};
+
+const FORMAT: u32 = 1;
+const STREAM: &[u8] = b"THRUM RUN 1\n";
+
+#[cfg(all(feature = "play", target_os = "macos"))]
+pub(super) struct Stream {
+    file: std::fs::File,
+    bytes: u64,
+}
+
+#[cfg(all(feature = "play", target_os = "macos"))]
+impl Stream {
+    fn append(&mut self, value: &impl Serialize) -> Result {
+        use std::io::Write;
+        let mut line = serde_json::to_vec(value)
+            .map_err(|why| Error::invalid("recording", why.to_string()))?;
+        line.push(b'\n');
+        if self.bytes + line.len() as u64 > FILE_LIMIT {
+            return Err(Error::invalid(
+                "recording",
+                "file exceeds the recording limit",
+            ));
+        }
+        self.file
+            .write_all(&line)
+            .map_err(|why| Error::invalid("recording", why.to_string()))?;
+        self.bytes += line.len() as u64;
+        Ok(())
+    }
+}
+const FILE_LIMIT: u64 = 128 * 1024 * 1024;
+const COMMAND_LIMIT: usize = 8;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Start {
+    seed: u64,
+    scene: restart::Restart,
+    tool_entry: bool,
+    starting_values: super::save::StartingValues,
+}
+
+impl Start {
+    pub(super) fn new(
+        seed: u64,
+        state: &State,
+        starting_values: super::save::StartingValues,
+    ) -> Option<Self> {
+        Some(Self {
+            seed,
+            scene: restart::Restart::at_start(state, state.entry_counts.unwrap_or_default())?,
+            tool_entry: state.entry_counts.is_some(),
+            starting_values,
+        })
+    }
+}
+
+/// A portable record of one solo game's admitted input, with its committed tick digests.
+///
+/// ```no_run
+/// let run = thrum::Recording::read("tests/runs/roof.run")?;
+/// let last = run.digests().last();
+/// # Ok::<(), thrum::Error>(())
+/// ```
+#[derive(Serialize, Deserialize)]
+pub struct Recording {
+    format: u32,
+    rules: String,
+    start: Start,
+    initial_digest: u64,
+    ticks: Vec<Committed>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Committed {
+    tick: u64,
+    digest: u64,
+    input: Input,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Portable {
+    name: String,
+    schema: u128,
+    bytes: Vec<u8>,
+}
+
+impl Portable {
+    fn new(value: &dyn Value) -> Result<Self> {
+        Ok(Self {
+            name: value.name().into(),
+            schema: value.schema(),
+            bytes: restart::encode(value)
+                .ok_or_else(|| Error::invalid(value.name(), "value exceeds recording limit"))?,
+        })
+    }
+
+    fn check(&self, value: ValueRef) -> Result<ValueRef> {
+        if self.schema != value.schema() {
+            return Err(Error::invalid(&self.name, "recorded input layout changed"));
+        }
+        Ok(value)
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) enum DevEdit {
+    Component {
+        entity: String,
+        name: String,
+        field: Vec<String>,
+        value: serde_json::Value,
+    },
+    Resource {
+        name: String,
+        field: Vec<String>,
+        value: serde_json::Value,
+    },
+    Spawn {
+        prefab: String,
+    },
+    Despawn {
+        entity: String,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Input {
+    frames: [crate::input::frame::RecordedFrame; SEAT_COUNT],
+    pause: Option<bool>,
+    roster: Vec<RosterChange>,
+    restore: Option<super::save::Piece>,
+    cancel_restore: bool,
+    scene: Option<Portable>,
+    commands: Vec<(Player, Portable)>,
+    settings: Vec<Portable>,
+    replies: Vec<(Player, crate::OfferId, Portable)>,
+    edit: Option<DevEdit>,
+    // Always decode this flag, including in builds that do not link the dev link.
+    time_step: bool,
+}
+
+impl Input {
+    pub(super) fn capture(input: &TickInputs) -> Result<Self> {
+        Ok(Self {
+            frames: input.frames.map(OfferedFrame::record),
+            pause: input.pause,
+            roster: input.roster.clone(),
+            restore: input.restore.clone(),
+            cancel_restore: input.cancel_restore,
+            scene: input.scene.as_deref().map(Portable::new).transpose()?,
+            commands: input
+                .commands
+                .iter()
+                .map(|message| Ok((message.player, Portable::new(message.value.as_ref())?)))
+                .collect::<Result<_>>()?,
+            settings: input
+                .settings
+                .iter()
+                .map(|value| Portable::new(value.as_ref()))
+                .collect::<Result<_>>()?,
+            replies: input
+                .replies
+                .iter()
+                .map(|reply| {
+                    let (player, id) = reply.key();
+                    Ok((player, id, Portable::new(reply.choice())?))
+                })
+                .collect::<Result<_>>()?,
+            #[cfg(feature = "dev")]
+            edit: input.recorded_edit.clone(),
+            #[cfg(not(feature = "dev"))]
+            edit: None,
+            #[cfg(feature = "dev")]
+            time_step: input.time_step,
+            #[cfg(not(feature = "dev"))]
+            time_step: false,
+        })
+    }
+
+    fn decode(self, game: &TestGame) -> Result<TickInputs> {
+        if !cfg!(feature = "dev") && (self.time_step || self.edit.is_some()) {
+            return Err(Error::invalid(
+                "recording",
+                "requires a build with dev enabled",
+            ));
+        }
+        if self.commands.len() > COMMAND_LIMIT + 1
+            || self
+                .commands
+                .iter()
+                .any(|(player, _)| player.seat() >= SEAT_COUNT)
+            || self.roster.iter().any(|edit| !edit.valid_seat())
+        {
+            return Err(Error::invalid(
+                "recording",
+                "invalid command budget or seat",
+            ));
+        }
+        let program = &game.authority.program;
+        let commands = self
+            .commands
+            .into_iter()
+            .map(|(player, portable)| {
+                let (_, decode) = program
+                    .command_readers
+                    .iter()
+                    .find(|(name, _)| *name == portable.name)
+                    .ok_or_else(|| {
+                        Error::invalid(&portable.name, "recorded command is not registered")
+                    })?;
+                let value = decode(&portable.bytes, &program.content)
+                    .map_err(|why| Error::invalid(&portable.name, why))?;
+                Ok(Message {
+                    player,
+                    value: portable.check(value)?,
+                })
+            })
+            .collect::<Result<_>>()?;
+        let settings = self
+            .settings
+            .into_iter()
+            .map(|portable| {
+                let setting = game
+                    .shared_settings
+                    .iter()
+                    .find(|setting| setting.name == portable.name)
+                    .ok_or_else(|| {
+                        Error::invalid(&portable.name, "recorded setting is not registered")
+                    })?;
+                let value = (setting.decode)(&portable.bytes, &program.content)
+                    .map_err(|why| Error::invalid(&portable.name, why))?;
+                portable.check(value)
+            })
+            .collect::<Result<_>>()?;
+        let scene = self
+            .scene
+            .map(|scene| scene.check(program.read_scene(&scene.name, &scene.bytes)?))
+            .transpose()?;
+        let replies = self
+            .replies
+            .into_iter()
+            .map(|(player, id, choice)| {
+                game.authority
+                    .state
+                    .offers
+                    .replay_reply(player, id, choice.schema, &choice.bytes)
+            })
+            .collect::<Result<_>>()?;
+        #[cfg(feature = "dev")]
+        let edit = self
+            .edit
+            .as_ref()
+            .map(|edit| game.prepare_recorded_edit(edit))
+            .transpose()?;
+        let mut frames = Box::new([OfferedFrame::Neutral; SEAT_COUNT]);
+        for (frame, recorded) in frames.iter_mut().zip(self.frames) {
+            *frame = recorded.into_frame()?;
+        }
+        Ok(TickInputs {
+            frames,
+            pause: self.pause,
+            roster: self.roster,
+            restore: self.restore,
+            cancel_restore: self.cancel_restore,
+            scene,
+            commands,
+            settings,
+            replies,
+            #[cfg(feature = "dev")]
+            edit,
+            #[cfg(feature = "dev")]
+            time_step: self.time_step,
+            ..TickInputs::default()
+        })
+    }
+}
+
+impl Recording {
+    /// Read a recording from a native file.
+    ///
+    /// ```no_run
+    /// let run = thrum::Recording::read("roof.run")?;
+    /// # Ok::<(), thrum::Error>(())
+    /// ```
+    /// # Errors
+    /// The file could not be read, or its format or length is invalid.
+    pub fn read(file: impl AsRef<Path>) -> Result<Self> {
+        let path = file.as_ref();
+        let error =
+            |why: std::io::Error| Error::invalid(path.display().to_string(), why.to_string());
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .map_err(error)?
+            .take(FILE_LIMIT + 1)
+            .read_to_end(&mut bytes)
+            .map_err(error)?;
+        Self::from_bytes(&bytes)
+    }
+
+    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() as u64 > FILE_LIMIT {
+            return Err(Error::invalid(
+                "recording",
+                "file exceeds the recording limit",
+            ));
+        }
+        let decode_error = |why: serde_json::Error| Error::invalid("recording", why.to_string());
+        let run = if let Some(stream) = bytes.strip_prefix(STREAM) {
+            let lines = stream.strip_suffix(b"\n").ok_or_else(|| {
+                Error::invalid("recording", "recording ends in an incomplete commit")
+            })?;
+            let mut lines = lines.split(|&byte| byte == b'\n');
+            let mut run: Self =
+                serde_json::from_slice(lines.next().unwrap_or_default()).map_err(decode_error)?;
+            if !run.ticks.is_empty() {
+                return Err(Error::invalid("recording", "stream header contains ticks"));
+            }
+            for line in lines {
+                run.ticks
+                    .push(serde_json::from_slice(line).map_err(decode_error)?);
+            }
+            run
+        } else {
+            serde_json::from_slice(bytes).map_err(decode_error)?
+        };
+        if run.format != FORMAT {
+            return Err(Error::invalid("recording", "unrecognized recording format"));
+        }
+        Ok(run)
+    }
+
+    /// Write a recorded run to a native file.
+    ///
+    /// ```no_run
+    /// fn retain(run: &thrum::Recording) -> thrum::Result { run.write("roof.run") }
+    /// ```
+    /// # Errors
+    /// The file could not be written, or the recording exceeds the file limit.
+    pub fn write(&self, file: impl AsRef<Path>) -> Result {
+        let path = file.as_ref();
+        let bytes =
+            serde_json::to_vec(self).map_err(|why| Error::invalid("recording", why.to_string()))?;
+        if bytes.len() as u64 > FILE_LIMIT {
+            return Err(Error::invalid(
+                "recording",
+                "file exceeds the recording limit",
+            ));
+        }
+        std::fs::write(path, bytes)
+            .map_err(|why| Error::invalid(path.display().to_string(), why.to_string()))
+    }
+
+    /// Iterate over the recorded digests, including tick zero.
+    ///
+    /// ```
+    /// fn ticks(run: &thrum::Recording) -> usize { run.digests().count() }
+    /// ```
+    pub fn digests(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
+        std::iter::once((0, self.initial_digest))
+            .chain(self.ticks.iter().map(|entry| (entry.tick, entry.digest)))
+    }
+
+    pub(super) fn truncate(&mut self, tick: u64) {
+        self.ticks
+            .truncate(self.ticks.partition_point(|entry| entry.tick <= tick));
+    }
+}
+
+impl TestGame {
+    /// Admit a command from the solo player at the next committed tick.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Command)] struct Buy(u16);
+    /// fn buy(game: &mut TestGame) { let _ = game.send(Buy(12)); }
+    /// ```
+    pub fn send(&mut self, command: impl Command) -> Delivery {
+        if self.pending_commands.len() == COMMAND_LIMIT {
+            return Delivery::Closed;
+        }
+        let Some(message) = Message::new(Player::FIRST, command) else {
+            return Delivery::Closed;
+        };
+        self.pending_commands.push(message);
+        Delivery::Queued
+    }
+
+    /// Record admitted inputs from the start of this game.
+    ///
+    /// ```
+    /// fn start(game: &mut thrum::TestGame) -> thrum::Result { game.start_recording() }
+    /// ```
+    /// # Errors
+    /// The rules are not checkable or the game is not at its original entry.
+    pub fn start_recording(&mut self) -> Result {
+        let rules = self.rules_digest.ok_or_else(unchecked)?;
+        let start = self
+            .initial_entry
+            .clone()
+            .ok_or_else(|| Error::invalid("recording", "the original entry cannot be recorded"))?;
+        let digest = self.digest();
+        if self.runtime.tick() != 0 || self.initial_digest != Some(digest) {
+            return Err(Error::invalid(
+                "recording",
+                "start recording before changing the game",
+            ));
+        }
+        self.recording = Some(Recording {
+            format: FORMAT,
+            rules: rules.into(),
+            start,
+            initial_digest: digest,
+            ticks: Vec::new(),
+        });
+        Ok(())
+    }
+
+    /// Finish recording and return its committed history.
+    ///
+    /// ```
+    /// fn finish(game: &mut thrum::TestGame) -> Option<thrum::Recording> {
+    ///     game.finish_recording()
+    /// }
+    /// ```
+    pub const fn finish_recording(&mut self) -> Option<Recording> {
+        self.recording.take()
+    }
+
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) fn record_to_file(&mut self, path: &Path) -> Result {
+        use std::io::Write;
+        self.start_recording()?;
+        let error =
+            |why: std::io::Error| Error::invalid(path.display().to_string(), why.to_string());
+        let mut file = std::fs::File::create(path).map_err(error)?;
+        file.write_all(STREAM).map_err(error)?;
+        let mut stream = Stream {
+            file,
+            bytes: STREAM.len() as u64,
+        };
+        stream.append(self.recording.as_ref().expect("started recording"))?;
+        self.recorded_file = Some(stream);
+        Ok(())
+    }
+
+    pub(super) fn record_commit(&mut self, input: Input) -> Result {
+        let entry = Committed {
+            tick: self.runtime.tick(),
+            digest: self.digest(),
+            input,
+        };
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if let Some(stream) = &mut self.recorded_file {
+            return stream.append(&entry);
+        }
+        if let Some(recording) = &mut self.recording {
+            recording.ticks.push(entry);
+        }
+        Ok(())
+    }
+}
+
+impl Game {
+    /// Replay a file under the current rules and return the game at its ending committed tick.
+    ///
+    /// ```no_run
+    /// fn replay(game: thrum::Game) -> thrum::Result<thrum::TestGame> {
+    ///     game.play_recording("roof.run")
+    /// }
+    /// ```
+    /// # Errors
+    /// The rules are not checkable, the file is invalid, an input is no longer compatible,
+    /// or identical rules diverge from the recording.
+    pub fn play_recording(self, file: impl AsRef<Path>) -> Result<TestGame> {
+        self.play_run(Recording::read(file)?)
+    }
+
+    /// Replay an in-memory recording under the current rules.
+    ///
+    /// ```
+    /// fn replay(game: thrum::Game, run: thrum::Recording) -> thrum::Result<thrum::TestGame> {
+    ///     game.play_run(run)
+    /// }
+    /// ```
+    /// # Errors
+    /// The rules are not checkable, an input is no longer compatible, or identical rules diverge.
+    pub fn play_run(self, run: Recording) -> Result<TestGame> {
+        let mut game = self.open_recording(run)?;
+        while game.playback.is_some() {
+            game.replay_commit()?;
+        }
+        Ok(game)
+    }
+
+    pub(super) fn open_recording(mut self, run: Recording) -> Result<TestGame> {
+        let rules = self.__rules_digest().ok_or_else(unchecked)?;
+        let compare = rules == run.rules;
+        self.description.save_setup = super::save::Setup::replay(run.start.starting_values);
+        let value = (self.first)();
+        let mut game = self.start_with_entry(
+            value,
+            run.start.seed,
+            super::DEFAULT_HISTORY,
+            &restart::Entry::Replay(run.start.scene, run.start.tool_entry),
+        )?;
+        verify(&game, compare, 0, run.initial_digest)?;
+        let mut remaining = run.ticks.into_iter().peekable();
+        if remaining.peek().is_some() {
+            game.playback = Some(Playback { compare, remaining });
+        } else {
+            game.replay_finished = true;
+        }
+        Ok(game)
+    }
+}
+
+pub(super) struct Playback {
+    compare: bool,
+    remaining: std::iter::Peekable<std::vec::IntoIter<Committed>>,
+}
+
+impl TestGame {
+    pub(super) fn replay_commit(&mut self) -> Result {
+        let Some(mut replay) = self.playback.take() else {
+            return Ok(());
+        };
+        let entry = replay.remaining.next().expect("next replay commit");
+        if self.runtime.tick().saturating_add(1) != entry.tick {
+            return Err(Error::invalid(
+                "recording",
+                "committed ticks are not consecutive",
+            ));
+        }
+        let input = entry.input.decode(self)?;
+        self.history
+            .step(
+                &mut self.runtime,
+                &mut self.authority,
+                &mut self.candidate,
+                &input,
+            )
+            .map_err(super::history_error)?;
+        self.candidate.end_motion();
+        self.collect_step_events();
+        self.sync_input_state();
+        verify(self, replay.compare, entry.tick, entry.digest)?;
+        if replay.remaining.peek().is_some() {
+            self.playback = Some(replay);
+        } else {
+            self.sampler.resume(&self.authority.state.input);
+            self.replay_finished = true;
+        }
+        Ok(())
+    }
+
+    /// The number of commits since this world started, including ticks committed during pause.
+    ///
+    /// ```
+    /// let game = thrum::Game::new("Ship").scene(|_: &mut thrum::Scene| {}).test()?;
+    /// assert_eq!(game.committed_tick(), 0);
+    /// # Ok::<(), thrum::Error>(())
+    /// ```
+    pub fn committed_tick(&self) -> u64 {
+        self.runtime.tick()
+    }
+}
+
+fn verify(game: &TestGame, compare: bool, tick: u64, expected: u64) -> Result {
+    if compare && game.digest() != expected {
+        return Err(Error::invalid(
+            "recording",
+            format!("digest mismatch at committed tick {tick}"),
+        ));
+    }
+    Ok(())
+}
+
+fn unchecked() -> Error {
+    Error::refused(
+        "T0209",
+        "recording",
+        "recordings need checkable rules",
+        "Put rules in mod rules { .. } and add .add(rules_module!(crate::rules)). Then run thrum check.",
+    )
+}
+
+impl super::TestSetup {
+    /// Replay from the recording's entry, ignoring the test's local slot fixtures.
+    ///
+    /// ```no_run
+    /// fn replay(setup: thrum::TestSetup) -> thrum::Result<thrum::TestGame> {
+    ///     setup.play_recording("run.thrum")
+    /// }
+    /// ```
+    /// # Errors
+    /// The file could not be read, or replay refused it.
+    pub fn play_recording(self, file: impl AsRef<Path>) -> Result<TestGame> {
+        self.game.play_recording(file)
+    }
+}

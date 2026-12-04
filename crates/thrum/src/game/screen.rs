@@ -161,6 +161,7 @@ impl TestGame {
         viewport: Option<[f32; 2]>,
     ) -> Result {
         self.record_pending_command_waits();
+        self.prepare_save_picture();
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;
@@ -211,7 +212,14 @@ impl TestGame {
             frame,
             &page,
             alpha,
+            (
+                &self.storage,
+                &self.authority.program.content,
+                &self.authority.program.prefabs,
+            ),
         )?;
+        let saves = std::mem::take(self.screen.save_requests.get_mut());
+        self.save_committed_requests(saves);
         self.persist_settings()?;
         let screen = &mut self.screen;
         if let Some(mut camera) = screen.value::<crate::Camera2d>() {

@@ -32,10 +32,13 @@ mod checked;
 #[cfg(feature = "dev")]
 mod dev;
 mod input;
+pub(crate) mod recording;
+pub use recording::Recording;
 #[cfg(feature = "play")]
 mod play;
 pub(crate) mod restart;
 mod rules_module;
+pub(crate) mod save;
 mod screen;
 mod settings;
 pub use input::{Steering, TestPlayer};
@@ -86,6 +89,9 @@ struct Description {
     capacity: u32,
     rate: u32,
     rules_module: Option<RulesModule>,
+    persisted: Vec<save::Persisted>,
+    captures: Vec<save::Capture>,
+    save_setup: save::Setup,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -199,6 +205,9 @@ impl Game {
             capacity: Self::DEFAULT_MAX_ENTITIES,
             rate: 60,
             rules_module: None,
+            persisted: Vec::new(),
+            captures: Vec::new(),
+            save_setup: save::Setup::default(),
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
         })
@@ -238,7 +247,7 @@ impl Game {
     }
 
     fn start(self, value: ValueRef, seed: u64, history_ticks: NonZeroUsize) -> Result<TestGame> {
-        self.start_with_entry(value, seed, history_ticks, restart::Entry::Ordinary)
+        self.start_with_entry(value, seed, history_ticks, &restart::Entry::Ordinary)
     }
 
     #[expect(
@@ -250,7 +259,7 @@ impl Game {
         mut value: ValueRef,
         seed: u64,
         history_ticks: NonZeroUsize,
-        entry: restart::Entry,
+        entry: &restart::Entry,
     ) -> Result<TestGame> {
         let Description {
             name,
@@ -261,6 +270,9 @@ impl Game {
             rate,
             prefabs,
             rules_module,
+            persisted,
+            captures,
+            save_setup,
             content,
             fixtures,
             settings,
@@ -303,7 +315,7 @@ impl Game {
             &prefabs,
             |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
         )?;
-        let restart_warning = entry.select(&mut value, &scenes, &content);
+        let restart_warning = entry.select(&mut value, &scenes, &content)?;
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
             .iter()
@@ -316,7 +328,18 @@ impl Game {
                     "Add its description with Game::scene(..).",
                 )
             })?;
-        let global: Vec<TypeId> = resources.iter().map(|value| value.id()).collect();
+        let mut state = State {
+            seed,
+            ..State::default()
+        };
+        entry.restore_counts(&mut state);
+        for resource in &resources {
+            crate::runtime::check_value(resource.as_ref())?;
+            state.resources.install(resource.as_ref(), false);
+        }
+        let storage = save_setup.start(persisted, &mut state, &content)?;
+        let decoders = save::check_captures(&captures, rules_module, &mut columns)?;
+        let global = state.resources.types();
         let views: Vec<_> = scenes
             .iter()
             .map(|scene| screen::SceneView {
@@ -402,18 +425,10 @@ impl Game {
         })?;
         runtime.set_execution_mode(ExecutionMode::Rayon);
         program.bind(&runtime);
-        let mut state = State {
-            seed,
-            presentation: visible,
-            random_runs: program.rule_names.run_counters(),
-            input: program.input.clone(),
-            ..State::default()
-        };
-        entry.restore_counts(&mut state);
-        for resource in resources {
-            crate::runtime::check_value(resource.as_ref())?;
-            state.resources.install(resource.as_ref(), false);
-        }
+        program.save_decoders = decoders;
+        state.presentation = visible;
+        state.random_runs = program.rule_names.run_counters();
+        state.input.clone_from(&program.input);
         let mut authority = Authority {
             #[cfg(feature = "dev")]
             profile: None,
@@ -438,6 +453,20 @@ impl Game {
         let sampler = input::Sampler::new(authority.program.input.clone());
         let mut game = TestGame {
             restart_warning,
+            recording: None,
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            recorded_file: None,
+            replay_finished: false,
+            playback: None,
+            initial_digest: None,
+            rules_digest: rules_module.and_then(RulesModule::digest),
+            initial_entry: rules_module.and_then(RulesModule::digest).and_then(|_| {
+                recording::Start::new(seed, &authority.state, storage.starting.clone())
+            }),
+            storage,
+            captures,
+            restore: None,
+            pending_commands: Vec::new(),
             runtime,
             authority,
             candidate,
@@ -465,6 +494,9 @@ impl Game {
         game.initialize_settings()?;
         game.record_pose_cuts();
         game.sync_input_state();
+        if game.rules_digest.is_some() {
+            game.initial_digest = Some(game.digest());
+        }
         Ok(game)
     }
 }
@@ -671,6 +703,18 @@ impl TestSetup {
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
     pub(crate) restart_warning: Option<String>,
+    recording: Option<Recording>,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    recorded_file: Option<recording::Stream>,
+    replay_finished: bool,
+    playback: Option<recording::Playback>,
+    initial_digest: Option<u64>,
+    rules_digest: Option<&'static str>,
+    initial_entry: Option<recording::Start>,
+    pending_commands: Vec<crate::input::command::Message>,
+    storage: save::Storage,
+    captures: Vec<save::Capture>,
+    restore: Option<save::Transfer>,
     runtime: GameRuntime<Authority>,
     authority: Authority,
     candidate: Candidate,
@@ -820,30 +864,66 @@ impl TestGame {
         #[cfg(feature = "dev")]
         self.sample_dev_actions(poll)?;
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
-        self.inputs.command = self
+        let screen_command = self
             .screen
             .outbox
             .get_mut()
             .front()
             .filter(|message| self.inputs.frames[message.player.seat()].fresh())
             .cloned();
+        self.inputs.commands.clear();
+        self.inputs
+            .commands
+            .extend(self.pending_commands.iter().cloned());
+        self.inputs.commands.extend(screen_command.iter().cloned());
         self.inputs
             .replies
             .clone_from(self.screen.replies.get_mut());
-        self.inputs.scene = self.screen.requested_scene.get_mut().take();
-        let stepped = self.history.step(
+        self.admit_save_input();
+        let recording = self.recording.is_some();
+        let recorded_attempt = if recording {
+            Some(recording::Input::capture(&self.inputs)?)
+        } else {
+            None
+        };
+        let mut stepped = self.history.step(
             &mut self.runtime,
             &mut self.authority,
             &mut self.candidate,
             &self.inputs,
         );
+        let mut recorded = recorded_attempt;
+        if stepped.is_err()
+            && let Some(piece) = self.inputs.restore.take()
+        {
+            if let Err(error) = stepped {
+                self.storage
+                    .fail(&piece.slot, history_error(error).to_string());
+            }
+            self.restore = None;
+            self.inputs.scene = None;
+            self.inputs.cancel_restore = true;
+            if recording {
+                recorded = Some(recording::Input::capture(&self.inputs)?);
+            }
+            stepped = self.history.step(
+                &mut self.runtime,
+                &mut self.authority,
+                &mut self.candidate,
+                &self.inputs,
+            );
+        }
         self.candidate.end_motion();
+        let saves = std::mem::take(&mut self.candidate.save_requests);
+        self.inputs.cancel_restore = false;
+        self.inputs.restore = None;
         // History has its own copy when a request commits. Do not retry a refusal.
         self.inputs.scene = None;
         self.inputs.settings.clear();
         #[cfg(feature = "dev")]
         {
             self.inputs.edit = None;
+            self.inputs.recorded_edit = None;
             self.inputs.time_step = false;
         }
         stepped.map_err(history_error)?;
@@ -851,7 +931,9 @@ impl TestGame {
         if samples_dev_actions {
             self.count_dev_action_tick();
         }
-        if self.inputs.command.take().is_some() {
+        self.inputs.commands.clear();
+        self.pending_commands.clear();
+        if screen_command.is_some() {
             self.screen.outbox.get_mut().pop_front();
         }
         self.screen.replies.get_mut().clear();
@@ -867,6 +949,15 @@ impl TestGame {
         }
         #[cfg(feature = "dev")]
         self.publish_dev_tick();
+        self.save_committed_requests(saves);
+        self.storage.confirmed(
+            &self.authority.state,
+            self.runtime.tick(),
+            self.history.oldest_tick(),
+        );
+        if let Some(input) = recorded {
+            self.record_commit(input)?;
+        }
         Ok(())
     }
 
@@ -1155,9 +1246,25 @@ impl TestGame {
     /// # Errors
     /// The requested tick is outside the retained history.
     pub fn rewind(&mut self, ticks: usize) -> Result {
+        self.storage.check_rewind()?;
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if self.recorded_file.is_some() {
+            return Err(Error::invalid(
+                "recording",
+                "cannot rewind a live recording",
+            ));
+        }
         self.history
             .rewind(&mut self.runtime, &mut self.authority, ticks)
             .map_err(history_error)?;
+        let tick = self.runtime.tick();
+        if let Some(recording) = &mut self.recording {
+            recording.truncate(tick);
+        }
+        self.pending_commands.clear();
+        self.storage.rewind(&self.authority.state, tick)?;
+        self.restore = None;
+        self.screen.requested_restore.get_mut().take();
         self.screen.reset_pose_cuts();
         self.record_pose_cuts();
         self.authority.events.clear();
@@ -1440,7 +1547,10 @@ impl TestGame {
     /// # Panics
     /// Only if an internal harness invariant is broken.
     pub fn run<M, O: Send + 'static>(&mut self, function: impl RuleFunction<M, O>) -> Result<O> {
-        let mut invocation = function.compile();
+        self.run_invocation(function.compile())
+    }
+
+    fn run_invocation<O: Send + 'static>(&mut self, mut invocation: Invocation<O>) -> Result<O> {
         let random_identity = invocation.random_identity()?;
         if let Some(identity) = random_identity {
             self.authority.program.rule_names.check(

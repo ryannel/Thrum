@@ -86,6 +86,7 @@ impl ParameterList {
 pub struct ReadContext<'a> {
     pub(crate) world: Option<&'a WorldRead<'a>>,
     pub(crate) loans: Option<&'a Loans>,
+    pub(crate) columns: &'a [super::access::Column],
     pub(crate) bindings: &'a Bindings,
     pub(crate) entities: &'a LiveDirectory,
     pub(crate) executor: Executor,

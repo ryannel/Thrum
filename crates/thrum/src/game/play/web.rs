@@ -27,35 +27,51 @@ pub(super) fn launch(game: Game) -> Result {
     let entry = Reflect::get(&window, &"thrumReportEntry".into())
         .ok()
         .and_then(|value| value.dyn_into::<js_sys::Function>().ok());
-    let game = if entry.is_some() {
-        let resume = Reflect::get(&window, &"thrumRestartRecord".into())
-            .ok()
-            .and_then(|value| value.as_string())
-            .and_then(|record| super::super::restart::Restart::read(&record));
-        game.start_for_tool(scene.as_deref(), resume)?
-    } else if let Some(scene) = scene {
-        game.start_authored(&scene)?
-    } else {
-        game.test()?
-    };
-    assets.verify(&game)?;
-    #[cfg(feature = "dev")]
-    let (game, tools_url) = {
-        let mut game = game;
-        let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
-            .ok()
-            .and_then(|value| value.as_string());
-        if tools_url.is_some() {
-            if canvas.has_attribute("data-dev-paused") {
-                game.pause();
-                game.step()?;
-            }
-            game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
-        }
-        (game, tools_url)
-    };
+    let replay = Reflect::get(&window, &"thrumReplay".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<Uint8Array>().ok());
     wasm_bindgen_futures::spawn_local(async move {
         let result = async {
+            let mut game = game;
+            if replay.is_none()
+                && (!game.description.persisted.is_empty() || !game.description.captures.is_empty())
+            {
+                let browser = crate::save::browser::Browser::open(module.package().into())
+                    .await
+                    .map_err(js)?;
+                game.description.save_setup.backend = crate::save::Backend::Browser(browser);
+            }
+            let game = if let Some(replay) = replay {
+                let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
+                game.open_recording(run).map_err(js)?
+            } else if entry.is_some() {
+                let resume = Reflect::get(&window, &"thrumRestartRecord".into())
+                    .ok()
+                    .and_then(|value| value.as_string())
+                    .and_then(|record| super::super::restart::Restart::read(&record));
+                game.start_for_tool(scene.as_deref(), resume).map_err(js)?
+            } else if let Some(scene) = scene {
+                game.start_authored(&scene).map_err(js)?
+            } else {
+                game.test().map_err(js)?
+            };
+            assets.verify(&game).map_err(js)?;
+            #[cfg(feature = "dev")]
+            let (game, tools_url) = {
+                let mut game = game;
+                let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
+                    .ok()
+                    .and_then(|value| value.as_string());
+                if tools_url.is_some() {
+                    if canvas.has_attribute("data-dev-paused") {
+                        game.pause();
+                        game.step().map_err(js)?;
+                    }
+                    game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
+                }
+                (game, tools_url)
+            };
+
             let store = Reflect::get(&window, &JsValue::from_str("thrumStore"))?.as_string();
             let source = if let Some(store) = store {
                 let mut client = DevClient::new(BrowserFetch, &store).map_err(js)?;

@@ -1,3 +1,4 @@
+use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Value, json};
@@ -338,6 +339,7 @@ impl TestGame {
             )),
             Request::Status => Ok(json!({
                 "version": dev::VERSION,
+                "digest": self.recording.as_ref().map(|_| format!("{:016x}", self.digest())),
                 "paused": self.authority.state.paused(),
                 "game_tick": self.authority.state.tick_number(self.runtime.tick()),
                 "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
@@ -444,28 +446,17 @@ impl TestGame {
                 name,
                 field,
                 value,
-            } => {
-                let (entity, handle) = self.dev_entity(&entity)?;
-                let program = &self.authority.program;
-                let replace = (self.dev_column(&name)?.edit)(
-                    &program.content,
-                    program.spatial_bindings(),
-                    &self.runtime.read(),
-                    handle,
-                    &field,
-                    &value,
-                )?;
-                self.dev_admit(WorldEdit::Component(entity, replace))
-            }
+            } => self.dev_admit(DevEdit::Component {
+                entity,
+                name,
+                field,
+                value,
+            }),
             Request::SetResource { name, field, value } => {
-                self.dev_set_resource(name, &field, &value)
+                self.dev_admit(DevEdit::Resource { name, field, value })
             }
-            Request::Spawn { prefab } => self.dev_admit(WorldEdit::Spawn(
-                self.authority.program.prefabs.spawn_named(&prefab)?,
-            )),
-            Request::Despawn { entity } => {
-                self.dev_admit(WorldEdit::Despawn(self.dev_entity(&entity)?.0))
-            }
+            Request::Spawn { prefab } => self.dev_admit(DevEdit::Spawn { prefab }),
+            Request::Despawn { entity } => self.dev_admit(DevEdit::Despawn { entity }),
             Request::SetSetting { key, value } => {
                 if matches!(self.panel_edit(&key, &value)?, Owner::Shared(_)) {
                     self.step()?;
@@ -505,8 +496,8 @@ impl TestGame {
         }
     }
 
-    fn dev_set_resource(&mut self, name: String, field: &[String], value: &Value) -> Result<Value> {
-        let (current, read_only) = self.authority.state.dev_resource(&name)?;
+    fn dev_resource_edit(&self, name: &str, field: &[String], value: &Value) -> Result<WorldEdit> {
+        let (current, read_only) = self.authority.state.dev_resource(name)?;
         if read_only {
             return Err(Error::invalid(name, "the running scene value is read-only"));
         }
@@ -526,8 +517,8 @@ impl TestGame {
         self.authority
             .program
             .content
-            .check_value(next.as_ref(), || name.clone())?;
-        self.dev_admit(WorldEdit::Resource(next.into()))
+            .check_value(next.as_ref(), || name.to_owned())?;
+        Ok(WorldEdit::Resource(next.into()))
     }
 
     fn queue_dev_action(&mut self, mut action: dev::SeatAction) -> Result<Value> {
@@ -582,8 +573,39 @@ impl TestGame {
         Ok(Value::Null)
     }
 
-    fn dev_admit(&mut self, edit: WorldEdit) -> Result<Value> {
-        self.inputs.edit = Some(edit);
+    pub(super) fn prepare_recorded_edit(&self, edit: &DevEdit) -> Result<WorldEdit> {
+        match edit {
+            DevEdit::Component {
+                entity,
+                name,
+                field,
+                value,
+            } => {
+                let (entity, handle) = self.dev_entity(entity)?;
+                let program = &self.authority.program;
+                let replace = (self.dev_column(name)?.edit)(
+                    &program.content,
+                    program.spatial_bindings(),
+                    &self.runtime.read(),
+                    handle,
+                    field,
+                    value,
+                )?;
+                Ok(WorldEdit::Component(entity, replace))
+            }
+            DevEdit::Resource { name, field, value } => self.dev_resource_edit(name, field, value),
+            DevEdit::Spawn { prefab } => Ok(WorldEdit::Spawn(
+                self.authority.program.prefabs.spawn_named(prefab)?,
+            )),
+            DevEdit::Despawn { entity } => Ok(WorldEdit::Despawn(self.dev_entity(entity)?.0)),
+        }
+    }
+
+    fn dev_admit(&mut self, edit: DevEdit) -> Result<Value> {
+        self.inputs.edit = Some(self.prepare_recorded_edit(&edit)?);
+        if self.recording.is_some() {
+            self.inputs.recorded_edit = Some(edit);
+        }
         self.step()?;
         Ok(Value::Null)
     }

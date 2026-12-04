@@ -6,7 +6,7 @@ mod request;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use pose::Pose2d;
-pub use request::Request;
+pub use request::{Request, SceneRequest};
 pub use ui::{ButtonView, Modal, Ui};
 
 use std::{
@@ -27,7 +27,7 @@ use crate::{
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct Frame {
-    tick: Tick,
+    pub(crate) tick: Tick,
     behind: f32,
     age: f32,
     dt: f32,
@@ -123,15 +123,12 @@ impl Frame {
         time.bounds().map_or_else(
             || time.idle_fraction(),
             |(start, end)| {
-                if self.tick.number < start {
-                    return 0.0;
-                }
                 if self.tick.number > end || start == end {
                     return 1.0;
                 }
-                ((self.tick.number.0.saturating_sub(start.0) as f32 - self.behind)
-                    / end.0.saturating_sub(start.0) as f32)
-                    .clamp(0.0, 1.0)
+                let duration = end.0.wrapping_sub(start.0);
+                let elapsed = duration.saturating_sub(end.0.saturating_sub(self.tick.number.0));
+                ((elapsed as f32 - self.behind) / duration as f32).clamp(0.0, 1.0)
             },
         )
     }
@@ -332,6 +329,11 @@ pub struct FrameContext<'a> {
     pub(crate) outbox: &'a RefCell<VecDeque<crate::input::command::Message>>,
     interface: &'a RefCell<ui::Interface>,
     requested_scene: &'a RefCell<Option<crate::runtime::ValueRef>>,
+    pub(crate) saves: &'a crate::game::save::Storage,
+    pub(crate) save_content: &'a crate::content::Catalog,
+    pub(crate) save_prefabs: &'a crate::prefab::Catalog,
+    pub(crate) save_requests: &'a RefCell<Vec<crate::save::params::SaveRequest>>,
+    pub(crate) requested_restore: &'a RefCell<Option<crate::save::params::RestoreRequest>>,
     input: &'a input::ScreenInput,
     looks: &'a RefCell<look::Looks>,
 }
@@ -803,6 +805,8 @@ pub(crate) struct ScreenState {
     pub(crate) outbox: RefCell<VecDeque<crate::input::command::Message>>,
     pub(crate) interface: RefCell<ui::Interface>,
     pub(crate) requested_scene: RefCell<Option<crate::runtime::ValueRef>>,
+    pub(crate) requested_restore: RefCell<Option<crate::save::params::RestoreRequest>>,
+    pub(crate) save_requests: RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) seconds: f32,
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
@@ -877,6 +881,11 @@ impl ScreenState {
         frame: Frame,
         page: &thrum_core::sim::PublicationPage,
         alpha: f32,
+        saves: (
+            &crate::game::save::Storage,
+            &crate::content::Catalog,
+            &crate::prefab::Catalog,
+        ),
     ) -> Result {
         let endpoint = (page.id(), page.timeline());
         self.last_page = Some(endpoint);
@@ -899,6 +908,11 @@ impl ScreenState {
                 screens: &self.values,
                 requested_pause: &self.requested_pause,
                 requested_scene: &self.requested_scene,
+                requested_restore: &self.requested_restore,
+                save_requests: &self.save_requests,
+                saves: saves.0,
+                save_content: saves.1,
+                save_prefabs: saves.2,
                 interface: &self.interface,
                 player: self.player.unwrap_or(crate::Player::FIRST),
                 outbox: &self.outbox,

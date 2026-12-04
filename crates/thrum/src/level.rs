@@ -789,7 +789,7 @@ impl ReadOnly for Level2d<'_> {}
 #[derive(Default)]
 struct LevelEdits {
     recipe: Option<Recipe>,
-    spawns: Vec<(LevelPiece, Placed)>,
+    spawns: Vec<(LevelPiece, Placed, u64)>,
 }
 
 #[doc(hidden)]
@@ -912,9 +912,12 @@ impl LevelMut2d<'_> {
             let sheet = Arc::from(self.tiles.sheet.as_str());
             piece = self.add(SolidPiece::Map(key, origin), Some(sheet));
             if piece.0 != 0 {
+                let mut requests = self.requests.lock().expect("level edits");
+                let order = requests.level_order;
+                requests.level_order += 1;
                 self.edits
                     .spawns
-                    .extend(placements.into_iter().map(|placed| (piece, placed)));
+                    .extend(placements.into_iter().map(|placed| (piece, placed, order)));
             }
         } else {
             self.refuse(Error::refused(
@@ -971,7 +974,7 @@ impl LevelMut2d<'_> {
             return false;
         };
         recipe.pieces.remove(index);
-        self.edits.spawns.retain(|(entry, _)| *entry != piece);
+        self.edits.spawns.retain(|(entry, ..)| *entry != piece);
         true
     }
 
@@ -1076,10 +1079,13 @@ unsafe impl Param for LevelMut2d<'_> {
             }
             candidate.state.level = Arc::new(recipe);
         }
-        context
-            .candidate
-            .glyphs
-            .extend(state.edits.spawns.drain(..).map(|(_, placed)| placed));
+        context.candidate.glyphs.extend(
+            state
+                .edits
+                .spawns
+                .drain(..)
+                .map(|(_, placed, order)| (placed, order)),
+        );
         Ok(())
     }
 }

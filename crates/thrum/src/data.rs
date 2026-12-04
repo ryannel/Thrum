@@ -264,6 +264,7 @@ pub trait SceneType: Data {
 pub struct DataWriter<'a, 'storage> {
     pub(crate) digest: &'a mut Digest<'storage>,
     content_ids: Option<&'a mut dyn FnMut(std::any::TypeId, u128)>,
+    pub(crate) save_tick: Option<crate::Tick>,
 }
 
 impl<'a, 'storage> DataWriter<'a, 'storage> {
@@ -271,6 +272,7 @@ impl<'a, 'storage> DataWriter<'a, 'storage> {
         Self {
             digest,
             content_ids: None,
+            save_tick: None,
         }
     }
 
@@ -281,6 +283,7 @@ impl<'a, 'storage> DataWriter<'a, 'storage> {
         Self {
             digest,
             content_ids: Some(visit),
+            save_tick: None,
         }
     }
 
@@ -301,6 +304,7 @@ impl<'a, 'storage> DataWriter<'a, 'storage> {
 pub struct DataReader<'a, 'storage>(
     pub(crate) &'a mut StateReader<'storage>,
     Option<FieldTrace<'a>>,
+    pub(crate) Option<crate::Tick>,
 );
 
 struct FieldTrace<'a> {
@@ -311,7 +315,7 @@ struct FieldTrace<'a> {
 
 impl<'a, 'storage> DataReader<'a, 'storage> {
     pub(crate) fn new(reader: &'a mut StateReader<'storage>) -> Self {
-        Self(reader, None)
+        Self(reader, None, None)
     }
 
     pub(crate) fn checking(
@@ -325,6 +329,7 @@ impl<'a, 'storage> DataReader<'a, 'storage> {
                 fields: Vec::new(),
                 issue: None,
             }),
+            None,
         )
     }
 

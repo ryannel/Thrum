@@ -242,6 +242,13 @@ impl<N> Prefab<N> {
         N::SCHEMA_ID
     }
 
+    pub(crate) const fn kept_name(self) -> &'static str {
+        self.declaration.name
+    }
+    pub(crate) const fn kept_key(self) -> u128 {
+        self.declaration.key
+    }
+
     /// Use this prefab as a definition's base.
     /// ```
     /// use thrum::prelude::*;
@@ -708,6 +715,12 @@ pub(crate) struct SpawnSpec {
     pending: PlacementEdits,
     pub(crate) parent: Option<Entity>,
     pub(crate) disabled: bool,
+}
+
+impl SpawnSpec {
+    pub(crate) const fn kept_key(&self) -> u128 {
+        self.declaration.key
+    }
 }
 
 /// A spawn made from a prefab, with the components supplied by its caller.
@@ -1199,6 +1212,13 @@ impl Prepared {
             .copied()
     }
 
+    pub(crate) const fn key(&self) -> u128 {
+        self.key
+    }
+    pub(crate) fn required(&self) -> &[Column] {
+        &self.required
+    }
+
     pub(crate) fn name(&self) -> &'static str {
         self.name
     }
@@ -1418,7 +1438,6 @@ impl Catalog {
         ))
     }
 
-    #[cfg(feature = "dev")]
     pub(crate) fn named(&self, name: &str) -> Result<Arc<Prepared>> {
         let mut matches = self.0.iter().filter(|value| value.name == name);
         let value = matches

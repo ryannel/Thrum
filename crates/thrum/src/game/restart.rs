@@ -46,6 +46,7 @@ pub(super) enum Entry {
     Ordinary,
     Fresh,
     Resume(Restart),
+    Replay(Restart, bool),
 }
 
 impl Entry {
@@ -54,26 +55,31 @@ impl Entry {
         value: &mut ValueRef,
         scenes: &[(SceneNames, crate::scene::Definition)],
         content: &crate::content::Catalog,
-    ) -> Option<String> {
+    ) -> Result<Option<String>> {
+        if let Self::Replay(restart, _) = self {
+            *value = restart
+                .resolve(scenes, content)
+                .map_err(|why| crate::Error::invalid("recording entry", why))?;
+        }
         if let Self::Resume(restart) = self {
             match restart.resolve(scenes, content) {
                 Ok(resumed) => *value = resumed,
-                Err(issue) => return Some(restart.warning(&issue, value.name())),
+                Err(issue) => return Ok(Some(restart.warning(&issue, value.name()))),
             }
         }
-        None
+        Ok(None)
     }
 
-    pub(super) fn restore_counts(self, state: &mut State) {
+    pub(super) fn restore_counts(&self, state: &mut State) {
         match self {
-            Self::Ordinary => (),
+            Self::Ordinary | Self::Replay(_, false) => (),
             Self::Fresh => state.entry_counts = Some(EntryCounts::default()),
-            Self::Resume(restart) => restart.counts.restore(state),
+            Self::Resume(restart) | Self::Replay(restart, true) => restart.counts.restore(state),
         }
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Restart {
     scene: String,
     schema: String,
@@ -90,16 +96,19 @@ impl Restart {
 
     pub(super) fn record(game: &TestGame) -> Option<String> {
         let state = &game.authority.state;
-        let counts = state.entry_counts?;
+        let data = Self::at_start(state, state.entry_counts?)?;
+        serde_json::to_string(&data).ok()
+    }
+
+    pub(super) fn at_start(state: &State, counts: EntryCounts) -> Option<Self> {
         let value = state.scene_value.as_ref()?;
         let bytes = encode(value.0.as_ref())?;
-        let data = Self {
+        Some(Self {
             scene: value.0.name().to_owned(),
             schema: format!("{:032x}", value.0.schema()),
             bytes,
             counts,
-        };
-        serde_json::to_string(&data).ok()
+        })
     }
 
     pub(super) fn resolve(
@@ -130,7 +139,7 @@ fn short_name(name: &str) -> &str {
     name.rsplit("::").next().unwrap_or(name)
 }
 
-fn encode(value: &dyn Value) -> Option<Vec<u8>> {
+pub(crate) fn encode(value: &dyn Value) -> Option<Vec<u8>> {
     let mut bytes = StateBytes::new(LIMIT);
     bytes.record(|digest| value.encode_value(digest));
     bytes.into_bytes()
@@ -174,7 +183,7 @@ impl Game {
             value,
             0,
             super::DEFAULT_HISTORY,
-            restart.map_or(Entry::Fresh, Entry::Resume),
+            &restart.map_or(Entry::Fresh, Entry::Resume),
         )
     }
 }
@@ -228,7 +237,7 @@ mod tests {
                 Arc::new(value),
                 0,
                 super::super::DEFAULT_HISTORY,
-                Entry::Fresh,
+                &Entry::Fresh,
             )
             .expect("tool-managed scene")
     }

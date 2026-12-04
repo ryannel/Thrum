@@ -40,6 +40,11 @@ pub struct Column {
     pub(crate) key: ComponentKey,
     pub(crate) type_id: TypeId,
     pub(crate) name: &'static str,
+    pub(crate) keep: fn(
+        &Bindings,
+        &thrum_core::sim::WorldRead<'_>,
+        thrum_core::Handle,
+    ) -> Option<crate::runtime::ValueRef>,
     pub(crate) stage: fn(usize) -> Box<dyn crate::prefab::staging::StagedColumn>,
     schema: fn() -> ComponentSchemaId,
     #[cfg(feature = "dev")]
@@ -57,6 +62,15 @@ impl Column {
             key: ComponentKey::of::<Stored<T>>(),
             type_id: TypeId::of::<T>(),
             name: type_name::<T>(),
+            keep: |bindings, world, handle| {
+                world
+                    .with(bindings.read::<T>(), handle, |stored| {
+                        let result: crate::runtime::ValueRef =
+                            std::sync::Arc::new(stored.0.clone());
+                        result
+                    })
+                    .ok()
+            },
             stage: crate::prefab::staging::Values::<T>::allocate,
             #[cfg(feature = "dev")]
             inspect: |bindings, world, handle, field| {
@@ -260,6 +274,7 @@ pub(crate) enum Parameter {
     Exclusive(String, Exclusive),
     Random(String),
     Family,
+    Keep,
     Space,
     Input(String, crate::input::frame::Map, bool),
     Character(String, Column, bool),
@@ -280,6 +295,7 @@ impl Parameter {
             | Self::SpawnIdentity(name)
             | Self::GlyphIdentity(name) => name,
             Self::Family => "Family",
+            Self::Keep => "Keep",
             Self::Space => "Space2d",
         }
     }
@@ -288,7 +304,7 @@ impl Parameter {
 #[derive(Clone, Default)]
 pub(crate) struct Signature(
     pub(crate) Vec<Parameter>,
-    pub(crate) Vec<(TypeId, &'static str, usize)>,
+    pub(crate) Vec<(TypeId, &'static str, usize, crate::runtime::DecodeValue)>,
 );
 
 impl Signature {
@@ -493,6 +509,7 @@ impl Signature {
                 }
                 Parameter::Character(_, column, write) => insert(*column, *write),
                 Parameter::Random(_)
+                | Parameter::Keep
                 | Parameter::Input(..)
                 | Parameter::CharacterIdentity(_)
                 | Parameter::SpawnIdentity(_)
@@ -511,6 +528,14 @@ impl Signature {
 
     pub(crate) fn validate_route(&self, rule: &str, route: &str) -> Result {
         for parameter in &self.0 {
+            if matches!(parameter, Parameter::Keep) && !matches!(route, "save capture" | "game.run")
+            {
+                return Err(Error::invalid(
+                    rule,
+                    "Keep is only available to a save capture",
+                ));
+            }
+
             let expected = match parameter {
                 Parameter::Character(..)
                 | Parameter::CharacterIdentity(_)

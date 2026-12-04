@@ -9,6 +9,7 @@ use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned
 
 mod rules_dependency;
 mod rules_sources;
+mod save;
 
 /// Resolve a rules dependency to its unambiguous library target during compilation.
 #[doc(hidden)]
@@ -29,7 +30,7 @@ pub fn rules_sources(input: TokenStream) -> TokenStream {
 }
 
 /// Declare portable world data.
-#[proc_macro_derive(Data)]
+#[proc_macro_derive(Data, attributes(data))]
 pub fn data(input: TokenStream) -> TokenStream {
     derive_data(input, None)
 }
@@ -44,6 +45,15 @@ pub fn component(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Resource)]
 pub fn resource(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Resource"))
+}
+
+/// Declare versioned data kept in a slot.
+#[proc_macro_derive(Save, attributes(save))]
+pub fn save(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    save::expand(&input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
 }
 
 /// Declare data sent to later rules of a tick.
@@ -584,6 +594,28 @@ fn expand_data_with(
         quote!(#pattern => { #(::thrum::Data::update_players(#values, players, new_tick);)* })
     });
     let dev_fields = expand_dev_fields(&variants, matches!(input.data, Data::Enum(_)));
+    let mut codec = None;
+    for attr in input
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("data"))
+    {
+        attr.parse_nested_meta(|meta| {
+            if !meta.path.is_ident("codec") || codec.is_some() {
+                return Err(meta.error("expected a single data codec"));
+            }
+            codec = Some(meta.value()?.parse::<syn::Path>()?);
+            Ok(())
+        })?;
+    }
+    let (write, decoded) = if let Some(codec) = codec {
+        (
+            quote!(#codec::write_fields(self, writer);),
+            quote!(#codec::read_fields(reader)),
+        )
+    } else {
+        (write, quote!(Ok(#read)))
+    };
     Ok(quote! {
         #implementation
         #copy
@@ -604,7 +636,7 @@ fn expand_data_with(
                 #write
             }
             fn read(reader: &mut ::thrum::__derive::DataReader<'_, '_>) -> ::core::result::Result<Self, ::thrum::__derive::InvalidData> {
-                Ok(#read)
+                #decoded
             }
             #dev_fields
             fn update_players(&mut self, players: ::thrum::Players<'_>, new_tick: bool) {

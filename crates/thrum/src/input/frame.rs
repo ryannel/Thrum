@@ -157,7 +157,55 @@ pub(crate) enum OfferedFrame {
     Neutral,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) enum RecordedFrame {
+    Sample { axes: u64, action: Vec<u8> },
+    Repeat,
+    Neutral,
+}
+
+impl RecordedFrame {
+    pub(crate) fn into_frame(self) -> Result<OfferedFrame> {
+        Ok(match self {
+            Self::Repeat => OfferedFrame::Repeat,
+            Self::Neutral => OfferedFrame::Neutral,
+            Self::Sample { axes, action } => {
+                if action.len() > ACTION_BYTES {
+                    return Err(Error::invalid(
+                        "recorded input frame",
+                        "action exceeds the frame budget",
+                    ));
+                }
+                let mut frame = Frame {
+                    axes,
+                    ..Frame::default()
+                };
+                frame.action[..action.len()].copy_from_slice(&action);
+                OfferedFrame::Sample(frame)
+            }
+        })
+    }
+}
+
 impl OfferedFrame {
+    pub(crate) fn record(self) -> RecordedFrame {
+        match self {
+            Self::Neutral => RecordedFrame::Neutral,
+            Self::Repeat => RecordedFrame::Repeat,
+            Self::Sample(frame) => {
+                let end = frame
+                    .action
+                    .iter()
+                    .rposition(|&byte| byte != 0)
+                    .map_or(0, |i| i + 1);
+                RecordedFrame::Sample {
+                    axes: frame.axes,
+                    action: frame.action[..end].to_vec(),
+                }
+            }
+        }
+    }
+
     pub(crate) const fn fresh(&self) -> bool {
         matches!(self, Self::Sample(frame) if frame.axes & 1 != 0)
     }

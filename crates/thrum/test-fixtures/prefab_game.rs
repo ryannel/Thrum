@@ -2,6 +2,8 @@
 
 use thrum::prelude::*;
 
+mod save_kept;
+
 prefabs! {
     const BAT: Prefab = "bat";
     const ELITE_BAT: Prefab = "elite bat";
@@ -96,6 +98,9 @@ fn populate(mut entities: Entities<'_>, mut actors: ResMut<'_, Actors>) {
 }
 
 fn main() -> Result {
+    if std::env::args().nth(1).as_deref() == Some("save-kept") {
+        return save_kept::prove();
+    }
     let mut game = prefabs(
         Game::new("prefabs")
             .max_entities(16)

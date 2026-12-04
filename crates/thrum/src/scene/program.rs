@@ -40,6 +40,8 @@ pub(crate) struct Program {
     pub(crate) prefabs: Arc<Catalog>,
     pub(crate) content: Arc<crate::content::Catalog>,
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
+    pub(crate) save_decoders: Vec<crate::game::save::Decoder>,
+    pub(crate) command_readers: Vec<(&'static str, crate::runtime::DecodeValue)>,
     pub(crate) input: crate::input::frame::Maps,
 }
 
@@ -325,7 +327,7 @@ impl Program {
 
     fn validate_command_budgets(main: &[Step]) -> Result {
         for (rule, signature) in main.iter().flat_map(Step::signatures) {
-            for &(_, name, size) in &signature.1 {
+            for &(_, name, size, _) in &signature.1 {
                 let limit = crate::input::frame::ACTION_BYTES;
                 if size > limit {
                     return Err(Error::refused(
@@ -403,7 +405,7 @@ impl Program {
                         .signature
                         .1
                         .iter()
-                        .map(|(kind, _, _)| (*phase, *kind))
+                        .map(|(kind, _, _, _)| (*phase, *kind))
                 })
                 .collect();
             let controls = Self::schedule_players(
@@ -569,11 +571,23 @@ impl Program {
         }
 
         Self::validate_command_budgets(&main)?;
+        let mut command_readers = Vec::new();
+        for (_, name, _, decode) in main
+            .iter()
+            .flat_map(Step::signatures)
+            .flat_map(|(_, signature)| &signature.1)
+        {
+            if !command_readers.iter().any(|(known, _)| known == name) {
+                command_readers.push((*name, *decode));
+            }
+        }
         let (slots, systems, rule_names) =
             Self::bind_schedule(main, &columns, &scenes, rules_module)?;
         Ok((
             Self {
                 names: Arc::new(names),
+                command_readers,
+                save_decoders: Vec::new(),
                 slots,
                 scenes,
                 columns,
@@ -897,7 +911,12 @@ impl Program {
             changes,
             name: "tile glyph spawn",
         };
-        for placed in glyphs {
+        let replaced = std::mem::take(&mut context.candidate.replaced_glyphs);
+        for (placed, order) in glyphs {
+            context.changes.skip_glyphs.clear();
+            for (_, names) in replaced.iter().filter(|(at, _)| order < *at) {
+                context.changes.skip_glyphs.extend(names);
+            }
             let mut function = tiles
                 .callback(placed.glyph)
                 .invoke
@@ -931,6 +950,7 @@ impl Program {
                 }
             }
         }
+        context.changes.skip_glyphs.clear();
         context.changes.release_directory();
         Changes::finish_player_edits(&mut context)
     }
@@ -1269,7 +1289,72 @@ impl Program {
         self.slots.len()
     }
 
+    pub(crate) fn read_scene(&self, name: &str, bytes: &[u8]) -> Result<crate::runtime::ValueRef> {
+        let scene = self
+            .scenes
+            .iter()
+            .position(|scene| scene.label == name)
+            .ok_or_else(|| Error::invalid(name, "recorded scene is not registered"))?;
+        (self.names.0[scene].portable)(bytes, &self.content)
+            .map_err(|why| Error::invalid(name, why))
+    }
+
+    fn admit_restore(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
+        if authority.inputs.cancel_restore {
+            call.candidate.state.restoring = None;
+        }
+        if let Some(piece) = &authority.inputs.restore {
+            let decoder = self
+                .save_decoders
+                .iter()
+                .find(|decoder| decoder.name == piece.name)
+                .ok_or_else(|| {
+                    Error::invalid(&piece.name, "save type has no registered capture")
+                })?;
+            let payload = crate::game::save::Assembly::admit(
+                &mut call.candidate.state.restoring,
+                piece,
+                *decoder,
+            )?;
+            if let Some(payload) = payload {
+                if authority.inputs.scene.is_none() {
+                    return Err(Error::invalid(
+                        &piece.slot,
+                        "restore has no destination scene",
+                    ));
+                }
+                let state = &call.candidate.state;
+                let number = if state.paused() {
+                    state.tick_number(call.tick)
+                } else if let Some(pause) = &state.pause {
+                    pause.game_tick.saturating_add(1)
+                } else {
+                    call.tick
+                };
+                let tick = Tick {
+                    number: TickNumber(number),
+                    rate: self.rate,
+                    scene_entered: TickNumber(number),
+                    phase_time: crate::Seconds::ZERO,
+                };
+                call.candidate.restored = Some((decoder.read)(
+                    &payload,
+                    &self.content,
+                    &self.prefabs,
+                    tick,
+                )?);
+            } else if authority.inputs.scene.is_some() {
+                return Err(Error::invalid(
+                    &piece.slot,
+                    "scene requested before the complete save",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
+        self.admit_restore(authority, call)?;
         let has_roster_edits = !authority.inputs.roster.is_empty();
         if let Some(request) = &authority.inputs.scene {
             let from = &self.scenes[call.candidate.state.scene];
@@ -1298,7 +1383,7 @@ impl Program {
                     )
                 })?;
             let mut requests = call.candidate.requests.lock().expect("requests");
-            if requests.next.is_none() {
+            if requests.next.is_none() || call.candidate.restored.is_some() {
                 requests.next = Some(Transition::Scene(target, Arc::clone(request)));
             }
         }
@@ -1327,15 +1412,18 @@ impl Program {
         }
         let paused = state.paused();
         call.candidate.admission_paused = Some(paused);
-        if let Some(message) = &authority.inputs.command
-            && state.roster.get(message.player).is_some()
-        {
-            state.commands.push(message.clone());
-        }
+        state.commands.extend(
+            authority
+                .inputs
+                .commands
+                .iter()
+                .filter(|message| state.roster.get(message.player).is_some())
+                .cloned(),
+        );
         if paused
             && !has_roster_edits
             && authority.inputs.pause.is_none()
-            && authority.inputs.command.is_none()
+            && authority.inputs.commands.is_empty()
             && authority.inputs.scene.is_none()
             && authority.inputs.replies.is_empty()
             && !authority.inputs.admits_settings_or_edit()
@@ -1495,7 +1583,7 @@ impl Program {
         let paused = call.candidate.state.paused();
         let paused_admits = authority.inputs.pause.is_some()
             || authority.inputs.scene.is_some()
-            || authority.inputs.command.is_some()
+            || !authority.inputs.commands.is_empty()
             || !authority.inputs.replies.is_empty()
             || !authority.inputs.roster.is_empty()
             || authority.inputs.admits_settings_or_edit();

@@ -265,9 +265,45 @@ impl Tick {
 pub struct Timer(Option<Window>);
 
 #[derive(Data, Copy)]
+#[data(codec = Self)]
 struct Window {
     start: TickNumber,
     end: TickNumber,
+}
+
+impl Window {
+    fn write_fields(&self, writer: &mut crate::__derive::DataWriter<'_, '_>) {
+        if let Some(tick) = writer.save_tick {
+            let duration = self.end.0.wrapping_sub(self.start.0);
+            let left = self.end.0.saturating_sub(tick.number.0).min(duration);
+            Seconds::from_ticks(duration, tick.rate).write(writer);
+            Seconds::from_ticks(left, tick.rate).write(writer);
+        } else {
+            self.start.write(writer);
+            self.end.write(writer);
+        }
+    }
+
+    fn read_fields(
+        reader: &mut crate::__derive::DataReader<'_, '_>,
+    ) -> Result<Self, crate::__derive::InvalidData> {
+        if let Some(tick) = reader.2 {
+            let duration = Seconds::read(reader)?.ticks(tick.rate);
+            let left = Seconds::read(reader)?.ticks(tick.rate);
+            if left > duration {
+                return Err(crate::__derive::InvalidData);
+            }
+            Ok(Self {
+                start: TickNumber(tick.number.0.wrapping_sub(duration - left)),
+                end: TickNumber(tick.number.0.saturating_add(left)),
+            })
+        } else {
+            Ok(Self {
+                start: reader.field("start")?,
+                end: reader.field("end")?,
+            })
+        }
+    }
 }
 
 impl Window {
@@ -283,8 +319,8 @@ impl Window {
     }
 
     fn fraction(self, tick: Tick) -> Num {
-        let elapsed = tick.number.0.saturating_sub(self.start.0);
-        let length = self.end.0 - self.start.0;
+        let length = self.end.0.wrapping_sub(self.start.0);
+        let elapsed = length.saturating_sub(self.end.0.saturating_sub(tick.number.0));
         if elapsed >= length {
             Num::ONE
         } else {

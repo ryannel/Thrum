@@ -115,6 +115,9 @@ pub(crate) fn check_value(value: &dyn Value) -> Result {
     }
 }
 
+pub(crate) type DecodeValue =
+    fn(&[u8], &crate::content::Catalog) -> std::result::Result<ValueRef, String>;
+
 pub(crate) type ValueRef = Arc<dyn Value>;
 
 #[derive(Default)]
@@ -446,6 +449,7 @@ pub(crate) struct PauseState {
 
 #[derive(Default, PartialEq)]
 pub(crate) struct State {
+    pub(crate) restoring: Option<Arc<crate::game::save::Assembly>>,
     pub(crate) entry_counts: Option<crate::game::restart::EntryCounts>,
     pub(crate) resources: Resources,
     pub(crate) scene_value: Option<SceneValue>,
@@ -483,6 +487,7 @@ impl Clone for State {
     }
 
     fn clone_from(&mut self, source: &Self) {
+        self.restoring.clone_from(&source.restoring);
         self.resources.clone_from(&source.resources);
         self.scene_value.clone_from(&source.scene_value);
         self.scene = source.scene;
@@ -578,6 +583,9 @@ impl State {
 
 impl StateEncode for State {
     fn encode(&self, digest: &mut Digest<'_>) {
+        if let Some(restore) = &self.restoring {
+            restore.encode(digest);
+        }
         (self.scene as u64).encode(digest);
         if let Some(value) = &self.scene_value {
             value.0.encode_value(digest);
@@ -666,6 +674,7 @@ impl StateEncode for State {
 pub(crate) struct Requests {
     pub(crate) next: Option<Transition>,
     pub(crate) resume: Option<(usize, PhaseClock)>,
+    pub(crate) level_order: u64,
     pub(crate) error: Option<crate::Error>,
 }
 
@@ -683,7 +692,8 @@ pub(crate) struct Candidate {
     pub(crate) content: Arc<crate::content::Catalog>,
     pub(crate) tiles: Arc<crate::Tileset>,
     pub(crate) level_limit: usize,
-    pub(crate) glyphs: Vec<crate::Placed>,
+    pub(crate) glyphs: Vec<(crate::Placed, u64)>,
+    pub(crate) replaced_glyphs: Vec<(u64, std::collections::BTreeSet<u128>)>,
     pub(crate) placed: Option<crate::Placed>,
     pub(crate) asked: Option<crate::Asked>,
     pub(crate) deal_names: Arc<[(&'static str, TypeId)]>,
@@ -697,6 +707,8 @@ pub(crate) struct Candidate {
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
     pub(crate) resumed: bool,
+    pub(crate) restored: Option<crate::save::params::RestoredValue>,
+    pub(crate) save_requests: Vec<crate::save::params::SaveRequest>,
     pub(crate) entities: LiveDirectory,
     pub(crate) entities_valid: bool,
     pub(crate) hierarchy_rows: crate::rule::query::HierarchyRows,
@@ -761,6 +773,7 @@ impl TickGame for Authority {
         candidate.level_limit = level_limit;
         candidate.content.clone_from(&self.program.content);
         candidate.glyphs.clear();
+        candidate.replaced_glyphs.clear();
         candidate.placed = None;
         candidate.asked = None;
         candidate
@@ -791,6 +804,8 @@ impl TickGame for Authority {
         };
         candidate.transition = None;
         candidate.resumed = false;
+        candidate.restored = None;
+        candidate.save_requests.clear();
         candidate.recycle_edits();
         candidate.entities_valid = false;
         candidate.hierarchy_rows.invalidate();
