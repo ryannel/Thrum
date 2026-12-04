@@ -1566,3 +1566,14 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   rock and ground lighting and the sphere’s and rock’s attached shadows. The disk is outside that view.
   Both inspections now check the candidate at SHOWCASE’s existing west-facing stops, where the disk is
   visible above the ridge at 17.4 h and hidden at 17.9 h. [WP20 design](DESIGN.md#dawn-and-dusk-surface-shadows-wp20)
+
+- 2026-12-04 WP19 keeps extended scene storage behind a proving-build selection.
+  On Apple Tile, Portable Metal and hardware Chrome the same clear-Sun
+  submission scale fell from 1/1024 to 0.0000532023 without changing camera
+  gain. The Metal meter guard also passed for bright and dim valid input,
+  Fixed and invalid input, including both ends of the candidate range.
+  The 52 clipped stock pixels separated into 40 RGB triples on each
+  target. Twilight and night were byte-identical across both arms in
+  scene-linear and displayed output. No reference or display operator
+  changed. APPLE-TILE WP17 owns default activation and the exact reference
+  refresh. [Matched captures and candidate receipt](../../../.orchestrate/evidence/ATMOSPHERE/WP19/README.md)

@@ -1222,8 +1222,8 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(gpu_meter_calibration)\"",
           "lock": "gpu",
           "ask": "Does the GPU meter regression exercise a bright valid sample below the old floor, a dim valid sample, Fixed and invalid input, and verify the submitted scale and independent inverse gain in each case? Do all scene writers and reconstruction read that same sample or the copy retained with their history?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/METER.md",
           "verdict": "",
           "review": ""
         },
@@ -1232,8 +1232,8 @@
           "statement": "At the clear-Sun stop both Mac recipes preserve variation within the formerly saturated scene-linear core. Shaded rock, the twilight ridge and the night sky retain visible gradation.",
           "target": "mac-metal",
           "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission\u2019s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1242,8 +1242,8 @@
           "statement": "At the clear-Sun stop the hardware Chrome submissions preserve variation within the formerly saturated scene-linear core. Shaded rock, the twilight ridge and the night sky retain visible gradation.",
           "target": "chrome-webgpu",
           "inspect": "1. In the matched T2 fixed exit views, does the whole scene read as a bright setting Sun over shaded land, followed by twilight and night, at the work package bar? 2. At the handoff core coordinates, compare the raw RGB16F values, decoded with each submission\u2019s own scale. Are there distinct radiances across the disk and no channel pinned at 65,504 there? 3. Compare the same native-pixel shadow, twilight gradient and night-sky crops before and after, in scene-linear and displayed output. Are texture, faint stars and smooth gradients preserved without newly black patches or bands? Record scale, inverse gain and the dark-value distributions alongside the crops.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP19/README.md",
           "verdict": "",
           "review": ""
         }
