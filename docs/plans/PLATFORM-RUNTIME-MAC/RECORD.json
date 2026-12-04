@@ -22,7 +22,10 @@
       "output": 3622,
       "turns": 1
     },
-    "at": "2026-12-04T06:04:21Z"
+    "at": "2026-12-04T06:04:21Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -324,12 +327,12 @@
       }
     },
     "WP5": {
-      "definitions": "ad16d6706080d5793b0baf289a33914f59ac5aaa13a3feeab02a27948b286142",
+      "definitions": "b45ae33010c20ce18bd38d97e915073041e8ee4e7d64f4361338cb88deec0547",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
-        "at": "2026-12-04T06:01:35Z"
+        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
+        "at": "2026-12-04T06:21:08Z"
       },
       "ends_stretch": true
     }
@@ -354,11 +357,15 @@
     {
       "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisions to route' in .orchestrate/evidence/SHOWCASE/WP8-handoff.md (working folder), and the branch is build/showcase-f70e1611 at ed06237cfac9. (1) A Sun scene-storage policy that keeps the bright disk and dark detail, with a ruling on the pinned exact-reference changes. ATMOSPHERE owns this, and APPLE-TILE must review the reference refresh. (2) Preserving clear-Sun detail through the Apple display curve at headroom two. APPLE-PRESENTATION owns this. (3) The low-Sun lighting step, as the handoff describes it. (4) Whether numbered Mac display-link admission may hold three pending timing reports, or needs an alternative within the current bound. PLATFORM-RUNTIME-MAC and APPLE-PRESENTATION own this. Decide each within the approved designs where you can. Turn each into work for its owning module, as items or work packages, so builders can fix it. Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land. If a decision changes a C4 contract or the owner's vision, leave it as a decides: human ask with your recommendation.",
       "at": "2026-12-04T06:01:35Z"
+    },
+    {
+      "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 2 Must Fix findings. Revise APPLE-PRESENTATION and PLATFORM-RUNTIME-MAC wherever those findings call for a plan change.",
+      "at": "2026-12-04T06:21:08Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T06:01:35Z"
+    "at": "2026-12-04T06:21:08Z"
   },
   "design_history": [
     {

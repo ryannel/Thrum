@@ -2252,12 +2252,12 @@
       }
     },
     "WP17": {
-      "definitions": "5666ebbd08acaec23fd28e62029b6d769c7f11021000d33e6f3baf7c95b21a1e",
+      "definitions": "593b5be19a19fb0a5d5839682f4f057f4227c18cd923845fbc87e3948cc89809",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
-        "at": "2026-12-01T15:39:56Z"
+        "at": "2026-12-04T06:21:08Z"
       }
     },
     "U3": {
@@ -2533,12 +2533,12 @@
       }
     },
     "WP22": {
-      "definitions": "e15b4e626d193b69f47387d75919ed1585b229cf8fe506d1c09cdb21a50d31f5",
+      "definitions": "ba84bd5828633e6a5b5f7c5e55b0a0768f7832ef18323e7043cd4b9f22c28a3b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
-        "at": "2026-12-04T06:01:35Z"
+        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
+        "at": "2026-12-04T06:21:08Z"
       }
     }
   },
@@ -2694,11 +2694,15 @@
     {
       "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisions to route' in .orchestrate/evidence/SHOWCASE/WP8-handoff.md (working folder), and the branch is build/showcase-f70e1611 at ed06237cfac9. (1) A Sun scene-storage policy that keeps the bright disk and dark detail, with a ruling on the pinned exact-reference changes. ATMOSPHERE owns this, and APPLE-TILE must review the reference refresh. (2) Preserving clear-Sun detail through the Apple display curve at headroom two. APPLE-PRESENTATION owns this. (3) The low-Sun lighting step, as the handoff describes it. (4) Whether numbered Mac display-link admission may hold three pending timing reports, or needs an alternative within the current bound. PLATFORM-RUNTIME-MAC and APPLE-PRESENTATION own this. Decide each within the approved designs where you can. Turn each into work for its owning module, as items or work packages, so builders can fix it. Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land. If a decision changes a C4 contract or the owner's vision, leave it as a decides: human ask with your recommendation.",
       "at": "2026-12-04T06:01:35Z"
+    },
+    {
+      "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 2 Must Fix findings. Revise APPLE-PRESENTATION and PLATFORM-RUNTIME-MAC wherever those findings call for a plan change.",
+      "at": "2026-12-04T06:21:08Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T06:01:35Z"
+    "at": "2026-12-04T06:21:08Z"
   },
   "design_history": [
     {
