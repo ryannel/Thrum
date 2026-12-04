@@ -358,7 +358,9 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
         else:
             # Browser-only makers can keep the feature without carrying a Mac patch.
             output = EVIDENCE / "web-" / "feature-only"
-            output.mkdir(exist_ok=True)
+            if output.exists():
+                shutil.rmtree(output)
+            output.mkdir()
             manifest.write_text(feature_only)
             (output / "Cargo.toml").write_text(feature_only)
             (game / "Cargo.lock").unlink()
@@ -416,7 +418,9 @@ def workspace_backends(log, tool, game, env, isolate, activator, pinned, portabl
     )
     (helper / "Cargo.toml").write_text(helper_manifest)
     output = EVIDENCE / "mac-" / "workspace"
-    output.mkdir(exist_ok=True)
+    if output.exists():
+        shutil.rmtree(output)
+    output.mkdir()
     (output / "helper.Cargo.toml").write_text(helper_manifest)
     (output / "portable.Cargo.toml").write_text(portable)
     (output / "workspace-patched.Cargo.toml").write_text(base + patches)
