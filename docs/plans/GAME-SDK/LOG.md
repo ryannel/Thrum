@@ -1503,3 +1503,9 @@
 - The proof covers game behavior and submitted pixels, not visual quality or device timing. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
 
 - 2026-12-04 “local split screen on Xbox controllers” (owner direction relayed in chat). SPLIT-SCREEN consumes the planned pad, sound and 3D SDK foundations. The outline places them ahead of held hosting and gives the exported sound proof to the export. WP24 and the parked WP4 keep their items.
+
+## WP24 Versioned SDK packages
+
+- Cargo built the 13 release crates from their archives. A registry-installed tool generated the first game, and the same registry served its SDK dependencies for both manifests on Mac and Chrome.
+- Both manifests steered the ship in T2 submissions. Only the pinned Mac run admitted the two Metal capabilities. The pin and manifest guards, the Mac and wasm references, and the reference doctests passed. [All six target checks and their evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/index.md)
+- The Cargo package selector is now `thrum-engine`. Rust code still imports `thrum`. Retained plan checks that use `-p thrum` need the release selector when the planner next revises them.
