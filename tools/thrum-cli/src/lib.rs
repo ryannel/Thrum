@@ -119,9 +119,8 @@ fn dispatch(
         command,
         legacy,
         environment,
-        |cargo, output, digest| {
+        |cargo, output, digest, backend| {
             if command.mode == Mode::Check {
-                let backend = source::backend(cargo.metadata, cargo.game)?;
                 if command.json {
                     let response = serde_json::json!({"reason": "rules-check", "digest": digest, "success": true, "backend": backend});
                     writeln!(io::stdout().lock(), "{response}")?;
@@ -150,9 +149,9 @@ fn prepared_game<T>(
     command: &GameCommand,
     legacy: Option<&Path>,
     environment: &ProcessEnvironment,
-    ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
+    ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str, &str) -> Result<T>,
 ) -> Result<T> {
-    let metadata = metadata::matched(directory, legacy, command.mode)?;
+    let (metadata, backend) = metadata::matched(directory, legacy, command.mode)?;
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
@@ -188,7 +187,7 @@ fn prepared_game<T>(
         path,
     };
     let digest = rules::check(&cargo, &output)?;
-    ready(&cargo, &output, &digest)
+    ready(&cargo, &output, &digest, backend)
 }
 
 /// Test the installed tool's syntax without running a command.

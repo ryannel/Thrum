@@ -245,7 +245,7 @@ impl Session<'_> {
             &command,
             None,
             self.environment,
-            |_, _, digest| Ok(json!({"success": true, "digest": digest, "findings": []})),
+            |_, _, digest, _| Ok(json!({"success": true, "digest": digest, "findings": []})),
         ) {
             Ok(result) => result,
             Err(error) => serde_json::from_str(&error.to_string()).unwrap_or_else(|_| {
@@ -289,7 +289,7 @@ impl Session<'_> {
             &command,
             None,
             self.environment,
-            |cargo, path, digest| launch::agent_game(cargo, &command, path, digest),
+            |cargo, path, digest, _| launch::agent_game(cargo, &command, path, digest),
         )?;
         let started = Instant::now();
         while !game.tools.bridge.ready() {

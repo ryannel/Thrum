@@ -8,17 +8,63 @@ use serde_json::Value;
 
 use crate::{Result, args::Mode, source};
 
-pub(super) fn matched(directory: &Path, legacy: Option<&Path>, mode: Mode) -> Result<Value> {
+pub(super) fn matched(
+    directory: &Path,
+    legacy: Option<&Path>,
+    mode: Mode,
+) -> Result<(Value, &'static str)> {
     let web = mode == Mode::Web;
     let document = resolve_match(directory, legacy, true).map_err(|error| {
         let diagnostic = error.to_string();
         source::backend_resolution_help(&diagnostic, web)
             .map_or(error, |help| format!("{diagnostic}\n\n{help}").into())
     })?;
-    if !web {
-        source::backend(&document, package(&document, directory)?)?;
+    let backend = if web {
+        "portable"
+    } else {
+        backend(
+            &document,
+            package(&document, directory)?,
+            directory,
+            legacy.is_some(),
+        )?
+    };
+    Ok((document, backend))
+}
+
+fn backend(info: &Value, game: &Value, directory: &Path, offline: bool) -> Result<&'static str> {
+    let engine = source::resolved_thrum(info, game)?;
+    // Metadata resolves the shared lockfile and unifies features across all
+    // members. Ask Cargo for the SDK in this game's normal dependency tree,
+    // with the same package selection as the actual run and rule probe.
+    let output = query(directory, "tree", true, offline)
+        .args([
+            "-p",
+            crate::rules::text(game, "id")?,
+            "--edges",
+            "normal",
+            "--invert",
+            crate::rules::text(engine, "id")?,
+            "--depth",
+            "0",
+            "--format",
+            "{f}",
+            "--color",
+            "never",
+        ])
+        .output()?;
+    let features = stdout(&output)?;
+    if !features
+        .lines()
+        .flat_map(|line| line.split(','))
+        .any(|f| f == "pinned-metal")
+    {
+        return Ok("portable");
     }
-    Ok(document)
+    if !source::has_wgpu_patches(info, engine) {
+        return Err(source::patch_help().into());
+    }
+    Ok("pinned-metal")
 }
 
 pub(super) fn admit_cook(directory: &Path, legacy: Option<&Path>) -> Result<()> {
@@ -95,9 +141,15 @@ pub(super) fn package<'a>(metadata: &'a Value, directory: &Path) -> Result<&'a V
 }
 
 fn resolve(directory: &Path, locked: bool, offline: bool) -> Result<Output> {
+    Ok(query(directory, "metadata", locked, offline)
+        .args(["--format-version", "1"])
+        .output()?)
+}
+
+fn query(directory: &Path, subcommand: &str, locked: bool, offline: bool) -> Command {
     let mut cargo = Command::new("cargo");
     cargo
-        .args(["metadata", "--format-version", "1"])
+        .arg(subcommand)
         // Even locked metadata can update target/.rustc_info.json.
         // The build directory must be untouched until identity is accepted.
         .env("CARGO_CACHE_RUSTC_INFO", "0")
@@ -108,17 +160,21 @@ fn resolve(directory: &Path, locked: bool, offline: bool) -> Result<Output> {
     if offline {
         cargo.arg("--offline");
     }
-    Ok(cargo.output()?)
+    cargo
 }
 
-fn parse(output: &Output) -> Result<Value> {
+fn stdout(output: &Output) -> Result<&str> {
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)
             .trim()
             .to_owned()
             .into());
     }
-    Ok(serde_json::from_slice(&output.stdout)?)
+    Ok(std::str::from_utf8(&output.stdout)?)
+}
+
+fn parse(output: &Output) -> Result<Value> {
+    Ok(serde_json::from_str(stdout(output)?)?)
 }
 
 struct Scratch(PathBuf);

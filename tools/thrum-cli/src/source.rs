@@ -26,37 +26,20 @@ pub(super) fn patches() -> String {
     )
 }
 
-/// Read Cargo's resolution, not the mere presence of text in a manifest.
-pub(super) fn backend(info: &Value, game: &Value) -> Result<&'static str, String> {
-    let engine = resolved_thrum(info, game)?;
-    let pinned = info["resolve"]["nodes"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|node| node["id"] == engine["id"])
-        .and_then(|node| node["features"].as_array())
-        .is_some_and(|features| features.iter().any(|f| f == "pinned-metal"));
-    if !pinned {
-        return Ok("portable");
-    }
-    let packages = info["packages"]
-        .as_array()
-        .ok_or("Cargo omitted packages")?;
-    let patched = ["wgpu-core", "wgpu-hal"].into_iter().all(|name| {
-        packages.iter().any(|p| {
-            p["name"] == name
-                && p["version"] == WGPU_PIN
-                && p["source"].as_str().is_none_or(|s| s.starts_with("git+"))
+/// Check the actual pin edges of the game's renderer, not unrelated packages
+/// that happen to have those names and sources in the workspace lockfile.
+pub(super) fn has_wgpu_patches(info: &Value, engine: &Value) -> bool {
+    resolved_dependency(info, engine, |p| p["name"] == "thrum-render").is_some_and(|render| {
+        ["wgpu-core", "wgpu-hal"].into_iter().all(|name| {
+            resolved_dependency(info, render, |p| p["name"] == name).is_some_and(|p| {
+                p["version"] == WGPU_PIN
+                    && p["source"].as_str().is_none_or(|s| s.starts_with("git+"))
+            })
         })
-    });
-    if patched {
-        Ok("pinned-metal")
-    } else {
-        Err(patch_help())
-    }
+    })
 }
 
-fn patch_help() -> String {
+pub(super) fn patch_help() -> String {
     format!(
         "pinned-metal requires both wgpu patches. Add or restore:\n{}\nIf Cargo.lock was resolved on the portable backend, keep it and run \
          `cargo update -p wgpu-core --precise {WGPU_PIN}` after restoring the patches.",

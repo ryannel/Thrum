@@ -306,7 +306,7 @@ impl<'a> Edits<'a> {
         // A running tool has to agree with the current game before writing
         // another catalog, just as a newly dispatched command does.
         let _admission = watch.admission();
-        let metadata = metadata::matched(cargo.directory, cargo.legacy, command.mode)?;
+        let (metadata, _) = metadata::matched(cargo.directory, cargo.legacy, command.mode)?;
         let resolved = Cargo {
             game: metadata::package(&metadata, cargo.directory)?,
             metadata: &metadata,
@@ -326,7 +326,7 @@ fn reload(
 ) -> Result<(PathBuf, catalog::Assets)> {
     // Publication of newly added sheets can delay this step. Resolve again
     // so the rule check and build don't reuse the graph from before that wait.
-    let metadata = {
+    let (metadata, _) = {
         let _admission = watch.admission();
         metadata::matched(cargo.directory, cargo.legacy, command.mode)?
     };

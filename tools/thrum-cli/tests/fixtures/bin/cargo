@@ -13,6 +13,8 @@ elif [ "$1" = metadata ]; then
     fi
     IFS= read -r metadata < "$THRUM_FIXTURE/metadata.json" || exit 30
     printf '%s\n' "$metadata"
+elif [ "$1" = tree ]; then
+    printf '\n'
 else
     : > "$THRUM_FIXTURE/started-build"
     exit 29

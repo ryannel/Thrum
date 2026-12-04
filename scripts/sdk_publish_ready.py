@@ -260,7 +260,7 @@ def sources(log, output, game, env, isolate, packages, sdk, version, target, pin
 def native(log, output, tool, game, env, activator, pinned):
     # The window reads capture requests from the maker's folder. Retain the
     # captures only after the sandboxed game has stopped using the handoff.
-    capture = game.parent / f"native-{'pinned' if pinned else 'portable'}"
+    capture = game.parent / f"native-{output.parent.name}-{output.name}"
     capture.mkdir()
     live_log = output / "tool.log"
     try:
@@ -353,6 +353,7 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
         feature_only = pinned.split("[patch.crates-io]")[0]
         if target == HOST:
             recover_native_pin(log, tool, game, env, isolate, pinned, feature_only)
+            workspace_backends(log, tool, game, env, isolate, activator, pinned, portable, sdk, version)
         else:
             # Browser-only makers can keep the feature without carrying a Mac patch.
             output = EVIDENCE / "web-" / "feature-only"
@@ -395,6 +396,61 @@ def recover_native_pin(log, tool, game, env, isolate, pinned, feature_only):
     assert before["serde"] == after["serde"]
     for name in ("wgpu-core", "wgpu-hal"):
         assert after[name]["source"].startswith("git+" + env["THRUM_SOURCE_URL"])
+
+
+def workspace_backends(log, tool, game, env, isolate, activator, pinned, portable, sdk, version):
+    """Keep the request constant, then move it between Cargo dependency roles."""
+    portable = portable.replace("[workspace]\n\n", "")
+    root = game.parent
+    workspace = root / "Cargo.toml"
+    base = '[workspace]\nresolver = "3"\nmembers = ["first", "metal-helper"]\n'
+    patches = "[patch.crates-io]" + pinned.split("[patch.crates-io]")[1]
+    helper = root / "metal-helper"
+    (helper / "src").mkdir(parents=True)
+    (helper / "src/lib.rs").touch()
+    helper_manifest = (
+        '[package]\nname = "metal-helper"\nversion = "0.1.0"\nedition = "2024"\n'
+        f'[dependencies]\n{sdk} = {{ version = "{version}", registry = "wp24", '
+        'default-features = false, features = ["pinned-metal"] }\n'
+    )
+    (helper / "Cargo.toml").write_text(helper_manifest)
+    output = EVIDENCE / "mac-" / "workspace"
+    output.mkdir(exist_ok=True)
+    (output / "helper.Cargo.toml").write_text(helper_manifest)
+    (output / "portable.Cargo.toml").write_text(portable)
+    (output / "workspace-patched.Cargo.toml").write_text(base + patches)
+    (output / "workspace-released.Cargo.toml").write_text(base)
+    manifest = game / "Cargo.toml"
+    manifest.write_text(portable)
+    (game / "Cargo.lock").unlink()
+    workspace.write_text(base + patches)
+    assert "portable backend" in run(log, [tool, "check"], game, env)
+    cargo = [*isolate, "cargo"]
+    for member in ("first", "metal-helper"):
+        tree = run(log, [*cargo, "tree", "--locked", "-p", member, "--target", HOST, "--edges",
+                         "normal", "--invert", sdk, "--depth", "0", "--format", "{f}"], game, env)
+        assert any("pinned-metal" in line.split(",") for line in tree.splitlines()) == (
+            member == "metal-helper"), tree
+    native(log, output / "patched-window", tool, game, env, activator, pinned=False)
+
+    workspace.write_text(base)
+    (root / "Cargo.lock").unlink()
+    assert "portable backend" in run(log, [tool, "check"], game, env)
+    # A test-only edge still doesn't affect the game binary on resolver 3.
+    edge = 'metal-helper = { path = "../metal-helper" }\n'
+    manifest.write_text(portable + "\n[dev-dependencies]\n" + edge)
+    (output / "dev-edge.Cargo.toml").write_text(manifest.read_text())
+    assert "portable backend" in run(log, [tool, "check"], game, env)
+    # Make the same helper an ordinary dependency. The game has not added
+    # pinned-metal to its own SDK line, but its build now activates it.
+    manifest.write_text(portable.rstrip() + "\n" + edge)
+    (output / "normal-edge.Cargo.toml").write_text(manifest.read_text())
+    refused = run(log, [tool, "check"], game, env, expect=1)
+    assert "pinned-metal requires both wgpu patches" in refused
+    assert patches.split("\n", 1)[1].strip() in refused
+    workspace.write_text(base + patches)
+    (root / "Cargo.lock").unlink()
+    assert "pinned-metal backend" in run(log, [tool, "check"], game, env)
 
 
 def main():
