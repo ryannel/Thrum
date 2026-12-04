@@ -1144,7 +1144,7 @@
     {
       "id": "WP32",
       "name": "An agent sees into a running game and drives it through `thrum mcp`, with pictures",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Unity's and Godot's MCP servers of 2026 and Bevy's remote protocol: an agent finds out why a swarm stalls without a person reading a screen to it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1153,8 +1153,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP32/dev_link.py offscreen",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP32/offscreen/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1164,8 +1164,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP32/dev_link.py mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP32/mac-metal/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1175,8 +1175,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP32/dev_link.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP32/chrome-webgpu/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1193,8 +1193,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP32/guide.md",
           "verdict": "",
           "review": ""
         }

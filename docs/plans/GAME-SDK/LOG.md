@@ -1495,3 +1495,9 @@
 
 - Tools sends slider input while the thumb is held. A slider keeps one outstanding edit and the newest unsent value, while its readout still shows the game's committed value. Releasing the pointer does not resend the setting.
 - The 2,000-enemy proofs on Mac Metal and Chrome WebGPU held one press through speeds 3 and 7. Both values reached the rule on their admitting ticks and appeared in both settings panels before release. Fixed T2 position captures and the profile-on/off checks still passed. This run did not measure physical display cadence. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP29/index.md#second-review-repair)
+
+## WP32 An agent drives a running game
+
+- Added `thrum mcp` as a stdio client of the dev link. It opens the game offscreen, in a Mac window or in Chrome, then reads or edits the committed world, drives input and time, and reports diagnostics, profiles and submitted pictures. An explicitly timed action can be queued while paused for the game ticks that will consume it.
+- Proved the installed tool on offscreen Mac Metal, the Mac Metal window and Chrome WebGPU with one outside `2d` game. The windowed runs matched moving pictures to their committed endpoints and fractional samples. The paused offscreen edit changed the marked rule's count and ship position while the unmarked rule and timer stood still. Guide compilation, template generation and the dev-link message guard passed.
+- The proof covers game behavior and submitted pixels, not visual quality or device timing. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
