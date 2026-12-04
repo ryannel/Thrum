@@ -1,0 +1,49 @@
+//! SHOWCASE WP8 integrated release 6212c6c7f46a, Portable Metal, 1280×720 clear Sun.
+//! The original 32 positions, in capture order, with RGB binary16 words before
+//! the shoulder and GPU exposure from the same scene-linear capture.
+//! See .orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/portable-sdr-shoulder-audit.json.
+
+pub(super) const EXPOSURE: [u32; 8] = [
+    945_759_659,
+    1_167_251_525,
+    1_094_645_306,
+    1_172_777_205,
+    0,
+    218,
+    0,
+    1,
+];
+pub(super) const TEXELS: [(u16, u16, [u16; 3]); 32] = [
+    (733, 262, [0x77e2, 0x74bf, 0x6f47]),
+    (734, 262, [0x77e2, 0x74bf, 0x6f47]),
+    (735, 262, [0x77e2, 0x74bf, 0x6f47]),
+    (736, 262, [0x77e2, 0x74be, 0x6f46]),
+    (732, 263, [0x77ce, 0x74ad, 0x6f1d]),
+    (733, 263, [0x77ce, 0x74ad, 0x6f1d]),
+    (734, 263, [0x77ce, 0x74ad, 0x6f1b]),
+    (735, 263, [0x77cd, 0x74ad, 0x6f1b]),
+    (736, 263, [0x77cd, 0x74ad, 0x6f1b]),
+    (737, 263, [0x77cd, 0x74ac, 0x6f1a]),
+    (732, 264, [0x77b9, 0x749b, 0x6ef1]),
+    (733, 264, [0x77b9, 0x749b, 0x6ef1]),
+    (734, 264, [0x77b9, 0x749b, 0x6ef1]),
+    (735, 264, [0x77b9, 0x749a, 0x6ef1]),
+    (736, 264, [0x77b9, 0x749a, 0x6eef]),
+    (737, 264, [0x77b7, 0x749a, 0x6eef]),
+    (732, 265, [0x77a5, 0x7489, 0x6ec7]),
+    (733, 265, [0x77a5, 0x7489, 0x6ec7]),
+    (734, 265, [0x77a4, 0x7489, 0x6ec7]),
+    (735, 265, [0x77a4, 0x7489, 0x6ec5]),
+    (736, 265, [0x77a4, 0x7488, 0x6ec5]),
+    (737, 265, [0x77a4, 0x7488, 0x6ec5]),
+    (732, 266, [0x7790, 0x7477, 0x6e9c]),
+    (733, 266, [0x7790, 0x7477, 0x6e9c]),
+    (734, 266, [0x778e, 0x7477, 0x6e9c]),
+    (735, 266, [0x778e, 0x7477, 0x6e9b]),
+    (736, 266, [0x778e, 0x7476, 0x6e9b]),
+    (737, 266, [0x778e, 0x7476, 0x6e9b]),
+    (733, 267, [0x777b, 0x7465, 0x6e72]),
+    (734, 267, [0x7779, 0x7465, 0x6e72]),
+    (735, 267, [0x7779, 0x7465, 0x6e72]),
+    (736, 267, [0x7779, 0x7464, 0x6e70]),
+];

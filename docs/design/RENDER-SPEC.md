@@ -498,6 +498,19 @@ without another pass, texture or queue. The request/sample reserved word carries
 and scene-linear colour remain untouched. `[0,1]` is relative to SDR display white; future HDR selects its transform
 before SDR compression. [GT7's 2025 display pipeline](https://www.polyphony.co.jp/publications/) is a later cross-display
 reference requiring explicit display nits and output gamut, rather than an undeclared replacement here.
+
+The internal `sdr-highlight-detail` candidate retains the same knee, resolved exposure and
+colour retention `g`. For `P>K`, its peak is
+`D=0.90-(0.90-K)^2/(P+0.90-2K)+0.10*smoothstep(16.68,17.22,log2(P))`.
+The first term rejoins the foot at unit slope. The last tenth of display-linear white
+gives very high exposed radiances multiple 8-bit codes without requiring dither. The stop
+window is a scene-wide calibration from the held clear Sun, not a light or position test.
+At H=1 the SDR and float paths both use `D`; between H=1 and H=2 the float path blends
+`D` into `N` using `smoothstep(1,2,H)`, then adds the unchanged extended-range lift.
+H=2 and above retain the reviewed float curve. The feature adds shoulder arithmetic to
+one existing pass with no extra resource, transfer or exposure flag. The default stays
+registered until the [exit reference review](../plans/ARCHITECTURE.md#ruling-on-the-wp8-retake).
+
 Encode `C_d` to sRGB for the spatial filter, decode its result to
 display-linear for UI composition, then encode the selected output once,
 either in the shader or by an sRGB attachment conversion, never both.

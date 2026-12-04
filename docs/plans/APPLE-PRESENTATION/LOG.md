@@ -932,3 +932,9 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   [Matched stills and guard](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/shoulder-proof.md)
 
 - 2026-12-04 WP24 extends the clear-Sun repair through 8-bit SDR on Portable Metal and Chrome. WP25 traces the held Chrome scatter flashes through the corrected lighting, reconstruction and web shell. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+- 2026-12-05 WP24 keeps the clear-Sun gradient in the SDR submission through the opt-in display shoulder.
+  On Portable Metal the 32 original positions wrote ordered codes 248–250 without dither, and hardware
+  Chrome wrote 246–251 with ordinary dither. The H=1 float controls agreed within one code and the four
+  Apple H=2 submissions matched the candidate-off buffers exactly. The loaded-host Portable tone
+  pass measured 0.594–0.597 ms median. APPLE-TILE WP18 still owns activation and exact-reference review.
+  [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md)

@@ -19,6 +19,8 @@ pinned-metal = ["dep:wgpu-core", "dep:wgpu-hal"]
 # after-readiness pipeline guard (`runtime::FrameHost::creation_report`).
 creation-counters = ["wgpu/counters", "dep:profiling"]
 test-support = []
+# Internal display candidate for the exit comparison. Off until reference review.
+sdr-highlight-detail = []
 
 [dependencies]
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }

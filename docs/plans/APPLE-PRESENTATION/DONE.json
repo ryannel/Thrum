@@ -1484,7 +1484,7 @@
     {
       "id": "WP24",
       "name": "The bright core of the setting Sun retains detail in SDR on Mac and Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2 for a compact bright Sun, graded edge and coloured haze over an open landscape. The WP22 Apple headroom-two sunset and noon glint control the extended-range look.",
       "items": [
         {
@@ -1494,8 +1494,8 @@
           "ask": "Does the guard exercise the actual display shader with the retained colours and their exposure? Do read-back codes distinguish brighter and dimmer samples in the interior with dither off? Does the H=1 comparison use undithered SDR, and does H=2 preserve the measured post-MetalFX core?",
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --test edr_transform --no-tests=fail",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP24/guard.log",
           "verdict": "",
           "review": ""
         },
@@ -1504,8 +1504,8 @@
           "statement": "On Portable Metal the submitted SDR sunset retains a visible gradient across the formerly white core. Record: matched clear-Sun, noon, twilight and night submissions.",
           "target": "mac-metal",
           "inspect": "1. At player size in T2 fixed stills, does the whole Portable Metal sunset read as a bright setting Sun over the valley? 2. At the same 32 positions in the native SDR pixels, does the interior follow the gradient in the exposed input, with a graded rim and halo? 3. Do the noon glint and shaded ground retain their form and do twilight and night retain their dark detail? 4. In the actual Apple H=2 float submission, do the bright graded core and edge still read clearly?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1514,8 +1514,8 @@
           "statement": "On hardware Chrome the submitted SDR sunset retains a visible gradient across the formerly white core. Record: matched clear-Sun, noon, twilight and night submissions.",
           "target": "chrome-webgpu",
           "inspect": "1. At player size in T2 fixed stills, does the whole hardware Chrome sunset read as a bright setting Sun over the valley? 2. At the same 32 positions in the native SDR pixels, does the interior follow the gradient in the exposed input, with a graded rim and halo? 3. Do the noon glint and shaded ground retain their form and do twilight and night retain their dark detail?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md",
           "verdict": "",
           "review": ""
         }

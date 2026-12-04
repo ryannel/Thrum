@@ -1478,6 +1478,16 @@
         },
         "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/shoulder-proof.md",
         "scope": "T2 submitted Apple Tile MetalFX stills on M3 Max Metal. No physical EDR display, iPhone, or browser qualification."
+      },
+      "WP24": {
+        "implementation": "An opt-in scene-wide highlight shoulder retains the 0.76 knee and allocates 8-bit levels to high exposed radiances. The existing display pass uses the resolved C07 sample without an extra resource or transfer. The shipment defaults are unchanged.",
+        "functional_validation": "Portable Metal verified the production display shader against the 32 retained exposure samples. Undithered SDR preserved three ordered peak codes, the full H=1 stills agreed within one code, and H=2 matched the four candidate-off Apple Tile submissions byte for byte. A paired Chrome WebGPU diagnostic predicted all sampled submitted codes within one dither code.",
+        "experienced_quality": "Portable Metal and hardware Chrome kept the compact graded disk and halo, the noon glint and shaded ground, and the twilight and night controls. The original ground darkness at night remains with ATMOSPHERE WP21.",
+        "platform_performance": {
+          "mac": "The 1280×720 Portable Metal tone pass under shared load measured 0.594–0.597 ms median with the candidate and 0.588–0.632 ms in the two baseline takes. This was a sizing tripwire, not a cadence measurement or a speed ranking."
+        },
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md",
+        "scope": "Fixed T2 submissions on Apple M3 Max Metal and hardware Chrome WebGPU. APPLE-TILE WP18 owns activation and registered reference review."
       }
     }
   },
@@ -1740,7 +1750,7 @@
       "initial_specifications": {
         "BASELINE-SPEC.md": "d82f1745dc225b359f8be967e54255f772735f80e74ffc8a28bfc43ae653df64",
         "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Exact explicit-setup/type registration and requirement validation, finite target/tier shader closure, keyed model bindings, supported presentation transitions and cost model; no general provider search by default."
@@ -2332,7 +2342,7 @@
       },
       "initial_specifications": {
         "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Cook formats, target products, crash-recovery and quota adapter details.",
@@ -3076,7 +3086,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Pass/resource graph allocation, shader build and backend feature mapping."
@@ -3119,7 +3129,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Draw/instance layouts, projected bounds/LOD error and CPU/GPU culling details."
@@ -3172,7 +3182,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Material closure/layering, clustered bins, shadow/probe update and transparency transport."
@@ -3215,7 +3225,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Spatial AA/display transform baseline; temporal input/validity and provider-specific filters."
@@ -3308,7 +3318,7 @@
       },
       "initial_specifications": {
         "PLAY-ENVIRONMENT-SPEC.md": "ebaa49a4f57ca569ccb6c9d8b61e5692ad169e6fe695b62173c7abc0260c1a49",
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Provider schemas and shared field/force/transport couplings before dependent implementation.",
@@ -3393,7 +3403,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Scattering closure/LUT parameterization, source lighting and bounded ray segments."
@@ -3552,7 +3562,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Source representation, optical depth projections, lighting/visibility coherence and scaling.",
@@ -5157,7 +5167,7 @@
     "specifications": {
       "BASELINE-SPEC.md": "d82f1745dc225b359f8be967e54255f772735f80e74ffc8a28bfc43ae653df64",
       "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
-      "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915",
+      "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba",
       "PLAY-ENVIRONMENT-SPEC.md": "ebaa49a4f57ca569ccb6c9d8b61e5692ad169e6fe695b62173c7abc0260c1a49",
       "NETWORK-SPEC.md": "54c543975fe4a42f6192df7b2cad02aa85e05c2451ad49f8af3af39bf1e247c0"
     },
@@ -5317,7 +5327,7 @@
       "specifications": {
         "BASELINE-SPEC.md": "5b2d6f9d370313ba127df20a77865ec101e3c5494e35bc98654970fed07a2a79",
         "FOUNDATION-SPEC.md": "028a6fe77c552595cce7b4c5908fe40da6b1eed39916af64e1574537a091d40d",
-        "RENDER-SPEC.md": "5e27ed0d090a2b49c0ae8f8c6a5679452e213a55996d02833a9f177f5518b99a",
+        "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba",
         "PLAY-ENVIRONMENT-SPEC.md": "8be826b156c596e9be5bcef17ae94b30a193d5054baa76aa3256300fc9e483ca",
         "NETWORK-SPEC.md": "b04e17bb15ee2ed0ab106c80179a1e298d1e4e8e90656b71c7ba9f7376d9b8a6"
       },
@@ -5550,7 +5560,7 @@
       "PLAN-REVIEW.md": "04fd361ab5fbcec25d6c39f22b70a2a5001b3622b02df19d67b3a4ac75e1ad83",
       "PLAY-ENVIRONMENT-SPEC.md": "ebaa49a4f57ca569ccb6c9d8b61e5692ad169e6fe695b62173c7abc0260c1a49",
       "README.md": "2d0b08686b33adcc70a40293db769462585f5808cc9a6a0756677fdffa835a3d",
-      "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915",
+      "RENDER-SPEC.md": "f417743b96d5189d993deca2cc419a8d053588d413c87658881cfce0c2cd09ba",
       "SCENARIO-WALKTHROUGHS.md": "4801e231bddfd3439dfb4bbf16ea2d22d155c196a746f494d6dd56d5d713e5b3",
       "SIMPLIFICATION-REVIEW.md": "d7f7b8222234c395009edcad0ab06a35e3bb7554512ef3b88802df58bb70d103",
       "SKILL-FORWARD-REVIEW.md": "95743dfa49386dcfa8cb6e92d8b112f70bda1d3bb7b7d898827c74490e2a4bd0",

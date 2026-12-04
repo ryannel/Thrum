@@ -1,5 +1,9 @@
 //! Guard the shared tone function at the Apple drawable's actual precision.
+#[path = "edr_transform/display_attachment.rs"]
+mod display_attachment;
 mod edr_sun;
+#[path = "edr_transform/sdr_sun.rs"]
+mod sdr_sun;
 
 use half::f16;
 use thrum_test_support::{Profile, Restriction, gpu};
@@ -26,23 +30,33 @@ fn reference(rgb: [f64; 3], headroom: f64) -> [f64; 3] {
     let progress = 0.60 * ramp(0.0, 2.6) + 0.40 * ramp(5.0, 18.0);
     let lift = (headroom - 1.0) * progress;
     let colour = 0.85 * (1.0 - progress);
-    let sdr = sdr_reference(rgb);
+    let sdr = sdr_reference(rgb, headroom);
     std::array::from_fn(|i| sdr[i] + lift * (1.0 - colour * (1.0 - rgb[i] / x)))
 }
 
-fn sdr_reference(rgb: [f64; 3]) -> [f64; 3] {
+fn sdr_reference(rgb: [f64; 3], headroom: f64) -> [f64; 3] {
     let x = rgb.into_iter().fold(0.0, f64::max);
     if x <= KNEE {
         return rgb;
     }
-    let peak = 1.0 - 0.24 * 0.24 / (x - 0.52);
-    let g = 1.0 / (0.15 * (x - peak) + 1.0);
+    let legacy_peak = 1.0 - 0.24 * 0.24 / (x - 0.52);
+    let g = 1.0 / (0.15 * (x - legacy_peak) + 1.0);
+    let t = ((x.log2() - 16.68) / 0.54).clamp(0.0, 1.0);
+    let detailed_peak = 0.90 - 0.14 * 0.14 / (x - 0.62) + 0.10 * t * t * (3.0 - 2.0 * t);
+    let h = (headroom - 1.0).clamp(0.0, 1.0);
+    let blend = h * h * (3.0 - 2.0 * h);
+    let peak = detailed_peak * (1.0 - blend) + legacy_peak * blend;
     rgb.map(|channel| (1.0 - g) * peak + channel / x * peak * g)
 }
 
 fn peaks() -> Vec<f32> {
     let mut values = vec![0.0, 0.759, 0.76, 0.761, 0.999, 1.001, 31.999, 32.001];
     values.extend((-128_i16..=384).map(|step| (f32::from(step) / 16.0).exp2()));
+    let exposure = sdr_sun::EXPOSURE[..2]
+        .iter()
+        .map(|&word| f32::from_bits(word))
+        .product::<f32>();
+    values.extend(sdr_sun::TEXELS.map(|(_, _, rgb)| f16::from_bits(rgb[0]).to_f32() / exposure));
     values.sort_by(f32::total_cmp);
     values
 }
@@ -75,7 +89,7 @@ fn samples() -> Vec<Sample> {
 
 #[test]
 fn cpu_reference_has_the_sdr_identity_and_matches_knee_slopes() {
-    let step = 1e-6;
+    let step = 1e-7;
     for headroom in HEADROOM.map(f64::from) {
         for chroma in CHROMA.map(|rgb| rgb.map(f64::from)) {
             let close = |x| reference(chroma.map(|c| c * x), headroom);
@@ -102,7 +116,7 @@ fn cpu_reference_has_the_sdr_identity_and_matches_knee_slopes() {
                 .all(|v| (0.0..=f64::from(h)).contains(&v))
         );
         if h.to_bits() == 1.0_f32.to_bits() {
-            for (a, b) in mapped.into_iter().zip(sdr_reference(rgb)) {
+            for (a, b) in mapped.into_iter().zip(sdr_reference(rgb, 1.0)) {
                 assert!((a - b).abs() <= f64::EPSILON);
             }
         }
@@ -184,6 +198,86 @@ fn metal_half_attachment_preserves_the_measured_sun_and_is_monotone() {
     assert!(interior.first().unwrap() < interior.last().unwrap());
 }
 
+#[test]
+fn metal_undithered_sdr_attachment_keeps_ordered_core_codes() {
+    let Some(gpu) = gpu("SDR highlight detail", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let (device, queue) = gpu.device(Profile::Portable, &Restriction::default());
+    let attachment = display_attachment::DisplayAttachment::new(&device, &queue);
+    let texels = sdr_sun::TEXELS.map(|(_, _, rgb)| rgb);
+    let words = sdr_sun::EXPOSURE;
+    let sdr = attachment.draw(&texels, words, None);
+    let h1 = attachment.draw(&texels, words, Some(1.0));
+    let scale = f64::from(f32::from_bits(words[0]) * f32::from_bits(words[1]));
+    let mut ordered = Vec::new();
+    let mut interior = Vec::new();
+    for (i, &(x, y, input)) in sdr_sun::TEXELS.iter().enumerate() {
+        let rgba = &sdr[i * 4..][..4];
+        let float = &bytemuck::cast_slice::<_, [u16; 4]>(&h1)[i];
+        let exposed = input.map(|v| f64::from(f16::from_bits(v).to_f32()) / scale);
+        let expected = reference(exposed, 1.0).map(srgb_code);
+        for channel in 0..3 {
+            assert_eq!(
+                rgba[channel], expected[channel],
+                "({x},{y}) channel {channel}"
+            );
+            let h1_code = srgb_code(f64::from(f16::from_bits(float[channel]).to_f32()));
+            assert!(
+                rgba[channel].abs_diff(h1_code) <= 1,
+                "({x},{y}) channel {channel}"
+            );
+        }
+        assert_eq!(rgba[3], 255);
+        let peak = *rgba[..3].iter().max().unwrap();
+        ordered.push((input[0], peak));
+        if (733..=736).contains(&x) && (263..=266).contains(&y) {
+            interior.push(peak);
+        }
+    }
+    ordered.sort_by_key(|pair| pair.0);
+    assert!(ordered.windows(2).all(|p| p[0].1 <= p[1].1), "{ordered:?}");
+    ordered.dedup_by_key(|pair| pair.1);
+    assert!(ordered.len() >= 3, "{ordered:?}");
+    assert!(
+        interior.iter().min() < interior.iter().max(),
+        "{interior:?}"
+    );
+
+    // Verify that the actual float entry point still stores the reviewed
+    // post-MetalFX H=2 samples, not only the standalone sweep's expression.
+    let texels = edr_sun::TEXELS.map(|(_, _, rgb)| rgb);
+    let [a, b] = edr_sun::EXPOSURE;
+    let h2 = attachment.draw(&texels, [a, b, 0, 0, 0, 0, 0, 1], Some(2.0));
+    for (input, output) in texels
+        .into_iter()
+        .zip(bytemuck::cast_slice::<_, [u16; 4]>(&h2))
+    {
+        let input = input.map(|v| f16::from_bits(v).to_f32());
+        let exposure = f64::from(f32::from_bits(a) * f32::from_bits(b));
+        let expected = reference(input.map(|v| f64::from(v) / exposure), 2.0);
+        for channel in 0..3 {
+            let actual = f16::from_bits(output[channel]).to_f32();
+            assert_half_matches(actual, expected[channel], input, 2.0);
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "The clamped transfer rounds to a single 8-bit sRGB code"
+)]
+fn srgb_code(linear: f64) -> u8 {
+    let linear = linear.clamp(0.0, 1.0);
+    let encoded = if linear <= 0.003_130_8 {
+        12.92 * linear
+    } else {
+        1.055 * linear.powf(1.0 / 2.4) - 0.055
+    };
+    (encoded * 255.0).round() as u8
+}
+
 fn assert_half_matches(value: f32, expected: f64, rgb: [f32; 3], headroom: f32) {
     let actual = f16::from_f32(value).to_bits();
     let nearest = f16::from_f64(expected).to_bits();
@@ -204,7 +298,7 @@ fn read_float_target(
     use wgpu::util::DeviceExt as _;
 
     let source = format!(
-        "{}\nconst WIDTH: u32 = {width}u;\n{}",
+        "const SDR_HIGHLIGHT_DETAIL: bool = true;\n{}\nconst WIDTH: u32 = {width}u;\n{}",
         include_str!("../src/synthetic/display/neutral_highlights.wgsl"),
         r"
 struct Sample {
