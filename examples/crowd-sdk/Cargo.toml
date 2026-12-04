@@ -8,7 +8,7 @@ description = "A deterministic four-player crowd authored with the Thrum SDK"
 autotests = false
 
 [dependencies]
-thrum = { path = "../../crates/thrum", default-features = false }
+thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
 
 [[test]]
 name = "it"

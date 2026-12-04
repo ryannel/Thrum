@@ -56,7 +56,7 @@ def external_game(root, game):
     (root / "Cargo.toml").write_text(
         f'[workspace]\n[package]\nname = "{game}"\nversion = "0.1.0"\nedition = "2024"\n'
         '[features]\nsecond = []\n[dependencies]\n'
-        f'thrum = {{ path = {json.dumps(str(ROOT / "crates/thrum"))} }}\n')
+        f'thrum = {{ package = "thrum-engine", path = {json.dumps(str(ROOT / "crates/thrum"))} }}\n')
     engine = ROOT / "Cargo.toml"
     hal = json.dumps(str(ROOT / "vendor/wgpu-hal-30.0.1"))
     core = json.dumps(str(ROOT / "vendor/wgpu-core-30.0.1"))
@@ -392,7 +392,7 @@ def sprite_appearance():
     inventory = command(log, [cooker, "sdk-catalog", fixture], ROOT)
     (package / "catalog.json").write_text(json.dumps(json.loads(inventory)))
     command(log, [cooker, "cook", fixture, package / "store"], ROOT)
-    command(log, ["cargo", "test", "--locked", "--offline", "-p", "thrum", "--lib",
+    command(log, ["cargo", "test", "--locked", "--offline", "-p", "thrum-engine", "--lib",
                   "retained_sprite_appearance", "--", "--ignored", "--nocapture"], ROOT,
             "device=Apple M3 Max", "discarded at screen_seconds=", "flash-at-0.10.png",
             "flash-at-0.31.png", "replacement camera: tick=6", "replacement camera: tick=7",

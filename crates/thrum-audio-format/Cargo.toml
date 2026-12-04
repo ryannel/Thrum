@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/", "/benches/", "/examples/"]
 description = "Portable cooked audio layouts and allocation-free QOA reader"
 
 [lints]

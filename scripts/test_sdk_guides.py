@@ -78,7 +78,7 @@ def compile_blocks():
         work = Path(work)
         manifest = (
             '[workspace]\n[package]\nname="thrum-sdk-guide-tests"\nversion="0.0.0"\nedition="2024"\n'
-            f'[dependencies]\nthrum={{ path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
+            f'[dependencies]\nthrum={{ package="thrum-engine", path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
         )
         for name, sources in projects.items():
             project = work / name

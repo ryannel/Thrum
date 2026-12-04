@@ -20,7 +20,7 @@ def main():
     ):
         subprocess.run(
             [cargo, "build", "--locked", "--offline", "--profile", "test",
-             "-p", "thrum", "--bin",
+             "-p", "thrum-engine", "--bin",
              "sdk-fixture-dev-link-enabled" if mode == "dev" else "sdk-fixture-dev-link",
              "--target-dir", str(fixtures / mode), *flags],
             cwd=root, env=env, check=True,

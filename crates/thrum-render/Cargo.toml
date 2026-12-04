@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/", "/benches/", "/examples/"]
 autotests = false
 description = "Thrum's typed GPU graph and prepared synthetic renderer foundation"
 
@@ -11,49 +13,50 @@ description = "Thrum's typed GPU graph and prepared synthetic renderer foundatio
 workspace = true
 
 [features]
+pinned-metal = []
 # Opt-in G3t D0.3 diagnostic: GPU object creation counts by phase and the
 # after-readiness pipeline guard (`runtime::FrameHost::creation_report`).
 creation-counters = ["wgpu/counters", "dep:profiling"]
 test-support = []
 
 [dependencies]
-thrum-asset = { path = "../thrum-asset" }
-thrum-core = { path = "../thrum-core" }
-bytemuck = { version = "=1.25.2", features = ["derive"] }
-glam = { version = "=0.33.12", default-features = false, features = ["std", "f64"] }
-half = { version = "=2.7.1", default-features = false }
+thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = { version = "0.33.12", default-features = false, features = ["std", "f64"] }
+half = { version = "2.7.1", default-features = false }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-blake3 = { version = "=1.8.7", default-features = false }
+blake3 = { version = "1.8.7", default-features = false }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-objc2-metal = { version = "=0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "MTLDevice", "MTLResource", "MTLTexture", "MTLCommandBuffer", "MTLCommandEncoder", "MTLBlitCommandEncoder", "MTLComputeCommandEncoder", "MTLComputePipeline", "MTLCounters", "MTLEvent", "MTLLibrary", "MTLTypes"] }
-objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString", "NSError"] }
+objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "MTLDevice", "MTLResource", "MTLTexture", "MTLCommandBuffer", "MTLCommandEncoder", "MTLBlitCommandEncoder", "MTLComputeCommandEncoder", "MTLComputePipeline", "MTLCounters", "MTLEvent", "MTLLibrary", "MTLTypes"] }
+objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError"] }
 wgpu = { version = "=30.0.1", default-features = false, features = ["metal"] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "android"))'.dependencies]
 wgpu = { version = "=30.0.1", default-features = false, features = ["vulkan"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-time = "=1.1.0"
+web-time = "1.1.0"
 wgpu = { version = "=30.0.1", default-features = false, features = ["webgpu"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-pollster = "=1.0.1"
-profiling = { version = "=1.0.18", default-features = false, features = ["profile-with-tracing"], optional = true }
+pollster = "1.0.1"
+profiling = { version = "1.0.18", default-features = false, features = ["profile-with-tracing"], optional = true }
 
 [dev-dependencies]
 thrum-fixtures = { path = "../thrum-fixtures" }
 thrum-test-support = { path = "../thrum-test-support", features = ["render-registry", "creation-trace"] }
-serde_json = "=1.0.154"
-pollster = "=1.0.1"
-tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+serde_json = "1.0.154"
+pollster = "1.0.1"
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 thrum-cook = { path = "../thrum-cook" }
-objc2-quartz-core = { version = "=0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
 
 # Every test file here is a target of its own, not a module of one `it` target (GATE-TIME mechanism
 # 10): the main-tier list's `creation-counters` line runs every test binary of this package through

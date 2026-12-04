@@ -16,6 +16,7 @@ pub(super) struct WindowDevice {
     pub(super) instance: wgpu::Instance,
     pub(super) surface: Arc<wgpu::Surface<'static>>,
     pub(super) hardware: Vec<HardwareRequest>,
+    #[cfg(feature = "pinned-metal")]
     pub(super) metal_preparation: Option<thrum_render::capabilities::metallib::Preparation>,
     pub(super) headroom: Option<Arc<Headroom>>,
     pub(super) edr_readback: bool,
@@ -60,7 +61,7 @@ impl WindowDevice {
             adapter,
             device,
             queue,
-            mut capabilities,
+            capabilities,
             watch,
         } = DeviceRecipe {
             generation,
@@ -72,7 +73,12 @@ impl WindowDevice {
         })
         .await
         .map_err(|error| error.to_string())?;
-        capabilities.set_metal_preparation(self.metal_preparation.clone());
+        #[cfg(feature = "pinned-metal")]
+        let capabilities = {
+            let mut capabilities = capabilities;
+            capabilities.set_metal_preparation(self.metal_preparation.clone());
+            capabilities
+        };
         let config = sdr_surface_config(&self.surface, &adapter, output.extent())
             .ok_or("no compatible SDR surface configuration")?;
         let edr = self.headroom.as_ref().and_then(|_| {

@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Game SDK derives for portable, named world data.
 
 use proc_macro::TokenStream;

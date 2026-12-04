@@ -12,7 +12,7 @@ use crate::{
     source,
 };
 
-const PROFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/portable-profile.toml"));
+const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
 const LINTS: [&str; 3] = ["float_arithmetic", "disallowed_methods", "disallowed_types"];
 
 #[derive(Clone)]
@@ -155,7 +155,7 @@ fn validate_package(package: &Value) -> Result<()> {
         .into_iter()
         .flatten()
         .any(|dep| {
-            dep["name"] != "thrum"
+            !source::is_sdk(&dep["name"])
                 || !dep["kind"].is_null()
                 || dep["uses_default_features"] == true
                 || dep["features"]
@@ -493,6 +493,10 @@ fn check_isolated(
     fs::write(project.join("Cargo.toml"), rules_manifest(cargo)?)?;
     fs::write(project.join("clippy.toml"), PROFILE)?;
     let mut command = cargo.command("clippy");
+    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
+    if let Some(registry) = sdk["source"].as_str().and_then(source::registry_index) {
+        command.env("CARGO_REGISTRIES_THRUM_RESOLVED_INDEX", registry);
+    }
     command
         .current_dir(&project)
         .env("CLIPPY_CONF_DIR", &project)
@@ -538,7 +542,19 @@ fn source_path(root: &Path, name: &str) -> std::path::PathBuf {
 
 fn rules_manifest(cargo: &Cargo<'_>) -> Result<String> {
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
-    let (dependency, patches) = if let Some(source) = sdk["source"].as_str() {
+    let package = text(sdk, "name")?;
+    let (dependency, patches) = if let Some(registry) =
+        sdk["source"].as_str().and_then(source::registry_index)
+    {
+        let version = format!("={}", text(sdk, "version")?);
+        let default = "https://github.com/rust-lang/crates.io-index";
+        let registry = if registry == default {
+            ""
+        } else {
+            ", registry = \"thrum-resolved\""
+        };
+        (format!("version = {version:?}{registry}"), String::new())
+    } else if let Some(source) = sdk["source"].as_str() {
         let (git, rev) = source
             .strip_prefix("git+")
             .and_then(|source| source.rsplit_once('#'))
@@ -569,7 +585,7 @@ fn rules_manifest(cargo: &Cargo<'_>) -> Result<String> {
         )
     };
     Ok(format!(
-        "[workspace]\n[package]\nname = \"checked-game-rules\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[dependencies]\nthrum = {{ {dependency}, default-features = false }}\n{patches}"
+        "[workspace]\n[package]\nname = \"checked-game-rules\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[dependencies]\nthrum = {{ package = {package:?}, {dependency}, default-features = false }}\n{patches}"
     ))
 }
 

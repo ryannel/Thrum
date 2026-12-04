@@ -399,9 +399,9 @@ fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool, dev: bool) -> Result<PathB
             .as_array()
             .into_iter()
             .flatten()
-            .find(|dependency| dependency["name"] == "thrum" && dependency["kind"].is_null())
+            .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
             .ok_or("the game must depend on thrum")?;
-        let name = sdk["rename"].as_str().unwrap_or("thrum");
+        let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
         build.args(["--features", &format!("{name}/dev")]);
     }
     if wasm {

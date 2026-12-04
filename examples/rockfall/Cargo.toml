@@ -7,7 +7,7 @@ publish.workspace = true
 description = "A one-file Thrum SDK game of steering around falling rocks"
 
 [dependencies]
-thrum = { path = "../../crates/thrum" }
+thrum = { package = "thrum-engine", path = "../../crates/thrum" }
 
 [lints]
 workspace = true

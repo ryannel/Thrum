@@ -735,7 +735,7 @@ def main():
     if args.check == "wgpu-pin":
         from apple_wgpu_pin import verify
 
-        pins = {name: verify(ROOT, name) for name in args.crate} if args.crate else verify(ROOT)
+        pins = {name: verify(ROOT, name) for name in (args.crate or ["wgpu-hal", "wgpu-core"])}
         print(json.dumps(pins, indent=2))
         return
     if args.target is None:

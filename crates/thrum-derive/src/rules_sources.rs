@@ -9,7 +9,7 @@ use quote::quote;
 use sha2::{Digest, Sha256};
 use syn::Item;
 
-const PROFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/portable-profile.toml"));
+const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
 
 pub(super) fn local(module: &Ident) -> TokenStream {
     let expression = || {

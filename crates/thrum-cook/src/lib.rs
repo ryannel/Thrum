@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Authoring-only side of Thrum's content-addressed asset loop. Shipping builds never link this
 //! package; they read its output through `thrum-asset`.
 //!

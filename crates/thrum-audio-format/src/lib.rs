@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Validated 48 kHz sound and music products.
 #![no_std]
 

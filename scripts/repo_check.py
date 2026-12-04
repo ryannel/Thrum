@@ -88,6 +88,62 @@ def check_links(root, files):
     return errors, count
 
 
+def published_closure(packages, roots):
+    """The union of all normal/build/optional/target workspace edges, never dev edges."""
+    pending = list(roots)
+    found = set()
+    while pending:
+        name = pending.pop()
+        if name in found or name not in packages:
+            continue
+        found.add(name)
+        pending.extend(dep["name"] for dep in packages[name]["dependencies"]
+                       if dep.get("path") and dep.get("kind") != "dev")
+    return found
+
+
+def engine_package(root):
+    return tomllib.loads((root / "crates/thrum/Cargo.toml").read_text())["package"]["name"]
+
+
+def check_published_manifests(root, metadata, policy):
+    release = policy.get("published_manifests")
+    if release is None:
+        return []
+    members = set(metadata["workspace_members"])
+    packages = {p["name"]: p for p in metadata["packages"] if p["id"] in members}
+    published = published_closure(packages, release["roots"])
+    version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    changelog = (root / release["changelog"]).read_text()
+    errors = []
+    if not re.search(rf"(?m)^## {re.escape(version)}(?:\s|$)", changelog):
+        errors.append(f"published workspace version has no changelog entry: {version}")
+    if not set(release["roots"]) <= published:
+        errors.append("published manifest roots must be registered workspace crates")
+    return errors + [
+        f"{name}: published engine dependency {dep['name']} must use ={version}"
+        for name in sorted(published)
+        for dep in packages[name]["dependencies"]
+        if dep.get("path") and dep.get("kind") != "dev" and dep.get("req") != f"={version}"
+    ]
+
+
+def published_external_error(name, dep, declared, exceptions, resolved):
+    dependency = dep["name"]
+    pin = declared["requirement"]
+    if dep["req"].startswith("="):
+        if not exceptions.get(dependency, "").strip():
+            return f"{name}: published external dependency must use a range: {dependency}"
+        expected = pin
+    else:
+        expected = "^" + pin.removeprefix("=")
+    if dep["req"] != expected:
+        return f"{name}: published external dependency must start at {pin}: {dependency}"
+    if pin.removeprefix("=") not in resolved:
+        return f"{name}: published external dependency must resolve to {pin}: {dependency}"
+    return None
+
+
 def check_packages(root, metadata, policy):
     errors = []
     members = set(metadata["workspace_members"])
@@ -108,6 +164,16 @@ def check_packages(root, metadata, policy):
         errors.append("V1 external game must be registered at its declared manifest")
     external = policy.get("external_dependencies", {})
     used_external = set()
+    release = policy.get("published_manifests", {})
+    published = published_closure(packages, release.get("roots", []))
+    exceptions = release.get("exact_exceptions", {})
+    locked = tomllib.loads((root / "Cargo.lock").read_text())["package"] if published else []
+    versions = {}
+    locked_edges = {}
+    for entry in locked:
+        versions.setdefault(entry["name"], set()).add(entry["version"])
+        if entry.get("source") is None:
+            locked_edges[entry["name"]] = [item.split() for item in entry.get("dependencies", [])]
     for name, package in packages.items():
         if name not in configured:
             continue
@@ -155,7 +221,14 @@ def check_packages(root, metadata, policy):
                     errors.append(f"incomplete external dependency policy: {dependency}: {sorted(missing)}")
                 if dep.get("source") is None or not str(dep["source"]).startswith("registry+"):
                     errors.append(f"external dependency must use a pinned registry release: {dependency}")
-                if dep.get("req") != declared.get("requirement") or not str(dep.get("req", "")).startswith("="):
+                if name in published and not missing:
+                    resolved = set()
+                    for edge in locked_edges.get(name, []):
+                        if edge[0] == dependency:
+                            resolved.update(edge[1:2] or versions[dependency])
+                    if problem := published_external_error(name, dep, declared, exceptions, resolved):
+                        errors.append(problem)
+                elif dep.get("req") != declared.get("requirement") or not str(dep.get("req", "")).startswith("="):
                     errors.append(f"external dependency must use declared exact version: {dependency}")
         if allowed - actual_edges:
             errors.append(f"unused workspace dependency policy for {name}: {sorted(allowed - actual_edges)}")
@@ -838,7 +911,7 @@ def main():
     for name in rule_packages:
         manifest = ROOT / policy["packages"][name]["manifest"]
         module = policy["packages"][name].get("rules_module", False)
-        allowed = {"thrum"} if module else {"thrum-core", "thrum-sim2d", *rule_packages}
+        allowed = {engine_package(ROOT)} if module else {"thrum-core", "thrum-sim2d", *rule_packages}
         errors += [f"{name}: {error}" for error in sim2d_profile.configuration_errors(
             manifest.parent, tomllib.loads(manifest.read_text()), allowed, module)]
     # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
@@ -846,6 +919,10 @@ def main():
     output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=ROOT, encoding="utf-8")
     metadata = json.loads(output)
     errors += check_packages(ROOT, metadata, policy)
+    errors += check_published_manifests(ROOT, metadata, policy)
+    for directory in ("tools/thrum-cli", "crates/thrum-derive"):
+        if (ROOT / directory / "support/portable-profile.toml").read_bytes() != sim2d_profile.PROFILE.read_bytes():
+            errors.append(f"{directory}: the packaged portable profile must match the workspace profile")
     errors += check_shipping_runtime_closures(ROOT, channel)
     errors += check_sdk_headless_closure(ROOT, channel)
     errors += check_unused_direct_dependencies(metadata, policy)

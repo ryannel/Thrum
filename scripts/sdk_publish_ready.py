@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Prove the SDK's distributable package, registry games and reference on their targets."""
+
+import argparse
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+
+from repo_check import published_closure
+from sdk_outside_game import (ROOT, fixed_native, isolated_path, process,
+                              ready_window, run, steering, wait_for, wake)
+from sdk_publish_registry import serve, package_index
+
+EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP24"
+WORK = ROOT / "tmp/wp24-proof"
+CARGO = ["rustup", "run", "stable", "cargo"]
+WASM = "wasm32-unknown-unknown"
+HOST = "aarch64-apple-darwin"
+PINS = {"metal-shader-passthrough", "metal-pipeline-archive"}
+
+
+def save(folder, name, data):
+    (folder / name).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def closure(log):
+    policy = tomllib.loads((ROOT / ".config/architecture.toml").read_text())
+    roots = policy["published_manifests"]["roots"]
+    metadata = json.loads(run(log, [*CARGO, "metadata", "--offline", "--locked",
+                                   "--no-deps", "--format-version", "1"], ROOT))
+    workspace = {p["name"]: p for p in metadata["packages"]}
+    included = published_closure(workspace, roots)
+    ordered = []
+    remaining = set(included)
+    while remaining:
+        ready = sorted(name for name in remaining if not any(
+            d["name"] in remaining for d in workspace[name]["dependencies"]
+            if d.get("path") and d.get("kind") != "dev"))
+        if not ready:
+            raise RuntimeError(f"workspace release closure is cyclic: {remaining}")
+        ordered.extend(ready)
+        remaining.difference_update(ready)
+    return workspace, ordered, workspace[roots[0]]["version"], roots[0]
+
+
+def check_archive(archive, name, version, workspace):
+    assert archive.stat().st_size < 10_000_000, archive
+    with tarfile.open(archive, "r:gz") as tar:
+        manifest = tomllib.loads(tar.extractfile(f"{archive.stem}/Cargo.toml").read().decode())
+        assert manifest["package"]["name"] == name
+        assert manifest["package"]["version"] == version
+        assert manifest["package"]["publish"] is False
+        for scope in [manifest, *manifest.get("target", {}).values()]:
+            for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+                for alias, spec in scope.get(kind, {}).items():
+                    spec = {"version": spec} if isinstance(spec, str) else spec
+                    assert not {"git", "path"} & spec.keys(), (archive, alias, spec)
+                    if spec.get("package", alias) in workspace:
+                        assert spec["version"] == f"={version}", (archive, alias, spec)
+        assert not any(n.split("/")[1:2] in (["tests"], ["test-fixtures"], ["examples"])
+                       for n in tar.getnames())
+
+
+def stage_args(index):
+    return ["--config", 'source.crates-io.replace-with="wp24"',
+            "--config", f'source.wp24.registry="{index}/package/"']
+
+
+def make_archives(log, scratch, index, packages, version, workspace, source_id):
+    assert tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["publish"] is False
+    output = scratch / "package"
+    output.mkdir(exist_ok=True)
+    if not (scratch / "packaged").is_file() or (scratch / "packaged").read_text() != source_id:
+        for old in output.glob("*.crate"):
+            old.unlink()
+        for name in packages:
+            run(log, [*CARGO, "package", "--no-verify", "--no-metadata", "--allow-dirty",
+                      "--target-dir", scratch, *stage_args(index), "-p", name], ROOT)
+        (scratch / "packaged").write_text(source_id)
+    archives = {name: output / f"{name}-{version}.crate" for name in packages}
+    assert set(output.glob("*.crate")) == set(archives.values())
+    for name, archive in archives.items():
+        check_archive(archive, name, version, workspace)
+    return archives
+
+
+def unpack(archives, destination):
+    destination.mkdir(exist_ok=True)
+    for archive in archives.values():
+        with tarfile.open(archive, "r:gz") as tar:
+            tar.extractall(destination, filter="data")
+
+
+def normal_env(scratch):
+    toolchain = Path(subprocess.check_output(
+        ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip()).parent
+    return dict(os.environ, RUSTC=str(toolchain / "rustc"),
+                PATH=str(toolchain) + os.pathsep + os.environ["PATH"],
+                CARGO_TARGET_DIR=str(scratch / "built"),
+                CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_DEV_STRIP="none", CARGO_PROFILE_TEST_DEBUG="0", CARGO_PROFILE_TEST_STRIP="none",
+                CARGO_INCREMENTAL="0", CLANG_MODULE_CACHE_PATH=str(scratch / "clang"),
+                CARGO_REGISTRIES_CRATES_IO_PROTOCOL="sparse")
+
+
+def package(log, scratch, archives, index, workspace, packages):
+    rows = []
+    with tempfile.TemporaryDirectory(prefix="thrum-package-") as outside:
+        extracted = Path(outside).resolve()
+        unpack(archives, extracted)
+        for name, archive in archives.items():
+            crate = extracted / archive.stem
+            run(log, ["cargo", "build", "--locked", *stage_args(index)], crate, normal_env(scratch))
+            consumers = [other for other in packages if any(
+                dep["name"] == name and dep.get("path") and dep["kind"] != "dev"
+                for dep in workspace[other]["dependencies"])]
+            rows.append({"crate": name, "bytes": archive.stat().st_size,
+                         "needed_by": consumers,
+                         "sha256": package_index(archive, False)["cksum"]})
+    save(EVIDENCE, "packaged-list.json", rows)
+
+
+def docs(log, scratch, archives, index, sdk):
+    with tempfile.TemporaryDirectory(prefix="thrum-docs-") as outside:
+        dest = Path(outside).resolve()
+        unpack({sdk: archives[sdk]}, dest)
+        crate = dest / archives[sdk].stem
+        config = tomllib.loads((crate / "Cargo.toml").read_text())["package"]["metadata"]["docs"]["rs"]
+        features = ",".join(config["features"])
+        env = dict(normal_env(scratch), RUSTC_BOOTSTRAP="thrum")
+        for target in [config["default-target"], *config["targets"]]:
+            result = run(log, ["cargo", "rustdoc", "--locked", *stage_args(index), "--lib",
+                               "--target", target, "--features", features, "--",
+                               *config["rustdoc-args"], "-D", "warnings"], crate, env)
+            assert not re.search(r"(?m)^(warning|error):", result), result
+            content = (scratch / "built" / target / "doc/thrum/index.html").read_text()
+            assert "thrum-engine" in content and "cargo install thrum-cli" in content
+            game = (scratch / "built" / target / "doc/thrum/struct.Game.html").read_text()
+            assert 'Available on <strong>crate feature <code>play</code></strong>' in game
+        run(log, ["cargo", "test", "--doc", "--locked", *stage_args(index), "--features", features],
+            crate, env)
+
+
+def sandbox(folder):
+    # Deny tracked engine inputs and the shared Git store. The independent
+    # loopback registry and shallow pin mirror live in the proof's scratch.
+    deny = [ROOT / path for path in ("crates", "tools", "examples", "vendor", ".config", "scripts",
+                                    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml")]
+    gitdir = subprocess.check_output(["git", "rev-parse", "--path-format=absolute",
+                                      "--git-common-dir"], cwd=ROOT, text=True).strip()
+    profile = folder / "checkout-denied.sb"
+    profile.write_text("(version 1)\n(allow default)\n" + "\n".join(
+        f"(deny file-read* (subpath {json.dumps(str(path))}))" for path in [*deny, gitdir]))
+    denied = subprocess.run(["/usr/bin/sandbox-exec", "-f", profile, "/bin/cat",
+                             ROOT / "crates/thrum/Cargo.toml"], capture_output=True)
+    assert denied.returncode != 0 and b"Operation not permitted" in denied.stderr
+    return ["/usr/bin/sandbox-exec", "-f", profile]
+
+
+@contextmanager
+def installed(log, scratch, index, version, revision):
+    mirror = scratch / "metal-pin.git"
+    if not mirror.is_dir():
+        run(log, ["git", "clone", "--bare", "--depth=1", ROOT.as_uri(), mirror], scratch)
+    assert not (mirror / "objects/info/alternates").exists()
+    assert run(log, ["git", "rev-parse", "HEAD"], mirror).strip() == revision
+    with tempfile.TemporaryDirectory(prefix="maker-", dir=scratch) as temporary:
+        folder = Path(temporary)
+        env = isolated_path(folder)
+        bindgen = shutil.which("wasm-bindgen")
+        if bindgen:
+            (folder / "path/wasm-bindgen").symlink_to(bindgen)
+        env.update(CARGO_TARGET_DIR=str(scratch / "built"),
+                   CARGO_BUILD_BUILD_DIR=str(scratch / "built"),
+                   CARGO_PROFILE_TEST_DEBUG="0",
+                   CARGO_REGISTRIES_WP24_INDEX=index + "/release/",
+                   THRUM_REGISTRY="wp24", THRUM_SOURCE_URL=mirror.as_uri(),
+                   TMPDIR=str(folder))
+        isolate = sandbox(folder)
+        prefix = folder / "installed"
+        run(log, [*isolate, "cargo", "install", "--debug", "--registry", "wp24",
+                  "--version", f"={version}", "--root", prefix, "thrum-cli"], folder, env)
+        binary = prefix / "bin/thrum"
+        assert os.fsencode(ROOT / "crates") not in binary.read_bytes()
+        wrapper = folder / "thrum"
+        command = shlex.join(map(str, [*isolate, binary]))
+        wrapper.write_text(f'#!/bin/sh\nexec {command} "$@"\n')
+        wrapper.chmod(0o755)
+        run(log, [wrapper, "new", "first", "--template", "2d"], folder, env)
+        game = folder / "first"
+        yield wrapper, game, env, isolate
+
+
+def sources(log, output, game, env, isolate, packages, sdk, version, target, pinned):
+    data = json.loads(run(log, [*isolate, "cargo", "metadata", "--locked", "--format-version", "1",
+                               "--filter-platform", target], game, env))
+    index_url = env["CARGO_REGISTRIES_WP24_INDEX"]
+    engine = set(packages)
+    by_id = {p["id"]: p for p in data["packages"]}
+    selected = [by_id[n["id"]] for n in data["resolve"]["nodes"]]
+    records = {p["name"] + "@" + p["version"]: p["source"] for p in selected}
+    assert sdk + "@" + version in records
+    for p in selected:
+        name, source = p["name"], p["source"]
+        if name == "first":
+            assert source is None
+        elif name in engine:
+            assert source in (index_url, "registry+" + index_url) and p["version"] == version, p
+        elif pinned and name in ("wgpu-core", "wgpu-hal") and source and source.startswith("git+"):
+            assert source.startswith("git+" + env["THRUM_SOURCE_URL"]), p
+        else:
+            assert source and source.startswith(("registry+", "sparse+")), p
+    if pinned and target == HOST:
+        assert all(records[n + "@30.0.1"].startswith("git+") for n in ("wgpu-core", "wgpu-hal"))
+    save(output, "sources.json", records)
+
+
+def native(log, output, tool, game, env, scratch, activator, pinned):
+    live_log = output / "tool.log"
+    with process(live_log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run",
+                            "--proof-window", output, "--window-witness", output / "pid.txt"],
+                 game, env) as player:
+        pid = ready_window(live_log, output, player, activator)
+        before, moved = steering(output, player, "ship")
+        assert moved["world"]["pose"][0] > before["world"]["pose"][0] + 0.1
+        rows = (output / "pid.txt").read_text().splitlines()
+        capabilities = json.loads(next(row.removeprefix("capabilities ") for row in rows
+                                       if row.startswith("capabilities ")))
+        assert capabilities["backend"] == "Metal" and "Apple M3 Max" in capabilities["adapter"]
+        assert set(capabilities["admitted"]) & PINS == (PINS if pinned else set())
+        save(output, "capabilities.json", capabilities)
+        fixed_native(log, game, env, pid, output / "fixed", "registry ship", moved, "D")
+
+
+def chrome(log, output, tool, game, env, scratch):
+    live_log = output / "tool.log"
+    with process(live_log, [tool, "run", "--web"], game, env) as server:
+        def address():
+            if server.poll() is not None:
+                raise RuntimeError(f"server exited, see {live_log}")
+            return next((line.split("=", 1)[1] for line in live_log.read_text().splitlines()
+                         if line.startswith("THRUM_GAME_URL=http://127.0.0.1:")), None)
+        url = wait_for(address, "tool's loopback URL", timeout=480)
+        profile = Path(tempfile.mkdtemp(prefix="chrome-", dir=scratch))
+        try:
+            run(log, ["/usr/bin/caffeinate", "-d", "-i", "node",
+                      ROOT / "scripts/sdk_outside_chrome.mjs", url, output, "publish-2d", profile], ROOT)
+        finally:
+            shutil.rmtree(profile)
+
+
+def exercise(log, scratch, index, packages, version, sdk, revision, target):
+    with installed(log, scratch, index, version, revision) as (tool, game, env, isolate):
+        manifest = game / "Cargo.toml"
+        pinned = manifest.read_text()
+        portable = pinned.split("[patch.crates-io]")[0].replace(', features = ["pinned-metal"]', '')
+        assert len(tomllib.loads(pinned)["patch"]["crates-io"]) == 2
+        assert list(tomllib.loads(portable)["dependencies"]) == [sdk]
+        assert "patch" not in tomllib.loads(portable)
+        activator = wake(log, game.parent) if target == HOST else None
+        for name, body in [("portable", portable), ("pinned", pinned)]:
+            output = EVIDENCE / ("mac-" if target == HOST else "web-") / name
+            if output.exists():
+                shutil.rmtree(output)
+            output.mkdir(parents=True)
+            manifest.write_text(body)
+            (output / "Cargo.toml").write_text(body)
+            assert tomllib.loads(body)["dependencies"][sdk]["version"] == version
+            check = run(log, [tool, "check"], game, env)
+            assert ("pinned-metal backend" if name == "pinned" else "portable backend") in check
+            sources(log, output, game, env, isolate, packages, sdk, version, target, name == "pinned")
+            shutil.copyfile(game / "Cargo.lock", output / "Cargo.lock")
+            if target == HOST:
+                args = ["--no-default-features"] if name == "portable" else []
+                run(log, [*isolate, "cargo", "test", "--locked", *args], game, env)
+                native(log, output, tool, game, env, scratch, activator, name == "pinned")
+            else:
+                chrome(log, output, tool, game, env, scratch)
+        if target == HOST:
+            manifest.write_text(pinned.split("[patch.crates-io]")[0])
+            refused = run(log, [tool, "check"], game, env, expect=1)
+            assert "pinned-metal requires both wgpu patches" in refused
+            assert pinned.split("[patch.crates-io]")[1].strip() in refused
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("check", choices=["package", "mac-metal", "chrome-webgpu", "docs"])
+    check = parser.parse_args().check
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    WORK.mkdir(parents=True, exist_ok=True)
+    log = EVIDENCE / (check + ".log")
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    diff = subprocess.check_output(["git", "diff", "HEAD", "--binary"], cwd=ROOT)
+    source_id = revision + ":" + hashlib.sha256(diff).hexdigest()
+    log.write_text(f"Commit {revision}\nProof input {source_id}\n")
+    workspace, names, version, sdk = closure(log)
+    scratch = WORK / revision
+    scratch.mkdir(exist_ok=True)
+    (scratch / "package").mkdir(exist_ok=True)
+    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
+    # Serialize registry proof commands in the same checkout only. In different
+    # worktrees and for other tasks the Mac's resource slots remain independent.
+    with (WORK / "registry.lock").open("a") as lease:
+        fcntl.flock(lease, fcntl.LOCK_EX)
+        port_file = scratch / "registry-port"
+        port = int(port_file.read_text()) if port_file.is_file() else 0
+        with serve(cargo_home, scratch / "package", version, port) as index:
+            port_file.write_text(index.rsplit(":", 1)[1])
+            archives = make_archives(log, scratch, index, names, version, workspace, source_id)
+            if check == "package":
+                package(log, scratch, archives, index, workspace, names)
+            elif check == "docs":
+                docs(log, scratch, archives, index, sdk)
+            else:
+                target = HOST if check == "mac-metal" else WASM
+                exercise(log, scratch, index, names, version, sdk, revision, target)
+    print(f"{check} passed at {revision}; {log.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

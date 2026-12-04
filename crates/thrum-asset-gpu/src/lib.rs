@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! GPU residency for cooked G5 products, drawn inside the prepared scene.
 //!
 //! [`CookedAssets`] is a [`SceneContribution`]: a loader thread follows the store's `HEAD`, maps

@@ -48,6 +48,7 @@ impl Game {
     ///
     /// # Errors
     /// The compiled rules have no passing check or the game cannot start on the current platform.
+    #[cfg_attr(docsrs, doc(cfg(feature = "play")))]
     pub fn run(self) -> Result {
         self.__require_rules_pass()?;
         #[cfg(target_os = "macos")]

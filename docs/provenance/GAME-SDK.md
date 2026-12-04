@@ -34,3 +34,10 @@ repository. Compress the font product whose BLAKE3 is
 `zlib.compress(data, 9)`. The embedded `roboto.font.zlib` has SHA-256
 `bd158e751312ca0d38b91310d32e43ccf1b451d9be1d6a2435e2b15e7ef5d949`.
 The SDK uses the checked-in product directly and does not link the cooker.
+
+## Release-package proof
+
+Run `python3 scripts/sdk_publish_ready.py package` on the Mac to assemble the
+release closure with Cargo and build each generated archive. The driver uses
+[sdk_publish_registry.py](../../scripts/sdk_publish_registry.py) to serve these
+archives on loopback. It does not publish to any external registry.

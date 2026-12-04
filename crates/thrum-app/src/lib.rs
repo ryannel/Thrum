@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Application shells shared by Thrum games. The native macOS shell: one window and its Metal device
 //! recipe, the per-view display link, a render owner thread, world pause and GPU device
 //! recovery, the typed demo-control panel with `THRUM_PARAMS` files, and a bounded frames

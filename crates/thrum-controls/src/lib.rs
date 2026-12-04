@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Typed demo controls: one model of sliders, toggles, text fields, readouts and tables that native
 //! and browser views present identically, so a demo can expose its mechanism.
 //!

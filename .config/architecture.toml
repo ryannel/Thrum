@@ -5,6 +5,15 @@ external_game = "v1-game"
 game_manifest = "examples/v1-game/Cargo.toml"
 proving_ground = "v1-game"
 
+[published_manifests]
+roots = ["thrum-engine", "thrum-cli"]
+changelog = "crates/thrum/CHANGELOG.md"
+
+[published_manifests.exact_exceptions]
+wgpu = "The engine and optional patched backend are built against this wgpu release."
+wgpu-core = "The retained Metal cache patch applies to this exact wgpu release."
+wgpu-hal = "The retained Metal library and archive patches apply to this exact wgpu release."
+
 [packages.thrum-test-support]
 manifest = "crates/thrum-test-support/Cargo.toml"
 test_role = "support"
@@ -22,7 +31,7 @@ allowed_workspace_dependencies = []
 manifest = "crates/thrum-core/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-test-support"]
 
-[packages.thrum]
+[packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-render", "thrum-sim2d", "thrum-test-support", "thrum-ui"]
 
@@ -70,19 +79,19 @@ ticks = 240
 
 [packages.rockfall]
 manifest = "examples/rockfall/Cargo.toml"
-allowed_workspace_dependencies = ["thrum"]
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.skylark]
 manifest = "examples/skylark/Cargo.toml"
 rule_package = true
 rules_module = true
-allowed_workspace_dependencies = ["thrum"]
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.crowd-sdk]
 manifest = "examples/crowd-sdk/Cargo.toml"
 rule_package = true
 rules_module = true
-allowed_workspace_dependencies = ["thrum"]
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.crowd-sdk.conformance]
 runner = "crowd-sdk-run"

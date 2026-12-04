@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! V1 GPU execution foundations. The platform owns one device and queue; this
 //! crate prepares resources and encodes work using that device. Its bounded
 //! frame runtime coordinates submission; features never create another device

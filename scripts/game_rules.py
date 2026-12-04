@@ -15,6 +15,8 @@ import sdk_surface
 import sim2d_profile
 
 
+from sim2d_profile import sdk_package_name
+
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = re.compile(
     r'(?P<space>\s+)|(?P<line>//[^\n]*)|(?P<comment>/\*)|'
@@ -220,7 +222,7 @@ class Rules:
             if package.get("features"):
                 raise ValueError(f"{root}: a rules package cannot declare features")
             if package.get("dependencies") and any(
-                dep["name"] != "thrum" or dep["kind"] is not None or dep["features"] or dep["uses_default_features"]
+                dep["name"] != sdk_package_name() or dep["kind"] is not None or dep["features"] or dep["uses_default_features"]
                 for dep in package["dependencies"]
             ):
                 raise ValueError(f"{root}: the rules package depends on thrum alone, with default features off")
@@ -286,7 +288,7 @@ class Rules:
         manifest = workspace / "Cargo.toml"
         manifest.write_text('[workspace]\n[package]\nname = "checked-game-rules"\n'
                             'version = "0.0.0"\nedition = "2024"\n'
-                            '[dependencies]\nthrum = { path = '
+                            '[dependencies]\nthrum = { package = "thrum-engine", path = '
                             + json.dumps(str(ROOT / "crates/thrum"))
                             + ', default-features = false }\n')
         for relative, source in self.sources.items():

@@ -4,7 +4,58 @@ use serde_json::Value;
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const REVISION: &str = env!("THRUM_TOOL_REVISION");
+pub(crate) const SDK: &str = "thrum-engine";
+pub(crate) const PACKAGED: &str = env!("THRUM_TOOL_PACKAGED");
 pub(crate) const URL: &str = env!("THRUM_TOOL_SOURCE");
+
+pub(super) fn is_sdk(name: &Value) -> bool {
+    name == SDK || name == "thrum"
+}
+
+pub(super) fn registry_index(source: &str) -> Option<&str> {
+    source
+        .strip_prefix("registry+")
+        .or_else(|| source.starts_with("sparse+").then_some(source))
+}
+
+pub(super) fn patches() -> String {
+    format!(
+        "[patch.crates-io]\nwgpu-core = {{ git = {URL:?}, rev = {REVISION:?} }}\nwgpu-hal = {{ git = {URL:?}, rev = {REVISION:?} }}\n"
+    )
+}
+
+/// Read Cargo's resolution, not the mere presence of text in a manifest.
+pub(super) fn backend(info: &Value, game: &Value) -> Result<&'static str, String> {
+    let engine = resolved_thrum(info, game)?;
+    let pinned = info["resolve"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|node| node["id"] == engine["id"])
+        .and_then(|node| node["features"].as_array())
+        .is_some_and(|features| features.iter().any(|f| f == "pinned-metal"));
+    if !pinned {
+        return Ok("portable");
+    }
+    let packages = info["packages"]
+        .as_array()
+        .ok_or("Cargo omitted packages")?;
+    let patched = ["wgpu-core", "wgpu-hal"].into_iter().all(|name| {
+        packages.iter().any(|p| {
+            p["name"] == name
+                && p["version"] == "30.0.1"
+                && p["source"].as_str().is_none_or(|s| s.starts_with("git+"))
+        })
+    });
+    if patched {
+        Ok("pinned-metal")
+    } else {
+        Err(format!(
+            "pinned-metal requires both wgpu patches. Add:\n{}",
+            patches()
+        ))
+    }
+}
 
 pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, String> {
     let id = game["id"]
@@ -22,7 +73,7 @@ pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Va
             info["packages"]
                 .as_array()?
                 .iter()
-                .find(|package| package["id"] == dep["pkg"] && package["name"] == "thrum")
+                .find(|package| package["id"] == dep["pkg"] && is_sdk(&package["name"]))
         })
         .ok_or_else(|| "the game must depend on thrum".into())
 }
@@ -49,6 +100,15 @@ pub(crate) fn require_match(
         return Err(format!(
             "tool thrum {VERSION} at {REVISION} does not match game thrum {version} at {revision}. Install the matching tool with: cargo install --locked --git {url} --rev {revision} thrum-cli"
         ));
+    }
+    if PACKAGED == "yes" && source.and_then(registry_index).is_some() {
+        return if version == VERSION {
+            Ok(())
+        } else {
+            Err(format!(
+                "tool thrum {VERSION} does not match game thrum {version}. Install the matching tool with: cargo install thrum-cli --version {version}"
+            ))
+        };
     }
     let path = engine["manifest_path"].as_str().map(Path::new);
     if source.is_none()

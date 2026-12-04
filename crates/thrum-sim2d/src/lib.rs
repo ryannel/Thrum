@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Reusable derived circle grid. Query order is cell row, column, then slot.
 use thrum_core::profile::{Number, StateEncode, Vector};
 mod fixed;

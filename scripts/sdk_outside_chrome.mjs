@@ -202,7 +202,15 @@ try {
   await step(3);
   const started = await picture('started');
   assert.equal(await evaluate('location.origin + "/"'), url);
-  if (game === '2d') {
+  if (game === 'publish-2d') {
+    assert.ok(started.cyan > 10, 'the cooked ship is visible');
+    await key('KeyD', true);
+    await step(8);
+    await key('KeyD', false);
+    const driven = await picture('steered');
+    assert.ok(driven.world.pose[0] > started.world.pose[0] + 0.1);
+    assert.ok(driven.tick > started.tick && driven.cyan > 10);
+  } else if (game === '2d') {
     await key('KeyD', true);
     await step(6);
     await key('KeyD', false);

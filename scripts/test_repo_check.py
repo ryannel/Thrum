@@ -42,6 +42,39 @@ class DevLauncher(unittest.TestCase):
                     self.assertEqual(json.loads(result.stdout)["wrapper"], supplied or "")
 
 
+class PublishedManifests(unittest.TestCase):
+    def test_outside_exact_version_requires_a_reason(self):
+        declared = {"requirement": "=1.2.3"}
+        exact = {"name": "outside", "req": "=1.2.3"}
+        check = repo_check.published_external_error
+        self.assertIn("must use a range", check("engine", exact, declared, {}, {"1.2.3"}))
+        self.assertIsNone(check("engine", exact, declared, {"outside": "Backend ABI"}, {"1.2.3"}))
+        self.assertIsNone(check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.3"}))
+        self.assertIn("must resolve", check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.4"}))
+
+    def test_mixed_engine_versions_and_missing_changelog_are_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.1.0"\n')
+            changelog = root / "CHANGELOG.md"
+            changelog.write_text("## Unreleased\n")
+            dep = {"name": "core", "req": "=0.2.0", "path": str(root / "core"), "kind": None}
+            metadata = {"workspace_members": ["sdk", "core"], "packages": [
+                {"id": "sdk", "name": "sdk", "dependencies": [dep]},
+                {"id": "core", "name": "core", "dependencies": []},
+            ]}
+            policy = {"published_manifests": {"roots": ["sdk"], "changelog": changelog.name}}
+            check = lambda: repo_check.check_published_manifests(root, metadata, policy)
+            self.assertEqual(check(), [
+                "published workspace version has no changelog entry: 0.1.0",
+                "sdk: published engine dependency core must use =0.1.0",
+            ])
+            changelog.write_text("## 0.1.0\n")
+            self.assertEqual(len(check()), 1)
+            dep["req"] = "=0.1.0"
+            self.assertEqual(check(), [])
+
+
 class RepositoryChecks(unittest.TestCase):
     def test_markdown_walk_keeps_local_docs_but_excludes_nested_git_roots(self):
         with tempfile.TemporaryDirectory() as directory:

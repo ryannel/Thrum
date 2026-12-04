@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/", "/benches/", "/examples/"]
 description = "Authoring-only Thrum asset cooker: stat cache, BLAKE3 CAS, cookers, atomic manifest, watcher and dev server"
 autotests = false
 
@@ -15,33 +17,33 @@ workspace = true
 fault-probe = []
 
 [dependencies]
-astcenc-rs = "=0.2.0"
-blake3 = { version = "=1.8.7", default-features = false, features = ["std", "rayon"] }
-bytemuck = { version = "=1.25.2", features = ["derive"] }
-gltf = { version = "=1.4.1", default-features = false, features = ["import", "utils"] }
-image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
-intel_tex_2 = "=0.5.0"
-meshopt = "=0.7.0"
-notify = { version = "=8.2.1", default-features = false, features = ["macos_fsevent"] }
-rayon = "=1.12.0"
-ron = "=0.12.2"
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
-harfrust = "=0.16.0"
-skrifa = "=0.50.0"
-unicode-normalization = "=0.1.26"
-zeno = "=0.3.3"
-hound = "=3.5.1"
-lewton = "=0.10.2"
-ogg = "=0.8.0"
-rubato = { version = "=0.16.2", default-features = false }
-thrum-asset = { path = "../thrum-asset", features = ["audio-products"] }
+astcenc-rs = "0.2.0"
+blake3 = { version = "1.8.7", default-features = false, features = ["std", "rayon"] }
+bytemuck = { version = "1.25.2", features = ["derive"] }
+gltf = { version = "1.4.1", default-features = false, features = ["import", "utils"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+intel_tex_2 = "0.5.0"
+meshopt = "0.7.0"
+notify = { version = "8.2.1", default-features = false, features = ["macos_fsevent"] }
+rayon = "1.12.0"
+ron = "0.12.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+harfrust = "0.16.0"
+skrifa = "0.50.0"
+unicode-normalization = "0.1.26"
+zeno = "0.3.3"
+hound = "3.5.1"
+lewton = "0.10.2"
+ogg = "0.8.0"
+rubato = { version = "0.16.2", default-features = false }
+thrum-asset = { version = "=0.1.0", path = "../thrum-asset", features = ["audio-products"] }
 
 [dev-dependencies]
 thrum-asset-gpu = { path = "../thrum-asset-gpu" }
 thrum-core = { path = "../thrum-core" }
 thrum-render = { path = "../thrum-render" }
-pollster = "=1.0.1"
+pollster = "1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std"] }
 

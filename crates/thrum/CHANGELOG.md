@@ -7,6 +7,11 @@
 
 ## Unreleased
 
+- A game can use the versioned SDK through one dependency line. The default uses the released
+  wgpu backend, with `pinned-metal` and the two template patches available for the native Mac paths.
+
+## 0.1.0
+
 - `thrum mcp` lets an agent start a development game offscreen, in a Mac
   window or in Chrome, then read and edit its committed world, drive input
   and time, read settings and profiles, and get submitted pictures with

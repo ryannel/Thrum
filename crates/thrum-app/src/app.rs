@@ -931,6 +931,7 @@ impl<G: WindowGame + 'static> App<G> {
             instance,
             surface,
             hardware: self.game.hardware_requests().to_vec(),
+            #[cfg(feature = "pinned-metal")]
             metal_preparation: self.config.metal_preparation.clone(),
             headroom: self
                 .display

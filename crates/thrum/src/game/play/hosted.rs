@@ -362,6 +362,24 @@ impl Hosted {
             assets,
             retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
         };
+        #[cfg(target_os = "macos")]
+        if let Some(mut file) = world.window_record.as_ref() {
+            use std::io::Write;
+            let capabilities = gpu.capabilities;
+            let admitted: Vec<_> = capabilities
+                .hardware()
+                .iter()
+                .filter(|selection| selection.declined.is_none())
+                .map(|selection| selection.request.feature.name())
+                .collect();
+            let record = serde_json::json!({
+                "generation": capabilities.generation(),
+                "adapter": capabilities.adapter().name,
+                "backend": format!("{:?}", capabilities.adapter().backend),
+                "admitted": admitted,
+            });
+            writeln!(file, "capabilities {record}").map_err(rejected)?;
+        }
         let mut host = FrameHost::new_2d_preparing(
             gpu.capabilities,
             gpu.queue,
@@ -440,6 +458,22 @@ impl Game for Hosted {
     type Scene = Source;
     type Edits = ScreenEdits;
     type Readback = Readback;
+
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
+    fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
+        use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
+        const REQUESTS: [HardwareRequest; 2] = [
+            HardwareRequest {
+                feature: HardwareFeature::MetalShaderPassthrough,
+                required: false,
+            },
+            HardwareRequest {
+                feature: HardwareFeature::MetalPipelineArchive,
+                required: false,
+            },
+        ];
+        &REQUESTS
+    }
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {

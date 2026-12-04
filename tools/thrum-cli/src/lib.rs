@@ -26,6 +26,7 @@ pub struct ProcessEnvironment {
     rustc: Option<std::ffi::OsString>,
     path: Option<std::ffi::OsString>,
     fixture: Option<std::ffi::OsString>,
+    registry: Option<std::ffi::OsString>,
     browser: Option<std::ffi::OsString>,
 }
 
@@ -40,6 +41,7 @@ impl ProcessEnvironment {
                 Some("RUSTC") => selected.rustc = Some(value),
                 Some("PATH") => selected.path = Some(value),
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
+                Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_BROWSER") => selected.browser = Some(value),
                 _ => (),
             }
@@ -68,9 +70,15 @@ pub fn entry(
             source::REVISION
         )
         .map_err(Into::into),
-        Action::New { folder, template } => {
-            template::create(&folder, &template).map_err(Into::into)
-        }
+        Action::New { folder, template } => template::create(
+            &folder,
+            &template,
+            environment
+                .registry
+                .as_deref()
+                .and_then(std::ffi::OsStr::to_str),
+        )
+        .map_err(Into::into),
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| {
@@ -113,11 +121,15 @@ fn dispatch(
         environment,
         |cargo, output, digest| {
             if command.mode == Mode::Check {
+                let backend = source::backend(cargo.metadata, cargo.game)?;
                 if command.json {
-                    let response = serde_json::json!({"reason": "rules-check", "digest": digest, "success": true});
+                    let response = serde_json::json!({"reason": "rules-check", "digest": digest, "success": true, "backend": backend});
                     writeln!(io::stdout().lock(), "{response}")?;
                 } else {
-                    writeln!(io::stdout().lock(), "Checked rules {digest}")?;
+                    writeln!(
+                        io::stdout().lock(),
+                        "Checked rules {digest} ({backend} backend)"
+                    )?;
                 }
                 Ok(())
             } else {
@@ -142,6 +154,7 @@ fn prepared_game<T>(
 ) -> Result<T> {
     let metadata = metadata::matched(directory, legacy)?;
     let game = metadata::package(&metadata, directory)?;
+    source::backend(&metadata, game)?;
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
     if command.mode == Mode::Web {

@@ -1,11 +1,5 @@
-//! The game SDK's deterministic, windowless rules and scenes.
-//!
-//! ```
-//! use thrum::prelude::*;
-//! #[derive(Component)]
-//! struct Health(u32);
-//! assert_eq!(Health(2), Health(2));
-//! ```
+#![doc = include_str!("../README.md")]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 extern crate self as thrum;
 
@@ -246,10 +240,12 @@ pub mod __derive {
         FieldCheck, IdDeclaration, ValidateContent,
     };
     #[cfg(feature = "dev")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
     pub use crate::dev::{ActionEdit, FieldValue, field_missing, fields_value};
     pub use crate::level::{GlyphSpawn, TileSpawn};
     pub use crate::rule::PhaseSelection;
     #[cfg(feature = "dev")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
     pub use serde_json::Value as DevValue;
 
     pub use crate::data::{

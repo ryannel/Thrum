@@ -1,3 +1,5 @@
+//! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+//!
 //! Runtime side of Thrum's content-addressed asset loop.
 //!
 //! A cooker (the authoring-only `thrum-cook` package) writes immutable products into a

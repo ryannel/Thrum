@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path},
 };
 
-use crate::source::{REVISION, URL};
+use crate::source::{PACKAGED, REVISION, SDK, URL, VERSION, patches};
 
 type TemplateFile = (&'static str, &'static [u8]);
 
@@ -70,7 +70,7 @@ const TOP_DOWN: &[TemplateFile] = &[
     file!("top-down", "rules.rs.in", "src/rules.rs"),
 ];
 
-pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
+pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> Result<(), String> {
     let Some(Component::Normal(name)) = folder.components().next_back() else {
         return Err("give the new game folder a Cargo package name".to_owned());
     };
@@ -84,9 +84,18 @@ pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
         })
         .ok_or("give the new game folder a Cargo package name")?;
     let crate_name = name.replace('-', "_");
-    let source = format!("git = {URL:?}, rev = {REVISION:?}");
+    let (alias, source) = if PACKAGED == "yes" {
+        let registry = registry.map_or_else(String::new, |name| format!(", registry = {name:?}"));
+        (SDK, format!("version = {VERSION:?}{registry}"))
+    } else {
+        (
+            "thrum",
+            format!("package = {SDK:?}, git = {URL:?}, rev = {REVISION:?}"),
+        )
+    };
+    let patches = patches();
     let manifest = format!(
-        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[dependencies]\nthrum = {{ {source} }}\n\n[patch.crates-io]\nwgpu-core = {{ {source} }}\nwgpu-hal = {{ {source} }}\n"
+        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[features]\ndefault = [\"play\"]\nplay = [\"{alias}/play\", \"{alias}/ui\"]\n\n[[bin]]\nname = {name:?}\npath = \"src/main.rs\"\nrequired-features = [\"play\"]\n\n[dependencies]\n{alias} = {{ {source}, default-features = false, features = [\"pinned-metal\"] }}\n\n{patches}"
     );
     let entry = format!("fn main() -> thrum::Result {{\n    {crate_name}::game().run()\n}}\n");
     let test = format!(

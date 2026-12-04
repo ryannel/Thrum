@@ -2,7 +2,7 @@
 //! Render preparation consumes this record; pass recording never probes a device.
 
 use crate::runtime::DeviceSite;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "pinned-metal"))]
 pub mod metallib;
 
 mod device;
@@ -249,7 +249,7 @@ impl DeviceCapabilities {
 
     /// Select the build's offline stage libraries and preparation mode for this Metal generation.
     /// Call before sharing the capabilities with the host or creating pipelines through its site.
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
     pub fn set_metal_preparation(&mut self, preparation: Option<metallib::Preparation>) {
         if self.adapter.backend == wgpu::Backend::Metal {
             let admitted = self.hardware.iter().any(|selection| {
@@ -276,7 +276,7 @@ impl DeviceCapabilities {
     ///
     /// # Errors
     /// The cache could not be serialized or the new file could not be written.
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
     pub fn save_metal_archive(&self) -> std::io::Result<()> {
         self.site
             .metal_preparation()

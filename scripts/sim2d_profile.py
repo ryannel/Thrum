@@ -16,6 +16,10 @@ TARGETS = ("native", "wasm32-unknown-unknown", "aarch64-apple-ios-sim")
 PROFILES = ("dev", "release")
 
 
+def sdk_package_name(root=ROOT):
+    return tomllib.loads((root / "crates/thrum/Cargo.toml").read_text())["package"]["name"]
+
+
 def packages(root=ROOT):
     return tomllib.loads((root / ".config/architecture.toml").read_text())["packages"]
 
@@ -92,7 +96,7 @@ def check():
     for name, entry in rules.items():
         manifest = ROOT / entry["manifest"]
         module = entry.get("rules_module", False)
-        scoped = {"thrum"} if module else allowed
+        scoped = {sdk_package_name()} if module else allowed
         errors = configuration_errors(manifest.parent, tomllib.loads(manifest.read_text()), scoped, module)
         if errors:
             raise RuntimeError(f"{name}: " + "; ".join(errors))

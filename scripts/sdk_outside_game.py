@@ -147,7 +147,7 @@ def separate_ship_rules(game):
         '[package]\nname = "ship-rules"\nversion = "0.0.0"\nedition = "2024"\n'
         '[package.metadata.thrum]\nrules = true\n[dependencies.thrum]\n'
         + ''.join(f'{key} = {json.dumps(value)}\n' for key, value in dependency.items()
-                  if key in ("git", "rev", "version")) + 'default-features = false\n')
+                  if key in ("git", "rev", "version", "package")) + 'default-features = false\n')
     source = game / "src/rules.rs"
     detached = member / "src/lib.rs"
     detached.write_text(source.read_text().replace("use crate::art;\n", "")
@@ -227,7 +227,7 @@ def prove_new(folder, log):
             (package["name"].startswith("thrum") or package["name"].startswith("wgpu-")
              and package["name"] in ("wgpu-core", "wgpu-hal"))
         }
-        assert "thrum" in upstream and len(upstream) > 5
+        assert "thrum-engine" in upstream and len(upstream) > 5
         assert all(source and source.startswith("git+") and source.endswith("#" + revision)
                    for source in upstream.values()), upstream
         (EVIDENCE / f"{name}-sources.json").write_text(json.dumps(upstream, indent=2) + "\n")
@@ -273,7 +273,7 @@ def repin_fixture(folder, log, game, env, revision, rules):
     repair = f"cargo install --locked --git {env['THRUM_SOURCE_URL']} --rev {old_revision} thrum-cli"
     metadata = run(log, ["cargo", "metadata", "--locked", "--format-version=1"], alternate, env)
     resolved = json.loads(next(line for line in metadata.splitlines() if line.startswith('{"packages":')))
-    sdk = [p for p in resolved["packages"] if p["name"] == "thrum"]
+    sdk = [p for p in resolved["packages"] if p["name"] in ("thrum-engine", "thrum")]
     assert len(sdk) == 1 and sdk[0]["source"].endswith("#" + old_revision)
     target = Path(env["CARGO_TARGET_DIR"])
     output = target / "sdk" / game.name

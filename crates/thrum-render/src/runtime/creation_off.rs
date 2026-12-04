@@ -7,7 +7,7 @@
 #[derive(Clone, Debug)]
 pub struct DeviceSite(
     wgpu::Device,
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
     Option<std::sync::Arc<crate::capabilities::metallib::PipelinePreparation>>,
 );
 
@@ -16,7 +16,7 @@ impl DeviceSite {
     pub(crate) fn mint(device: &wgpu::Device, _generation: u64) -> Self {
         Self(
             device.clone(),
-            #[cfg(target_os = "macos")]
+            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
             None,
         )
     }
@@ -27,12 +27,12 @@ impl DeviceSite {
     pub fn untracked(device: wgpu::Device) -> Self {
         Self(
             device,
-            #[cfg(target_os = "macos")]
+            #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
             None,
         )
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
     pub(crate) fn set_metal_preparation(
         &mut self,
         preparation: Option<crate::capabilities::metallib::PipelinePreparation>,
@@ -40,7 +40,7 @@ impl DeviceSite {
         self.1 = preparation.map(std::sync::Arc::new);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
     pub(crate) fn metal_preparation(
         &self,
     ) -> Option<&crate::capabilities::metallib::PipelinePreparation> {
@@ -51,7 +51,7 @@ impl DeviceSite {
     #[inline]
     pub fn render(&self, desc: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
         let create = || self.0.create_render_pipeline(desc);
-        #[cfg(target_os = "macos")]
+        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
         if let Some(metal) = &self.1 {
             return metal.render(&self.0, desc, |desc| self.0.create_render_pipeline(desc));
         }
@@ -62,7 +62,7 @@ impl DeviceSite {
     #[inline]
     pub fn compute(&self, desc: &wgpu::ComputePipelineDescriptor<'_>) -> wgpu::ComputePipeline {
         let create = || self.0.create_compute_pipeline(desc);
-        #[cfg(target_os = "macos")]
+        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
         if let Some(metal) = &self.1 {
             return metal.compute(&self.0, desc, |desc| self.0.create_compute_pipeline(desc));
         }
@@ -72,14 +72,14 @@ impl DeviceSite {
     /// `create_mesh_pipeline` when diagnostics are disabled.
     pub fn mesh(&self, desc: &wgpu::MeshPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
         let create = || self.0.create_mesh_pipeline(desc);
-        #[cfg(target_os = "macos")]
+        #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
         if let Some(metal) = &self.1 {
             return metal.mesh(&self.0, desc, |desc| self.0.create_mesh_pipeline(desc));
         }
         create()
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "pinned-metal"))]
     pub(crate) fn pipeline_worker_scope(&self) -> Option<(CreationPhase, &'static str)> {
         self.1
             .as_ref()?

@@ -12,7 +12,7 @@ default = ["play"]
 play = ["thrum/play", "thrum/ui"]
 
 [dependencies]
-thrum = { path = "../../crates/thrum", default-features = false }
+thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
 
 [[bin]]
 name = "skylark"

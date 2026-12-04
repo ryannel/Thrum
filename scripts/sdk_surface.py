@@ -213,7 +213,7 @@ def controls():
 
 
 def check():
-    errors = Surface(document("thrum"), True).check()
+    errors = Surface(document("thrum-engine"), True).check()
     # The SDK owns the examples on its derive exports and runs them with the
     # public game API. The implementation crate has no SDK test dependency.
     errors.extend(Surface(document("thrum-derive"), False).check())

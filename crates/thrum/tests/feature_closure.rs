@@ -9,7 +9,7 @@ fn closure(features: &[&str]) -> String {
             "--locked",
             "--offline",
             "-p",
-            "thrum",
+            env!("CARGO_PKG_NAME"),
             "--edges",
             "normal",
             "--prefix",
