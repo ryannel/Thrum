@@ -297,21 +297,6 @@ fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f3
     return select(vec4(0.0), vec4(1.0), lit);
 }
 
-fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
-    upper: f32) -> vec2<f32> {
-    var nearest = NO_BLOCKER;
-    var centre_gap = 0.0;
-    for (var tap = 0u; tap < 9u; tap++) {
-        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
-        let pixel = receiver.uv * size + offset * radius;
-        if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
-        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
-        if tap == 0u { centre_gap = gap; }
-        if gap > lower && gap <= upper { nearest = min(nearest, gap); }
-    }
-    return vec2(nearest, centre_gap);
-}
-
 // For the minimum footprint each map texel is integrated once. Fractional
 // footprint coverage keeps the ramp continuous across the snapped raster.
 fn contact_filter(layer: u32, receiver: CascadeReceiver, size: f32, lower: f32, upper: f32,
@@ -391,6 +376,29 @@ fn filtered_shadow(index: u32, receiver: CascadeReceiver, size: f32, radius: f32
     return visible * 0.25;
 }
 
+fn nearest_blockers(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
+    split: f32, upper: f32) -> vec3<f32> {
+    var nearest = vec2(NO_BLOCKER);
+    var centre_gap = 0.0;
+    for (var tap = 0u; tap < 9u; tap++) {
+        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
+        let pixel = receiver.uv * size + offset * radius;
+        if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
+        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
+        if tap == 0u { centre_gap = gap; }
+        if gap > lower && gap <= upper {
+            if gap <= split { nearest.x = min(nearest.x, gap); }
+            else { nearest.y = min(nearest.y, gap); }
+        }
+    }
+    return vec3(nearest, centre_gap);
+}
+
+fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
+    upper: f32) -> vec2<f32> {
+    return nearest_blockers(index, receiver, size, radius, lower, upper, upper).xz;
+}
+
 fn penumbra_layer(first: u32, world_radius: f32) -> u32 {
     let last = u32(shadows.profile.x) - 1u;
     var layer = first;
@@ -409,37 +417,47 @@ fn far_penumbra_support(receiver: CascadeReceiver, size: f32) -> f32 {
 }
 
 fn wide_penumbra(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, split: f32) -> f32 {
-    var coverage = 0.0;
+    var visibility = 0.0;
     for (var tap = 0u; tap < 32u; tap++) {
         let pixel = receiver.uv * size + SHADOW_DISK[tap] * radius - 0.5;
         let first = floor(pixel);
         let f = fract(pixel);
-        for (var corner = 0u; corner < 4u; corner++) {
-            let step = vec2(f32(corner & 1u), f32(corner >> 1u));
-            let weight = mix(1.0 - f, f, step);
-            let gap = caster_gap(index, receiver, vec2<i32>(first + step), size, vec2(0.0));
-            coverage += weight.x * weight.y * select(0.0, 1.0, gap > split);
-        }
+        let lit = filter_cell(index, receiver, first, size, split, NO_BLOCKER, vec2(0.0));
+        let inverse = 1.0 - f;
+        visibility += dot(lit, vec4(inverse.x * inverse.y, f.x * inverse.y, inverse.x * f.y, f.x * f.y));
     }
-    return clamp(1.0 - coverage / 32.0, 0.0, 1.0);
+    return clamp(visibility / 32.0, 0.0, 1.0);
 }
 
-fn far_visibility(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32, split: f32,
-    allow_wide: bool) -> f32 {
-    let standard_radius = clamp(radius, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
-    if allow_wide && radius > SUN_SEARCH_TEXELS {
-        let wide_radius = min(radius, far_penumbra_support(receiver, size));
-        if wide_radius > SUN_SEARCH_TEXELS {
-            let wide = wide_penumbra(layer, receiver, size, wide_radius, split);
-            let crossover = 2.0 * SUN_SEARCH_TEXELS;
-            if wide_radius >= crossover { return wide; }
-            // Both filters cover the same caster set. Blend the tap patterns
-            // rather than changing the coverage estimate at one distance.
-            let standard = filtered_shadow(layer, receiver, size, standard_radius, split, NO_BLOCKER);
-            return mix(standard, wide, smoothstep(SUN_SEARCH_TEXELS, crossover, wide_radius));
-        }
+fn distant_visibility(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32) -> f32 {
+    let wide_radius = min(radius, far_penumbra_support(receiver, size));
+    if wide_radius > SUN_SEARCH_TEXELS {
+        let wide = wide_penumbra(layer, receiver, size, wide_radius, lower);
+        let crossover = 2.0 * SUN_SEARCH_TEXELS;
+        if wide_radius >= crossover { return wide; }
+        // Blend between tap patterns on the same caster set.
+        let standard = filtered_shadow(layer, receiver, size, SUN_SEARCH_TEXELS, lower, NO_BLOCKER);
+        return mix(standard, wide, smoothstep(SUN_SEARCH_TEXELS, crossover, wide_radius));
     }
-    return filtered_shadow(layer, receiver, size, standard_radius, split, NO_BLOCKER);
+    return filtered_shadow(layer, receiver, size, wide_radius, lower, NO_BLOCKER);
+}
+
+fn remote_visibility(index: u32, receiver: ShadowReceiver, local: CascadeReceiver, size: f32,
+    lower: f32, upper: f32, remote_gap: f32, fine_centre_gap: f32) -> f32 {
+    let fine_hit = fine_centre_gap > lower && fine_centre_gap <= upper;
+    let nearest = min(remote_gap, select(NO_BLOCKER, fine_centre_gap, fine_hit));
+    if nearest == NO_BLOCKER { return 1.0; }
+    let world_radius = nearest * SUN_TAN_RADIUS;
+    let filter_layer = penumbra_layer(index, world_radius);
+    let filtered = cascade_receiver(filter_layer, receiver, size);
+    let radius = clamp(world_radius / filtered.texel_metres, SUN_MIN_FILTER_RADIUS, SUN_SEARCH_TEXELS);
+    let visibility = filtered_shadow(filter_layer, filtered, size, radius, lower, upper);
+    if remote_gap == NO_BLOCKER && fine_hit && visibility >= 1.0 {
+        // A small caster omitted from the broader search keeps its soft core
+        // where the fine map saw it in the receiver's own texel.
+        return filtered_shadow(index, local, size, SUN_MIN_FILTER_RADIUS, lower, upper);
+    }
+    return visibility;
 }
 
 fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
@@ -465,28 +483,39 @@ fn cascade_visibility(index: u32, receiver: ShadowReceiver) -> f32 {
         select(near_radius, SUN_MIN_FILTER_RADIUS, near.x == NO_BLOCKER), 0.0, split);
     if near_filtered <= 0.0 || search_layer == index { return near_filtered; }
     let remote = cascade_receiver(search_layer, receiver, size);
-    var far = nearest_blocker(search_layer, remote, size,
-        min(SUN_SEARCH_TEXELS, gap_bound * SUN_TAN_RADIUS / remote.texel_metres), split, NO_BLOCKER);
-    let allow_wide = shadows.height_support.z > 0.0 && search_layer + 1u == u32(shadows.profile.x);
-    if allow_wide && far.x == NO_BLOCKER {
+    if shadows.height_support.z > 0.0 && search_layer + 1u == u32(shadows.profile.x) {
         let search_radius = min(far_penumbra_support(remote, size), gap_bound * SUN_TAN_RADIUS / remote.texel_metres);
         if search_radius > SUN_SEARCH_TEXELS {
-            far.x = nearest_blocker(search_layer, remote, size, search_radius, split, NO_BLOCKER).x;
+            // A short hit can determine a contact penumbra without deciding
+            // the footprint of a ridge kilometres behind it. At the last
+            // cascade's eight-texel reach, split the search and comparisons.
+            let distant_split = SUN_SEARCH_TEXELS * remote.texel_metres / SUN_TAN_RADIUS;
+            let blockers = nearest_blockers(search_layer, remote, size, SUN_SEARCH_TEXELS,
+                split, distant_split, NO_BLOCKER);
+            let middle = remote_visibility(index, receiver, local, size, split, distant_split,
+                blockers.x, near.y);
+            var visibility = min(near_filtered, middle);
+            if visibility <= 0.0 { return visibility; }
+            var distant_hit = blockers.y;
+            if distant_hit == NO_BLOCKER {
+                distant_hit = nearest_blocker(search_layer, remote, size, search_radius, distant_split, NO_BLOCKER).x;
+            }
+            let fine_hit = near.y > distant_split;
+            let distant = min(distant_hit, select(NO_BLOCKER, near.y, fine_hit));
+            if distant != NO_BLOCKER {
+                let radius = distant * SUN_TAN_RADIUS / remote.texel_metres;
+                var ridge = distant_visibility(search_layer, remote, size, radius, distant_split);
+                if distant_hit == NO_BLOCKER && fine_hit && ridge >= 1.0 {
+                    ridge = filtered_shadow(index, local, size, SUN_MIN_FILTER_RADIUS, distant_split, NO_BLOCKER);
+                }
+                visibility = min(visibility, ridge);
+            }
+            return visibility;
         }
     }
-    let nearest = min(far.x, select(NO_BLOCKER, near.y, near.y > split));
-    if nearest == NO_BLOCKER { return near_filtered; }
-    let world_radius = nearest * SUN_TAN_RADIUS;
-    let filter_layer = penumbra_layer(index, world_radius);
-    let filtered = cascade_receiver(filter_layer, receiver, size);
-    let far_filtered = far_visibility(filter_layer, filtered, size, world_radius / filtered.texel_metres,
-        split, allow_wide && filter_layer == search_layer);
-    if far.x == NO_BLOCKER && near.y > split && far_filtered >= 1.0 {
-        // A small caster omitted from the broader search keeps its soft core
-        // where the fine map saw it in the receiver's own texel.
-        return min(near_filtered, filtered_shadow(index, local, size, SUN_MIN_FILTER_RADIUS, split, NO_BLOCKER));
-    }
-    return min(near_filtered, far_filtered);
+    let far = nearest_blocker(search_layer, remote, size,
+        min(SUN_SEARCH_TEXELS, gap_bound * SUN_TAN_RADIUS / remote.texel_metres), split, NO_BLOCKER);
+    return min(near_filtered, remote_visibility(index, receiver, local, size, split, NO_BLOCKER, far.x, near.y));
 }
 
 const HORIZON_STEPS: u32 = 96u;

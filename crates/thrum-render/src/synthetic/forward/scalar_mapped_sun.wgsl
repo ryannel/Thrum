@@ -11,19 +11,17 @@ fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32
     return gap / receiver.metres_to_depth;
 }
 
-fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
-    upper: f32) -> vec2<f32> {
-    var nearest = NO_BLOCKER;
-    var centre_gap = 0.0;
-    for (var tap = 0u; tap < 9u; tap++) {
-        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
-        let pixel = receiver.uv * size + offset * radius;
-        if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
-        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
-        if tap == 0u { centre_gap = gap; }
-        if gap > lower && gap <= upper { nearest = min(nearest, gap); }
+// Keep the wide filter's four comparisons on the portable scalar path.
+fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f32,
+    lower: f32, upper: f32, phase: vec2<f32>) -> vec4<f32> {
+    var lit: vec4<f32>;
+    for (var corner = 0u; corner < 4u; corner++) {
+        let step = vec2(f32(corner & 1u), f32(corner >> 1u));
+        let texel = vec2<i32>(clamp(first + step, vec2(0.0), vec2(size - 1.0)));
+        let gap = caster_gap(layer, receiver, texel, size, phase);
+        lit[corner] = select(0.0, 1.0, gap <= lower || gap > upper);
     }
-    return vec2(nearest, centre_gap);
+    return lit;
 }
 
 // For the minimum footprint each map texel is integrated once. Fractional

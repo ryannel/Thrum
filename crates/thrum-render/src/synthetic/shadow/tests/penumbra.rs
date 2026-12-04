@@ -61,6 +61,11 @@ fn render_planes(
     if parameters.z==3.0 && p.x<128.0 {
         return min(0.24,0.26+parameters.x*x);
     }
+    // At u=0.45 this nearby texel is in the blocker search but outside
+    // its own penumbra. It must not replace the distant half-plane's radius.
+    if parameters.z==7.0 && all(vec2<u32>(p.xy)==vec2(121u,131u)) {
+        return 0.33;
+    }
     let covered=select(p.x>=128.0,all(abs(p.xy-vec2(128.0))<=vec2(1.0)),parameters.z==2.0);
     let gap=select(0.0,parameters.y,covered);
     return clamp(0.25+parameters.x*x+gap,0.0,1.0);
@@ -98,7 +103,11 @@ fn render_planes(
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     for (layer, gap) in [0.05, 0.4].into_iter().enumerate() {
-        let kind = if kind == 6 && layer == 0 { 1 } else { kind };
+        let kind = if (6..=7).contains(&kind) && layer == 0 {
+            1
+        } else {
+            kind
+        };
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
             contents: [slope, gap, f32::from(kind), 0.0]
@@ -252,6 +261,14 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
             .windows(2)
             .all(|pair| (pair[0] - pair[1]).abs() < 0.15),
         "{candidate:?}"
+    );
+    render_planes(&device, &queue, &depth, 0.0, 7);
+    let mixed = observe(&samples);
+    assert!(
+        (mixed[8] - candidate[8]).abs() < 0.03,
+        "a short blocker must not erase the ridge penumbra: mixed={}, ridge only={}",
+        mixed[8],
+        candidate[8]
     );
 }
 
