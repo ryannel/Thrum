@@ -392,7 +392,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The four cooked test roots are removed on return or panic (CONTENT-LOOP WP8), 3 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP8-review.md` (cleared)
 - The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows (ATMOSPHERE WP18), 3 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP18-review.md` (cleared)
 - A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout (GAME-SDK WP23), 3 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
-- A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count (GATE-TIME WP25), 3 Dec · review `.orchestrate/evidence/GATE-TIME/WP25-review.md` (cleared)
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24), 2 Dec · review `.orchestrate/evidence/GATE-TIME/WP24-review.md` (cleared)
 - The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it (SHOWCASE WP11), 2 Dec · review `.orchestrate/evidence/SHOWCASE/WP11-review.md` (cleared)
 - The running world commits a tick while its Metal device is unavailable on a busy Mac (PLATFORM-RUNTIME-MAC WP4), 2 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4-review.md)
@@ -409,7 +408,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome (WATERS WP14), 1 Dec · review `.orchestrate/evidence/WATERS/WP14-review.md` (cleared)
 - WP17 receives the integrated frame and its measured cost on both routes (V1-FRAME-COST WP4), 1 Dec · review `.orchestrate/evidence/V1-FRAME-COST/WP4-review.md` (cleared)
 - Exact images run on busy main and elapsed motion runs in a scheduled quiet window (BASELINE-GUARD WP4), 1 Dec · review `.orchestrate/evidence/BASELINE-GUARD/WP4-review.md` (cleared)
-- Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions (GATE-TIME WP22), 1 Dec · review `.orchestrate/evidence/GATE-TIME/WP22-review.md` (cleared)
 - The owner accepts the fair-weather sky in both valley pans (CLOUDS WP26), 1 Dec · review `.orchestrate/evidence/CLOUDS/WP26-review.md` (cleared)
 - Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows (GAME-SDK WP22), 1 Dec
 - The powered craft stays in contact with the open sea through a ten-minute gale (WATERS WP31), 1 Dec
