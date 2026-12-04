@@ -279,7 +279,7 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
         assert list(tomllib.loads(portable)["dependencies"]) == [sdk]
         assert "patch" not in tomllib.loads(portable)
         activator = wake(log, game.parent) if target == HOST else None
-        for name, body in [("portable", portable), ("pinned", pinned)]:
+        for name, body in [("pinned", pinned), ("portable", portable)]:
             output = EVIDENCE / ("mac-" if target == HOST else "web-") / name
             if output.exists():
                 shutil.rmtree(output)
@@ -305,6 +305,8 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
                 chrome(log, output, tool, game, env, scratch)
         if target == HOST:
             manifest.write_text(pinned.split("[patch.crates-io]")[0])
+            # Prove a first checkout declaring the option without its patches.
+            (game / "Cargo.lock").unlink()
             refused = run(log, [tool, "check"], game, env, expect=1)
             assert "pinned-metal requires both wgpu patches" in refused
             assert pinned.split("[patch.crates-io]")[1].strip() in refused
