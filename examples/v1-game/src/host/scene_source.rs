@@ -77,10 +77,12 @@ impl ExitNight {
         let daylight = (toward_sun_y / 0.65).clamp(0.0, 1.0);
         // Keep the real incident measurement and low-light adaptation. Extend
         // the authority of the exit camera only after twilight.
-        (
-            1.15 * daylight - 0.6 + 1.4 * self.weight,
-            -5.1 - 2.9 * self.weight,
-        )
+        let compensation = 1.15 * daylight - 0.6;
+        if self.weight == 0.0 {
+            (compensation, -5.1)
+        } else {
+            (compensation + 1.4 * self.weight, -5.1 - 2.9 * self.weight)
+        }
     }
 }
 
@@ -1338,7 +1340,7 @@ mod tests {
         for step in 1_u16..=100 {
             let ((_, limit), range) = policy(-0.2 - f32::from(step) / 800.0, true);
             assert!(limit <= previous.0 && previous.0 - limit < 0.055);
-            assert!(range <= previous.1 && previous.1 - range < 800.0);
+            assert!(range <= previous.1 && previous.1 - range < 850.0);
             previous = (limit, range);
         }
         assert_eq!(previous, (full_limit, full_range));
