@@ -135,8 +135,8 @@ fn assert_extended_meter_storage(
         .with_incident_exposure(0.0, -12.0, 18.0)
         .unwrap();
     let candidate = stock.with_extended_meter_storage().unwrap();
-    let fixed = stock.with_exposure(0.125).unwrap();
-    let fallback = 1.0 / 16_000.0;
+    let fixed = candidate.with_exposure(0.125).unwrap();
+    let fallback = 1.0_f32 / 16_000.0;
     for (name, view, lux, want_scale, want_inverse, want_flags) in [
         ("bright", candidate, 6250.0, 0.25 / 3000.0, 3000.0, 0),
         (
@@ -150,7 +150,14 @@ fn assert_extended_meter_storage(
         ("dim", candidate, 2.5, 0.25 / 1.2, 1.2, 0),
         ("dim ceiling", candidate, 0.0, 64.0, 1.2 / 4096.0, 3),
         ("fixed", fixed, 100_000.0, PRE_EXPOSURE, 8.0, 4),
-        ("invalid", candidate, f32::NAN, PRE_EXPOSURE, 16_000.0, 12),
+        (
+            "invalid",
+            candidate,
+            f32::NAN,
+            PRE_EXPOSURE,
+            1.0 / fallback,
+            12,
+        ),
     ] {
         let values = light(1.0, [lux; 3], [0.0; 3]);
         let result = resolve(
