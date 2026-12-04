@@ -77,8 +77,7 @@ impl Temporal {
             label: Some(PASS),
             entries: &entries,
         });
-        let input =
-            super::declaration(PASS, AfterOpaqueKind::Compute, Vec::new()).input_layout(device);
+        let input = declaration(PASS, AfterOpaqueKind::Compute, Vec::new()).input_layout(device);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(PASS),
             bind_group_layouts: &[Some(surface.view_layout), Some(&input), Some(&layout)],
