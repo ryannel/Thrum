@@ -3794,30 +3794,30 @@
       }
     },
     "WP34": {
-      "definitions": "0c68000d1487dd1f6a42c5868b251e85302d37c420a0a9d18c14d97aa8333c93",
+      "definitions": "8bf094ef70425c9d1279c747cf6a68dfe4042636cf845b69b43dac2f035f6fe5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "[check-failure:9d0f21470f5aca95] The main-branch check cross-target fails since commit efdd452dcd48 (GAME-SDK WP24: Repa",
-        "at": "2026-12-04T20:03:02Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 8 Must Fix ",
+        "at": "2026-12-04T20:59:56Z"
       }
     },
     "WP13": {
-      "definitions": "cdd7730af3d95c15138060cb75ad901c7598f807f80b01bf1e644029f665ce57",
+      "definitions": "b70032d0a0b97ef2bd525c91df85d1d8f275deb166ee42b344670c787db7e41b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "[check-failure:9d0f21470f5aca95] The main-branch check cross-target fails since commit efdd452dcd48 (GAME-SDK WP24: Repa",
-        "at": "2026-12-04T20:03:02Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 8 Must Fix ",
+        "at": "2026-12-04T20:59:56Z"
       }
     },
     "WP5": {
-      "definitions": "439cecf224ca79bf01caa6316b5648d04c9a8c61fb09452b9c0c4cb43cac1c49",
+      "definitions": "67bc0fe29551f66ece2abdf46fdf5c627d704084a831606370aed01bf64c65aa",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "[check-failure:9d0f21470f5aca95] The main-branch check cross-target fails since commit efdd452dcd48 (GAME-SDK WP24: Repa",
-        "at": "2026-12-04T20:03:02Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 8 Must Fix ",
+        "at": "2026-12-04T20:59:56Z"
       }
     }
   },
@@ -4010,11 +4010,15 @@
         "WP13": "cdd7730af3d95c15138060cb75ad901c7598f807f80b01bf1e644029f665ce57",
         "WP5": "439cecf224ca79bf01caa6316b5648d04c9a8c61fb09452b9c0c4cb43cac1c49"
       }
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 8 Must Fix findings.",
+      "at": "2026-12-04T20:59:56Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T20:03:02Z"
+    "at": "2026-12-04T20:59:56Z"
   },
   "design_history": [
     {

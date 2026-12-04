@@ -1311,7 +1311,9 @@
           "check": "bash scripts/check_cross_target.sh",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP34.3",
@@ -1319,7 +1321,9 @@
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' package && PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' docs",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP34.4",
@@ -1328,7 +1332,9 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP34.5",
@@ -1337,7 +1343,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1355,7 +1363,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_capture::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.2",
@@ -1363,7 +1373,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_restore::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.3",
@@ -1371,7 +1383,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_kept::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.4",
@@ -1379,7 +1393,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_level::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.5",
@@ -1387,7 +1403,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_profile::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.6",
@@ -1395,7 +1413,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^recorded_ticks::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.7",
@@ -1404,7 +1424,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.8",
@@ -1413,7 +1435,9 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.9",
@@ -1422,7 +1446,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1443,7 +1469,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.2",
@@ -1451,7 +1479,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.3",
@@ -1459,7 +1489,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction_3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.4",
@@ -1467,7 +1499,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.5",
@@ -1475,7 +1509,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_pause::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.6",
@@ -1483,7 +1519,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_lobby::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.7",
@@ -1491,7 +1529,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_saves::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.8",
@@ -1499,7 +1539,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_profiles::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.9",
@@ -1507,7 +1549,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_reads::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.10",
@@ -1516,7 +1560,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.11",
@@ -1525,7 +1571,9 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.12",
@@ -1533,7 +1581,9 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
