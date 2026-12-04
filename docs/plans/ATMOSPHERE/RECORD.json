@@ -2000,7 +2000,47 @@
     },
     "WP20": {
       "definitions": "b5554f1274d49029114b4fc2f8b45c31b8cf1fb003d367447372e9f4b4b985e7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "033bf34c6dd9826f5b30c4f916e7db65f707216f",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "fail",
+            "WP20.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "The east face of the foreground rock jumps brighter at dawn on both Metal recipes",
+              "item": "WP20.2",
+              "repeat": false
+            },
+            {
+              "name": "The east face of the foreground rock jumps brighter at dawn on hardware Chrome",
+              "item": "WP20.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails the two visual items. Widening the last cascade\u2019s filter fixes the large ground-lighting step, but a patch on the foreground rock\u2019s east face still turns orange in one frame at 6.290 h on Portable Metal, Apple Tile and hardware Chrome. The sphere and rock retain their attached shadows, and the Sun clears the ridge at 17.4 h and disappears behind it at 17.9 h on all three rows. [Same dawn frame pair on all three rows](WP20-review/dawn-face.png) \u00b7 [Six west stops](WP20-review/west-stops.jpg)",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 206600,
+            "cached": 13509632,
+            "output": 27981,
+            "turns": 1
+          },
+          "at": "2026-12-04T14:19:04Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 1 Must ",
