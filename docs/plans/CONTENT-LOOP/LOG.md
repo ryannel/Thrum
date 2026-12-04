@@ -288,3 +288,5 @@
   refreshes that arena from committed geometry. Metal verified both delivery routes and matched the
   first visible edited frame on the ray route to a fresh host in both views.
   [Metal evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP9/fix-2/README.md)
+
+- 2026-12-04 “terrain and scenery streaming at racing speed” (planning request). WP10 adds region demand and safe activation over the existing cook and upload paths after SHOWCASE WP8.

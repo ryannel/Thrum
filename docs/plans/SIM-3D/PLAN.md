@@ -54,3 +54,5 @@ change none of them. The walk's rules may not read files, so its retained-digest
 command stays as the module's tooling, as `SIM-2D`'s does, so a later tripwire run has a baseline beside it;
 its record is evidence, not test data. The simulator's run of every vector family is the arm WP2.7 left to
 this work package.
+
+## WP6 A mover follows a banked course and reports high-speed impacts to game rules

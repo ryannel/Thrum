@@ -583,6 +583,49 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP10",
+      "name": "Two fast-moving players stream terrain and scenery within one residency budget",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8",
+        "SIM-3D:WP3"
+      ],
+      "quality_bar": "The V1 valley sets the ground and scenery quality. Successive bends remain continuous at the fixture’s authored maximum speed on both targets.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "A route larger than its declared budget shares overlapping regions, keeps both separated movers supported, caps resident and in-flight bytes, and never opens a region missing required collision. A late old generation cannot replace the active one after reversal or respawn.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod route_residency;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^route_residency::/)' --no-tests=fail",
+          "ask": "Trace one cold request through the C05 world activation boundary and retirement while its last submitted view and a moving collider still reference it. Who owns each lease?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "Run a cold lap at 100 m/s, repeated boost laps at 200 m/s and two separated observers through the same cooked region boundaries. Record speed, budgets, GPU/CPU peaks, fetch delay, upload bytes and frame-time tails. Delay one required fetch on a separate run.",
+          "target": "mac-metal",
+          "inspect": "Inspect T2 fixed boundary views and realtime motion. 1. Does the route read as continuous terrain in both directions with scenery ready at normal and maximum speed? 2. At separation and reunion do both observers keep their ground without cracks or disappearing landmarks? 3. Under the forced miss does entry wait safely and resume on matching visible and solid ground?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "Run a cold lap at 100 m/s, repeated boost laps at 200 m/s and two separated observers through the same cooked region boundaries. Record speed, budgets, GPU/CPU peaks, fetch delay, upload bytes and frame-time tails. Delay one required fetch on a separate run.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect T2 fixed boundary views and realtime motion. 1. Does the route read as continuous terrain in both directions with scenery ready at normal and maximum speed? 2. At separation and reunion do both observers keep their ground without cracks or disappearing landmarks? 3. Under the forced miss does entry wait safely and resume on matching visible and solid ground?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

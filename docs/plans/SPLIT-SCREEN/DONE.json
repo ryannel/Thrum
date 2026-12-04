@@ -1,0 +1,255 @@
+{
+  "module": "SPLIT-SCREEN",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Two cameras show independent views of the same world in one frame",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8"
+      ],
+      "quality_bar": "Each half should read as the V1 scene from its own camera. Its one-camera rendering at the same extent is the lighting, framing and motion reference.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "The frame advances the world and presents once. Two cameras share view-independent preparation and allocate view-dependent targets at their own extents. A cut in one preserves the valid history in the other, device loss resets both, and single-view mode pays for one camera.",
+          "target": "mac-metal",
+          "ask": "Follow counters, target extents, submission keys and memory through one view, two distant views, a cut, resize, a skipped submission and recovery. Which passes run once and which must run per view? Compare one full view and two halves at matched total pixels.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Capture moving and stationary cameras side by side under the same sky, first together and then beyond one another’s culling and shadow coverage. Compare each half to its own single-camera control at the same extent.",
+          "target": "mac-metal",
+          "inspect": "Inspect T2 fixed and realtime views. 1. Does each half read as a complete independently lit V1 scene? 2. Does each show its own landmarks, sky, shadows and haze as its control does? 3. Through an odd-width resize and a cut on just one side, do both halves keep correct framing without stale trails or a gap at the divider?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "Capture moving and stationary cameras side by side under the same sky, first together and then beyond one another’s culling and shadow coverage. Compare each half to its own single-camera control at the same extent.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect T2 fixed and realtime views. 1. Does each half read as a complete independently lit V1 scene? 2. Does each show its own landmarks, sky, shadows and haze as its control does? 3. Through an odd-width resize and a cut on just one side, do both halves keep correct framing without stale trails or a gap at the divider?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Two Xbox controllers steer separate local players",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8",
+        "GAME-SDK:WP15"
+      ],
+      "quality_bar": "The single-pad bindings of GAME-SDK WP15 apply independently to the two local players, on Mac and in Chrome.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Opposing sticks, independent analog triggers and simultaneous button edges reach the two assigned players for the same tick. A modal consumes only its owner’s bindings. Focus loss and disconnect clear held values; reclaiming one seat preserves the other. The one-pad control can run with a bot.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod local_pads;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^local_pads::/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Drive the production platform pad adapter through two simultaneous devices or two scripted device slots. Retain the device-to-seat and action traces across disconnect, reindex and reclaim. Physical Xbox qualification is in WP6.",
+          "target": "mac-metal",
+          "inspect": "Inspect the host traces. 1. Do independent sticks, partial triggers and distinct button presses arrive at the intended seats? 2. Does unplugging the first leave the second steering the same player? 3. Does losing focus clear held input and returning start without a spurious press?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "Drive the production platform pad adapter through two simultaneous devices or two scripted device slots. Retain the device-to-seat and action traces across disconnect, reindex and reclaim. Physical Xbox qualification is in WP6.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect the host traces. 1. Do independent sticks, partial triggers and distinct button presses arrive at the intended seats? 2. Does unplugging the first leave the second steering the same player? 3. Does losing focus clear held input and returning start without a spurious press?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP3",
+      "name": "Two players hear continuous engines and distinct impacts through one output",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8",
+        "GAME-SDK:WP18",
+        "AUDIO:WP4"
+      ],
+      "quality_bar": "A sustained pitched loop and an isolated impact in AUDIO’s device output tap are the controls for what the combined output receives.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "A public SDK client varies pitch and gain independently on two live emitters. A committed impact observed by both screens plays once. The selected listener stays fixed when a view is added. Releasing a source, pausing and restoring the device leave no stale voice or repeated impact.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod local_audio;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^local_audio::/)' --no-tests=fail",
+          "ask": "Trace a persistent emitter and a committed impact to the existing AUDIO handle. How does one output reconcile both views, and where does the game choose its local feedback mix?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "Run cooked tones and an identifiable impact through the target’s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
+          "target": "mac-metal",
+          "inspect": "Inspect the tap and event records. 1. Do the two loops vary independently without restarting on each update? 2. Is the shared impact present once and can both players receive local feedback when far apart? 3. Does recovery restore the continuous sources without replaying the old impact?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "Run cooked tones and an identifiable impact through the target’s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect the tap and event records. 1. Do the two loops vary independently without restarting on each update? 2. Is the shared impact present once and can both players receive local feedback when far apart? 3. Does recovery restore the continuous sources without replaying the old impact?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP4",
+      "name": "An outside SDK client drives two guided movers through a streamed 3D scene",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8",
+        "GAME-SDK:WP4",
+        "GAME-SDK:WP16",
+        "GAME-SDK:WP17",
+        "CONTENT-LOOP:WP10",
+        "SIM-3D:WP6"
+      ],
+      "quality_bar": "The existing GAME-SDK 3D starter is the authoring reference. The same public rules must serve a solo player with a bot and two people.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "Two small clients use public thrum alone, one with a single camera and one binding two cameras to players. The latter cooks course and region data, streams for both players, steers different lines and uses an impact in a game-owned damage rule. The next tick and the affected screen both show the changed performance.",
+          "target": "mac-metal",
+          "ask": "Build and run each client from its own folder using the documented SDK and a pinned revision. Trace the SDK paths to the region and collision producers, the affected player and the camera. Does the game import any engine-internal crate, source or game-specific policy?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "One world serves two divergent cameras, screen-local HUDs and streamed scenery. Switching from one player with a bot to the two-player configuration requires no second rules implementation.",
+          "target": "mac-metal",
+          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover’s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "One world serves two divergent cameras, screen-local HUDs and streamed scenery. Switching from one player with a bot to the two-player configuration requires no second rules implementation.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover’s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP5",
+      "name": "Boost and impact effects stay within the camera that requested them",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8"
+      ],
+      "quality_bar": "Use the same two-camera route with effects off, at cruise, under boost and on impact. Speed should read more strongly while the next turn and HUD stay legible.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "An SDK frame function varies bounded motion blur and camera shake independently per view. Record motion at cruise, boost, impact and cut, and a matched effects-off control with world digests and GPU pass timings.",
+          "target": "mac-metal",
+          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player’s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "An SDK frame function varies bounded motion blur and camera shake independently per view. Record motion at cruise, boost, impact and cut, and a matched effects-off control with world digests and GPU pass timings.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player’s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP6",
+      "name": "Two Xbox players run the full-screen SDK fixture at display refresh",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8",
+        "APPLE-PRESENTATION:WP17"
+      ],
+      "quality_bar": "The 4 December goal sets the bar: full screen at the display’s refresh, with smoothness judged by the owner. The V1 sunset sets the sky and terrain reference.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "Run the external-style SDK fixture full screen at the active display refresh, on one pad with a bot and two pads side by side. Keep capture-off cadence, missed intervals, per-pass and whole-frame tails and live memory beside separate T2 realtime evidence. Compare single view with split at matched total pixels, including the 200 m/s boost, impact and the worst separated streaming stretch.",
+          "target": "mac-metal",
+          "inspect": "Inspect the whole route and its timing record. 1. Does it sustain the recorded display refresh at full screen with both halves in motion? 2. Are both cameras, the next turn, sunset terrain and each HUD readable through boost and impact? 3. Are recipe, render and output extents, observer cost, missed intervals and streaming peaks identified on this target?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "Run the external-style SDK fixture full screen at the active display refresh, on one pad with a bot and two pads side by side. Keep capture-off cadence, missed intervals, per-pass and whole-frame tails and live memory beside separate T2 realtime evidence. Compare single view with split at matched total pixels, including the 200 m/s boost, impact and the worst separated streaming stretch.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect the whole route and its timing record. 1. Does it sustain the recorded display refresh at full screen with both halves in motion? 2. Are both cameras, the next turn, sunset terrain and each HUD readable through boost and impact? 3. Are recipe, render and output extents, observer cost, missed intervals and streaming peaks identified on this target?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The owner tries two physical Xbox controllers on native Mac and Chrome, including disconnect and reclaim, and judges full-screen smoothness and whether both players can distinguish their engine and impact cues.",
+          "target": "mac-metal",
+          "inspect": "Record the owner’s observations for each target. 1. Can both steer and boost independently after connection and reclaim? 2. Is the motion smooth at full screen? 3. Can both hear the response to throttle and impacts?",
+          "needs": {
+            "type": "human_feedback",
+            "what": "One sitting with two connected Xbox controllers and sound on, for Mac and Chrome."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

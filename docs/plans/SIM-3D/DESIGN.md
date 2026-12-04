@@ -944,3 +944,21 @@ a missing measurement or a missing `SIM-2D` figure:
 - **How many contacts and legs a move reports.** Settled by the work package that builds the move.
 - **Whether a heightfield needs a coarser level for long rays.** Its builder decides from WP5's rows.
 - **Whether the rebuild for 10,000 colliders fits beside a frame in Chrome.** Settled by WP5's rows.
+
+## A guided move at speed (WP6)
+
+Provide a deterministic move along an authored 3D course with continuous lateral line choice and a permitted
+hover-height range. Cook connected segments with cumulative distance, a continuous local frame and corridor
+limits. Store segment identity, progress and offsets with the mover. Advance along connected segments, including
+the lap seam. A nearby section at a crossing is reachable only through its authored connection. Steering
+approaches a lateral limit smoothly. Following a clear bend must not generate a wall impact each tick.
+
+Advance the proposed motion through the existing fixed collision and moving collider index. Divide the travelled
+arc at segment boundaries and as needed for curvature, sweep limits and the declared craft size. Sweep each leg,
+including relative motion against a rival; resolve the earliest contact with stable ties. Commit the resolved
+pose and progress together. Reject an unsupported course, profile or step before mutation. Contacts report
+identity, tick, direction and closing speed so game rules can reduce durability and change thrust or handling.
+Authoritative damage, tuning and lap rules belong to the game. In the shared fixture use 100 and 200 m/s at 60
+ticks/s, with a 0.25 m hazard between tick endpoints. Compare tick state and ordered impacts through a bend, a
+crossing, a thin hazard and two crossing movers. Record tick cost separately from rendering. [Consumer and
+gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).

@@ -13,7 +13,7 @@
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
-| 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9 |
+| 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and SIM-3D WP3 for route streaming in WP10 |
 | 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close |
@@ -38,13 +38,14 @@
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK |
-| 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 |
+| 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 for guided movement in WP6 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine |
+| 42 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. Its WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Row 42 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -3367,7 +3368,7 @@ path the engine's own workspace takes.
 |---|---|---|
 | `GAME-SDK` WP23, WP24 | Its own WP3 | The tool is WP3's commands, made a program a game outside the checkout can run |
 | `GAME-SDK` WP26 | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` | A code is resolved by the match service, and the mixed match includes the simulator |
-| `GAME-SDK` WP27 | Its own WP7 and WP26, and `MATCH-HOSTING:WP2` | The Linux host runs under the recipe |
+| `GAME-SDK` WP27 | Its own WP7, WP18 and WP26, and `MATCH-HOSTING:WP2` | The Linux host runs under the recipe |
 | `GAME-SDK` WP18 | `AUDIO:WP4`, Done, and `AUDIO:WP5` | Music in layers is the mix's |
 | `GAME-SDK` WP28, WP29 | Its own WP23, and WP6 for WP29 | The dev link is the game's connection to the tool that started it, and the page's proof tunes the `top-down` template's crowd. A game played alone needs no match |
 | `GAME-SDK` WP32 | Its own WP29 | `thrum mcp` is a second client of the dev link. The inspector the game's milestone needs waits for nothing that only an agent's connection uses |
@@ -3377,7 +3378,7 @@ path the engine's own workspace takes.
 | `MATCH-HOSTING` WP4 | The owner | A rented machine, a name and payment |
 | `AUDIO` WP5 | Nothing | It extends what `AUDIO` built |
 
-`GAME-SDK`'s 3D work packages (WP4, WP14, WP16 and WP17) now follow its 2D and online ones. WP4 keeps its
+The 2 December order put the 3D work packages after the 2D and online ones. [Track 9](#track-9-the-engine-for-the-racer) moves the 3D foundations ahead of the held invite-service work. WP4 keeps its
 items, but for WP4.2, which is now WP28.1, and is parked: it waits for `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, which have not started, and a
 module's work packages run in order, so unparked it would hold everything the game needs.
 
@@ -3396,12 +3397,12 @@ first three rows are what its next milestone needs, a working game for one playe
 | `GAME-SDK` WP13 | Save a run, keep each player's progress and replay a recorded run |
 | `GAME-SDK` WP5, then WP7 | Play co-op on one network, hosted with or without a window, then with the simulator and a touch stick |
 | `GAME-SDK` WP31 | Set a match's network conditions from its tools, on any machine in the match |
+| `GAME-SDK` WP15 | Be played with a pad |
+| `AUDIO` WP5 and `GAME-SDK` WP18 | Play sounds and layered music that follows the fight |
 | `MATCH-HOSTING` WP1 and `GAME-SDK` WP26 | Play co-op by invite code, with the three targets in one match and a seat kept through a drop |
 | `GAME-SDK` WP27, `MATCH-HOSTING` WP2 and WP3 | Export its app, its website and its Linux host, and run them under the recipe. `MATCH-HOSTING` WP4, the owner's, puts it on the internet |
 | `GAME-SDK` WP25 | Read one book, and point its agents at `llms.txt` |
-| `AUDIO` WP5 and `GAME-SDK` WP18 | Play sounds and layered music that follows the fight |
 | `GAME-SDK` WP30 | Be reloaded with its world kept |
-| `GAME-SDK` WP15 | Be played with a pad |
 
 ### Seam rulings for track 8
 
@@ -3493,6 +3494,48 @@ It opens with the conformance runs of ruling 16 on the rented machine's architec
 for the containers this Mac runs.
 WP5, a launcher for a provider's machines near the players, follows that choice. `GAME-SDK`'s planner gives
 WP13 its items next, while WP23 and WP24 are built, so the module does not wait for planning after WP6.
+
+## Track 9: the engine for the racer
+
+On 4 December 2026 the owner chose an original high-speed anti-gravity racer as Thrum's next showcase. The
+[goal and defaults](../design/NEXT-GOAL-RACER-GAME.md) set the boundary. The racer is built in its own
+repository against public `thrum`. That team reviews the game design before building, playtests for fun and
+owns craft, parts, boosts, abilities, rivals, stages, rewards, damage tuning, courses and art. Its
+`ENGINE-FEEDBACK.md` returns gaps to Thrum. Two Xbox controllers share one machine, with solo play against
+AI also supported. Each new engine package below has **SHOWCASE:WP8** in its own done-when record. No V1
+exit package waits on any of them.
+
+| Work after the exit | Verified starting point | What the outside game gains |
+|---|---|---|
+| [SPLIT-SCREEN WP1](SPLIT-SCREEN/DESIGN.md) | The scene renderer prepares one set of main targets. The secondary camera in `crates/thrum-render/src/synthetic/secondary.rs` draws opaque geometry for reflections, without C07 presentation history. | Two fully presented cameras at viewport resolution, independent culling, lighting and history, one world and one present. Cost compared with one view at equal total pixels. |
+| SPLIT-SCREEN WP2 | `crates/thrum/src/game/input.rs` admits actions by seat but polls hardware into the first player. GAME-SDK WP15 plans the Mac and browser shells' bindings for the first pad on each machine. | Two physical Xbox controllers assigned to different local players, with independent actions, focus and reconnect. |
+| [CONTENT-LOOP WP10](CONTENT-LOOP/DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10) | The exit loads its prop layout from a fixed asset. The staging ring in `crates/thrum-asset-gpu/src/staging.rs` already bounds uploads. A hot-reloaded publication does not select terrain ahead of two moving players. | Terrain and scenery prefetched at the course's declared top speed with bounded residency, leases and safe traversal under C05. |
+| [SIM-3D WP6](SIM-3D/DESIGN.md#a-guided-move-at-speed-wp6) | `fixed.rs`, `index.rs` and `movement.rs` in `crates/thrum-sim3d/src` provide fixed and moving sweeps and a kinematic move. Its path records legs travelled in a tick. The game needs an authored course to follow across ticks. | Guided movement with steering and line choice at boost, swept contacts against barriers, hazards and rivals, and reproducible impact information for the game's damage rules. |
+| SPLIT-SCREEN WP3 | `crates/thrum-audio/src/handle.rs` has pitched emitters, one-shot play and one selected listener. AUDIO WP3–WP4 provide the native and Chrome outputs. GAME-SDK WP18 plans entity sounds and event playback. | Continuous pitch and gain from craft state and impacts heard once through a shared output. |
+| SPLIT-SCREEN WP4–WP5 | GAME-SDK WP4, WP16 and WP17 plan 3D models, space and camera rigs. The renderer already supplies motion and depth to reconstruction, and the SDK design includes shake. | One public SDK example connects both players to moving craft, streamed ground and damage. Optional per-view blur and rig shake make speed and impacts readable. |
+| SPLIT-SCREEN WP6 | APPLE-PRESENTATION WP17 owns the post-exit full-screen Mac presentation rate. T2 distinguishes submitted pictures from display timing. | One full-screen outside-SDK fixture qualifies the combined cost and lifecycle on Mac and hardware Chrome. The owner judges smoothness with the two pads. |
+
+WP1, CONTENT-LOOP WP10 and SIM-3D WP6 can start independently after the exit. In SPLIT-SCREEN the remaining
+packages run in order. Public input and audio depend on the existing SDK providers. The 3D client waits for
+the SDK's parked WP4 and its 3D space and camera work. WP4 retains its recorded prerequisites and reopening
+condition. The post-exit SDK order puts those foundations ahead of the held invite-service and export work. WP15 and WP18
+retain their earlier single-player commissions. The two-player additions start only in SPLIT-SCREEN. The export's sound proof travels with the export in WP27. The racer has no network or hosting requirement. At SPLIT-SCREEN WP4 the outside team can playtest steering,
+boost and damage on a dry course before it commits to handling or calls for a held visual module.
+
+**Ownership.** C02 and C03 govern one authoritative tick and its contacts. C05 separates cooked residency from
+world activation. C06 and C07 already distinguish view-local resources and histories from shared world products.
+C08 keeps one sky, Sun and atmosphere. C11 defines action mapping, event identity and the selected audio listener.
+SPLIT-SCREEN composes these contracts in the host, renderer and public SDK. SCENE-VIEWS continues to provide a
+reflection texture to a presented view. CONTENT-LOOP and SIM-3D own the reusable providers. GAME-SDK owns the
+public authoring language. SPLIT-SCREEN delivers its local-play additions with that design. C12 governs device
+and display evidence. The [design](SPLIT-SCREEN/DESIGN.md) records the handoffs and cost comparisons.
+
+**Track-dependent visual releases.** Establish the dry course under Thrum's sky, atmosphere and sunsets first.
+After V1 the owner chooses releases in the order the external tracks need them. CLOUDS supplies cloud cover,
+shade and low mist for a sky or fog stage. WATERS supplies lakes, shores and reflections for a waterside stage,
+with SEA's wave field where needed. RIVERS adds crossings and waterfalls, and PUDDLES supplies wet pavement
+and standing water on a rainy course. Qualify each released feature on the actual two-camera route. The
+visual-last holds and the MATCH-HOSTING hold stay in force. All defaults in the goal document carry forward.
 
 ## Owner decisions
 
@@ -4318,3 +4361,5 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-02 The lead's ruling after SHOWCASE WP11's third failed review: WP11 closes on its data and row checks, and the look of the west view's rock moves to SHOWCASE WP12, parked after the V1 exit with WP13, which retakes the exit's comparisons. ATMOSPHERE WP18 judges the light on the land as it stands. [The west view](#ruling-on-the-exit-light)
 - 2026-12-03 ATMOSPHERE WP18's second stop: the shaded land at `sunset-sun` is not a fault of the light, WP18 repairs the square shadows a low Sun casts from the caster height map, and it records the game's graph texts again for the exit's air. No interface and no other module's work package changed. [What WP18 lands](#ruling-on-the-exit-light)
 - 2026-12-03 ATMOSPHERE design review, Must Fix 1: the horizon march does not shade the blocked ground at `sunset-clear-sun`, so WP18 corrects whichever stage an isolating frame finds and changes the march only on that evidence. No interface and no other module's work package changed. [What WP18 lands](#ruling-on-the-exit-light)
+
+- 2026-12-04 Added [track 9](#track-9-the-engine-for-the-racer) for the next outside game. Each racer package waits for SHOWCASE WP8. The 3D SDK prerequisites and the two-pad sitting are visible in the new module.

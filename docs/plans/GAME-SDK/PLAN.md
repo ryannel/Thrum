@@ -28,7 +28,6 @@ Read [at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
 - Assumption: an expired hand keeps its paused answer through resumed tick 1, then reports any unread choice lost.
 - Assumption: a scene resumed from a save carries on its phase's clock only. `Tick::in_scene()` restarts.
 - Assumption: at a game's crate root only the module is named `rules`. A separate rules library needs a crate name distinct from the game's other linked targets, and a test, or a program Cargo built alone, is held to it only when the check next runs.
-- Assumption: 3D work packages follow the 2D and online ones the swarm game needs.
 - Assumption: `thrum mcp` (WP32), then WP24, follow the tools page; until WP24 a game names `thrum` by a revision.
 - Assumption: a guide stands alone by its guard, and fresh readers judge the book in WP25 and WP8.
 - Assumption: nothing is published. The package would be `thrum-engine`, still `thrum` in code, as crates.io's `thrum` is taken. Publishing and the licence are yours.
@@ -98,17 +97,9 @@ Read [at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
 
 ## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb
 
-## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
-
-## WP27 A game is exported as a Mac app, a website folder, an Xcode project and a Linux host
-
-## WP25 A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt
+## WP15 A game is played with a gamepad on the Mac and in Chrome
 
 ## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight
-
-## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
-
-## WP15 A game is played with a gamepad on the Mac and in Chrome
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
@@ -117,6 +108,14 @@ Read [at a glance](DESIGN.md#the-game-at-a-glance), [core](DESIGN.md#the-core),
 ## WP16 A 3D character walks over hills, climbs steps and is stopped by walls, proved with no window
 
 ## WP17 A third-person 3D game on the Mac and in Chrome stands on the ground it draws
+
+## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
+
+## WP27 A game is exported as a Mac app, a website folder, an Xcode project and a Linux host
+
+## WP25 A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt
+
+## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
 
 ## WP8 A newcomer builds a 2D game, a 3D game and an online game from the book alone
 

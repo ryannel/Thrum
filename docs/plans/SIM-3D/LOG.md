@@ -174,3 +174,5 @@
   The guide now gives strictly ascending collider slots and the half-tolerance sweep's relative-motion
   limit. The move-and-ray example, both input refusals and the seven package checks passed.
   [Target records and review controls](../../../.orchestrate/evidence/SIM-3D/WP5/review-follow-up.md).
+
+- 2026-12-04 “track-constrained craft movement with collisions and damage” (planning request). WP6 supplies the guided move and contacts after SHOWCASE WP8. The outside game owns damage rules.

@@ -2797,8 +2797,10 @@ focus by pad goes through `GAME-UI`'s bindings as built.*
 A pad fills the same `Axis`, `Stick` and `Button` a key does, so no rule changes. In a modal the pad moves
 focus: the D-pad and the left stick are directions, south activates and east cancels, through the binding
 table `GAME-UI` already takes. `ui.prompt` shows the glyph of the device the player last used. A trigger
-fills a `Button` once it is past half its travel, and an `Axis` by its travel. Each player's machine reads
-its own first pad. A pad is one more thing `Bindings::rebind` takes, and `Rumble` is a frame parameter: a
+fills a `Button` once it is past half its travel, and an `Axis` by its travel. In WP15 each player's machine reads
+its own first pad. After V1 [SPLIT-SCREEN WP2](../SPLIT-SCREEN/DESIGN.md#local-input-and-sound-wp2-and-wp3)
+allows an explicit assignment of two local pads to two Players. Each viewport keeps its player's context and focus.
+A pad is one more thing `Bindings::rebind` takes, and `Rumble` is a frame parameter: a
 pulse is felt on this screen's pad and is nothing where there is none. The phone's shell is touch alone in
 the first release.
 
@@ -2831,6 +2833,10 @@ my_input.device()   // Keys, Pad or Touch: what this player last used
 ***In the first release, in this small form** (O8, question 3). Built in WP18. Extension points 2, 3 and 7.
 Needs the engine module [`AUDIO`](../ARCHITECTURE.md#track-7-the-game-sdk). No agent can hear it, so an agent
 proves what was played and that it reaches the mix, and how it sounds is the owner's to judge, in WP19.*
+
+In two-player local play, [SPLIT-SCREEN WP3](../SPLIT-SCREEN/DESIGN.md#local-input-and-sound-wp2-and-wp3)
+extends the entity sound's shown parameters with live pitch. Both cameras share one output, reconciled by
+emitter and event identity, with one explicitly selected listener under C11.
 
 Sound is presentation. A rule cannot take `Audio`, and nothing heard changes the world. There are three forms,
 and each has an owner, so nothing leaks:
@@ -5757,6 +5763,15 @@ started work package built changes. WP4 is parked, because work packages run
 in order and it waits for two work packages of other modules that have not started. It keeps its items but
 WP4.2, which is WP28.1.
 
+**4 December, the next outside game.** The earlier SDK work through WP7 keeps its place. WP15 supplies the
+pad adapter. WP18 uses the live Mac, Chrome and simulator shells after WP7. Its exported-site proof
+belongs with WP27, which still waits for hosted play. The 3D foundations WP4, WP14, WP16 and WP17
+precede WP26 in the outline. WP4 keeps its park and all its recorded waits. This orders the earlier SDK
+promises so the post-exit [racer work](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) can reuse
+them while MATCH-HOSTING is held. SPLIT-SCREEN WP4 integrates the public SDK's camera, level and
+frame-function interfaces with the region and guided-move providers. Its WP5 implements view-local shake on the
+existing rig and exposes optional motion blur. GAME-SDK retains its single-camera defaults.
+
 **WP33 was split from WP6 on 3 December 2026 and is built before it.** WP6's code is merged, and four reviews
 each found a new fault in the same two places: how `TestScreen` gives a click to a control, and what becomes
 of an answer that waits for a pause's end. Sections [13](#13-tests-without-a-window-recordings-and-pictures)
@@ -5807,16 +5822,16 @@ each capture by its own two ticks and fraction.
 | WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7` |
 | WP31 | [The dev link](#the-dev-link) in a match: the authority of the screen a link is attached to, each setting with its owner across machines, network conditions with the link's figures, `thrum mcp`'s network tool and [the tools page](#the-tools-page)'s network part | Its own WP5, for the match, WP13, for the match's recording, WP29 and WP32. [Ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8) for the conditioner |
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
-| WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
-| WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. An exported game's sound is WP18's to prove | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
-| WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
-| WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac, in the window the game already had, drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
+| WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
+| WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
+| WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. The exported web game plays WP18's sound from a relative path | Its own WP7, WP18 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
+| WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac, in the window the game already had, drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP32 |
 | WP19 | The owner's sitting: the owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong | Its own WP15, WP17 and WP18 |
 | WP9 | The showcase on the SDK, in the games repository | `GAME-SPLIT:WP4`, which follows the V1 exit |
@@ -6174,9 +6189,7 @@ first work package that has everything it uses, so no item waits on a later one.
   back changed in the same picture, kept in that machine's storage and read back after a restart with no
   tick's digest changed, shown on the panel and on [the tools page](#the-tools-page) as that screen's
   own, and a rule that takes `Screen<Mix>` refused by the compiler; the same
-  through the device on the Mac and in Chrome, with function on the simulator; **an exported game heard:**
-  the `--web` export of a game with sound, served by a plain static server under a path that is not the
-  root with the game's folder out of reach, playing a sound through the device in Chrome; no audio crate in the closure
+  through the device on the Mac and in Chrome, with function on the simulator; no audio crate in the closure
   of a game with `thrum`'s default features off; and no stall of a frame or a tick while a sound loads,
   recorded as a tripwire. How it sounds is WP19's.
 - **WP8:** the guard's refusals; an unfamiliar change made from the guides alone; the guides' pages for a
@@ -6251,8 +6264,9 @@ first work package that has everything it uses, so no item waits on a later one.
   as the address the web folder is served at, path included, and the match hosted from the exported app
   and joined by opening in Chrome, as it stands, the invite link that app's lobby copied. An export refused for a failing check and
   for a stale catalog, each with the step to take. The size of each, recorded. Each of the four exports
-  of a game that `thrum run` builds with `dev`, whose closure holds none of the dev link's code. Sound
-  from the web folder is WP18's proof, because WP27 comes before it.
+  of a game that `thrum run` builds with `dev`, whose closure holds none of the dev link's code. With the game's
+  folder out of reach, the exported web game served under a non-root path plays a cooked sound through
+  the Chrome device.
 - **WP25:** the site built from `docs/sdk/` into a folder, with every chapter's code compiled and every
   command the tool's; a page that links into `docs/plans/` or `docs/design/` refused by the guard, with a
   control beside it; each of the other modules' guides opening with the line that sends a game maker to the

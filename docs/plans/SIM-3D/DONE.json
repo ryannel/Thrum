@@ -938,6 +938,38 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP6",
+      "name": "A mover follows a banked course and reports high-speed impacts to game rules",
+      "status": "not_started",
+      "depends_on": [
+        "SHOWCASE:WP8"
+      ],
+      "quality_bar": "Clear bends permit line choice without wall contacts. A swept contact with a thin hazard or a crossing rival gives a game one reproducible cause for damage.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "Two steering inputs take different legal lines at 200 m/s through a banked bend, the lap seam and a crossing. Neutral steering follows the clear course without impacts. A 0.25 m obstacle between 60 Hz tick endpoints stops the mover and two crossing movers report their first contact. The fixture applies damage once and its next tick changes acceleration; replay repeats poses, contacts and damage.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod guided_course;' crates/thrum-sim3d/tests/it.rs && cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^guided_course::/)' --no-tests=fail",
+          "ask": "Trace the resolved pose and progress after a blocked sweep at a segment boundary. Where does a rejected move leave the prior state intact, and where does the fixture own its damage rule?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "Native and Wasm runs of the same headless fixture produce matching tick digests and ordered contacts, including a fast rival and a lap seam. Both record tick cost at the declared maximum speed.",
+          "target": "chrome-webgpu",
+          "inspect": "Inspect the paired target records. 1. Do both runs identify the same course, speed, inputs and rule set? 2. Do all committed digests and impact identities agree including the altered acceleration after damage?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

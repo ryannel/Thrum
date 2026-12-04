@@ -47,6 +47,10 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   would build it, from a separate session. Asked whether to retire Thrum's own Swarm module so only the new
   repository builds the game, the owner said: "Yes, retire it". Thrum no longer plans or builds the game; the
   game's findings about the SDK come back to Thrum as engine requests.
+- **4 December 2026.** The owner chose an [original anti-gravity racer](../design/NEXT-GOAL-RACER-GAME.md) as
+  the next game after the swarm game proved the engine. Building starts after SHOWCASE WP8. The racer is the
+  showcase centrepiece, with two Xbox controllers in local split screen and playtests for fun. Its repository
+  owns the game and consumes Thrum through the public SDK.
 
 ## Why
 
@@ -93,9 +97,9 @@ Each is carried from the build plan unless it names another source.
 6. **Sea and clouds are finished as Thrum modules and are not part of the V1 exit.** The module list's decision,
    10 November 2026, from the owner's request that both be finished and consolidated. Adding them to the exit is
    the owner's call.
-7. **After V1 comes the swarm-survival game**, with 2D and online multiplayer. The owner, 10 November 2026
-   ([the page](../design/NEXT-GOAL-SWARM-GAME.md)); planned as
-   [track 3 of the module list](ARCHITECTURE.md#track-3-the-swarm-survival-game-after-v1).
+7. **After V1 comes the high-speed anti-gravity racer** in its own repository. The owner's
+   [4 December decision](../design/NEXT-GOAL-RACER-GAME.md) supersedes the 10 November choice of the swarm
+   game. [Track 9](ARCHITECTURE.md#track-9-the-engine-for-the-racer) plans the engine capabilities.
 8. **Working constraints.** Choose layouts, ownership, scheduling and hardware seams by best practice; reuse hot
    storage and one publication spine and job graph, with scalar references. Preserve admission validation,
    checked IDs, pipeline closure and history. Measure wins; keep function, visual and device evidence separate,
@@ -215,5 +219,5 @@ work meanwhile.
   further than their module briefs.
 - **The licence for code and data lifted from Broadsides.** Not decided yet; nothing is lifted until it is.
 - **The purpose line still says "3D engine"**, and the 10 November goal adds 2D. Rewording it is the owner's.
-- **What finishes the goal after V1.** Not decided yet; the module list holds a proposal.
+- **Which held visual capability a track needs first.** The owner releases them after the V1 exit as the tracks are designed.
 - The rest of the owner's open decisions are listed in [the module list](ARCHITECTURE.md#owner-decisions).

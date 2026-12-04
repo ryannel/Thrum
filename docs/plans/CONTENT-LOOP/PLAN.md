@@ -70,3 +70,5 @@ then extends those sites to cover runner termination. Its item WP8.1 checks clea
 Deliver the [row base-colour binding](DESIGN.md#base-colour-on-a-cooked-mesh-row-wp9) for SHOWCASE WP10.
 Use the renderer and residency interfaces named in the [ruling](../ARCHITECTURE.md#row-base-colour).
 Generic fixture content is sufficient to prove the binding before SHOWCASE resumes on its retained branch.
+
+## WP10 Two fast-moving players stream terrain and scenery within one residency budget
