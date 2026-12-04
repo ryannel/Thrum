@@ -16,7 +16,10 @@ use crate::{
 };
 #[cfg(target_os = "macos")]
 use std::{
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 #[cfg(target_os = "macos")]
@@ -427,7 +430,7 @@ thrum_test_support::macos_gpu_test! {
             wait_queue(&host);
 
             // Hold the host's observation of submission 0, not its GPU work.
-            let oldest = host.slots[0].render_done.clone();
+            let oldest = Arc::clone(&host.slots[0].render_done);
             assert!(oldest.swap(false, Ordering::AcqRel));
             assert!(host.poll_completed().unwrap().is_none());
             capacity(&host, 2, 1, true);
