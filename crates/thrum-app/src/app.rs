@@ -1852,11 +1852,11 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 let period = fixed_period
                     .or(self.refresh_period)
                     .unwrap_or(observed_period);
-                {
+                let interval = {
                     let mut account = self.refresh_account.lock().expect("refresh account lock");
                     account.set_fixed_rate(fixed_period.is_some());
-                    account.callback(target, period);
-                }
+                    account.callback(target, period)
+                };
                 self.display_tick = number;
                 self.governor_display.interval =
                     Duration::try_from_secs_f64(fixed_period.unwrap_or(observed_period))
@@ -1914,6 +1914,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                         number,
                         callback,
                         target,
+                        interval,
                         self.render_in_flight.is_some(),
                     )
                 {

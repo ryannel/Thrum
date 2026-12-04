@@ -3,32 +3,8 @@ use super::{
 };
 use std::sync::Arc;
 
-// Gate host delivery of a genuine map result without bypassing the real
-// resolve, buffers, callback, or timestamp validation.
 #[cfg(target_os = "macos")]
-pub(crate) struct HeldMapping {
-    actual: Completion,
-    delivery: super::CompletionTicket,
-}
-
-#[cfg(target_os = "macos")]
-impl HeldMapping {
-    pub(crate) fn deliver(mut self, succeeded: bool) {
-        assert_eq!(self.actual.ready(), Ok(true), "real Metal map succeeded");
-        self.delivery.complete(succeeded);
-    }
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn hold_mapping(timings: &mut super::GpuTimings) -> HeldMapping {
-    let enabled = timings.enabled.as_mut().expect("timestamps enabled");
-    assert!(matches!(enabled.phase, super::Phase::Mapping));
-    let actual = std::mem::replace(&mut enabled.completion, Completion::new());
-    HeldMapping {
-        actual,
-        delivery: enabled.completion.arm(),
-    }
-}
+pub(crate) use super::held_mapping::{HeldMapping, hold_mapping};
 
 #[cfg(target_os = "macos")]
 pub(crate) fn mapping_ready(timings: &super::GpuTimings) -> bool {

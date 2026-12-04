@@ -65,6 +65,22 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         true
     }
 
+    /// Hold a submitted report at its map delivery boundary for a Mac host test.
+    /// Call after the host has observed render completion and started mapping.
+    #[doc(hidden)]
+    #[cfg(all(target_os = "macos", feature = "test-support"))]
+    pub fn hold_numbered_report_for_test(
+        &mut self,
+        submission: u64,
+    ) -> Option<crate::timing::held_mapping::HeldMapping> {
+        (self.numbered_frame_timing).then_some(())?;
+        self.slots.iter_mut().find_map(|slot| {
+            let deferred = slot.deferred_timing.as_mut()?;
+            (deferred.sample.as_ref()?.submission_order == submission)
+                .then(|| crate::timing::held_mapping::hold_mapping(&mut deferred.batch.queries))
+        })
+    }
+
     /// Current capacity and refusal causes for the selected numbered path.
     /// Does not poll or reserve a drawable.
     #[must_use]

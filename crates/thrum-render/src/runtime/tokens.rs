@@ -38,6 +38,15 @@ impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
         Some((tick, staging, cpu))
     }
 
+    /// Whether the admitted world has a current publication, independently of view capacity.
+    #[cfg(target_os = "macos")]
+    #[must_use]
+    pub fn has_world_page(&self) -> bool {
+        self.host
+            .as_deref()
+            .is_some_and(|host| host.world.has_current_page())
+    }
+
     /// Whether a serial frame can use a drawable after world admission.
     /// Native extraction may finish later and remains separately scheduled.
     pub fn can_acquire_serial(&self) -> bool {

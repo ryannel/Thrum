@@ -65,6 +65,9 @@ pollster = "1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 
 # The capture writer's tests build on every native platform; its Apple builds take the tuned features above.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+thrum-render = { version = "=0.1.0", path = "../thrum-render", features = ["test-support"] }
+
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 sha2 = "0.10.9"
 zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"] }

@@ -117,6 +117,15 @@ pub(super) struct Admission {
     pub(super) interval_served: bool,
 }
 
+/// Boundaries just established by the account, on the Core Animation clock.
+#[derive(Default)]
+pub(super) struct CallbackInterval {
+    pub(super) start: Option<f64>,
+    // The first deadline after the previous delivered target. It can be
+    // synthetic, and is where a request projected from that target belongs.
+    pub(super) first_end: Option<f64>,
+}
+
 /// Only the render owner starts, completes and presents a request. The event loop adds
 /// targets before dispatching work for them. Presents in known intervals go straight
 /// to their opportunity. Only the in-flight frame and one for the latest callback can
@@ -152,13 +161,14 @@ impl Account {
         }
     }
 
-    pub(super) fn callback(&mut self, target: f64, period: f64) {
+    pub(super) fn callback(&mut self, target: f64, period: f64) -> CallbackInterval {
         if !target.is_finite() || !period.is_finite() || period <= 0.0 {
-            return;
+            return CallbackInterval::default();
         }
         if self.current.is_some_and(|row| target <= row.target) {
-            return;
+            return CallbackInterval::default();
         }
+        let mut first_end = target;
         if let Some(previous) = self.current.take() {
             self.close(previous);
             // A target gap contains the nominal deadlines the link did not send.
@@ -175,13 +185,21 @@ impl Account {
                 ((target - previous.target) / period + phase_tolerance).floor() as u64
             };
             for gap in (1..periods).rev() {
-                let row = self.open(target - gap as f64 * period, Place::DisplayLink);
+                let end = target - gap as f64 * period;
+                if gap == periods - 1 {
+                    first_end = end;
+                }
+                let row = self.open(end, Place::DisplayLink);
                 self.close(row);
             }
         } else {
             self.previous_end = Some(target - period);
         }
         self.current = Some(self.open(target, Place::LateRequest));
+        CallbackInterval {
+            start: self.previous_end,
+            first_end: Some(first_end),
+        }
     }
 
     fn open(&mut self, target: f64, place: Place) -> Opportunity {
@@ -536,6 +554,33 @@ mod tests {
         let rows = account.measurement.unwrap().rows;
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[1].unserved(), Some(Place::DisplayLink));
+    }
+
+    #[test]
+    fn numbered_window_admission_exports_the_accounts_gap_and_projection_boundaries() {
+        let mut account = Account::default();
+        account.set_fixed_rate(true);
+        account.measure(0.0, 1.0);
+        let first = account.callback(2.0 * PERIOD, PERIOD);
+        assert_eq!(first.start, Some(PERIOD));
+        assert_eq!(first.first_end, Some(2.0 * PERIOD));
+        // Work projects one period, but the next callback is three opportunities
+        // later and changes phase. It confirms the first synthesized deadline.
+        let projected = account.admit(2.0 * PERIOD, 2.1 * PERIOD, Some(PERIOD));
+        assert_eq!(projected.target.to_bits(), (3.0 * PERIOD).to_bits());
+        account.present(3.1 * PERIOD, 7);
+        let target = 5.25 * PERIOD;
+        let interval = account.callback(target, PERIOD);
+        assert_eq!(interval.first_end, Some(3.25 * PERIOD));
+        assert_eq!(interval.start, Some(4.25 * PERIOD));
+        let duplicate = account.callback(target, PERIOD);
+        assert!(duplicate.start.is_none() && duplicate.first_end.is_none());
+        account.complete(Place::EncodeSubmit, Some((3.1 * PERIOD, 7)));
+        account.finish();
+        let rows = account.measurement.unwrap().rows;
+        assert_eq!(rows[1].target.to_bits(), (3.25 * PERIOD).to_bits());
+        assert_eq!(rows[1].interval_present.unwrap().submission, 7);
+        assert!(rows.last().unwrap().interval_present.is_none());
     }
 
     #[test]

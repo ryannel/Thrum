@@ -20,9 +20,9 @@ use thrum_render::{
     frame::{FrameWorker, TargetLeadStatus, display_target_lead},
     present::SurfaceProfile,
     runtime::{
-        DriveReport, EncodedFrame, ExtentRequest, ExtentTransition, FrameError, FrameHost,
-        FrameSample, FrameWorld, NumberedFrameAdmission, SceneKind, SceneSource, SurfaceLease,
-        SurfaceOutput, SurfaceSwitchOutcome,
+        AdvancedFrame, DriveReport, EncodedFrame, ExtentRequest, ExtentTransition, FrameError,
+        FrameHost, FrameSample, FrameWorld, NumberedFrameAdmission, SceneKind, SceneSource,
+        SurfaceLease, SurfaceOutput, SurfaceSwitchOutcome,
     },
 };
 use wgpu::TextureViewDescriptor;
@@ -148,6 +148,37 @@ pub(super) struct FrameReadback<R> {
     pub(super) surface_format: wgpu::TextureFormat,
     pub(super) readback: R,
     pub(super) presented: Option<crate::DisplayRecord>,
+}
+
+fn new_reply<R>(
+    sequence: u64,
+    generation: u64,
+    extent: [u32; 2],
+    format: wgpu::TextureFormat,
+    readback: R,
+) -> RenderReply<R> {
+    RenderReply {
+        sequence,
+        device_generation: generation,
+        outcome: RenderOutcome::DeviceLost,
+        samples: [const { None }; SAMPLE_SLOTS],
+        target_status: None,
+        acquire_wall: None,
+        surface_extent: extent,
+        platform: FrameReadback {
+            profile_revision: 0,
+            profile_minimum: 0,
+            counters: FrameCounters::default(),
+            worker_wall: Duration::ZERO,
+            retire_target: false,
+            surface_status: SurfaceStatus::NotAttempted,
+            transition_error: None,
+            surface_format: format,
+            readback,
+            presented: None,
+            picture: None,
+        },
+    }
 }
 
 pub(super) fn collect_observer<R, W: FrameWorld, V: SceneSource<W::Page>>(
@@ -306,34 +337,21 @@ impl<G: Game> Actor<G> {
         } else {
             None
         };
-        let mut reply = RenderReply {
-            sequence: 0,
-            device_generation: self.gpu.watch.generation,
-            outcome: RenderOutcome::DeviceLost,
-            samples: [const { None }; SAMPLE_SLOTS],
-            target_status: None,
-            acquire_wall: None,
-            surface_extent: [self.gpu.config.width, self.gpu.config.height],
-            platform: FrameReadback {
-                profile_revision: self.profile_revision,
-                profile_minimum: self.profile_minimum,
-                counters: FrameCounters::read(&self.host),
-                worker_wall: Duration::ZERO,
-                retire_target: false,
-                surface_status: SurfaceStatus::NotAttempted,
-                transition_error: None,
-                surface_format: self.gpu.config.format,
-                readback: G::readback(&self.host),
-                presented: None,
-                picture: None,
+        let mut reply = new_reply(
+            match &job {
+                RenderJob::Frame(request) => request.sequence,
+                _ => 0,
             },
-        };
+            self.gpu.watch.generation,
+            [self.gpu.config.width, self.gpu.config.height],
+            self.gpu.config.format,
+            G::readback(&self.host),
+        );
         let mut backing = None;
         reply.outcome = match job {
             RenderJob::Frame(request) => {
                 let (arrived, admission) =
                     admission.expect("frame request opened its refresh account");
-                reply.sequence = request.sequence;
                 if let Some(proof) = &mut self.transition_proof {
                     proof.begin_frame(
                         request.sequence,
@@ -634,83 +652,39 @@ impl<G: Game> Actor<G> {
         } else {
             observation
         };
-        reply.target_status = Some(status);
-        let refusal = frame_admission(fixed_rate, interval_served, status);
-        reply.platform.retire_target =
-            refusal.is_some() || target.to_bits() != request.target_media_seconds.to_bits();
+        let target = WindowTarget {
+            callback: request.target_media_seconds,
+            target,
+            fixed_rate,
+            interval_served,
+            status,
+        };
         if let Some(proof) = &mut self.transition_proof {
             proof.stage("advancing the world and polling GPU completions");
         }
         if !ready {
+            let refusal = target.record(reply);
             if matches!(reply.platform.surface_status, SurfaceStatus::NotAttempted) {
                 reply.platform.surface_status = self.unready_surface_status(current, request);
             }
-            if refusal.is_none() {
-                return self.host.drive(observation, None);
-            }
-        }
-        if let Some(refusal) = refusal {
-            if ready {
-                if let Some(proof) = &mut self.transition_proof {
-                    proof.slot_admission(
-                        CACurrentMediaTime(),
-                        self.host.numbered_frame_admission(),
-                        false,
-                    );
-                }
-                reply.platform.surface_status = if capacity.is_none()
-                    && matches!(refusal, SurfaceStatus::DisplayTargetExpired)
-                    && !self.host.has_free_slot()
-                {
-                    SurfaceStatus::FrameSlotsOccupied
-                } else {
-                    refusal
-                };
-            }
-            return advance_retired_target(&mut self.host, observation);
-        }
-        let mut advanced = self.host.advance(observation)?;
-        let can_acquire = advanced.can_acquire_serial();
-        // GPU polling and due tick work can consume the rest of the target's
-        // lead. Sample at admission while this token exclusively owns the host.
-        let admitted_at = CACurrentMediaTime();
-        let lead = display_target_lead(target, admitted_at).status;
-        let mut target_refusal = frame_admission(fixed_rate, false, lead);
-        let capacity = advanced.numbered_frame_admission();
-        let numbered_refusal = capacity
-            .and_then(|capacity| numbered_window_refusal(fixed_rate, false, lead, capacity));
-        if let Some(proof) = &mut self.transition_proof {
-            proof.slot_admission(
-                admitted_at,
-                capacity,
-                can_acquire && target_refusal.is_none(),
-            );
-        }
-        if target_refusal.is_some() {
-            reply.target_status = Some(TargetLeadStatus::Late);
-        }
-        reply.platform.retire_target |= target_refusal.is_some() || numbered_refusal.is_some();
-        if capacity.is_some()
-            && let Some(refusal) = target_refusal.take()
-        {
-            reply.platform.surface_status = refusal;
-            return advanced.skip();
-        }
-        if !can_acquire {
-            let report = advanced.skip()?;
-            reply.platform.surface_status = if report.overload.is_some() {
-                SurfaceStatus::WorldOverloaded
-            } else if !self.host.world().has_current_page() {
-                SurfaceStatus::WorldPageUnavailable
+            return if refusal.is_some() {
+                self.host.advance(observation)?.skip()
             } else {
-                numbered_refusal.unwrap_or(SurfaceStatus::FrameSlotsOccupied)
+                self.host.drive(observation, None)
             };
-            return Ok(report);
         }
-        if let Some(refusal) = target_refusal {
-            reply.platform.surface_status = refusal;
-            return advanced.skip();
-        }
+        let mut advanced = match admit_window_view(
+            &mut self.host,
+            reply,
+            target,
+            observation,
+            || CACurrentMediaTime(),
+            self.transition_proof.as_mut(),
+        )? {
+            WindowView::Ready(advanced) => advanced,
+            WindowView::Skipped(report) => return Ok(report),
+        };
+        let target = target.target;
         if let Some(proof) = &mut self.transition_proof {
             proof.stage("encoding the scene");
         }
@@ -1403,13 +1377,96 @@ fn frame_admission(
     }
 }
 
-fn advance_retired_target<W: FrameWorld, V: SceneSource<W::Page>>(
-    host: &mut FrameHost<W, V>,
+#[derive(Clone, Copy)]
+struct WindowTarget {
+    callback: f64,
+    target: f64,
+    fixed_rate: bool,
+    interval_served: bool,
+    status: TargetLeadStatus,
+}
+
+impl WindowTarget {
+    fn record<R>(self, reply: &mut RenderReply<R>) -> Option<SurfaceStatus> {
+        reply.target_status = Some(self.status);
+        let refusal = frame_admission(self.fixed_rate, self.interval_served, self.status);
+        reply.platform.retire_target =
+            refusal.is_some() || self.target.to_bits() != self.callback.to_bits();
+        refusal
+    }
+}
+
+enum WindowView<'a, W: FrameWorld, V: SceneSource<W::Page>> {
+    Ready(AdvancedFrame<'a, W, V>),
+    Skipped(DriveReport),
+}
+
+// The ready window reaches the drawable only with the exclusive encode token.
+// All refusal replies still service the world and any tick work it posts.
+fn admit_window_view<'a, W: FrameWorld, V: SceneSource<W::Page>, R>(
+    host: &'a mut FrameHost<W, V>,
+    reply: &mut RenderReply<R>,
+    target: WindowTarget,
     observation: Duration,
-) -> Result<DriveReport, FrameError> {
-    // A retired display target still owes the tick stage work posted by the
-    // world advance, even when both view slots are occupied.
-    host.advance(observation)?.skip()
+    media_now: impl FnOnce() -> f64,
+    proof: Option<&mut TransitionProof>,
+) -> Result<WindowView<'a, W, V>, FrameError> {
+    if let Some(refusal) = target.record(reply) {
+        let capacity = host.numbered_frame_admission();
+        if let Some(proof) = proof {
+            proof.slot_admission(media_now(), capacity, false);
+        }
+        reply.platform.surface_status = if capacity.is_none()
+            && matches!(refusal, SurfaceStatus::DisplayTargetExpired)
+            && !host.has_free_slot()
+        {
+            SurfaceStatus::FrameSlotsOccupied
+        } else {
+            refusal
+        };
+        return Ok(WindowView::Skipped(host.advance(observation)?.skip()?));
+    }
+
+    let advanced = host.advance(observation)?;
+    let can_acquire = advanced.can_acquire_serial();
+    let admitted_at = media_now();
+    let lead = display_target_lead(target.target, admitted_at).status;
+    let target_refusal = frame_admission(target.fixed_rate, false, lead);
+    let capacity = advanced.numbered_frame_admission();
+    let numbered_refusal = capacity
+        .and_then(|capacity| numbered_window_refusal(target.fixed_rate, false, lead, capacity));
+    if let Some(proof) = proof {
+        proof.slot_admission(
+            admitted_at,
+            capacity,
+            can_acquire && target_refusal.is_none(),
+        );
+    }
+    if target_refusal.is_some() {
+        reply.target_status = Some(TargetLeadStatus::Late);
+    }
+    reply.platform.retire_target |= target_refusal.is_some() || numbered_refusal.is_some();
+    let refusal = if capacity.is_some() && target_refusal.is_some() {
+        target_refusal
+    } else if !can_acquire {
+        let page_available = advanced.has_world_page();
+        let report = advanced.skip()?;
+        reply.platform.surface_status = if report.overload.is_some() {
+            SurfaceStatus::WorldOverloaded
+        } else if !page_available {
+            SurfaceStatus::WorldPageUnavailable
+        } else {
+            numbered_refusal.unwrap_or(SurfaceStatus::FrameSlotsOccupied)
+        };
+        return Ok(WindowView::Skipped(report));
+    } else {
+        target_refusal
+    };
+    if let Some(refusal) = refusal {
+        reply.platform.surface_status = refusal;
+        return Ok(WindowView::Skipped(advanced.skip()?));
+    }
+    Ok(WindowView::Ready(advanced))
 }
 
 fn drain_frame_reports<T>(samples: &mut [Option<T>], mut take: impl FnMut() -> Option<T>) {

@@ -158,6 +158,7 @@ impl TransitionTicks {
         callback: u64,
         media: f64,
         target: f64,
+        interval: crate::app::refresh_account::CallbackInterval,
         render_busy: bool,
     ) -> io::Result<()> {
         writeln!(
@@ -166,6 +167,7 @@ impl TransitionTicks {
             json!({
                 "sequence": sequence, "callback": callback, "media": media, "target": target,
                 "dispatched": CACurrentMediaTime(), "render_busy": render_busy,
+                "interval_start": interval.start, "first_interval_end": interval.first_end,
             })
         )?;
         self.0.flush()
