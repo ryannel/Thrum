@@ -1079,7 +1079,7 @@
     {
       "id": "WP29",
       "name": "A key press opens a running game's tools beside it: entities, profiles and settings",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Godot's remote scene tree and debugger, and Chrome's own developer tools: a second window beside what it inspects, with live values, a table that sorts by a column's value and a profile that names what is slow. A person tuning a crowd of 2,000 finds the slow rule and the wrong value in under a minute. The look of the game is WP6's and is not judged again.",
       "items": [
         {
@@ -1107,7 +1107,7 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP29/mac-metal/20261204-100710/transcript.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md"
         },
         {
@@ -1119,7 +1119,7 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP29/chrome-webgpu/20261204-101029/transcript.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md"
         },
         {
@@ -1139,21 +1139,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "The Mac game keeps its old speed while the tools slider is dragged",
-          "item": "WP29.2",
-          "different": "The repaired history and continuous range work. A held drag of the stepped shared control sends no edit until pointer release.",
-          "repeat": false
-        },
-        {
-          "name": "The WebGPU game keeps its old speed while the tools slider is dragged",
-          "item": "WP29.3",
-          "different": "The repaired focused field and reverse panel updates work. A held drag originating in Tools sends no edit to the browser game until pointer release.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP32",

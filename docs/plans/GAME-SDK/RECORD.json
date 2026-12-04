@@ -3310,7 +3310,7 @@
         {
           "verdict": "fail",
           "commit": "ef41f2437a48ccf9828625983bcdcd5b85070e7d",
-          "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP29-review-2.md",
           "items": {
             "WP29.1": "pass",
             "WP29.2": "fail",
@@ -3348,6 +3348,34 @@
             "turns": 1
           },
           "at": "2026-12-04T09:04:50Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "c14c8b0519a2722daac1353e42e2ceddf59abd86",
+          "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md",
+          "items": {
+            "WP29.1": "pass",
+            "WP29.2": "pass",
+            "WP29.3": "pass",
+            "WP29.4": "pass"
+          },
+          "summary": "WP29 passes all four items. On Mac Metal and Chrome WebGPU, a single held drag changed crowd speed to 5, back to 2 and up to 7, with the rule and both panels agreeing at every stop before release. The debugger also exposed the slow rule and health outlier, retained consecutive committed reads and showed the position edit in submitted game frames.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 250076,
+            "cached": 9714816,
+            "output": 22311,
+            "turns": 1
+          },
+          "at": "2026-12-04T09:47:24Z"
         }
       ],
       "authorised": {
@@ -3385,6 +3413,13 @@
           "output": 279529,
           "turns": 7
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c14c8b0519a2722daac1353e42e2ceddf59abd86",
+        "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md",
+        "checked": "f6c24739fc4e066a2a06c785df28b3f2cb4d2e54",
+        "at": "2026-12-04T09:47:24Z"
       }
     },
     "WP32": {
