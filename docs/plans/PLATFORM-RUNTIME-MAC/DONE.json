@@ -194,7 +194,7 @@
     {
       "id": "WP5",
       "name": "The Mac window admits numbered frames while completed renders await timing readback",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback\u2019s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
       "depends_on": [
         "APPLE-PRESENTATION:WP21"
@@ -206,24 +206,36 @@
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib --no-tests=fail -E \"test(numbered_window_admission)\"",
           "ask": "Do the ordinary render actor and the admission tests exercise a free target with two pending reports, a fourth prospective report, an expired or served target, and resumption after a drain? Does each request retire its own target with the correct reason, with tick-only work progressing and the encode reserve observed?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md"
         },
         {
           "id": "WP5.2",
           "statement": "On the shipping path, the request trace distinguishes a timely fourth request refused with a render slot free and three reports outstanding from a refusal with both slots busy. Its target and the present-call times let WP17 identify whether the interval was served. SHOWCASE receives the shipping configuration and trace for WP8.6.",
           "target": "mac-metal",
           "ask": "Can the target and request be joined to dispatch lead, pending report count, busy slots and admission disposition, including a report-capacity refusal before drawable acquisition? For admitted work, do slot, submission, completion, timing report and present call join by identity? Does the WP8.6 handoff identify the release selection and cook and distinguish measured OS intervals from callback and report delivery times?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The handoff counts a present from a skipped refresh against the next request",
+          "item": "WP5.2",
+          "repeat": false
+        },
+        {
+          "name": "The numbered actor guard does not exercise controlled report delivery",
+          "item": "WP5.1",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

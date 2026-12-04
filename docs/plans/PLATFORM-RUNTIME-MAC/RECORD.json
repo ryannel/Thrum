@@ -325,7 +325,46 @@
     },
     "WP5": {
       "definitions": "b45ae33010c20ce18bd38d97e915073041e8ee4e7d64f4361338cb88deec0547",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d5404beba45836f49d6bfd85a75bc210172b70bd",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "The handoff counts a present from a skipped refresh against the next request",
+              "item": "WP5.2",
+              "repeat": false
+            },
+            {
+              "name": "The numbered actor guard does not exercise controlled report delivery",
+              "item": "WP5.1",
+              "repeat": false
+            }
+          ],
+          "summary": "The governed Mac window drew with two reports pending, refused a fourth with a render slot free, and resumed after a report drained. WP5 fails because the delivered audit credits a present call to the wrong refresh interval and the required actor guard still passes when the actor returns the wrong refusal reason.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 110276,
+            "cached": 5360640,
+            "output": 16002,
+            "turns": 1
+          },
+          "at": "2026-12-04T17:08:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
