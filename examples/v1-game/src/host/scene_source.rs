@@ -1607,6 +1607,7 @@ mod tests {
             cooked_rows: None,
             native_witness: thrum_render::synthetic::NativeWitness::Off,
             content: scene::GameContent::Grid,
+            exit_night_depth: false,
             #[cfg(feature = "proving")]
             exit_entities: crate::ExitEntities::Draw,
             valley_stars: true,
