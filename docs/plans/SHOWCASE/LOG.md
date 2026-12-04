@@ -472,3 +472,7 @@
   WP14 owns the lower-slope look after WP8. [Closeout evidence](../../../.orchestrate/evidence/SHOWCASE/WP10/closeout/README.md)
 
 - 2026-12-04 The owner asked, “Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land.” WP8 now waits on the six named owner packages and resumes from ed06237cfac9 with the earlier receipts. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+- 2026-12-04 Design review, Must Fix 1. The WP8 handoff labels WP10’s layout (`e97c2b1981d4`)
+  as historical. The resumed checkpoint has a different layout (`552bb1dfb470`) on the same flythrough.
+  WP8.8 now directs the builder to cite the exit build’s own receipts for equality with Direct and
+  the drawn publication on both Mac recipes and hardware Chrome. [WP8 handoff in the plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)

@@ -63,8 +63,11 @@ intervals for every submission, route positions and load belong with those captu
 [Motion on the built-in display](DESIGN.md#motion-on-the-built-in-display)
 
 Carry the checkpoint receipts forward with their build identities and repeat affected evidence where
-integration changes its subject. Complete WP8.8 on the claimed release, matching the layout, flythrough
-and publication to [WP10’s culling receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json).
+integration changes its subject. [WP10’s culling receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json)
+is historical evidence for its earlier layout. For WP8.8, cite receipts from the claimed exit build that
+identify its layout and flythrough. On Apple Metal, Portable Metal and hardware Chrome, the receipts
+must show that each culling arm matches Direct and draws the manifest hash and generation pinned by
+that flythrough.
 Retain the prior Chrome callback, full-screen and startup records at their measured revisions. Update the
 digest, README and maturity ledger with the final independent review and outstanding device evidence.
 WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 Hz remains due after V1.
