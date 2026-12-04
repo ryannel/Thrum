@@ -1589,3 +1589,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   The held ground and rock transition and the clear/hidden west stops were verified on Portable Metal, Apple Tile and hardware Chrome.
   The existing default and exact baselines are unchanged. [Target evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP20/README.md) ·
   [APPLE-TILE WP17 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP20/APPLE-TILE-WP17.md)
+
+- 2026-12-04 WP20 review repair traced the east rock face to a short blocker taking over the distant
+  ridge's filter radius. The opt-in filter now compares the two caster ranges independently. Portable
+  Metal, Apple Tile and hardware Chrome retained gradual dawn and dusk lighting, attached shadows
+  and both west disk states in the new held captures. The default is unchanged.
+  [Target captures and loaded-host cost](../../../.orchestrate/evidence/ATMOSPHERE/WP20/face/README.md)

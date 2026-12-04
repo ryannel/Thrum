@@ -1272,8 +1272,8 @@
           "statement": "On Mac Portable Metal and the Apple recipe regression control, the foreground rock and nearby ground light continuously through the held dawn and dusk transitions with ordinary surface shadows enabled. The west-facing stops show the Sun\u2019s disk clear of the ridge at 17.4 h and hidden behind it at 17.9 h.",
           "target": "mac-metal",
           "inspect": "1. With the WP20 candidate enabled, watch the held T2 dawn and dusk sequences at 1\u00d7. Does the lookout read as a naturally changing landscape at the work package bar? 2. Across both recorded solar windows, do the lit rock face and adjacent ground retain detail and change continuously through the stock brightness step? Do the sphere and rock keep their attached moving shadows? Compare consecutive scene-linear pairs at matching solar times with the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame. 3. With the same candidate enabled, inspect the two west-facing exit stops. Is the disk visible above the ridge at sunset-clear-sun (17.4 h)? At sunset-sun (17.9 h), does the ridge hide the disk while sky glow remains visible behind it?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP20/face/METAL.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md"
         },
@@ -1282,8 +1282,8 @@
           "statement": "On hardware Chrome, the foreground rock and nearby ground light continuously through the held dawn and dusk transitions with ordinary surface shadows enabled. The west-facing stops show the Sun\u2019s disk clear of the ridge at 17.4 h and hidden behind it at 17.9 h.",
           "target": "chrome-webgpu",
           "inspect": "1. With the WP20 candidate enabled, watch the held T2 dawn and dusk sequences at 1\u00d7. Does the lookout read as a naturally changing landscape at the work package bar? 2. Across both recorded solar windows, do the lit rock face and adjacent ground retain detail and change continuously through the stock brightness step? Do the sphere and rock keep their attached moving shadows? Compare consecutive scene-linear pairs at matching solar times with the ordinary reconstructed output. Retain the sequence clocks and crop deltas to distinguish a lighting change from a missing frame. 3. With the same candidate enabled, inspect the two west-facing exit stops. Is the disk visible above the ridge at sunset-clear-sun (17.4 h)? At sunset-sun (17.9 h), does the ridge hide the disk while sky glow remains visible behind it?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP20/face/CHROME.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP20-review.md"
         }
