@@ -29,12 +29,17 @@ def cargo(arguments, directory=ROOT, *, env=None):
 def document(crate, directory=ROOT, target=None):
     metadata = json.loads(cargo(["metadata", "--locked", "--offline", "--format-version", "1",
                                  "--no-deps"], directory))
-    kind, name = ("lib", crate) if target is None else target
+    package = next(p for p in metadata["packages"] if p["name"] == crate)
+    if target is None:
+        kind, name = "lib", next(t["name"] for t in package["targets"]
+                                 if set(t["kind"]) & {"lib", "proc-macro"})
+    else:
+        kind, name = target
     selection = ["--lib"] if kind == "lib" else ["--bin", name]
     # JSON output is unstable. Scope the opt-in to just the documented crate.
     # Build scripts can track RUSTC_BOOTSTRAP. Keep their fingerprints
     # apart from ordinary builds and from other crates' rustdoc runs.
-    env = dict(os.environ, RUSTC_BOOTSTRAP=crate.replace("-", "_"),
+    env = dict(os.environ, RUSTC_BOOTSTRAP=name.replace("-", "_"),
                CARGO_BUILD_BUILD_DIR=str(Path(metadata["build_directory"]) / "sdk-rustdoc" / crate))
     cargo(["rustdoc", "--locked", "--offline", "-p", crate, *selection, "--",
            "-Z", "unstable-options", "--output-format", "json",

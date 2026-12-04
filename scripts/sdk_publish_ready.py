@@ -170,7 +170,12 @@ def sandbox(folder):
 def installed(log, scratch, index, version, revision):
     mirror = scratch / "metal-pin.git"
     if not mirror.is_dir():
-        run(log, ["git", "clone", "--bare", "--depth=1", ROOT.as_uri(), mirror], scratch)
+        with tempfile.TemporaryDirectory(prefix="pin-", dir=scratch) as staged:
+            bare = Path(staged) / "mirror.git"
+            run(log, ["git", "init", "--bare", bare], scratch)
+            run(log, ["git", "fetch", "--depth=1", ROOT.as_uri(), revision], bare)
+            run(log, ["git", "update-ref", "HEAD", revision], bare)
+            bare.rename(mirror)
     assert not (mirror / "objects/info/alternates").exists()
     assert run(log, ["git", "rev-parse", "HEAD"], mirror).strip() == revision
     with tempfile.TemporaryDirectory(prefix="maker-", dir=scratch) as temporary:

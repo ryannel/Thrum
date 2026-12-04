@@ -367,7 +367,7 @@ impl<S: SceneType> Scene<S> {
     #[doc = scene_example!("Append rules in written order.", "fn advance(_: Tick) {}", "scene.rules(advance);")]
     ///
     /// Rules keep mutable gameplay state in resources or components so it can be rewound.
-    /// ```compile_fail,E0277
+    /// ```compile_fail,E0525
     /// use thrum::Scene;
     /// let mut scene = Scene::<()>::default();
     /// let mut score = 0;
