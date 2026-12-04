@@ -856,7 +856,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     wetness: None,
                     sun_path: None,
                     shadows,
-                    mapped_sun: crate::synthetic::scene_source::MappedSunFilter::StockGather,
+                    mapped_sun: crate::synthetic::scene_source::MappedSunFilter::WideGather,
                     sun: SunShadowMethod::Maps,
                     traced_lamps: false,
                     soft_sun: false,

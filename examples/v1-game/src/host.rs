@@ -125,12 +125,6 @@ pub struct GameSetup {
     pub sun_shadow_method: SunShadowMethod,
     /// Optional Sun cascade count and coarsest radius in metres.
     pub sun_shadow_profile: Option<(u32, f32)>,
-    #[cfg(feature = "proving")]
-    #[doc(hidden)]
-    pub extended_meter_storage: bool,
-    #[cfg(feature = "proving")]
-    #[doc(hidden)]
-    pub wide_sun_penumbra: bool,
     /// Prepare soft visibility for the traced Sun.
     pub sun_penumbra: bool,
     /// Opt-in geometry for Sun shadow captures in the exit scene.
@@ -211,10 +205,6 @@ impl Default for GameSetup {
             display_overlay: DisplayOverlay::Off,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_shadow_profile: None,
-            #[cfg(feature = "proving")]
-            extended_meter_storage: false,
-            #[cfg(feature = "proving")]
-            wide_sun_penumbra: false,
             sun_penumbra: false,
             #[cfg(feature = "proving")]
             sun_proof_geometry: crate::SunProofGeometry::Off,

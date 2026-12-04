@@ -344,20 +344,6 @@ impl SyntheticView {
         }
     }
 
-    /// Select the extended scene-storage range for valid incident metering.
-    /// Fixed exposure and invalid incident samples keep the prepared fallback scale.
-    /// # Errors
-    /// Refuses a view without an incident meter.
-    #[doc(hidden)]
-    pub fn with_extended_meter_storage(mut self) -> Result<Self, RenderError> {
-        let Some(ExposurePolicy::IncidentHorizontal { storage_floor, .. }) = &mut self.exposure
-        else {
-            return Err(RenderError::InvalidExposure);
-        };
-        *storage_floor = super::exposure::EXTENDED_METER_STORAGE_FLOOR;
-        Ok(self)
-    }
-
     /// Replace only the storage multiplier for a labelled reconstruction proof.
     /// # Errors
     /// Refuses values outside the renderer's positive storage scale range.

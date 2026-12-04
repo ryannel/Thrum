@@ -65,7 +65,7 @@ pub(super) fn constant_depth_maps(
 }
 
 pub(super) fn pipeline(device: &wgpu::Device, observer: &str) -> wgpu::ComputePipeline {
-    mapped_sun_pipeline(device, observer, false)
+    mapped_sun_pipeline(device, observer, true)
 }
 
 pub(super) fn mapped_sun_pipeline(
@@ -95,7 +95,7 @@ pub(super) fn mapped_sun_pipeline(
     let filter = if wide {
         MappedSunFilter::WideGather
     } else {
-        MappedSunFilter::StockGather
+        MappedSunFilter::LocalGather
     };
     let source = select_mapped_sun(source, filter);
     visibility_pipeline(device, source)

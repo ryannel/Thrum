@@ -101,7 +101,6 @@ fn assert_night_policy(
         compensation_ev: 0.0,
         max_ev100: 18.0,
         low_light_key: true,
-        storage_floor: PRE_EXPOSURE,
         medium_factor: [1.0; 3],
     };
     for (lux, expected, flags) in [(0.0, -12.0, 3), (0.000_671, -6.757, 0)] {
@@ -131,28 +130,27 @@ fn assert_extended_meter_storage(
     exposure: &ExposureResolve,
     light_buffers: [&wgpu::Buffer; 2],
 ) {
-    let stock = SyntheticView::default()
+    let metered = SyntheticView::default()
         .with_incident_exposure(0.0, -12.0, 18.0)
         .unwrap();
-    let candidate = stock.with_extended_meter_storage().unwrap();
-    let fixed = candidate.with_exposure(0.125).unwrap();
+    let fixed = metered.with_exposure(0.125).unwrap();
     let fallback = 1.0_f32 / 16_000.0;
     for (name, view, lux, want_scale, want_inverse, want_flags) in [
-        ("bright", candidate, 6250.0, 0.25 / 3000.0, 3000.0, 0),
+        ("bright", metered, 6250.0, 0.25 / 3000.0, 3000.0, 0),
         (
             "bright floor",
-            candidate,
+            metered,
             100_000.0,
             1.0 / 32768.0,
             48_000.0,
             0,
         ),
-        ("dim", candidate, 2.5, 0.25 / 1.2, 1.2, 0),
-        ("dim ceiling", candidate, 0.0, 64.0, 1.2 / 4096.0, 3),
+        ("dim", metered, 2.5, 0.25 / 1.2, 1.2, 0),
+        ("dim ceiling", metered, 0.0, 64.0, 1.2 / 4096.0, 3),
         ("fixed", fixed, 100_000.0, PRE_EXPOSURE, 8.0, 4),
         (
             "invalid",
-            candidate,
+            metered,
             f32::NAN,
             PRE_EXPOSURE,
             1.0 / fallback,
@@ -168,12 +166,16 @@ fn assert_extended_meter_storage(
             view.exposure_policy(fallback, true),
             values,
         );
+        // Change just the storage floor in the test packet to reproduce the
+        // old resolve. The ordinary view is the result under test.
+        let mut old: crate::records::Policy = bytemuck::cast(view.exposure_policy(fallback, true));
+        old.meter_storage_floor = PRE_EXPOSURE;
         let control = resolve(
             device,
             queue,
             exposure,
             light_buffers,
-            (if name == "fixed" { fixed } else { stock }).exposure_policy(fallback, true),
+            bytemuck::cast(old),
             values,
         );
         assert_eq!(result.flags, want_flags, "{name}: {result:?}");
@@ -434,7 +436,6 @@ fn gpu_meter_calibration_fixed_bits_bounds_zero_and_invalid_inputs() {
             min_ev100,
             max_ev100,
             low_light_key: true,
-            storage_floor: PRE_EXPOSURE,
             medium_factor: [1.0; 3],
         };
         for (direct, stops) in [

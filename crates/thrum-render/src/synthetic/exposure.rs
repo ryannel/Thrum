@@ -16,7 +16,7 @@ use crate::shader_constants::{EXPOSURE_INCIDENT, EXPOSURE_LOW_LIGHT};
 use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
 
-pub(super) const EXTENDED_METER_STORAGE_FLOOR: f32 = 1.0 / 32768.0;
+const METER_STORAGE_FLOOR: f32 = 1.0 / 32768.0;
 
 pub(super) const SAMPLE_BYTES: u64 = size_of::<crate::records::ExposureSample>() as u64;
 const POLICY_BYTES: u64 = size_of::<crate::records::Policy>() as u64;
@@ -75,7 +75,6 @@ pub(super) enum ExposurePolicy {
         /// Render dim scenes below mid-grey, as an incompletely adapted eye sees them.
         low_light_key: bool,
         medium_factor: [f32; 3],
-        storage_floor: f32,
     },
 }
 
@@ -100,7 +99,6 @@ impl ExposurePolicy {
             min_ev100,
             max_ev100,
             low_light_key: false,
-            storage_floor: PRE_EXPOSURE,
             medium_factor: [1.0; 3],
         })
     }
@@ -121,7 +119,6 @@ impl ExposurePolicy {
                 max_ev100,
                 low_light_key,
                 medium_factor,
-                storage_floor,
             } => (
                 fallback_inverse,
                 compensation_ev,
@@ -133,7 +130,7 @@ impl ExposurePolicy {
                     EXPOSURE_INCIDENT
                 },
                 medium_factor,
-                storage_floor,
+                METER_STORAGE_FLOOR,
             ),
         };
         bytemuck::cast(crate::records::Policy {

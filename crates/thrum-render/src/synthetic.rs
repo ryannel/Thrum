@@ -168,7 +168,6 @@ pub struct SyntheticScene {
     pub sun_shadow_method: SunShadowMethod,
     /// Prepare soft Sun visibility when the scene resolves to traced Sun shadows.
     pub sun_penumbra: bool,
-    wide_sun_penumbra: bool,
     /// Ask for hard shadows from the main view's local lights.
     pub lamp_shadows: bool,
     /// Ambient occlusion requested for this scene.
@@ -241,15 +240,6 @@ pub struct SyntheticMeshes {
 const MESH_COORDINATE_LIMIT: f32 = 1e30;
 
 impl SyntheticScene {
-    /// Prepare the opt-in wide mapped Sun filter. The selection belongs to
-    /// scene preparation and must survive replacement of the live camera sample.
-    #[doc(hidden)]
-    #[must_use]
-    pub fn with_wide_sun_penumbra(mut self) -> Self {
-        self.wide_sun_penumbra = true;
-        self
-    }
-
     pub(crate) fn ray_admission(&self, capabilities: &DeviceCapabilities) -> RayStructureSelection {
         capabilities.resolve_ray_structure(
             self.ray_structure
@@ -272,7 +262,6 @@ impl SyntheticScene {
             ray_structure: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_penumbra: false,
-            wide_sun_penumbra: false,
             lamp_shadows: false,
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
             sun_optical_depth: None,
@@ -350,7 +339,6 @@ impl SyntheticScene {
             sun_shadows: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_penumbra: false,
-            wide_sun_penumbra: false,
             lamp_shadows: false,
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
             camera_culling: CullMode::Direct,

@@ -745,10 +745,7 @@ impl PreparedSynthetic {
                     .map(crate::sun_path::SunPathTarget::source),
                 scene_source::SunShadows::from(shadow.is_some()),
                 shadow_selection,
-                scene_source::MappedSunFilter::for_backend(
-                    capabilities.adapter().backend,
-                    scene.wide_sun_penumbra,
-                ),
+                scene_source::MappedSunFilter::for_main_view(capabilities.adapter().backend),
                 (soft_sun.is_some(), ambient_selection.method),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),

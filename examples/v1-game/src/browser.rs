@@ -744,25 +744,10 @@ pub async fn create_route_game(
     clouds: Option<String>,
     haze: Option<String>,
     capture_weather: Option<String>,
-    extended_meter_storage: Option<bool>,
-    wide_sun_penumbra: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
-    let extended_meter_storage = extended_meter_storage.unwrap_or(false);
-    if extended_meter_storage && !exit {
-        return Err(js_error("extended meter storage requires the exit scene"));
-    }
-    let wide_sun_penumbra = wide_sun_penumbra.unwrap_or(false);
-    if wide_sun_penumbra && !exit {
-        return Err(js_error("wide Sun penumbra requires the exit scene"));
-    }
     #[cfg(not(feature = "proving"))]
-    if diagnostic_clouds == Some(true)
-        || haze.is_some()
-        || capture_weather.is_some()
-        || extended_meter_storage
-        || wide_sun_penumbra
-    {
+    if diagnostic_clouds == Some(true) || haze.is_some() || capture_weather.is_some() {
         return Err(js_error("diagnostic scenes require the proving build"));
     }
     let (extent, overlay) = crate::CameraRoute::declared(&route).map_err(js_error)?;
@@ -826,10 +811,6 @@ pub async fn create_route_game(
             },
             #[cfg(feature = "proving")]
             route_overlay: overlay,
-            #[cfg(feature = "proving")]
-            extended_meter_storage,
-            #[cfg(feature = "proving")]
-            wide_sun_penumbra,
             #[cfg(feature = "proving")]
             diagnostic_clouds: diagnostic_clouds.unwrap_or(false),
             clouds: cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?,

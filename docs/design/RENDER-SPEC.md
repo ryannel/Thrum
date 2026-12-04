@@ -475,7 +475,9 @@ cosine hemisphere integral. One GPU resolve after diffuse lighting computes
 `EV100 = clamp(log2(max(0.4*E_lux,1e-20))-compensation+key_offset,minEV,maxEV)`
 and `e=2^(-EV100)/1.2`. The optional low-light key uses actual measured lux.
 The cooked valley authors compensation 0 and bounds −12 to +18 EV100. A valid
-incident sample chooses `p=clamp(e/4,1/1024,64)`. All scene-colour writers and
+incident sample chooses `p=clamp(e_storage/4,1/32768,64)`, where `e_storage`
+is the meter gain before the additional low-light display grade. Fixed and
+invalid-meter samples keep `p=1/1024`. All scene-colour writers and
 the display read the same sample for that view. [Night design](../plans/ATMOSPHERE/DESIGN.md)
 This flat-receptor calibration follows [Filament's camera model](https://google.github.io/filament/main/filament.html#imagingpipeline/physicallybasedcamera)
 and [illuminance conversion](https://github.com/google/filament/blob/main/filament/src/Exposure.cpp); no implementation is copied.

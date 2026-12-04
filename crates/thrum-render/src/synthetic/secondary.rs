@@ -407,9 +407,8 @@ impl SecondaryPrepared {
                 .as_ref()
                 .map(crate::sun_path::SunPathTarget::source),
             shadows: prepared.shadow.is_some().into(),
-            mapped_sun: super::scene_source::MappedSunFilter::for_backend(
+            mapped_sun: super::scene_source::MappedSunFilter::for_secondary_view(
                 prepared.capabilities().adapter().backend,
-                false,
             ),
             sun: crate::capabilities::SunShadowMethod::Maps,
             traced_lamps: false,

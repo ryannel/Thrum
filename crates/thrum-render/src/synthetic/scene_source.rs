@@ -22,23 +22,31 @@ impl From<bool> for SunShadows {
     }
 }
 
-/// Prepared mapped Sun sources. Browser WebGPU needs scalar depth lookup
-/// and accumulation to preserve its retained coverage.
+/// Main views use angular coverage in the distant cascade. A secondary view
+/// has one local cascade and never reaches the distant-cascade operation.
+/// Browser WebGPU uses scalar depth lookup and accumulation.
 #[derive(Clone, Copy)]
 pub(crate) enum MappedSunFilter {
-    StockGather,
-    StockScalar,
+    LocalGather,
+    LocalScalar,
     WideGather,
     WideScalar,
 }
 
 impl MappedSunFilter {
-    pub(super) fn for_backend(backend: wgpu::Backend, wide: bool) -> Self {
-        match (backend == wgpu::Backend::BrowserWebGpu, wide) {
-            (false, false) => Self::StockGather,
-            (true, false) => Self::StockScalar,
-            (false, true) => Self::WideGather,
-            (true, true) => Self::WideScalar,
+    pub(super) fn for_main_view(backend: wgpu::Backend) -> Self {
+        if backend == wgpu::Backend::BrowserWebGpu {
+            Self::WideScalar
+        } else {
+            Self::WideGather
+        }
+    }
+
+    pub(super) fn for_secondary_view(backend: wgpu::Backend) -> Self {
+        if backend == wgpu::Backend::BrowserWebGpu {
+            Self::LocalScalar
+        } else {
+            Self::LocalGather
         }
     }
 }
@@ -344,7 +352,7 @@ pub(super) fn secondary_with_lighting(
 pub(super) fn select_mapped_sun(mut source: String, filter: MappedSunFilter) -> String {
     let scalar = matches!(
         filter,
-        MappedSunFilter::StockScalar | MappedSunFilter::WideScalar
+        MappedSunFilter::LocalScalar | MappedSunFilter::WideScalar
     );
     if scalar {
         let start = source.find("fn receiver_gap(").expect("mapped Sun filter");
@@ -361,8 +369,6 @@ pub(super) fn select_mapped_sun(mut source: String, filter: MappedSunFilter) -> 
         filter,
         MappedSunFilter::WideGather | MappedSunFilter::WideScalar
     ) {
-        // A runtime-uniform switch did not preserve the retained Metal bytes.
-        // Keep the proving code out of the stock shader module.
         let search = source
             .find("fn nearest_blocker(")
             .expect("mapped Sun search");
@@ -664,7 +670,7 @@ mod ambient_occlusion_selection {
                 wetness: None,
                 sun_path: None,
                 shadows: SunShadows::Disabled,
-                mapped_sun: MappedSunFilter::StockGather,
+                mapped_sun: MappedSunFilter::WideGather,
                 sun: SunShadowMethod::Maps,
                 traced_lamps: false,
                 soft_sun: false,
