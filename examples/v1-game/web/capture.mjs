@@ -13,6 +13,7 @@ const exitRecord = query.get('exit-record');
 const solarWindow = query.has('solar-window') ? JSON.parse(query.get('solar-window')) : null;
 const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
+const daySweep = query.get('day-sweep') === 'on';
 const detailedRecord = exitRecord || frameCost === 'detailed';
 const scene = query.get('scene') ?? 'day';
 const spriteScroll = scene === 'sprites-scroll';
@@ -30,6 +31,7 @@ const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
 const clouds = query.get('clouds') ?? 'off';
 const cloudView = query.has('cloud-view');
 const cloudSpool = cloudView && clouds === 'world-light-local-volumes' && mode === 'realtime';
+const exitSpool = query.has('exit-spool');
 const configuredExportSlots = Number(query.get('export-slots'));
 const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
 const exportSlots = (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
@@ -75,7 +77,7 @@ function drain() {
       reusablePixels.push(reply.pixels);
       if (reply.retries.length) (record.export_retries ??= []).push(...reply.retries);
       if (reply.error) throw new Error(reply.error);
-      if (spriteField || cloudSpool) metadata.rgba_sha256 = reply.rgba_sha256;
+      if (spriteField || cloudSpool || exitSpool) metadata.rgba_sha256 = reply.rgba_sha256;
     }) : uploadCapture(ordinal, image, retry => (record.export_retries ??= []).push(retry));
     const task = upload
       .catch(error => { exportError = String(error); }).finally(() => inflight.delete(task));
@@ -108,7 +110,7 @@ async function runCapture() {
   record.effective_route = route;
   record.scene = scene;
   if (useUploadWorker) {
-    uploadWorker = await startCaptureUploadWorker({ spool: cloudSpool });
+    uploadWorker = await startCaptureUploadWorker({ spool: cloudSpool || exitSpool });
     const bytes = route.render_extent[0] * route.render_extent[1] * (source === 'scene-linear' ? 8 : 4);
     for (let index = 0; index < exportSlots; index++) reusablePixels.push(new Uint8Array(bytes));
   }
@@ -183,6 +185,7 @@ async function runCapture() {
     if (!chartProof) game.route_render_scale(108);
     if (!game.enable_route_governor()) fail('the prepared capture route refused the governor');
   }
+  if (daySweep && !routeRecord) game.begin_exit_solar_sweep(route.origin_tick, route.origin_tick + route.keys.at(-1).tick);
   if (routeRecord) {
     const last = route.origin_tick + route.keys.at(-1).tick;
     if (exitRecord === 'day') game.begin_exit_solar_sweep(route.origin_tick, last);
@@ -409,6 +412,14 @@ async function runCapture() {
     if ((routeRecord || chartProof || governed || clouds !== 'off') && useAnimationFrame) opportunity.raf_ms = rafMs;
     if (control === 'off' && (scene === 'exit' || frameCost)) opportunity.presented = Number(game.presented());
     if (frameCost) opportunity.cost = JSON.parse(game.frame_cost_state());
+    if (frameCost === 'detailed' &&
+        opportunity.presented === (record.opportunities.at(-1)?.presented ?? record.initial_report.presented)) {
+      const prefix = 'Thrum Web skipped: ';
+      const misses = performance.getEntriesByType('mark').filter(mark => mark.name.startsWith(prefix));
+      opportunity.admission_skips = misses.filter(mark => mark.startTime >= requested)
+        .map(mark => mark.name.slice(prefix.length));
+      for (const mark of misses) performance.clearMarks(mark.name);
+    }
     record.opportunities.push(opportunity);
     if (detailedRecord) {
       const samples = JSON.parse(game.drain_exit_frame_timings());
@@ -441,6 +452,7 @@ async function runCapture() {
   }
   if (atmosphere === 'cost') record.haze_cost = JSON.parse(game.haze_cost());
   if (record.renderer_omissions || record.export_omissions || exportError) fail(`incomplete capture: renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);
+  if (exitSpool) await downloadSubmittedSpool(route.render_extent, 'exit-route.rgba');
   record.complete = true;
 }
 
