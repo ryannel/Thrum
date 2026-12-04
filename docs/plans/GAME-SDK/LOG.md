@@ -1490,3 +1490,8 @@
 - Entities shows the latest committed values even with an untouched field focused. A draft has its own displayed committed value, and the tick chooser retains consecutive reads without freezing the running game.
 - Settings takes its displayed values from the game even when a widget has focus, and continuous sliders retain fractional values. The native shortcut accepts mouse bindings as well as keyboard bindings. The book has a checked outside-game example that finds the slow rule and health outlier.
 - The named Mac Metal and Chrome WebGPU proofs passed, including the two-way settings checks and fixed T2 submissions. Both debugger runs found the outlier and the slow rule in under a second. No display-cadence claim. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP29/index.md#first-review-repairs)
+
+### WP29 second review repair
+
+- Tools sends slider input while the thumb is held. A slider keeps one outstanding edit and the newest unsent value, while its readout still shows the game's committed value. Releasing the pointer does not resend the setting.
+- The 2,000-enemy proofs on Mac Metal and Chrome WebGPU held one press through speeds 3 and 7. Both values reached the rule on their admitting ticks and appeared in both settings panels before release. Fixed T2 position captures and the profile-on/off checks still passed. This run did not measure physical display cadence. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP29/index.md#second-review-repair)

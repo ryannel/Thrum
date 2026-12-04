@@ -1105,8 +1105,8 @@
           "inspect": "Work the page yourself beside the running game of 2,000 enemies, with the page's window at the size a maker would keep beside a game. First, of the whole: does it read as a debugger beside a game, as Godot's remote scene tree and Chrome's own tools do, and could you tune this crowd with it? Then: 1. Starting from the page as it opens, do you find the planted slow rule from the profile in under a minute, without reading the game's source? 2. Told only that one enemy's health is wrong, and not which enemy or what its health should be, do you find it from the entities part in under a minute, by the value alone? 3. Do a picked entity's values keep up with the game while it runs, readable and steady, and does the page say which committed tick they are of? 4. When you change a field or drag a setting, does the game follow at once, and does the page show which settings are the world's and which this screen's? 5. With 2,000 entities listed, does the page stay quick to scroll, sort and filter, and does the game beside it stay smooth?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP29/mac-metal/20261204-100710/transcript.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md"
         },
@@ -1117,8 +1117,8 @@
           "inspect": "Work the page yourself beside the game's page in Chrome, each in a window of its own. First, of the whole: does it read as the same tool as beside the Mac window, with nothing missing or broken for a game in the browser? Then: 1. Does `F1` in the game's page open the tools and not the browser's own help? 2. Do a picked entity's values keep up with the game, and does the page say which committed tick they are of? 3. When you change a field or drag a setting, does the game's page follow at once? 4. With 2,000 entities listed, does the page stay quick to scroll, sort and filter, and does the game beside it stay smooth?",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP29/chrome-webgpu/20261204-101029/transcript.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP29-review.md"
         },
