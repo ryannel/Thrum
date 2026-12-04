@@ -915,3 +915,11 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   were recorded without a gate, and for WP17’s preliminary runs. Those four runs used 100% output
   scale. The exit take stopped at 300 ticks in a 560-frame replay. WP17 qualifies the complete
   flythrough. [Preliminary runs and scripts](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md)
+- 2026-12-04 WP23. The MetalFX working exposure now uses a quarter-gain texture and scalar
+  pre-exposure 428 without adding a full-frame pass. On M3 Max Metal, the clear setting Sun retained
+  18 RGB triplets at the 32 original positions in the display input, up from one. The ordinary and
+  diagnostic H=2 drawable bytes matched. Its display shoulder remains WP22's work.
+  D8.3 peaked at 0.149% on the storage step and 0.941% in the scrub. The prepared TAAU twin used the
+  same colour output binding and exposure, and matched independent TAAU's drawable exactly.
+  [Matched still and raw samples](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP23/README.md)
+  · [Exposure and rejection evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP23/RECONSTRUCTION.md)

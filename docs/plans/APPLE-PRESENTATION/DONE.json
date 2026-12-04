@@ -1416,7 +1416,7 @@
     {
       "id": "WP23",
       "name": "MetalFX delivers the clear setting Sun\u2019s gradient to the display pass",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "APPLE-TILE:WP17"
       ],
@@ -1427,8 +1427,8 @@
           "statement": "On M3 Max Metal, a matched T2 still at sunset-clear-sun delivers the scene\u2019s core gradient through the native MetalFX provider. The record pairs all 32 original positions across scene colour, post-MetalFX PreToneInput and the actual H=2 drawable, with their half-float words, GPU exposure and frame identities.",
           "target": "mac-metal",
           "inspect": "In the whole reconstructed sunset and a native-pixel crop, does the compact Sun retain a graded core over the valley? Decode the scene and post-MetalFX buffers at the retained coordinates with the submitted C07 exposure. Do the brighter and dimmer regions correspond spatially across the disk? Replay the capture audit against the December 4 failing capture and the repair. Does it reject the uniform 511.75 input and confirm the gradient on the repair? Verify the native provider ran, the frame identities match and the diagnostic arms reproduce the repaired build\u2019s ordinary H=2 drawable byte for byte.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP23/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1437,8 +1437,8 @@
           "statement": "The native repair returns scene-linear colour paired with the original resolved exposure. WP8\u2019s storage-step and scrub comparisons still pass, and a forced native rejection still delivers the prepared TAAU output.",
           "target": "mac-metal",
           "ask": "From the matched probe and the actual native encode, which colour or exposure operation restores the gradient? Trace any rescaling through to the display input. Do the repaired provider\u2019s submitted storage-step and scrub comparisons meet D8.3, and does the rejection witness identify TAAU supplying the same output binding and matching exposure? Verify these results on the repair with the shipping scene, meter and display arithmetic intact.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP23/RECONSTRUCTION.md",
           "verdict": "",
           "review": ""
         }
