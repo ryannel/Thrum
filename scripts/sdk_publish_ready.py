@@ -72,8 +72,8 @@ def check_archive(archive, name, version, workspace):
 
 
 def stage_args(index):
-    return ["--config", 'source.crates-io.replace-with="wp24"',
-            "--config", f'source.wp24.registry="{index}/package/"']
+    return ["--config", 'source.crates-io.replace-with="wp24-packaging"',
+            "--config", f'source.wp24-packaging.registry="{index}/package/"']
 
 
 def make_archives(log, scratch, index, packages, version, workspace, source_id):
@@ -192,7 +192,7 @@ def installed(log, scratch, index, version, revision):
                    TMPDIR=str(folder))
         isolate = sandbox(folder)
         prefix = folder / "installed"
-        run(log, [*isolate, "cargo", "install", "--debug", "--registry", "wp24",
+        run(log, [*isolate, "cargo", "install", "--debug", "--locked", *stage_args(index), "--registry", "wp24",
                   "--version", f"={version}", "--root", prefix, "thrum-cli"], folder, env)
         binary = prefix / "bin/thrum"
         assert os.fsencode(ROOT / "crates") not in binary.read_bytes()
