@@ -8,7 +8,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ### Needs you now
 
-- Nothing.
+- SHOWCASE WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written: Blocked: Needs Access, WP8.6: On the built-in display, the capture-off release game holds the ordinary 1920×1080 V1 window at 120 Hz in two takes of the populated exit flythrough. Both use the Apple recipe, the exit configuration and its cooked root, and the shipping windowed rate and output scale. The record lists every take with host load and retains every OS-reported presented interval from the first route tick to the last. (Unlock the Mac, wake the built-in display and keep it awake for one sitting. The agent launches, records and reviews; nothing else is needed. Batch it with any other module's attended items.). You approve it at the machine, in a visible run the lead starts
 
 ### Choices made for you
 
@@ -378,7 +378,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written (SHOWCASE WP8): In Progress · [plan](SHOWCASE/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - A key press opens a running game's tools beside it: entities, profiles and settings (GAME-SDK WP29): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP29-review.md)
 
@@ -474,10 +473,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A launch setting draws the valley below the window's pixel size and the display scales it to fill, with no hitch at the change (APPLE-PRESENTATION WP18), 27 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP18-review.md` (cleared)
 - Mist and fog banks reach the horizon, low cloud hides the hilltops, and a climbing camera passes into the cloud and out above it (CLOUDS WP15), 27 Nov · review `.orchestrate/evidence/CLOUDS/WP15-review.md` (cleared)
 - On a windless day the stream still reads as running water: its riffles are rough and glitter, its pools lie glassy, and foam forms below its ledges and behind its rocks and trails away downstream (RIVERS WP5), 27 Nov · review `.orchestrate/evidence/RIVERS/WP5-review.md` (cleared)
-- The camera goes under water: the waterline crosses the lens, and the surface overhead shows the sky through a bright window (WATERS WP15), 27 Nov · review `.orchestrate/evidence/WATERS/WP15-review.md` (cleared)
-- On the island a stream runs from a spring through a pool and a narrows to the lake, and a river runs from the lake to the sea; raise the lake and the river swells, and a float rides from the spring to the sea (RIVERS WP4), 27 Nov · review `.orchestrate/evidence/RIVERS/WP4-review.md` (cleared)
-- A footfall or a dropped stone in a puddle sends rings across it at the speed its depth gives, and they die at its edge and stop at a dry sill (PUDDLES WP8), 27 Nov · review `.orchestrate/evidence/PUDDLES/WP8-review.md` (cleared)
-- One command runs the same showcase on the Mac's Apple recipe, on its portable recipe and in Chrome, and each run says exactly what it ran (SHOWCASE WP7), 27 Nov · review `.orchestrate/evidence/SHOWCASE/WP7-review.md` (cleared)
 
 ## All modules
 
@@ -495,7 +490,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9 | Done 3 Dec |
-| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close | WP8 of 10 · In Progress |
+| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close | WP8 of 10 · Blocked: Needs Access |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP33 of 33 · Waiting: Held On Purpose |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
