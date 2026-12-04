@@ -2529,7 +2529,7 @@
         {
           "verdict": "fail",
           "commit": "b052136c17a0e8f54c11f99eb15e63de6ec42931",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review-1.md",
           "items": {
             "WP21.1": "fail",
             "WP21.2": "pass"
@@ -2558,6 +2558,32 @@
             "turns": 1
           },
           "at": "2026-12-04T09:37:33Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f3204cfa2d8b92c6969078398eb12a09e63ed03a",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "pass"
+          },
+          "summary": "WP21 passes both items. With two reports still pending and both renders complete, a numbered Mac request can now reuse a target while the oldest map remains held. The host refuses a fourth outstanding report, delivers samples in submission order, and accounts for abandoned work across device loss.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 113933,
+            "cached": 2222720,
+            "output": 7218,
+            "turns": 1
+          },
+          "at": "2026-12-04T10:24:54Z"
         }
       ],
       "authorised": {
@@ -2593,6 +2619,13 @@
           "output": 128827,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f3204cfa2d8b92c6969078398eb12a09e63ed03a",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md",
+        "checked": "5f487851c7fa9d7caf8206bd5189b564e092fd4d",
+        "at": "2026-12-04T10:24:54Z"
       }
     },
     "WP22": {

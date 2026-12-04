@@ -1384,7 +1384,7 @@
     {
       "id": "WP21",
       "name": "Numbered Mac submissions can deliver three ordered timing reports across two render slots",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The two-slot frame host and submission-order governor samples remain truthful with delayed timing delivery. The matched SHOWCASE traces distinguish report lag from rendering in flight.",
       "items": [
         {
@@ -1396,7 +1396,7 @@
           "ask": "Does the production admission path enforce the cap across active, deferred and retiring submissions, including a delayed oldest map and callbacks arriving out of order? Does the governor receive one correctly attributed result per completed submission, with timing refusal or loss explicit, using the existing query sets and prepared buffers?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP21/review-fix.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md"
         },
         {
@@ -1411,14 +1411,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Staggered map delivery keeps both completed render targets occupied",
-          "item": "WP21.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP22",
