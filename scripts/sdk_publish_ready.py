@@ -260,6 +260,7 @@ def sources(log, output, game, env, isolate, packages, sdk, version, target, pin
 def native(log, output, tool, game, env, activator, pinned):
     # The window reads capture requests from the maker's folder. Retain the
     # captures only after the sandboxed game has stopped using the handoff.
+    output.mkdir(parents=True, exist_ok=True)
     capture = game.parent / f"native-{output.parent.name}-{output.name}"
     capture.mkdir()
     live_log = output / "tool.log"
