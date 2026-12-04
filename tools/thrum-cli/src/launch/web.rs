@@ -21,7 +21,7 @@ const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
 const DEV_LIMIT: usize = 8 * 1024 * 1024;
 
-pub(crate) fn prerequisites(compiler: &std::ffi::OsStr) -> Result<()> {
+pub(crate) fn prerequisites(compiler: &std::ffi::OsStr, binding_version: &str) -> Result<()> {
     let target = Command::new(compiler)
         .args([
             "--print",
@@ -34,9 +34,16 @@ pub(crate) fn prerequisites(compiler: &std::ffi::OsStr) -> Result<()> {
     if !target.status.success() || !Path::new(library.trim()).is_dir() {
         return Err("missing the wasm32-unknown-unknown Rust target. Install it with rustup target add wasm32-unknown-unknown".into());
     }
-    let bindgen = Command::new("wasm-bindgen").arg("--version").output();
-    if !bindgen.is_ok_and(|output| output.status.success()) {
-        return Err("missing wasm-bindgen. Install it with cargo install wasm-bindgen-cli --version 0.2.129 --locked".into());
+    let install = format!("cargo install wasm-bindgen-cli --version {binding_version} --locked");
+    let bindgen = Command::new("wasm-bindgen")
+        .arg("--version")
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .ok_or_else(|| format!("missing wasm-bindgen. Install it with {install}"))?;
+    let version = String::from_utf8_lossy(&bindgen.stdout);
+    if version.split_whitespace().nth(1) != Some(binding_version) {
+        return Err(format!("the game resolved wasm-bindgen {binding_version}, but found {}. Install the matching tool with {install}", version.trim()).into());
     }
     Ok(())
 }
@@ -189,7 +196,7 @@ fn bind(wasm: &Path, root: &Path) -> Result<()> {
         .arg(wasm)
         .status()?;
     if !status.success() {
-        return Err("wasm-bindgen refused the game. Install the matching tool with cargo install wasm-bindgen-cli --version 0.2.129 --locked".into());
+        return Err("wasm-bindgen refused the game. See its error above".into());
     }
     Ok(())
 }

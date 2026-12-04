@@ -158,7 +158,7 @@ fn prepared_game<T>(
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
     if command.mode == Mode::Web {
-        launch::web::prerequisites(&compiler)?;
+        launch::web::prerequisites(&compiler, source::wasm_bindgen_version(&metadata, game)?)?;
     }
     let output = Path::new(rules::text(&metadata, "target_directory")?)
         .join("sdk")

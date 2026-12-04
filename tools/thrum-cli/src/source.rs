@@ -58,24 +58,32 @@ pub(super) fn backend(info: &Value, game: &Value) -> Result<&'static str, String
 }
 
 pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, String> {
-    let id = game["id"]
-        .as_str()
-        .ok_or("Cargo metadata omitted the game package ID")?;
+    resolved_dependency(info, game, is_sdk).ok_or_else(|| "the game must depend on thrum".into())
+}
+
+pub(super) fn wasm_bindgen_version<'a>(info: &'a Value, game: &Value) -> Result<&'a str, String> {
+    let sdk = resolved_thrum(info, game)?;
+    resolved_dependency(info, sdk, |name| name == "wasm-bindgen")
+        .and_then(|binding| binding["version"].as_str())
+        .ok_or_else(|| "Cargo did not resolve wasm-bindgen for the SDK's web runner".into())
+}
+
+fn resolved_dependency<'a>(
+    info: &'a Value,
+    parent: &Value,
+    matches_name: impl Fn(&Value) -> bool,
+) -> Option<&'a Value> {
+    let id = parent["id"].as_str()?;
     let node = info["resolve"]["nodes"]
-        .as_array()
-        .and_then(|nodes| nodes.iter().find(|node| node["id"] == id))
-        .ok_or("Cargo metadata omitted the game's resolution")?;
-    node["deps"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find_map(|dep| {
-            info["packages"]
-                .as_array()?
-                .iter()
-                .find(|package| package["id"] == dep["pkg"] && is_sdk(&package["name"]))
-        })
-        .ok_or_else(|| "the game must depend on thrum".into())
+        .as_array()?
+        .iter()
+        .find(|node| node["id"] == id)?;
+    node["deps"].as_array()?.iter().find_map(|dep| {
+        info["packages"]
+            .as_array()?
+            .iter()
+            .find(|package| package["id"] == dep["pkg"] && matches_name(&package["name"]))
+    })
 }
 
 /// Check before any operation that can cook, generate a file or build the game.
