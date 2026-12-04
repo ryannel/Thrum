@@ -1624,3 +1624,11 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` |
 
 - 2026-12-04 The integrated WP8 sweep reproduced dawn and dusk steps on ordinary submission intervals after WP20. WP21 repairs moonless ground depth and WP22 isolates the two transitions on the full-rate release. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+
+- 2026-12-05 WP21 traced moonless depth loss to nearly cancelling aerial transmission and in-scatter, then to the camera floor.
+  The selectable candidate restores separation with the prepared finite night air column and the incident camera, without changing
+  the terminal profile or holding a second aerosol chart. Builder-inspected T2 night, twilight and noon passed on Apple Metal
+  at H=2, Portable Metal SDR and hardware Chrome. The center-right crest is the softest layer, and sphere contact remains with
+  SHOWCASE. The stock path and exact reference bytes stay in place.
+  [Target evidence and loaded Metal cost](../../../.orchestrate/evidence/ATMOSPHERE/WP21/README.md) ·
+  [APPLE-TILE WP18 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP21/APPLE-TILE-WP18.md)

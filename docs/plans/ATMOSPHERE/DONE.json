@@ -1294,7 +1294,7 @@
     {
       "id": "WP21",
       "name": "The moonless exit shows depth from the near ground to the ridge",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2 for a dark open-country night with readable layers of land beneath a starry sky.",
       "items": [
         {
@@ -1302,8 +1302,8 @@
           "statement": "The near ground, middle slope and far ridge read at different depths on Apple Metal at H=2 and Portable Metal in SDR. Record: matched night, twilight and noon T2 fixed views.",
           "target": "mac-metal",
           "inspect": "1. At player size, does night-upslope on Apple Metal at H=2 and Portable Metal in SDR read as a moonless valley with land receding into distance? 2. Can the viewer place a near prop against its ground, distinguish the middle slope and follow the distant ridge? 3. Do the stars, horizon gradient and dark balloons remain distinct, and do the twilight and noon controls preserve their lighting? Inspect native ground crops alongside the whole frames.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP21/README.md#submitted-target-views",
           "verdict": "",
           "review": ""
         },
@@ -1312,8 +1312,8 @@
           "statement": "The near ground, middle slope and far ridge read at different depths on hardware Chrome SDR. Record: matched night, twilight and noon T2 fixed views.",
           "target": "chrome-webgpu",
           "inspect": "1. At player size, does night-upslope on hardware Chrome SDR read as a moonless valley with land receding into distance? 2. Can the viewer place a near prop against its ground, distinguish the middle slope and follow the distant ridge? 3. Do the stars, horizon gradient and dark balloons remain distinct, and do the twilight and noon controls preserve their lighting? Inspect native ground crops alongside the whole frames.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP21/README.md#submitted-target-views",
           "verdict": "",
           "review": ""
         }

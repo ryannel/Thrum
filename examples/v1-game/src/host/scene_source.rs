@@ -51,7 +51,7 @@ struct ExitNight {
 
 impl ExitNight {
     fn new(toward_sun_y: f32, enabled: bool) -> Self {
-        // Leave the nautical-twilight stop on the stock path. Join both
+        // Leave the authored twilight stop on the stock path. Join both
         // endpoints with zero slope so a running sky does not switch profiles.
         const NAUTICAL_END: f32 = -0.207_911_69; // sin(-12 degrees)
         const ASTRONOMICAL_END: f32 = -0.309_017; // sin(-18 degrees)

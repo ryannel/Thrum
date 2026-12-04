@@ -3351,6 +3351,13 @@
     {
       "id": "E1.atmosphere",
       "name": "Atmosphere and sky",
+      "moonless_exit_depth_evidence": {
+        "implementation": "ATMOSPHERE WP21 adds a default-off exit night calibration for the finite aerial column and incident exposure. The terminal sky profile and the shared transmittance and irradiance remain unchanged.",
+        "correctness": "Matched Portable Metal term probes locate the lost contrast after aerial transmission and in-scatter, with a second loss at the stock camera floor. Native stock bytes and the noon and twilight controls matched. Chrome fixed controls preserved the meter and appearance at independently settled ordinals.",
+        "visuals": "Builder inspected matched 1280 × 720 night, twilight and noon T2 whole frames and native-pixel crops on Apple Metal H=2, Portable Metal SDR and Chrome WebGPU SDR. The near prop and middle slope read at player size and the distant crest stays traceable, with low contrast at the center-right horizon. Independent package review remains separate.",
+        "device": "Portable Metal held-night A/B/B/A and a matched fixed twilight-to-night ramp under shared host load. No extra chart dispatches on the ramp. No sustained cadence or performance improvement claimed.",
+        "record": "../../.orchestrate/evidence/ATMOSPHERE/WP21/README.md"
+      },
       "scope": "selectable",
       "design": "modules/ENVIRONMENT.md",
       "decision": "selected",
