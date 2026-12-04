@@ -1064,7 +1064,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP22.1",
@@ -1072,8 +1072,8 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_caller_inputs_take_fallback",
           "ask": "Does the package-directory run show both cold writes, warm reads of the same keys and the following cache admission? Do the explicit river and cooked-store cases resolve as before? For one singleton builder worktree and the _MERGE-BATCH verifier, trace the legacy-only fallback to the checkout used by subsequent ordinary merges. Does each route's next otherwise eligible configured invocation show the candidate running cold or warm in the detached cache? In the additional-file case, do the before and after contents match and does the configured invocation report the ordinary check's caller-local verdict?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/river-proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1082,8 +1082,8 @@
           "statement": "On both predeclared Mac transitions, WP21 falls back solely for the legacy river-product directory and WP22 enters the warm detached cache. The river keys and bytes, required guards, workspace features, selected cases and verdict rules match between arms. Summed over the workspace and water-package builds, Cargo compiles fewer distinct package/version pairs through first test dispatch on WP22.",
           "ask": "Do the matched predecessor, bases, candidates, river product digests and cutover helper establish which change restored reuse? Trace both routes and compare required guards and selected case identities on each transition. From the four original build logs, recount the two rows using the design's Cargo measure. Does the total fall after including the package transition's rebuilds? Are unreached guards, assertions, exhausted retries, supervisor errors and the unlaunched stock repeat retained with their actual outcomes?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md",
           "verdict": "",
           "review": ""
         },
@@ -1093,8 +1093,8 @@
           "check": "cd scripts && python3 -m unittest test_merge_window",
           "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector\u2019s active window to the first main push enabling the qualified change.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/retention-proof.md",
           "verdict": "",
           "review": ""
         }

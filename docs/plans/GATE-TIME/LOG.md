@@ -457,3 +457,12 @@
   This requalifies the historical WP14 policy without changing WP17's subsequent merge overlap rule.
   [Runner inspection](../../../.orchestrate/evidence/GATE-TIME/WP14/runner-inspection.md) ·
   [Loaded qualification](../../../.orchestrate/evidence/GATE-TIME/WP14/record.md).
+
+- 2026-12-05 WP22 requalification after the plan reset. The production implementation and its review
+  repairs were already on main. Recovered both production cutover traces and the collector markers.
+  Recounted the original four Mac Cargo logs through first dispatch: 329 + 1 pairs on stock and
+  34 + 36 with the change. The caller-local verdict and window-expiry fixtures passed on the current
+  Mac checkout. The failed historical trials remain build evidence, not successful checks.
+  [Caller](../../../.orchestrate/evidence/GATE-TIME/WP22/river-proof.md) ·
+  [Cargo](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md) ·
+  [Retention](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md)
