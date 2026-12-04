@@ -38,6 +38,21 @@ fn aerosol(range: f64, exponent: f64) -> thrum_render::atmosphere::Aerosol {
         .expect("committed aerosol")
 }
 
+fn exit_incident_policy(sun_y: f32, night_exposure: bool) -> (f32, f32) {
+    let daylight = (sun_y / 0.65).clamp(0.0, 1.0);
+    // Admit more gain for deep night, outside the daylight and twilight range.
+    // Blend in solar elevation, without aliasing the clock or stepping the meter.
+    let night = if night_exposure {
+        const NAUTICAL_END: f32 = -0.207_911_69; // sin(-12 degrees)
+        const ASTRONOMICAL_END: f32 = -0.309_017; // sin(-18 degrees)
+        let t = ((sun_y - NAUTICAL_END) / (ASTRONOMICAL_END - NAUTICAL_END)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    } else {
+        0.0
+    };
+    (1.15 * daylight - 0.6 + 1.4 * night, -5.1 - 2.9 * night)
+}
+
 fn atmosphere_lighting(
     sun: crate::environment::SunSample,
     camera_altitude_m: f32,
@@ -432,6 +447,7 @@ pub struct GameScene {
     pub(super) cooked_rows: Option<thrum_asset_gpu::rows::CookedRows>,
     native_witness: thrum_render::synthetic::NativeWitness,
     content: GameContent,
+    exit_night_exposure: bool,
     #[cfg(feature = "proving")]
     exit_entities: crate::ExitEntities,
     valley_stars: bool,
@@ -790,6 +806,7 @@ impl GameScene {
             },
             cooked_rows: None,
             content: setup.content,
+            exit_night_exposure: setup.exit_night_exposure,
             #[cfg(feature = "proving")]
             exit_entities: setup.exit_entities,
             valley_stars: !setup.content.is_field() && setup.valley_stars,
@@ -1242,8 +1259,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 // camera in daylight, and cap its gain under moonless airglow.
                 // All views still meter the incident light from their own scene.
                 let (compensation, min_ev) = if self.content == GameContent::Exit {
-                    let daylight = (sun.toward_sun[1] / 0.65).clamp(0.0, 1.0);
-                    (1.15 * daylight - 0.6, -5.1)
+                    exit_incident_policy(sun.toward_sun[1], self.exit_night_exposure)
                 } else {
                     (0.0, -12.0)
                 };
@@ -1266,6 +1282,28 @@ mod tests {
     use crate::{camera::SceneCamera, environment::DayCycle};
     use thrum_core::StableId;
     use thrum_render::synthetic::{DisplayOverlay, FrameLighting, SdrToneMap, SyntheticView};
+
+    #[test]
+    fn exit_night_exposure_keeps_twilight_and_day_policy_and_eases_into_deep_night() {
+        let policy = super::exit_incident_policy;
+        assert!(!crate::GameSetup::default().exit_night_exposure);
+        for sun_y in [-0.207_911_69, -0.08, 0.0, 0.65, 1.0] {
+            assert_eq!(policy(sun_y, true), policy(sun_y, false));
+        }
+        let stock = policy(-1.0, false);
+        let full = policy(-1.0, true);
+        let eased = policy(-0.25, true);
+        assert!(full.0 > eased.0 && eased.0 > stock.0);
+        assert_eq!(full, policy(-0.4, true));
+        assert!(full.1 < eased.1 && eased.1 < stock.1);
+        let mut previous = stock.1;
+        for step in 1_u16..=100 {
+            let (_, limit) = policy(-0.2 - f32::from(step) / 800.0, true);
+            assert!(limit <= previous && previous - limit < 0.05);
+            previous = limit;
+        }
+        assert_eq!(previous, full.1);
+    }
 
     #[test]
     #[cfg(feature = "proving")]

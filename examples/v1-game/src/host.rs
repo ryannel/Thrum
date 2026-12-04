@@ -121,6 +121,8 @@ pub struct GameSetup {
     /// Initial display diagnostic; TemporalInputs also prepares stored reconstruction inputs.
     #[cfg(feature = "proving")]
     pub display_overlay: DisplayOverlay,
+    /// Opt in to the exit camera's deeper incident-exposure range at night.
+    pub exit_night_exposure: bool,
     /// Main view's Sun shadow method.
     pub sun_shadow_method: SunShadowMethod,
     /// Optional Sun cascade count and coarsest radius in metres.
@@ -203,6 +205,7 @@ impl Default for GameSetup {
             reconstruction: GameReconstruction::Off,
             #[cfg(feature = "proving")]
             display_overlay: DisplayOverlay::Off,
+            exit_night_exposure: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_shadow_profile: None,
             sun_penumbra: false,
