@@ -73,6 +73,9 @@ impl DevFrames {
     }
 }
 
+#[cfg(all(feature = "dev", target_os = "macos"))]
+struct FocusOnOpen;
+
 pub(super) struct Hosted {
     game: Option<TestGame>,
     assets: Assets,
@@ -86,7 +89,7 @@ pub(super) struct Hosted {
     #[cfg(feature = "dev")]
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(all(feature = "dev", target_os = "macos"))]
-    dev_front: bool,
+    dev_front: Option<FocusOnOpen>,
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
     tools_url: Option<String>,
     #[cfg(feature = "ui")]
@@ -158,7 +161,7 @@ impl Hosted {
                 .flatten()
                 .map(|key| (key, false)),
             #[cfg(all(feature = "dev", target_os = "macos"))]
-            dev_front: false,
+            dev_front: None,
             #[cfg(all(feature = "dev", target_arch = "wasm32"))]
             tools_url: None,
             #[cfg(feature = "dev")]
@@ -186,7 +189,7 @@ impl Hosted {
 
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn request_window_focus(&mut self) {
-        self.dev_front = true;
+        self.dev_front = Some(FocusOnOpen);
     }
 
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
@@ -550,7 +553,7 @@ impl Game for Hosted {
 
     #[cfg(all(feature = "dev", target_os = "macos"))]
     fn wants_window_focus(&self) -> bool {
-        self.dev_front
+        self.dev_front.is_some()
     }
 
     #[cfg(feature = "dev")]
