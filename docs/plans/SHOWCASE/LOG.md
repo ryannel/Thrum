@@ -479,3 +479,8 @@
   on every submitted frame of each Mac recipe and at the six Chrome checkpoints, and requires the
   drawn manifest hash and generation from each arm, including Direct.
   [WP8 handoff in the plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)
+
+- 2026-12-04 WP8 integrated retake on `6212c6c7f46a`. Both windowed Apple routes, both full-screen routes and startups,
+  visible Chrome startup and flythrough, and all three culling oracles have target receipts. The visual review
+  still sees the SDR Sun plateau, the low-Sun lighting steps and weak night depth. The headroom-two Apple disk
+  retains detail. [V1 exit record](../../../.orchestrate/evidence/SHOWCASE/V1-EXIT.md)

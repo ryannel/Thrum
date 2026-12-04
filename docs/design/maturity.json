@@ -146,6 +146,24 @@
     },
     "evidence": ".orchestrate/evidence/RENDER-2D/WP7/README.md"
   },
+  "showcase_v1_exit": {
+    "scope": "G7 assembled exit on Mac Apple Tile, Mac Portable and hardware Chrome WebGPU",
+    "implementation": "The shared cooked exit has six stops, an authored flythrough and a held solar day-cycle route with 8,500 grounded props and 1,500 looped balloons. T2 captures submitted images. Mac Apple selects MetalFX, EDR and the governor. Mac Portable selects TAAU and SDR with the governor off. Chrome selects TAAU, SDR and the governor.",
+    "functional_validation": "The integrated three-row captures and culling arms drew the pinned generation-1 publication. Each native culling arm preserved 1,351 frames. Hardware Chrome matched Direct at six checkpoints. The closing prerequisites passed.",
+    "experienced_quality": "Apple headroom two retains a graded clear-Sun disk. Mac Portable and Chrome flatten its SDR core after scene storage, which APPLE-PRESENTATION and APPLE-TILE should address. The night ground lacks depth and the held-day sequence retains low-Sun steps on all three rows. ATMOSPHERE owns follow-up on night lighting and the solar transitions. SHOWCASE owns the weak sphere contact cue. APPLE-PRESENTATION and PLATFORM-RUNTIME-WEB should investigate Chrome distant edge flicker. The visual review remains open. SHOWCASE WP12 owns the close form of the rock west of the lookout, including the cliff-top transition and wash banks. SHOWCASE WP14 owns the strings of isolated stones on nearly uniform sand during ordinary departure.",
+    "device": {
+      "mac-metal": "The two Apple windowed takes requested unforced 120 Hz at 1920 × 1080 backing and drawable with 100% unforced output. Qualified OS-presented cadence was 119.734 and 119.956 Hz. The isolated deferrals followed handoff and did not recur at the same route positions. At full screen both recipes requested unforced 60 Hz with 3456 × 2234 backing and drawable and 100% unforced output. Apple achieved 59.401 Hz, Portable 49.828 Hz. Both startup records reach the cooked exit. Gemini ran during measurement. APPLE-PRESENTATION WP17 owns the post-V1 full-screen 120 Hz run at the 67% output floor.",
+      "chrome-webgpu": "Hardware Chrome on the M3 Max records visible-window startup and the full exit route on the built-in panel. The page callback clock has a median interval of 8.3 ms and three investigated longer startup intervals. Gemini ran during measurement.",
+      "ios-sim": "Function of the thin simulator shell only. The populated exit did not run there. Mac Apple Tile may be cited as proxy:iphone."
+    },
+    "not_run": [
+      "Physical iPhone: handset frame pacing, sustained cost, touch-to-display latency and exit appearance",
+      "Display other than the built-in panel: cadence, density changes, EDR appearance and external-output latency",
+      "Sustained thermal run: steady-state cadence and quality-governor behavior at thermal saturation",
+      "Non-Apple hardware: portable performance, driver behavior and visual parity on other GPUs"
+    ],
+    "evidence": ".orchestrate/evidence/SHOWCASE/V1-EXIT.md"
+  },
   "showcase_wp10": {
     "scope": "Readable scatter and drifting balloon flights in the populated exit",
     "implementation": "The retained exit candidate places 8,500 grounded props and preserves 1,500 bounded balloon loops. Only the two close standing rocks sample the authored row base colour. The five mesh rows total 479,448 prop triangles within the 480,000-triangle tier. The three exit routes pin the selected generation-one publication. The terrain, Ground weather witnesses and six presets are unchanged.",
