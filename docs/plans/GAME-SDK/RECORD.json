@@ -2795,7 +2795,72 @@
     },
     "WP24": {
       "definitions": "456330dfc9f889f825134832d7585c5aff76b722078f6d940a8513e7c823cdd4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d6070d3fe95ec691d2aa4786de1dc9883818ed75",
+          "review": ".orchestrate/evidence/GAME-SDK/WP24-review.md",
+          "items": {
+            "WP24.1": "fail",
+            "WP24.2": "fail",
+            "WP24.3": "pass",
+            "WP24.4": "pass",
+            "WP24.5": "fail",
+            "WP24.6": "fail"
+          },
+          "findings": [
+            {
+              "name": "Portable lockfile hides the pinned-backend recovery instructions",
+              "item": "WP24.2",
+              "repeat": false
+            },
+            {
+              "name": "The Mac reference requires Xcode headers on the docs.rs build host",
+              "item": "WP24.6",
+              "repeat": false
+            },
+            {
+              "name": "Versioned engine dev-dependencies escape the exact-version guard",
+              "item": "WP24.5",
+              "repeat": false
+            },
+            {
+              "name": "Internal package pages omit their relationship to Thrum",
+              "item": "WP24.1",
+              "repeat": false
+            },
+            {
+              "name": "Web launch requires the Mac patch table",
+              "repeat": false
+            },
+            {
+              "name": "The repository guard accepts a range for wgpu",
+              "repeat": false
+            },
+            {
+              "name": "The release package name has independent authorities",
+              "repeat": false
+            }
+          ],
+          "summary": "The packaged 2D game installs and steers on the M3 Max and in Chrome under both supplied manifests. A maker starting on the portable backend can hit a lockfile conflict that hides the required patch instructions, and the web command applies a Mac-only prerequisite. The review also found release-page, manifest-guard and docs.rs build defects.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 166265,
+            "cached": 11353088,
+            "output": 24913,
+            "turns": 1
+          },
+          "at": "2026-12-04T16:58:57Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 7 Must Fix ",
