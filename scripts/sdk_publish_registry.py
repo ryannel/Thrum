@@ -34,7 +34,7 @@ def index_path(name):
     return f"{name[:2]}/{name[2:4]}/{name}"
 
 
-def package_index(archive, use_crates_io):
+def package_index(archive, release_index=None):
     with tarfile.open(archive, "r:gz") as tar:
         manifest = tomllib.loads(tar.extractfile(f"{archive.stem}/Cargo.toml").read().decode())
     package = manifest["package"]
@@ -51,7 +51,8 @@ def package_index(archive, use_crates_io):
                     "req": dependency["version"], "kind": kind, "target": target,
                     "default_features": dependency.get("default-features", True),
                     "features": dependency.get("features", []), "optional": dependency.get("optional", False),
-                    "registry": CRATES_IO if use_crates_io and not name.startswith("thrum-") else None,
+                    "registry": (release_index if name.startswith("thrum-") else CRATES_IO)
+                    if release_index else None,
                 })
     return {
         "name": package["name"], "vers": package["version"], "deps": deps,
@@ -97,7 +98,8 @@ def serve(cargo_home, archives_folder, version, port=0):
                 return None
             file = archives_folder / f"{name}-{version}.crate"
             if file.is_file():
-                return (json.dumps(package_index(file, use_crates_io=not staging)) + "\n").encode()
+                release_index = None if staging else f"sparse+http://127.0.0.1:{self.server.server_port}/release/"
+                return (json.dumps(package_index(file, release_index)) + "\n").encode()
             cached = index_cache / index_path(name)
             if staging and cached.is_file():
                 return b"\n".join(line for line in cached.read_bytes().split(b"\0")

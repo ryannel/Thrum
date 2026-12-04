@@ -3635,6 +3635,8 @@ dependencies = [
  "tracing",
  "web-time",
  "wgpu",
+ "wgpu-core",
+ "wgpu-hal",
 ]
 
 [[package]]
