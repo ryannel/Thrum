@@ -1531,3 +1531,6 @@
 - 2026-12-04 Planned WP34 before WP13. The cross-target log for `5696989aeb75` shows the Windows compiler rejecting `sha2-asm 0.6.4`. WP24 commit `efdd452dcd48` enabled that dependency through the default qualification-compression feature. WP34 checks the resolved targets, the full cross-target script and WP24’s packaged release paths. The next two packages now have items in their existing order, WP13 for saves and recordings and WP5 for the ticketed match.
 
 - 2026-12-04 WP29 delivered the tools page, followed by WP32’s MCP client and WP24’s versioned packages. Before WP24, outside games selected the SDK by Git revision.
+
+- 2026-12-04 Revised WP13’s save and replay cases, WP5’s match cases and WP34’s Mac capture guard.
+  Clarified emitter and play request counts in the shared audio output. [Changes for all eight review findings](../../../.orchestrate/evidence/GAME-SDK/design-revision-88511e9f2dd3.md)

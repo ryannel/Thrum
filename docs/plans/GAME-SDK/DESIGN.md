@@ -2141,9 +2141,10 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 - **A recording holds each input at the committed tick that admitted it**
   ([the two counts](#4-scenes-phases-time-and-pause)). That keeps which inputs were admitted together, and
   how many paused ticks the run committed, as a gap in the numbers and never as a wait. A replay commits
-  the same ticks, the empty ones without waiting on a clock, so it ends at the run's committed tick with
-  the run's digest, and equals it at every committed tick between. After a change to the rules it replays
-  the same input against the new rules, which is what makes it a test that a level is still beatable.
+  the same ticks, the empty ones without waiting on a clock. With the original rules it reproduces the
+  digest at every committed tick through the end. When a rule edit keeps the recorded inputs compatible,
+  `play_recording` applies them at those ticks under the new rules. The maker can then ask whether the
+  recorded jumps still clear the level.
 - **A picture.** `cargo play --shot <file>` runs a game offscreen for a number of ticks, under a recording if
   one is given, and writes the frame the engine submitted, through [T2 capture](../T2-CAPTURE/DESIGN.md). It
   needs no screen and no permission.
@@ -2835,19 +2836,19 @@ Needs the engine module [`AUDIO`](../ARCHITECTURE.md#track-7-the-game-sdk). No a
 proves what was played and that it reaches the mix, and how it sounds is the owner's to judge, in WP19.*
 
 In two-player local play, [SPLIT-SCREEN WP3](../SPLIT-SCREEN/DESIGN.md#local-input-and-sound-wp2-and-wp3)
-adds live pitch to `Shown<Sound>`. Both players hear one loop per sounding entity through the shared output.
+adds live pitch to `Shown<Sound>`. The shared output has one emitter per sounding entity.
 The screen whose camera the game selects as the C11 listener supplies the volume and pitch for **both**
 players' engines, including loops routed as unpositioned local feedback. Each frame, the entity's `Sound`
 supplies the defaults and only that screen's `Shown<Sound>` overrides apply. For example, if that screen
-turns up a boosting craft and the other screen turns it down, both players hear the louder setting in
-either viewport order. Positioned sounds also take their pan and distance falloff from the selected listener.
+turns up a boosting craft and the other screen turns it down, the emitter uses the louder setting in either
+viewport order. Positioned sounds also take their pan and distance falloff from the selected listener.
 
 Sound is presentation. A rule cannot take `Audio`, and nothing heard changes the world. There are three forms,
 and each has an owner, so nothing leaks:
 
-- **A sound that happens** is played by a frame function on an event, as a burst is drawn. A predicted event
-  is heard once. On a shared output, two screens observing the same event produce one voice for each
-  distinct play authored for that event.
+- **A sound that happens** is played by a frame function on an event, as a burst is drawn. For each distinct
+  play authored for an event, the shared output receives one play request, including when two screens
+  observe the event or a predicted event is later confirmed.
 - **`.limit(n)` bounds how many voices of one sound play at once, and never how many start.** A play asked
   for while `n` voices of that sound are sounding is dropped, and one asked for once a voice has ended
   plays. So forty hits spread through a second with a sound a second long are four voices and thirty-six
@@ -6004,21 +6005,25 @@ first work package that has everything it uses, so no item waits on a later one.
   digest; a game with no `rules` module refused by `play_recording` with the step to take; two recordings of
   one run alone that differ only in a pause, during which two commands are admitted in one tick in the first
   and in successive ticks in the second: a rule marked `.even_when_paused()` counts one run in the first
-  and two in the second, and each recording replays to its own run's digest at every committed tick; a
-  recording of a run stepped through ten paused ticks that admit nothing, whose replay ends at the same
-  committed tick with the same digest; a capture defined outside the `rules` module refused at startup, and a `Save` whose
-  conversion from its older type is written outside it refused by the check; a save written by one build's
-  type and restored by its successor's; two save types in one game,
-  each request reaching its own capture; a save asked for from a pause menu alone, during a jump, whose
-  capture takes `Random` and keeps one draw, written with the menu still open and no tick stepped, the
+  and two in the second. The recording of each run reproduces its digest at every committed tick. Rebuild
+  with the marked rule's increment changed from one to two. With that new rules digest, `play_recording`
+  consumes the original recording of the two commands admitted together and ends at its recorded tick with
+  a count of two. A run stepped through ten empty paused ticks replays to its ending committed tick and
+  digest. Startup refuses a capture defined outside the `rules` module. The rules check refuses a
+  `Save` whose version conversion is defined outside that module. A successor build restores a save
+  written by its predecessor. In a game with two registered save types, each request reaches its own
+  capture. A solo player asks for a save from a pause menu during a jump. Its
+  capture takes `Random` and keeps one draw. The save is written with the menu still open and no tick stepped, the
   committed tick and the digest the same before and after, the hero in the air when it is restored, the
   draw the file holds the one `TestGame::save` returns for that world, and, beside the same run with no
   save asked for, a rule's draws after the pause and the digest at every committed tick equal; a save whose `save_if` condition takes `Random`,
   asked through `saves.can_save` twice in one picture of a pause menu at one paused tick, where the two
   answers are equal, the committed tick, the game's tick and the digest stand, and, beside the same run
   with the menu never opened, a rule's draws after the pause and the digest at every committed tick are
-  equal; a
-  save restored into a phase whose `lasts` function read ten seconds from a shared setting on entry, captured
+  equal. With a condition on game state, an allowed menu save and an allowed rule save each write their
+  committed value. After the condition turns false and the value changes again, the menu reports saving
+  unavailable. Trying each route leaves the previous slot value recoverable.
+  **Restore:** a phase whose `lasts` function read ten seconds from a shared setting on entry, captured
   four seconds in after the setting had changed to twenty, which ends six seconds after the restore with no
   enter function of any phase run and that function not asked again; a save captured in a phase after its
   `then_run` rule had run and asked for nothing, whose clock reads `left()` as `None`, restored, in which
@@ -6040,8 +6045,10 @@ first work package that has everything it uses, so no item waits on a later one.
   field by a spawn's `.child`, and restored into a fresh scene: each comes back from the prefab it was
   spawned from with its kept components, a `Timer` among them with its time left, the disabled one disabled,
   the child under its parent at its local place, a definition's own child once and not twice, and a player's
-  character not at all; two captures with no tick between them equal; an entity of a named prefab that
-  lacks a listed component, which fails the capture with the three names and writes nothing; a file whose
+  character excluded. A kept relic attached to that character away from the origin returns parentless at
+  the world position read before capture, distinct from its local offset. Two captures with no tick
+  between them have equal kept fields. An entity of a named prefab that lacks a listed component fails
+  the capture with the three names and writes nothing; a file whose
   kept name the game no longer declares, which is `Loaded::Failed` with the field and the name, and the
   same file loaded through a conversion that renames it; two entities of a `Prefab<N>` spawned with
   different values of its `N`, each coming back with its own; `keep.all` of that prefab into a `Kept` that
@@ -6057,8 +6064,11 @@ first work package that has everything it uses, so no item waits on a later one.
   the first tick from a fixture, written to the slot when a tick commits a change to the player's value and
   not by a step a test rewinds, restored from an older version through its chain, landing as the default
   where its `validate` fails, and held in a recording, which replays to the same digest with another value
-  in the slot. **What the dev link changed, in a recording:** a run of a game built with `dev` in which
-  the link sets a component by a dev edit and sets a shared setting, each at its committed tick and one of
+  in the slot. **Chrome storage:** in ordinary solo play, save a run at a checkpoint beyond the start
+  and commit a personal best above the default. After both writes complete, close the page. A fresh page
+  for the same game and origin reads that best before its first tick and restores the checkpoint from
+  its run slot, with no recording supplied. **What the dev link changed, in a recording:** a run of a
+  game built with `dev` in which the link sets a component by a dev edit and sets a shared setting, each at its committed tick and one of
   the two under a pause, whose recording holds both at those ticks and replays in a test to the run's
   digest at every committed tick, with both values read back; the same recording refused, with the reason,
   by a game built without `dev`; and the recording of a `thrum mcp` session with no window, which holds
@@ -6076,9 +6086,9 @@ first work package that has everything it uses, so no item waits on a later one.
   and one that sends the same event in every run, given once across a correction; two players
   who send the same event from the same control line in one tick, where each screen is given its own
   player's when it is predicted and the other's at the confirmation, each once and each with its own place;
-  the startup refusal
-  without `.unpredicted()`; a press sent on a late frame and one made across a neutral frame, each read
-  once; with the last count read at five, a tap made while a peer's screen shows a pause and a tap made
+  a multiplayer controller taking `Query` refused at startup with the parameter and `.unpredicted()`
+  named, and the same match starting with that opt-out on the control line; a press sent on a late frame
+  and one made across a neutral frame, each read once; with the last count read at five, a tap made while a peer's screen shows a pause and a tap made
   after it shows the game running, each with that peer's frames lost through the pause's end, where the
   first is never read and the second is read once; a person joining a table bots have filled, with the same
   seats, characters and digest on the host, the joiner and a replay, and a shot the bot had fired naming
@@ -6096,15 +6106,18 @@ first work package that has everything it uses, so no item waits on a later one.
   the screen of a peer who joined after the load; a save within 1 KiB of its 64 KiB limit that the host restores while peers play
   and while the host sends a command in some of the same ticks, arriving over many ticks with no frame
   `SESSION` refuses and every world's digest equal afterwards, and a damaged one, after which the match goes
-  on, the scene is not entered and the digests are equal; **and a rehearsed 3D match** that leaves
-  the ground as example B's hop does, so that a predictor which kept only the ground plane and the yaw would
-  fail it: a control function
-  that writes a `Transform3d` from a `Stick`, a `Heading` and a `Button`, leaving the ground and facing
-  along its velocity, run ahead for a late joiner whose shown `Pose3d` moves along the ground, rises and
-  tilts in less than one trip to the host; a correction made while it is in the air, after which its height
-  and its turn are eased to the host's, the turn the shorter way; a peer who joins while another's character
-  is in the air and is shown it at the host's height and tilt; and every world's digest equal afterwards,
-  with each character's `Transform3d` read back equal, height and rotation included. **A guest's profile:**
+  on, the scene is not entered and the digests are equal. On an ordinary guest's screen with a windowed
+  host, `saves.can_save` is false even when the host can save. The host's checkpoint, the guest's valid
+  checkpoint and the live scene each hold a different value. Try a guest save and a guest restore. After each refusal,
+  the host's slot still contains its checkpoint and both worlds match a run that stepped the same inputs
+  without the request.
+  **Rehearsed 3D match.** Example B's hop writes a `Transform3d` from a `Stick`, a `Heading` and a
+  `Button`. The character leaves the ground and faces along its velocity. Step the delayed link to a
+  picture before the late joiner receives confirmation of its hop input. Compare its shown `Pose3d` with
+  takeoff. It has travelled across the ground, risen and tilted while the input is still unconfirmed.
+  At a midair correction its height eases to the host's and its turn takes the shorter rotation. A peer
+  joining during another player's hop sees its confirmed height and tilt. At convergence every world's
+  digest and each character's `Transform3d` agree, including height and rotation. **A guest's profile:**
   a peer that joins with a profile of 12 KiB, whose `PlayerJoined` is read only once the value has landed
   and whose rules then read it; the same join with the guest's frames lost for a second in the middle,
   which finishes; a guest whose link drops while a rule raises their best, and who returns within the grace
@@ -6821,7 +6834,9 @@ is.
 
 **WP34.** The workspace uses the Mac shell’s default qualification compression. The packaged SDK opts
 out so the Mac reference can build with its target C compiler disabled. Both paths use the same
-`thrum-app` manifest. The default feature must keep SHA-2 assembly off non-Apple targets, including
+`thrum-app` manifest. The default Mac normal dependency graph must enable `qualification-compression`
+on `thrum-app` itself and resolve `zstd` with `zstdmt`. These select and build the compressed spool
+writer in a non-test Mac build. The default feature must keep SHA-2 assembly off non-Apple targets, including
 when Cargo resolves the native test dependencies.
 
 **WP33.** WP6's code is on the main branch, and WP33 changes two places in it. `TestScreen::activate` in

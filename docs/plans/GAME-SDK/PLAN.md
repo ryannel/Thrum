@@ -10,7 +10,7 @@
 - Assumption: mesh and terrain shape edits take effect on restart. Appearance edits redraw immediately.
 - Assumption: pads work on Mac and Chrome. Phones use touch. WP19 is the owner’s sitting for pad feel and sound.
 - Assumption: the SDK includes the [round-four additions](DESIGN.md#what-round-4-found).
-- Assumption: a save restores kept children under kept parents and a carried relic on the ground. It resumes the phase clock and restarts the scene clock.
+- Assumption: a save restores kept children under kept parents and a carried relic without its parent at its saved world position. It resumes the phase clock and restarts the scene clock.
 - Assumption: a windowless host reads its save once and continues through the lobby. The lowest seat supplies shared settings. Screen saves, screen restores and dev edits are refused. A service-started host keeps no save.
 - Assumption: the [rules](DESIGN.md#3-rules-and-the-tick) govern named random draws and dealers, uncounted test and save draws, function pointers and the checked rules module.
 - Assumption: phase length is fixed before entry. An expired hand holds a paused answer through the first resumed tick and reports an unread answer lost.

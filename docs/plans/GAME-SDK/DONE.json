@@ -1296,8 +1296,8 @@
       "items": [
         {
           "id": "WP34.1",
-          "statement": "Cargo\u2019s default thrum-app graph, including test dependencies, selects neither asm-aarch64 nor sha2-asm for x86_64 Linux, x86_64 Windows or wasm32 WebGPU. The Mac default still includes zstd for native qualification. The guard checks resolved features and accepts a portable SHA-2 implementation on Apple as well.",
-          "check": "python3 - <<'PYTHON'\nimport subprocess\n\ndef graph(target, edges):\n    return subprocess.check_output([\n        'cargo', 'tree', '--locked', '--offline', '-p', 'thrum-app',\n        '--target', target, '-e', edges, '--prefix', 'none', '--format', '{p} {f}'\n    ], text=True).splitlines()\n\nfor target in ('x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc', 'wasm32-unknown-unknown'):\n    for row in graph(target, 'normal,build,dev'):\n        if row.startswith('sha2-asm ') or (row.startswith('sha2 ') and 'asm-aarch64' in row):\n            raise SystemExit(f'{target} enables SHA-2 assembly: {row}')\nif not any(row.startswith('zstd ') for row in graph('aarch64-apple-darwin', 'normal')):\n    raise SystemExit('Default Mac qualification capture lost zstd')\nPYTHON",
+          "statement": "Cargo\u2019s default thrum-app graph, including test dependencies, selects neither asm-aarch64 nor sha2-asm for x86_64 Linux, x86_64 Windows or wasm32 WebGPU. On Mac the default non-test build selects the compressed spool writer and its multithreaded zstd encoder. Apple builds may use portable SHA-2.",
+          "check": "python3 - <<'PYTHON'\nimport subprocess\n\ndef graph(target, edges):\n    return subprocess.check_output([\n        'cargo', 'tree', '--locked', '--offline', '-p', 'thrum-app',\n        '--target', target, '-e', edges, '--prefix', 'none', '--format', '{p} {f}'\n    ], text=True).splitlines()\n\ndef has_feature(rows, package, feature):\n    return any(row.startswith(package + ' ') and feature in row.rsplit(' ', 1)[-1].split(',')\n               for row in rows)\n\nmac = graph('aarch64-apple-darwin', 'normal')\nif not has_feature(mac, 'thrum-app', 'qualification-compression'):\n    raise SystemExit('Default Mac thrum-app disables the compressed spool writer')\nif not has_feature(mac, 'zstd', 'zstdmt'):\n    raise SystemExit('Default Mac compressed spool writer needs multithreaded zstd')\n\nfor target in ('x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc', 'wasm32-unknown-unknown'):\n    for row in graph(target, 'normal,build,dev'):\n        if row.startswith('sha2-asm ') or (row.startswith('sha2 ') and 'asm-aarch64' in row):\n            raise SystemExit(f'{target} enables SHA-2 assembly: {row}')\nPYTHON",
           "ask": "Does every thrum-app dependency or feature that requests SHA-2 assembly restrict the request to Apple targets, including when Cargo unifies native test dependencies, or does the crate omit the request altogether?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1347,11 +1347,11 @@
       "id": "WP13",
       "name": "A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test",
       "status": "not_started",
-      "quality_bar": "Example A supplies the portable game. Restore is judged by the phase, entities and player values a game reads. Replay is judged at each committed tick against the recorded run.",
+      "quality_bar": "Example A supplies the portable game. Restore is judged by the phase, entities and player values a game reads. Replay on the original rules matches the recorded run at each committed tick. A compatible rule edit is judged by the gameplay value it produces from the same input.",
       "items": [
         {
           "id": "WP13.1",
-          "statement": "Two registered save types reach their own captures. A rule\u2019s Saving writes the committed result. A pause-menu save during a jump reaches Written with the menu open, preserves both tick counts and the digest, and restores the hero in the air. The saved random draw matches TestGame::save. Two can_save calls using a random condition in the same picture agree. Subsequent rule draws and committed digests match controls that skipped the save or the queries. A capture outside rules is refused at startup. The rules check refuses an out-of-module version conversion.",
+          "statement": "Two registered save types reach their own captures. With save_if true, can_save reports true, a rule\u2019s Saving writes its committed value and a pause-menu save during a jump reaches Written with the menu open. Neither tick count nor the digest moves during the menu save. Restore finds the hero in the air and the saved random draw matches TestGame::save. With save_if false and a different value ready to capture, can_save reports false and both the menu request and the rule request leave the earlier slot value recoverable after each attempt. Two can_save calls using a random condition in one picture agree. Later rule draws and committed digests match controls that skipped the save or queries. Startup refuses a capture outside rules and the rules check refuses an out-of-module version conversion.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_capture::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1367,7 +1367,7 @@
         },
         {
           "id": "WP13.3",
-          "statement": "Two captures of one committed world produce equal Kept fields. Across two fields, two prefabs and a variant, respawn restores each entity\u2019s prefab, components, timer, disabled state and attachment under its kept parent at its local position. The prefab\u2019s own child appears once and the player\u2019s character is excluded. Two spawns of a Prefab<N> retain distinct N values. A capture missing a listed component identifies the prefab, entity and component and leaves the slot intact. Omitting a required spawn component from the Kept type fails to compile. Unknown kept names and missing required spawn values in a file report the field and offending names. A version conversion can rename the prefab. Record the encoded size of 1,000 kept entities beside the save limit.",
+          "statement": "Two captures of one committed world produce equal Kept fields. Across two fields, two prefabs and a variant, respawn restores each entity\u2019s prefab, components, timer, disabled state and attachment under its kept parent at its local position. The prefab\u2019s own child appears once. A relic attached to a player\u2019s character away from the origin returns parentless at its pre-save world position, distinct from its attachment offset. The kept entities exclude the character. Two spawns of a Prefab<N> retain distinct N values. A capture missing a listed component identifies the prefab, entity and component and leaves the slot intact. Omitting a required spawn component from the Kept type fails to compile. Unknown kept names and missing required spawn values in a file report the field and offending names. A version conversion can rename the prefab. Record the encoded size of 1,000 kept entities beside the save limit.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_kept::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1391,7 +1391,7 @@
         },
         {
           "id": "WP13.6",
-          "statement": "A marked rule counts one run for two commands admitted in one paused tick and two runs for the same commands in successive paused ticks. Each recording reproduces its own counts and digest at each committed tick, including a run ending in ten empty committed paused ticks. A sketch passed to play_recording is refused with the step for making its rules checkable.",
+          "statement": "A marked rule counts one run for two commands admitted in one paused tick and two runs for the same commands in successive paused ticks. Each recording reproduces its own counts and digest at each committed tick, including a run ending in ten empty committed paused ticks. In a build with a different rules digest from changing only the marked rule\u2019s increment from one to two, play_recording finishes the original recording of the two commands admitted together at the recorded ending tick with a count of two. A sketch passed to play_recording is refused with the step for making its rules checkable.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^recorded_ticks::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1412,6 +1412,15 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP13/recording.py dev-link",
           "target": "mac-metal",
           "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.9",
+          "statement": "In solo Chrome play, save a run beyond the starting checkpoint and commit a personal best above the default. Once both writes finish, close the page. A fresh page for the same game and origin, launched without a recording, reads that best before the first tick and restores the saved checkpoint from its run slot.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP13/recording.py chrome-storage",
+          "target": "chrome-webgpu",
+          "lock": "chrome",
           "builder_result": "open",
           "evidence": ""
         }
@@ -1438,7 +1447,7 @@
         },
         {
           "id": "WP5.2",
-          "statement": "A late joiner\u2019s predicted controller reads the host\u2019s scene and phase clocks, level and shared setting. Movement unlocks at the host\u2019s two-second mark. Predictions agree when the admitted frame and read state agree. A held frame, a changed shared setting on a stationary character, and re-entry to the same phase each cause correction. A controller reading an unsupported parameter identifies it and the unpredicted opt-out. A predicted dust event is shown once across correction, an extra confirmed event once at confirmation. When two players emit at the same line and tick, each screen receives its own event on prediction and the other\u2019s on confirmation at their respective positions.",
+          "statement": "A late joiner\u2019s predicted controller reads the host\u2019s scene and phase clocks, level and shared setting. Movement unlocks at the host\u2019s two-second mark. Predictions agree when the admitted frame and read state agree. A held frame, a changed shared setting on a stationary character, and re-entry to the same phase each cause correction. A match with a controller taking Query refuses to start and names Query and .unpredicted(). The same match starts when that control line adds .unpredicted(). A predicted dust event is shown once across correction, an extra confirmed event once at confirmation. When two players emit at the same line and tick, each screen receives its own event on prediction and the other\u2019s on confirmation at their respective positions.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1446,7 +1455,7 @@
         },
         {
           "id": "WP5.3",
-          "statement": "A rehearsed 3D match runs Example B\u2019s hop with stick, heading and button input. A late joiner\u2019s Pose3d travels, rises and tilts within one round trip. Correction in midair eases height and turn by the shorter rotation. A peer joining during another\u2019s hop sees its confirmed height and tilt. Read back each Transform3d, including rotation, and the same confirmed digest on every machine.",
+          "statement": "A rehearsed 3D match runs Example B\u2019s hop with stick, heading and button input. On a delayed link, before the late joiner receives confirmation of its hop input, its shown Pose3d has moved across the ground, risen above takeoff and tilted from its grounded orientation. Compare the shown pose with takeoff and the last confirmed tick with the hop input tick in that picture. Correction in midair eases height and turn by the shorter rotation. A peer joining during another\u2019s hop sees its confirmed height and tilt. Read back each Transform3d, including rotation, and the same confirmed digest on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction_3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1478,7 +1487,7 @@
         },
         {
           "id": "WP5.7",
-          "statement": "A host restores a save within 1 KiB of the 64 KiB limit while peers play and host commands share the transfer ticks. SESSION accepts each frame and the restored values and digests agree. Record bytes, ticks and elapsed transfer time. With a damaged save the match steps on in its prior scene with matching digests. On a windowless host, a late lobby peer can continue the host\u2019s startup save without carrying it in player frames. Start and Continue both release its bytes on leaving the lobby. A recording replays with a different slot. Screen save and restore respect the restriction on that host, while a rule\u2019s Saving writes its slot.",
+          "statement": "A host restores a save within 1 KiB of the 64 KiB limit while peers play and host commands share the transfer ticks. SESSION accepts each frame and the restored values and digests agree. Record bytes, ticks and elapsed transfer time. With a damaged save the match steps on in its prior scene with matching digests. With a windowed host able to save, an ordinary guest sees can_save false. The guest\u2019s valid checkpoint, the host\u2019s slot and the live scene each hold a different value. Its screen\u2019s save and restore requests are each refused. After each, the host\u2019s slot retains its original value and both peers\u2019 scene and confirmed digest match a control stepped without the request. On a windowless host, a late lobby peer can continue the host\u2019s startup save without carrying it in player frames. Start and Continue both release its bytes on leaving the lobby. A recording replays with a different slot. Screen save and restore respect the restriction on that host, while a rule\u2019s Saving writes its slot.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_saves::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
