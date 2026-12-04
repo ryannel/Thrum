@@ -2246,7 +2246,6 @@
         {
           "verdict": "pass",
           "commit": "37993ff1a65079afde99207f93a3e6ce15410b38",
-          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
           "items": {
             "WP22.1": "pass",
             "WP22.2": "pass",
@@ -2268,12 +2267,13 @@
             "output": 8270,
             "turns": 1
           },
-          "at": "2026-12-01T11:40:52Z"
+          "at": "2026-12-01T11:40:52Z",
+          "review_in_history": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         },
         {
           "verdict": "fail",
           "commit": "514e12874f2a23119d1d72f3b6f8f13b6ddc2d16",
-          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review-1.md",
           "items": {
             "WP22.1": "pass",
             "WP22.2": "fail",
@@ -2303,6 +2303,33 @@
             "turns": 1
           },
           "at": "2026-12-04T23:12:37Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9dfe236b8739adfd50abb4bcfb2bce130aa39d29",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "items": {
+            "WP22.1": "pass",
+            "WP22.2": "pass",
+            "WP22.3": "pass"
+          },
+          "summary": "WP22 passes all three items. The corrected report accounts for every Cargo compilation through first test dispatch, including all 13 package/version pairs the earlier count missed. Across the two matched Mac transitions, Cargo compiled 247 fewer pairs, both production caller routes regained warm cache admission, and the collector retained both timing windows.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 72474,
+            "cached": 1187456,
+            "output": 7246,
+            "turns": 1
+          },
+          "at": "2026-12-04T23:19:24Z"
         }
       ],
       "authorised": {
@@ -2339,6 +2366,13 @@
           "output": 21364,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9dfe236b8739adfd50abb4bcfb2bce130aa39d29",
+        "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+        "checked": "cb7fca28c3e4c56955b0d09827c08e4dbae8b604",
+        "at": "2026-12-04T23:19:24Z"
       }
     },
     "WP23": {

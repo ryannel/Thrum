@@ -1064,7 +1064,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP22.1",
@@ -1084,7 +1084,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         },
         {
@@ -1100,14 +1100,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The Cargo qualification omits 13 compiled package/version pairs with interleaved progress output",
-          "item": "WP22.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP23",
