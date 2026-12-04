@@ -112,12 +112,23 @@ if requested == "MouseLeft" {
         fail("could not read game window position")
     }
     let point = CGPoint(x: origin.x + 120, y: origin.y + 120)
-    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+    var receiver: AXUIElement?
+    var receiverPid: pid_t = 0
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),
+              Float(point.x), Float(point.y), &receiver) == .success,
+          let receiver, AXUIElementGetPid(receiver, &receiverPid) == .success,
+          receiverPid == pid else {
+        fail("the left button's screen point does not belong to the game")
+    }
+    // A window-server mouse event is hit-tested at its screen location. Posting
+    // directly to the process delivers keys but can omit the native window target.
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
                                   mouseCursorPosition: point, mouseButton: .left) else {
             fail("cannot prepare the left button")
         }
-        event.postToPid(pid)
+        event.setIntegerValueField(.mouseEventClickState, value: 1)
+        event.post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.05)
     }
     exit(0)

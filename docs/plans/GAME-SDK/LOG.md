@@ -1484,3 +1484,9 @@
 - Attached Entities, Profile and Settings to the native and WebGPU development games. The loopback page opens from the game shortcut or from `thrum tools`. Its frame timing is requested only while a profile is being observed.
 - Proved the outside top-down crowd on Mac Metal and Chrome WebGPU. The two runs found the health outlier and the slow rule, matched submitted output to committed reads after a dev edit, and matched shared and local settings to the game's own controls. The Mac CLI guard and SDK guide checks passed.
 - The captures and profile-on/off tripwires do not measure display cadence. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP29/index.md)
+
+### WP29 first review repairs
+
+- Entities shows the latest committed values even with an untouched field focused. A draft has its own displayed committed value, and the tick chooser retains consecutive reads without freezing the running game.
+- Settings takes its displayed values from the game even when a widget has focus, and continuous sliders retain fractional values. The native shortcut accepts mouse bindings as well as keyboard bindings. The book has a checked outside-game example that finds the slow rule and health outlier.
+- The named Mac Metal and Chrome WebGPU proofs passed, including the two-way settings checks and fixed T2 submissions. Both debugger runs found the outlier and the slow rule in under a second. No display-cadence claim. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP29/index.md#first-review-repairs)
