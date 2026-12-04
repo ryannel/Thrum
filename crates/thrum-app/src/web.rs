@@ -505,10 +505,16 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         });
         let stamp = || clock.as_ref().map(web_sys::Performance::now);
         let elapsed = |start: Option<f64>| start.zip(stamp()).map(|(begin, end)| end - begin);
+        let mark_skip = |name| {
+            if let Some(clock) = &clock {
+                drop(clock.mark(name));
+            }
+        };
         let mut acquire_ms = None;
         let mut submit_ms = None;
         let mut present_ms = None;
         if self.graphics.is_lost() {
+            mark_skip("Thrum Web skipped: device lost");
             self.recovery.awaiting_first_present = false;
             self.unavailable += 1;
             // No polling, completion collection, resize or GPU encoding after
@@ -564,12 +570,8 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             }
         }
         let advanced = self.host.advance(now).map_err(WebHostError::Frame)?;
-        let can_acquire = advanced.can_acquire_serial()
-            && extent[0] > 0
-            && extent[1] > 0
-            && !resize
-            && !self.needs_reconfigure;
-        let report = if can_acquire {
+        let drawable_ready = extent[0] > 0 && extent[1] > 0 && !resize && !self.needs_reconfigure;
+        let report = if drawable_ready && advanced.can_acquire_serial() {
             let encoded = advanced.encode_scene().map_err(WebHostError::Frame)?;
             let frame = if encoded.can_acquire_surface() {
                 let begin = stamp();
@@ -581,16 +583,19 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                         Some(frame)
                     }
                     SurfaceAction::Reconfigure { .. } => {
+                        mark_skip("Thrum Web skipped: drawable requires reconfiguration");
                         self.needs_reconfigure = true;
                         self.unavailable += 1;
                         None
                     }
                     SurfaceAction::Skip { .. } => {
+                        mark_skip("Thrum Web skipped: drawable unavailable");
                         self.unavailable += 1;
                         None
                     }
                 }
             } else {
+                mark_skip("Thrum Web skipped: extracted view unavailable");
                 None
             };
             if let Some(frame) = frame {
@@ -611,13 +616,32 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                     present_ms = elapsed(begin);
                     self.presented += 1;
                     self.recovery.awaiting_first_present = false;
+                } else {
+                    mark_skip("Thrum Web skipped: surface submission declined");
                 }
                 report
             } else {
                 encoded.skip()
             }
         } else {
-            advanced.submit(None).map_err(WebHostError::Frame)?
+            let report = advanced.submit(None).map_err(WebHostError::Frame)?;
+            // This branch submits no drawable, so it leaves frame-slot occupancy
+            // as it was after admission's GPU poll.
+            if clock.is_some() {
+                let reason = if !drawable_ready {
+                    "Thrum Web skipped: canvas configuration pending"
+                } else if report.overload.is_some() {
+                    "Thrum Web skipped: world overloaded"
+                } else if !self.host.world().has_current_page() {
+                    "Thrum Web skipped: world page unavailable"
+                } else if !self.host.has_free_slot() {
+                    "Thrum Web skipped: frame slots occupied"
+                } else {
+                    "Thrum Web skipped: scene admission declined"
+                };
+                mark_skip(reason);
+            }
+            report
         };
         if let Some(cadence) = &mut self.governor
             && report.surface_presented
