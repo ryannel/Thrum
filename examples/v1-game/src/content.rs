@@ -199,6 +199,15 @@ fn selected_extended_meter_storage(content: crate::GameContent) -> Result<bool, 
     }
 }
 
+#[cfg(feature = "proving")]
+fn selected_wide_sun_penumbra(content: crate::GameContent) -> Result<bool, String> {
+    match launch_value("THRUM_WIDE_SUN_PENUMBRA").as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("off") => Ok(false),
+        Ok("on") if content == crate::GameContent::Exit => Ok(true),
+        _ => Err("THRUM_WIDE_SUN_PENUMBRA must be off or on in the exit scene".into()),
+    }
+}
+
 #[cfg_attr(
     feature = "proving",
     expect(
@@ -325,11 +334,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         #[cfg(feature = "proving")]
         extended_meter_storage: selected_extended_meter_storage(content)?,
         #[cfg(feature = "proving")]
-        wide_sun_penumbra: match launch_value("THRUM_WIDE_SUN_PENUMBRA").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("off") => false,
-            Ok("on") if content == crate::GameContent::Exit => true,
-            _ => return Err("THRUM_WIDE_SUN_PENUMBRA must be off or on in the exit scene".into()),
-        },
+        wide_sun_penumbra: selected_wide_sun_penumbra(content)?,
         #[cfg(feature = "proving")]
         sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("maps") => {
