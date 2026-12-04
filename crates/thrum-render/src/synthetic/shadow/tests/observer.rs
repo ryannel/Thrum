@@ -64,6 +64,14 @@ pub(super) fn constant_depth_maps(
 }
 
 pub(super) fn pipeline(device: &wgpu::Device, observer: &str) -> wgpu::ComputePipeline {
+    mapped_sun_pipeline(device, observer, false)
+}
+
+pub(super) fn mapped_sun_pipeline(
+    device: &wgpu::Device,
+    observer: &str,
+    wide: bool,
+) -> wgpu::ComputePipeline {
     let source = format!(
         "{}\n{}",
         concat!(
@@ -83,6 +91,7 @@ pub(super) fn pipeline(device: &wgpu::Device, observer: &str) -> wgpu::ComputePi
         ),
         observer
     );
+    let source = crate::synthetic::scene_source::select_mapped_sun(source, false, wide);
     visibility_pipeline(device, source)
 }
 

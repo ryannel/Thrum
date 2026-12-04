@@ -5,7 +5,6 @@ struct ShadowCascades {
     // Cascade count, distance reach, fade start, and first extra outline layer.
     profile: vec4<f32>,
     eye: vec4<f32>,
-    // Caster ceiling, lower solar limb Y, wide Sun penumbra selection, unused.
     height_support: vec4<f32>,
     height_view_proj: mat4x4<f32>,
     // Depth = x*height + y; uv per metre; texel metres. Zero x disables it.

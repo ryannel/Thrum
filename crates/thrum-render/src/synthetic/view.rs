@@ -280,8 +280,8 @@ impl SyntheticView {
         self.sun_shadow_profile
     }
 
-    /// Select the proving path for a finite Sun disk wider than the coarsest
-    /// cascade's ordinary eight-texel filter.
+    /// On the initial scene view, prepare the proving filter for a Sun disk
+    /// wider than the coarsest cascade's ordinary eight-texel filter.
     #[doc(hidden)]
     #[must_use]
     pub fn with_wide_sun_penumbra(mut self) -> Self {

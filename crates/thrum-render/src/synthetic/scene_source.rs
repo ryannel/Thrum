@@ -31,7 +31,7 @@ pub(super) fn prepare(
     sun_path: Option<&'static str>,
     shadowed: SunShadows,
     selection: ShadowSelection,
-    backend: wgpu::Backend,
+    (backend, wide_sun_penumbra): (wgpu::Backend, bool),
     (soft_sun, occlusion): (bool, Option<AmbientOcclusionMethod>),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
@@ -51,6 +51,7 @@ pub(super) fn prepare(
         sun_path,
         shadows: shadowed,
         scalar_mapped_sun: backend == wgpu::Backend::BrowserWebGpu,
+        wide_sun_penumbra,
         sun: selection.sun,
         traced_lamps: selection.lamps,
         soft_sun,
@@ -321,7 +322,7 @@ pub(super) fn secondary_with_lighting(
 
 /// Browser WebGPU needs the scalar lookup and accumulation for exact mapped Sun coverage.
 /// Each opaque draw consumes the same prepared source.
-pub(super) fn select_mapped_sun(mut source: String, scalar: bool) -> String {
+pub(super) fn select_mapped_sun(mut source: String, scalar: bool, wide: bool) -> String {
     if scalar {
         let start = source.find("fn receiver_gap(").expect("mapped Sun filter");
         let end = start
@@ -332,6 +333,38 @@ pub(super) fn select_mapped_sun(mut source: String, scalar: bool) -> String {
             start..end,
             wgsl!(@bytes "synthetic/forward/scalar_mapped_sun.wgsl"),
         );
+    }
+    if wide {
+        // A runtime-uniform branch still changes Metal's compiled stock
+        // filter. Assemble the proving code only into the opted-in source.
+        let search = source
+            .find("fn nearest_blocker(")
+            .expect("mapped Sun search");
+        if scalar {
+            source.insert_str(
+                search,
+                wgsl!(@bytes "synthetic/forward/wide_mapped_sun_scalar.wgsl"),
+            );
+        } else {
+            let start = source.find("// Depth gather reads").expect("gather filter");
+            source.replace_range(
+                start..search,
+                wgsl!(@bytes "synthetic/forward/wide_mapped_sun_gather.wgsl"),
+            );
+        }
+        let (helpers, tail) = wgsl!(@bytes "synthetic/forward/wide_mapped_sun.wgsl")
+            .split_once("// thrum-wide-mapped-sun: cascade tail\n")
+            .expect("wide mapped Sun cascade tail");
+        let cascade = source
+            .find("fn cascade_visibility(")
+            .expect("mapped Sun cascade");
+        let start = cascade
+            + source[cascade..]
+                .find("    let far =")
+                .expect("remote search");
+        let end = start + source[start..].find("\n}").expect("mapped Sun cascade end");
+        source.replace_range(start..end, tail.trim_end());
+        source.insert_str(cascade, helpers);
     }
     source
 }
@@ -361,7 +394,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             variant.lighting,
         )
     };
-    let source = select_mapped_sun(source, variant.scalar_mapped_sun);
+    let source = select_mapped_sun(source, variant.scalar_mapped_sun, variant.wide_sun_penumbra);
     let source = apply_providers(source, variant.cloud.present(), variant.shadows);
     let source = if ambient {
         let (closure, transmission) = if atmosphere {
@@ -606,6 +639,7 @@ mod ambient_occlusion_selection {
                 sun_path: None,
                 shadows: SunShadows::Disabled,
                 scalar_mapped_sun: false,
+                wide_sun_penumbra: false,
                 sun: SunShadowMethod::Maps,
                 traced_lamps: false,
                 soft_sun: false,

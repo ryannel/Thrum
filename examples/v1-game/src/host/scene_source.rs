@@ -407,13 +407,6 @@ enum MeterStorage {
     Extended,
 }
 
-#[cfg(feature = "proving")]
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum MappedSunFilter {
-    Stock,
-    WidePenumbra,
-}
-
 /// The game's scene: its content, camera, solar day and display choices, which
 /// the engine's frame host samples for each frame.
 pub struct GameScene {
@@ -473,8 +466,6 @@ pub struct GameScene {
     sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "proving")]
     meter_storage: MeterStorage,
-    #[cfg(feature = "proving")]
-    mapped_sun_filter: MappedSunFilter,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
@@ -849,12 +840,6 @@ impl GameScene {
             } else {
                 MeterStorage::Stock
             },
-            #[cfg(feature = "proving")]
-            mapped_sun_filter: if setup.wide_sun_penumbra {
-                MappedSunFilter::WidePenumbra
-            } else {
-                MappedSunFilter::Stock
-            },
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
@@ -936,6 +921,9 @@ impl GameScene {
                 .with_display_overlay(setup.display_overlay)
                 .with_temporal_inputs(setup.display_overlay == DisplayOverlay::TemporalInputs);
             scene.ray_structure = setup.display_overlay == DisplayOverlay::TracedGeometry;
+            if setup.wide_sun_penumbra {
+                scene.view = scene.view.with_wide_sun_penumbra();
+            }
         }
         scene.sun_shadow_method = setup.sun_shadow_method;
         scene.sun_penumbra = setup.sun_penumbra;
@@ -1266,12 +1254,6 @@ impl SceneSource<PublishedPage> for GameScene {
         } else {
             view
         };
-        #[cfg(feature = "proving")]
-        let view = if self.mapped_sun_filter == MappedSunFilter::WidePenumbra {
-            view.with_wide_sun_penumbra()
-        } else {
-            view
-        };
         let view = match lighting {
             FrameLighting::Atmosphere(_) => {
                 // Leave headroom for the warm horizon near sunset, open the
@@ -1597,8 +1579,6 @@ mod tests {
             sun_shadow_profile: None,
             #[cfg(feature = "proving")]
             meter_storage: super::MeterStorage::Stock,
-            #[cfg(feature = "proving")]
-            mapped_sun_filter: super::MappedSunFilter::Stock,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]

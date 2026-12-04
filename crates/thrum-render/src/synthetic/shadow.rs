@@ -602,7 +602,6 @@ struct FitInputs {
     caster_depth: Option<(f32, f32)>,
     caster_height: Option<(f32, f32)>,
     profile: Option<(u32, f32)>,
-    wide_sun_penumbra: bool,
 }
 
 impl FitInputs {
@@ -623,7 +622,6 @@ impl FitInputs {
             caster_depth: caster_depth_bounds(rotation, set),
             caster_height: caster_depth_bounds(light_rotation(Vec3::NEG_Y), set),
             profile: view.sun_shadow_profile(),
-            wide_sun_penumbra: view.wide_sun_penumbra(),
         })
     }
 
@@ -654,7 +652,6 @@ impl FitInputs {
         let mut samples = ShadowCascades {
             profile: [count as f32, reach, reach * 0.6, MAPS as f32],
             eye: self.camera.extend(0.0).to_array(),
-            height_support: [0.0, 0.0, f32::from(self.wide_sun_penumbra), 0.0],
             height_view_proj: heights.to_cols_array_2d(),
             ..bytemuck::Zeroable::zeroed()
         };

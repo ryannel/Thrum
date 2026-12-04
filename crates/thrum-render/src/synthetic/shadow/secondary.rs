@@ -56,7 +56,6 @@ impl ShadowPrepared {
         let inputs = FitInputs {
             camera: super::Vec3::from_array(camera.camera_position()),
             profile: Some(profile),
-            wide_sun_penumbra: false,
             ..world.inputs
         };
         let mut fitted = inputs.fit(bounds)?;

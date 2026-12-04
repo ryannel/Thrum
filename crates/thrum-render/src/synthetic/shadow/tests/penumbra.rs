@@ -241,12 +241,12 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
     });
     render_planes(&device, &queue, &depth, 0.0, 6);
     let view = depth.create_view(&wgpu::TextureViewDescriptor::default());
-    let observe = |samples: &super::super::ShadowCascades| {
-        let words = *bytemuck::from_bytes(bytemuck::bytes_of(samples));
+    let observe = |wide| {
+        let words = *bytemuck::from_bytes(bytemuck::bytes_of(&samples));
         read_visibility(
             &device,
             &queue,
-            &pipeline(&device, OBSERVER),
+            &super::observer::mapped_sun_pipeline(&device, OBSERVER, wide),
             &words,
             &view,
             [0.0, 0.0, 1.0, 0.0],
@@ -254,9 +254,8 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
             true,
         )
     };
-    let stock = observe(&samples);
-    samples.height_support[2] = 1.0;
-    let candidate = observe(&samples);
+    let stock = observe(false);
+    let candidate = observe(true);
     // At 0.45 and 0.55 the 0.10 UV disk crosses the half-plane edge.
     // Eight texels cover only 0.031 UV, giving fully lit and fully blocked.
     assert!(stock[8] > 0.98 && stock[24] < 0.02, "{stock:?}");
@@ -269,7 +268,7 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
         "{candidate:?}"
     );
     render_planes(&device, &queue, &depth, 0.0, 7);
-    let mixed = observe(&samples);
+    let mixed = observe(true);
     assert!(
         (mixed[8] - candidate[8]).abs() < 0.03,
         "a short blocker must not erase the ridge penumbra: mixed={}, ridge only={}",
@@ -277,7 +276,7 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
         candidate[8]
     );
     render_planes(&device, &queue, &depth, 0.0, 8);
-    let strip = observe(&samples);
+    let strip = observe(true);
     assert!(
         (0.85..0.94).contains(&strip[8]),
         "a far caster between search taps still covers part of the solar disk: {strip:?}"
