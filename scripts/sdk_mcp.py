@@ -69,13 +69,14 @@ class Mcp:
         assert reply["id"] == self.serial and "error" not in reply, reply
         return reply["result"]
 
-    def tool(self, name, refused=False, **arguments):
-        reply = self.request("tools/call", {"name": name, "arguments": arguments})
-        assert reply["isError"] == refused, (name, reply)
-        if name == "picture":
+    def tool(self, tool, /, refused=False, **arguments):
+        reply = self.request("tools/call", {"name": tool, "arguments": arguments})
+        assert reply["isError"] == refused, (tool, reply)
+        if tool == "picture":
             data = next(row["data"] for row in reply["content"] if row["type"] == "image")
             return reply["structuredContent"], base64.b64decode(data, validate=True)
         return reply["structuredContent"]
+
 
 
 def position(read):

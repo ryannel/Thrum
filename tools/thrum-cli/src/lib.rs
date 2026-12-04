@@ -150,6 +150,13 @@ fn prepared_game<T>(
     let output = Path::new(rules::text(&metadata, "target_directory")?)
         .join("sdk")
         .join(rules::text(game, "name")?);
+    // A check may run while the development game still owns its cook store.
+    // Validate the authored assets independently instead of taking its lease.
+    let output = if command.mcp && command.mode == Mode::Check {
+        output.join("mcp-check")
+    } else {
+        output
+    };
     let assets = catalog::Assets::prepare(
         directory,
         output.clone(),

@@ -25,8 +25,8 @@ fn book_requests_match_the_dev_link_in_both_directions() {
     let extra_code = source.replacen("    Status,", "    Status,\n    Planted,", 1);
     assert_ne!(documented, decoder(&extra_code, &seat));
     let extra_row = chapter.replacen(
-        "| `status` |",
-        "| `planted` | — | Not accepted |\n| `status` |",
+        "| `status` | —",
+        "| `planted` | — | Not accepted |\n| `status` | —",
         1,
     );
     assert_ne!(expected, book(&extra_row));
