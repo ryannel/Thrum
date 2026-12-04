@@ -50,6 +50,11 @@ From an engine checkout, run `python3 scripts/game_rules.py /path/to/game` to ch
 portable rule sources. The command builds the rules in isolation and reports a conflicting root declaration
 or a profile violation at its source line.
 
+To reproduce the SDK's MCP target proof, run `python3 scripts/sdk_mcp.py <target>` from the engine
+checkout. Use `offscreen` or `mac-metal` under the GPU lock, or `chrome-webgpu` under the Chrome
+lock. The driver installs the tool, creates an outside 2D game, and saves its transcript and submitted
+pictures under `.orchestrate/evidence/GAME-SDK/WP32/`.
+
 ## Change the smallest complete interaction
 
 Start from [the vision and scope document](docs/plans/VISION.md), your module in [the module list](docs/plans/ARCHITECTURE.md), the owning specification and affected contracts.
