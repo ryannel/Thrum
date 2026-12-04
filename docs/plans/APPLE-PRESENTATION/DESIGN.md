@@ -635,21 +635,30 @@ mode and H. [Seam 6 ruling](../ARCHITECTURE.md#interfaces)
 
 ### Clear-Sun detail at headroom two (WP22)
 
-WP22 revises the WP6 expression above for **H > 1**. After storage recovers the clear disk, the current
-shoulder sends 21 different RGB triplets at 32 positions into roughly 0.00009 output units near 2.
-All round to one drawable code. Preserve Neutral Highlights through the knee. Above it, distribute the
-extra luminance available between SDR white and H over stops of exposed peak, with a smooth onset
-and a tail that still has slope across the measured 122,432–129,152 clear-Sun range. Use a continuous
-headroom weight that vanishes at H=1. Choose the shoulder width and colour retention together from the
-written half-float gradient and whole-frame look. Use one display transform for the scene, without a
-Sun mask, dither in the float output or a change to the incident meter. The existing present pass
-already has all inputs. Record its cost as a tripwire.
+The retained 1280×720 `sunset-clear-sun` still has 32 plateau pixels at H=2. At those positions the
+pre-MetalFX scene has 21 RGB triplets with exposed peaks of 122,432–129,152. The written drawable
+has one triplet. The [handoff](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/solar-trial-edr-shoulder.json)
+leaves the range entering the display curve unmeasured.
 
-Keep exact SDR arithmetic, the H=1 equivalence, unit slope at the 0.76 knee, monotonicity and the
-per-surface upper bound through headroom changes. Extend the existing CPU and GPU transform sweep with
-the measured Sun inputs written to the actual binary16 format. Inspect their spatial order and colour
-on the integrated MetalFX exit, including the ordinary noon glint and the dim controls. No C07 exposure
-field or C08 light changes. [Matched source and binary16 output](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/solar-trial-edr-shoulder.json)
+On APPLE-TILE WP17’s shipping configuration, match the H=2 exit stop, submission, history and output
+grid. At the 32 plateau positions within x=732–737, y=262–267, retain the post-MetalFX colour sampled by
+the display pass, its resolved C07 exposure from `PreToneInput`, and the written RGBA16Float values.
+Use that exposure as the shader does to recover the exposed RGB at each position. If the scene disk
+has a gradient that reconstruction has lost, hand the matched scene, reconstructed input and drawable
+to the MetalFX reconstruction owner. Keep WP22 open and remeasure the input after the repair.
+
+Where the gradient reaches the curve, extend the existing CPU and GPU transform sweep with those
+measured inputs. At H=2 the Metal attachment must store distinct, ordered half-float highlights
+across the disk gradient. For **H > 1**, distribute the extra luminance above SDR white over stops of
+exposed peak, with a smooth onset and a headroom weight that vanishes at H=1. Choose the shoulder
+width and colour retention from the written gradient and the whole sunset. Use one scene-wide
+transform in the existing present pass, without a Sun mask, float dither or a meter change. Record
+the pass cost as a tripwire.
+
+Keep exact SDR arithmetic, the H=1 equivalence, Neutral Highlights through the 0.76 knee with unit
+slope there, monotonicity and the per-surface upper bound through headroom changes. Preserve the C07
+exposure and C08 light contracts. Judge the written float disk and graded edge in
+the whole sunset, with the noon glint, twilight and night as controls.
 
 ### The governor's knobs and state (WP7)
 
@@ -1009,9 +1018,12 @@ call in the refresh interval it was made in:
 - An interval is **served** when exactly one present call was made inside it, by the time of the call. Which
   callback asked for the frame does not matter. A call made after its own target serves the interval it landed
   in if that one is otherwise empty, and leaves its own interval unserved.
-- Every other interval is **missed**, and the account keeps its cause: the link sent no callback, the callback
-  reached the render owner after its target, both frame slots were occupied, no drawable was acquired, or the
-  call came outside the interval or shared it with another call.
+- Every other interval is **missed**. Host causes are an absent or late callback. Frame-side causes
+  include both slots occupied, a failed drawable acquisition, a late or shared present call, and a
+  completed encode/submit with its present call omitted. On the WP21 numbered path, a timely request
+  can also be refused before drawable acquisition with a render slot free and three reports outstanding.
+  Count that refusal as a frame-side miss when the request disposition and capacity at admission explain
+  an empty target interval in the present-call record.
 
 D11.6 holds when, in each of two capture-off takes on the merge candidate, every refresh interval from the
 route's first tick to its last is served. A missed interval counts whatever its cause, because the viewer sees
@@ -1335,8 +1347,11 @@ after verifying the drain. Only admitted takes count towards a step decision or 
 - **A step holds** when two D17.2 selection takes on each route serve every refresh interval from the route's
   first tick to its last. A frame-side miss in a D17.2 selection take or an unforced D17.2 closing attempt
   at that step rules it out.
-  Frame-side causes are both frame slots occupied, no drawable acquired, a late or shared present call,
-  or an admitted frame that reached encode/submit and completed without a present call. For an empty
+  Frame-side causes are both frame slots occupied, a report-capacity refusal leaving the interval empty,
+  a failed drawable acquisition, a late or shared present call, or an admitted frame that reached
+  encode/submit and completed without a present call. To confirm the capacity refusal, join the empty
+  target interval to its timely request. The actor must record three outstanding reports, a free render
+  slot and refusal before drawable acquisition because report capacity was full. For an empty
   `encode_submit` interval, trace the target's request through worker admission and completion to confirm
   the omission. If attribution is unclear, keep the take and repeat the same route, step and configuration
   with the request and worker trace. Keep the step undecided until the cause is established. A clean repeat

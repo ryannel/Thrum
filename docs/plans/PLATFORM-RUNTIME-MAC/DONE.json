@@ -213,9 +213,9 @@
         },
         {
           "id": "WP5.2",
-          "statement": "The shipping-path trace distinguishes pending report count, busy slots, dispatch lead and actual presentation for the WP8.6 retake.",
+          "statement": "On the shipping path, the request trace distinguishes a timely fourth request refused with a render slot free and three reports outstanding from a refusal with both slots busy. Its target and the present-call times let WP17 identify whether the interval was served. SHOWCASE receives the shipping configuration and trace for WP8.6.",
           "target": "mac-metal",
-          "ask": "Can the request, slot, submission, completion, timing report and present-call records be joined by identity on the ordinary path? Does the handoff identify the release selection and cook for the attended retake and distinguish measured OS intervals from callback and report delivery times?",
+          "ask": "Can the target and request be joined to dispatch lead, pending report count, busy slots and admission disposition, including a report-capacity refusal before drawable acquisition? For admitted work, do slot, submission, completion, timing report and present call join by identity? Does the WP8.6 handoff identify the release selection and cook and distinguish measured OS intervals from callback and report delivery times?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

@@ -897,3 +897,12 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
 - 2026-12-01 The owner moved the full-screen 120 Hz run after V1. WP17 takes the post-exit WP10 candidate into its sitting with the same 67% floor. [Owner decision](../VISION.md)
 
 - 2026-12-04 WP21 allows three pending numbered reports with two render slots. WP22 reworks the H>1 highlight shoulder on APPLE-TILE’s reviewed input. Both precede post-V1 WP17. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+
+- 2026-12-04 Design review, Must Fix 1. WP22.1 now bases the half-float guard on the post-MetalFX colour
+  and resolved exposure entering the H=2 pass at the 32 retained Sun positions. If reconstruction lost
+  the scene gradient, WP22 returns the captures to its producer and waits for a repaired input. WP22.2
+  judges the written disk in the whole sunset, with noon, twilight and night controls.
+- 2026-12-04 Design review, Must Fix 2. The refresh account, WP17 scale rule and D17.2 now count an
+  empty target interval caused by a confirmed three-report capacity refusal as a frame-side miss.
+  The Mac WP5 trace identifies the timely request, free render slot and refusal before acquisition.
+  Ambiguous misses still require a traced repeat at the same step. [Review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md)

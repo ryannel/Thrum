@@ -113,8 +113,10 @@ Its WP5 selects the policy in the shipping numbered window.
 
 ## WP22 The clear setting Sun retains highlight detail on the Apple output at headroom two
 
-Use APPLE-TILE WP17’s shipping scene-linear input and the retained 32-pixel footprint. Inspect the
-submitted H=2 half-float output alongside the WP6 identity controls.
+Measure the post-MetalFX colour and matched exposure entering the H=2 display pass at the retained
+32 disk positions on APPLE-TILE WP17’s shipping configuration. Route a lost input gradient to
+reconstruction. Use the measured gradient for the shoulder guard and inspect the submitted half-float
+output alongside the WP6 identity controls.
 [Display design](DESIGN.md#clear-sun-detail-at-headroom-two-wp22)
 
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display

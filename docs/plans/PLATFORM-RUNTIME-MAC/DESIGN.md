@@ -72,6 +72,10 @@ At all 1,115 stock refusals dispatch had at most the 3 ms already reserved for e
 Shortening the wait poll cannot recover those requests. Exercise the normal numbered actor with
 controlled completion/report ordering and check its per-request decisions under a held map. Hand
 SHOWCASE the shipping selection and a trace that joins request, target, submission and report.
+For WP17’s refresh account, a timely fourth request records its target, three pending reports,
+the busy-slot count and its report-capacity refusal before drawable acquisition. This lets WP17
+attribute an empty interval even when a render slot was free. A present call from another request
+still counts in the interval where it occurred.
 Only WP8.6 takes the two attended, capture-off, OS-qualified windowed measurements.
 [Window traces and timing delivery](../../../.orchestrate/evidence/SHOWCASE/WP8/mac-deferred-trial/README.md)
 
