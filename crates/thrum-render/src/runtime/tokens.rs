@@ -1,7 +1,7 @@
 //! Exclusive tokens for late drawable acquisition and cancellation.
 
 use super::{
-    DriveReport, FrameError, FrameHost, FrameWorld, Instant, RecordedScene, SceneSource, SlotState,
+    DriveReport, FrameError, FrameHost, FrameWorld, Instant, RecordedScene, SceneSource,
     SurfaceOutput,
 };
 use std::time::Duration;
@@ -42,10 +42,7 @@ impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
         report.overload.is_none()
             && host.world.has_current_page()
             && host.presenter.is_some()
-            && host
-                .slots
-                .iter()
-                .any(|slot| matches!(slot.state, SlotState::Free))
+            && host.admissible_slot().is_some()
     }
 
     /// Skip the optional view after committing the world update and asking for
@@ -130,9 +127,7 @@ impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
             .as_deref_mut()
             .ok_or(FrameError::InvalidState("advanced host consumed"))?;
         let slot_index = host
-            .slots
-            .iter()
-            .position(|slot| matches!(slot.state, SlotState::Free))
+            .admissible_slot()
             .ok_or(FrameError::InvalidState("no free scene slot"))?;
         let report = self
             .report

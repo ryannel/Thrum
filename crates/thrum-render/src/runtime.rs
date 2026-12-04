@@ -47,6 +47,7 @@ mod extent;
 #[cfg(not(target_arch = "wasm32"))]
 mod extent_transition;
 mod frame_timing;
+pub use frame_timing::NumberedFrameAdmission;
 #[cfg(target_os = "macos")]
 pub use frame_timing::{FrameSlotObservation, FrameSlotPoll};
 mod governor;
@@ -702,6 +703,7 @@ struct FrameSlot {
 struct FrameTimingBatch {
     queries: GpuTimings,
     layout: Option<SceneTimingLayout>,
+    metadata: Option<frame_timing::FrameTimingMetadata>,
     readback: bool,
     counter_floor: u64,
 }
@@ -776,6 +778,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     render_scale: crate::synthetic::RenderScale,
     governor: Option<governor::GovernorHost>,
     governor_display_tick: Option<governor::DisplayTick>,
+    numbered_frame_timing: bool,
     governor_missed_ticks: u64,
     changed_slots: Vec<u32>,
     prepared: PreparedRenderer,
@@ -1487,6 +1490,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             render_scale: crate::synthetic::RenderScale::Native,
             governor: None,
             governor_display_tick: None,
+            numbered_frame_timing: false,
             governor_missed_ticks: 0,
             changed_slots,
             prepared: gpu.prepared,
@@ -1579,21 +1583,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     pub fn has_serial_view(&self) -> bool {
         self.presenter.is_some()
             && self.world.has_current_page()
-            && self
-                .slots
-                .iter()
-                .any(|slot| matches!(slot.state, SlotState::Free))
+            && self.admissible_slot().is_some()
     }
 
     /// A retained tick pair can be sampled again at a new display target
     /// without waiting for another simulation update or extraction.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn has_current_scene_for_display(&self) -> bool {
-        self.last_view_source == Some(self.world.source())
-            && self
-                .slots
-                .iter()
-                .any(|slot| matches!(slot.state, SlotState::Free))
+        self.last_view_source == Some(self.world.source()) && self.admissible_slot().is_some()
     }
 
     /// Select a fully prepared cooked view at a GPU-safe extraction barrier.
@@ -2201,11 +2198,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             report.wall = wall_start.elapsed();
             return Ok(report);
         }
-        let Some(slot_index) = self
-            .slots
-            .iter()
-            .position(|slot| matches!(slot.state, SlotState::Free))
-        else {
+        let Some(slot_index) = self.admissible_slot() else {
             self.dropped_views += 1;
             report.dropped_view = true;
             report.wall = wall_start.elapsed();
@@ -2709,6 +2702,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             &self.prepared,
             sample.timing_requested,
             capture_slot.is_some() && !edr_capture,
+            surface_presented,
         );
         sample.encode_cpu = encode_cpu + finish_start.elapsed();
         sample.wall = wall_start.elapsed();
@@ -2887,6 +2881,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         // queries: a later failed slot must also forbid earlier readback work.
         self.check_native_completion()?;
         self.collect_frame_timings();
+        let numbered = self.numbered_frame_timing;
+        let can_defer =
+            numbered || (self.governor.is_some() && self.governor_display_tick.is_none());
+        let mut ready_refusal = false;
         for slot in self.slots.iter_mut().chain(&mut self.retired_slots) {
             let state = std::mem::replace(&mut slot.state, SlotState::Free);
             match state {
@@ -2901,47 +2899,57 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     sample.camera_culling = sample
                         .camera_culling
                         .or_else(|| slot.target.take_culling_counts_if_3d());
-                    if slot.timing.queries.pending_frame().is_none() {
+                    if slot.timing.queries.pending_frame().is_some() {
+                        let mut encoder = self
+                            .device
+                            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                        match slot
+                            .timing
+                            .queries
+                            .resolve_if_ready(self.generation, &mut encoder)
+                        {
+                            Ok(true) => {
+                                self.queue.submit([encoder.finish()]);
+                                if can_defer {
+                                    slot.defer_timing(sample);
+                                } else {
+                                    slot.state = SlotState::Resolving(sample);
+                                }
+                                continue;
+                            }
+                            Ok(false) => {
+                                slot.state = SlotState::Rendering(sample);
+                                continue;
+                            }
+                            Err(error) => {
+                                slot.timing.refuse_timing(
+                                    &mut sample,
+                                    &mut self.timing_stats,
+                                    error,
+                                );
+                                slot.timing.queries.recover_readback(&self.device);
+                            }
+                        }
+                    }
+                    if numbered {
+                        // Queue the outcome even if there was no timestamp batch.
+                        // Timing requested without a batch is unavailable, not a
+                        // failed batch in the timestamp ledger.
+                        slot.defer_timing(sample);
+                        ready_refusal = true;
+                    } else {
                         if let Some(governor) = &mut self.governor {
                             governor.observe(&sample);
                         }
                         retain_sample(&mut self.completed, &mut self.dropped_reports, sample);
-                        continue;
-                    }
-                    let mut encoder = self
-                        .device
-                        .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-                    match slot
-                        .timing
-                        .queries
-                        .resolve_if_ready(self.generation, &mut encoder)
-                    {
-                        Ok(true) => {
-                            self.queue.submit([encoder.finish()]);
-                            // The elapsed offscreen owner has no numbered
-                            // display-link observer. Let it reuse the target
-                            // while timing maps; keep drawable admission's
-                            // existing bound on submitted reports.
-                            if self.governor.is_some() && self.governor_display_tick.is_none() {
-                                slot.defer_timing(sample);
-                            } else {
-                                slot.state = SlotState::Resolving(sample);
-                            }
-                        }
-                        Ok(false) => slot.state = SlotState::Rendering(sample),
-                        Err(error) => {
-                            slot.timing
-                                .refuse_timing(&mut sample, &mut self.timing_stats, error);
-                            slot.timing.queries.recover_readback(&self.device);
-                            if let Some(governor) = &mut self.governor {
-                                governor.observe(&sample);
-                            }
-                            retain_sample(&mut self.completed, &mut self.dropped_reports, sample);
-                        }
                     }
                 }
                 SlotState::Resolving(_) => slot.state = state,
             }
+        }
+        if ready_refusal {
+            // Report refusals without a batch also take the ordered path.
+            self.collect_frame_timings();
         }
         #[cfg(target_os = "macos")]
         self.record_slot_poll(before);

@@ -906,3 +906,4 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   empty target interval caused by a confirmed three-report capacity refusal as a frame-side miss.
   The Mac WP5 trace identifies the timely request, free render slot and refusal before acquisition.
   Ambiguous misses still require a traced repeat at the same step. [Review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md)
+- 2026-12-04 WP21 adds opt-in numbered FrameHost admission with two render slots and three pending reports, including retiring surfaces. On M3 Max Metal the held-map MetalFX case reused its target, refused the fourth request, and drained in order with an explicit readback refusal. Resize and device replacement preserved report ownership and isolated late callbacks. PLATFORM-RUNTIME-MAC WP5 owns the window selection and SHOWCASE owns cadence. [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md)

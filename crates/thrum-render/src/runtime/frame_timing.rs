@@ -1,9 +1,45 @@
 //! Frame-slot ownership and publication of delayed GPU timestamp batches.
 
 use super::{
-    FrameHost, FrameSample, FrameSlot, FrameTarget, FrameTimingBatch, FrameWorld, PreparedRenderer,
-    SceneSource, SlotState, pop_report_before_pending, retain_sample,
+    FrameHost, FrameSample, FrameSlot, FrameTarget, FrameTimingBatch, FrameWorld, IN_FLIGHT,
+    PreparedRenderer, SceneSource, SlotState, pop_report_before_pending, retain_sample,
 };
+use std::sync::Arc;
+
+const NUMBERED_REPORT_LIMIT: usize = 3;
+
+/// Numbered-frame capacity at the most recent host poll, before drawable acquisition.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct NumberedFrameAdmission {
+    /// Submitted frames without a published report, including retiring surfaces.
+    pub pending_reports: usize,
+    /// Active and retiring submissions whose rendering has not been retired.
+    pub rendering: usize,
+    /// A current target is reusable and the render bound allows another submission.
+    pub render_slot_available: bool,
+}
+
+impl NumberedFrameAdmission {
+    fn from_occupancy(pending_reports: usize, rendering: usize, free_target: bool) -> Self {
+        Self {
+            pending_reports,
+            rendering,
+            render_slot_available: free_target && rendering < IN_FLIGHT,
+        }
+    }
+
+    /// Whether a report can be reserved, independent of target availability.
+    #[must_use]
+    pub const fn report_capacity_available(self) -> bool {
+        self.pending_reports < NUMBERED_REPORT_LIMIT
+    }
+
+    /// Whether both a render slot and report capacity are available.
+    #[must_use]
+    pub const fn can_submit(self) -> bool {
+        self.render_slot_available && self.report_capacity_available()
+    }
+}
 use crate::{
     sprite::graph::validate_sprite_timings,
     synthetic::{SceneTimingLayout, validate_pass_timings},
@@ -11,6 +47,64 @@ use crate::{
 };
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
+    /// Select bounded report admission for the governed Mac 3D numbered window.
+    /// Select before submitting frames. Returns false without a governed presenter
+    /// or if old submissions are pending. The selection survives replacement.
+    #[cfg(target_os = "macos")]
+    pub fn enable_numbered_frame_timing(&mut self) -> bool {
+        if self.numbered_frame_timing {
+            return true;
+        }
+        if self.governor.is_none() || self.presenter.is_none() || self.pending_frames() != 0 {
+            return false;
+        }
+        // Even successive extent switches can retain at most one slot per pending
+        // report. Prepare room now rather than grow the list on a busy switch.
+        self.retired_slots.reserve(NUMBERED_REPORT_LIMIT);
+        self.numbered_frame_timing = true;
+        true
+    }
+
+    /// Current capacity and refusal causes for the selected numbered path.
+    /// Does not poll or reserve a drawable.
+    #[must_use]
+    pub fn numbered_frame_admission(&self) -> Option<NumberedFrameAdmission> {
+        self.numbered_frame_timing
+            .then(|| self.numbered_admission())
+    }
+
+    fn numbered_admission(&self) -> NumberedFrameAdmission {
+        let mut pending_reports = 0;
+        let mut rendering = 0;
+        for slot in self.slots.iter().chain(&self.retired_slots) {
+            pending_reports += slot.samples().count();
+            rendering += usize::from(matches!(slot.state, SlotState::Rendering(_)));
+        }
+        NumberedFrameAdmission::from_occupancy(pending_reports, rendering, self.has_free_slot())
+    }
+
+    // Both serial entry points use this before recording. Their exclusive host
+    // borrow holds that slot and report reservation until submit or cancellation.
+    pub(super) fn admissible_slot(&self) -> Option<usize> {
+        let numbered = self.numbered_frame_admission();
+        if numbered.is_some_and(|capacity| !capacity.can_submit()) {
+            return None;
+        }
+        let mut free = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| matches!(slot.state, SlotState::Free));
+        if numbered.is_some() {
+            // Prefer a free slot that can release its next target as soon as
+            // rendering ends. At the hard cap a third report may resolve in place.
+            free.min_by_key(|(_, slot)| slot.deferred_sample().is_some())
+                .map(|(index, _)| index)
+        } else {
+            free.next().map(|(index, _)| index)
+        }
+    }
+
     /// Take the oldest published report without polling. Both active and retired
     /// slots can still own an earlier submission whose report is unavailable.
     pub fn take_completed(&mut self) -> Option<FrameSample> {
@@ -87,12 +181,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         // The queue submits frames in order. Callback delivery and slot order
         // can differ. Validate the earlier batch first so that if a pair
         // appears twice, it is the later submission that refuses it.
+        let numbered = self.numbered_frame_timing;
         while let Some((_, deferred, slot)) = self
             .slots
             .iter_mut()
             .chain(&mut self.retired_slots)
             .filter_map(|slot| {
-                let (order, deferred) = slot.oldest_timing()?;
+                let (order, deferred) = slot.oldest_report(numbered)?;
                 Some((order, deferred, slot))
             })
             .min_by_key(|(order, _, _)| *order)
@@ -113,15 +208,17 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     .or_else(|| slot.target.take_culling_counts_if_3d());
                 (&mut slot.timing, sample)
             };
-            if !batch.collect_or_refuse(
-                &self.device,
-                self.generation,
-                &slot.target,
-                &mut slot.timing_records,
-                sample,
-                &mut self.timing_stats,
-                &mut self.frame_counters,
-            ) {
+            if batch.queries.pending_frame().is_some()
+                && !batch.collect_or_refuse(
+                    &self.device,
+                    self.generation,
+                    &slot.target,
+                    &mut slot.timing_records,
+                    sample,
+                    &mut self.timing_stats,
+                    &mut self.frame_counters,
+                )
+            {
                 break;
             }
             let sample = if deferred {
@@ -151,6 +248,7 @@ impl FrameSlot {
         prepared: &PreparedRenderer,
         timed: bool,
         readback: bool,
+        presented: bool,
     ) {
         self.timing.readback = readback;
         if let (PreparedRenderer::ThreeD(scene), FrameTarget::ThreeD(target)) =
@@ -160,6 +258,9 @@ impl FrameSlot {
             if timed {
                 self.timing.layout =
                     Some(SceneTimingLayout::from(&**scene).for_target(target, readback));
+                if let Some(metadata) = &mut self.timing.metadata {
+                    metadata.capture(target, readback, presented);
+                }
             }
         }
     }
@@ -174,16 +275,23 @@ impl FrameSlot {
             .filter_map(|batch| Some((batch.queries.pending_frame()?, batch)))
     }
 
-    fn oldest_timing(&self) -> Option<(u64, bool)> {
-        let active = self
-            .timing
-            .queries
-            .pending_frame()
-            .map(|frame| (frame.submission_order, false));
+    fn oldest_report(&self, numbered: bool) -> Option<(u64, bool)> {
+        let active = if numbered {
+            self.active_sample().map(|sample| sample.submission_order)
+        } else {
+            self.timing
+                .queries
+                .pending_frame()
+                .map(|frame| frame.submission_order)
+        };
         let deferred = self
             .deferred_sample()
             .map(|sample| (sample.submission_order, true));
-        active.into_iter().chain(deferred).min()
+        active
+            .map(|order| (order, false))
+            .into_iter()
+            .chain(deferred)
+            .min()
     }
 
     // Render and native completion are already known. Rotate the prepared
@@ -196,6 +304,7 @@ impl FrameSlot {
                 .queries
                 .swap_readback(&mut deferred.batch.queries);
             std::mem::swap(&mut self.timing.layout, &mut deferred.batch.layout);
+            std::mem::swap(&mut self.timing.metadata, &mut deferred.batch.metadata);
             std::mem::swap(&mut self.timing.readback, &mut deferred.batch.readback);
             std::mem::swap(
                 &mut self.timing.counter_floor,
@@ -238,6 +347,38 @@ impl FrameSlot {
             stats.refuse(TimingRefusal::Discarded);
         }
         Ok(())
+    }
+}
+
+// Target reuse or a surface rebind can change the graph before timing resolves.
+// Retain the submitted graph's metadata using prepared storage and shared names.
+pub(super) struct FrameTimingMetadata {
+    unmeasured: Vec<Arc<str>>,
+    skippable: Vec<Arc<str>>,
+    first_late_pass: Option<Arc<str>>,
+}
+
+impl FrameTimingMetadata {
+    pub(super) fn new(graph_passes: usize) -> Self {
+        Self {
+            unmeasured: Vec::with_capacity(graph_passes),
+            skippable: Vec::with_capacity(graph_passes),
+            first_late_pass: None,
+        }
+    }
+
+    fn capture(
+        &mut self,
+        target: &crate::synthetic::OffscreenTarget,
+        readback: bool,
+        presented: bool,
+    ) {
+        self.unmeasured.clear();
+        self.unmeasured
+            .extend(target.untimed_pass_names(readback, presented));
+        self.skippable.clear();
+        self.skippable.extend(target.skippable_pass_names(readback));
+        self.first_late_pass = target.first_late_pass().cloned();
     }
 }
 
@@ -334,8 +475,18 @@ impl FrameTimingBatch {
             self.reject_sample(sample, stats, TimingRefusal::Layout);
             return Ok(true);
         }
-        let timing = records.publish(|record| match target {
-            FrameTarget::ThreeD(target) => {
+        let timing = records.publish(|record| match (target, self.metadata.as_mut()) {
+            (_, Some(metadata)) => {
+                let boundary = metadata
+                    .first_late_pass
+                    .as_deref()
+                    .and_then(|name| self.queries.effect_boundary(name));
+                self.queries.move_frame_results(record);
+                record.skippable_passes(metadata.skippable.drain(..));
+                record.set_effect_boundary(boundary);
+                record.unmeasured(metadata.unmeasured.drain(..));
+            }
+            (FrameTarget::ThreeD(target), None) => {
                 let boundary = target
                     .first_late_pass()
                     .and_then(|name| self.queries.effect_boundary(name));
@@ -344,7 +495,7 @@ impl FrameTimingBatch {
                 record.set_effect_boundary(boundary);
                 record.unmeasured(target.untimed_pass_names(self.readback, presented));
             }
-            FrameTarget::TwoD(target) => {
+            (FrameTarget::TwoD(target), None) => {
                 self.queries.move_frame_results(record);
                 target.timing_metadata(record, self.readback, presented);
             }
@@ -380,9 +531,9 @@ pub struct FrameSlotPoll {
     /// End of the host observation.
     pub end: std::time::Instant,
     /// Slots inspected before polling.
-    pub before: [Option<FrameSlotObservation>; super::IN_FLIGHT],
+    pub before: [Option<FrameSlotObservation>; IN_FLIGHT],
     /// Slots inspected after retirement and timing readback processing.
-    pub after: [Option<FrameSlotObservation>; super::IN_FLIGHT],
+    pub after: [Option<FrameSlotObservation>; IN_FLIGHT],
 }
 
 #[cfg(target_os = "macos")]
@@ -394,7 +545,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
 
     /// Current drawable slot occupants, excluding timing reports and old generations.
     #[must_use]
-    pub fn frame_slot_observations(&self) -> [Option<FrameSlotObservation>; super::IN_FLIGHT] {
+    pub fn frame_slot_observations(&self) -> [Option<FrameSlotObservation>; IN_FLIGHT] {
         std::array::from_fn(|index| {
             let slot = self.slots.get(index)?;
             let sample = slot.active_sample()?;
@@ -432,5 +583,29 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if observation.before != observation.after && polls.len() < polls.capacity() {
             polls.push(observation);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::NumberedFrameAdmission;
+
+    #[test]
+    fn numbered_timing_reports_require_both_capacities() {
+        let both_rendering = NumberedFrameAdmission::from_occupancy(2, 2, true);
+        assert!(both_rendering.report_capacity_available());
+        assert!(
+            !both_rendering.can_submit(),
+            "a replacement target cannot add a third render"
+        );
+        let first_deferred = NumberedFrameAdmission::from_occupancy(2, 1, true);
+        assert!(first_deferred.can_submit());
+        let oldest_held = NumberedFrameAdmission::from_occupancy(3, 0, true);
+        assert!(oldest_held.render_slot_available);
+        assert!(
+            !oldest_held.can_submit(),
+            "a free target cannot add a fourth report"
+        );
+        assert!(!NumberedFrameAdmission::from_occupancy(1, 0, false).can_submit());
     }
 }

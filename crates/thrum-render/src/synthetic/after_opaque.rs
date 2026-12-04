@@ -59,7 +59,7 @@ impl LateGraph {
 }
 
 impl super::OffscreenTarget {
-    pub(crate) fn first_late_pass(&self) -> Option<&str> {
+    pub(crate) fn first_late_pass(&self) -> Option<&Arc<str>> {
         if self.effects.groups.is_empty() {
             return None;
         }
@@ -67,7 +67,7 @@ impl super::OffscreenTarget {
             .plan()
             .pass_bindings()
             .find(|(_, pass)| pass.key == Some(PassKey::AfterOpaque(0)))
-            .map(|(_, pass)| pass.name.as_ref())
+            .map(|(_, pass)| &pass.name)
     }
 }
 

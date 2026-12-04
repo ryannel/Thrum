@@ -1384,7 +1384,7 @@
     {
       "id": "WP21",
       "name": "Numbered Mac submissions can deliver three ordered timing reports across two render slots",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The two-slot frame host and submission-order governor samples remain truthful with delayed timing delivery. The matched SHOWCASE traces distinguish report lag from rendering in flight.",
       "items": [
         {
@@ -1394,8 +1394,8 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(numbered_timing_reports)\"",
           "lock": "gpu",
           "ask": "Does the production admission path enforce the cap across active, deferred and retiring submissions, including a delayed oldest map and callbacks arriving out of order? Does the governor receive one correctly attributed result per completed submission, with timing refusal or loss explicit, using the existing query sets and prepared buffers?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1404,8 +1404,8 @@
           "statement": "Resize and device loss with delayed numbered reports drain or account for the old work and the successor resumes with its own samples.",
           "target": "mac-metal",
           "ask": "Do the regression cases replace a surface and a device while a report is pending and distinguish safe target reuse, ordered reporting and abandoned work? Can an old callback affect current history, counters or governor input?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md",
           "verdict": "",
           "review": ""
         }

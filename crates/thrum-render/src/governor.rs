@@ -162,6 +162,11 @@ impl Governor {
         self.source
     }
 
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) const fn last_observed_order(&self) -> Option<u64> {
+        self.last_order
+    }
+
     /// Mark an encoded frame or a display observation with the current policy revision.
     #[must_use]
     pub const fn mark(&self) -> SampleMark {

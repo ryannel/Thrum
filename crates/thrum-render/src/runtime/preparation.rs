@@ -833,16 +833,22 @@ impl TargetPreparation {
         .map_err(|error| FrameError::gpu("scene timings", error))?;
         let mut slots = Vec::with_capacity(IN_FLIGHT);
         for ((target, timing_layout, _), timings) in targets.into_iter().zip(timings) {
+            let graph_passes = match &target {
+                FrameTarget::ThreeD(target) => target.timing_metadata_capacity(),
+                FrameTarget::TwoD(target) => target.timing_metadata_capacity(),
+            };
             // Native 3D releases the render slot while a separate batch maps.
-            let deferred_timing = if cfg!(not(target_arch = "wasm32"))
+            let deferred = cfg!(not(target_arch = "wasm32"))
                 && timings.is_enabled()
-                && matches!(&target, FrameTarget::ThreeD(_))
-            {
+                && matches!(&target, FrameTarget::ThreeD(_));
+            let metadata = || super::frame_timing::FrameTimingMetadata::new(graph_passes);
+            let deferred_timing = if deferred {
                 let queries = timings.spare_readback(capabilities.device());
                 Some(DeferredFrameTiming {
                     batch: FrameTimingBatch {
                         queries,
                         layout: None,
+                        metadata: Some(metadata()),
                         readback: false,
                         counter_floor: 0,
                     },
@@ -852,10 +858,6 @@ impl TargetPreparation {
                 None
             };
             let timing_records = if timings.is_enabled() {
-                let graph_passes = match &target {
-                    FrameTarget::ThreeD(target) => target.timing_metadata_capacity(),
-                    FrameTarget::TwoD(target) => target.timing_metadata_capacity(),
-                };
                 // The host can queue IN_FLIGHT samples while callers hold earlier reports.
                 TimingRecords::new(2 * IN_FLIGHT + 1, timings.capacity() as usize, graph_passes)
             } else {
@@ -867,6 +869,7 @@ impl TargetPreparation {
                 timing: FrameTimingBatch {
                     queries: timings,
                     layout: timing_layout,
+                    metadata: deferred.then(metadata),
                     readback: false,
                     counter_floor: 0,
                 },

@@ -101,17 +101,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .three_d()
             .expect("tick passes belong to 3D scenes");
         let passes = &scene.effect_graph().tick_passes;
-        let contribution = self.contribution.as_deref_mut().expect("tick contribution");
         let tick_duration = self.world.tick_duration();
-        // The first free slot is the one this advance would use for a view.
-        // Reserve alongside that view's queries without claiming its slot.
+        // Reserve alongside the next admitted view's queries without claiming its slot.
+        // Tick work still runs when the optional view is backpressured.
         let timing_slot = if time_with_view {
-            self.slots
-                .iter()
-                .position(|slot| matches!(slot.state, SlotState::Free))
+            self.admissible_slot()
         } else {
             None
         };
+        let contribution = self.contribution.as_deref_mut().expect("tick contribution");
         let mut recording = Some((
             contribution,
             timing_slot.map(|index| &mut self.slots[index].timing.queries),

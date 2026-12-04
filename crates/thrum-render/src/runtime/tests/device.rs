@@ -105,6 +105,8 @@ impl SceneSource<SourceTick> for Policy {
 
 type Host = FrameHost<StaticWorld, Policy>;
 
+mod numbered_timing;
+
 #[test]
 fn timing_demand_switches_with_both_slots_in_flight_and_survives_replacement() {
     pollster::block_on(async {

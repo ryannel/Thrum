@@ -200,6 +200,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.governor_missed_ticks
     }
 
+    #[cfg(all(test, target_os = "macos"))]
+    pub(super) fn last_governor_order(&self) -> Option<u64> {
+        self.governor.as_ref()?.policy.last_observed_order()
+    }
+
     /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps.
     pub fn governor_animation_frame(&mut self, order: u64, interval: Duration) {
         if let Some(governor) = &mut self.governor {
