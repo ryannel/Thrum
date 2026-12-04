@@ -329,7 +329,7 @@
         {
           "verdict": "fail",
           "commit": "d5404beba45836f49d6bfd85a75bc210172b70bd",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review-1.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "fail"
@@ -363,6 +363,32 @@
             "turns": 1
           },
           "at": "2026-12-04T17:08:52Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9752d0976e3313508321061c4e6397dbaaa405c1",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "summary": "WP5 passes both items. On the rebuilt release, three consecutive requests showed the difference between two occupied render slots, one free slot with three reports outstanding, and successful submission after a report drained. The Metal guard now catches a wrong refusal reason, and the repaired handoff attributes present calls to the refresh interval where they occurred.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 105948,
+            "cached": 3799040,
+            "output": 12557,
+            "turns": 1
+          },
+          "at": "2026-12-04T19:19:13Z"
         }
       ],
       "authorised": {
@@ -399,6 +425,13 @@
           "output": 87806,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9752d0976e3313508321061c4e6397dbaaa405c1",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP5-review.md",
+        "checked": "76544319577ded3c28ed189e9aeeea746ce65239",
+        "at": "2026-12-04T19:19:13Z"
       }
     }
   },
