@@ -1515,3 +1515,9 @@
 
 - Must Fix, shared emitter settings. The audio contract gives the selected listener's screen control of volume and pitch for each shared entity loop. SPLIT-SCREEN WP3.1 compares the output tap in both viewport orders with that screen playing the loop alone.
 - Adopted the build-order suggestion. The first outside game's requirements now link to the current work-package table so its dependency order has one source.
+
+### WP24 first review repairs
+
+- Internal package notices now ship on the registry front pages. The manifest guard checks versioned dev edges and retains all three exact wgpu pins. The release name comes from the SDK manifest, with a checked copy inside the standalone tool.
+- Mac checks explain how to restore the pin without deleting an existing portable lockfile. The web rules probe uses the portable backend even when the game keeps the Metal feature. The package's Mac reference builds without a target C compiler in docs.rs mode.
+- Rebuilt all 13 archives and passed all six named target checks. The extra Chrome run steered with the feature and no patches. A scratch release under a different package name kept the `thrum` Rust import. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP24/review-fix.md)
