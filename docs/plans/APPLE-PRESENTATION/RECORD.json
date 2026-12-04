@@ -2525,7 +2525,41 @@
     },
     "WP21": {
       "definitions": "874514fe95a97455b813fc834c2089b53ddee803b6e4acb615af132c8354c170",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "b052136c17a0e8f54c11f99eb15e63de6ec42931",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md",
+          "items": {
+            "WP21.1": "fail",
+            "WP21.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Staggered map delivery keeps both completed render targets occupied",
+              "item": "WP21.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP21 fails because the numbered Mac path can refuse a third outstanding report with both renders complete and both spare readback batches empty. The Metal probe reproduced a dropped view under staggered map delivery. Resize and device replacement passed their ownership and recovery checks.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 102389,
+            "cached": 2354688,
+            "output": 8658,
+            "turns": 1
+          },
+          "at": "2026-12-04T09:37:33Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",

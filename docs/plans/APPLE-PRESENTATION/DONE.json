@@ -1384,7 +1384,7 @@
     {
       "id": "WP21",
       "name": "Numbered Mac submissions can deliver three ordered timing reports across two render slots",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The two-slot frame host and submission-order governor samples remain truthful with delayed timing delivery. The matched SHOWCASE traces distinguish report lag from rendering in flight.",
       "items": [
         {
@@ -1394,10 +1394,10 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(numbered_timing_reports)\"",
           "lock": "gpu",
           "ask": "Does the production admission path enforce the cap across active, deferred and retiring submissions, including a delayed oldest map and callbacks arriving out of order? Does the governor receive one correctly attributed result per completed submission, with timing refusal or loss explicit, using the existing query sets and prepared buffers?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md"
         },
         {
           "id": "WP21.2",
@@ -1406,12 +1406,19 @@
           "ask": "Do the regression cases replace a surface and a device while a report is pending and distinguish safe target reuse, ordered reporting and abandoned work? Can an old callback affect current history, counters or governor input?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP21/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Staggered map delivery keeps both completed render targets occupied",
+          "item": "WP21.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP22",
