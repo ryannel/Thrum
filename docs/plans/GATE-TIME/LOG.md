@@ -300,10 +300,11 @@
   The proof traces each ordinary caller through cutover and checks file preservation and the caller-local
   verdict with an additional ignored file under `examples/water/target`.
 - 2026-12-01 WP22.2 now qualifies cache reuse from Cargo build records on the shared Mac. Stock compiled
-  329 then 1 distinct packages through first dispatch. WP22 compiled 34 then 36. Both trials' failed
+  329 then 1 distinct package/version pairs through first dispatch. WP22 compiled 42 then 41
+  after counting Cargo messages prefixed by concurrent progress dots. Both trials' failed
   checks remain recorded. WP23 takes the supervisor permission error and sustained retry timeouts.
   WP5 measures whole-command time from the original WP22 cutover boundary.
-  [Handoff and passing fixtures](../../../.orchestrate/evidence/GATE-TIME/WP22-handoff.md) · [Paired records](../../../.orchestrate/evidence/GATE-TIME/WP22/retry/qualification-observations.json)
+  [Recount and paired records](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md)
 - 2026-12-01 Plan closeout for completed packages. WP18–WP21 delivered the window reader, bounded cache
   reuse, guard scheduling and shared test capacity. Their reviews are linked from the plan. Earlier planning
   assumptions about test tiers, reference tests, binary counts, retry limits and disk headroom are recorded
@@ -318,9 +319,9 @@
   GAME-SDK and WP22 group. Both production callers admitted a warm detached check after their
   legacy-only fallback. The singleton also recorded an intervening busy fallback with both
   relocated products intact. The running collector pinned the enabling push and retained the
-  original post-WP21 activation. Cargo compiled 330 package/version pairs on stock and 70
-  on the correction across the two archived transitions through first dispatch.
-  [Caller traces](../../../.orchestrate/evidence/GATE-TIME/WP22/route-proof.md) · [Collector](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md) · [Cargo comparison](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md)
+  original post-WP21 activation. Cargo compiled 330 package/version pairs on stock and 83
+  on the correction (review-corrected recount) across the two archived transitions through first dispatch.
+  [Caller traces](../../../.orchestrate/evidence/GATE-TIME/WP22/river-proof.md) · [Collector](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md) · [Cargo comparison](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md)
 
 - 2026-12-01 WP22 review repair. The launcher checks both legacy products against their qualified
   byte digests before relocation. Routine expiry now retains the publication lock and completion
@@ -461,7 +462,9 @@
 - 2026-12-05 WP22 requalification after the plan reset. The production implementation and its review
   repairs were already on main. Recovered both production cutover traces and the collector markers.
   Recounted the original four Mac Cargo logs through first dispatch: 329 + 1 pairs on stock and
-  34 + 36 with the change. The caller-local verdict and window-expiry fixtures passed on the current
+  42 + 41 with the change, 247 fewer in total. The review found that the original whitespace-only
+  count omitted Cargo messages interleaved with test progress dots. No new measurement or
+  production change was needed. The caller-local verdict and window-expiry fixtures passed on the current
   Mac checkout. The failed historical trials remain build evidence, not successful checks.
   [Caller](../../../.orchestrate/evidence/GATE-TIME/WP22/river-proof.md) ·
   [Cargo](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md) ·
