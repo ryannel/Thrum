@@ -575,7 +575,7 @@
     {
       "id": "WP17",
       "name": "The reviewed Sun storage and low-Sun shadows become the default with exact references",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The corrected disk and natural moving shadows meet the ATMOSPHERE WP19 and WP20 look. The same submitted samples reproduce the approved native and hardware Chrome image bytes exactly. The only exposure word eligible for refresh is word 0 where WP19 changes that submission's storage scale.",
       "depends_on": [
         "ATMOSPHERE:WP19",
