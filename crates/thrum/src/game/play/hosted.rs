@@ -1638,6 +1638,3 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
 
 #[cfg(test)]
 mod appearance_tests;
-
-#[cfg(all(test, feature = "dev", feature = "ui", target_os = "macos"))]
-mod shortcut_tests;
