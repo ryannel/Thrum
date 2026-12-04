@@ -1292,11 +1292,11 @@
       "id": "WP34",
       "name": "The workspace checks on Linux and Windows and the packaged SDK still runs on Mac and Chrome",
       "status": "not_started",
-      "quality_bar": "The workspace meets the existing cross-target check on Linux and Windows. WP24’s packaged release builds and exercises the same outside game on Mac and Chrome.",
+      "quality_bar": "The workspace meets the existing cross-target check on Linux and Windows. WP24\u2019s packaged release builds and exercises the same outside game on Mac and Chrome.",
       "items": [
         {
           "id": "WP34.1",
-          "statement": "Cargo’s default thrum-app graph, including test dependencies, selects neither asm-aarch64 nor sha2-asm for x86_64 Linux, x86_64 Windows or wasm32 WebGPU. The Mac default still includes zstd for native qualification. The guard checks resolved features and accepts a portable SHA-2 implementation on Apple as well.",
+          "statement": "Cargo\u2019s default thrum-app graph, including test dependencies, selects neither asm-aarch64 nor sha2-asm for x86_64 Linux, x86_64 Windows or wasm32 WebGPU. The Mac default still includes zstd for native qualification. The guard checks resolved features and accepts a portable SHA-2 implementation on Apple as well.",
           "check": "python3 - <<'PYTHON'\nimport subprocess\n\ndef graph(target, edges):\n    return subprocess.check_output([\n        'cargo', 'tree', '--locked', '--offline', '-p', 'thrum-app',\n        '--target', target, '-e', edges, '--prefix', 'none', '--format', '{p} {f}'\n    ], text=True).splitlines()\n\nfor target in ('x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc', 'wasm32-unknown-unknown'):\n    for row in graph(target, 'normal,build,dev'):\n        if row.startswith('sha2-asm ') or (row.startswith('sha2 ') and 'asm-aarch64' in row):\n            raise SystemExit(f'{target} enables SHA-2 assembly: {row}')\nif not any(row.startswith('zstd ') for row in graph('aarch64-apple-darwin', 'normal')):\n    raise SystemExit('Default Mac qualification capture lost zstd')\nPYTHON",
           "ask": "Does every thrum-app dependency or feature that requests SHA-2 assembly restrict the request to Apple targets, including when Cargo unifies native test dependencies, or does the crate omit the request altogether?",
           "target": "mac-metal",
@@ -1315,7 +1315,7 @@
         },
         {
           "id": "WP34.3",
-          "statement": "WP24’s package check builds the release closure from Cargo archives. Its docs check builds the packaged SDK reference for aarch64-apple-darwin and wasm32-unknown-unknown with the target C compiler disabled, and the reference doctests pass.",
+          "statement": "WP24\u2019s package check builds the release closure from Cargo archives. Its docs check builds the packaged SDK reference for aarch64-apple-darwin and wasm32-unknown-unknown with the target C compiler disabled, and the reference doctests pass.",
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' package && PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' docs",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1323,7 +1323,7 @@
         },
         {
           "id": "WP34.4",
-          "statement": "WP24’s registry-installed CLI generates the outside 2D game. On Mac the ship responds to steering with both the pinned and portable manifests, and only the pinned run admits both Metal capabilities. The driver also passes its patch recovery and mixed-workspace controls.",
+          "statement": "WP24\u2019s registry-installed CLI generates the outside 2D game. On Mac the ship responds to steering with both the pinned and portable manifests, and only the pinned run admits both Metal capabilities. The driver also passes its patch recovery and mixed-workspace controls.",
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
@@ -1332,14 +1332,16 @@
         },
         {
           "id": "WP34.5",
-          "statement": "WP24’s packaged game responds to steering in Chrome WebGPU with its pinned and portable manifests. The portable game resolves its dependencies from registries, and the Metal feature alone still permits web play.",
+          "statement": "WP24\u2019s packaged game responds to steering in Chrome WebGPU with its pinned and portable manifests. The portable game resolves its dependencies from registries, and the Metal feature alone still permits web play.",
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP13",
@@ -1349,7 +1351,7 @@
       "items": [
         {
           "id": "WP13.1",
-          "statement": "Two registered save types reach their own captures. A rule’s Saving writes the committed result. A pause-menu save during a jump reaches Written with the menu open, preserves both tick counts and the digest, and restores the hero in the air. The saved random draw matches TestGame::save. Two can_save calls using a random condition in the same picture agree. Subsequent rule draws and committed digests match controls that skipped the save or the queries. A capture outside rules is refused at startup. The rules check refuses an out-of-module version conversion.",
+          "statement": "Two registered save types reach their own captures. A rule\u2019s Saving writes the committed result. A pause-menu save during a jump reaches Written with the menu open, preserves both tick counts and the digest, and restores the hero in the air. The saved random draw matches TestGame::save. Two can_save calls using a random condition in the same picture agree. Subsequent rule draws and committed digests match controls that skipped the save or the queries. A capture outside rules is refused at startup. The rules check refuses an out-of-module version conversion.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_capture::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1365,7 +1367,7 @@
         },
         {
           "id": "WP13.3",
-          "statement": "Two captures of one committed world produce equal Kept fields. Across two fields, two prefabs and a variant, respawn restores each entity’s prefab, components, timer, disabled state and attachment under its kept parent at its local position. The prefab’s own child appears once and the player’s character is excluded. Two spawns of a Prefab<N> retain distinct N values. A capture missing a listed component identifies the prefab, entity and component and leaves the slot intact. Omitting a required spawn component from the Kept type fails to compile. Unknown kept names and missing required spawn values in a file report the field and offending names. A version conversion can rename the prefab. Record the encoded size of 1,000 kept entities beside the save limit.",
+          "statement": "Two captures of one committed world produce equal Kept fields. Across two fields, two prefabs and a variant, respawn restores each entity\u2019s prefab, components, timer, disabled state and attachment under its kept parent at its local position. The prefab\u2019s own child appears once and the player\u2019s character is excluded. Two spawns of a Prefab<N> retain distinct N values. A capture missing a listed component identifies the prefab, entity and component and leaves the slot intact. Omitting a required spawn component from the Kept type fails to compile. Unknown kept names and missing required spawn values in a file report the field and offending names. A version conversion can rename the prefab. Record the encoded size of 1,000 kept entities beside the save limit.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_kept::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1373,7 +1375,7 @@
         },
         {
           "id": "WP13.4",
-          "statement": "A level’s two coin glyphs and one moth are restored after collecting one coin. Loading the level then respawning leaves one coin in the surviving cell, one moth and the floor blocking a move. This holds in one enter function and in successive enter functions. Collecting both coins leaves none after restore. A converted Kept::none() leaves the map’s spawns in place.",
+          "statement": "A level\u2019s two coin glyphs and one moth are restored after collecting one coin. Loading the level then respawning leaves one coin in the surviving cell, one moth and the floor blocking a move. This holds in one enter function and in successive enter functions. Collecting both coins leaves none after restore. A converted Kept::none() leaves the map\u2019s spawns in place.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_level::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1381,7 +1383,7 @@
         },
         {
           "id": "WP13.5",
-          "statement": "A saved resource and a solo player’s profile read their slot values before the first tick. Committed changes update the right slot. A rewound test step leaves the profile slot alone. An older profile converts through its chain and one refused by validate uses the default. A recording carries both starting values and an admitted restore. Replaying against different on-disk values reproduces those resources and the recorded digest and leaves both slots intact.",
+          "statement": "A saved resource and a solo player\u2019s profile read their slot values before the first tick. Committed changes update the right slot. A rewound test step leaves the profile slot alone. An older profile converts through its chain and one refused by validate uses the default. A recording carries both starting values and an admitted restore. Replaying against different on-disk values reproduces those resources and the recorded digest and leaves both slots intact.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_profile::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1397,7 +1399,7 @@
         },
         {
           "id": "WP13.7",
-          "statement": "Using the installed thrum tool outside the checkout, record the design’s one-file Example A with its rules block on Mac. Feed that recording to thrum run --web --replay and to the game’s own play_recording test. Both reach the recorded committed tick, position and digest. Retain the recording and the three traces.",
+          "statement": "Using the installed thrum tool outside the checkout, record the design\u2019s one-file Example A with its rules block on Mac. Feed that recording to thrum run --web --replay and to the game\u2019s own play_recording test. Both reach the recorded committed tick, position and digest. Retain the recording and the three traces.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP13/recording.py mac-to-chrome",
           "target": "chrome-webgpu",
           "lock": "chrome",
@@ -1413,20 +1415,22 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
       "status": "not_started",
-      "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION’s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host’s actual admission tick.",
+      "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7"
       ],
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The SDK’s multiplayer feature admits the network dependency and a solo build without it excludes it. In TestMatch a late join installs the host’s world, including a rule-added wall and the tile sheet the scene selected. The peer meets the wall and draws the selected tiles. A rule-set mismatch is refused before play. With identical input, post-baseline gameplay traffic stays independent of whether the world holds zero or 700 enemies. A divergent peer recovers the confirmed state. Read back the roster, entity fields and digests.",
+          "statement": "The SDK\u2019s multiplayer feature admits the network dependency and a solo build without it excludes it. In TestMatch a late join installs the host\u2019s world, including a rule-added wall and the tile sheet the scene selected. The peer meets the wall and draws the selected tiles. A rule-set mismatch is refused before play. With identical input, post-baseline gameplay traffic stays independent of whether the world holds zero or 700 enemies. A divergent peer recovers the confirmed state. Read back the roster, entity fields and digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1434,7 +1438,7 @@
         },
         {
           "id": "WP5.2",
-          "statement": "A late joiner’s predicted controller reads the host’s scene and phase clocks, level and shared setting. Movement unlocks at the host’s two-second mark. Predictions agree when the admitted frame and read state agree. A held frame, a changed shared setting on a stationary character, and re-entry to the same phase each cause correction. A controller reading an unsupported parameter identifies it and the unpredicted opt-out. A predicted dust event is shown once across correction, an extra confirmed event once at confirmation. When two players emit at the same line and tick, each screen receives its own event on prediction and the other’s on confirmation at their respective positions.",
+          "statement": "A late joiner\u2019s predicted controller reads the host\u2019s scene and phase clocks, level and shared setting. Movement unlocks at the host\u2019s two-second mark. Predictions agree when the admitted frame and read state agree. A held frame, a changed shared setting on a stationary character, and re-entry to the same phase each cause correction. A controller reading an unsupported parameter identifies it and the unpredicted opt-out. A predicted dust event is shown once across correction, an extra confirmed event once at confirmation. When two players emit at the same line and tick, each screen receives its own event on prediction and the other\u2019s on confirmation at their respective positions.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1442,7 +1446,7 @@
         },
         {
           "id": "WP5.3",
-          "statement": "A rehearsed 3D match runs Example B’s hop with stick, heading and button input. A late joiner’s Pose3d travels, rises and tilts within one round trip. Correction in midair eases height and turn by the shorter rotation. A peer joining during another’s hop sees its confirmed height and tilt. Read back each Transform3d, including rotation, and the same confirmed digest on every machine.",
+          "statement": "A rehearsed 3D match runs Example B\u2019s hop with stick, heading and button input. A late joiner\u2019s Pose3d travels, rises and tilts within one round trip. Correction in midair eases height and turn by the shorter rotation. A peer joining during another\u2019s hop sees its confirmed height and tilt. Read back each Transform3d, including rotation, and the same confirmed digest on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction_3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1450,7 +1454,7 @@
         },
         {
           "id": "WP5.4",
-          "statement": "A human replaces a bot at a full table. Host, joiner and replay agree on seats and characters, and the bot’s earlier shot names nobody. At a two-person table a third arrival gains neither event nor character while the guest is present or away within grace. The returning guest recovers their seat, character and open offer. A peer between wreck and relaunch retains my_player(), and setting a resource through TestMatch changes it on every machine.",
+          "statement": "A human replaces a bot at a full table. Host, joiner and replay agree on seats and characters, and the bot\u2019s earlier shot names nobody. At a two-person table a third arrival gains neither event nor character while the guest is present or away within grace. The returning guest recovers their seat, character and open offer. A peer between wreck and relaunch retains my_player(), and setting a resource through TestMatch changes it on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1458,7 +1462,7 @@
         },
         {
           "id": "WP5.5",
-          "statement": "A late press and a press across a neutral frame arrive once. Starting from press count five, dropped frames through unpause suppress the tap made during the pause and deliver the tap made after it once. A peer ends a pause without a burst of ticks, and its queued command is read once. A solo recording replays as a match with equal per-commit digests. Playing that script live reproduces the rule count, components and resources at the later committed tick accounted for by the host’s empty paused ticks.",
+          "statement": "A late press and a press across a neutral frame arrive once. Starting from press count five, dropped frames through unpause suppress the tap made during the pause and deliver the tap made after it once. A peer ends a pause without a burst of ticks, and its queued command is read once. A solo recording replays as a match with equal per-commit digests. Playing that script live reproduces the rule count, components and resources at the later committed tick accounted for by the host\u2019s empty paused ticks.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_pause::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1466,7 +1470,7 @@
         },
         {
           "id": "WP5.6",
-          "statement": "The lobby shares each ready mark and the host’s choice from its content panel. Res<Setup> carries that choice into the next scene and the scene after it, and returning to the lobby returns every peer. Start enters the starting scene afresh. Continue restores a host save on both host and guest. With continues_with, a save from region B enters B and passes its scene check where Start enters A. Registration refuses a selector defined outside rules.",
+          "statement": "The lobby shares each ready mark and the host\u2019s choice from its content panel. Res<Setup> carries that choice into the next scene and the scene after it, and returning to the lobby returns every peer. Start enters the starting scene afresh. Continue restores a host save on both host and guest. With continues_with, a save from region B enters B and passes its scene check where Start enters A. Registration refuses a selector defined outside rules.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_lobby::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1474,7 +1478,7 @@
         },
         {
           "id": "WP5.7",
-          "statement": "A host restores a save within 1 KiB of the 64 KiB limit while peers play and host commands share the transfer ticks. SESSION accepts each frame and the restored values and digests agree. Record bytes, ticks and elapsed transfer time. With a damaged save the match steps on in its prior scene with matching digests. On a windowless host, a late lobby peer can continue the host’s startup save without carrying it in player frames. Start and Continue both release its bytes on leaving the lobby. A recording replays with a different slot. Screen save and restore respect the restriction on that host, while a rule’s Saving writes its slot.",
+          "statement": "A host restores a save within 1 KiB of the 64 KiB limit while peers play and host commands share the transfer ticks. SESSION accepts each frame and the restored values and digests agree. Record bytes, ticks and elapsed transfer time. With a damaged save the match steps on in its prior scene with matching digests. On a windowless host, a late lobby peer can continue the host\u2019s startup save without carrying it in player frames. Start and Continue both release its bytes on leaving the lobby. A recording replays with a different slot. Screen save and restore respect the restriction on that host, while a rule\u2019s Saving writes its slot.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_saves::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1482,7 +1486,7 @@
         },
         {
           "id": "WP5.8",
-          "statement": "A joining guest’s 12 KiB profile lands before PlayerJoined and is readable by its handler, including when frames disappear for one second mid-transfer. Within grace, a returning guest’s slot receives the best the host committed during the outage. After grace a new stay brings the value in its own slot. A failed validator yields the default on every machine. The guest writes only its own stay’s slot and no bot’s. Compare the values and the confirmed digests.",
+          "statement": "A joining guest\u2019s 12 KiB profile lands before PlayerJoined and is readable by its handler, including when frames disappear for one second mid-transfer. Within grace, a returning guest\u2019s slot receives the best the host committed during the outage. After grace a new stay brings the value in its own slot. A failed validator yields the default on every machine. The guest writes only its own stay\u2019s slot and no bot\u2019s. Compare the values and the confirmed digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_profiles::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1490,7 +1494,7 @@
         },
         {
           "id": "WP5.9",
-          "statement": "In a rehearsed dev match the host’s and guest’s dev links return committed reads. Both refuse a shared setting edit, input, pause, step and dev edit with the reason. The actual component and setting values and the committed digests still agree.",
+          "statement": "In a rehearsed dev match the host\u2019s and guest\u2019s dev links return committed reads. Both refuse a shared setting edit, input, pause, step and dev edit with the reason. The actual component and setting values and the committed digests still agree.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_reads::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1498,7 +1502,7 @@
         },
         {
           "id": "WP5.10",
-          "statement": "An outside game runs the same crowd rules solo and in a ticketed match. A Mac player hosts through the standard lobby and Chrome and a second Mac process join. Each player’s input moves their own hero, a late join sees the current wave, and all three agree on roster, hero positions and digest at a common confirmed tick. Record the ticketed join, the three traces and fixed T2 submissions of play on Mac and Chrome.",
+          "statement": "An outside game runs the same crowd rules solo and in a ticketed match. A Mac player hosts through the standard lobby and Chrome and a second Mac process join. Each player\u2019s input moves their own hero, a late join sees the current wave, and all three agree on roster, hero positions and digest at a common confirmed tick. Record the ticketed join, the three traces and fixed T2 submissions of play on Mac and Chrome.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py windowed",
           "target": "chrome-webgpu",
           "lock": "chrome",
@@ -1507,7 +1511,7 @@
         },
         {
           "id": "WP5.11",
-          "statement": "The same game runs under thrum serve on the Mac with the renderer, window and GPU crates absent from the host’s runtime graph. Chrome and a second Mac process join its ticket. With a valid host save and empty Chrome storage the lowest seat can Continue and all three processes reach the saved state. With an empty slot or newer-version file, the host explains which it found, the lobby offers Start alone, and the lowest seat starts fresh play. Compare the three confirmed digests.",
+          "statement": "The same game runs under thrum serve on the Mac with the renderer, window and GPU crates absent from the host\u2019s runtime graph. Chrome and a second Mac process join its ticket. With a valid host save and empty Chrome storage the lowest seat can Continue and all three processes reach the saved state. With an empty slot or newer-version file, the host explains which it found, the lobby offers Start alone, and the lowest seat starts fresh play. Compare the three confirmed digests.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py serve",
           "target": "chrome-webgpu",
           "lock": "chrome",
@@ -1516,13 +1520,15 @@
         },
         {
           "id": "WP5.12",
-          "statement": "An installed tool generates the multiplayer template outside the checkout. The generated game checks, builds and tests as written. The book’s multiplayer chapter teaches starting alone, hosting and joining by ticket with the same rules, explains what is predicted locally, and its commands and code compile against the public SDK.",
+          "statement": "An installed tool generates the multiplayer template outside the checkout. The generated game checks, builds and tests as written. The book\u2019s multiplayer chapter teaches starting alone, hosting and joining by ticket with the same rules, explains what is predicted locally, and its commands and code compile against the public SDK.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
