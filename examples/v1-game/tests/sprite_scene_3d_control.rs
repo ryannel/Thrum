@@ -285,8 +285,23 @@ fn snapshot(
             let is_weather_map = |name: &str| name.ends_with(": cloud weather map");
             let weather =
                 thrum_render::registry_audit::persistent_read_writes(&graph, is_weather_map);
-            let storage = chart
-                .resource_indices_excluding(&storage, clear_columns.into_iter().chain(weather));
+            let is_cloud_resolve = |name: &str| name.ends_with(": cloud resolve");
+            let cloud_scale: Vec<_> =
+                thrum_render::registry_audit::storage_history_sides(&graph, is_cloud_resolve)
+                    .collect();
+            // These fixtures predate the retained exposure scale. Exclude its
+            // two buffer sides, not either of the cloud history textures.
+            assert_eq!(
+                cloud_scale.len(),
+                2 * graph
+                    .pass_names()
+                    .filter(|name| is_cloud_resolve(name))
+                    .count()
+            );
+            let storage = chart.resource_indices_excluding(
+                &storage,
+                clear_columns.into_iter().chain(weather).chain(cloud_scale),
+            );
             if historical {
                 let light = thrum_test_support::BeforeLightSplit::new(&graph);
                 records.push_str(&light.resource_indices(&storage));

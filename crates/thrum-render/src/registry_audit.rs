@@ -89,6 +89,29 @@ pub fn persistent_read_writes(
         })
 }
 
+/// Both sides of buffer history read as storage by a matching pass.
+#[cfg(feature = "test-support")]
+pub fn storage_history_sides(
+    graph: &CompiledGraph,
+    matches_pass: impl Fn(&str) -> bool,
+) -> impl Iterator<Item = &ResourceId> {
+    graph
+        .pass_bindings()
+        .filter(move |(_, pass)| matches_pass(&pass.name))
+        .flat_map(|(_, pass)| &pass.reads)
+        .filter_map(move |access| {
+            let scope = graph.resource_scope(&access.resource)?;
+            (access.kind == AccessKind::StorageRead
+                && matches!(scope, ResourceScope::History { .. }))
+            .then_some(scope)
+        })
+        .flat_map(move |scope| {
+            graph.lifetimes.iter().filter_map(move |life| {
+                (graph.resource_scope(&life.resource) == Some(scope)).then_some(&life.resource)
+            })
+        })
+}
+
 /// Metadata supplied by an atmosphere stage key before device preparation.
 #[cfg(feature = "test-support")]
 pub struct StageKeyAudit {
