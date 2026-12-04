@@ -430,7 +430,7 @@ try {
         const shown = await inspect(sliderRead("Status intensity"));
         return canonical?.value > 0.5 && canonical.value < 0.9 && shown.value === canonical.value &&
             shown.output === canonical.text && shown;
-    }, "continuous control rounds trips as a fraction");
+    }, "continuous control round-trips as a fraction");
     await drag("Crowd speed");
     await inspect(`document.querySelector('[aria-label="Bright status"]').click()`);
     await find("toolsProof.filter(message => message.request?.request === 'set_setting').length >= 2");
@@ -486,7 +486,7 @@ try {
     const fromGame = await find(`(() => {
         const widget = document.querySelector('[aria-label="${reverse}"]');
         const output = widget.closest('label').querySelector('output').textContent;
-        return (${web ? "widget.valueAsNumber === 3 && parseFloat(output) === 3" : "!widget.checked && output === 'false'"})
+        return (${web ? "widget.valueAsNumber === 3 && parseFloat(output) === 3" : "!widget.checked && output === 'Off'"})
             && {checked: widget.checked, value: widget.value, output, focused: widget === document.activeElement};
     })()`);
     assert(fromGame.focused);
