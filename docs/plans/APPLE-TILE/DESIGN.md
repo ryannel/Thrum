@@ -589,8 +589,23 @@ candidate. Run the two ATMOSPHERE selections on matched registered samples, inde
 the raw disk and the shaded, twilight and night controls, and attribute the deltas. Use storage-only
 and shadow-only comparisons where the two corrections overlap. Check the original scene-linear words
 and decoded radiance. A new storage scale alone can move stored bytes even where the scene looks the
-same. The Chrome day and night SDR and scene-linear sets each retain their 481 sample identities.
+same.
 [Registered disk audit](../../../.orchestrate/evidence/SHOWCASE/WP8/fixed-integrated/registered-sun-plateau.json)
+
+For the refresh, pair native samples by route, matrix arm and named checkpoint. Match every checkpoint
+identity field outside `exposure_gpu_words`, including submission ID, source tick and epoch, timeline,
+alpha bits, history epoch, device and presenter generations, capture source and headroom. Pair each of
+the 481 Chrome records per set by route and ordinal. Match session, submission ID, tick, source tick
+and epoch, timeline, alpha, history epoch, device and presenter generations, surface-presented state,
+pixel source and extent.
+
+In each retained exposure record, match words 1–7 exactly. Where WP19 changes word 0, verify it
+against the storage-only selection for that submission and replace the expected scale along with any
+affected image bytes or digest. This applies to native route and letterbox checkpoint identity files
+and to Chrome manifests that record the scale, including both scene-linear sets. The existing full
+verifier must reproduce the approved image bytes across both native matrices and all four Chrome
+sets, with exact equality on all eight words in the native identity files it compares and the Chrome
+scene-linear records.
 
 Activate the accepted paths for ordinary metered storage and surface shadows, retire the temporary
 candidate switches and align the metered storage range in the render specification. Land the default,

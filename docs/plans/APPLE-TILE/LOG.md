@@ -870,3 +870,8 @@
   [Guard and registry audit](../../../.orchestrate/evidence/ATMOSPHERE/WP18/registry-audit.txt)
 
 - 2026-12-04 WP17 reviews ATMOSPHERE’s disk and cascade corrections, promotes their default and owns the atomic refresh of affected native and Chrome references. [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) · [Ruling](../ARCHITECTURE.md#ruling-on-the-exit-sun)
+- 2026-12-04 Design review, Must Fix 1. WP17 and the exit Sun ruling now identify the same submitted
+  sample across the refresh and allow its expected storage-scale word to follow WP19 in native checkpoint
+  files and Chrome manifests. WP17.1 checks that scale against the same submission’s storage-only result
+  and matches the other seven words to the originals. WP17.2 keeps the full verifier’s exact image and
+  eight-word exposure comparisons against the approved references.

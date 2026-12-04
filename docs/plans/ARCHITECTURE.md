@@ -1329,6 +1329,12 @@ registry together. Only the changed sets receive a computed pin and a refresh na
 `ruling-on-the-exit-sun`, `APPLE-TILE`, `WP17`. Record cause and old/new hashes in both module logs.
 SHOWCASE owns its separate six-stop comparison under its existing thresholds.
 
+For this refresh, match the same route, checkpoint or ordinal, submission and history. In native
+checkpoint identity files and Chrome manifests that carry exposure, APPLE-TILE may replace storage-scale
+word 0 with WP19’s verified value for that submission. All other sample identity fields and exposure
+words 1–7 must match the originals. The existing full verifier compares the approved replacements
+exactly, including all eight words in native checkpoint and Chrome scene-linear exposure comparisons.
+
 **Numbered window admission.** APPLE-PRESENTATION WP21 permits three outstanding timing reports on the
 governed numbered Mac path, including submissions still rendering. C06 and C07 still bound active rendering
 to two GPU slots. A completed render may release its target while its timestamp readback is pending.
