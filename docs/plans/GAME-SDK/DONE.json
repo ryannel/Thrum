@@ -1144,7 +1144,7 @@
     {
       "id": "WP32",
       "name": "An agent sees into a running game and drives it through `thrum mcp`, with pictures",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Unity's and Godot's MCP servers of 2026 and Bevy's remote protocol: an agent finds out why a swarm stalls without a person reading a screen to it. The look of the game is WP3's and is not judged again.",
       "items": [
         {
