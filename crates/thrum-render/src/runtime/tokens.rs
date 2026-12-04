@@ -17,6 +17,14 @@ pub struct AdvancedFrame<'a, W: FrameWorld, V: SceneSource<W::Page>> {
 }
 
 impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
+    /// Numbered capacity after this request's GPU poll and world advance.
+    /// This does not claim a slot or reserve a report.
+    #[cfg(target_os = "macos")]
+    #[must_use]
+    pub fn numbered_frame_admission(&self) -> Option<super::NumberedFrameAdmission> {
+        self.host.as_deref()?.numbered_frame_admission()
+    }
+
     /// Gate capture for this published tick while preserving the prepared tap
     /// and any images still draining. Returns staging and CPU occupancy before encode.
     pub fn gate_submitted_capture(

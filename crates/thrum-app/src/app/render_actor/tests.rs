@@ -221,7 +221,7 @@ fn frame_admission_projects_only_the_latest_late_fixed_rate_callback() {
 }
 
 #[test]
-fn frame_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
+fn numbered_window_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
     use super::{FrameHost, FrameWorld, SceneSource, SurfaceProfile, advance_retired_target};
     use crate::sky::StillWorld;
     use std::{sync::Arc, time::Duration};
@@ -393,6 +393,92 @@ fn frame_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
         assert_eq!(host.tick_submission_stats().submitted, 1);
         assert_eq!(host.last_submission(), None);
     });
+}
+
+#[test]
+#[allow(
+    clippy::print_stderr,
+    reason = "record the controlled admission rows in the item proof"
+)]
+fn numbered_window_admission_distinguishes_held_reports_from_busy_render_slots() {
+    use super::{NumberedFrameAdmission, SurfaceStatus, TargetLeadStatus, numbered_window_refusal};
+
+    // Controlled host observations, in order: the first two renders finish
+    // while their maps are held, the third fills report capacity, then a map
+    // drains. Rendering both slots is a separate refusal from report pressure.
+    let rows = [
+        (0, 0, true, TargetLeadStatus::Future, false, None),
+        (1, 1, true, TargetLeadStatus::Future, false, None),
+        (2, 0, true, TargetLeadStatus::Future, false, None),
+        (
+            3,
+            0,
+            true,
+            TargetLeadStatus::Future,
+            false,
+            Some(SurfaceStatus::TimingReportsFull),
+        ),
+        (
+            2,
+            2,
+            false,
+            TargetLeadStatus::Future,
+            false,
+            Some(SurfaceStatus::FrameSlotsOccupied),
+        ),
+        (
+            3,
+            0,
+            true,
+            TargetLeadStatus::Late,
+            false,
+            Some(SurfaceStatus::DisplayTargetExpired),
+        ),
+        (
+            3,
+            0,
+            true,
+            TargetLeadStatus::Future,
+            true,
+            Some(SurfaceStatus::DisplayIntervalServed),
+        ),
+        (2, 0, true, TargetLeadStatus::Future, false, None),
+    ];
+    for (index, (pending_reports, rendering, render_slot_available, lead, served, expected)) in
+        rows.into_iter().enumerate()
+    {
+        let capacity = NumberedFrameAdmission {
+            pending_reports,
+            rendering,
+            render_slot_available,
+        };
+        let disposition = numbered_window_refusal(true, served, lead, capacity);
+        assert_eq!(disposition, expected);
+        assert_eq!(
+            disposition.is_none(),
+            capacity.can_submit() && !served && lead == TargetLeadStatus::Future
+        );
+        if matches!(disposition, Some(SurfaceStatus::TimingReportsFull)) {
+            assert!(render_slot_available);
+        }
+        eprintln!(
+            "request={} lead={lead:?} interval_served={served} capacity={capacity:?} disposition={disposition:?}",
+            index + 1
+        );
+    }
+}
+
+#[test]
+fn numbered_window_admission_keeps_the_encode_reserve() {
+    use super::slot_wait_budget;
+    use std::time::Duration;
+
+    assert_eq!(slot_wait_budget(Duration::from_micros(500)), Duration::ZERO);
+    assert_eq!(slot_wait_budget(Duration::from_millis(3)), Duration::ZERO);
+    assert_eq!(
+        slot_wait_budget(Duration::from_micros(3250)),
+        Duration::from_micros(250)
+    );
 }
 
 #[test]

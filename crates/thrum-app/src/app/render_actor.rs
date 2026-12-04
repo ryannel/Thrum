@@ -21,8 +21,8 @@ use thrum_render::{
     present::SurfaceProfile,
     runtime::{
         DriveReport, EncodedFrame, ExtentRequest, ExtentTransition, FrameError, FrameHost,
-        FrameSample, FrameWorld, SceneKind, SceneSource, SurfaceLease, SurfaceOutput,
-        SurfaceSwitchOutcome,
+        FrameSample, FrameWorld, NumberedFrameAdmission, SceneKind, SceneSource, SurfaceLease,
+        SurfaceOutput, SurfaceSwitchOutcome,
     },
 };
 use wgpu::TextureViewDescriptor;
@@ -32,6 +32,7 @@ use winit::event_loop::EventLoopProxy;
 
 pub(super) type FrameRequest<E> = crate::frame::FrameRequest<FrameEdits<E>>;
 pub(super) struct FrameEdits<E> {
+    pub(super) dispatched_at: Option<f64>,
     pub(super) profile_revision: u64,
     pub(super) timing_requested: bool,
     pub(super) extent: ExtentRequest,
@@ -74,7 +75,7 @@ impl FrameCounters {
         }
     }
 }
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub(super) enum SurfaceStatus {
     #[default]
     NotAttempted,
@@ -82,6 +83,7 @@ pub(super) enum SurfaceStatus {
     DisplayTargetExpired,
     DisplayIntervalServed,
     FrameSlotsOccupied,
+    TimingReportsFull,
     WorldOverloaded,
     WorldPageUnavailable,
     SceneFrameUnavailable,
@@ -228,6 +230,10 @@ pub(super) fn start<G: Game<World: Send, Scene: Send> + 'static>(
     let signal = wake.clone();
     host.bind_surface_output(current_extent)
         .map_err(|error| error.to_string())?;
+    // FrameHost rejects this selection for ungoverned or non-presenting hosts.
+    if host.scene_kind() == SceneKind::ThreeD {
+        host.enable_numbered_frame_timing();
+    }
     let observer = super::qualification::Observer::start(
         &mut host,
         origin,
@@ -282,7 +288,8 @@ impl<G: Game> Actor<G> {
         let start = Instant::now();
         let admission = if let RenderJob::Frame(request) = &job {
             let arrived = CACurrentMediaTime();
-            Some(
+            Some((
+                arrived,
                 self.refresh_account
                     .lock()
                     .expect("refresh account lock")
@@ -291,7 +298,7 @@ impl<G: Game> Actor<G> {
                         arrived,
                         request.platform.fixed_period,
                     ),
-            )
+            ))
         } else {
             None
         };
@@ -319,13 +326,16 @@ impl<G: Game> Actor<G> {
         let mut backing = None;
         reply.outcome = match job {
             RenderJob::Frame(request) => {
-                let admission = admission.expect("frame request opened its refresh account");
+                let (arrived, admission) =
+                    admission.expect("frame request opened its refresh account");
                 reply.sequence = request.sequence;
                 if let Some(proof) = &mut self.transition_proof {
                     proof.begin_frame(
                         request.sequence,
                         request.target_media_seconds,
                         admission.target,
+                        request.platform.dispatched_at,
+                        arrived,
                     );
                 }
                 backing = Some((request.platform.extent, request.platform.governor_display));
@@ -348,7 +358,11 @@ impl<G: Game> Actor<G> {
                         Ok(report)
                     });
                 let place = match reply.platform.surface_status {
-                    SurfaceStatus::FrameSlotsOccupied => Place::FrameSlot,
+                    // Retain the aggregate account's frame-admission bucket.
+                    // The per-request trace separates report and render pressure.
+                    SurfaceStatus::FrameSlotsOccupied | SurfaceStatus::TimingReportsFull => {
+                        Place::FrameSlot
+                    }
                     SurfaceStatus::DrawableTimeout
                     | SurfaceStatus::WindowExtentEmpty
                     | SurfaceStatus::SurfaceConfigurationPending
@@ -579,11 +593,16 @@ impl<G: Game> Actor<G> {
         let target = admission.target;
         let fixed_rate = request.platform.fixed_period.is_some();
         let interval_served = fixed_rate && admission.interval_served;
-        if ready && !interval_served && !self.host.has_free_slot() {
+        let capacity = self.host.numbered_frame_admission();
+        let render_slot_available = capacity.map_or_else(
+            || self.host.has_free_slot(),
+            |capacity| capacity.render_slot_available,
+        );
+        if ready && !interval_served && !render_slot_available {
             // A callback can arrive while an older packet is retiring. Give
             // it the part of this opportunity that encoding can spare.
             let lead = display_target_lead(target, CACurrentMediaTime());
-            let deadline = Instant::now() + lead.duration.saturating_sub(Duration::from_millis(3));
+            let deadline = Instant::now() + slot_wait_budget(lead.duration);
             wait_for_frame_slot(
                 &mut self.host,
                 &mut reply.samples,
@@ -623,14 +642,21 @@ impl<G: Game> Actor<G> {
         }
         if let Some(refusal) = refusal {
             if ready {
-                reply.platform.surface_status =
-                    if matches!(refusal, SurfaceStatus::DisplayTargetExpired)
-                        && !self.host.has_free_slot()
-                    {
-                        SurfaceStatus::FrameSlotsOccupied
-                    } else {
-                        refusal
-                    };
+                if let Some(proof) = &mut self.transition_proof {
+                    proof.slot_admission(
+                        CACurrentMediaTime(),
+                        self.host.numbered_frame_admission(),
+                        false,
+                    );
+                }
+                reply.platform.surface_status = if capacity.is_none()
+                    && matches!(refusal, SurfaceStatus::DisplayTargetExpired)
+                    && !self.host.has_free_slot()
+                {
+                    SurfaceStatus::FrameSlotsOccupied
+                } else {
+                    refusal
+                };
             }
             return advance_retired_target(&mut self.host, observation);
         }
@@ -639,17 +665,27 @@ impl<G: Game> Actor<G> {
         // GPU polling and due tick work can consume the rest of the target's
         // lead. Sample at admission while this token exclusively owns the host.
         let admitted_at = CACurrentMediaTime();
-        let refusal = frame_admission(
-            fixed_rate,
-            false,
-            display_target_lead(target, admitted_at).status,
-        );
+        let lead = display_target_lead(target, admitted_at).status;
+        let mut target_refusal = frame_admission(fixed_rate, false, lead);
+        let capacity = advanced.numbered_frame_admission();
+        let numbered_refusal = capacity
+            .and_then(|capacity| numbered_window_refusal(fixed_rate, false, lead, capacity));
         if let Some(proof) = &mut self.transition_proof {
-            proof.slot_admission(admitted_at, can_acquire && refusal.is_none());
+            proof.slot_admission(
+                admitted_at,
+                capacity,
+                can_acquire && target_refusal.is_none(),
+            );
         }
-        if refusal.is_some() {
+        if target_refusal.is_some() {
             reply.target_status = Some(TargetLeadStatus::Late);
-            reply.platform.retire_target = true;
+        }
+        reply.platform.retire_target |= target_refusal.is_some() || numbered_refusal.is_some();
+        if capacity.is_some()
+            && let Some(refusal) = target_refusal.take()
+        {
+            reply.platform.surface_status = refusal;
+            return advanced.skip();
         }
         if !can_acquire {
             let report = advanced.skip()?;
@@ -658,11 +694,11 @@ impl<G: Game> Actor<G> {
             } else if !self.host.world().has_current_page() {
                 SurfaceStatus::WorldPageUnavailable
             } else {
-                SurfaceStatus::FrameSlotsOccupied
+                numbered_refusal.unwrap_or(SurfaceStatus::FrameSlotsOccupied)
             };
             return Ok(report);
         }
-        if let Some(refusal) = refusal {
+        if let Some(refusal) = target_refusal {
             reply.platform.surface_status = refusal;
             return advanced.skip();
         }
@@ -755,6 +791,16 @@ impl<G: Game> Actor<G> {
         }
         let report = encoded.submit(Some(&output))?;
         ensure_device(&self.gpu.watch)?;
+        if report.submitted
+            && let Some(proof) = &mut self.transition_proof
+            && proof.trace_policy
+        {
+            let submission = self
+                .host
+                .last_submission()
+                .expect("submitted frame identity");
+            proof.submitted(submission, self.host.frame_slot_observations());
+        }
         if report.surface_presented {
             let present = self.present(frame);
             *present_call = Some(present);
@@ -1280,12 +1326,36 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> SlotWaitHost for FrameHost<W, V> {
     }
 
     fn has_free_slot(&self) -> bool {
-        FrameHost::has_free_slot(self)
+        self.numbered_frame_admission().map_or_else(
+            || FrameHost::has_free_slot(self),
+            |capacity| capacity.render_slot_available,
+        )
     }
 
     fn poll_completed(&mut self) -> Result<Option<FrameSample>, FrameError> {
         FrameHost::poll_completed(self)
     }
+}
+
+fn slot_wait_budget(lead: Duration) -> Duration {
+    lead.saturating_sub(Duration::from_millis(3))
+}
+
+fn numbered_window_refusal(
+    fixed_rate: bool,
+    interval_served: bool,
+    lead: TargetLeadStatus,
+    capacity: NumberedFrameAdmission,
+) -> Option<SurfaceStatus> {
+    frame_admission(fixed_rate, interval_served, lead).or_else(|| {
+        if !capacity.render_slot_available {
+            Some(SurfaceStatus::FrameSlotsOccupied)
+        } else if !capacity.report_capacity_available() {
+            Some(SurfaceStatus::TimingReportsFull)
+        } else {
+            None
+        }
+    })
 }
 
 fn wait_for_frame_slot(

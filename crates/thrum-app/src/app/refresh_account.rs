@@ -566,6 +566,48 @@ mod tests {
     }
 
     #[test]
+    fn numbered_window_admission_accounts_for_the_interval_of_another_requests_present() {
+        for another_present in [None, Some((0.20, 7))] {
+            let mut account = Account::default();
+            account.set_fixed_rate(true);
+            account.measure(0.0, 1.0);
+            account.callback(PERIOD, PERIOD);
+            // Request 3 is timely but calls present into request 4's interval.
+            account.admit(PERIOD, 0.04, Some(PERIOD));
+            account.callback(2.0 * PERIOD, PERIOD);
+            if let Some((time, submission)) = another_present {
+                account.present(time, submission);
+            }
+            account.complete(Place::EncodeSubmit, another_present);
+            let fourth = account.admit(2.0 * PERIOD, 0.21, Some(PERIOD));
+            assert_eq!(fourth.target.to_bits(), (2.0 * PERIOD).to_bits());
+            assert_eq!(fourth.interval_served, another_present.is_some());
+            account.complete(
+                if fourth.interval_served {
+                    Place::EncodeSubmit
+                } else {
+                    Place::FrameSlot
+                },
+                None,
+            );
+            account.finish();
+
+            let rows = account.measurement.unwrap().rows;
+            assert!(rows[1].requested_present.is_none());
+            assert_eq!(
+                rows[1]
+                    .interval_present
+                    .map(|present| (present.time, present.submission)),
+                another_present
+            );
+            assert_eq!(
+                rows[1].unserved(),
+                another_present.is_none().then_some(Place::FrameSlot)
+            );
+        }
+    }
+
+    #[test]
     fn encoding_that_passes_the_target_serves_the_interval_of_the_call() {
         let mut account = Account::default();
         account.measure(0.0, 1.0);

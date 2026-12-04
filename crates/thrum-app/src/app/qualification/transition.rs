@@ -12,7 +12,7 @@ use std::{
 };
 use thrum_render::{
     capabilities::{configure_surface_once, drawable_extent},
-    runtime::{ExtentRequest, FrameExtent, SurfaceSwitchRecord},
+    runtime::{ExtentRequest, FrameExtent, NumberedFrameAdmission, SurfaceSwitchRecord},
 };
 
 /// Arm of the ordinary window resize proof.
@@ -178,6 +178,8 @@ type Slots = [Option<thrum_render::runtime::FrameSlotObservation>; crate::frame:
 struct AdmissionTrace {
     target: f64,
     admission_target: f64,
+    dispatched_at: Option<f64>,
+    actor_arrived: f64,
     policy: Option<crate::offscreen::thread_policy::WorkCost>,
     extent_policy: Option<(bool, bool, bool)>,
     slots: Slots,
@@ -185,8 +187,11 @@ struct AdmissionTrace {
     wait_end: f64,
     pacing: f64,
     slot_admission_checked: Option<f64>,
+    capacity: Option<NumberedFrameAdmission>,
     admitted: Option<f64>,
     present: Option<(f64, u64)>,
+    submission: Option<u64>,
+    submitted_slot: Option<usize>,
 }
 
 fn slots_record(slots: Slots) -> Value {
@@ -279,10 +284,11 @@ impl TransitionProof {
             chart_cadence: options.chart_cadence,
             output: BufWriter::new(file),
             configure_log: BufWriter::new(configure),
-            final_samples: options
-                .governor
-                .filter(|proof| !matches!(proof, GovernorProof::CadenceOnly))
-                .map(|_| options.output.join("final-samples.json")),
+            final_samples: (options.trace_policy
+                || options
+                    .governor
+                    .is_some_and(|proof| !matches!(proof, GovernorProof::CadenceOnly)))
+            .then(|| options.output.join("final-samples.json")),
             configure_error: None,
             sequence: None,
             work: Vec::new(),
@@ -319,6 +325,8 @@ impl TransitionProof {
         sequence: u64,
         target: f64,
         admission_target: f64,
+        dispatched_at: Option<f64>,
+        actor_arrived: f64,
     ) {
         self.sequence = Some(sequence);
         self.stage = ("frame policy and extent coordination", CACurrentMediaTime());
@@ -326,6 +334,8 @@ impl TransitionProof {
             self.admission = Some(AdmissionTrace {
                 target,
                 admission_target,
+                dispatched_at,
+                actor_arrived,
                 ..AdmissionTrace::default()
             });
         }
@@ -357,10 +367,25 @@ impl TransitionProof {
         }
     }
 
-    pub(in crate::app) fn slot_admission(&mut self, media_time: f64, accepted: bool) {
+    pub(in crate::app) fn slot_admission(
+        &mut self,
+        media_time: f64,
+        capacity: Option<NumberedFrameAdmission>,
+        accepted: bool,
+    ) {
         if let Some(trace) = &mut self.admission {
             trace.slot_admission_checked = Some(media_time);
+            trace.capacity = capacity;
             trace.admitted = accepted.then_some(media_time);
+        }
+    }
+
+    pub(in crate::app) fn submitted(&mut self, submission: u64, slots: Slots) {
+        if let Some(trace) = &mut self.admission {
+            trace.submission = Some(submission);
+            trace.submitted_slot = slots
+                .iter()
+                .position(|slot| slot.is_some_and(|slot| slot.submission == submission));
         }
     }
 
@@ -506,6 +531,7 @@ impl TransitionProof {
                 "registry_digest": caps.registry_digest(),
                 "reconstruction": format!("{:?}", host.reconstruction()),
                 "culling": format!("{:?}", host.camera_culling()),
+                "numbered_frame_timing": host.numbered_frame_admission().is_some(),
                 "registry_default_reconstructor": format!("{:?}", caps.reconstructor()),
                 "storage": host.storage_report(),
                 "graph_attachment_load_store_bytes": graph.declared_attachment_bytes().collect::<Vec<_>>(),
@@ -563,9 +589,13 @@ impl TransitionProof {
                         })
                     })
                     .collect::<Vec<_>>();
+                let report_observed = CACurrentMediaTime();
                 json!({
                     "target": trace.target,
                     "admission_target": trace.admission_target,
+                    "dispatched_at": trace.dispatched_at,
+                    "actor_arrived": trace.actor_arrived,
+                    "dispatch_lead_seconds": trace.dispatched_at.map(|time| trace.admission_target - time),
                     "poll_clock_uncertainty_seconds": clock.uncertainty,
                     "retired_target": reply.platform.retire_target,
                     "policy_cpu_ns": trace.policy.as_ref().map(|cost| cost.cpu.as_nanos()),
@@ -579,8 +609,24 @@ impl TransitionProof {
                     "pacing_seconds": trace.pacing,
                     "polls": polls,
                     "slot_admission_checked": trace.slot_admission_checked,
+                    "capacity": trace.capacity.map(|capacity| json!({
+                        "pending_reports": capacity.pending_reports,
+                        "busy_render_slots": capacity.rendering,
+                        "render_slot_available": capacity.render_slot_available,
+                        "report_capacity_available": capacity.report_capacity_available(),
+                    })),
                     "admitted": trace.admitted,
+                    "drawable_acquire_attempted": reply.acquire_wall.is_some(),
+                    "submission": trace.submission,
+                    "submitted_slot": trace.submitted_slot,
                     "present_call": trace.present,
+                    "delivered_reports": reply.samples.iter().flatten().map(|sample| json!({
+                        "submission": sample.submission_order,
+                        "platform_target_ns": sample.platform_target.map(|target| target.as_nanos()),
+                        "observed_media_seconds": report_observed,
+                        "timing_fault": sample.timing_fault,
+                        "gpu_timing": sample.gpu_pass_ns.is_some(),
+                    })).collect::<Vec<_>>(),
                 })
             },
         );
@@ -590,6 +636,7 @@ impl TransitionProof {
             "{}",
             json!({
                 "sequence": reply.sequence,
+                "device_generation": reply.device_generation,
                 "window": request.extent,
                 "requested_output": {
                     "extent": request.output_extent(),
@@ -633,6 +680,7 @@ impl TransitionProof {
 fn sample_record(sample: &thrum_render::runtime::FrameSample) -> Value {
     json!({
         "submission": sample.submission_order,
+        "platform_target_ns": sample.platform_target.map(|target| target.as_nanos()),
         "tick": sample.tick, "alpha": sample.presentation_alpha,
         "observation_ns": sample.observation.as_nanos(),
         "render_extent": sample.render_extent,

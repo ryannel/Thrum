@@ -1203,6 +1203,7 @@ impl<G: WindowGame + 'static> App<G> {
             SurfaceStatus::DisplayTargetExpired
             | SurfaceStatus::DisplayIntervalServed
             | SurfaceStatus::FrameSlotsOccupied
+            | SurfaceStatus::TimingReportsFull
             | SurfaceStatus::WorldOverloaded
             | SurfaceStatus::WorldPageUnavailable
             | SurfaceStatus::SceneFrameUnavailable
@@ -1372,13 +1373,14 @@ impl<G: WindowGame + 'static> App<G> {
             )?;
         }
         let target = self.display_target.ok_or("display target missing")?;
-        let job = RenderJob::Frame(FrameRequest {
+        let mut request = FrameRequest {
             sequence: self.target_sequence,
             device_generation: self.recovery.active,
             target_media_seconds: target,
             extent: output.backing,
             surface_generation: self.surface_generation.load(Ordering::Acquire),
             platform: FrameEdits {
+                dispatched_at: None,
                 profile_revision: crate::profile::revision(self.game.controls()),
                 timing_requested: self.timing_requested(),
                 extent: output.generation(
@@ -1393,7 +1395,15 @@ impl<G: WindowGame + 'static> App<G> {
                 display_tick: self.display_tick,
                 edits: self.edits.pending(),
             },
-        });
+        };
+        if self
+            .transition_proof
+            .as_ref()
+            .is_some_and(|proof| proof.trace_policy)
+        {
+            request.platform.dispatched_at = Some(objc2_quartz_core::CACurrentMediaTime());
+        }
+        let job = RenderJob::Frame(request);
         match self
             .render
             .as_ref()
