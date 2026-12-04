@@ -1416,7 +1416,7 @@
     {
       "id": "WP23",
       "name": "MetalFX delivers the clear setting Sun\u2019s gradient to the display pass",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "APPLE-TILE:WP17"
       ],

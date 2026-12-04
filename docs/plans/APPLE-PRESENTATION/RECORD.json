@@ -2644,6 +2644,32 @@
         "by": "plan",
         "task": "APPLE-PRESENTATION WP22 needs something no plan provides yet. The builder wrote: Repair MetalFX reconstruction so the cl",
         "at": "2026-12-04T19:27:48Z"
+      },
+      "ready_for_review": {
+        "commit": "605941472a662a6c25d95040dbf59c96bb298bad",
+        "checked": "605941472a662a6c25d95040dbf59c96bb298bad",
+        "at": "2026-12-04T20:53:27Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 263457,
+          "cached": 41330304,
+          "output": 64038,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 263457,
+          "cached": 41330304,
+          "output": 64038,
+          "turns": 1
+        }
       }
     }
   },
