@@ -1384,7 +1384,7 @@
     {
       "id": "WP21",
       "name": "Numbered Mac submissions can deliver three ordered timing reports across two render slots",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The two-slot frame host and submission-order governor samples remain truthful with delayed timing delivery. The matched SHOWCASE traces distinguish report lag from rendering in flight.",
       "items": [
         {
