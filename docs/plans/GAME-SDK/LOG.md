@@ -1534,3 +1534,8 @@
 
 - 2026-12-04 Revised WP13’s save and replay cases, WP5’s match cases and WP34’s Mac capture guard.
   Clarified emitter and play request counts in the shared audio output. [Changes for all eight review findings](../../../.orchestrate/evidence/GAME-SDK/design-revision-88511e9f2dd3.md)
+
+### WP34 cross-target and packaged SDK
+
+- Decoupled qualification spool compression from SHA-2 assembly. Default Mac builds retain multithreaded zstd, and the assembly request stays on the iOS dependency only.
+- Verified all workspace targets with the scheduled Linux and Windows type-check. The SDK rebuilt from Cargo archives, its packaged reference and doctests passed, and the outside ship steered on Mac and Chrome in the pinned and portable configurations. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP34/proof.md)

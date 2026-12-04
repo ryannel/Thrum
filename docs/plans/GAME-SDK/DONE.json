@@ -1291,7 +1291,7 @@
     {
       "id": "WP34",
       "name": "The workspace checks on Linux and Windows and the packaged SDK still runs on Mac and Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The workspace meets the existing cross-target check on Linux and Windows. WP24\u2019s packaged release builds and exercises the same outside game on Mac and Chrome.",
       "items": [
         {
@@ -1300,8 +1300,8 @@
           "check": "python3 - <<'PYTHON'\nimport subprocess\n\ndef graph(target, edges):\n    return subprocess.check_output([\n        'cargo', 'tree', '--locked', '--offline', '-p', 'thrum-app',\n        '--target', target, '-e', edges, '--prefix', 'none', '--format', '{p} {f}'\n    ], text=True).splitlines()\n\ndef has_feature(rows, package, feature):\n    return any(row.startswith(package + ' ') and feature in row.rsplit(' ', 1)[-1].split(',')\n               for row in rows)\n\nmac = graph('aarch64-apple-darwin', 'normal')\nif not has_feature(mac, 'thrum-app', 'qualification-compression'):\n    raise SystemExit('Default Mac thrum-app disables the compressed spool writer')\nif not has_feature(mac, 'zstd', 'zstdmt'):\n    raise SystemExit('Default Mac compressed spool writer needs multithreaded zstd')\n\nfor target in ('x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc', 'wasm32-unknown-unknown'):\n    for row in graph(target, 'normal,build,dev'):\n        if row.startswith('sha2-asm ') or (row.startswith('sha2 ') and 'asm-aarch64' in row):\n            raise SystemExit(f'{target} enables SHA-2 assembly: {row}')\nPYTHON",
           "ask": "Does every thrum-app dependency or feature that requests SHA-2 assembly restrict the request to Apple targets, including when Cargo unifies native test dependencies, or does the crate omit the request altogether?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP34/cargo-target-graphs.log",
           "verdict": "",
           "review": ""
         },
@@ -1310,8 +1310,8 @@
           "statement": "The checkout type-checks all workspace targets with default features on x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc using the same script as the scheduled cross-target check.",
           "check": "bash scripts/check_cross_target.sh",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP34/cross-target.log",
           "verdict": "",
           "review": ""
         },
@@ -1320,8 +1320,8 @@
           "statement": "WP24\u2019s package check builds the release closure from Cargo archives. Its docs check builds the packaged SDK reference for aarch64-apple-darwin and wasm32-unknown-unknown with the target C compiler disabled, and the reference doctests pass.",
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' package && PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' docs",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP34/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1331,8 +1331,8 @@
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP34/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1342,8 +1342,8 @@
           "check": "PYTHONPATH=scripts python3 -c 'import sdk_publish_ready as proof; proof.EVIDENCE = proof.EVIDENCE.with_name(\"WP34\"); proof.main()' chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP34/proof.md",
           "verdict": "",
           "review": ""
         }
