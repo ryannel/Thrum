@@ -1416,7 +1416,7 @@
     {
       "id": "WP23",
       "name": "MetalFX delivers the clear setting Sun\u2019s gradient to the display pass",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "APPLE-TILE:WP17"
       ],
@@ -1429,8 +1429,8 @@
           "inspect": "In the whole reconstructed sunset and a native-pixel crop, does the compact Sun retain a graded core over the valley? Decode the scene and post-MetalFX buffers at the retained coordinates with the submitted C07 exposure. Do the brighter and dimmer regions correspond spatially across the disk? Replay the capture audit against the December 4 failing capture and the repair. Does it reject the uniform 511.75 input and confirm the gradient on the repair? Verify the native provider ran, the frame identities match and the diagnostic arms reproduce the repaired build\u2019s ordinary H=2 drawable byte for byte.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP23/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP23-review.md"
         },
         {
           "id": "WP23.2",
@@ -1439,8 +1439,8 @@
           "ask": "From the matched probe and the actual native encode, which colour or exposure operation restores the gradient? Trace any rescaling through to the display input. Do the repaired provider\u2019s submitted storage-step and scrub comparisons meet D8.3, and does the rejection witness identify TAAU supplying the same output binding and matching exposure? Verify these results on the repair with the shipping scene, meter and display arithmetic intact.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP23/RECONSTRUCTION.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP23-review.md"
         }
       ],
       "failed_reviews": 0,

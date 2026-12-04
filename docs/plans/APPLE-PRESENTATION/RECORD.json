@@ -2639,7 +2639,34 @@
     },
     "WP23": {
       "definitions": "a9febc91fd2781808540bf65b3e01fa430d2ca3edad7263028dfd35bb3f75a9b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "60d47666f736310dba74acdde7babaf8e14594c7",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass"
+          },
+          "summary": "WP23 passes. On the M3 Max, the matched MetalFX display input retained the setting Sun\u2019s brighter upper core and dimmer lower core, and all three capture arms reproduced the ordinary H=2 drawable byte for byte. Both exposure comparisons stayed within 1%, and forced rejection produced the same drawable as independently selected TAAU.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 118194,
+            "cached": 4591488,
+            "output": 13929,
+            "turns": 1
+          },
+          "at": "2026-12-04T21:01:42Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "APPLE-PRESENTATION WP22 needs something no plan provides yet. The builder wrote: Repair MetalFX reconstruction so the cl",
@@ -2670,6 +2697,13 @@
           "output": 64038,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "60d47666f736310dba74acdde7babaf8e14594c7",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP23-review.md",
+        "checked": "605941472a662a6c25d95040dbf59c96bb298bad",
+        "at": "2026-12-04T21:01:42Z"
       }
     }
   },
