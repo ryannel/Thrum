@@ -62,13 +62,20 @@ the ordinary unforced window settings on the awake built-in display. The release
 intervals for every submission, route positions and load belong with those capture-off takes.
 [Motion on the built-in display](DESIGN.md#motion-on-the-built-in-display)
 
-Carry the checkpoint receipts forward with their build identities and repeat affected evidence where
-integration changes its subject. [WP10’s culling receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json)
-is historical evidence for its earlier layout. For WP8.8, cite receipts from the claimed exit build that
-identify its layout and flythrough. On Apple Metal, Portable Metal and hardware Chrome, the receipts
-must show that each culling arm matches Direct and draws the manifest hash and generation pinned by
-that flythrough.
-Retain the prior Chrome callback, full-screen and startup records at their measured revisions. Update the
+WP10’s culling receipt is historical. It covers layout `e97c2b1981d4`. The resumed WP8 checkpoint
+uses layout `552bb1dfb470` with the same flythrough, cooked root and generation.
+[WP10 receipt](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/culling-build-layout-route.json) ·
+[WP8 checkpoint receipt](../../../.orchestrate/evidence/SHOWCASE/WP8/culling-integrated/build-layout-route.json)
+
+For WP8.8, take the build identity and the layout and flythrough hashes from the integrated release
+named in the exit record. Cite culling receipts for that build and those hashes, repeating the comparison
+where the receipts cover an earlier build or different inputs. On Apple Metal, Portable Metal and
+hardware Chrome, each arm must match Direct and draw the manifest hash and generation pinned by the
+release flythrough.
+
+Carry the other checkpoint receipts forward with their build identities and repeat affected evidence
+where integration changes its subject. Retain the prior Chrome callback, full-screen and startup
+records at their measured revisions. Update the
 digest, README and maturity ledger with the final independent review and outstanding device evidence.
 WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 Hz remains due after V1.
 
