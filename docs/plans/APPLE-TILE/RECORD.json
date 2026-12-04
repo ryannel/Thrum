@@ -1044,12 +1044,12 @@
       }
     },
     "WP17": {
-      "definitions": "b8a42c157b2ede6da47bfff8ca580c7bac5dd8a505706292f4b25700c9d87082",
+      "definitions": "1a36b12813e60cefd274fdc8cbb581268fb134154721c7f8284582af92d086c5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisi",
-        "at": "2026-12-04T06:01:35Z"
+        "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-04T06:10:37Z"
       },
       "ends_stretch": true
     }
@@ -1125,11 +1125,15 @@
     {
       "task": "SHOWCASE WP8 (V1 exit) is blocked on decisions that belong to other modules. They are listed with evidence under 'Decisions to route' in .orchestrate/evidence/SHOWCASE/WP8-handoff.md (working folder), and the branch is build/showcase-f70e1611 at ed06237cfac9. (1) A Sun scene-storage policy that keeps the bright disk and dark detail, with a ruling on the pinned exact-reference changes. ATMOSPHERE owns this, and APPLE-TILE must review the reference refresh. (2) Preserving clear-Sun detail through the Apple display curve at headroom two. APPLE-PRESENTATION owns this. (3) The low-Sun lighting step, as the handoff describes it. (4) Whether numbered Mac display-link admission may hold three pending timing reports, or needs an alternative within the current bound. PLATFORM-RUNTIME-MAC and APPLE-PRESENTATION own this. Decide each within the approved designs where you can. Turn each into work for its owning module, as items or work packages, so builders can fix it. Make SHOWCASE WP8 depend on that work, so its attended sitting runs after the fixes land. If a decision changes a C4 contract or the owner's vision, leave it as a decides: human ask with your recommendation.",
       "at": "2026-12-04T06:01:35Z"
+    },
+    {
+      "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-04T06:10:37Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T06:01:35Z"
+    "at": "2026-12-04T06:10:37Z"
   },
   "design_history": [
     {
