@@ -1722,7 +1722,7 @@
       "initial_specifications": {
         "BASELINE-SPEC.md": "d82f1745dc225b359f8be967e54255f772735f80e74ffc8a28bfc43ae653df64",
         "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Exact explicit-setup/type registration and requirement validation, finite target/tier shader closure, keyed model bindings, supported presentation transitions and cost model; no general provider search by default."
@@ -2314,7 +2314,7 @@
       },
       "initial_specifications": {
         "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Cook formats, target products, crash-recovery and quota adapter details.",
@@ -3058,7 +3058,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Pass/resource graph allocation, shader build and backend feature mapping."
@@ -3101,7 +3101,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Draw/instance layouts, projected bounds/LOD error and CPU/GPU culling details."
@@ -3154,7 +3154,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Material closure/layering, clustered bins, shadow/probe update and transparency transport."
@@ -3197,7 +3197,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Spatial AA/display transform baseline; temporal input/validity and provider-specific filters."
@@ -3290,7 +3290,7 @@
       },
       "initial_specifications": {
         "PLAY-ENVIRONMENT-SPEC.md": "ebaa49a4f57ca569ccb6c9d8b61e5692ad169e6fe695b62173c7abc0260c1a49",
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Provider schemas and shared field/force/transport couplings before dependent implementation.",
@@ -3368,7 +3368,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Scattering closure/LUT parameterization, source lighting and bounded ray segments."
@@ -3527,7 +3527,7 @@
         "current_review": "SIMPLIFICATION-REVIEW.md"
       },
       "initial_specifications": {
-        "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2"
+        "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915"
       },
       "initial_specification_stage": "specified_for_admitted_scope",
       "prior_remaining_detailed_design": "Source representation, optical depth projections, lighting/visibility coherence and scaling.",
@@ -5132,7 +5132,7 @@
     "specifications": {
       "BASELINE-SPEC.md": "d82f1745dc225b359f8be967e54255f772735f80e74ffc8a28bfc43ae653df64",
       "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
-      "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2",
+      "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915",
       "PLAY-ENVIRONMENT-SPEC.md": "ebaa49a4f57ca569ccb6c9d8b61e5692ad169e6fe695b62173c7abc0260c1a49",
       "NETWORK-SPEC.md": "54c543975fe4a42f6192df7b2cad02aa85e05c2451ad49f8af3af39bf1e247c0"
     },
@@ -5525,7 +5525,7 @@
       "PLAN-REVIEW.md": "04fd361ab5fbcec25d6c39f22b70a2a5001b3622b02df19d67b3a4ac75e1ad83",
       "PLAY-ENVIRONMENT-SPEC.md": "ebaa49a4f57ca569ccb6c9d8b61e5692ad169e6fe695b62173c7abc0260c1a49",
       "README.md": "2d0b08686b33adcc70a40293db769462585f5808cc9a6a0756677fdffa835a3d",
-      "RENDER-SPEC.md": "4b85acb494813d63ea36c04dc5cf98c366e10e322f33d9cbedd42c63ae7399d2",
+      "RENDER-SPEC.md": "4f7dcce13d0842e68b0b3b261b041ca42425d07a9a549afcce7f31b044d2e915",
       "SCENARIO-WALKTHROUGHS.md": "4801e231bddfd3439dfb4bbf16ea2d22d155c196a746f494d6dd56d5d713e5b3",
       "SIMPLIFICATION-REVIEW.md": "d7f7b8222234c395009edcad0ab06a35e3bb7554512ef3b88802df58bb70d103",
       "SKILL-FORWARD-REVIEW.md": "95743dfa49386dcfa8cb6e92d8b112f70bda1d3bb7b7d898827c74490e2a4bd0",
