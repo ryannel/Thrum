@@ -13,6 +13,8 @@ import tempfile
 import time
 import tomllib
 
+from sdk_release_name import sdk_package_name
+
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP23"
 FORBIDDEN_FLOAT = "let _forbidden = 2.0_f32 * 8.0;\n    "
@@ -227,7 +229,7 @@ def prove_new(folder, log):
             (package["name"].startswith("thrum") or package["name"].startswith("wgpu-")
              and package["name"] in ("wgpu-core", "wgpu-hal"))
         }
-        assert "thrum-engine" in upstream and len(upstream) > 5
+        assert sdk_package_name() in upstream and len(upstream) > 5
         assert all(source and source.startswith("git+") and source.endswith("#" + revision)
                    for source in upstream.values()), upstream
         (EVIDENCE / f"{name}-sources.json").write_text(json.dumps(upstream, indent=2) + "\n")
@@ -273,7 +275,7 @@ def repin_fixture(folder, log, game, env, revision, rules):
     repair = f"cargo install --locked --git {env['THRUM_SOURCE_URL']} --rev {old_revision} thrum-cli"
     metadata = run(log, ["cargo", "metadata", "--locked", "--format-version=1"], alternate, env)
     resolved = json.loads(next(line for line in metadata.splitlines() if line.startswith('{"packages":')))
-    sdk = [p for p in resolved["packages"] if p["name"] in ("thrum-engine", "thrum")]
+    sdk = [p for p in resolved["packages"] if p["name"] == sdk_package_name()]
     assert len(sdk) == 1 and sdk[0]["source"].endswith("#" + old_revision)
     target = Path(env["CARGO_TARGET_DIR"])
     output = target / "sdk" / game.name

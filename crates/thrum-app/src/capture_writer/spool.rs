@@ -35,6 +35,7 @@ impl<W: Write> Write for Metered<W> {
 
 pub(super) enum Spool<W: Write> {
     Raw(Metered<W>),
+    #[cfg(any(feature = "qualification-compression", target_os = "ios", test))]
     Delta {
         encoder: zstd::stream::write::Encoder<'static, Metered<W>>,
         previous: Vec<u8>,
@@ -51,6 +52,7 @@ impl<W: Write> Spool<W> {
         };
         Ok(match encoding {
             SpoolEncoding::Raw => Self::Raw(output),
+            #[cfg(any(feature = "qualification-compression", target_os = "ios", test))]
             SpoolEncoding::ZstdDelta => {
                 let mut encoder = zstd::stream::write::Encoder::new(output, 1)?;
                 encoder.multithread(2)?;
@@ -62,11 +64,18 @@ impl<W: Write> Spool<W> {
                     delta: Vec::new(),
                 }
             }
+            #[cfg(not(any(feature = "qualification-compression", target_os = "ios", test)))]
+            SpoolEncoding::ZstdDelta => {
+                return Err(io::Error::other(
+                    "compressed qualification capture is disabled",
+                ));
+            }
         })
     }
     pub(super) fn record(&mut self, bytes: &[u8]) -> io::Result<()> {
         match self {
             Self::Raw(output) => output.write_all(bytes),
+            #[cfg(any(feature = "qualification-compression", target_os = "ios", test))]
             Self::Delta {
                 encoder,
                 previous,
@@ -92,6 +101,7 @@ impl<W: Write> Spool<W> {
     pub(super) fn finish(self) -> io::Result<Metered<W>> {
         let mut output = match self {
             Self::Raw(output) => output,
+            #[cfg(any(feature = "qualification-compression", target_os = "ios", test))]
             Self::Delta { encoder, .. } => encoder.finish()?,
         };
         output.flush()?;

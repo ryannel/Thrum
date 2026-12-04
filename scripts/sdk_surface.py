@@ -9,6 +9,8 @@ import re
 import subprocess
 import tempfile
 
+from sdk_release_name import sdk_package_name
+
 ROOT = Path(__file__).resolve().parents[1]
 OWN_CRATES = {"thrum_derive"}
 STANDARD_CRATES = {"core", "alloc", "std"}
@@ -218,7 +220,7 @@ def controls():
 
 
 def check():
-    errors = Surface(document("thrum-engine"), True).check()
+    errors = Surface(document(sdk_package_name()), True).check()
     # The SDK owns the examples on its derive exports and runs them with the
     # public game API. The implementation crate has no SDK test dependency.
     errors.extend(Surface(document("thrum-derive"), False).check())

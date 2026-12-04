@@ -9,6 +9,8 @@ import tempfile
 import tomllib
 import unittest
 
+from sdk_release_name import sdk_package_name
+
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "docs" / "sdk"
 LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
@@ -78,7 +80,7 @@ def compile_blocks():
         work = Path(work)
         manifest = (
             '[workspace]\n[package]\nname="thrum-sdk-guide-tests"\nversion="0.0.0"\nedition="2024"\n'
-            f'[dependencies]\nthrum={{ package="thrum-engine", path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
+            f'[dependencies]\nthrum={{ package={json.dumps(sdk_package_name())}, path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
         )
         for name, sources in projects.items():
             project = work / name

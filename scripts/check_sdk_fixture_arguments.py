@@ -8,6 +8,8 @@ import platform
 import subprocess
 import tempfile
 
+from sdk_release_name import sdk_package_name
+
 ROOT = Path(__file__).resolve().parents[1]
 STALE_UNITS = 6_363
 CASES = (
@@ -36,7 +38,7 @@ os.execv(compiler, [compiler, *sys.argv[1:]])
 
 def build_test(scratch, rustc):
     command = ["rustup", "run", "stable", "cargo", "test", "--offline", "--locked",
-               "-p", "thrum-engine", "--no-default-features", "--test", "it",
+               "-p", sdk_package_name(), "--no-default-features", "--test", "it",
                "--no-run", "--message-format=json"]
     messages = subprocess.check_output(
         command, cwd=ROOT, text=True,
@@ -51,7 +53,7 @@ def build_test(scratch, rustc):
     )
     # Match the layout the fixtures discover from current_exe().
     out, _, package, build = binary.parents[:4]
-    if (out.name != "out" or package.name != "thrum-engine" or build.name != "build"
+    if (out.name != "out" or package.name != sdk_package_name() or build.name != "build"
             or not build.is_relative_to(scratch)):
         raise RuntimeError(f"expected a test-owned per-unit Cargo build tree, got {binary}")
     return binary, build

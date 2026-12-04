@@ -15,6 +15,9 @@ fn main() -> io::Result<()> {
     // accidentally ask Git for the revision of the customer's own repository.
     let packaged = std::fs::read_to_string(".cargo_vcs_info.json").ok();
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=support/sdk-package.txt");
+    let sdk = include_str!("support/sdk-package.txt").trim();
+    println!("cargo:rustc-env=THRUM_SDK_PACKAGE={sdk}");
     println!("cargo:rerun-if-env-changed=THRUM_SOURCE_URL");
     let source = std::env::var("THRUM_SOURCE_URL")
         .unwrap_or_else(|_| "https://github.com/ryannel/Thrum.git".to_owned());

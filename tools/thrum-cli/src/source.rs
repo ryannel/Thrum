@@ -4,12 +4,14 @@ use serde_json::Value;
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const REVISION: &str = env!("THRUM_TOOL_REVISION");
-pub(crate) const SDK: &str = "thrum-engine";
+pub(crate) const SDK: &str = env!("THRUM_SDK_PACKAGE");
 pub(crate) const PACKAGED: &str = env!("THRUM_TOOL_PACKAGED");
 pub(crate) const URL: &str = env!("THRUM_TOOL_SOURCE");
 
+const WGPU_PIN: &str = "30.0.1";
+
 pub(super) fn is_sdk(name: &Value) -> bool {
-    name == SDK || name == "thrum"
+    name == SDK
 }
 
 pub(super) fn registry_index(source: &str) -> Option<&str> {
@@ -43,27 +45,59 @@ pub(super) fn backend(info: &Value, game: &Value) -> Result<&'static str, String
     let patched = ["wgpu-core", "wgpu-hal"].into_iter().all(|name| {
         packages.iter().any(|p| {
             p["name"] == name
-                && p["version"] == "30.0.1"
+                && p["version"] == WGPU_PIN
                 && p["source"].as_str().is_none_or(|s| s.starts_with("git+"))
         })
     });
     if patched {
         Ok("pinned-metal")
     } else {
-        Err(format!(
-            "pinned-metal requires both wgpu patches. Add:\n{}",
-            patches()
+        Err(patch_help())
+    }
+}
+
+fn patch_help() -> String {
+    format!(
+        "pinned-metal requires both wgpu patches. Add or restore:\n{}\nIf Cargo.lock was resolved on the portable backend, keep it and run \
+         `cargo update -p wgpu-core --precise {WGPU_PIN}` after restoring the patches.",
+        patches()
+    )
+}
+
+/// Cargo can reject an existing portable lock before reporting the resolved SDK's features.
+pub(super) fn backend_resolution_help(diagnostic: &str, web: bool) -> Option<String> {
+    let package = ["wgpu-core", "wgpu-hal"].into_iter().find(|name| {
+        diagnostic.contains(&format!("failed to select a version for `{name}`"))
+            && diagnostic.contains(&format!("`{name} = \"={WGPU_PIN}\"`"))
+    })?;
+    if web {
+        Some(format!(
+            "The web build does not need Metal patches. To keep the feature and refresh its \
+             lockfile, run `cargo update -p {package} --precise {WGPU_PIN}`."
         ))
+    } else {
+        Some(patch_help())
     }
 }
 
 pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, String> {
-    resolved_dependency(info, game, is_sdk).ok_or_else(|| "the game must depend on thrum".into())
+    resolved_dependency(info, game, |package| is_sdk(&package["name"]))
+        .or_else(|| {
+            // Older checkout tools used this name. A registry crate with
+            // that name does not identify Thrum.
+            resolved_dependency(info, game, |package| {
+                package["name"] == "thrum"
+                    && package["source"]
+                        .as_str()
+                        .is_some_and(|s| s.starts_with("git+"))
+            })
+        })
+        .ok_or_else(|| "the game must depend on thrum".into())
 }
 
 pub(super) fn wasm_bindgen_version<'a>(info: &'a Value, game: &Value) -> Result<&'a str, String> {
     let sdk = resolved_thrum(info, game)?;
-    resolved_dependency(info, sdk, |name| name == "wasm-bindgen")
+    resolved_dependency(info, sdk, |p| p["name"] == "wasm-bindgen")
         .and_then(|binding| binding["version"].as_str())
         .ok_or_else(|| "Cargo did not resolve wasm-bindgen for the SDK's web runner".into())
 }
@@ -71,7 +105,7 @@ pub(super) fn wasm_bindgen_version<'a>(info: &'a Value, game: &Value) -> Result<
 fn resolved_dependency<'a>(
     info: &'a Value,
     parent: &Value,
-    matches_name: impl Fn(&Value) -> bool,
+    matches_package: impl Fn(&Value) -> bool,
 ) -> Option<&'a Value> {
     let id = parent["id"].as_str()?;
     let node = info["resolve"]["nodes"]
@@ -82,7 +116,7 @@ fn resolved_dependency<'a>(
         info["packages"]
             .as_array()?
             .iter()
-            .find(|package| package["id"] == dep["pkg"] && matches_name(&package["name"]))
+            .find(|package| package["id"] == dep["pkg"] && matches_package(package))
     })
 }
 

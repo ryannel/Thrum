@@ -12,7 +12,7 @@ pub(crate) enum Action {
     Game(GameCommand),
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum Mode {
     #[default]
     Mac,

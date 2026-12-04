@@ -16,6 +16,7 @@ from design_hashes import check_hashes
 import shape_rules
 import evidence_store
 import sim2d_profile
+from sdk_release_name import CAPSULE, MANIFEST, sdk_package_name as engine_package
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
@@ -102,10 +103,6 @@ def published_closure(packages, roots):
     return found
 
 
-def engine_package(root):
-    return tomllib.loads((root / "crates/thrum/Cargo.toml").read_text())["package"]["name"]
-
-
 def check_published_manifests(root, metadata, policy):
     release = policy.get("published_manifests")
     if release is None:
@@ -116,28 +113,57 @@ def check_published_manifests(root, metadata, policy):
     version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     changelog = (root / release["changelog"]).read_text()
     errors = []
+    if (root / MANIFEST).is_file() and (
+        not (root / CAPSULE).is_file() or (root / CAPSULE).read_text() != engine_package(root) + "\n"
+    ):
+        errors.append("packaged SDK name is stale: run python3 scripts/sdk_release_name.py")
     if not re.search(rf"(?m)^## {re.escape(version)}(?:\s|$)", changelog):
         errors.append(f"published workspace version has no changelog entry: {version}")
     if not set(release["roots"]) <= published:
         errors.append("published manifest roots must be registered workspace crates")
-    return errors + [
-        f"{name}: published engine dependency {dep['name']} must use ={version}"
-        for name in sorted(published)
-        for dep in packages[name]["dependencies"]
-        if dep.get("path") and dep.get("kind") != "dev" and dep.get("req") != f"={version}"
-    ]
+    for name in sorted(published):
+        package = packages[name]
+        for dep in package["dependencies"]:
+            if not (dep.get("path") or dep["name"] in packages) or not ships_engine_edge(package, dep, root):
+                continue
+            if dep["req"] != f"={version}":
+                errors.append(f"{name}: published engine dependency {dep['name']} must use ={version}")
+            if dep["name"] not in published:
+                errors.append(f"{name}: packaged dependency {dep['name']} is outside the release closure")
+    return errors
+
+
+def ships_engine_edge(package, dep, root):
+    """Cargo strips path-only dev edges but retains even an explicit '*' version."""
+    if not dep.get("path") or dep.get("kind") != "dev" or dep["req"] != "*":
+        return True
+    manifest_path = Path(package["manifest_path"])
+    manifest = tomllib.loads(manifest_path.read_text())
+    alias = dep.get("rename") or dep["name"]
+    # Cargo normalizes cfg() in metadata. Compare the path in each scope
+    # rather than assuming an exact spelling of the target expression.
+    for scope in [manifest, *manifest.get("target", {}).values()]:
+        spec = scope.get("dev-dependencies", {}).get(alias, {})
+        base = manifest_path.parent
+        if isinstance(spec, dict) and spec.get("workspace"):
+            workspace = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]
+            spec = workspace.get("dependencies", {}).get(alias, {})
+            base = root
+        if (isinstance(spec, dict) and "version" in spec and "path" in spec
+                and (base / spec["path"]).resolve() == Path(dep["path"]).resolve()):
+            return True
+    return False
 
 
 def published_external_error(name, dep, declared, exceptions, resolved):
     dependency = dep["name"]
     pin = declared["requirement"]
-    if dep["req"].startswith("="):
-        if not exceptions.get(dependency, "").strip():
-            return f"{name}: published external dependency must use a range: {dependency}"
-        expected = pin
-    else:
-        expected = "^" + pin.removeprefix("=")
-    if dep["req"] != expected:
+    if exceptions.get(dependency, "").strip():
+        if dep["req"] != pin:
+            return f"{name}: published external dependency must keep exact pin {pin}: {dependency}"
+    elif dep["req"].startswith("="):
+        return f"{name}: published external dependency must use a range: {dependency}"
+    elif dep["req"] != "^" + pin.removeprefix("="):
         return f"{name}: published external dependency must start at {pin}: {dependency}"
     if pin.removeprefix("=") not in resolved:
         return f"{name}: published external dependency must resolve to {pin}: {dependency}"

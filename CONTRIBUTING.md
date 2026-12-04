@@ -50,6 +50,10 @@ From an engine checkout, run `python3 scripts/game_rules.py /path/to/game` to ch
 portable rule sources. The command builds the rules in isolation and reports a conflicting root declaration
 or a profile violation at its source line.
 
+The SDK package name is set in `crates/thrum/Cargo.toml`, independently of the Rust
+library name `thrum`. If the release name changes, run `python3 scripts/sdk_release_name.py`
+to refresh the workspace references and the copy shipped inside the standalone CLI.
+
 To reproduce the SDK's MCP target proof, run `python3 scripts/sdk_mcp.py <target>` from the engine
 checkout. Use `offscreen` or `mac-metal` under the GPU lock, or `chrome-webgpu` under the Chrome
 lock. The driver installs the tool, creates an outside 2D game, and saves its transcript and submitted

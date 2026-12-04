@@ -15,6 +15,7 @@ pub use interface_script::InterfaceScript;
 mod output_scale;
 mod profile_recording;
 mod qualification;
+#[cfg(native_qualification_signpost)]
 mod qualification_signpost;
 mod recovery;
 mod refresh_account;

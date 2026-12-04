@@ -8,16 +8,13 @@ from pathlib import Path
 import re
 import subprocess
 import tomllib
+from sdk_release_name import sdk_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / ".config/sim2d-profile/clippy.toml"
 LINTS = ["float_arithmetic", "disallowed_methods", "disallowed_types"]
 TARGETS = ("native", "wasm32-unknown-unknown", "aarch64-apple-ios-sim")
 PROFILES = ("dev", "release")
-
-
-def sdk_package_name(root=ROOT):
-    return tomllib.loads((root / "crates/thrum/Cargo.toml").read_text())["package"]["name"]
 
 
 def packages(root=ROOT):

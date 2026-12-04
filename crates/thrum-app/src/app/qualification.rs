@@ -362,6 +362,7 @@ impl Pan {
         {
             let stage = u32::try_from(self.signposts.len()).expect("four signpost stages");
             let before = CACurrentMediaTime();
+            #[cfg(native_qualification_signpost)]
             super::qualification_signpost::mark(stage);
             self.signposts.push((stage, before, CACurrentMediaTime()));
         }

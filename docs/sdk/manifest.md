@@ -29,6 +29,16 @@ Commit the game's `Cargo.lock` once Cargo resolves it. To update a Git-based
 game, move all three revision values together. To update a registry game,
 update the dependency version and, if enabled, the patches for that version.
 Install the matching [tool](install.md). `thrum check` reports the resolved
-backend and refuses an opt-in without its patches.
+backend and refuses an opt-in without its patches. When moving a game from the
+released backend to the pinned Mac backend, add the feature and both patches.
+If Cargo reports a wgpu version conflict, keep the game's lockfile and update
+only wgpu's core selection:
+
+```sh
+cargo update -p wgpu-core --precise 30.0.1
+thrum check
+```
+
+The Chrome runner never needs the Metal patches, even if the feature is present.
 
 [Add your first sprite](sprites.md)

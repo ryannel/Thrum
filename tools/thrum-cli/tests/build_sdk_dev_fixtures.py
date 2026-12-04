@@ -9,6 +9,7 @@ import sys
 
 def main():
     root = Path(__file__).resolve().parents[3]
+    sdk = (root / "tools/thrum-cli/support/sdk-package.txt").read_text().strip()
     fixtures = root / "target" / "wp28-fixture"
     env = dict(os.environ)
     env.setdefault("CARGO_BUILD_BUILD_DIR", str(root / "target"))
@@ -20,7 +21,7 @@ def main():
     ):
         subprocess.run(
             [cargo, "build", "--locked", "--offline", "--profile", "test",
-             "-p", "thrum-engine", "--bin",
+             "-p", sdk, "--bin",
              "sdk-fixture-dev-link-enabled" if mode == "dev" else "sdk-fixture-dev-link",
              "--target-dir", str(fixtures / mode), *flags],
             cwd=root, env=env, check=True,

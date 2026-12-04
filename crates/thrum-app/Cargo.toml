@@ -1,4 +1,5 @@
 [package]
+readme = "README.md"
 name = "thrum-app"
 version.workspace = true
 edition.workspace = true
@@ -10,6 +11,10 @@ description = "Application shells shared by Thrum games: the macOS window, UIKit
 autotests = false
 
 [features]
+# Native qualification captures use compressed spools. The SDK's window
+# and fixed-picture capture don't need them.
+default = ["qualification-compression"]
+qualification-compression = ["dep:zstd", "sha2/asm-aarch64"]
 pinned-metal = ["thrum-render/pinned-metal"]
 browser-capture = []
 interface = ["dep:thrum-ui", "objc2-app-kit/NSResponder", "objc2-app-kit/NSPasteboard"]
@@ -23,17 +28,17 @@ thrum-render = { version = "=0.1.0", path = "../thrum-render" }
 thrum-ui = { version = "=0.1.0", path = "../thrum-ui", optional = true }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std"] }
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+[target.'cfg(target_os = "ios")'.dependencies]
 zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"] }
 sha2 = { version = "0.10.9", features = ["asm-aarch64"] }
-
-[target.'cfg(target_os = "ios")'.dependencies]
 serde_json = "1.0.154"
 pollster = "1.0.1"
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal"] }
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"], optional = true }
+sha2 = "0.10.9"
 serde_json = "1.0.154"
 pollster = "1.0.1"
 cpu-time = "1.0.0"

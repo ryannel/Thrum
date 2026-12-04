@@ -11,10 +11,13 @@ import unittest
 import shape_rules
 
 
+from sdk_release_name import sdk_package_name
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ('[package]\nname = "external-game"\nversion = "0.1.0"\nedition = "2024"\n'
             '[features]\nswitch = []\n')
-THRUM = ('thrum = { package = "thrum-engine", path = '  + json.dumps(str(ROOT / "crates/thrum")) + ", default-features = false }\n")
+THRUM = (f'thrum = {{ package = {json.dumps(sdk_package_name())}, '
+         f'path = {json.dumps(str(ROOT / "crates/thrum"))}, default-features = false }}\n')
 SCORE = "pub fn score() {}\n"
 DECLARATION = ".add(thrum::rules_module!(crate::rules))"
 BODY = """

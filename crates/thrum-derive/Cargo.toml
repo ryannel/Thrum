@@ -1,4 +1,5 @@
 [package]
+readme = "README.md"
 name = "thrum-derive"
 version.workspace = true
 edition.workspace = true

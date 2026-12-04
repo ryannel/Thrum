@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import design_hashes
 import repo_check
+import sdk_release_name
 
 
 class DevLauncher(unittest.TestCase):
@@ -73,6 +74,64 @@ class PublishedManifests(unittest.TestCase):
             self.assertEqual(len(check()), 1)
             dep["req"] = "=0.1.0"
             self.assertEqual(check(), [])
+
+
+    def test_wgpu_ranges_are_refused(self):
+        for name in ("wgpu", "wgpu-core", "wgpu-hal"):
+            with self.subTest(name=name):
+                exact = {"name": name, "req": "=30.0.1"}
+                declared = {"requirement": "=30.0.1"}
+                reason = {name: "Metal release pin"}
+                check = repo_check.published_external_error
+                self.assertIsNone(check("engine", exact, declared, reason, {"30.0.1"}))
+                self.assertIn("must keep exact pin", check(
+                    "engine", dict(exact, req="^30.0.1"), declared, reason, {"30.0.1"}))
+
+    def test_versioned_dev_edge_ships_but_path_only_does_not(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.1.0"\n')
+            (root / "CHANGELOG.md").write_text("## 0.1.0\n")
+            manifest = root / "sdk/Cargo.toml"
+            manifest.parent.mkdir()
+            dep = {"name": "core", "rename": "internal", "req": "*",
+                   "path": str(root / "core"), "kind": "dev"}
+            metadata = {"workspace_members": ["sdk", "core"], "packages": [
+                {"id": "sdk", "name": "sdk", "manifest_path": str(manifest), "dependencies": [dep]},
+                {"id": "core", "name": "core", "dependencies": []},
+            ]}
+            # Both crates are already release roots. Only the dev requirement changes.
+            policy = {"published_manifests": {"roots": ["sdk", "core"], "changelog": "CHANGELOG.md"}}
+            for req, suffix, passes in (
+                ("*", "", True), ("*", ', version = "*"', False),
+                ("^0.1.0", ', version = "0.1.0"', False), ("=0.1.0", ', version = "=0.1.0"', True),
+            ):
+                with self.subTest(req=req, suffix=suffix):
+                    dep["req"] = req
+                    manifest.write_text("[target.'cfg(unix)'.dev-dependencies]\n"
+                                        f'internal = {{ package = "core", path = "../core"{suffix} }}\n')
+                    errors = repo_check.check_published_manifests(root, metadata, policy)
+                    self.assertEqual(errors, [] if passes else [
+                        "sdk: published engine dependency core must use =0.1.0"])
+
+    def test_release_name_projection_tracks_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / sdk_release_name.MANIFEST
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text('[package]\nname = "new-sdk"\n[lib]\nname = "thrum"\n')
+            capsule = root / sdk_release_name.CAPSULE
+            capsule.parent.mkdir(parents=True)
+            capsule.write_text("old-sdk\n")
+            projection = root / "example/Cargo.toml"
+            projection.parent.mkdir()
+            projection.write_text('thrum = { package = "old-sdk" }\nold-sdk-helper = "1"\n')
+            with patch.object(sdk_release_name, "PROJECTIONS", ("example/Cargo.toml",)):
+                sdk_release_name.synchronize(root)
+                sdk_release_name.synchronize(root)
+            self.assertEqual(capsule.read_text(), "new-sdk\n")
+            self.assertEqual(projection.read_text(), 'thrum = { package = "new-sdk" }\nold-sdk-helper = "1"\n')
+            self.assertIn('name = "thrum"', manifest.read_text())
 
 
 class RepositoryChecks(unittest.TestCase):

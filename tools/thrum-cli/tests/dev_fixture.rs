@@ -156,7 +156,7 @@ fn build(dev: bool, defaults: bool) -> PathBuf {
             "--profile",
             "test",
             "-p",
-            "thrum-engine",
+            env!("THRUM_SDK_PACKAGE"),
             "--bin",
             binary,
         ])

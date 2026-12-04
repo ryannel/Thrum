@@ -60,13 +60,19 @@ def closure(log):
     return workspace, ordered, workspace[roots[0]]["version"], roots[0]
 
 
-def check_archive(archive, name, version, workspace):
+def check_archive(archive, name, version, workspace, internal):
     assert archive.stat().st_size < 10_000_000, archive
     with tarfile.open(archive, "r:gz") as tar:
         manifest = tomllib.loads(tar.extractfile(f"{archive.stem}/Cargo.toml").read().decode())
         assert manifest["package"]["name"] == name
         assert manifest["package"]["version"] == version
         assert manifest["package"]["publish"] is False
+        if internal:
+            readme = manifest["package"]["readme"]
+            assert isinstance(readme, str), (archive, readme)
+            body = tar.extractfile(f"{archive.stem}/{readme}").read().decode()
+            opening = next(line for line in body.splitlines() if line.strip() and not line.startswith("#"))
+            assert opening.startswith("An internal part of [Thrum]("), (archive, opening)
         for scope in [manifest, *manifest.get("target", {}).values()]:
             for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
                 for alias, spec in scope.get(kind, {}).items():
@@ -83,7 +89,7 @@ def stage_args(index):
             "--config", f'source.wp24-packaging.registry="{index}/package/"']
 
 
-def make_archives(log, scratch, index, packages, version, workspace, source_id):
+def make_archives(log, scratch, index, packages, version, workspace, source_id, sdk):
     assert tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["publish"] is False
     output = scratch / "package"
     output.mkdir(exist_ok=True)
@@ -97,7 +103,7 @@ def make_archives(log, scratch, index, packages, version, workspace, source_id):
     archives = {name: output / f"{name}-{version}.crate" for name in packages}
     assert set(output.glob("*.crate")) == set(archives.values())
     for name, archive in archives.items():
-        check_archive(archive, name, version, workspace)
+        check_archive(archive, name, version, workspace, internal=name not in (sdk, "thrum-cli"))
     return archives
 
 
@@ -145,12 +151,18 @@ def docs(log, scratch, archives, index, sdk):
         features = ",".join(config["features"])
         env = dict(normal_env(scratch), RUSTC_BOOTSTRAP="thrum")
         for target in [config["default-target"], *config["targets"]]:
+            # On this Mac the host build scripts still need their host linker.
+            # Deny the target C compiler (which would find Xcode automatically),
+            # so the whole docs.rs target graph must work without any target C.
+            docs_env = dict(env, DOCS_RS="1", **{f"CC_{target.replace('-', '_')}": "/usr/bin/false"})
+            with log.open("a") as sink:
+                sink.write(f"\nDOCS_RS=1; target C compiler disabled for {target}\n")
             result = run(log, ["cargo", "rustdoc", "--locked", *stage_args(index), "--lib",
                                "--target", target, "--features", features, "--",
-                               *config["rustdoc-args"], "-D", "warnings"], crate, env)
+                               *config["rustdoc-args"], "-D", "warnings"], crate, docs_env)
             assert not re.search(r"(?m)^(warning|error):", result), result
             content = (scratch / "built" / target / "doc/thrum/index.html").read_text()
-            assert "thrum-engine" in content and "cargo install thrum-cli" in content
+            assert sdk in content and "cargo install thrum-cli" in content
             game = (scratch / "built" / target / "doc/thrum/struct.Game.html").read_text()
             assert 'Available on <strong>crate feature <code>play</code></strong>' in game
         run(log, ["cargo", "test", "--doc", "--locked", *stage_args(index), "--features", features],
@@ -338,13 +350,51 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
                 native(log, output, tool, game, env, activator, name == "pinned")
             else:
                 chrome(log, output, tool, game, env, scratch)
+        feature_only = pinned.split("[patch.crates-io]")[0]
         if target == HOST:
-            manifest.write_text(pinned.split("[patch.crates-io]")[0])
-            # Prove a first checkout declaring the option without its patches.
+            recover_native_pin(log, tool, game, env, isolate, pinned, feature_only)
+        else:
+            # Browser-only makers can keep the feature without carrying a Mac patch.
+            output = EVIDENCE / "web-" / "feature-only"
+            output.mkdir(exist_ok=True)
+            manifest.write_text(feature_only)
+            (output / "Cargo.toml").write_text(feature_only)
             (game / "Cargo.lock").unlink()
-            refused = run(log, [tool, "check"], game, env, expect=1)
-            assert "pinned-metal requires both wgpu patches" in refused
-            assert pinned.split("[patch.crates-io]")[1].strip() in refused
+            web_binding(log, game, env, isolate)
+            sources(log, output, game, env, isolate, packages, sdk, version, WASM, pinned=False)
+            chrome(log, output, tool, game, env, scratch)
+
+
+def recover_native_pin(log, tool, game, env, isolate, pinned, feature_only):
+    manifest = game / "Cargo.toml"
+    lock = game / "Cargo.lock"
+    recovery = EVIDENCE / "mac-" / "recovery"
+    recovery.mkdir(exist_ok=True)
+    (recovery / "Cargo.toml").write_text(feature_only)
+    cargo = [*isolate, "cargo"]
+    # Hold the compatible released core that exposed the transition bug.
+    run(log, [*cargo, "update", "-p", "wgpu-core", "--precise", "30.0.2"], game, env)
+    previous = lock.read_bytes()
+    (recovery / "portable.Cargo.lock").write_bytes(previous)
+    manifest.write_text(feature_only)
+    refused = run(log, [tool, "check"], game, env, expect=1)
+    assert "pinned-metal requires both wgpu patches" in refused
+    assert pinned.split("[patch.crates-io]")[1].strip() in refused
+    assert "failed to select a version for `wgpu-core`" in refused
+    assert lock.read_bytes() == previous
+    manifest.write_text(pinned)
+    refused = run(log, [tool, "check"], game, env, expect=1)
+    assert "cargo update -p wgpu-core --precise 30.0.1" in refused
+    assert lock.read_bytes() == previous
+    run(log, [*cargo, "update", "-p", "wgpu-core", "--precise", "30.0.1"], game, env)
+    assert "pinned-metal backend" in run(log, [tool, "check"], game, env)
+    new = lock.read_bytes()
+    (recovery / "pinned.Cargo.lock").write_bytes(new)
+    records = lambda data: {p["name"]: p for p in tomllib.loads(data.decode())["package"]}
+    before, after = records(previous), records(new)
+    assert before["serde"] == after["serde"]
+    for name in ("wgpu-core", "wgpu-hal"):
+        assert after[name]["source"].startswith("git+" + env["THRUM_SOURCE_URL"])
 
 
 def main():
@@ -371,7 +421,7 @@ def main():
         port = int(port_file.read_text()) if port_file.is_file() else 0
         with serve(cargo_home, scratch / "package", version, port) as index:
             port_file.write_text(index.rsplit(":", 1)[1])
-            archives = make_archives(log, scratch, index, names, version, workspace, source_id)
+            archives = make_archives(log, scratch, index, names, version, workspace, source_id, sdk)
             if check == "package":
                 package(log, scratch, archives, index, workspace, names)
             elif check == "docs":

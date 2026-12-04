@@ -152,9 +152,8 @@ fn prepared_game<T>(
     environment: &ProcessEnvironment,
     ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
 ) -> Result<T> {
-    let metadata = metadata::matched(directory, legacy)?;
+    let metadata = metadata::matched(directory, legacy, command.mode)?;
     let game = metadata::package(&metadata, directory)?;
-    source::backend(&metadata, game)?;
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
     if command.mode == Mode::Web {

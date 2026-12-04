@@ -372,7 +372,7 @@ impl Scratch {
             "packages": [
                 {"id": "game", "name": "game", "manifest_path": game.0.join("Cargo.toml"),
                     "targets": [{"name": "game", "kind": ["lib"], "src_path": game.0.join("src/lib.rs")}]},
-                {"id": "engine", "name": "thrum", "version": version, "source": engine},
+                {"id": "engine", "name": env!("THRUM_SDK_PACKAGE"), "version": version, "source": engine},
                 {"id": "binding", "name": "wasm-bindgen", "version": "0.2.130"}
             ],
             "target_directory": game.0.join("target"),

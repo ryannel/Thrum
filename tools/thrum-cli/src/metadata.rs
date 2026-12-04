@@ -6,10 +6,19 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{Result, source};
+use crate::{Result, args::Mode, source};
 
-pub(super) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Value> {
-    resolve_match(directory, legacy, true)
+pub(super) fn matched(directory: &Path, legacy: Option<&Path>, mode: Mode) -> Result<Value> {
+    let web = mode == Mode::Web;
+    let document = resolve_match(directory, legacy, true).map_err(|error| {
+        let diagnostic = error.to_string();
+        source::backend_resolution_help(&diagnostic, web)
+            .map_or(error, |help| format!("{diagnostic}\n\n{help}").into())
+    })?;
+    if !web {
+        source::backend(&document, package(&document, directory)?)?;
+    }
+    Ok(document)
 }
 
 pub(super) fn admit_cook(directory: &Path, legacy: Option<&Path>) -> Result<()> {

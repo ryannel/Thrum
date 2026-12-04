@@ -9,6 +9,8 @@
 
 - A game can use the versioned SDK through one dependency line. The default uses the released
   wgpu backend, with `pinned-metal` and the two template patches available for the native Mac paths.
+  `thrum check` explains how to restore the pin without discarding the game's lockfile.
+  The web runner never requires the Mac patches.
 
 ## 0.1.0
 
