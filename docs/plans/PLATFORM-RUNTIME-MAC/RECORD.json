@@ -4,8 +4,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
-    "commit": "28c767f16cac90b235d2e6a80f059b99447c8fb3",
-    "hash": "6c635738765a2c913edcd6864baff9fdd68bd4e147a7b527d1487efbb9ccbe39",
+    "commit": "6fafb13b8d4505191f85a0b1e7e4173a06f9c81a",
+    "hash": "35490bf3070059f6744f03a32044468f5f40e2d8529e57515a5bf3c11c5908d8",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -17,15 +17,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 86072,
-      "cached": 1059584,
-      "output": 5203,
+      "input": 53858,
+      "cached": 492544,
+      "output": 3622,
       "turns": 1
     },
-    "at": "2026-12-01T18:29:28Z",
-    "items_owed": [
-      "WP5"
-    ]
+    "at": "2026-12-04T06:04:21Z"
   },
   "work_packages": {
     "WP0": {
@@ -406,7 +403,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-1.md",
       "commit": "771645f62ca0467c5cb20805a53c511e0a2aefe7",
       "hash": "eb4ebd352d1e4e8e2bb9286c618e67c5f2126ab1c0fd28c549f0c314c60b475a",
       "by": "review",
@@ -428,6 +425,32 @@
       "at": "2026-11-11T12:46:23Z",
       "items_owed": [
         "WP4"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-1.md",
+      "commit": "28c767f16cac90b235d2e6a80f059b99447c8fb3",
+      "hash": "6c635738765a2c913edcd6864baff9fdd68bd4e147a7b527d1487efbb9ccbe39",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 86072,
+        "cached": 1059584,
+        "output": 5203,
+        "turns": 1
+      },
+      "at": "2026-12-01T18:29:28Z",
+      "items_owed": [
+        "WP5"
       ]
     }
   ],
