@@ -1291,7 +1291,7 @@
     {
       "id": "WP34",
       "name": "The workspace checks on Linux and Windows and the packaged SDK still runs on Mac and Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The workspace meets the existing cross-target check on Linux and Windows. WP24\u2019s packaged release builds and exercises the same outside game on Mac and Chrome.",
       "items": [
         {
