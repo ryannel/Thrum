@@ -1205,7 +1205,7 @@
     {
       "id": "WP24",
       "name": "`thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Bevy on crates.io: one line and a list of features, a reference on docs.rs, and a first build from the registry that needs nothing else. Held to what Cargo itself checks when it packages a crate. The look of the game is WP3's and is not judged again.",
       "items": [
         {
@@ -1214,8 +1214,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py package",
           "ask": "For each crate in the packaged list, what in `thrum` or the tool needs it? Does any packaged crate read a file from outside its own package when it is built or run? Does any hold code or data that its module's provenance record says may not be passed on, or that has no licence the owner could publish under?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP24/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1225,8 +1225,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py mac-metal",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP24/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1236,8 +1236,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP24/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1253,8 +1253,8 @@
             "Cargo.lock",
             ".config/architecture.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP24/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1269,8 +1269,8 @@
             "Cargo.toml",
             "crates/"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP24/index.md",
           "verdict": "",
           "review": ""
         },
@@ -1279,8 +1279,8 @@
           "statement": "`thrum`'s reference builds as docs.rs builds it, for the Mac and for wasm, with no warning: every link resolves, and every item behind a feature is marked with it. The crate's front page shows the dependency line, the tool's install line and a first game whose code compiles as a doc test. Record: the build's output for both targets.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP24/publish_ready.py docs",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP24/index.md",
           "verdict": "",
           "review": ""
         }
