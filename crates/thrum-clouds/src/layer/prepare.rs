@@ -294,6 +294,7 @@ impl Layer {
             &params,
             &textures,
             &compose_layout,
+            environment.exposure_buffers(),
             retained.map(|layer| &layer.temporal),
         );
         #[cfg(not(target_arch = "wasm32"))]

@@ -3,18 +3,31 @@ use thrum_render::binding;
 use thrum_render::contribution::{EffectState, HistoryBinding};
 
 pub(super) const PASS: &str = "cloud resolve";
+pub(super) const SCALE_BYTES: u64 = size_of::<f32>() as u64;
+pub(super) const SHADER: &str = concat!(
+    include_str!("params.wgsl"),
+    "\n",
+    include_str!("view.wgsl"),
+    "\n",
+    include_str!("stop_pixels.wgsl"),
+    "\n",
+    include_str!("resolve.wgsl")
+);
 
 pub(super) struct Temporal {
     pub(super) clock: EffectState,
     pub(super) targets: Targets,
     pipeline: wgpu::ComputePipeline,
     #[cfg(not(target_arch = "wasm32"))]
+    pub(super) exposure: [wgpu::Buffer; 2],
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) layout: wgpu::BindGroupLayout,
 }
 
 pub(super) struct Targets {
     pub(super) textures: [[wgpu::Texture; 2]; 2],
-    groups: [wgpu::BindGroup; 2],
+    pub(super) scales: [wgpu::Buffer; 2],
+    groups: [[wgpu::BindGroup; 2]; 2],
     compose: [wgpu::BindGroup; 2],
 }
 
@@ -24,6 +37,7 @@ impl Temporal {
         params: &wgpu::Buffer,
         fresh: &[wgpu::Texture; 2],
         compose_layout: &wgpu::BindGroupLayout,
+        exposure: &[wgpu::Buffer; 2],
         accepted: Option<&Self>,
     ) -> Self {
         let device = surface.device;
@@ -50,6 +64,11 @@ impl Temporal {
                 )
             });
         }
+        entries.extend([
+            binding::uniform(7, wgpu::ShaderStages::COMPUTE, SCALE_BYTES),
+            binding::storage(8, wgpu::ShaderStages::COMPUTE, true, SCALE_BYTES),
+            binding::storage(9, wgpu::ShaderStages::COMPUTE, false, SCALE_BYTES),
+        ]);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(PASS),
             entries: &entries,
@@ -67,15 +86,7 @@ impl Temporal {
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
-            source: wgpu::ShaderSource::Wgsl(
-                format!(
-                    "{}\n{}\n{}",
-                    include_str!("params.wgsl"),
-                    concat!(include_str!("view.wgsl"), include_str!("stop_pixels.wgsl")),
-                    include_str!("resolve.wgsl")
-                )
-                .into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(PASS),
@@ -91,7 +102,8 @@ impl Temporal {
             fresh,
             compose_layout,
             &layout,
-            accepted.map(|temporal| &temporal.targets.textures),
+            exposure,
+            accepted.map(|temporal| &temporal.targets),
         );
         let mut clock = EffectState::new(2);
         clock.rebuild(surface.generation, 1);
@@ -100,15 +112,22 @@ impl Temporal {
             targets,
             pipeline,
             #[cfg(not(target_arch = "wasm32"))]
+            exposure: exposure.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
             layout: layout.into_raw(),
         }
     }
 
-    pub(super) fn encode(&mut self, pass: &mut wgpu::ComputePass<'_>, extent: [u32; 2]) {
+    pub(super) fn encode(
+        &mut self,
+        pass: &mut wgpu::ComputePass<'_>,
+        extent: [u32; 2],
+        exposure_side: usize,
+    ) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(
             2,
-            &self.targets.groups[self.clock.side(0, HistoryBinding::Previous)],
+            &self.targets.groups[self.clock.side(0, HistoryBinding::Previous)][exposure_side],
             &[],
         );
         pass.dispatch_workgroups(extent[0].div_ceil(8), extent[1].div_ceil(8), 1);
@@ -127,7 +146,8 @@ impl Targets {
         fresh: &[wgpu::Texture; 2],
         compose_layout: &wgpu::BindGroupLayout,
         layout: &wgpu::BindGroupLayout,
-        accepted: Option<&[[wgpu::Texture; 2]; 2]>,
+        exposure: &[wgpu::Buffer; 2],
+        accepted: Option<&Self>,
     ) -> Self {
         let textures = accepted.map_or_else(
             || {
@@ -148,7 +168,22 @@ impl Targets {
                     })
                 })
             },
-            Clone::clone,
+            |old| old.textures.clone(),
+        );
+        // Pair the scale with the cloud history side, not with the view's
+        // rotating exposure buffers. A skipped resolve cannot advance this pair.
+        let scales = accepted.map_or_else(
+            || {
+                std::array::from_fn(|_| {
+                    device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("cloud history storage scale"),
+                        size: SCALE_BYTES,
+                        usage: wgpu::BufferUsages::STORAGE,
+                        mapped_at_creation: false,
+                    })
+                })
+            },
+            |old| old.scales.clone(),
         );
         let groups =
             std::array::from_fn(|side| {
@@ -171,10 +206,27 @@ impl Targets {
                         resource: wgpu::BindingResource::TextureView(view),
                     }
                 }));
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some(PASS),
-                    layout,
-                    entries: &entries,
+                std::array::from_fn(|exposure_side| {
+                    entries.truncate(7);
+                    entries.extend([
+                        wgpu::BindGroupEntry {
+                            binding: 7,
+                            resource: exposure[exposure_side].as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 8,
+                            resource: scales[side].as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 9,
+                            resource: scales[1 - side].as_entire_binding(),
+                        },
+                    ]);
+                    device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some(PASS),
+                        layout,
+                        entries: &entries,
+                    })
                 })
             });
         let compose = std::array::from_fn(|side| {
@@ -182,6 +234,7 @@ impl Targets {
         });
         Self {
             textures,
+            scales,
             groups,
             compose,
         }

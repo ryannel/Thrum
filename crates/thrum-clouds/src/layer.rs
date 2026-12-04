@@ -28,6 +28,7 @@ pub(crate) const MAX_TRACE_SAMPLES: u32 = 768;
 pub(crate) use overlay::DEFAULT_OVERLAY_SLICES;
 const TRACE_TEXTURE_OWNER: u64 = 100;
 const HISTORY_TEXTURE_OWNER: u64 = 103;
+const HISTORY_SCALE_OWNER: u64 = 107;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Quality {
@@ -330,6 +331,28 @@ impl Layer {
             next.history = Some(HistoryBinding::Next);
             resolve_reads.extend([previous, next]);
         }
+        let scale = graph.resources.len();
+        graph.resources.push((
+            ResourceDescriptor::Buffer {
+                bytes: temporal::SCALE_BYTES,
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+            ResourceScope::History {
+                owner: HISTORY_SCALE_OWNER,
+                epoch,
+                initialized: true,
+            },
+        ));
+        resolve_reads.extend([
+            EffectAccess {
+                history: Some(HistoryBinding::Previous),
+                ..buffer_access(scale, temporal::SCALE_BYTES, AccessKind::StorageRead)
+            },
+            EffectAccess {
+                history: Some(HistoryBinding::Next),
+                ..buffer_access(scale, temporal::SCALE_BYTES, AccessKind::StorageWrite)
+            },
+        ]);
         let mut resolve = declaration(temporal::PASS, AfterOpaqueKind::Compute, resolve_reads);
         resolve.cadence = EffectCadence::Skippable;
         graph.after_opaque.push(resolve);
@@ -575,7 +598,8 @@ impl Layer {
             return;
         }
         if index == 2 {
-            self.temporal.encode(pass, self.active_extent());
+            self.temporal
+                .encode(pass, self.active_extent(), frame.exposure_side);
             return;
         }
         pass.set_pipeline(&self.trace);
@@ -770,6 +794,10 @@ fn target_bytes(
                     * 8,
             )
         })
+        .chain(std::iter::once((
+            "cloud history storage scales".into(),
+            2 * temporal::SCALE_BYTES,
+        )))
         .collect()
 }
 

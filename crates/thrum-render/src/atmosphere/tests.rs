@@ -93,7 +93,7 @@ fn portable_lut_graph_renders_live_sun_and_rejects_mode_changes() {
         )
         .await
         .expect("all atmosphere shaders validate");
-        assert_eq!(prepared.presentation_light_clamps(), 3);
+        assert_eq!(prepared.presentation_light_clamps(), 0);
         let mut target = OffscreenTarget::new(&device, &prepared, 128, 64).expect("sky target");
         let graph = prepared.graph(&target, false).expect("atmosphere closure");
         assert_eq!(graph.pipeline_pass_count(), 19);

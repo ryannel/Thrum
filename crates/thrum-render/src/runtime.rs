@@ -584,7 +584,8 @@ pub struct FrameSample {
     /// Local-light references omitted from this prepared view after a cluster
     /// exceeds its capacity. The fixed fixture prepares them once.
     pub dropped_light_references: usize,
-    /// Authored presentation light channels clamped during preparation.
+    /// Authored presentation light channels clamped during CPU preparation.
+    /// Does not count scene colour clamps after GPU exposure.
     pub clamped_light_channels: u32,
     /// Active casters flattened to a prepared shadow depth plane.
     pub clamped_shadow_casters: u32,

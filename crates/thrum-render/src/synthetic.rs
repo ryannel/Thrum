@@ -428,22 +428,13 @@ fn pack_frame_lighting(
         )),
         FrameLighting::Photometric(environment) => environment.pack(),
         FrameLighting::Atmosphere(frame) => {
-            const SOLAR_DISK_SOLID_ANGLE: f32 = 6.805_165e-5;
             let (direction, illuminance) = frame.directional();
-            // The disk shader converts incident lux to radiance over the
-            // apparent solar solid angle. Count channels whose direct disk
-            // term alone exceeds the current fp16 scene envelope. G3t's
-            // coordinated pre-exposure/EDR path must remove this repair.
-            let stored_lux_limit =
-                crate::shader_constants::MAX_FINITE_HALF * SOLAR_DISK_SOLID_ANGLE / PRE_EXPOSURE;
-            let disk_clamps = illuminance
-                .iter()
-                .filter(|&&lux| lux > stored_lux_limit)
-                .count();
+            // This packs light without clamping it. Disk pixels are clamped
+            // later in the sky shader, with the submitted GPU exposure.
             Ok((
                 pack_directional(direction.map(f64::from), illuminance, [0.0; 3])?,
                 wgpu::Color::BLACK,
-                disk_clamps,
+                0,
             ))
         }
     }

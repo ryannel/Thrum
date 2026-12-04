@@ -106,6 +106,7 @@ pub(crate) struct Inputs {
     compose_layout: wgpu::BindGroupLayout,
     resolve_layout: wgpu::BindGroupLayout,
     params: wgpu::Buffer,
+    exposure: [wgpu::Buffer; 2],
     extent: [u32; 2],
     per_pixel_stops: bool,
 }
@@ -125,6 +126,7 @@ impl Layer {
             compose_layout: self.resize_bindings.compose_layout.clone(),
             resolve_layout: self.temporal.layout.clone(),
             params: self.params.clone(),
+            exposure: self.temporal.exposure.clone(),
             per_pixel_stops: self.stops != super::Stops::Centre,
             extent: [
                 extent[0].max(2 * size.width),
@@ -145,6 +147,7 @@ impl Inputs {
             &fresh,
             &self.compose_layout,
             &self.resolve_layout,
+            &self.exposure,
             None,
         );
         Targets {

@@ -6,6 +6,17 @@
 @group(2) @binding(4) var previous_front:texture_2d_array<f32>;
 @group(2) @binding(5) var next:texture_storage_2d_array<rgba16float,write>;
 @group(2) @binding(6) var next_front:texture_storage_2d_array<rgba16float,write>;
+@group(2) @binding(7) var<uniform> current_storage_scale:f32;
+@group(2) @binding(8) var<storage,read> previous_storage_scale:f32;
+@group(2) @binding(9) var<storage,read_write> next_storage_scale:f32;
+
+fn retained_in_current_storage(old:vec4<f32>)->vec4<f32> {
+    if previous_storage_scale == current_storage_scale { return old; }
+    // Transport alpha is dimensionless. Only the retained in-scatter changes
+    // storage units, before either a direct carry or a neighbourhood clamp.
+    let rgb = old.rgb * (current_storage_scale / previous_storage_scale);
+    return vec4(min(rgb,vec3(65504.0)),old.a);
+}
 
 struct CloudFresh {
     transport: vec4<f32>,
@@ -165,13 +176,13 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                         && abs(old_front.x-sample.front) < max(0.25,0.12*sample.front);
                     if !traced && old_age < age_limit {
                         if motion < 0.5 {
-                            value = old;
+                            value = retained_in_current_storage(old);
                             distance = old_front.x;
                             age = old_age+1.0;
                         } else if depth_matches {
                             let agreement = 1.0-smoothstep(0.025,0.15,abs(old.a-value.a));
                             let weight = agreement*(1.0-smoothstep(0.5,f32(stride),motion));
-                            value = mix(value,clamp(old,sample.low,sample.high),weight);
+                            value = mix(value,clamp(retained_in_current_storage(old),sample.low,sample.high),weight);
                             age = select(0.0,old_age+1.0,weight>0.0);
                         }
                     }
@@ -188,6 +199,7 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
 fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=cloud.active_extent;if any(id.xy>=size) {return;}
     let at=vec2<i32>(id.xy);
+    if all(id.xy == vec2(0u)) { next_storage_scale = current_storage_scale; }
     if cloud.sparse_stops != 0u {
         resolve_sparse_sky(id.xy);
         return;
@@ -250,7 +262,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
                 // Keep a stable texel through the refresh cycle. Repeated
                 // interpolation or clipping to the changing sparse lattice
                 // would erase detail that the current phase did not sample.
-                value = textureLoad(previous, old_at,0,0);
+                value = retained_in_current_storage(textureLoad(previous, old_at,0,0));
                 front = retained_front.x;
                 age = retained_front.w + 1.0;
                 reactive = 0.0;
@@ -262,7 +274,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
                     let positional_agreement = 1.0 - smoothstep(0.5, f32(stride), motion);
                     let opacity_agreement = 1.0 - smoothstep(0.025, 0.15, abs(old.a - value.a));
                     let history_weight = positional_agreement * opacity_agreement;
-                    value = mix(value, clamp(old, sample.low, sample.high), history_weight);
+                    value = mix(value, clamp(retained_in_current_storage(old), sample.low, sample.high), history_weight);
                     if history_weight > 0.0 {
                         age = min(old_front.w + 1.0, max_age);
                     }
