@@ -2799,7 +2799,7 @@
         {
           "verdict": "fail",
           "commit": "d6070d3fe95ec691d2aa4786de1dc9883818ed75",
-          "review": ".orchestrate/evidence/GAME-SDK/WP24-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP24-review-1.md",
           "items": {
             "WP24.1": "fail",
             "WP24.2": "fail",
@@ -2859,6 +2859,42 @@
             "turns": 1
           },
           "at": "2026-12-04T16:58:57Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "8506153ca8bba9f0374526b7ed8941c7ee7a0f7a",
+          "review": ".orchestrate/evidence/GAME-SDK/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "pass",
+            "WP24.3": "pass",
+            "WP24.4": "pass",
+            "WP24.5": "pass",
+            "WP24.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "A sibling package can select the reported backend for a portable game",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails because the installed tool can report the wrong Mac backend, or refuse a working portable game, when another package in its Cargo workspace opts into pinned Metal. All six named items pass for the standalone game, and all seven earlier Must Fix findings are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 165012,
+            "cached": 8961536,
+            "output": 24460,
+            "turns": 1
+          },
+          "at": "2026-12-04T19:02:04Z"
         }
       ],
       "authorised": {
