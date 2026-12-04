@@ -18,12 +18,12 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
     ) else {
         return;
     };
-    let sight = DeviceSite::untracked(device.clone());
+    let site = DeviceSite::untracked(device.clone());
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("cloud history scale witness"),
         source: wgpu::ShaderSource::Wgsl(temporal::SHADER.into()),
     });
-    let pipeline = sight.compute(&wgpu::ComputePipelineDescriptor {
+    let pipeline = site.compute(&wgpu::ComputePipelineDescriptor {
         label: Some("cloud history scale witness"),
         layout: None,
         module: &shader,
@@ -151,7 +151,9 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
             );
             let age = age.wait(&device, submission);
             let carried = age
-                .chunks_exact(8)
+                .as_chunks::<8>()
+                .0
+                .iter()
                 .filter(|pixel| {
                     let bits = u16::from_le_bytes([pixel[6], pixel[7]]);
                     if sparse_sky == 0 {

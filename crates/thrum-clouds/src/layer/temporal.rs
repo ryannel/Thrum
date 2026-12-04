@@ -1,9 +1,13 @@
-use super::{COMPOSE, Layer, SceneSurface, Uniform};
+use super::{COMPOSE, HISTORY_TEXTURE_OWNER, Layer, SceneSurface, Uniform, declaration};
 use thrum_render::binding;
-use thrum_render::contribution::{EffectState, HistoryBinding};
+use thrum_render::contribution::{
+    AfterOpaqueKind, EffectAccess, EffectCadence, EffectGraph, EffectState, HistoryBinding,
+};
+use thrum_render::graph::{AccessKind, ResourceDescriptor, ResourceScope};
 
 pub(super) const PASS: &str = "cloud resolve";
 pub(super) const SCALE_BYTES: u64 = size_of::<f32>() as u64;
+const HISTORY_SCALE_OWNER: u64 = 107;
 pub(super) const SHADER: &str = concat!(
     include_str!("params.wgsl"),
     "\n",
@@ -116,6 +120,78 @@ impl Temporal {
             #[cfg(not(target_arch = "wasm32"))]
             layout: layout.into_raw(),
         }
+    }
+
+    pub(super) fn append_graph(
+        &self,
+        graph: &mut EffectGraph,
+        epoch: u64,
+        first: usize,
+        params: EffectAccess,
+    ) -> usize {
+        let stop_layers = u64::from(self.targets.textures[0][0].depth_or_array_layers());
+        let stop_access = |resource, kind| EffectAccess {
+            resource,
+            range: 0..stop_layers,
+            kind,
+            history: None,
+            view: None,
+        };
+        let history = graph.resources.len();
+        for (i, texture) in self.targets.textures[0].iter().enumerate() {
+            graph.resources.push((
+                ResourceDescriptor::of_texture(texture),
+                ResourceScope::History {
+                    owner: HISTORY_TEXTURE_OWNER + i as u64,
+                    epoch,
+                    initialized: true,
+                },
+            ));
+        }
+        let mut resolve_reads: Vec<_> = (first..first + 2)
+            .map(|i| stop_access(i, AccessKind::SampledRead))
+            .collect();
+        resolve_reads.push(params);
+        for resource in history..history + 2 {
+            let mut previous = stop_access(resource, AccessKind::SampledRead);
+            previous.history = Some(HistoryBinding::Previous);
+            let mut next = stop_access(resource, AccessKind::StorageWrite);
+            next.history = Some(HistoryBinding::Next);
+            resolve_reads.extend([previous, next]);
+        }
+        let scale = graph.resources.len();
+        graph.resources.push((
+            ResourceDescriptor::Buffer {
+                bytes: SCALE_BYTES,
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+            ResourceScope::History {
+                owner: HISTORY_SCALE_OWNER,
+                epoch,
+                initialized: true,
+            },
+        ));
+        let history_access = |kind| EffectAccess {
+            resource: scale,
+            range: 0..SCALE_BYTES,
+            kind,
+            history: None,
+            view: None,
+        };
+        resolve_reads.extend([
+            EffectAccess {
+                history: Some(HistoryBinding::Previous),
+                ..history_access(AccessKind::StorageRead)
+            },
+            EffectAccess {
+                history: Some(HistoryBinding::Next),
+                ..history_access(AccessKind::StorageWrite)
+            },
+        ]);
+        let mut resolve = declaration(PASS, AfterOpaqueKind::Compute, resolve_reads);
+        resolve.cadence = EffectCadence::Skippable;
+        graph.after_opaque.push(resolve);
+        history
     }
 
     pub(super) fn encode(

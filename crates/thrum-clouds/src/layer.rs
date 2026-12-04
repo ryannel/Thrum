@@ -28,7 +28,6 @@ pub(crate) const MAX_TRACE_SAMPLES: u32 = 768;
 pub(crate) use overlay::DEFAULT_OVERLAY_SLICES;
 const TRACE_TEXTURE_OWNER: u64 = 100;
 const HISTORY_TEXTURE_OWNER: u64 = 103;
-const HISTORY_SCALE_OWNER: u64 = 107;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Quality {
@@ -305,57 +304,12 @@ impl Layer {
         let mut trace = declaration(TRACE, AfterOpaqueKind::Compute, reads);
         trace.cadence = EffectCadence::TimeSliced;
         graph.after_opaque.push(trace);
-        let history = graph.resources.len();
-        for (i, texture) in self.temporal.targets.textures[0].iter().enumerate() {
-            graph.resources.push((
-                ResourceDescriptor::of_texture(texture),
-                ResourceScope::History {
-                    owner: HISTORY_TEXTURE_OWNER + i as u64,
-                    epoch,
-                    initialized: true,
-                },
-            ));
-        }
-        let mut resolve_reads: Vec<_> = (first..first + 2)
-            .map(|i| stop_access(i, AccessKind::SampledRead))
-            .collect();
-        resolve_reads.push(buffer_access(
-            params,
-            self.params.size(),
-            AccessKind::UniformRead,
-        ));
-        for resource in history..history + 2 {
-            let mut previous = stop_access(resource, AccessKind::SampledRead);
-            previous.history = Some(HistoryBinding::Previous);
-            let mut next = stop_access(resource, AccessKind::StorageWrite);
-            next.history = Some(HistoryBinding::Next);
-            resolve_reads.extend([previous, next]);
-        }
-        let scale = graph.resources.len();
-        graph.resources.push((
-            ResourceDescriptor::Buffer {
-                bytes: temporal::SCALE_BYTES,
-                usage: wgpu::BufferUsages::STORAGE,
-            },
-            ResourceScope::History {
-                owner: HISTORY_SCALE_OWNER,
-                epoch,
-                initialized: true,
-            },
-        ));
-        resolve_reads.extend([
-            EffectAccess {
-                history: Some(HistoryBinding::Previous),
-                ..buffer_access(scale, temporal::SCALE_BYTES, AccessKind::StorageRead)
-            },
-            EffectAccess {
-                history: Some(HistoryBinding::Next),
-                ..buffer_access(scale, temporal::SCALE_BYTES, AccessKind::StorageWrite)
-            },
-        ]);
-        let mut resolve = declaration(temporal::PASS, AfterOpaqueKind::Compute, resolve_reads);
-        resolve.cadence = EffectCadence::Skippable;
-        graph.after_opaque.push(resolve);
+        let history = self.temporal.append_graph(
+            graph,
+            epoch,
+            first,
+            buffer_access(params, self.params.size(), AccessKind::UniformRead),
+        );
         graph.after_opaque.push(declaration(
             COMPOSE,
             AfterOpaqueKind::Render,
