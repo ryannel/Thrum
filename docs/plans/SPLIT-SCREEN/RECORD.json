@@ -1,10 +1,10 @@
 {
   "module": "SPLIT-SCREEN",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/SPLIT-SCREEN/design-review.md",
-    "commit": "5d906ea793c6b2e01d2cb435a7e842e33f436b64",
-    "hash": "45284d630dfcaa1e80df900a9ac6e75fae968656ba2e9a5e086a0bbcd320f45f",
+    "commit": "dfee687cad2f860dcfc3fdd946c607246eaf0bed",
+    "hash": "15f453787811dea62931290b29392800f1d98b2845ef3cf5ae94e47857c30250",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 63679,
-      "cached": 575104,
-      "output": 3572,
+      "input": 38137,
+      "cached": 327424,
+      "output": 1887,
       "turns": 1
     },
-    "at": "2026-12-05T14:22:54Z"
+    "at": "2026-12-05T14:28:39Z"
   },
   "work_packages": {
     "WP1": {
@@ -129,6 +129,29 @@
         "turns": 1
       },
       "at": "2026-12-05T14:14:46Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/SPLIT-SCREEN/design-review-2.md",
+      "commit": "5d906ea793c6b2e01d2cb435a7e842e33f436b64",
+      "hash": "45284d630dfcaa1e80df900a9ac6e75fae968656ba2e9a5e086a0bbcd320f45f",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 63679,
+        "cached": 575104,
+        "output": 3572,
+        "turns": 1
+      },
+      "at": "2026-12-05T14:22:54Z"
     }
   ]
 }
