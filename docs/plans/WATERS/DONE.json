@@ -2522,7 +2522,8 @@
     {
       "id": "WP30",
       "name": "In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close",
-      "status": "blocked",
+      "status": "parked",
+      "park_reason": "Two three-look rounds left the settled dome and the direct-sun lane in the production view. Reopen when the racer needs exposed Gale. Resume build/waters-wp33 at 2252dffbd6ff with the WP30 handoff and its saved patch.",
       "quality_bar": "Sea of Thieves sets the deck-to-masthead read, Assassin's Creed IV: Black Flag the tall faces and narrow peaks, and Atlas the broken whitecaps, crest spray and streaks that reveal the wind. At deck distance the lighting follows the larger face through the fine chop.",
       "items": [
         {

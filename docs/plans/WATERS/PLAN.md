@@ -134,13 +134,29 @@ route's yard camera 7. `PUDDLES` WP7 waits for this work package.
 
 ## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
 
-Start with the [research spike and isolated prototype](DESIGN.md#gale-crests-and-whitewater-wp30).
-Use the lead's [noon 10 m frame](../../../.orchestrate/evidence/WATERS/WP10/gale-look-3/metal/noon-10m.png)
-as the baseline. Build the selected treatment into the normal sea route once the prototype demonstrates
-it. Use the noon 10 m view to compare startup Gale with a settled live selection from Trade, then
-continue the wind turn from that selection. Repeat the low-Sun pan on both hosts. Use the retained
-WP10 checkpoint for body-query answers and WP10.11's same-view measurements for frame cost.
-PUDDLES WP7 waits for WP33 as well as WP10, WP14 and WP16, and not for WP30.
+Parked until the racer needs exposed Gale. Resume `build/waters-wp33` at `2252dffbd6ff` with its
+saved mixed-map regression and cleanup. WP30.1/.2/.5/.6 retain their passes. WP30.3/.4 remain open.
+[Handoff, ablations and patch](../../../.orchestrate/evidence/WATERS/WP30-handoff.md)
+
+Try one render-only candidate on portable Metal, with geometry and lighting independently switchable.
+
+- Replace offshore lift with horizontal choppiness in the existing wave sum. Seed foam where the
+  proposed horizontal map's signed determinant crosses zero, before limiting the draw to prevent
+  folds. Register birth and spray to the drawn lip, carry aged stock downwind, and use the limited
+  map for normals, motion and bounds. Preserve body queries, wind response and mixed-map ownership.
+  [Whitecap deformation](https://liris.cnrs.fr/Documents/Liris-5812.pdf)
+- The direct Sun dominates the turn lane. The shader reduces filtered slope covariance to a scalar
+  GGX roughness. With geometry fixed, compare covariance before and after compression. Use the
+  resolved mean for the face normal and unresolved footprint covariance, including sub-cascade
+  variance once, for anisotropic GGX widths and orientation. Look for tight glints on resolved near
+  faces and broader, stable glitter in the distance. Retain the direct Sun and reuse the existing
+  field reads and passes. [Ocean lighting across footprints](https://www-evasion.imag.fr/Publications/2010/BNH10/)
+
+Match the retained forcing, camera, tick and warm-up. Check the foam-hidden summit and stocks.
+Judge the unmarked sea at 1× around ticks 400 and 620, at another break and at startup tick 1007.
+Keep middle-distance caps and low-Sun glitter legible. Park on the first failed whole look.
+Only a convincing candidate earns both production matrices and the integrated cost comparison.
+[Inspection and shipped references](DESIGN.md#gale-crests-and-whitewater-wp30)
 
 ## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
 

@@ -2734,3 +2734,9 @@
   Both body mailbox answers match the checkpoint. The paired sea and lake record investigates the
   changed cost tripwires.
   [Target proofs and paired measurements](../../../.orchestrate/evidence/WATERS/WP30/parcel/README.md).
+
+- 2026-12-05 Parked WP30 for the racer after the second three-look stop. The foam-hidden crest
+  still rounds over near tick 400. Compressing the forward shoulder over the existing lift made
+  that dome taller. Removing only the direct Sun almost erased the turn lane near tick 620.
+  WP30.3/.4 remain open. The other four items retain their passes. The later spike starts from
+  `build/waters-wp33` at `2252dffbd6ff`. [Handoff and ablations](../../../.orchestrate/evidence/WATERS/WP30-handoff.md)
