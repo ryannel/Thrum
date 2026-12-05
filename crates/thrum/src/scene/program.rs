@@ -1429,7 +1429,7 @@ impl Program {
                     game_tick: call.tick.saturating_sub(1),
                     ..crate::runtime::PauseState::default()
                 });
-            pause.by = request.then_some(crate::Player::FIRST);
+            pause.by = request.then(|| authority.inputs.pause_by.unwrap_or(crate::Player::FIRST));
         }
         for setting in &authority.inputs.settings {
             state.resources.admit_setting(setting.as_ref())?;
