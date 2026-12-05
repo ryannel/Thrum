@@ -21,6 +21,8 @@ pub struct SecondaryViewFrame {
     pub shadow_count: u32,
     /// Requested cascade receiver reach in world metres.
     pub shadow_reach: f32,
+    /// Receiver influence for the local cascades and the shared height map.
+    pub sun_casters: Option<super::SunCasterVolume>,
 }
 
 /// Pipeline inputs for an opted-in opaque producer. This lends no slot

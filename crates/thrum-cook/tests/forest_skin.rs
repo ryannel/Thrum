@@ -15,7 +15,22 @@ fn forest_skin_cooks_in_place_and_refuses_invalid_replacements() {
     let assets = scratch.join("assets");
     fs::create_dir(&assets).expect("source folder");
     let path = assets.join("strip.thanim");
-    fs::write(&path, &source).expect("source");
+    let mut pitched: serde_json::Value = serde_json::from_slice(&source).expect("valid fixture");
+    for (i, pose) in pitched["poses"]
+        .as_array_mut()
+        .expect("poses")
+        .iter_mut()
+        .enumerate()
+    {
+        let half_angle: f64 = if i % 2 == 0 { -0.035 } else { 0.035 };
+        pose[0][0][0] = json!(-0.0);
+        pose[0][1] = json!([0.0, 0.0, half_angle.sin(), half_angle.cos()]);
+    }
+    fs::write(
+        &path,
+        serde_json::to_vec(&pitched).expect("pitched fixture"),
+    )
+    .expect("source");
     let root = scratch.join("store");
     let mut cooker = Cooker::open(CookConfig {
         source: assets,
@@ -30,7 +45,7 @@ fn forest_skin_cooks_in_place_and_refuses_invalid_replacements() {
     assert_eq!(report.cooked, 3);
     let head = report.published.expect("published rig");
     let store = AssetStore::new(root);
-    let cases: [(&[&str], serde_json::Value, &str); 5] = [
+    let cases: [(&[&str], serde_json::Value, &str); 8] = [
         (&["joints", "1", "parent"], json!(2), "acyclic"),
         (
             &["vertices", "0", "joints", "0"],
@@ -43,6 +58,17 @@ fn forest_skin_cooks_in_place_and_refuses_invalid_replacements() {
             "invalid weight",
         ),
         (&["poses", "1", "0", "0", "0"], json!(0.7), "route travel"),
+        (&["poses", "1", "0", "0", "2"], json!(-0.7), "route travel"),
+        (
+            &["poses", "1", "0", "1"],
+            json!([0.0, 0.035, 0.0, 0.9993873]),
+            "heading",
+        ),
+        (
+            &["poses", "1", "0", "1"],
+            json!([0.0, 0.0, 0.70710677, 0.70710677]),
+            "heading",
+        ),
         (
             &["convention"],
             json!("world_translation"),
@@ -50,7 +76,7 @@ fn forest_skin_cooks_in_place_and_refuses_invalid_replacements() {
         ),
     ];
     for (keys, replacement, expected) in cases {
-        let mut bad: serde_json::Value = serde_json::from_slice(&source).expect("valid fixture");
+        let mut bad = pitched.clone();
         let mut value = &mut bad;
         for key in keys {
             value = match key.parse::<usize>() {

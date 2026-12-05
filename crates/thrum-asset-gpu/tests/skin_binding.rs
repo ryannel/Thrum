@@ -1,3 +1,4 @@
+use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -129,6 +130,160 @@ fn assert_pose_pixels(image: &[u8]) {
 fn pixel(image: &[u8], p: glam::Vec2) -> [u8; 3] {
     let offset = 4 * (p.y as usize * fixture::EXTENT[0] as usize + p.x as usize);
     image[offset..offset + 3].try_into().expect("texel")
+}
+
+#[test]
+fn skin_detail_is_shaded_and_refused_updates_keep_the_drawn_generation() {
+    let Some(gpu) = fixture::open("skin detail normal publication") else {
+        return;
+    };
+    let scratch = Scratch::new("skin-detail");
+    fixture::cook(&scratch, &fixture::source());
+    let linear = scratch.join("assets/normal.linear.png");
+    thrum_cook::demo::write_checker_png(&linear, 4, [42, 153, 216]).expect("linear normal");
+    let (store, good) = fixture::cook_current(&scratch);
+    let poses = [
+        (
+            [-0.40, 0.31, 0.0],
+            Arc::new(Mutex::new(AnimationSample {
+                blend: 0.0,
+                ..Default::default()
+            })),
+        ),
+        (
+            [0.22, -0.31, 0.0],
+            Arc::new(Mutex::new(AnimationSample {
+                clip_seconds: 0.5,
+                ..Default::default()
+            })),
+        ),
+    ];
+    let (mut host, stats) = fixture::host_detail(
+        &gpu,
+        store.root().to_path_buf(),
+        &poses,
+        false,
+        Some("normal"),
+        false,
+    );
+    await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("valid detail draw");
+    let baseline = host.capture_pixels().expect("shade with first normal");
+    assert!(stats.lock().expect("stats").resident_detail_bytes > 0);
+
+    fs::remove_file(&linear).expect("remove requested normal");
+    let (_, missing) = fixture::cook_current(&scratch);
+    assert_ne!(good, missing, "missing normal was published");
+    refused(
+        &mut host,
+        &stats,
+        good,
+        1,
+        "detail normal normal",
+        &baseline,
+    );
+
+    let srgb = scratch.join("assets/normal.png");
+    thrum_cook::demo::write_checker_png(&srgb, 4, [219, 118, 216]).expect("sRGB impostor");
+    let (_, invalid) = fixture::cook_current(&scratch);
+    assert_ne!(missing, invalid, "invalid normal was published");
+    refused(
+        &mut host,
+        &stats,
+        good,
+        2,
+        "detail requires a linear RGB",
+        &baseline,
+    );
+
+    fs::rename(srgb, linear).expect("restore as linear with different normal");
+    let (_, replacement) = fixture::cook_current(&scratch);
+    await_drawn(&mut host, &stats, Drawn::Generation(replacement.generation))
+        .expect("new valid detail");
+    let edited = host.capture_pixels().expect("shade with changed detail");
+    assert!(
+        edited != baseline,
+        "changing only the normal changes lit pixels"
+    );
+}
+
+#[test]
+fn skin_admits_reachable_off_camera_shadow_and_skips_laterally_disjoint_casters() {
+    let Some(gpu) = fixture::open("animated shadow receiver selection") else {
+        return;
+    };
+    let scratch = Scratch::new("skin-shadow");
+    let (store, good) = fixture::cook(&scratch, &fixture::source());
+    let driver = Arc::new(Mutex::new(AnimationSample {
+        translation: [0.0, 12.0, 9.0],
+        ..Default::default()
+    }));
+    let (mut host, stats) = fixture::host_detail(
+        &gpu,
+        store.root().to_path_buf(),
+        &[([0.0; 3], Arc::clone(&driver))],
+        false,
+        None,
+        true,
+    );
+    await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("load");
+    #[cfg(feature = "draw-probe")]
+    let mut previous_shadow = None;
+    for (x, time, casts, expected) in [
+        (0.0, 0.35, true, true),
+        (15.0, 0.5, true, false),
+        (-15.0, 0.65, true, false),
+        (5000.0, 0.7, true, false),
+        (0.0, 0.8, true, true),
+        (0.0, 0.9, false, false),
+    ] {
+        {
+            let mut sample = driver.lock().expect("driver");
+            sample.translation[0] = x;
+            sample.clip_seconds = time;
+            sample.casts_shadows = casts;
+        }
+        draw_endpoint(&mut host).expect("submit caster probe");
+        let stats = stats.lock().expect("stats");
+        assert_eq!(
+            (
+                stats.animation.main_instances,
+                stats.animation.secondary_instances
+            ),
+            (0, 0)
+        );
+        assert_eq!(
+            stats.animation.sampled_joints,
+            if expected { 12 } else { 0 },
+            "caster x={x}, sample={time}"
+        );
+        assert_eq!(stats.animation.palette_bytes > 0, expected);
+        #[cfg(feature = "draw-probe")]
+        assert_eq!(
+            stats.sun_caster_draws.iter().any(|&count| count > 0),
+            expected
+        );
+        #[cfg(feature = "draw-probe")]
+        if expected {
+            let map = host
+                .submitted_shadow_witness()
+                .expect("cascade depth image");
+            let bytes = thrum_test_support::readback::texture(
+                &gpu.device,
+                &gpu.queue,
+                map,
+                thrum_test_support::readback::Mip::layer(0, 0),
+                ..,
+            );
+            assert!(
+                bytes.iter().any(|&byte| byte != 0),
+                "off-camera caster wrote depth"
+            );
+            if let Some(first) = &previous_shadow {
+                assert!(first != &bytes, "bending changes submitted caster depth");
+            }
+            previous_shadow = Some(bytes);
+        }
+    }
 }
 
 fn refused(

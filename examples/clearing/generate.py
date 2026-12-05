@@ -54,27 +54,33 @@ def shape(centre, radii, joint_index, colours, tilt=0, sides=14, rings=9):
     connect(start, rings, sides)
 
 
-def leg(x, y, z, upper, lower, front):
+def leg(x, y, z, upper, lower, hoof, front):
     start, sides = len(V), 10
     for depth, rx, rz, bend in [
         (-.24, .035, .032, 0), (-.13, .073, .051, 0), (-.045, .117 if front else .145, .082, 0),
         (.065, .077 if front else .115, .063, 0), (.17, .059, .048, .05),
         (.27, .046, .039, .32), (.365, .042, .035, .68),
         (.42, .036, .029, .93), (.54, .026, .024, 1),
-        (.64, .024, .023, 1), (.70, .041, .037, 1), (.738, .034, .032, 1),
-        (.753, .006, .006, 1),
+        (.64, .024, .023, 1), (.679, .026, .024, 1),
+        (.695, .035, .031, 1), (.729, .046, .037, 1), (.762, .036, .031, 1),
+        (.762, .0001, .0001, 1),
     ]:
         for i in range(sides):
             a = i * 2 * math.pi / sides
             color = 6 if depth > .69 else 5 if depth > .46 else (2 if math.cos(a) >= .2 else 1)
-            toe = max(0, depth - .64) * .32
+            toe = max(0, depth - .679) * .46
             position = (x+toe+rx*math.cos(a), y-depth, z+rz*math.sin(a))
             normal = (math.cos(a), 0.0, math.sin(a))
             if depth <= .065:
                 shoulder = max(0, min(1, (depth+.18)/.245))
                 vertex(position, normal, color, 1, upper, shoulder)
-            else:
+            elif depth <= .64:
                 vertex(position, normal, color, upper, lower, bend)
+            else:
+                # The pastern blends into the ankle. The sole has its own
+                # joint, so shin articulation cannot tip the bearing surface.
+                blend = min(1, (depth-.64)/(.695-.64))
+                vertex(position, normal, color, lower, hoof, blend)
     first_triangle = len(T)
     connect(start, (len(V)-start)//sides, sides)
     for tri in T[first_triangle:]:
@@ -128,16 +134,17 @@ def animal():
     for front, x, phase, knee in [(True, .40, .25, -1), (False, -.45, 0.0, 1)]:
         for side, side_phase in [(-1, .5), (1, 0)]:
             z = side*.154
-            upper, lower = len(J), len(J)+1
+            upper, lower, hoof = len(J), len(J)+1, len(J)+2
             L1 = .345 if front else .375
-            L2 = (.753 - L1)
+            L2 = .692 - L1
             joint(f"{'front' if front else 'hind'}-{side}/upper", 1, [x, -.158, z])
             joint(f"{'front' if front else 'hind'}-{side}/lower", upper, [0,-L1,0])
-            leg(x, .762, z, upper, lower, front)
-            feet.append((upper, lower, L1, L2, phase+side_phase, knee))
+            joint(f"{'front' if front else 'hind'}-{side}/hoof", lower, [0,-L2,0])
+            leg(x, .762, z, upper, lower, hoof, front)
+            feet.append((upper, lower, hoof, L1, L2, phase+side_phase, knee))
     poses = []
-    for i in range(48):
-        p = i/48
+    for i in range(96):
+        p = i/96
         t = 2*math.pi*p
         bob = .023 * math.cos(2*t) - .051
         pitch = .035 * math.sin(t) + .014 * math.sin(2*t)
@@ -147,17 +154,22 @@ def animal():
         pose[1] = [[rock,.92+bob,0], quat(pitch), ONE]
         pose[2] = [J[2]["rest"][0], quat(.052*math.cos(2*t) - .42*pitch), ONE]
         pose[3] = [J[3]["rest"][0], quat(-.070*math.cos(2*t) - .38*pitch), ONE]
-        for upper, lower, L1, L2, phase, knee in feet:
-            stride, lift = gait((p+phase) % 1)
+        for upper, lower, hoof, L1, L2, phase, knee in feet:
+            foot_phase = (p+phase) % 1
+            stride, lift = gait(foot_phase)
             offset_x, offset_y, _ = J[upper]["rest"][0]
             hip_x = rock + c*offset_x - s*offset_y
             hip_y = .92 + bob + s*offset_x + c*offset_y
             # Compute the contact in model space, then solve in the rocking torso frame.
             # During stance, stride exactly opposes the separately authored world travel.
-            dx, dy = offset_x+stride-hip_x, .005+lift-hip_y
+            dx, dy = offset_x+stride-hip_x, .070+lift-hip_y
+            assert .01 < math.hypot(dx, dy) < L1 + L2 - .001, (p, upper, dx, dy)
             a, b = solve(c*dx+s*dy, -s*dx+c*dy, L1, L2, knee)
             pose[upper] = [J[upper]["rest"][0], quat(a), ONE]
             pose[lower] = [J[lower]["rest"][0], quat(b), ONE]
+            swing = max(0, (foot_phase-.66)/.34)
+            toe = .25 * math.sin(math.tau*swing) * math.sin(math.pi*swing)**2
+            pose[hoof] = [J[hoof]["rest"][0], quat(toe - pitch - a - b), ONE]
         poses.append(pose)
     return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=1.2, poses=poses)
 

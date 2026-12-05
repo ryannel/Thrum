@@ -15,6 +15,21 @@ pub(super) struct OpenedPlacement {
     pub(super) base_colour: Option<OpenedTexture>,
 }
 
+#[derive(Default)]
+pub(super) struct DetailUpload {
+    pub(super) opened: HashMap<ContentHash, Option<Ktx2>>,
+    staged: HashMap<ContentHash, ResidentDetail>,
+}
+
+impl DetailUpload {
+    pub(super) fn with_opened(opened: HashMap<ContentHash, Option<Ktx2>>) -> Self {
+        Self {
+            opened,
+            staged: HashMap::new(),
+        }
+    }
+}
+
 impl Loader {
     /// Resolve within the same publication as the mesh. Validate each distinct detail once,
     /// before scheduling any copies. A confirmed detail already passed the same checks.
@@ -88,11 +103,10 @@ impl Loader {
         plan: &mut StagingPlan,
         confirmed: &Confirmed,
         opened: Vec<OpenedPlacement>,
-        mut details: HashMap<ContentHash, Option<Ktx2>>,
+        details: &mut DetailUpload,
         textures: &mut HashMap<ContentHash, Arc<GpuTexture>>,
     ) -> Result<Vec<ResidentPlacement>, String> {
         let mut staged_meshes = HashMap::new();
-        let mut staged_details = HashMap::<_, ResidentDetail>::new();
         opened
             .into_iter()
             .zip(&self.config.meshes)
@@ -129,29 +143,7 @@ impl Loader {
                 )?;
                 let detail = products
                     .detail_normal
-                    .map(|(hash, _)| {
-                        if let Some(detail) = confirmed
-                            .details
-                            .get(&hash)
-                            .or_else(|| staged_details.get(&hash))
-                        {
-                            return Ok(detail.clone());
-                        }
-                        let opened = details.remove(&hash).flatten().map(OpenedTexture::Image);
-                        let texture =
-                            self.resident_texture(plan, confirmed, textures, hash, opened)?;
-                        let array_view =
-                            texture.texture.create_view(&wgpu::TextureViewDescriptor {
-                                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                                ..Default::default()
-                            });
-                        let detail = ResidentDetail {
-                            texture,
-                            array_view,
-                        };
-                        staged_details.insert(hash, detail.clone());
-                        Ok::<_, &'static str>(detail)
-                    })
+                    .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
                     .transpose()?;
                 Ok(ResidentPlacement {
                     products,
@@ -161,5 +153,38 @@ impl Loader {
                 })
             })
             .collect()
+    }
+
+    pub(super) fn stage_detail(
+        &self,
+        plan: &mut StagingPlan,
+        confirmed: &Confirmed,
+        textures: &mut HashMap<ContentHash, Arc<GpuTexture>>,
+        details: &mut DetailUpload,
+        hash: ContentHash,
+    ) -> Result<ResidentDetail, &'static str> {
+        if let Some(detail) = confirmed
+            .details
+            .get(&hash)
+            .or_else(|| details.staged.get(&hash))
+        {
+            return Ok(detail.clone());
+        }
+        let opened = details
+            .opened
+            .get_mut(&hash)
+            .and_then(Option::take)
+            .map(OpenedTexture::Image);
+        let texture = self.resident_texture(plan, confirmed, textures, hash, opened)?;
+        let array_view = texture.texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let detail = ResidentDetail {
+            texture,
+            array_view,
+        };
+        details.staged.insert(hash, detail.clone());
+        Ok(detail)
     }
 }

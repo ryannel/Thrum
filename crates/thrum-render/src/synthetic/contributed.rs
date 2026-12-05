@@ -242,6 +242,10 @@ impl PreparedSynthetic {
                 .as_ref()
                 .map(crate::atmosphere::AtmospherePrepared::environment),
             view_proj: view.raster_projection().to_cols_array_2d(),
+            sun_casters: self
+                .shadow
+                .as_ref()
+                .map(|shadow| shadow.receiver_casters(view.raster_projection())),
             render_extent,
             view_uniform_offset: self.view_stride * u32::from(self.frame_revision & 1 != 0),
             camera: view.camera_position(),

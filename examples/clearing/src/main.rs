@@ -201,8 +201,8 @@ fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
     };
     AnimationSample {
         clip_seconds: offset + walk + 0.19 * idle,
-        blend: start * end + (1.0 - start * end) * 0.15,
-        translation: [initial_x + walk * SPEED, 0.003, z],
+        blend: start * end,
+        translation: [initial_x + walk * SPEED, 0.0, z],
         ..AnimationSample::default()
     }
 }

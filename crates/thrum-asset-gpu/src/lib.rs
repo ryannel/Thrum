@@ -1407,7 +1407,7 @@ impl SceneContribution for CookedAssets {
             live.draw_pipelines()
                 .draw_view_shadow(bound, pass, index, cascade);
             if let Some(skin) = &live.draw_pipelines().skin {
-                skin.draw_shadow(&bound.skins, pass, Some((index, cascade)));
+                skin.draw_shadow(&bound.skins, pass, Some(index), cascade);
             }
         }
     }
@@ -1811,16 +1811,14 @@ impl SceneContribution for CookedAssets {
             })
     }
 
-    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(live) = &self.live
             && let Some(bound) = live.drawn()
         {
             let draws = live.draw_pipelines().draw_shadow(bound, pass)
-                + live
-                    .draw_pipelines()
-                    .skin
-                    .as_ref()
-                    .map_or(0, |skin| skin.draw_shadow(&bound.skins, pass, None));
+                + live.draw_pipelines().skin.as_ref().map_or(0, |skin| {
+                    skin.draw_shadow(&bound.skins, pass, None, cascade)
+                });
             #[cfg(not(feature = "draw-probe"))]
             let _ = draws;
             #[cfg(feature = "draw-probe")]

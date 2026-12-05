@@ -11,7 +11,7 @@ use wgpu::util::DeviceExt;
 use super::view::SyntheticView;
 use super::{InstanceRecord, RenderError};
 use crate::contribution::{
-    SceneContribution, SceneShadowSurface, SecondaryShadowCascade, ShadowBounds,
+    SceneContribution, SceneShadowSurface, SecondaryShadowCascade, ShadowBounds, SunCasterVolume,
 };
 use crate::graph::{CompiledPass, GraphDepthAttachment, ResourceId};
 use crate::records::{ShadowCascades, ShadowView};
@@ -173,18 +173,23 @@ pub(super) struct CasterDraw {
 
 #[derive(Clone, Copy)]
 pub(super) enum CasterContribution<'a> {
-    Main(&'a dyn SceneContribution),
+    Main(&'a dyn SceneContribution, SecondaryShadowCascade),
     Secondary(&'a dyn SceneContribution, usize, SecondaryShadowCascade),
 }
 
 #[derive(Clone)]
-struct FittedShadow {
+pub(super) struct FittedShadow {
     count: u32,
     matrices: [Mat4; MAPS],
     samples: ShadowCascades,
 }
 
 impl FittedShadow {
+    pub(super) fn caster_volume(&self, index: usize) -> SecondaryShadowCascade {
+        let view = self.caster_view(index, MAPS);
+        SecondaryShadowCascade::new(Mat4::from_cols_array_2d(&view.light_view_proj))
+    }
+
     fn contains_caster(&self, instance: &InstanceRecord, caster: CasterBox) -> bool {
         self.matrices[..self.count as usize]
             .iter()
@@ -457,7 +462,15 @@ impl ShadowPrepared {
 
     /// Upload the fit for this recording, including retries after discarded encoders.
     /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
-    pub(super) fn write_recording(&self, bounds: Option<ShadowBounds>, cascades: bool) -> bool {
+    pub(super) fn receiver_casters(&self, view: Mat4) -> SunCasterVolume {
+        SunCasterVolume::new(view, self.inputs.rotation.row(2).truncate())
+    }
+
+    pub(super) fn write_recording(
+        &self,
+        bounds: Option<ShadowBounds>,
+        cascades: bool,
+    ) -> Option<FittedShadow> {
         let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
         let fitted = cooked.as_ref().unwrap_or(&self.fitted);
         let (count, outlines) = if cascades {
@@ -475,7 +488,7 @@ impl ShadowPrepared {
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
-        cooked.is_some()
+        cooked
     }
 
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -563,7 +576,9 @@ impl ShadowPrepared {
             pass.draw_indexed(draw.indices.clone(), draw.base_vertex, 0..draw.instances);
         }
         match contribution {
-            Some(CasterContribution::Main(contribution)) => contribution.draw_shadow(&mut pass),
+            Some(CasterContribution::Main(contribution, cascade)) => {
+                contribution.draw_main_shadow(cascade, &mut pass);
+            }
             Some(CasterContribution::Secondary(contribution, index, cascade)) => {
                 contribution.draw_secondary_shadow(index, cascade, &mut pass);
             }

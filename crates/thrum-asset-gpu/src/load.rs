@@ -31,7 +31,7 @@ use crate::{CookedConfig, CookedStats, PlacementProducts, wgpu_format};
 
 mod placement;
 
-use placement::OpenedPlacement;
+use placement::{DetailUpload, OpenedPlacement};
 
 /// Product bytes from a mapped store or a fetched generation.
 #[derive(Clone, Copy)]
@@ -126,10 +126,19 @@ pub(crate) struct ResidentSet {
     pub(crate) leased: Vec<(ContentHash, ContentHash, Profile, Arc<GpuTexture>)>,
     pub(crate) generation: u64,
     pub(crate) meshes: Vec<ResidentPlacement>,
-    pub(crate) skins: Vec<(SkinHashes, ContentHash, Arc<SkinResident>, Arc<GpuTexture>)>,
+    pub(crate) skins: Vec<ResidentSkin>,
     pub(crate) volume: Option<(ContentHash, Arc<GpuTexture>)>,
     pub(crate) texture_profile: Option<Profile>,
     pub(crate) volume_profile: Option<Profile>,
+}
+
+#[derive(Clone)]
+pub(crate) struct ResidentSkin {
+    hashes: SkinHashes,
+    base_hash: ContentHash,
+    pub(crate) skin: Arc<SkinResident>,
+    pub(crate) base_colour: Arc<GpuTexture>,
+    pub(crate) detail: Option<(ContentHash, ResidentDetail)>,
 }
 
 #[derive(Clone)]
@@ -235,6 +244,11 @@ impl ResidentSet {
             .meshes
             .iter()
             .filter_map(|placed| placed.detail.as_ref())
+            .chain(
+                self.skins
+                    .iter()
+                    .filter_map(|placed| placed.detail.as_ref().map(|(_, detail)| detail)),
+            )
             .filter(|detail| counted.insert(Arc::as_ptr(&detail.texture)))
             .map(|detail| detail.texture.bytes)
             .sum();
@@ -588,9 +602,14 @@ impl Loader {
         if let Some((hash, volume)) = &set.volume {
             next.textures.insert(*hash, Arc::clone(volume));
         }
-        for (hashes, texture_hash, skin, texture) in &set.skins {
-            next.skins.insert(*hashes, Arc::clone(skin));
-            next.textures.insert(*texture_hash, Arc::clone(texture));
+        for placed in &set.skins {
+            next.skins.insert(placed.hashes, Arc::clone(&placed.skin));
+            next.textures
+                .insert(placed.base_hash, Arc::clone(&placed.base_colour));
+            if let Some((hash, detail)) = &placed.detail {
+                next.textures.insert(*hash, Arc::clone(&detail.texture));
+                next.details.insert(*hash, detail.clone());
+            }
         }
         for binding in set.row_base_colours.iter().flatten() {
             next.textures
@@ -890,11 +909,12 @@ impl Loader {
             }
         }
         let mut textures = HashMap::new();
+        let mut details = DetailUpload::with_opened(opened.details);
         set.meshes = self.stage_placements(
             &mut plan,
             confirmed,
             opened.meshes,
-            opened.details,
+            &mut details,
             &mut textures,
         )?;
         if let Some((hash, product)) = opened.volume {
@@ -964,7 +984,8 @@ impl Loader {
                 set.row_base_colours.push(binding);
             }
         }
-        self.prepare_skins(source, confirmed, &mut set, &mut textures, &mut plan)?;
+        set.skins =
+            self.prepare_skins(source, confirmed, &mut textures, &mut details, &mut plan)?;
         let (upload, filler) = plan.finish(&self.ring)?;
         Ok((set, upload, filler))
     }
@@ -973,10 +994,11 @@ impl Loader {
         &self,
         source: Source<'_>,
         confirmed: &Confirmed,
-        set: &mut ResidentSet,
         textures: &mut HashMap<ContentHash, Arc<GpuTexture>>,
+        details: &mut DetailUpload,
         plan: &mut StagingPlan,
-    ) -> Result<(), String> {
+    ) -> Result<Vec<ResidentSkin>, String> {
+        let mut placements = Vec::with_capacity(self.config.skinned.len());
         let mut skins = HashMap::<SkinHashes, Arc<SkinResident>>::new();
         let hash = |name: &str, kind, profiles: &[Profile]| {
             source
@@ -1013,28 +1035,36 @@ impl Loader {
                 ProductKind::Texture,
                 &self.texture_profiles,
             )?;
-            let texture = if let Some(texture) = textures.get(&texture_hash) {
-                Arc::clone(texture)
+            let opened = if textures.contains_key(&texture_hash) {
+                None
             } else {
-                let opened = self
-                    .open_texture(source, confirmed, &texture_hash, ProductKind::Texture)
-                    .map_err(|error| error.to_string())?;
-                opened.map_or_else(
-                    || {
-                        confirmed
-                            .textures
-                            .get(&texture_hash)
-                            .cloned()
-                            .ok_or("lost skin texture")
-                    },
-                    |product| Ok(Arc::new(self.stage_texture(plan, product))),
-                )?
+                self.open_texture(source, confirmed, &texture_hash, ProductKind::Texture)
+                    .map_err(|error| error.to_string())?
             };
+            let base_colour =
+                self.resident_texture(plan, confirmed, textures, texture_hash, opened)?;
+            let detail = placement
+                .geometry
+                .detail_normal
+                .as_deref()
+                .map(|name| {
+                    let (hash, _) = self
+                        .open_detail(source, name, confirmed, &mut details.opened)
+                        .map_err(|error| format!("detail normal {name}: {error}"))?;
+                    let detail = self.stage_detail(plan, confirmed, textures, details, hash)?;
+                    Ok::<_, String>((hash, detail))
+                })
+                .transpose()?;
             skins.insert(hashes, Arc::clone(&resident));
-            textures.insert(texture_hash, Arc::clone(&texture));
-            set.skins.push((hashes, texture_hash, resident, texture));
+            placements.push(ResidentSkin {
+                hashes,
+                base_hash: texture_hash,
+                skin: resident,
+                base_colour,
+                detail,
+            });
         }
-        Ok(())
+        Ok(placements)
     }
 
     fn row_base_colour(

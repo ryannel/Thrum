@@ -30,6 +30,7 @@ fn frame(height: f32) -> ContributionFrame {
         view_uniform_offset: 0,
         camera: eye.to_array(),
         generation: 1,
+        sun_casters: None,
         history_reset: false,
     }
 }

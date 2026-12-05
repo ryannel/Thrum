@@ -340,6 +340,7 @@ impl SpriteTarget {
             exposure_side: 0,
             environment: None,
             view_uniform_offset: 0,
+            sun_casters: None,
             history_reset: false,
         })
     }

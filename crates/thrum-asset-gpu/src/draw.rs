@@ -635,16 +635,20 @@ impl Pipelines {
             set.skins
                 .iter()
                 .zip(skinned)
-                .map(|((_, _, resident, texture), placement)| {
+                .map(|(placed, placement)| {
+                    let normal = placed
+                        .detail
+                        .as_ref()
+                        .map_or(&self.defaults[0], |(_, detail)| &detail.array_view);
                     let (material, _) = self.bind_material(
-                        texture,
-                        &self.defaults[0],
+                        &placed.base_colour,
+                        normal,
                         &placement.geometry.material,
                     );
                     crate::skin::draw::Instance::new(
                         &self.device,
                         pipelines,
-                        std::sync::Arc::clone(resident),
+                        std::sync::Arc::clone(&placed.skin),
                         placement.clone(),
                         material,
                     )
@@ -949,6 +953,13 @@ impl Pipelines {
                     .map(|detail| &detail.texture.texture),
             )
             .chain(set.volume.iter().map(|(_, volume)| &volume.texture))
+            .chain(set.skins.iter().map(|placed| &placed.base_colour.texture))
+            .chain(
+                set.skins
+                    .iter()
+                    .filter_map(|placed| placed.detail.as_ref())
+                    .map(|(_, detail)| &detail.texture.texture),
+            )
             .collect::<std::collections::HashSet<_>>()
             .into_iter()
             .map(crate::draw_probe::texture_bytes)

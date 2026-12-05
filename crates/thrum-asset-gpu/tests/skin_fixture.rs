@@ -46,9 +46,13 @@ pub(super) fn cook(scratch: &Scratch, source: &str) -> (AssetStore, Head) {
     fs::write(assets.join("strip.thanim"), source).expect("fixture source");
     demo::write_checker_png(&assets.join("white.png"), 1, [230; 3]).expect("colour");
     demo::write_grid_gltf(&assets.join("meshes"), "ground", 1, 0.0).expect("static mesh");
+    cook_current(scratch)
+}
+
+pub(super) fn cook_current(scratch: &Scratch) -> (AssetStore, Head) {
     let store = AssetStore::new(scratch.join("store"));
     let mut cooker = Cooker::open(CookConfig {
-        source: assets,
+        source: scratch.join("assets"),
         store: store.root().to_path_buf(),
         profiles: vec![Profile::Portable],
         quality: Quality::Fast,
@@ -79,9 +83,27 @@ pub(super) fn host(
     placements: &[([f32; 3], Driver)],
     static_mesh: bool,
 ) -> (Host, Arc<Mutex<CookedStats>>) {
-    let view = view();
+    host_detail(device, root, placements, static_mesh, None, false)
+}
+
+pub(super) fn host_detail(
+    device: &Opened,
+    root: PathBuf,
+    placements: &[([f32; 3], Driver)],
+    static_mesh: bool,
+    detail: Option<&str>,
+    sun_shadows: bool,
+) -> (Host, Arc<Mutex<CookedStats>>) {
+    let view = if sun_shadows {
+        view()
+            .with_sun_shadow_profile(1, 8.0)
+            .expect("short caster witness")
+    } else {
+        view()
+    };
     let mut scene = SyntheticScene::grid(1).expect("scene");
     scene.view = view;
+    scene.sun_shadows = sun_shadows;
     scene.instances[0].deactivate();
     let surface = SurfaceProfile {
         format: wgpu::TextureFormat::Bgra8Unorm,
@@ -118,12 +140,14 @@ pub(super) fn host(
         .iter()
         .map(|(origin, driver)| {
             let driver = Arc::clone(driver);
-            SkinnedPlacement::new(
-                MeshPlacement::new("strip/skin", "white").at(*origin),
-                "strip/skeleton",
-                "strip/clip",
-            )
-            .driven_by(move |_| *driver.lock().expect("pose"))
+            let mesh = MeshPlacement::new("strip/skin", "white").at(*origin);
+            let mesh = if let Some(name) = detail {
+                mesh.detail_normal(name)
+            } else {
+                mesh
+            };
+            SkinnedPlacement::new(mesh, "strip/skeleton", "strip/clip")
+                .driven_by(move |_| *driver.lock().expect("pose"))
         })
         .collect();
     let assets = CookedAssets::new(config).expect("assets");

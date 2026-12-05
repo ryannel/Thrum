@@ -61,6 +61,7 @@ mod graph;
 mod list;
 mod quality;
 mod state;
+mod sun;
 mod views;
 pub use after_opaque::{AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass};
 pub(crate) use graph::EffectResources;
@@ -71,6 +72,7 @@ pub use graph::{
 pub use list::SceneContributions;
 pub use quality::{QualityError, QualityInvalidation, QualityKnob, QualitySettings};
 pub use state::{EffectState, EffectStep, EffectTime, HistoryBinding};
+pub use sun::SunCasterVolume;
 pub(crate) use views::ViewRequestState;
 pub use views::{
     SecondarySceneSurface, SecondaryView, SecondaryViewError, SecondaryViewFrame,
@@ -554,6 +556,8 @@ pub struct ContributionFrame {
     /// the separately bound unjittered matrices. In 2D it is unjittered and maps
     /// world X and Y to the sprite view's output pixels.
     pub view_proj: [[f32; 4]; 4],
+    /// Main receiver influence before fitting caster depth, when Sun maps exist.
+    pub sun_casters: Option<SunCasterVolume>,
     /// Pixel extent rasterized into the top-left of the scene attachments.
     pub render_extent: [u32; 2],
     /// Dynamic byte offset of the packed main view selected for this recording.
@@ -900,6 +904,12 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
 
     /// Append the selected casters to a cascade pass with its view bound at group 0.
     fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+
+    /// Append main casters for this exact fitted Sun layer. Legacy casters
+    /// keep the existing callback unless they opt into CPU layer culling.
+    fn draw_main_shadow(&self, _cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw_shadow(pass);
+    }
 
     /// The encoder holding this frame's recording was submitted: commit it. `history_advanced`
     /// is false for a capture, which renders without making itself the scene's previous frame.

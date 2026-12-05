@@ -164,19 +164,21 @@ impl Pipelines {
         &self,
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
-        secondary: Option<(usize, SecondaryShadowCascade)>,
+        secondary: Option<usize>,
+        cascade: SecondaryShadowCascade,
     ) -> usize {
         let pipeline = match secondary {
             None => self.shadow.as_ref(),
-            Some((index, _)) => self.secondary_shadow.get(index).and_then(Option::as_ref),
+            Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
         };
         let Some(pipeline) = pipeline else { return 0 };
         let mut selected = instances
             .iter()
             .filter(|instance| {
-                instance.caster.get().is_some_and(|bounds| {
-                    secondary.is_none_or(|(_, cascade)| cascade.overlaps(bounds))
-                })
+                instance
+                    .caster
+                    .get()
+                    .is_some_and(|bounds| cascade.overlaps(bounds))
             })
             .peekable();
         if selected.peek().is_none() {
@@ -436,7 +438,17 @@ impl Instance {
         let visible = Visible::select(frame, views, centre, r);
         let caster = (shadows && sample.casts_shadows && self.placement.geometry.casts_shadows)
             .then(|| ShadowBounds::new((centre - r).into(), (centre + r).into()))
-            .flatten();
+            .flatten()
+            .filter(|&bounds| {
+                visible.main
+                    || frame
+                        .sun_casters
+                        .is_some_and(|volume| volume.overlaps(bounds))
+                    || views.iter().any(|view| {
+                        view.sun_casters
+                            .is_some_and(|volume| volume.overlaps(bounds))
+                    })
+            });
         if !visible.main && visible.secondary == 0 && caster.is_none() {
             return;
         }

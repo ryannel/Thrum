@@ -800,6 +800,10 @@ impl PreparedSynthetic {
                 record,
                 shadow_count: request.cascades,
                 shadow_reach: request.shadow_reach,
+                sun_casters: self
+                    .shadow
+                    .as_ref()
+                    .map(|shadow| shadow.receiver_casters(camera.raster_projection())),
             };
             count += 1;
         }

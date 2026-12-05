@@ -92,7 +92,7 @@ def check(directory, package):
     near, far = totals["near"], totals["far"]
     assert near["palette_joints"] == far["palette_joints"]
     if package == "WP1":
-        assert near["palette_joints"] == 24
+        assert near["palette_joints"] == 32
     for field in ("joints", "bytes"):
         assert 0 < far[field] < .70 * near[field], f"far did not reduce {field}"
     assert far["gpu_p95_ns"] < 3*near["gpu_p95_ns"] + 300_000, "far GPU collapse"

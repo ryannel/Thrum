@@ -678,7 +678,8 @@ struct SceneContext<'a> {
     readback: Option<&'a mut PixelReadback>,
     contribution: Option<&'a mut (dyn SceneContribution + 'static)>,
     contribution_frame: ContributionFrame,
-    cooked_shadow_fit: Option<bool>,
+    shadow_written: bool,
+    cooked_shadow_fit: Option<shadow::FittedShadow>,
     exposure_side: usize,
     overlay_written: bool,
 }
@@ -715,19 +716,22 @@ impl SceneContext<'_> {
 
     /// Write this recording's Sun fit once, before the first pass that reads
     /// the caster views; whether the cooked contribution draws into it.
-    fn shadow_fit(&mut self) -> Result<bool, RenderError> {
+    fn shadow_fit(&mut self) -> Result<Option<&shadow::FittedShadow>, RenderError> {
         let shadow = self
             .prepared
             .shadow
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?;
-        Ok(*self.cooked_shadow_fit.get_or_insert_with(|| {
+        if !self.shadow_written {
             let bounds = self
                 .contribution
                 .as_deref()
                 .and_then(SceneContribution::shadow_bounds);
-            shadow.write_recording(bounds, self.prepared.cascade_casters())
-        }))
+            self.cooked_shadow_fit =
+                shadow.write_recording(bounds, self.prepared.cascade_casters());
+            self.shadow_written = true;
+        }
+        Ok(self.cooked_shadow_fit.as_ref())
     }
 
     /// Every Sun pass's caster list, against the views this recording fits.
@@ -750,7 +754,7 @@ impl SceneContext<'_> {
     }
 
     fn shadow(&mut self, index: usize, pass: &CompiledPass) -> Result<(), RenderError> {
-        let draw_contribution = self.shadow_fit()?;
+        let contribution_cascade = self.shadow_fit()?.map(|fit| fit.caster_volume(index));
         let shadow = self
             .prepared
             .shadow
@@ -810,13 +814,9 @@ impl SceneContext<'_> {
                 .as_ref()
                 .ok_or(RenderError::GraphPassMismatch)?,
             self.timings.as_deref_mut(),
-            if draw_contribution {
-                self.contribution
-                    .as_deref()
-                    .map(shadow::CasterContribution::Main)
-            } else {
-                None
-            },
+            self.contribution.as_deref().zip(contribution_cascade).map(
+                |(contribution, cascade)| shadow::CasterContribution::Main(contribution, cascade),
+            ),
         )
     }
 
@@ -1908,6 +1908,7 @@ impl PreparedSynthetic {
                 contribution: None,
                 contribution_frame: self.contribution_frame(target.drawn),
                 cooked_shadow_fit: None,
+                shadow_written: false,
                 overlay_written: false,
                 exposure_side: self.history.write_side(),
             })
@@ -1960,6 +1961,7 @@ impl PreparedSynthetic {
             contribution,
             contribution_frame: self.contribution_frame(target.drawn),
             cooked_shadow_fit: None,
+            shadow_written: false,
             overlay_written: false,
             exposure_side: self.history.write_side(),
         })

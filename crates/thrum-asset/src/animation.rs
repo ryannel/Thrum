@@ -331,16 +331,39 @@ impl Clip {
             return Err(AssetError::Malformed("clip skeleton binding"));
         }
         let rest = skeleton.joints()[0].rest;
-        let route =
-            |pose: JointTransform| [pose.translation[0].to_bits(), pose.translation[2].to_bits()];
+        let route = |pose: JointTransform| {
+            [pose.translation[0], pose.translation[2]].map(|value| {
+                let bits = value.to_bits();
+                if bits == (-0.0_f32).to_bits() {
+                    0
+                } else {
+                    bits
+                }
+            })
+        };
         let orientation = Quat::from_array(rest.rotation).normalize();
-        if self.samples().chunks_exact(self.joints).any(|frame| {
+        // The root's local +X is forward. Compare its heading in the Y-up
+        // ground plane, not the whole rotation. A vertical forward has no heading.
+        let forward = |rotation: Quat| {
+            let x = rotation * Vec3::X;
+            Vec3::new(x.x, 0.0, x.z)
+        };
+        let heading = forward(orientation).normalize_or_zero();
+        let keeps_heading = |root: Quat| {
+            let direction = forward(root);
+            direction.dot(heading) > 0.000_01
+                && direction.cross(heading).length() <= 0.000_01 * direction.length()
+        };
+        let frames = self.samples().chunks_exact(self.joints);
+        let next = frames.clone().cycle().skip(1);
+        if frames.zip(next).any(|(frame, next)| {
             let root = frame[0];
-            route(root) != route(rest)
-                || orientation
-                    .dot(Quat::from_array(root.rotation).normalize())
-                    .abs()
-                    < 1.0 - 0.000_001
+            let a = Quat::from_array(root.rotation).normalize();
+            let b = Quat::from_array(next[0].rotation).normalize();
+            route(root) != route(rest) || !keeps_heading(a)
+                // Heading must also survive the shortest-arc sampling between
+                // keys and between the last and first key.
+                || !keeps_heading(a.slerp(b, 0.5))
         }) {
             return Err(AssetError::Malformed(
                 "in-place clip carries route travel or heading",

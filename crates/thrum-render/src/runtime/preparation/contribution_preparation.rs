@@ -225,6 +225,7 @@ fn assert_routing(list: &SceneContributions, routed: bool) {
         camera: [0.0; 3],
         render_extent: [1, 1],
         generation: 1,
+        sun_casters: None,
         history_reset: false,
     };
     for index in 0..3 {

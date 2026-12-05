@@ -69,15 +69,22 @@ def convert(raw, out):
                     "-s", "1280x720", "-i", "-", "-frames:v", "1", out], input=raw, check=True)
 
 
-def encode(folder, rows):
+def pts_expression(pts, first=0):
+    if len(pts) == 1:
+        return str(pts[0])
+    mid = len(pts) // 2
+    boundary = first + mid
+    return rf"if(lt(N\,{boundary})\,{pts_expression(pts[:mid], first)}\,{pts_expression(pts[mid:], boundary)})"
+
+
+def encode(folder, rows, extent=EXTENT):
     pts = [round(row["elapsed_ms"] - rows[0]["elapsed_ms"]) for row in rows]
     assert all(a < b for a,b in zip(pts,pts[1:])), "elapsed stamps did not advance"
-    expr = str(pts[-1])
-    for i, t in reversed(list(enumerate(pts[:-1]))):
-        expr = rf"if(eq(N\,{i})\,{t}\,{expr})"
+    # Balance the lookup so FFmpeg's expression depth grows logarithmically.
+    expr = pts_expression(pts)
     video = folder / "submitted.mkv"
     with subprocess.Popen(["ffmpeg", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
-                           "-s", "1280x720", "-i", "-", "-vf", f"settb=1/1000,setpts={expr}",
+                           "-s", f"{extent[0]}x{extent[1]}", "-i", "-", "-vf", f"settb=1/1000,setpts={expr}",
                            "-enc_time_base", "1:1000", "-fps_mode", "passthrough", "-threads", "4",
                            "-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgra", video],
                           stdin=subprocess.PIPE) as ffmpeg:
@@ -87,9 +94,10 @@ def encode(folder, rows):
         if ffmpeg.wait():
             raise ValueError(f"could not encode {folder}")
     raw = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", video, "-f", "rawvideo",
-                            "-pix_fmt", "rgba", "-vf", "setpts=N",
-                            "-fps_mode", "passthrough", "-"], stdout=subprocess.PIPE)
-    payload = EXTENT[0] * EXTENT[1] * 4
+                            "-pix_fmt", "rgba", "-vf", "settb=1/1000,setpts=N",
+                            "-enc_time_base", "1:1000", "-fps_mode", "passthrough", "-"],
+                           stdout=subprocess.PIPE)
+    payload = extent[0] * extent[1] * 4
     with raw:
         for row in rows:
             assert hashlib.sha256(raw.stdout.read(payload)).hexdigest() == row["sha256"]
