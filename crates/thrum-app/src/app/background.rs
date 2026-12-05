@@ -454,7 +454,7 @@ impl Background {
         Ok(None)
     }
 
-    pub(super) fn record_frame(&self, window: &Window) -> Result<(), String> {
+    fn record_frame(&self, window: &Window) -> Result<(), String> {
         if let Some(journal) = &self.journal {
             let native = super::display::window_view(window)?
                 .window()
@@ -463,6 +463,17 @@ impl Background {
             if let Some(error) = &journal.ivars().borrow().1 {
                 return Err(error.clone());
             }
+        }
+        Ok(())
+    }
+}
+
+impl<G: super::WindowGame + 'static> super::App<G> {
+    pub(super) fn report_background_submission(&self) -> Result<(), String> {
+        if let (1, Some(placement), Some(window)) =
+            (self.presented, self.placement.unattended(), &self.window)
+        {
+            placement.record_frame(window)?;
         }
         Ok(())
     }

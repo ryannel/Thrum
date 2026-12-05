@@ -1228,12 +1228,7 @@ impl<G: WindowGame + 'static> App<G> {
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
-                if self.presented == 1
-                    && let (Some(background), Some(window)) =
-                        (self.placement.unattended(), &self.window)
-                {
-                    background.record_frame(window)?;
-                }
+                self.report_background_submission()?;
                 if self.transition_proof.as_ref().is_some_and(|proof| {
                     proof
                         .finish_after_tick
