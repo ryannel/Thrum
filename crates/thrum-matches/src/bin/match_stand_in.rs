@@ -69,8 +69,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             writeln!(out, "long {}  ", "x".repeat(24_000))?;
             writeln!(err, "long {}  ", "y".repeat(24_000))?;
-            writeln!(err, "{report}")?;
+            let sinks: [&mut dyn Write; 2] = [&mut out, &mut err];
+            for sink in sinks {
+                writeln!(sink, "Ticket format is thrum1@<address>@<hash>")?;
+                writeln!(sink, "{report}")?;
+                writeln!(sink, "{}", "z".repeat(128 * 1024))?;
+                writeln!(sink, "after oversized row")?;
+            }
             std::fs::write(folder.join(format!("{port}.noisy")), b"all lines written")?;
+        }
+        if mode == "saturating" {
+            let payload = "s".repeat(48 * 1024);
+            for _ in 0..192 {
+                writeln!(out, "{payload}")?;
+            }
+            std::fs::write(
+                folder.join(format!("{port}.saturating")),
+                b"all lines written",
+            )?;
         }
     }
     loop {

@@ -217,7 +217,7 @@ fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
     cfg.request_wait = Duration::from_secs(3);
-    cfg.unfinished = 4;
+    cfg.unfinished = 3;
     cfg.unfinished_per_ip = 2;
     cfg.proxy_header = Some("x-forwarded-for".into());
     cfg.proxies = vec!["127.0.0.1".parse().expect("trusted peer")];
@@ -258,18 +258,17 @@ fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     assert_eq!(answer.body["ticket"], live.body["ticket"]);
     assert!(answer.head.contains(&allow));
 
-    let third = from("192.0.2.3");
-    let (busy, other) = first_answer(
-        [&second, &second, &third]
-            .into_iter()
-            .map(|from| pending(api, false, from))
-            .collect(),
-    );
+    let other = pending(api, false, &second);
+    // The second client's connection is queued before the third connects.
+    // The service reserves its global slot at accept, before reading its head.
+    let busy = api.post(false, "/resolve", &body, &from("192.0.2.3"));
     busy.refusal("busy");
     assert!(!busy.head.contains("Access-Control-Allow-Origin:"));
-    for socket in held.into_iter().chain(other) {
+    for socket in held.into_iter().chain([other]) {
         let late = read_answer(socket);
         late.refusal("too_slow");
         assert!(late.head.contains(&allow));
     }
 }
+
+mod proxy;

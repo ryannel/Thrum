@@ -1,5 +1,5 @@
 use std::{
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, ErrorKind, Read},
     net::SocketAddr,
     process::{Child, Command, Stdio},
     sync::{
@@ -11,12 +11,13 @@ use std::{
 };
 
 use serde::Deserialize;
-use thrum_transport::Ticket;
+use thrum_transport::{TICKET_LIMIT, Ticket};
 
 use crate::{Service, http::Refusal};
 
 const HOUSEKEEPING: Duration = Duration::from_millis(10);
 const REPORT_BYTES: usize = 4096;
+const HOST_LOG_LINE: usize = 64 * 1024;
 const TICKET_PREFIX: &[u8] = b"thrum1@";
 
 #[cfg(test)]
@@ -46,24 +47,49 @@ impl ReportLine {
     }
 }
 
-fn bounded_line(reader: &mut impl BufRead, storage: &mut Vec<u8>, limit: usize) -> bool {
+fn bounded_line(reader: &mut impl BufRead, storage: &mut Vec<u8>, limit: usize) -> Option<bool> {
     storage.clear();
+    let mut fits = true;
     loop {
-        let Ok(buffer) = reader.fill_buf() else {
-            return false;
+        let buffer = match reader.fill_buf() {
+            Ok(buffer) => buffer,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(_) => return None,
         };
         if buffer.is_empty() {
-            return !storage.is_empty();
+            return (!storage.is_empty()).then_some(fits);
         }
         let end = buffer.iter().position(|byte| *byte == b'\n');
         let used = end.map_or(buffer.len(), |index| index + 1);
         let copied = used.min(limit - storage.len());
         storage.extend_from_slice(&buffer[..copied]);
+        fits &= copied == used;
         reader.consume(used);
         if end.is_some() {
-            return true;
+            return Some(fits);
         }
     }
+}
+
+fn contains_ticket(line: &[u8]) -> bool {
+    line.windows(TICKET_PREFIX.len())
+        .enumerate()
+        .any(|(index, marker)| {
+            if marker != TICKET_PREFIX {
+                return false;
+            }
+            let candidate = &line[index..line.len().min(index + TICKET_LIMIT)];
+            let Some(address_end) = candidate[TICKET_PREFIX.len()..]
+                .iter()
+                .position(|&b| b == b'@')
+            else {
+                return false;
+            };
+            candidate
+                .get(..TICKET_PREFIX.len() + address_end + 1 + 64)
+                .and_then(|text| std::str::from_utf8(text).ok())
+                .is_some_and(|text| text.parse::<Ticket>().is_ok())
+        })
 }
 
 fn drain(
@@ -76,24 +102,25 @@ fn drain(
     let mut reader = BufReader::new(pipe);
     let mut bytes = Vec::new();
     if let Some(report) = report {
-        let complete = bounded_line(&mut reader, &mut bytes, REPORT_BYTES).then(|| ReportLine {
-            arrived: Instant::now(),
-            bytes: std::mem::take(&mut bytes),
-        });
+        let complete =
+            (bounded_line(&mut reader, &mut bytes, REPORT_BYTES) == Some(true)).then(|| {
+                ReportLine {
+                    arrived: Instant::now(),
+                    bytes: std::mem::take(&mut bytes),
+                }
+            });
         drop(report.try_send(complete));
     }
     if service.config.host_logs {
-        while let Ok(1..) = reader.read_until(b'\n', &mut bytes) {
-            let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
-            // The first stdout line is always consumed above. Ignore any later
-            // line that repeats a ticket in its canonical form.
-            if !line
-                .windows(TICKET_PREFIX.len())
-                .any(|part| part == TICKET_PREFIX)
-            {
+        while let Some(fits) = bounded_line(&mut reader, &mut bytes, HOST_LOG_LINE) {
+            // Ignore actual tickets even when embedded in other output. A row
+            // that cannot fit is discarded whole, never emitted as a prefix.
+            if !fits {
+                service.log.dropped();
+            } else if !contains_ticket(&bytes) {
+                let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
                 service.log.host(port, stream, line);
             }
-            bytes.clear();
         }
     } else {
         drop(std::io::copy(&mut reader, &mut std::io::sink()));

@@ -278,11 +278,19 @@ impl Process {
     }
 
     pub(super) fn stop(&mut self) {
+        self.signal_stop();
+        self.wait_stopped();
+    }
+
+    pub(super) fn signal_stop(&self) {
         let status = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
             .status()
             .expect("signal service");
         assert!(status.success());
+    }
+
+    pub(super) fn wait_stopped(&mut self) {
         assert!(
             wait(Duration::from_secs(4), || self
                 .child

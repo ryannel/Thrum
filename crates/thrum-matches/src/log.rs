@@ -1,16 +1,16 @@
 use std::{
+    collections::VecDeque,
     io::{self, Write},
     sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-        mpsc::{self, Receiver, Sender},
+        Arc, Condvar, Mutex,
+        mpsc::{self, Receiver},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
 const REQUEST_ROWS: usize = 4096;
-const LOG_IDLE: Duration = Duration::from_millis(500);
+const BACKLOG_BYTES: usize = 4 * 1024 * 1024;
 const STOP_WINDOW: Duration = Duration::from_millis(9750);
 
 struct Row {
@@ -18,54 +18,91 @@ struct Row {
     request: bool,
 }
 
-#[derive(Default)]
-struct Counts {
-    requests: AtomicUsize,
-    written: AtomicUsize,
+impl Row {
+    fn cost(&self) -> usize {
+        self.bytes.capacity() + size_of::<Self>()
+    }
 }
 
-pub(crate) struct Log {
-    rows: Sender<Row>,
-    counts: Arc<Counts>,
+#[derive(Default)]
+struct Queue {
+    rows: VecDeque<Row>,
+    bytes: usize,
+    requests: usize,
+    lost: u64,
+    closed: bool,
 }
+
+#[derive(Default)]
+struct Shared {
+    queue: Mutex<Queue>,
+    ready: Condvar,
+}
+
+impl Shared {
+    fn next(&self) -> (Option<Row>, u64) {
+        let queue = self.queue.lock().expect("log queue");
+        let mut queue = self
+            .ready
+            .wait_while(queue, |q| q.rows.is_empty() && !q.closed)
+            .expect("log queue");
+        let row = queue.rows.pop_front();
+        if let Some(row) = &row {
+            queue.bytes -= row.cost();
+            queue.requests -= usize::from(row.request);
+        }
+        (row, std::mem::take(&mut queue.lost))
+    }
+
+    fn discard(&self) {
+        *self.queue.lock().expect("log queue") = Queue {
+            closed: true,
+            ..Queue::default()
+        };
+        self.ready.notify_one();
+    }
+}
+
+pub(crate) struct Log(Arc<Shared>);
 
 pub(crate) struct LogWriter {
+    shared: Arc<Shared>,
     thread: JoinHandle<()>,
     done: Receiver<()>,
-    counts: Arc<Counts>,
 }
 
 impl Log {
     pub(crate) fn open() -> (Self, LogWriter) {
-        let (send, rows) = mpsc::channel::<Row>();
+        let out = io::stdout();
+        Self::with_sink(move |bytes| out.lock().write_all(bytes))
+    }
+
+    fn with_sink(
+        mut write: impl FnMut(&[u8]) -> io::Result<()> + Send + 'static,
+    ) -> (Self, LogWriter) {
+        let shared = Arc::new(Shared::default());
+        let worker = Arc::clone(&shared);
         let (finished, done) = mpsc::channel();
-        let counts = Arc::new(Counts::default());
-        let worker_counts = Arc::clone(&counts);
         let thread = thread::spawn(move || {
-            let out = io::stdout();
-            for mut row in rows {
-                if row.request {
-                    worker_counts.requests.fetch_sub(1, Ordering::Relaxed);
-                }
-                row.bytes.push(b'\n');
-                if out.lock().write_all(&row.bytes).is_err() {
-                    // Closing the receiver makes subsequent sends discard their
-                    // rows without holding a pipe reader or request worker.
+            loop {
+                let (row, lost) = worker.next();
+                if lost != 0 && write(format!("log dropped {lost} rows\n").as_bytes()).is_err() {
                     break;
                 }
-                worker_counts.written.fetch_add(1, Ordering::Relaxed);
+                let Some(row) = row else { break };
+                if write(&row.bytes).is_err() {
+                    break;
+                }
             }
+            worker.discard();
             let _result = finished.send(());
         });
         (
-            Self {
-                rows: send,
-                counts: Arc::clone(&counts),
-            },
+            Self(Arc::clone(&shared)),
             LogWriter {
+                shared,
                 thread,
                 done,
-                counts,
             },
         )
     }
@@ -76,49 +113,63 @@ impl Log {
 
     pub(crate) fn host(&self, port: u16, stream: &str, body: &[u8]) {
         let mut line = format!("host {port} {stream} ").into_bytes();
+        line.reserve_exact(body.len() + 1);
         line.extend_from_slice(body);
         self.push(line, false);
     }
 
     pub(crate) fn request(&self, line: String) {
-        if self
-            .counts
-            .requests
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
-                (count < REQUEST_ROWS).then_some(count + 1)
-            })
-            .is_ok()
-        {
-            self.push(line.into_bytes(), true);
-        }
+        self.push(line.into_bytes(), true);
     }
 
-    fn push(&self, bytes: Vec<u8>, request: bool) {
-        // Host output is produced by the operator's configured program. Queue it
-        // independently of the sink so a burst cannot block that host or lose rows.
-        if self.rows.send(Row { bytes, request }).is_err() && request {
-            self.counts.requests.fetch_sub(1, Ordering::Relaxed);
+    pub(crate) fn dropped(&self) {
+        let mut queue = self.0.queue.lock().expect("log queue");
+        queue.lost = queue.lost.saturating_add(1);
+    }
+
+    fn push(&self, mut bytes: Vec<u8>, request: bool) {
+        bytes.push(b'\n');
+        let row = Row { bytes, request };
+        let mut queue = self.0.queue.lock().expect("log queue");
+        if queue.closed {
+            return;
         }
+        // Never hold the sink or wait for space here. Preserve older admitted
+        // rows in order and report loss when the sink can accept data again.
+        if queue.bytes + row.cost() > BACKLOG_BYTES || (request && queue.requests >= REQUEST_ROWS) {
+            queue.lost = queue.lost.saturating_add(1);
+            return;
+        }
+        queue.bytes += row.cost();
+        queue.requests += usize::from(request);
+        queue.rows.push_back(row);
+        self.0.ready.notify_one();
+    }
+}
+
+impl Drop for Log {
+    fn drop(&mut self) {
+        self.0.queue.lock().expect("log queue").closed = true;
+        self.0.ready.notify_one();
     }
 }
 
 impl LogWriter {
     pub(crate) fn finish(self, stopping: Instant) {
-        let deadline = stopping + STOP_WINDOW;
-        loop {
-            let before = self.counts.written.load(Ordering::Relaxed);
-            let left = deadline.saturating_duration_since(Instant::now());
-            match self.done.recv_timeout(left.min(LOG_IDLE)) {
-                Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    drop(self.thread.join());
-                    return;
-                }
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-            }
-            if left <= LOG_IDLE || self.counts.written.load(Ordering::Relaxed) == before {
-                // A sink with no reader must not hold service shutdown open.
-                return;
-            }
+        self.finish_by(stopping + STOP_WINDOW);
+    }
+
+    fn finish_by(self, deadline: Instant) {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if self.done.recv_timeout(left) == Err(mpsc::RecvTimeoutError::Timeout) {
+            // The writer may still be in the kernel. Release its backlog now,
+            // leaving only its single bounded in-flight row until output unblocks.
+            self.shared.discard();
+        } else {
+            drop(self.thread.join());
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -132,9 +132,15 @@ fn assert_host_log(log: &str, port: u16) {
         }
         let row = format!("long {}  ", fill.repeat(24_000));
         assert_eq!(rows.next(), Some(row.as_str()));
+        assert_eq!(
+            rows.next(),
+            Some("Ticket format is thrum1@<address>@<hash>")
+        );
+        assert_eq!(rows.next(), Some("after oversized row"));
         assert_eq!(rows.next(), None);
     }
-    assert!(!log.contains("thrum1@"));
+    assert_eq!(log.matches("thrum1@").count(), 2);
+    assert!(log.lines().any(|line| line.starts_with("log dropped ")));
     writeln!(
         std::io::stdout().lock(),
         "port {port}: both streams kept 10,000 numbered rows and the full 24,000-byte payload; no ticket leaked"
@@ -156,37 +162,75 @@ fn host_finishes_a_burst_before_the_log_destination_resumes_reading() {
     wait(Duration::from_secs(3), || {
         folder.mark(live, "noisy").exists().then_some(())
     });
+    server.signal_stop();
+    let reader = thread::spawn(move || {
+        // Past the former 500 ms idle timeout, but inside the stop window.
+        thread::sleep(Duration::from_millis(900));
+        let mut log = String::new();
+        output.read_to_string(&mut log).expect("service log");
+        log
+    });
+    server.wait_stopped();
+    assert_host_log(&reader.join().expect("log reader"), live);
+}
+
+#[cfg(unix)]
+#[test]
+fn successive_hosts_retire_even_when_the_log_backlog_is_full() {
+    let folder = Folder::new();
+    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    cfg.host_logs = true;
+    folder.mode("saturating");
+    let mut server = Process::start_with_stdout(&folder, &cfg, "saturated", Some(Stdio::piped()));
+    let mut output = server.child.stdout.take().expect("service output");
+    for _ in 0..3 {
+        let live = port(&server.api.create().body);
+        let marker = folder.mark(live, "saturating");
+        wait(Duration::from_secs(3), || marker.exists().then_some(()));
+        fs::remove_file(marker).expect("reset burst witness");
+        folder.end(live);
+        wait(Duration::from_secs(2), || {
+            (server.api.health().body["in_use"] == 0).then_some(())
+        });
+        assert!(unused(live));
+    }
     let reader = thread::spawn(move || {
         let mut log = String::new();
         output.read_to_string(&mut log).expect("service log");
         log
     });
     server.stop();
-    assert_host_log(&reader.join().expect("log reader"), live);
+    let log = reader.join().expect("log reader");
+    let rows = log
+        .lines()
+        .filter(|line| line.ends_with("ssssssss"))
+        .count();
+    let dropped: usize = log
+        .lines()
+        .filter_map(|line| line.strip_prefix("log dropped "))
+        .map(|report| report.split_once(' ').expect("dropped row count").0)
+        .map(|count| count.parse::<usize>().expect("numeric drop count"))
+        .sum();
+    assert!((1..100).contains(&rows), "{rows} retained host rows");
+    assert!(dropped >= 576 - rows, "{dropped} dropped rows");
 }
 
 #[cfg(unix)]
 #[test]
-fn unresponsive_log_sinks_do_not_hold_the_host_or_service_open() {
-    for close_reader in [false, true] {
-        let folder = Folder::new();
-        let mut cfg = fixture::config(&folder, fixture::available_ports(1));
-        cfg.host_logs = true;
-        folder.mode("noisy");
-        let mut server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
-        let mut reader = server.child.stdout.take();
-        if close_reader {
-            drop(reader.take());
-        }
-        let live = port(&server.api.create().body);
-        let (_, pid) = started(&folder, live);
-        wait(Duration::from_secs(3), || {
-            folder.mark(live, "noisy").exists().then_some(())
-        });
-        server.stop();
-        assert!(folder.mark(live, "stop").exists() && unused(live) && !exists(pid));
-        drop(reader);
-    }
+fn a_closed_log_sink_does_not_hold_the_host_or_service_open() {
+    let folder = Folder::new();
+    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    cfg.host_logs = true;
+    folder.mode("noisy");
+    let mut server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
+    drop(server.child.stdout.take());
+    let live = port(&server.api.create().body);
+    let (_, pid) = started(&folder, live);
+    wait(Duration::from_secs(3), || {
+        folder.mark(live, "noisy").exists().then_some(())
+    });
+    server.stop();
+    assert!(folder.mark(live, "stop").exists() && unused(live) && !exists(pid));
 }
 
 #[cfg(unix)]
