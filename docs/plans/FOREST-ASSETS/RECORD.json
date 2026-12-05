@@ -53,12 +53,12 @@
       "ends_stretch": true
     },
     "WP4": {
-      "definitions": "97e145e3cbfc50375728bccce300dc3bf15995edceae66b89a4372f48411ba82",
+      "definitions": "c410c665a78ac8ecf0c59bbad1d8ea2016c904d428512838454cc4fe29398fed",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: Have FOREST-ASSETS supply a production-quality c",
-        "at": "2026-12-05T13:32:33Z"
+        "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1",
+        "at": "2026-12-05T13:55:46Z"
       }
     }
   },
@@ -82,11 +82,15 @@
     {
       "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: Have FOREST-ASSETS supply a production-quality close spruce crown and a distinct mid-distance crown, then qualify the new stand on both targets in a reserved timing window. The builder's handoff, .orchestrate/evidence/VEGETATION/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/vegetation at d8f9af0579a8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP VEGETATION WP1: builder: <where the plan provides it>`.",
       "at": "2026-12-05T13:32:33Z"
+    },
+    {
+      "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-05T13:55:46Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T13:32:33Z"
+    "at": "2026-12-05T13:55:46Z"
   },
   "design_history": [
     {
