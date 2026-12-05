@@ -53,17 +53,23 @@ authority state so a baseline carries it. `Roster::occupied` and `Roster::away` 
 ## Draw a predicted controller
 
 Implement `PredictedController<YourWorld>` for the local character if it needs immediate feedback. Give it a
-complete copyable state, immutable rule constants, a read of the confirmed character for a slot, and a
-bit-exact comparison. Call the same `step` from the authority rule and the predictor with wire-canonical axes
-and timed actions. Keep any dependency of that step in the controller state or rule constants. Construct the
-replica with `Client::with_controller` and pass `None` for the fixed-lead override to use adaptive lead.
+cloneable, independently owned snapshot read from the committed world for a slot. Capture the complete state
+and any changing resources the step reads. A snapshot can share immutable backing, but changes to the world
+or to a later snapshot must not change its value. Implement `same_bits` on two borrowed snapshots by comparing
+their complete deterministic encodings exactly. Separately allocated equal values must compare equal, and a
+resource change must compare unequal even if the character hasn't moved.
+
+Call the same `step` from the authority rule and the predictor with the owned snapshot, immutable rule constants,
+wire-canonical axes and timed actions. Construct the replica with `Client::with_controller` and pass `None` for
+the fixed-lead override to use adaptive lead.
 `Client::adaptive` runs without a predicted controller.
 
 Interpolate the local hero using `Client::controller(now)` and draw the crowd and other heroes with the
 confirmed endpoints at `Client::playout(now)`. The crowd is drawn behind the predicted hero by the input lead
 plus the confirmed delay. A hero the crowd pushes is corrected every tick the crowd pushes it. Correction
-events from `advance_with_prediction_events` let the game smooth the rendered pose. The predictor keeps 64
-ticks of history and returns to the confirmed character when that span is exhausted or the world is repaired.
+events from `advance_with_prediction_events` give the game owned before and after snapshots at the same horizon.
+The predictor keeps 64 ticks of history and, on a mismatch, restores the confirmed snapshot and replays later
+retained inputs. It returns to the confirmed character when that span is exhausted or the world is repaired.
 [Controller design](plans/SESSION/DESIGN.md#11-the-predicted-controller)
 
 ## Start a host and join with its ticket

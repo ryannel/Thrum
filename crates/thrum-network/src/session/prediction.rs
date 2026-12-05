@@ -17,12 +17,14 @@ pub struct ControllerInput<'a, A> {
 
 /// A game's self-contained character rule and its read-only confirmed endpoint.
 pub trait PredictedController<W: World> {
-    /// Complete, independently owned state for one step of this controller.
-    type State: Copy;
+    /// Complete, independently owned snapshot for one step. Clones must keep
+    /// their values when the world or another snapshot changes. They may share
+    /// immutable backing.
+    type State: Clone;
     /// Immutable constants of the declared rule.
     type Rules;
 
-    /// Read the controller for a slot from the committed world.
+    /// Read an owned snapshot for a slot from the committed world.
     fn read(world: &W, slot: usize) -> Option<Self::State>;
     /// Apply the same deterministic rule the authority uses.
     fn step(
@@ -30,8 +32,9 @@ pub trait PredictedController<W: World> {
         input: ControllerInput<'_, W::Action>,
         rules: &Self::Rules,
     ) -> Self::State;
-    /// Compare the exact stored bits of the complete state.
-    fn same_bits(first: Self::State, second: Self::State) -> bool;
+    /// Compare the complete deterministic encodings exactly, regardless of
+    /// storage identity.
+    fn same_bits(first: &Self::State, second: &Self::State) -> bool;
 }
 
 /// The controller type of a client constructed without prediction.
@@ -47,7 +50,7 @@ impl<W: World> PredictedController<W> for NoPrediction {
 
     fn step((): (), _: ControllerInput<'_, W::Action>, (): &()) {}
 
-    fn same_bits((): (), (): ()) -> bool {
+    fn same_bits((): &(), (): &()) -> bool {
         true
     }
 }
@@ -154,7 +157,7 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
         self.recover_through = 0;
         self.confirmed = state.map(|state| ControllerView {
             tick,
-            previous: state,
+            previous: state.clone(),
             current: state,
             interpolation: 1.0,
             predicted: false,
@@ -171,24 +174,30 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
     }
 
     pub(super) fn view(&self, interpolation: f64) -> Option<ControllerView<P::State>> {
-        let mut view = self.confirmed?;
-        view.interpolation = interpolation;
+        let confirmed = self.confirmed.as_ref()?;
         if self.live
             && let Some(entry) = self.entries.back()
-            && let Some(state) = entry.state
+            && let Some(state) = &entry.state
         {
-            view.previous = self
+            let previous = self
                 .entries
                 .iter()
                 .rev()
                 .nth(1)
-                .and_then(|previous| previous.state)
-                .unwrap_or(view.current);
-            view.current = state;
-            view.tick = entry.tick;
-            view.predicted = true;
+                .and_then(|previous| previous.state.as_ref())
+                .unwrap_or(&confirmed.current);
+            return Some(ControllerView {
+                tick: entry.tick,
+                previous: previous.clone(),
+                current: state.clone(),
+                interpolation,
+                predicted: true,
+            });
         }
-        Some(view)
+        Some(ControllerView {
+            interpolation,
+            ..confirmed.clone()
+        })
     }
 
     pub(super) fn author(&mut self, authored: InputFrame<W::Action>, stalled: bool) {
@@ -197,7 +206,7 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             .entries
             .back()
             .map(|entry| entry.tick)
-            .or_else(|| self.confirmed.map(|state| state.tick))
+            .or_else(|| self.confirmed.as_ref().map(|state| state.tick))
         else {
             return;
         };
@@ -236,8 +245,8 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
         };
         if self.live
             && let Some(state) = previous
-                .and_then(|entry| entry.state)
-                .or_else(|| self.confirmed.map(|state| state.current))
+                .and_then(|entry| entry.state.as_ref())
+                .or_else(|| self.confirmed.as_ref().map(|state| &state.current))
         {
             let held = entry.axes;
             Self::predict(&self.rules, &mut entry, state, held);
@@ -245,12 +254,12 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
         self.entries.push_back(entry);
     }
 
-    fn predict(
+    fn predict<'a>(
         rules: &P::Rules,
-        entry: &mut Entry<W::Action, P::State>,
-        state: P::State,
+        entry: &'a mut Entry<W::Action, P::State>,
+        state: &P::State,
         held: [f32; 3],
-    ) -> P::State {
+    ) -> (&'a P::State, [f32; 3]) {
         let input = entry.frame.as_ref().map_or(
             ControllerInput {
                 axes: held,
@@ -262,13 +271,14 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             },
         );
         entry.axes = input.axes;
-        let next = P::step(state, input, rules);
-        entry.state = Some(next);
-        next
+        (
+            entry.state.insert(P::step(state.clone(), input, rules)),
+            entry.axes,
+        )
     }
 
     fn replay(&mut self) {
-        let Some(confirmed) = self.confirmed.filter(|confirmed| {
+        let Some(confirmed) = self.confirmed.as_ref().filter(|confirmed| {
             confirmed.tick >= self.recover_through
                 && self
                     .entries
@@ -278,11 +288,10 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             self.live = false;
             return;
         };
-        let mut state = confirmed.current;
+        let mut state = &confirmed.current;
         let mut axes = self.confirmed_axes;
         for entry in &mut self.entries {
-            state = Self::predict(&self.rules, entry, state, axes);
-            axes = entry.axes;
+            (state, axes) = Self::predict(&self.rules, entry, state, axes);
         }
         self.live = true;
     }
@@ -299,10 +308,13 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             self.install(tick, None, axes);
             return;
         };
-        let head = self.view(1.0).filter(|view| view.predicted);
+        let previous = self
+            .confirmed
+            .take()
+            .map_or_else(|| actual.clone(), |view| view.current);
         self.confirmed = Some(ControllerView {
             tick,
-            previous: self.confirmed.map_or(actual, |view| view.current),
+            previous,
             current: actual,
             interpolation: 1.0,
             predicted: false,
@@ -313,7 +325,7 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             self.suspend(false);
             return;
         };
-        let (Some(entry), Some(head)) = (entry, head) else {
+        let Some(entry) = entry.filter(|_| self.live) else {
             return;
         };
         let predicted = entry.state.expect("live prediction has endpoints");
@@ -321,7 +333,12 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             .frame
             .as_ref()
             .is_some_and(|frame| frame.origin.sequence == result.frame);
-        let equal = P::same_bits(predicted, actual);
+        let confirmed = &self
+            .confirmed
+            .as_ref()
+            .expect("confirmed controller")
+            .current;
+        let equal = P::same_bits(&predicted, confirmed);
         observe(PredictionEvent::Compared {
             tick,
             admitted,
@@ -330,9 +347,31 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
         if equal && entry.axes.map(f32::to_bits) == axes.map(f32::to_bits) {
             return;
         }
+        // The last speculative endpoint is about to be replaced. On the exact
+        // match path above we neither clone it nor walk the retained history.
+        let (horizon, before) = self.entries.back().map_or_else(
+            || (tick, predicted),
+            |head| {
+                (
+                    head.tick,
+                    head.state.clone().expect("live prediction has endpoints"),
+                )
+            },
+        );
         self.replay();
-        let after = self.view(1.0).expect("confirmed controller").current;
-        if !equal || !P::same_bits(head.current, after) {
+        let after = self
+            .entries
+            .back()
+            .filter(|_| self.live)
+            .and_then(|head| head.state.as_ref())
+            .unwrap_or_else(|| {
+                &self
+                    .confirmed
+                    .as_ref()
+                    .expect("confirmed controller")
+                    .current
+            });
+        if !equal || !P::same_bits(&before, after) {
             let cause = if result.commands != 0 {
                 CorrectionCause::Command
             } else if entry.frame.is_none() {
@@ -344,9 +383,9 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
             };
             observe(PredictionEvent::Corrected(Correction {
                 tick,
-                horizon: head.tick,
-                before: head.current,
-                after,
+                horizon,
+                before,
+                after: after.clone(),
                 replayed: self.entries.len(),
                 cause,
             }));

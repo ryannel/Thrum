@@ -350,8 +350,8 @@ pub(super) mod fault_world {
             next
         }
 
-        fn same_bits(first: PlayerController, second: PlayerController) -> bool {
-            controller_bits(first) == controller_bits(second)
+        fn same_bits(first: &PlayerController, second: &PlayerController) -> bool {
+            controller_bits(*first) == controller_bits(*second)
         }
     }
 

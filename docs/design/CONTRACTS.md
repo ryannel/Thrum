@@ -737,6 +737,14 @@ Transport receipt does not imply gameplay execution. Each admitted input reaches
 identified by connection/input origin and authority tick; result delivery, retention and overload behavior are specified
 in NETWORK-SPEC. Prediction consumes the resolved prefix and individually resolved higher input IDs together with
 the exact authoritative state/tick that represents them; a pending gap may hold back the prefix alone.
+
+A predicted controller's game supplies an independently owned, cloneable snapshot of everything its step reads
+apart from timed input and immutable rule constants. The confirmed read, history, adjacent presentation endpoints
+and correction snapshots keep their values independently of mutable world storage and of later steps. Immutable
+backing may be shared. The game compares borrowed snapshots by exact equality of their complete deterministic
+encodings, regardless of allocation identity or whether the pose changed. SESSION owns reconciliation. It retains
+up to 64 authored ticks, restores the confirmed snapshot on a mismatch and replays the later retained inputs.
+
 V1 reliable messages and lossy state datagrams have separate epoch-scoped envelope sequence spaces. Only reliable
 messages advance the contiguous application ACK; state images use selective admission ACKs. Loss of a visual
 datagram cannot retain an already admitted reliable gameplay result. One V1 result resolves an atomic ordered

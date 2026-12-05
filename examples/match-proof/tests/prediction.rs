@@ -127,7 +127,7 @@ impl PredictedController<PulseWorld> for PulseController {
     fn step(state: u64, controls: ControllerInput<'_, u8>, rules: &u64) -> u64 {
         pulse(state, &controls, *rules)
     }
-    fn same_bits(first: u64, second: u64) -> bool {
+    fn same_bits(first: &u64, second: &u64) -> bool {
         first == second
     }
 }
