@@ -92,6 +92,14 @@ def elevation(x, z):
         relief = elevation_from_survey(x - 184, z + 88) - 100
         survey += talus * (190 * west + 246 * crest + 126 * spur
                            + 0.74 * max(west, crest, spur) * relief)
+    # A lower ridge on the opposite wall crosses under the far crest, leaving
+    # a visible gap in height and distance between those two silhouettes.
+    flank = smooth(-362, -244, x) * (1 - smooth(-176, -82, x))
+    middle_z = -z - 869 - 0.37 * (x + 185)
+    slope = smooth(-170, -4, middle_z) * (1 - smooth(2, 133, middle_z))
+    if flank > 0 and slope > 0:
+        ledges = elevation_from_survey(x - 228, z - 220)
+        survey += flank * slope * max(0, 1.10 * ledges - 12)
     blend = max(smooth(98, 335, -z), smooth(115, 295, abs(x)))
     return local + (survey - local) * blend
 
