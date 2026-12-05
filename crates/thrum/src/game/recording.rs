@@ -281,8 +281,9 @@ impl Input {
             #[cfg(feature = "dev")]
             edit,
             #[cfg(feature = "dev")]
+            recorded_edit: None,
+            #[cfg(feature = "dev")]
             time_step: self.time_step,
-            ..TickInputs::default()
         })
     }
 }

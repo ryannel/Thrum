@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 
 from sdk_mcp import Mcp, position
@@ -80,8 +81,15 @@ fn replay_the_retained_run() -> Result {
     plan = work / "steer.json"
     write(plan, {"frames": 15, "cues": {"1": [{"key": ["D", True]}], "9": [{"key": ["D", False]}]}})
     frames = work / "frames"
-    run(log, [tool, "run", "--mac", "--record", run_file,
-              "--capture-fixed", frames, "--capture-plan", plan], game, env)
+    native_command = [tool, "run", "--mac", "--record", run_file,
+                      "--capture-fixed", frames, "--capture-plan", plan]
+    if orchestrate := os.environ.get("ORCHESTRATE_SCRIPT"):
+        native_command[:0] = [
+            sys.executable, orchestrate, "lock", "--worktree", ROOT, "gpu", "--",
+            sys.executable, "-c", "import os, sys; os.chdir(sys.argv[1]); os.execv(sys.argv[2], sys.argv[2:])",
+            game,
+        ]
+    run(log, native_command, game, env)
     native = json.loads((frames / "frames.json").read_text())
     assert "Apple M3 Max" in native["device"], native["device"]
     trace = native["world"]
@@ -156,6 +164,7 @@ pub fn __recording_readback(game: &thrum::TestGame) -> thrum::Result<(u32, Num)>
             ship = mcp.tool("entities", group={"by": "component", "name": "Transform2d"},
                             components=["Transform2d"], limit=1)["result"][0]["entity"]
             original = mcp.tool("status")
+            original_marked = mcp.tool("resource", name="Clock")["result"]["marked"]
             edit = mcp.tool("edit", operation="component", entity=ship, name="Transform2d",
                             field=["position", "x"], value=-7)
             edited_status = mcp.tool("status")
@@ -175,6 +184,7 @@ pub fn __recording_readback(game: &thrum::TestGame) -> thrum::Result<(u32, Num)>
             assert picture["result"]["newer_tick"] == status["tick"]
             (output / "edited-metal.png").write_bytes(png)
             assert expected["pose"] == [-7, -6] and expected["speed"] == 1.5
+            assert expected["marked"] == original_marked + 2, expected
             mcp.tool("stop")
             child.stdin.close()
             assert child.wait(timeout=10) == 0
@@ -217,7 +227,8 @@ def main():
                                 (FIXTURES / "wp13/storage.rs.in").read_text())
             chrome(tool, log, work, env, game, output)
         hashes = {path.name: sha256(path.read_bytes()).hexdigest() for path in output.iterdir()
-                  if path.is_file() and path.suffix not in (".log", ".txt")}
+                  if path.is_file() and path.suffix not in (".log", ".txt")
+                  and path.name != "sha256.json"}
         write(output / "sha256.json", hashes)
     print(f"{case} passed at {revision}: {output}")
 

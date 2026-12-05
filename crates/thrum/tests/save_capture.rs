@@ -5,6 +5,7 @@ const OTHER: Slot = Slot::new("other");
 #[derive(Resource, Default)]
 struct Hero {
     height: i32,
+    spawn_height: Num,
     allowed: bool,
     draw: u64,
     request: bool,
@@ -46,11 +47,12 @@ mod rules {
     #[derive(Scene, Default)]
     pub(super) struct Playing;
 
-    pub(super) fn player(restored: Restored<'_, Run>) -> impl Spawn {
-        (Transform2d::at(
-            0,
-            restored.get().map_or(Num::ZERO, |run| run.0),
-        ),)
+    pub(super) fn resume(restored: Restored<'_, Run>, mut hero: ResMut<'_, Hero>) {
+        hero.spawn_height = restored.get().map_or(Num::ZERO, |run| run.0);
+    }
+
+    pub(super) fn player(hero: Res<'_, Hero>) -> impl Spawn {
+        (Transform2d::at(0, hero.spawn_height),)
     }
 }
 
@@ -87,6 +89,7 @@ fn game() -> Result<TestGame> {
         .scene(|scene: &mut Scene<rules::Playing>| {
             scene.accepts::<rules::Playing>();
             scene.rules(rules::draw);
+            scene.on_enter(rules::resume);
             scene.players().spawn(rules::player);
             scene.each_frame(menu);
         })
