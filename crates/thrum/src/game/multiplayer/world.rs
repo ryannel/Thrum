@@ -6,7 +6,10 @@ use thrum_core::{
 use thrum_network::session::{RosterEvents, SLOTS, World};
 
 use super::{Game, Result};
-use crate::{Error, TestGame, input::frame::session::Sample, runtime::Authority};
+use crate::{
+    Error, TestGame, input::frame::session::Sample, runtime::Authority,
+    save::params::ScreenSaveRole,
+};
 
 pub(in crate::game) struct Baseline<'a> {
     pub(super) identity: RuleSetIdentity,
@@ -87,14 +90,60 @@ pub(super) struct MatchWorld {
     pub(super) identity: RuleSetIdentity,
     pub(super) limit: usize,
     pub(super) epoch: WorldEpoch,
+    role: Role,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Role {
+    Listen,
+    Headless,
+    Replica { windowed_host: bool },
+}
+
+impl Role {
+    const fn screen_saves(self) -> ScreenSaveRole {
+        match self {
+            Self::Listen => ScreenSaveRole::Local,
+            Self::Replica {
+                windowed_host: true,
+            } => ScreenSaveRole::Guest,
+            Self::Headless
+            | Self::Replica {
+                windowed_host: false,
+            } => ScreenSaveRole::WindowlessMatch,
+        }
+    }
+
+    const fn is_authority(self) -> bool {
+        !matches!(self, Self::Replica { .. })
+    }
 }
 
 impl MatchWorld {
+    pub(super) fn headless(
+        game: Game,
+        factory: fn() -> Game,
+        identity: RuleSetIdentity,
+        seed: u64,
+        limit: usize,
+    ) -> Result<Self> {
+        game.check_multiplayer()?;
+        let value = (game.first)();
+        let game = game.start_with_entry(
+            value,
+            seed,
+            crate::game::DEFAULT_HISTORY,
+            &crate::game::restart::Entry::HeadlessMatch,
+        )?;
+        Ok(Self::new(game, factory, identity, limit, Role::Headless))
+    }
+
     pub(super) fn new(
         game: TestGame,
         factory: fn() -> Game,
         identity: RuleSetIdentity,
         limit: usize,
+        role: Role,
     ) -> Self {
         let mut world = Self {
             game,
@@ -102,13 +151,13 @@ impl MatchWorld {
             identity,
             limit,
             epoch: WorldEpoch(0),
+            role,
         };
+        world.game.screen.match_saves.role = role.screen_saves();
         #[cfg(feature = "dev")]
         {
             world.game.dev_access = crate::game::dev::Access::MatchReadOnly;
         }
-        #[cfg(not(feature = "dev"))]
-        let _ = &mut world;
         world
     }
 }
@@ -129,6 +178,15 @@ impl World for MatchWorld {
         #[cfg(feature = "dev")]
         self.game.__dev_pump();
         self.game.commit_session_input(frames, events)?;
+        let saves = std::mem::take(&mut self.game.candidate.save_requests);
+        if self.role.is_authority() {
+            self.game.save_committed_requests(saves);
+            self.game.storage.confirmed_match_host(
+                &self.game.authority.state,
+                self.game.runtime.tick(),
+                self.game.history.oldest_tick(),
+            );
+        }
         #[cfg(feature = "dev")]
         self.game.publish_dev_tick();
         Ok(())
@@ -168,7 +226,7 @@ impl World for MatchWorld {
                 .checked_add(1)
                 .ok_or_else(|| Error::invalid("match baseline", "world epochs exhausted"))?,
         );
-        let replica = game.boot(
+        let mut replica = game.boot(
             initial,
             0,
             self.game.history_ticks,
@@ -181,9 +239,11 @@ impl World for MatchWorld {
                 limit: self.limit,
             }),
         )?;
+        // The image replaces deterministic state, never the machine's slots or screen authority.
+        replica.storage = std::mem::take(&mut self.game.storage);
+        replica.screen.match_saves.role = self.role.screen_saves();
         #[cfg(feature = "dev")]
-        let replica = {
-            let mut replica = replica;
+        {
             replica.dev_link = self.game.dev_link.take();
             if replica
                 .dev_link
@@ -195,8 +255,7 @@ impl World for MatchWorld {
                 profile.active = true;
                 replica.authority.profile = Some(profile);
             }
-            replica
-        };
+        }
         self.game = replica;
         self.epoch = epoch;
         Ok(())

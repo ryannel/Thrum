@@ -11,7 +11,7 @@ use thrum_transport::{
     memory::{Conditioner, Memory},
 };
 
-use super::super::world::MatchWorld;
+use super::super::world::{MatchWorld, Role};
 use crate::{
     input::frame::session::{Sample, Wire},
     prelude::*,
@@ -103,18 +103,19 @@ fn game() -> Game {
     game
 }
 
-fn world() -> MatchWorld {
+pub(super) fn world(role: Role) -> MatchWorld {
     MatchWorld::new(
         game().test().unwrap(),
         game,
         IDENTITY,
         Settings::default().image_limit as usize,
+        role,
     )
 }
 
 #[test]
 fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
-    let mut authority = world();
+    let mut authority = world(Role::Listen);
     authority.game.step_ticks(11).unwrap();
     authority.game.pause();
     authority.game.step().unwrap();
@@ -125,7 +126,9 @@ fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
     authority.image(&mut image).unwrap();
     let bytes = image.into_bytes().unwrap();
 
-    let mut peer = world();
+    let mut peer = world(Role::Replica {
+        windowed_host: true,
+    });
     let before = peer.digest();
     assert!(peer.restore(tick - 1, &bytes).is_err());
     assert!(peer.restore(tick, &bytes[..bytes.len() - 1]).is_err());
@@ -212,7 +215,7 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
         ..Settings::default()
     };
     let period = u64::from(settings.tick_us);
-    let mut host = Host::new(world(), Wire, settings, [1; 16], 0, true, 0).unwrap();
+    let mut host = Host::new(world(Role::Listen), Wire, settings, [1; 16], 0, true, 0).unwrap();
     host.start(0);
     for now in 1..=16 {
         host.advance(now * period, now);
@@ -223,7 +226,9 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
     host.connect(authority, 16 * period).unwrap();
     let mut client = Client::adaptive(
         FaultOnce {
-            inner: world(),
+            inner: world(Role::Replica {
+                windowed_host: true,
+            }),
             at: Some(50),
         },
         Wire,
@@ -272,11 +277,13 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
 fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
     let settings = Settings::default();
     let period = u64::from(settings.tick_us);
-    let mut host = Host::new(world(), Wire, settings, [3; 16], 0, true, 0).unwrap();
+    let mut host = Host::new(world(Role::Listen), Wire, settings, [3; 16], 0, true, 0).unwrap();
     let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();
-    let mut foreign = world();
+    let mut foreign = world(Role::Replica {
+        windowed_host: true,
+    });
     foreign.identity = RuleSetIdentity([20; 32]);
     let mut client = Client::adaptive(foreign, Wire, peer, 0);
     host.start(0);
@@ -316,9 +323,19 @@ fn gameplay_bytes(enemies: u16) -> ([u64; 2], [u64; 2]) {
             }
         })
         .unwrap();
-    let world = |game| MatchWorld::new(game, crowded, IDENTITY, settings.image_limit as usize);
+    let world =
+        |game, role| MatchWorld::new(game, crowded, IDENTITY, settings.image_limit as usize, role);
 
-    let mut host = Host::new(world(authority), Wire, settings, [5; 16], 0, true, 0).unwrap();
+    let mut host = Host::new(
+        world(authority, Role::Listen),
+        Wire,
+        settings,
+        [5; 16],
+        0,
+        true,
+        0,
+    )
+    .unwrap();
     let mut memory = Memory::new(
         Profile::default(),
         Conditioner {
@@ -331,7 +348,17 @@ fn gameplay_bytes(enemies: u16) -> ([u64; 2], [u64; 2]) {
     .unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority.clone(), 0).unwrap();
-    let mut client = Client::adaptive(world(crowded().test().unwrap()), Wire, peer.clone(), 0);
+    let mut client = Client::adaptive(
+        world(
+            crowded().test().unwrap(),
+            Role::Replica {
+                windowed_host: true,
+            },
+        ),
+        Wire,
+        peer.clone(),
+        0,
+    );
     host.start(0);
 
     let mut starting = None;

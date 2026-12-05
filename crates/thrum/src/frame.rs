@@ -334,6 +334,8 @@ pub struct FrameContext<'a> {
     pub(crate) save_prefabs: &'a crate::prefab::Catalog,
     pub(crate) save_requests: &'a RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) requested_restore: &'a RefCell<Option<crate::save::params::RestoreRequest>>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
     input: &'a input::ScreenInput,
     looks: &'a RefCell<look::Looks>,
 }
@@ -806,6 +808,8 @@ pub(crate) struct ScreenState {
     pub(crate) interface: RefCell<ui::Interface>,
     pub(crate) requested_scene: RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) requested_restore: RefCell<Option<crate::save::params::RestoreRequest>>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) match_saves: crate::save::params::ScreenSaveAccess,
     pub(crate) save_requests: RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) seconds: f32,
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
@@ -909,6 +913,8 @@ impl ScreenState {
                 requested_pause: &self.requested_pause,
                 requested_scene: &self.requested_scene,
                 requested_restore: &self.requested_restore,
+                #[cfg(feature = "multiplayer")]
+                match_saves: &self.match_saves,
                 save_requests: &self.save_requests,
                 saves: saves.0,
                 save_content: saves.1,
