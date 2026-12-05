@@ -268,7 +268,6 @@ pub async fn create_browser_game(
         canvas,
         crate::GameSetup {
             content,
-            forest_air: forest.unwrap_or(false),
             exit_night_depth: exit_candidate(content, "exit-night-depth"),
             exit_low_sun_continuity: exit_candidate(content, "exit-low-sun-continuity"),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
@@ -810,7 +809,6 @@ pub async fn create_route_game(
         canvas,
         crate::GameSetup {
             content,
-            forest_air: forest.unwrap_or(false),
             exit_night_depth: exit_candidate(content, "exit-night-depth"),
             exit_low_sun_continuity: exit_candidate(content, "exit-low-sun-continuity"),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(

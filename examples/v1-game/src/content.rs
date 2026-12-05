@@ -375,7 +375,6 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             crate::ExitEntities::Draw
         },
         camera_culling,
-        forest_air: scene.as_deref() == Ok("forest"),
         valley_stars: matches!(scene.as_deref(), Ok("valley" | "exit" | "forest"))
             && launch_value("THRUM_STARS").as_deref() != Ok("off"),
         #[cfg(feature = "proving")]

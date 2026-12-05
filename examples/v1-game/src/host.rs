@@ -121,8 +121,6 @@ pub struct GameSetup {
     /// Initial display diagnostic; TemporalInputs also prepares stored reconstruction inputs.
     #[cfg(feature = "proving")]
     pub display_overlay: DisplayOverlay,
-    /// Prepare the forest valley’s sunset aerial perspective.
-    pub forest_air: bool,
     /// Opt in to the exit’s deeper night exposure and stronger aerial perspective.
     pub exit_night_depth: bool,
     /// Opt in to the exit’s low-Sun terrain and aerial continuity.
@@ -209,7 +207,6 @@ impl Default for GameSetup {
             reconstruction: GameReconstruction::Off,
             #[cfg(feature = "proving")]
             display_overlay: DisplayOverlay::Off,
-            forest_air: false,
             exit_night_depth: false,
             exit_low_sun_continuity: false,
             sun_shadow_method: SunShadowMethod::Maps,

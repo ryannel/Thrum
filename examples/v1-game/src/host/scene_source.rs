@@ -469,7 +469,6 @@ enum MediumSource {
 /// the engine's frame host samples for each frame.
 pub struct GameScene {
     pub(crate) forest: Option<crate::forest_terrain::LoadedForest>,
-    forest_air: bool,
     pub(super) rain: Option<std::cell::RefCell<crate::rain::RainSurface>>,
     #[cfg(feature = "proving")]
     interface: Option<crate::interface_card::Card>,
@@ -840,7 +839,6 @@ impl GameScene {
             sheet_stats: None,
             rain: None,
             forest: None,
-            forest_air: setup.forest_air,
             cloud_input: None,
             weather_edits: None,
             cloud_sky: None,
@@ -1318,7 +1316,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 sun,
                 camera_altitude_m,
                 haze,
-                self.forest_air,
+                self.forest.is_some(),
                 self.medium,
                 crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
                 exit_night,
@@ -1647,7 +1645,6 @@ mod tests {
             sheet_stats: None,
             rain: None,
             forest: None,
-            forest_air: false,
             cloud_input: None,
             weather_edits: None,
             cloud_sky: None,
