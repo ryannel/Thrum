@@ -467,3 +467,8 @@
   [Caller](../../../.orchestrate/evidence/GATE-TIME/WP22/river-proof.md) ·
   [Cargo](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md) ·
   [Retention](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md)
+
+- 2026-12-05 WP25.2 requalification after the plan reset. The Mac item check passed all 13 window
+  tests. The original enabling push at `87c9ab352` agrees with the collector's marker, and the
+  frozen post-WP22 audit reproduces 14 landings, a 578.4 s median, 12 over 300 s and zero gaps.
+  [Window evidence](../../../.orchestrate/evidence/GATE-TIME/WP25/requalification/window-proof.md).
