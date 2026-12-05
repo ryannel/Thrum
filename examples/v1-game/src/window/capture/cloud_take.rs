@@ -21,6 +21,13 @@ pub(super) enum Take {
     },
     Walk,
     Lapse,
+    Lifecycle,
+    Frozen,
+    Wind {
+        speed: f64,
+        direction: f64,
+        rate: f64,
+    },
     Day,
     Hold,
     Preset,
@@ -54,6 +61,8 @@ impl Take {
         match self {
             Self::Sweep { .. } => (22.5, 22.0, 22.0),
             Self::Day => (5.4, 5.2, 4.6),
+            Self::Lifecycle => (27.5, 27.0, 27.0),
+            Self::Wind { .. } => (13.5, 13.0, 13.0),
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -77,7 +86,7 @@ impl Take {
             Ok::<_, String>(Some(value))
         };
         match self {
-            Self::Day | Self::Hold => Ok(None),
+            Self::Day | Self::Hold | Self::Lifecycle | Self::Frozen => Ok(None),
             Self::Sweep {
                 key,
                 from,
@@ -115,6 +124,17 @@ impl Take {
                 *discrete_done = true;
                 match action {
                     Self::Lapse => parameter(driver, json!({"clouds.time_lapse":60})),
+                    Self::Wind {
+                        speed,
+                        direction,
+                        rate,
+                    } => parameter(
+                        driver,
+                        json!({
+                            "clouds.wind_speed": speed, "clouds.wind_direction": direction,
+                            "clouds.time_lapse": rate,
+                        }),
+                    ),
                     Self::Preset => parameter(
                         driver,
                         serde_json::from_str(include_str!(

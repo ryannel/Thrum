@@ -40,7 +40,12 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
 }
 
 fn weather_firm(profile: f32, threshold: f32) -> f32 {
-    return pow(clamp((profile - threshold) / (1.0 - threshold), 0.0, 1.0), 0.6);
+    // The local profile already supplies the broad body. Sculpt the
+    // exposed margins without applying a second cut through dense saddles.
+    let edge = select(threshold,
+        threshold * (0.68 - 0.40 * smoothstep(0.12, 0.57, profile)),
+        WEATHER_SHARED_KEYS);
+    return pow(clamp((profile - edge) / (1.0 - edge), 0.0, 1.0), 0.6);
 }
 
 // Returns the portion of heaped density held in the volume and its weight.
@@ -108,6 +113,7 @@ struct FarCloud {
     scale: vec3<f32>,
     strength: f32,
     profile: u32,
+    age: f32,
 }
 
 fn far_cloud_at(index: u32, point: vec3<f32>) -> FarCloud {
@@ -121,7 +127,7 @@ fn far_cloud_at(index: u32, point: vec3<f32>) -> FarCloud {
                      dot(offset, vec2(-horizontal.y, horizontal.x)));
     let scale = vec3(horizontal.z * 0.5, 1.0 / position.w, horizontal.w * 0.5);
     return FarCloud(local, horizontal.xy, scale, bitcast<f32>(attributes.x),
-                    weather_volume.far_words[index + 3u].x / 4913u);
+                    weather_volume.far_words[index + 3u].x / 4913u, bitcast<f32>(attributes.y));
 }
 
 fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
@@ -130,7 +136,8 @@ fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
     return f32((word >> (8u * (address % 4u))) & 255u) * (1.0 / 255.0);
 }
 
-fn far_cloud_mip(profile: u32, uv: vec3<f32>, mip: u32) -> f32 {
+fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
+    let profile = cell.profile;
     let side = 1u + (16u >> mip);
     let first = select(select(0u, 4913u, mip == 1u), 5642u, mip == 2u);
     let p = uv * f32(side - 1u);
@@ -144,7 +151,9 @@ fn far_cloud_mip(profile: u32, uv: vec3<f32>, mip: u32) -> f32 {
     let high = mix(
         mix(far_cloud_byte(profile, offset + slab), far_cloud_byte(profile, offset + slab + 1u), f.x),
         mix(far_cloud_byte(profile, offset + slab + side), far_cloud_byte(profile, offset + slab + side + 1u), f.x), f.z);
-    return mix(low, high, f.y);
+    let step = 1.0 / f32(side - 1u);
+    return mix(plume_life(low, f32(lo.y) * step, cell.age, delay),
+        plume_life(high, f32(lo.y + 1u) * step, cell.age, delay), f.y);
 }
 
 fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f32) -> f32 {
@@ -158,9 +167,10 @@ fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f3
         let texels = footprint * 16.0 * max(max(cell.scale.x, cell.scale.z), cell.scale.y);
         let mip = clamp(log2(max(texels, 1.0)), 0.0, 2.0);
         let lo = u32(mip);
-        var value = far_cloud_mip(cell.profile, uv, lo);
+        let delay = plume_crown_delay(2.0 * uv.xz - 1.0);
+        var value = far_cloud_mip(cell, uv, lo, delay);
         if fract(mip) > 0.0 {
-            value = mix(value, far_cloud_mip(cell.profile, uv, lo + 1u), fract(mip));
+            value = mix(value, far_cloud_mip(cell, uv, lo + 1u, delay), fract(mip));
         }
         highest = max(highest, min(cap, value) * cell.strength);
     }

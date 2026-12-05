@@ -23,11 +23,11 @@ pub const HEAPED_PLUME_PROFILES: &[u8; PROFILE_COUNT * PROFILE_VOXELS] =
 /// Transform and committed envelope of one connected heaped cell.
 #[derive(Clone, Copy, Debug)]
 pub struct HeapedPlume {
-    /// World-aligned bottom centre in the air frame, including the life rise.
+    /// Bottom centre in the air frame, anchored at the condensation height.
     pub origin: [f64; 3],
     /// Horizontal half widths in the plume frame.
     pub half_width: [f64; 2],
-    /// Vertical extent even when the condensation base clips the lower plume.
+    /// Fixed vertical extent of the support.
     pub height: f64,
     /// Cosine and sine of the rotation from plume to world frame.
     pub heading: [f64; 2],
@@ -51,6 +51,7 @@ impl HeapedPlume {
         local.iter().all(|x| x.abs() < 1.0).then(|| PlumeColumn {
             plume: self,
             grid: local.map(|x| (x + 1.0) * 8.0),
+            delay: crown_delay(local),
         })
     }
 }
@@ -58,6 +59,21 @@ impl HeapedPlume {
 struct PlumeColumn {
     plume: HeapedPlume,
     grid: [f64; 2],
+    delay: f64,
+}
+
+// Match weather_volume/plume_life.wgsl. The column's signed delay makes
+// adjacent crowns fill at different rates without moving their coordinates.
+fn crown_delay([x, z]: [f64; 2]) -> f64 {
+    0.13 * x - 0.08 * z - 0.14 * x * z
+}
+
+fn plume_life(profile: f64, height: f64, age: f64, delay: f64) -> f64 {
+    let updraft = height * (0.33 + delay);
+    let growth = smooth((age - updraft) / 0.16);
+    let exposed = 1.0 - profile;
+    let retreat = smooth((age - 0.63) / 0.37);
+    profile * growth * (1.0 - retreat * exposed * exposed)
 }
 
 impl PlumeColumn {
@@ -78,7 +94,8 @@ impl PlumeColumn {
         let first = sample(0) + fx * (sample(1) - sample(0));
         let second = sample(HEAPED_PLUME_SIDE)
             + fx * (sample(HEAPED_PLUME_SIDE + 1) - sample(HEAPED_PLUME_SIDE));
-        first + fz * (second - first)
+        let profile = first + fz * (second - first);
+        plume_life(profile, layer as f64 / 16.0, self.plume.age, self.delay)
     }
 
     #[expect(
@@ -165,7 +182,7 @@ impl Field {
             if growth == 0.0 {
                 continue;
             }
-            let life = (PI * age).sin().powi(2);
+            let life = smooth(age / 0.23) * smooth((1.0 - age) / 0.33);
             let strength = life * growth * share;
             let random = |stream| self.random(i, j, g, stream);
             let profile = (random(304) * PROFILE_COUNT as f64) as usize;
@@ -179,11 +196,7 @@ impl Field {
                 * (0.72 + 0.28 * mature_depth);
             let (sin, cos) = (TAU * random(301)).sin_cos();
             visit(HeapedPlume {
-                origin: [
-                    cell.centre[0],
-                    kind.base + (life - 1.0) * height,
-                    cell.centre[1],
-                ],
+                origin: [cell.centre[0], kind.base, cell.centre[1]],
                 half_width: [width, width * (0.61 + 0.32 * random(303))],
                 height,
                 heading: [cos, sin],
@@ -416,6 +429,62 @@ mod tests {
     }
 
     #[test]
+    fn fair_bank_grows_and_erodes_at_fixed_world_altitudes() {
+        let field = weather();
+        let parameters = Parameters {
+            coverage: 0.50,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        };
+        let site = [0, 2];
+        let cell = field.cell(site[0], site[1], -1);
+        let at_age = |age: f64| {
+            let time = cell.birth + cell.life * age;
+            let mut selected = None;
+            field.visit_heaped_plumes(site, time, parameters, 1.0, |plume| {
+                if (plume.age - age).abs() < 1e-10 {
+                    assert!(selected.replace(plume).is_none());
+                }
+            });
+            selected.expect("same seed-39 generation")
+        };
+        let [young, mature, old] = [0.15, 0.53, 0.86].map(at_age);
+        for phase in [young, old] {
+            assert_eq!(
+                phase.origin.map(f64::to_bits),
+                mature.origin.map(f64::to_bits)
+            );
+            assert_eq!(phase.origin[1].to_bits(), field.kind(1.0).base.to_bits());
+            assert_eq!(
+                phase.heading.map(f64::to_bits),
+                mature.heading.map(f64::to_bits)
+            );
+            assert_eq!(
+                phase.half_width.map(f64::to_bits),
+                mature.half_width.map(f64::to_bits)
+            );
+            assert_eq!(phase.height.to_bits(), mature.height.to_bits());
+            assert_eq!(phase.profile, mature.profile);
+        }
+        let [x, base, z] = mature.origin;
+        let phases = [young, mature, old].map(|p| p.column([x, z]).expect("bank centre"));
+        let [juvenile_base, mature_base, old_base] =
+            phases.each_ref().map(|p| p.at(base + 0.19 * mature.height));
+        let [juvenile_crown, mature_crown, old_crown] =
+            phases.each_ref().map(|p| p.at(base + 0.52 * mature.height));
+        // Compare within identical world coordinates before the uniform weight.
+        // Simply applying a life multiplier to a fixed profile also fails here.
+        assert!(juvenile_base > 0.05 && mature_base > 0.1);
+        assert!(mature_crown > 0.1 && juvenile_crown < 0.45 * mature_crown);
+        assert!(juvenile_base / mature_base > juvenile_crown / mature_crown + 0.15);
+        assert!(old_base > 0.0 && old_crown > 0.0);
+        assert!(old.strength * old_crown < mature.strength * mature_crown);
+        assert!(young.strength < mature.strength && old.strength < mature.strength);
+        assert!(at_age(0.001).strength < 0.001 && at_age(0.999).strength < 0.001);
+    }
+
+    #[test]
     fn regional_growth_leaves_dry_interiors_and_contiguous_wet_sites() {
         let field = weather();
         let pitch = field.profile.pitch;
@@ -448,7 +517,7 @@ mod tests {
         let cell = field.cell(0, 0, 0);
         let mut clear_neighbour = false;
         let mut occupied = 0;
-        for ix in -7..=7 {
+        for ix in -12..=12 {
             let air = [
                 cell.centre[0] + f64::from(ix) * 1050.0,
                 cell.centre[1] + 650.0,

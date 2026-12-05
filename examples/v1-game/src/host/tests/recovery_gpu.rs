@@ -407,6 +407,8 @@ fn mixed_mesh_field_keeps_its_meshes_through_gpu_replacement() {
             cooked_mesh_rows: crate::MeshRowSource::Code,
             clouds: crate::CloudSelection::Off,
             cloud_weather: crate::clouds::initial_state().parameters(),
+            #[cfg(feature = "proving")]
+            cloud_initial_time: 0.0,
             display_overlay: DisplayOverlay::Off,
             reconstruction: thrum_render::synthetic::Reconstruction::Off,
             diagnostic_clouds: false,

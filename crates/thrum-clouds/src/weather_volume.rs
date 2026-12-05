@@ -14,7 +14,11 @@ use thrum_cloud_model::{Field, HeapedForm, Profile, State, Type};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 
 pub(crate) const PASS: &str = "cloud weather volume";
-pub(crate) const READ_SHADER: &str = include_str!("weather_volume/read.wgsl");
+pub(crate) const READ_SHADER: &str = concat!(
+    include_str!("weather_volume/read.wgsl"),
+    "\n",
+    include_str!("weather_volume/plume_life.wgsl")
+);
 const MAX_LEVELS: usize = 4;
 const VIEW_HEADER_WORDS: usize = 1 + 2 * MAX_LEVELS;
 const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;

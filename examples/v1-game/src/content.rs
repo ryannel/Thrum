@@ -310,6 +310,14 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         },
         #[cfg(feature = "proving")]
         cloud_sequence,
+        #[cfg(feature = "proving")]
+        cloud_initial_time: match launch_value("THRUM_CLOUD_INITIAL_TIME") {
+            Ok(value) => value
+                .parse()
+                .map_err(|_| "THRUM_CLOUD_INITIAL_TIME must be signed weather seconds")?,
+            Err(std::env::VarError::NotPresent) => 0.0,
+            Err(error) => return Err(error.to_string()),
+        },
         clouds,
         reconstruction: selected_reconstruction(launch_value("THRUM_RECONSTRUCTION").as_deref())?,
         #[cfg(feature = "proving")]

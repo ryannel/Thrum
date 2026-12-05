@@ -5,7 +5,7 @@ mod tests;
 
 pub use column::ProceduralColumn;
 
-use crate::{Cell, Density, Field, HeapedForm, State, Type};
+use crate::{Cell, Density, Field, HeapedForm, State, Type, smooth};
 use std::cell::RefCell;
 use std::f64::consts::TAU;
 
@@ -331,7 +331,11 @@ impl Field {
         let eroding = !matches!(fidelity, Density::Uneroded);
         let heaped = self.heaped_profile(point, state.time(), parameters, state.procedural_share());
         let heaped_density = if heaped > 0.0 && eroding && self.profile.puff_erosion > 0.0 {
-            let threshold = self.heaped_threshold(point, fidelity);
+            let mut threshold = self.heaped_threshold(point, fidelity);
+            if self.heaped_form == HeapedForm::Plumes {
+                // Leave erosion strongest where the coarse profile is thin.
+                threshold *= 0.68 - 0.40 * smooth((heaped - 0.12) / 0.45);
+            }
             firm((heaped - threshold) / (1.0 - threshold))
         } else {
             firm(heaped)

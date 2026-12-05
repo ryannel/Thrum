@@ -8,6 +8,7 @@ struct PlumeColumn {
     strength: f32,
     age: f32,
     bytes: u32,
+    delay: f32,
 }
 
 fn plume_column(column: vec2<f32>, index: u32) -> PlumeColumn {
@@ -25,7 +26,7 @@ fn plume_column(column: vec2<f32>, index: u32) -> PlumeColumn {
     let height = bitcast<vec2<f32>>(transform.yw);
     let weight = select(0.0, bitcast<f32>(properties.x), all(abs(local) < vec2(1.0)));
     return PlumeColumn((local + 1.0) * (f32(PLUME_INTERVALS) * 0.5), height, weight,
-        bitcast<f32>(properties.y), geometry[index + 3u].x);
+        bitcast<f32>(properties.y), geometry[index + 3u].x, plume_crown_delay(local));
 }
 
 fn plume_byte(index: u32) -> f32 {
@@ -39,7 +40,7 @@ fn plume_layer(source: PlumeColumn, y: u32) -> f32 {
     let fraction = source.grid - vec2<f32>(lower);
     let a = mix(plume_byte(offset), plume_byte(offset + 1u), fraction.x);
     let b = mix(plume_byte(offset + PLUME_SIDE), plume_byte(offset + PLUME_SIDE + 1u), fraction.x);
-    return mix(a, b, fraction.y);
+    return plume_life(mix(a, b, fraction.y), f32(y) / f32(PLUME_INTERVALS), source.age, source.delay);
 }
 
 fn plume_at(source: PlumeColumn, height: f32) -> f32 {

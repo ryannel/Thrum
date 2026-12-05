@@ -738,7 +738,7 @@ pub(crate) fn density_and_light_source(group: u32) -> String {
          @group({group}) @binding(20) var<storage, read> weather_profiles: array<u32>;
          @group({group}) @binding(21) var<storage, read> weather_volume: WeatherVolumeView;
          {}\n{}\n{}\n{}\n{}",
-        include_str!("../weather_volume/read.wgsl"),
+        crate::weather_volume::READ_SHADER,
         include_str!("../weather_volume/density.wgsl"),
         include_str!("../weather_volume/threshold.wgsl"),
         include_str!("column.wgsl"),

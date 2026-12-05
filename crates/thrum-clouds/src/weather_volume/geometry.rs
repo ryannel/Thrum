@@ -8,7 +8,11 @@ pub(crate) type Word = [u32; 4];
 pub(crate) fn shader(source: &str, form: HeapedForm) -> String {
     let plume = form == HeapedForm::Plumes;
     let side = HEAPED_PLUME_SIDE;
-    let shared = include_str!("plume.wgsl");
+    let shared = concat!(
+        include_str!("plume.wgsl"),
+        "\n",
+        include_str!("plume_life.wgsl")
+    );
     format!(
         "{source}\nconst HEAPED_PLUMES: bool = {plume};\nconst PLUME_SIDE: u32 = {side}u;\n{shared}"
     )
