@@ -235,7 +235,11 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
         3.27 + 0.24 * eased,
         (-4.8_f32).mul_add(1.0, radius * cos),
     ];
-    let yaw = (-eye[0]).atan2(eye[2] + 4.8);
+    // Look past the close spruce as the walk ends so the shoulder fir stays in
+    // the held frame. The fixed comparison at 3.9 s keeps its original camera.
+    let toward_shoulder = ((t - 0.55) / 0.45).clamp(0.0, 1.0);
+    let look = toward_shoulder * toward_shoulder * (3.0 - 2.0 * toward_shoulder);
+    let yaw = (-eye[0]).atan2(eye[2] + 4.8) + 0.40 * look;
     let pitch = (1.81 - 1.85 * eased).atan2(radius);
     (eye, pitch, yaw)
 }
