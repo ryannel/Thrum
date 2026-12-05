@@ -6,6 +6,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
+from archive_forest_terrain import Sources
+
 SOURCE = Path(__file__).resolve().parents[1] / "examples/v1-game/assets/forest-terrain"
 spec = importlib.util.spec_from_file_location("forest_terrain_generator", SOURCE / "generate.py")
 terrain = importlib.util.module_from_spec(spec)
@@ -17,6 +19,23 @@ finally:
 
 
 class TerrainLevels(unittest.TestCase):
+    def test_motion_witness_requires_the_immediate_accepted_frames(self):
+        source = Sources.__new__(Sources)
+        source.decisions = {
+            i: {"terrain": {"selected": [[42, level, valid]]}}
+            for i, (level, valid) in enumerate(
+                [(1, 1), (0, 0), (0, 1), (0, 1), (1, 0), (1, 1)], start=10)
+        }
+        source.rows = [{"submission_id": i} for i in source.decisions]
+        tile, refine, coarsen = source.witness()
+        self.assertEqual((tile, refine["index"], coarsen["index"]), (42, 1, 4))
+
+        # A later rigid image is not evidence that the immediately accepted
+        # view restored correspondence or that its visible contour was clean.
+        source.rows.pop(2)
+        with self.assertRaisesRegex(ValueError, "no tile refined, coarsened"):
+            source.witness()
+
     def test_rock_face_wrap_and_slope(self):
         self.assertAlmostEqual(terrain.rock_texel(-0.25, 0.125),
                                terrain.rock_texel(0.75, 1.125))

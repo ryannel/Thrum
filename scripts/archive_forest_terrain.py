@@ -101,22 +101,29 @@ class Sources:
 
     def witness(self):
         events, previous = defaultdict(list), {}
-        for i, row in enumerate(self.rows):
-            draw = self.decisions.get(row["submission_id"], {}).get("terrain")
-            chosen = {patch: (level, valid) for patch, level, valid in draw["selected"]} if draw else {}
+        submissions = sorted(self.decisions)
+        exact = {row["submission_id"]: i for i, row in enumerate(self.rows)}
+        for i, submit in enumerate(submissions):
+            chosen = {patch: (level, valid)
+                      for patch, level, valid in self.decisions[submit]["terrain"]["selected"]}
             for patch, (level, valid) in chosen.items():
-                if patch not in previous or previous[patch][0] == level or i + 1 == len(self.rows):
+                if patch not in previous or previous[patch][0] == level or i + 1 == len(submissions):
                     continue
-                following = self.decisions.get(self.rows[i + 1]["submission_id"], {}).get("terrain")
-                rigid = bool(following and [patch, level, 1] in following["selected"])
-                events[patch].append(dict(index=i, before=previous[patch][0], after=level,
-                                          history_valid=bool(valid), next_history_valid=rigid))
+                following = self.decisions[submissions[i + 1]]["terrain"]
+                rigid = [patch, level, 1] in following["selected"]
+                # Inspect the immediate accepted submissions, not merely
+                # three adjacent files when the capture tap skipped a frame.
+                exact_triple = [exact.get(key) for key in submissions[i-1:i+2]]
+                index = exact.get(submit)
+                captured = index is not None and exact_triple == [index - 1, index, index + 1]
+                events[patch].append(dict(index=index if captured else None, before=previous[patch][0],
+                                          after=level, history_valid=bool(valid), next_history_valid=rigid))
             previous = chosen
         candidates = [
             (patch, a, b) for patch, pair in events.items() if len(pair) == 2
             for a, b in [pair] if a["before"] > a["after"] and
             (a["before"], a["after"]) == (b["after"], b["before"]) and
-            all(not e["history_valid"] and e["next_history_valid"] for e in pair)
+            all(e["index"] is not None and not e["history_valid"] and e["next_history_valid"] for e in pair)
         ]
         if not candidates:
             raise ValueError("no tile refined, coarsened and resumed rigid correspondence")
