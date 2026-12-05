@@ -58,20 +58,23 @@ def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
     return Path(env["CARGO_TARGET_DIR"]) / "release" / package, env
 
 
-def mac_extent(output):
+def mac_extent(output, *, window_only=False):
     binary, env = mac_binary()
     rows = []
     console = subprocess.check_output(
         ["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True, cwd=ROOT,
     )
+    settings = ("640x360",) if window_only else ("1280x720", "1920x1080", "fullscreen")
     for recipe, resolved in RECIPE.items():
-        for setting in ("1280x720", "1920x1080", "fullscreen"):
+        for setting in settings:
             arm = output / f"{recipe}-{setting}"
             arm.mkdir()
             launch = dict(env, THRUM_RECIPE=recipe, THRUM_V1_FRAMES="12", THRUM_MAC_PATTERN="1",
                           THRUM_MAC_EXTENT_PROOF=str(arm), THRUM_MAC_EXTENT_WINDOW=setting)
             if setting == "fullscreen":
                 launch = background_launch.attended(launch, built_in=True)
+            elif background_launch.display_metadata(launch):
+                launch["THRUM_WINDOW_REPORT"] = str(arm / "window.jsonl")
             run("/usr/bin/caffeinate", "-d", "-i", "-u", str(binary), env=launch, timeout=90)
             window = json.loads((arm / "window.json").read_text())
             submission = json.loads((arm / "submitted.json").read_text())
@@ -92,7 +95,7 @@ def mac_extent(output):
                 raise ValueError(f"submitted frame does not cover every backing pixel: {submission}")
             raw = arm / "submitted.rgba"
             digest = check_pixels(raw.read_bytes(), backing)
-            rows.append(dict(window=window, submission=submission, rgba_sha256=digest))
+            rows.append(dict(arm=arm.name, window=window, submission=submission, rgba_sha256=digest))
     return dict(
         target="mac-metal", rows=rows,
         console_locked='"IOConsoleLocked" = Yes' in console,
@@ -731,6 +734,8 @@ def main():
     parser.add_argument("--final", action="store_true", help="record the final manifest with the local pipeline archive")
     parser.add_argument("--paths", action="store_true", help="record the WGSL, cooked and parallel launch paths")
     parser.add_argument("--build-only", action="store_true", help="build the route's offline Metal libraries")
+    parser.add_argument("--window-only", action="store_true",
+                        help="capture the 640×360 window arm on Mac without an attended fullscreen arm")
     args = parser.parse_args()
     if args.final and (args.check != "launch" or args.paths):
         parser.error("--final requires launch and cannot be combined with --paths")
@@ -748,6 +753,8 @@ def main():
         return
     if args.target is None:
         parser.error("--target is required")
+    if args.window_only and (args.check, args.target) != ("extent", "mac-metal"):
+        parser.error("--window-only requires extent --target mac-metal")
     scratch = ROOT / "tmp"
     scratch.mkdir(exist_ok=True)
     if args.output is None:
@@ -795,7 +802,7 @@ def main():
               ("edr-identity", "mac-metal"): mac_edr_identity,
               ("edr-route", "mac-metal"): mac_edr_route,
               ("scale", "mac-metal"): mac_scale, ("scale-costs", "mac-metal"): mac_scale_costs,
-              ("extent", "mac-metal"): mac_extent, ("extent", "ios-sim"): ios_extent,
+              ("extent", "mac-metal"): lambda output: mac_extent(output, window_only=args.window_only), ("extent", "ios-sim"): ios_extent,
               ("transition", "ios-sim"): ios_transition,
               ("transition", "mac-metal"): mac_transition,
               ("configure-fault", "mac-metal"): mac_configure_fault,

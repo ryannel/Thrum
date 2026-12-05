@@ -40,7 +40,9 @@ display, route native children and watch replacements to it, and remove it when 
 When driving the native MCP server from a repository proof, start it under the same wrapper. No
 owner display or extra app is needed. A private API setup failure exits 75 before opening game UI
 and reports the operation, macOS version and how to retry. Receipts identify the display and label
-its refresh timing simulated.
+its refresh timing simulated. For a native backing-grid capture without a fullscreen arm, use
+`python3 scripts/apple_presentation.py extent --target mac-metal --window-only --output tmp/native-window-grid`.
+
 
 To use an existing screen explicitly, run
 `THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- cargo run --locked -p v1-game`.

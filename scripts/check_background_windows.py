@@ -403,8 +403,8 @@ def launchers(stage, output, observer, physical):
 def window_entrypoints(stage, output):
     entries = [
         ("window-check", "game_ui.py", ["window", "--target", "mac-metal"], "summary.json"),
-        ("window-capture", "apple_presentation.py", ["transition-capture", "--target", "mac-metal"],
-         "transition-capture.json"),
+        ("window-capture", "apple_presentation.py", ["extent", "--target", "mac-metal", "--window-only"],
+         "extent.json"),
     ]
     outputs = {}
     for label, script, args, summary in entries:
@@ -412,8 +412,8 @@ def window_entrypoints(stage, output):
         # hashes and checked traces belong in the shared evidence folder.
         path = (stage if label == "window-capture" else output) / label
         stdout = output / f"{label}.log"
-        settings = ({"THRUM_MAC_PATTERN": "1"} if label == "window-capture" else
-                    {"CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_INCREMENTAL": "0"})
+        settings = ({"CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_INCREMENTAL": "0"}
+                    if label == "window-check" else {})
         command = [sys.executable, ROOT / "scripts" / script, *args, "--output", path]
         with process(command, stdout, env=clean_env(**settings)) as run:
             assert run.wait(timeout=900) == 0, stdout
@@ -430,16 +430,12 @@ def window_entrypoints(stage, output):
             # before the occlusion admission timer used by the match.
             check_game(rows, submissions[0]["pid"], settled=False)
         if label == "window-capture":
-            for run_dir in sorted(j.parent for j in journals):
-                spool = run_dir / "frames.rgba"
-                records = [line.split() for line in (run_dir / "extents.tsv").read_text().splitlines()[1:]]
-                assert records and spool.stat().st_size == sum(int(w) * int(h) * 4 for _, w, h in records)
-                with spool.open("rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                (run_dir / "spool-sha256.txt").write_text(f"{digest}  {spool.name}\n")
-                # The check consumed its own raw spool. Retain the checked size,
-                # capture join, engine logs and digest rather than gigabytes of pixels.
-                spool.unlink()
+            for arm in record["rows"]:
+                raw = path / arm["arm"] / "submitted.rgba"
+                assert raw.stat().st_size == 4 * arm["window"]["backing"][0] * arm["window"]["backing"][1]
+                with raw.open("rb") as stream:
+                    assert hashlib.file_digest(stream, "sha256").hexdigest() == arm["rgba_sha256"]
+                raw.unlink()
             shutil.copytree(path, output / label)
         outputs[label] = {"command": list(map(str, command)), "display": ready, "summary": summary, "overrides": settings}
     assert outputs["window-check"]["display"]["name"] != outputs["window-capture"]["display"]["name"]
@@ -575,7 +571,7 @@ def unavailable(output, observer, physical):
             tools = {}
             for name, command, summary in (
                 ("match", ["session_match.py", "windowed", "--target", "mac-metal"], "match.json"),
-                ("capture", ["apple_presentation.py", "transition-capture", "--target", "mac-metal"], "capture"),
+                ("capture", ["apple_presentation.py", "extent", "--target", "mac-metal", "--window-only"], "capture"),
             ):
                 target = dest / summary
                 command = [sys.executable, ROOT / "scripts" / command[0], *command[1:], "--output", target]
