@@ -31,41 +31,7 @@ fn conservative_index_keeps_world_rays_through_the_handover() {
         return;
     };
     let site = DeviceSite::untracked(device.clone());
-    let model = Profile {
-        pitch: 4600.0,
-        period: 1800.0,
-        detail_mean: 0.5,
-        erosion: 0.0,
-        puff_fade: 300.0,
-        puff_erosion: 0.0,
-    };
-    let kind = Type {
-        base: 1600.0,
-        depth: [1450.0, 3800.0],
-        liquid_water: 0.00032,
-        droplet_radius: 12e-6,
-        deck: 0.0,
-        profile: [0.25, 0.47],
-    };
-    let field = Field::new(39, model, vec![kind; 2])
-        .expect("field")
-        .with_heaped_form(HeapedForm::Plumes);
-    let profile = WeatherVolumeProfile {
-        size: 12,
-        voxels: vec![100.0],
-        parts: [2, 1],
-        key_interval: 4,
-    };
-    let mut volume = WeatherVolume::new_with_heaped_form(
-        &site,
-        39,
-        model,
-        vec![kind; 2],
-        profile,
-        HeapedForm::Plumes,
-    )
-    .expect("shared weather");
-    volume.rebuild(1, 1);
+    let (field, mut volume) = seeded_volume(&site);
     let parameters = Parameters {
         coverage: 0.5,
         kind: 1.0,
@@ -150,6 +116,45 @@ fn conservative_index_keeps_world_rays_through_the_handover() {
     }
     assert!(expected[0] > 0.1);
     assert_eq!(expected[1].to_bits(), 0.0_f64.to_bits());
+}
+
+fn seeded_volume(site: &DeviceSite) -> (Field, WeatherVolume) {
+    let model = Profile {
+        pitch: 4600.0,
+        period: 1800.0,
+        detail_mean: 0.5,
+        erosion: 0.0,
+        puff_fade: 300.0,
+        puff_erosion: 0.0,
+    };
+    let kind = Type {
+        base: 1600.0,
+        depth: [1450.0, 3800.0],
+        liquid_water: 0.00032,
+        droplet_radius: 12e-6,
+        deck: 0.0,
+        profile: [0.25, 0.47],
+    };
+    let field = Field::new(39, model, vec![kind; 2])
+        .expect("field")
+        .with_heaped_form(HeapedForm::Plumes);
+    let profile = WeatherVolumeProfile {
+        size: 12,
+        voxels: vec![100.0],
+        parts: [2, 1],
+        key_interval: 4,
+    };
+    let mut volume = WeatherVolume::new_with_heaped_form(
+        site,
+        39,
+        model,
+        vec![kind; 2],
+        profile,
+        HeapedForm::Plumes,
+    )
+    .expect("shared weather");
+    volume.rebuild(1, 1);
+    (field, volume)
 }
 
 fn ray_depths(site: &DeviceSite, queue: &wgpu::Queue, volume: &WeatherVolume) -> [[f32; 2]; 2] {
