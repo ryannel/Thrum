@@ -435,12 +435,12 @@
       }
     },
     "WP6": {
-      "definitions": "534e280089a5d7d1195cac84166de11dc07bee314f2c71354e21c8d7f296b055",
+      "definitions": "57a53e690f7494872dc778c1678deb226cac788a0dea7686825c2fa68a135261",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner decision, 5 Dec 2026, on PLATFORM-RUNTIME-MAC WP6 (Builders can run Thrum on a chosen display while the owner work",
-        "at": "2026-12-05T12:52:06Z"
+        "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
+        "at": "2026-12-05T13:00:22Z"
       },
       "ends_stretch": true
     }
@@ -481,11 +481,15 @@
     {
       "task": "Owner decision, 5 Dec 2026, on PLATFORM-RUNTIME-MAC WP6 (Builders can run Thrum on a chosen display while the owner works): \"Tools make the hidden screen.\" WP6 is blocked (handoff .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md, branch build/platform-runtime-mac at 6daeee81e): background windows open nonactivating and never key, but macOS stops a fully covered window from drawing, so agent windows behind the owner's work can't submit frames. The owner chose: the repository's check and capture tools create a temporary virtual display themselves for each unattended run (the CGVirtualDisplay approach DeskPad and BetterDisplay use), open Thrum's windows on it, and remove it afterwards, with nothing installed by the owner. Re-plan WP6 (or add a work package) to: create and tear down the virtual display in test tooling only, never in the engine or anything shipped; target it with the existing display selector; clean it up after crashes; fall back clearly (a skipped/deferred result naming the fix) if the private API is unavailable. Record that a virtual display's refresh timing is simulated, so real-display refresh and smoothness sittings stay on the real screen. Items must be checkable unattended, e.g. the window draws and submits frames while the built-in display is fully covered, and no virtual display remains after the run.",
       "at": "2026-12-05T12:52:06Z"
+    },
+    {
+      "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-05T13:00:22Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T12:52:06Z"
+    "at": "2026-12-05T13:00:22Z"
   },
   "design_history": [
     {
