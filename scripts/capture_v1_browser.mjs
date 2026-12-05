@@ -51,8 +51,8 @@ if (!['day', 'night', 'noon', 'exit', 'sprites-field', 'sprites-scroll', 'sprite
 if (!['off', 'on'].includes(args['wasm-receipt'])) throw new Error('Invalid Wasm receipt option');
 if (!['on', 'off'].includes(args['forest-day']) ||
     (args['forest-day'] === 'on' && (args.scene !== 'exit' ||
-      args.clouds !== 'dawn-mist' || !args['route-file'] || args.control !== 'ordinary'))) {
-  throw new Error('Forest day requires the exit valley route with dawn-mist resources and ordinary controls');
+      args.clouds !== 'dawn-mist' || !args['route-file'] || args.control !== 'ordinary' || args.reconstruction !== 'taau' || args.governor !== 'off'))) {
+  throw new Error('Forest day requires the exit valley route, dawn-mist, ordinary controls and fixed-scale TAAU');
 }
 const governed = args.governor === 'on';
 const chartTake = args['chart-take'];

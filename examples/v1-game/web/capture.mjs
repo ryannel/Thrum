@@ -176,7 +176,11 @@ async function runCapture() {
     if (game.committed_tick() !== 0) fail('reconstruction witness advanced during residency');
   }
   if (!heldSetup) game.install_route(text);
-  else if (atmosphere === 'off' && !chartProof) {
+  if (forestDay) {
+    game.forest_draw_scale();
+    record.forest_render_scale_percent = 67;
+  }
+  if (heldSetup && atmosphere === 'off' && !chartProof) {
     game.set_time_of_day(witness === 'stars' ? 0 : 0.5);
     if (witness === 'stars') game.set_camera_pitch(7*Math.PI/180);
   }

@@ -960,6 +960,18 @@ impl BrowserGame {
         tick
     }
 
+    /// Select the proving ground's portable 67% internal render scale.
+    /// The submitted output keeps the route's normal viewing extent.
+    /// # Errors
+    /// Reduced scale requires a prepared temporal reconstruction scene.
+    #[cfg(feature = "proving")]
+    pub fn forest_draw_scale(&mut self) -> Result<(), JsValue> {
+        self.page
+            .shell
+            .set_render_scale(thrum_render::synthetic::RenderScale::Percent67)
+            .map_err(js_error)
+    }
+
     /// Commit authority without a draw in the forest's proving take.
     /// # Errors
     /// Returns the ordinary page clock or authoritative world error.
