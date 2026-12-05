@@ -32,6 +32,27 @@ impl EntryCounts {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>) {
+        self.entity.write(writer);
+        self.piece.write(writer);
+        self.scene.write(writer);
+        self.stays.write(writer);
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn read_image(
+        reader: &mut StateReader<'_>,
+    ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
+        use crate::runtime::image::read_data;
+        Ok(Self {
+            entity: read_data(reader)?,
+            piece: read_data(reader)?,
+            scene: read_data(reader)?,
+            stays: read_data(reader)?,
+        })
+    }
+
     pub(super) fn restore(self, state: &mut State) {
         state.entry_counts = Some(self);
         // Installation advances the count for the entry that is being rebuilt.

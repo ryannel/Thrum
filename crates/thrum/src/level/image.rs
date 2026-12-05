@@ -6,6 +6,16 @@ use super::{Catalog, LevelPiece, Piece, Recipe, SolidPiece};
 use crate::{Data, data::DataReader};
 
 impl Recipe {
+    pub(crate) fn rebuild(
+        &self,
+        tiles: &crate::Tileset,
+        content: &Catalog,
+    ) -> Result<super::Derived, StateDecodeError> {
+        super::Built::compile(self, tiles, content)
+            .map(|built| super::Derived(Arc::new(built)))
+            .map_err(|_| StateDecodeError::Invalid)
+    }
+
     /// Read the level at a committed endpoint. The active scene and the local
     /// catalog supply the validation limits. Only stable map and sheet names
     /// cross the image boundary, never a derived collision index.
@@ -54,15 +64,10 @@ impl Recipe {
 fn read_sheet(input: &mut DataReader<'_, '_>) -> Result<Arc<str>, StateDecodeError> {
     let len = u64::read(input).map_err(|_| StateDecodeError::Invalid)?;
     let len = usize::try_from(len).map_err(|_| StateDecodeError::Limit)?;
-    input.0.charge_allocation(len.saturating_mul(2))?;
-    let mut name = Vec::new();
-    name.try_reserve_exact(len)
-        .map_err(|_| StateDecodeError::Limit)?;
-    for _ in 0..len {
-        name.push(input.0.read::<1>()?[0]);
-    }
-    let valid = String::from_utf8(name).map_err(|_| StateDecodeError::Invalid)?;
-    Ok(Arc::from(valid.as_str()))
+    input.0.charge_allocation(len)?;
+    let bytes = input.0.read_slice(len)?;
+    let valid = std::str::from_utf8(bytes).map_err(|_| StateDecodeError::Invalid)?;
+    Ok(Arc::from(valid))
 }
 
 #[cfg(test)]

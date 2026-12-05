@@ -426,12 +426,21 @@ fn same_cards(cards: Option<&[ValueRef]>, other: Option<&[ValueRef]>) -> bool {
     }
 }
 
+#[cfg(feature = "multiplayer")]
+mod image;
+
 impl StateEncode for Book {
     fn encode(&self, digest: &mut Digest<'_>) {
         if self.next == 0 && self.waiting.is_empty() {
             return;
         }
         digest.bytes(b"thrum offers");
+        self.encode_entries(digest);
+    }
+}
+
+impl Book {
+    pub(crate) fn encode_entries(&self, digest: &mut Digest<'_>) {
         self.next.encode(digest);
         (self.waiting.len() as u64).encode(digest);
         for waiting in &self.waiting {
@@ -615,7 +624,7 @@ impl Book {
         })
     }
 
-    fn pending<T: Data>(&self, player: Player) -> Option<Pending<T>> {
+    pub(crate) fn pending<T: Data>(&self, player: Player) -> Option<Pending<T>> {
         let (offer, hand) = self.front(player, TypeId::of::<T>())?;
         Some(Pending {
             offer: offer.id,
@@ -1035,6 +1044,13 @@ unsafe impl<T: Data> Param for Offers<'_, T> {
     type Item<'a> = Offers<'a, T>;
     fn describe(name: &str, list: &mut ParameterList) {
         list.writer::<Book>(name);
+        #[cfg(feature = "multiplayer")]
+        list.0.2.push((
+            crate::runtime::image::ValueKind::Offer,
+            T::SCHEMA_ID,
+            TypeId::of::<T>(),
+            crate::runtime::image::read_value::<T>,
+        ));
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.book.clone_from(&context.candidate.state.offers);

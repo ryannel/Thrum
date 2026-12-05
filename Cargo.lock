@@ -3566,6 +3566,7 @@ dependencies = [
  "thrum-render",
  "thrum-sim2d",
  "thrum-test-support",
+ "thrum-transport",
  "thrum-ui",
  "wasm-bindgen",
  "wasm-bindgen-futures",

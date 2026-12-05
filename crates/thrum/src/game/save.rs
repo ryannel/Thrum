@@ -895,9 +895,49 @@ impl Assembly {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn read_image(
+        reader: &mut thrum_core::profile::StateReader<'_>,
+        decoders: &[Decoder],
+    ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
+        use crate::runtime::image::{read_count, read_index, text};
+        use thrum_core::profile::StateDecodeError;
+        let name = text(reader)?;
+        let slot = text(reader)?;
+        let max = decoders
+            .iter()
+            .find(|entry| entry.name == name)
+            .ok_or(StateDecodeError::Invalid)?
+            .max;
+        let total = read_index(reader)?;
+        if total > max {
+            return Err(StateDecodeError::Limit);
+        }
+        if total == 0 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let length = read_count::<u8>(reader, total.saturating_sub(1))?;
+        let data = reader.read_slice(length)?;
+        reader.charge_allocation(
+            name.len()
+                .checked_add(slot.len())
+                .ok_or(StateDecodeError::Limit)?,
+        )?;
+        Ok(Self {
+            name: name.into(),
+            slot: slot.into(),
+            total,
+            bytes: SlotBytes(data.to_vec()),
+        })
+    }
+
     pub(crate) fn encode(&self, digest: &mut thrum_core::profile::Digest<'_>) {
-        use thrum_core::profile::StateEncode;
         digest.bytes(b"thrum restore");
+        self.encode_payload(digest);
+    }
+
+    pub(crate) fn encode_payload(&self, digest: &mut thrum_core::profile::Digest<'_>) {
+        use thrum_core::profile::StateEncode;
         (self.name.len() as u64).encode(digest);
         digest.bytes(self.name.as_bytes());
         (self.slot.len() as u64).encode(digest);

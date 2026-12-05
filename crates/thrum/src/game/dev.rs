@@ -19,6 +19,13 @@ use crate::{
 
 const MAX_PENDING_ACTIONS: usize = 1024;
 
+#[cfg(feature = "multiplayer")]
+#[derive(Clone, Copy)]
+pub(super) enum Access {
+    Solo,
+    MatchReadOnly,
+}
+
 impl TestGame {
     /// Connect a windowless development game to the tool's loopback address.
     ///
@@ -332,6 +339,23 @@ impl TestGame {
     }
 
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Value> {
+        #[cfg(feature = "multiplayer")]
+        if matches!(self.dev_access, Access::MatchReadOnly)
+            && matches!(
+                request,
+                Request::SetComponent { .. }
+                    | Request::SetResource { .. }
+                    | Request::Spawn { .. }
+                    | Request::Despawn { .. }
+                    | Request::SetSetting { .. }
+                    | Request::Input { .. }
+                    | Request::Pause
+                    | Request::Resume
+                    | Request::Step { .. }
+            )
+        {
+            return Err(Error::invalid("dev link", "read-only in a match"));
+        }
         match request {
             Request::Picture => Err(Error::invalid(
                 "dev picture",

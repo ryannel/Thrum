@@ -310,6 +310,13 @@ impl Parameter {
 pub(crate) struct Signature(
     pub(crate) Vec<Parameter>,
     pub(crate) Vec<(TypeId, &'static str, usize, crate::runtime::DecodeValue)>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate)  Vec<(
+        crate::runtime::image::ValueKind,
+        u128,
+        TypeId,
+        crate::runtime::image::ReadValue,
+    )>,
 );
 
 impl Signature {
