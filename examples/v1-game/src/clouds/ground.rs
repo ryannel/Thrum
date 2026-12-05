@@ -220,7 +220,9 @@ pub(crate) fn for_content(
     let fog = if forest {
         // Resolve the elongated wisps in the near volume rather than
         // substituting the mean density for every sample in the valley.
-        fog.with_noise_stretch([2.4, 0.46])?
+        // The small filaments evolve on the weather clock. The footprint
+        // still travels with the world wind and cools with the solar clock.
+        fog.with_noise_stretch([2.4, 0.46])?.with_noise_rate(32.0)?
     } else {
         fog
     };

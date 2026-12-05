@@ -123,7 +123,9 @@ fn replay_matches_through_f1_pause_hold_and_jump() {
 #[test]
 fn refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only() {
     let mut day = initial(0.0);
-    let ground = super::ground_support::table(vec![super::ground_support::row(); 2]);
+    let ground = super::ground_support::table(vec![super::ground_support::row(); 2])
+        .with_noise_rate(32.0)
+        .expect("valid fog noise rate");
     let attempt = |day: &mut ForestDay, tick, change, sun| {
         day.step(tick, DT, &[DayEdit { tick, change }], Some(&ground), |_| {
             sun
@@ -141,9 +143,14 @@ fn refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only() {
     assert_eq!(day, before);
     attempt(&mut day, 1, DayChange::LowMist(true), -12.0).expect("valid forest replay fixture");
     let cooling = day.clouds().ground().cooling();
+    let noise_before_hold = ground.noise_time(day.clouds().time());
     assert!(cooling > 0.0);
     attempt(&mut day, 2, DayChange::Hold(true), -12.0).expect("valid forest replay fixture");
     close(day.clouds().ground().cooling(), cooling);
+    close(
+        ground.noise_time(day.clouds().time()) - noise_before_hold,
+        32.0 * DT,
+    );
     attempt(&mut day, 3, DayChange::Jump(0.5), 50.0).expect("valid forest replay fixture");
     close(day.clouds().ground().cooling(), cooling);
     attempt(&mut day, 4, DayChange::Hold(false), 50.0).expect("valid forest replay fixture");

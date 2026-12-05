@@ -266,7 +266,7 @@ impl GroundField {
     /// Update the frame inputs from a committed weather state and display travel.
     pub fn upload(&mut self, queue: &wgpu::Queue, state: &State, travel: [f64; 2]) {
         self.parameters.travel = travel.map(|value| value as f32);
-        self.parameters.time = state.time() as f32;
+        self.parameters.time = self.fog.noise_time(state.time()) as f32;
         for (index, (gpu, row)) in self.table.iter_mut().zip(self.fog.rows()).enumerate() {
             gpu.optics[1] = state.ground().amount(index, row.radiative) as f32;
         }

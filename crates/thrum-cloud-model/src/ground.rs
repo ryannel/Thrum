@@ -279,6 +279,7 @@ pub struct Ground {
     pub(crate) rows: Vec<Fog>,
     profile: GroundProfile,
     noise_stretch: [f64; 2],
+    noise_rate: f64,
 }
 
 impl Ground {
@@ -305,6 +306,7 @@ impl Ground {
             rows,
             profile,
             noise_stretch: [1.0; 2],
+            noise_rate: 1.0,
         })
     }
 
@@ -327,6 +329,24 @@ impl Ground {
     #[must_use]
     pub fn noise_stretch(&self) -> [f64; 2] {
         self.noise_stretch
+    }
+
+    /// Scale the internal shape evolution, not the bank's world-space wind
+    /// transport or the condensate's solar cooling.
+    /// # Errors
+    /// Refuses non-finite multipliers and values outside 0.125 to 64.
+    pub fn with_noise_rate(mut self, multiplier: f64) -> Result<Self, Error> {
+        if !(0.125..=64.0).contains(&multiplier) {
+            return Err(Error::Invalid);
+        }
+        self.noise_rate = multiplier;
+        Ok(self)
+    }
+
+    /// Time input to the fog noise, using the same clock on CPU and GPU.
+    #[must_use]
+    pub fn noise_time(&self, weather_seconds: f64) -> f64 {
+        weather_seconds * self.noise_rate
     }
 
     /// The authored rows in the same order as the state's amounts.
@@ -416,7 +436,8 @@ impl Ground {
                 [
                     air[0] / r.noise_scale / self.noise_stretch[0],
                     point[1] / r.noise_scale,
-                    air[1] / r.noise_scale / self.noise_stretch[1] + state.time() / 1000.0,
+                    air[1] / r.noise_scale / self.noise_stretch[1]
+                        + self.noise_time(state.time()) / 1000.0,
                 ],
                 70,
             ),
