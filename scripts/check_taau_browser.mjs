@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 
 export const taauCases = ['taau-reveal', 'taau-light'];
 
-export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, waitFor }) {
+export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, waitFor, unloadGamePage }) {
   // The same WGSL and record declarations included by the engine's shader registry.
   const source = path.join(repo, 'crates/thrum-render/src');
   const code = (await Promise.all(['records/reconstruction.wgsl', 'records/exposure.wgsl',
@@ -39,6 +39,9 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
       throw new Error(`Incomplete hardware fixture matrix (see ${output})`);
     }
     if (record.failures.length) throw new Error(`${record.failures.join('; ')} (see ${output})`);
+    // Let the renderer retire its WebGPU document before closing the target.
+    // A close request alone can race the browser's subsequent shutdown.
+    await unloadGamePage(cdp, sessionId, timeout);
     return { case: mode, target: record.target, commit: record.commit, shader: record.shader, runs: record.runs.length };
   } finally { await cdp.call('Target.closeTarget', { targetId }); }
 }
@@ -270,5 +273,8 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
       }
     }
     return { adapter: { vendor: adapter.info.vendor, architecture: adapter.info.architecture }, runs, failures };
-  } finally { d.destroy(); }
+  } finally {
+    d.destroy();
+    await d.lost;
+  }
 }

@@ -2793,7 +2793,9 @@ async function main() {
       }, output));
     }
     for (const mode of modes) {
-      if (taauCases.includes(mode)) results.push(await qualifyTaau({ cdp, origin: serving.origin, output, mode, repo, timeout: args['timeout-ms'], waitFor }));
+      if (taauCases.includes(mode)) results.push(await qualifyTaau({
+        cdp, origin: serving.origin, output, mode, repo, timeout: args['timeout-ms'], waitFor, unloadGamePage,
+      }));
       else if (mode === 'governor') results.push(await qualifyGovernor(cdp, serving.origin, output, files.get('/v1_game_bg.wasm')));
       else if (mode === 'extent') results.push(await qualifyExtent(cdp, serving.origin, output, args['timeout-ms'], files.get('/v1_game_bg.wasm')));
       else if (mode === 'shipping-boundary') results.push(await checkShippingBoundary(cdp, serving.origin, args['timeout-ms'], files.get('/v1_game_bg.wasm')));
