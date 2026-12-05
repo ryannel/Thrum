@@ -1,10 +1,10 @@
 {
   "module": "SHOWCASE",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/SHOWCASE/design-review.md",
-    "commit": "fdbaf73eb829825bddc84009c1f1866cf50c8375",
-    "hash": "7482c37b3bc067a3fe558e59ac062e445e27ca2c40f07ee258cc52fbadaa6530",
+    "commit": "e9f46fede5021c5513af67fe95e63c6af7470a1b",
+    "hash": "e02dd334d5601f8cfbf59d8c3c748e1572e4d544f15dab050cc373935becdc36",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 97651,
-      "cached": 2325632,
-      "output": 8325,
+      "input": 45007,
+      "cached": 287104,
+      "output": 2312,
       "turns": 1
     },
-    "at": "2026-12-05T08:29:32Z"
+    "at": "2026-12-05T08:38:14Z"
   },
   "work_packages": {
     "WP5": {
@@ -1964,6 +1964,29 @@
         "WP16",
         "WP17"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/SHOWCASE/design-review-29.md",
+      "commit": "fdbaf73eb829825bddc84009c1f1866cf50c8375",
+      "hash": "7482c37b3bc067a3fe558e59ac062e445e27ca2c40f07ee258cc52fbadaa6530",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 97651,
+        "cached": 2325632,
+        "output": 8325,
+        "turns": 1
+      },
+      "at": "2026-12-05T08:29:32Z"
     }
   ]
 }
