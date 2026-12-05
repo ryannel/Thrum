@@ -1,3 +1,8 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rule parameters are passed by value"
+)]
+
 use super::rules;
 use thrum::{TestGame, prelude::*};
 

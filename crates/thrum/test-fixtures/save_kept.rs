@@ -1,5 +1,10 @@
-use super::*;
-use thrum::{TestGame, TestSetup};
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rule parameters are passed by value"
+)]
+
+use super::{BAT, CELL, ELITE_BAT, GEM, Gem, Health, Shot, prefabs};
+use thrum::{TestGame, TestSetup, prelude::*};
 
 #[derive(Scene, Default)]
 struct Room;
@@ -207,7 +212,6 @@ fn run() -> Result {
     Ok(())
 }
 
-#[expect(clippy::type_complexity, reason = "a minimal saved fixture readback")]
 fn inspect(
     game: &mut TestGame,
     hero: Entity,
@@ -251,6 +255,10 @@ fn inspect(
     )
 }
 
+#[expect(
+    clippy::print_stdout,
+    reason = "the fixture reports the encoded size to its test"
+)]
 pub(super) fn prove() -> Result {
     run()?;
     incompatible_prefab_names()?;

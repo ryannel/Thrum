@@ -26,6 +26,9 @@ def write(path, value):
 def new_one_file(tool, log, work, env, name, source):
     game = work / name
     run(log, [tool, "new", game, "--template", "2d"], work, env)
+    # Seed dependency resolution from the candidate's lock, including the
+    # wasm-bindgen version used by this project's installed browser tool.
+    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     for path in (game / "src").glob("*.rs"):
         path.unlink()
     shutil.rmtree(game / "assets", ignore_errors=True)
