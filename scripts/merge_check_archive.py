@@ -18,6 +18,7 @@ import time
 import uuid
 
 
+
 COMMAND = "THRUM_MERGE_VERIFY=1 ./dev check"
 PLANS = "docs/plans/"
 MAIN = "refs/remotes/origin/main"
@@ -34,6 +35,27 @@ SETTINGS_EXCLUSION = "settings-only push"
 PLAN_PUSH_EXCLUSION = "plan-only push"
 # Orchestrate writes command starts and lock times rounded to tenths.
 LEDGER_PRECISION = 0.05
+
+
+def archive_inherited_fds():
+    """The collector is copied as one file, so keep its lease handoff self-contained."""
+    fds = []
+    for key in ("ORCHESTRATE_ATTEMPT_FD", "THRUM_VERIFICATION_FD"):
+        try:
+            fd = int(os.environ[key])
+            os.fstat(fd)
+        except (KeyError, ValueError, OSError):
+            continue
+        fds.append(fd)
+    return tuple(set(fds))
+
+
+def archive_admission_info():
+    try:
+        value = json.loads(os.pread(int(os.environ["THRUM_VERIFICATION_FD"]), 65536, 0))
+        return value if value.get("token") == os.environ.get("THRUM_VERIFICATION_TOKEN") else {}
+    except (KeyError, ValueError, OSError):
+        return {}
 
 
 def digest(text):
@@ -134,7 +156,7 @@ def capture(command, streams, samples):
     signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
     previous = {sig: signal.signal(sig, stop) for sig in signals}
     try:
-        child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        child = subprocess.Popen(command, pass_fds=archive_inherited_fds(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if interrupted:
             child.terminate()
         next_sample = time.monotonic() + 15
@@ -193,7 +215,7 @@ def capture(command, streams, samples):
             signal.signal(sig, handler)
 
 
-def run(command):
+def run(command, label=COMMAND):
     """Wrap cache admission, the ordinary check and maintenance in one archive."""
     root = Path.cwd()
     began = time.time()
@@ -207,6 +229,8 @@ def run(command):
             (archive / "opened").touch(exist_ok=False)
         record = start_record(root)
         record["started_s"] = began
+        record["command"] = label
+        record["admission"] = archive_admission_info()
         directory = archive / f".{record['id']}.partial"
         directory.mkdir()
         write_json(directory / "record.json", record)
@@ -217,7 +241,7 @@ def run(command):
         for stream in streams.values():
             with contextlib.suppress(OSError):
                 stream.close()
-        return subprocess.call(command)
+        return subprocess.call(command, pass_fds=archive_inherited_fds())
     try:
         spawn_collector(common, archive)
     except OSError as error:
@@ -519,28 +543,32 @@ def observe_memos(checks, archive, keys, observed_s, *, flush=False):
     versions = archive / "memos"
     versions.mkdir(exist_ok=True)
     for key in keys - {None, "changed"}:
-        path = checks / f"{key}-{digest(COMMAND)[:16]}.json"
-        try:
-            with path.open() as handle:
-                modified = os.fstat(handle.fileno()).st_mtime
-                memo = json.load(handle)
-                if modified != os.fstat(handle.fileno()).st_mtime:
-                    continue
-        except (FileNotFoundError, json.JSONDecodeError):
-            continue
-        if memo.get("exit") != 0 or memo.get("command") != COMMAND or not memo.get("stdout"):
-            continue
-        # Unique output paths identify a memo version across polls. Orchestrate
-        # writes a memo for a timed invocation once and never rewrites a hit.
-        saved = versions / f"{digest(memo['stdout'])}.json"
-        old = read_json(saved)
-        if old and (old["memo"] != memo or old["written_s"] != modified):
-            raise ValueError(f"memo version changed for {memo['stdout']}")
-        if old and not flush and observed_s - old["observed_through_s"] < 30:
-            continue
-        write_json(saved, {"memo": memo, "written_s": modified,
-                           "observed_from_s": old["observed_from_s"] if old else observed_s,
-                           "observed_through_s": observed_s})
+        for path in checks.glob(f"{key}-{digest(COMMAND)[:16]}*.json"):
+            try:
+                with path.open() as handle:
+                    modified = os.fstat(handle.fileno()).st_mtime
+                    memo = json.load(handle)
+                    if modified != os.fstat(handle.fileno()).st_mtime:
+                        continue
+            except (FileNotFoundError, json.JSONDecodeError):
+                continue
+            if memo.get("exit") != 0 or memo.get("command") != COMMAND or not memo.get("stdout"):
+                continue
+            context = memo.get("verification_context")
+            suffix = "-" + digest(json.dumps(context, sort_keys=True))[:16] if context is not None else ""
+            if path.name != f"{key}-{digest(COMMAND)[:16]}{suffix}.json":
+                continue
+            # Unique output paths identify a memo version across polls. Orchestrate
+            # writes a memo for a timed invocation once and never rewrites a hit.
+            saved = versions / f"{digest(memo['stdout'])}.json"
+            old = read_json(saved)
+            if old and (old["memo"] != memo or old["written_s"] != modified):
+                raise ValueError(f"memo version changed for {memo['stdout']}")
+            if old and not flush and observed_s - old["observed_through_s"] < 30:
+                continue
+            write_json(saved, {"memo": memo, "written_s": modified,
+                               "observed_from_s": old["observed_from_s"] if old else observed_s,
+                               "observed_through_s": observed_s})
 
 
 def activation_window(archive, name=WINDOWS[0]):

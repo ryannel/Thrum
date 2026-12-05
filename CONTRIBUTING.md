@@ -235,8 +235,14 @@ merge doesn't wait for any of them.
 `cargo test -p <package> --test it <file>::` also runs one file's tests, but in one process on several threads,
 not side by side as the check runs them.
 
-**Reading the times the check prints.** The exact-baseline guard, repository guards and most script
-suites run in order beside the workspace Cargo steps. The external game rules suite runs in parallel
+On this Mac, broad `./dev check` and `./dev check-all` commands share one FIFO admission slot
+before Cargo bootstrap and cache selection. The slot stays owned until delegated tests finish.
+Waiting is recorded separately from execution and does not consume a test's runtime limit. Focused
+replays keep their existing scheduling. A checkout changed while waiting is not checked as its
+earlier candidate; the command returns an unjudged result so its caller can submit the current work.
+
+**Reading the times the check prints.** The exact-baseline guard and repository guards run first, so a failed guard stops before
+the expensive lanes start. Script suites run beside the workspace Cargo steps. The external game rules suite runs in parallel
 with its own build directory. Each lane reports its result before the check returns. Step times can
 overlap, so use the reported total for elapsed wall time. The check prints these figures on every run.
 

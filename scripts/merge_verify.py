@@ -12,6 +12,7 @@ import sys
 import tempfile
 import tomllib
 
+import verification_admission
 import merge_check_archive
 
 
@@ -62,9 +63,13 @@ def say(message):
 def check_environment(root, env):
     if env.get("THRUM_MERGE_CACHE") == "0":
         raise Unavailable("disabled by THRUM_MERGE_CACHE=0")
-    if any(key.startswith("THRUM_") and key not in ("THRUM_MERGE_CACHE", "THRUM_REQUIRE_GPU", "THRUM_PYTHON")
+    if any(key.startswith("THRUM_") and key not in ("THRUM_MERGE_CACHE", "THRUM_REQUIRE_GPU", "THRUM_PYTHON",
+                                                     "THRUM_VERIFICATION_FD", "THRUM_VERIFICATION_TOKEN",
+                                                     "THRUM_VERIFICATION_LEASE")
            for key in env):
         raise Unavailable("explicit Thrum check input override")
+    if any(key.startswith("THRUM_VERIFICATION_") for key in env) and not verification_admission.owns():
+        raise Unavailable("unverified broad-check lease")
     # These overrides can redirect worktree inputs or build outputs. A relative
     # search path can also resolve a different tool after changing directories.
     git_overrides = git(root, "rev-parse", "--local-env-vars").decode().splitlines()
@@ -502,7 +507,7 @@ def cached_check(root, env, common):
             fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise Unavailable("busy") from error
-        lease_fds = (lease.fileno(),)
+        lease_fds = (lease.fileno(), *verification_admission.inherited_fds())
         base = prepare_checkout(root, checkout, common, commit, lease_fds)
         incomplete = cache / "incomplete"
         if incomplete.exists():

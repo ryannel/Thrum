@@ -252,6 +252,33 @@ fn weight(args: &mut Vec<String>) -> Result<usize, Box<dyn std::error::Error>> {
     Ok(weight)
 }
 
+/// Detached supervisors and tests retain candidate and broad-check ownership themselves.
+/// Opening the shared leases before spawn overlaps their parent's ownership.
+fn verification_leases() -> io::Result<Vec<File>> {
+    let mut leases = Vec::new();
+    for key in ["ORCHESTRATE_ATTEMPT_LEASE", "THRUM_VERIFICATION_LEASE"] {
+        let Some(path) = std::env::var_os(key) else {
+            continue;
+        };
+        let lease = OpenOptions::new().read(true).write(true).open(path)?;
+        lease.lock_shared()?;
+        if key == "THRUM_VERIFICATION_LEASE" {
+            use std::io::Read;
+            let mut text = String::new();
+            (&lease).read_to_string(&mut text)?;
+            let value: serde_json::Value = serde_json::from_str(&text)?;
+            if value["token"].as_str() != std::env::var("THRUM_VERIFICATION_TOKEN").ok().as_deref()
+            {
+                return Err(io::Error::other(
+                    "broad verification lease identity changed",
+                ));
+            }
+        }
+        leases.push(lease);
+    }
+    Ok(leases)
+}
+
 pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     let parent = parent_pid();
     let case = case_name(command);
@@ -259,7 +286,12 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     // Nextest can kill its wrapper without warning. Keep the execution deadline
     // and lease in a separate process group that survives that loss.
     // Keep the same command marker so the retry observer skips both launchers.
-    let mut supervisor = Command::new(std::env::current_exe()?)
+    let ownership = verification_leases()?;
+    let mut supervisor = Command::new(std::env::current_exe()?);
+    for lease in &ownership {
+        inherit_lease(&mut supervisor, lease);
+    }
+    let mut supervisor = supervisor
         .args(["__merge-first", "--supervise"])
         .arg(std::process::id().to_string())
         .args(command)
@@ -308,6 +340,7 @@ fn admission_weight(configured: usize, retry: bool) -> usize {
 
 pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::TaskResult {
     let case = case_name(command);
+    let ownership = verification_leases()?;
     trap_cancellation().map_err(|error| case_error(&case, "sigaction (supervisor)", &error))?;
     let (program, args) = command
         .split_first()
@@ -345,6 +378,9 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
         }
     }
     inherit_lease(&mut command, &lease);
+    for owner in &ownership {
+        inherit_lease(&mut command, owner);
+    }
     if interrupted(wrapper) {
         return Err(format!("{case}: test wrapper exited before execution").into());
     }
