@@ -127,4 +127,5 @@ engine pixels and the input that selected them.
 
 The [Mac shot launcher](../scripts/game_sdk_permission.swift) records the responsible application's
 read-only Screen Recording preflight before and after the command.
-The [Mac window input driver](../scripts/game_sdk_window.swift) sends the game’s test keys to its process.
+The outside-game driver sends test keys to the native proof window through its command file.
+Only the separate attended system cursor-lock proof uses the [Mac activation helper](../scripts/game_sdk_window.swift).
