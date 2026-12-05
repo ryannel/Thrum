@@ -1884,6 +1884,7 @@ impl SceneContribution for CookedAssets {
                         .sum::<u64>();
                     // The shared fallback normal, ORM and emissive texels are three RGBA8 texels.
                     stats.mesh_lod_material_bytes = bound.lod_binding_bytes() + textures + 12;
+                    stats.staged_mesh_table_bytes = set.staged_mesh_table_bytes;
                 }
                 stats.drawn_device_generation = Some(live.generation);
                 stats.swaps.push(SwapRecord {

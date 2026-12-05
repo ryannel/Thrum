@@ -122,6 +122,7 @@ pub(crate) struct ResidentSet {
     pub(crate) texture_profile: Option<Profile>,
     pub(crate) volume_profile: Option<Profile>,
     pub(crate) products: Vec<ContentHash>,
+    pub(crate) staged_mesh_table_bytes: u64,
 }
 
 #[derive(Clone)]
@@ -809,6 +810,7 @@ impl Loader {
             texture_profile,
             volume_profile,
             products: Vec::new(),
+            staged_mesh_table_bytes: 0,
         };
         if let Some(rows) = &self.config.rows {
             let shown = rows
@@ -962,13 +964,8 @@ impl Loader {
                 set.row_base_colours.push(binding);
             }
         }
-        let mesh_table_bytes = plan.mesh_table_bytes;
+        set.staged_mesh_table_bytes = plan.mesh_table_bytes;
         let (upload, filler) = plan.finish(&self.ring)?;
-        if !self.config.mesh_lods.is_empty() {
-            report(&self.stats, &self.stop, |stats| {
-                stats.staged_mesh_table_bytes = mesh_table_bytes;
-            });
-        }
         Ok((set, upload, filler))
     }
 
