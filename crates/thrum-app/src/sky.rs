@@ -48,8 +48,8 @@ use std::{
 #[cfg(target_os = "macos")]
 use std::time::Instant;
 use thrum_asset_gpu::MaterialOutcome;
+pub use thrum_asset_gpu::{AnimationSample, CookedMaterial, MeshPlacement, SkinnedPlacement};
 use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedStats, MaterialHook, MaterialReadError};
-pub use thrum_asset_gpu::{CookedMaterial, MeshPlacement};
 mod scene_controls;
 pub use scene_controls::SceneControls;
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -1130,6 +1130,36 @@ impl SkyGame {
         initial: Option<(&str, &str)>,
         textures: &[&str],
     ) -> Result<(Self, thrum_asset_gpu::ProductLease), CookedSetupError> {
+        let (game, lease, _) =
+            self.with_cooked_draws(meshes, Vec::new(), false, initial, textures)?;
+        Ok((game, lease))
+    }
+
+    /// Draw skinned and static meshes from one cooked publication. The animation observations
+    /// are available to proof scenes without inspecting the host's internal buffers.
+    ///
+    /// # Errors
+    /// Returns the same asset and placement errors as [Self::with_meshes].
+    pub fn with_skinned_meshes(
+        self,
+        meshes: Vec<MeshPlacement>,
+        skins: Vec<SkinnedPlacement>,
+        isolate_skin_draw: bool,
+    ) -> Result<(Self, Arc<Mutex<CookedStats>>), CookedSetupError> {
+        let (game, _, stats) =
+            self.with_cooked_draws(meshes, skins, isolate_skin_draw, None, &[])?;
+        Ok((game, stats))
+    }
+
+    fn with_cooked_draws(
+        self,
+        meshes: Vec<MeshPlacement>,
+        skins: Vec<SkinnedPlacement>,
+        isolate_skin_draw: bool,
+        initial: Option<(&str, &str)>,
+        textures: &[&str],
+    ) -> Result<(Self, thrum_asset_gpu::ProductLease, Arc<Mutex<CookedStats>>), CookedSetupError>
+    {
         #[cfg(not(target_arch = "wasm32"))]
         let source: thrum_asset_gpu::CookedSource = cooked_store(std::env::var_os(STORE_VARIABLE))
             .map_err(CookedSetupError::Store)?
@@ -1145,6 +1175,8 @@ impl SkyGame {
             .join(", ");
         let status_names = names.clone();
         let mut config = CookedConfig::new(source, meshes);
+        config.skinned = skins;
+        config.isolate_skin_draw = isolate_skin_draw;
         config.leased = textures
             .iter()
             .map(|name| thrum_asset_gpu::LeaseRequest {
@@ -1167,6 +1199,7 @@ impl SkyGame {
             });
         }
         let kept = Arc::clone(&stats);
+        let observation = Arc::clone(&stats);
         let mut shown = 0;
         let mut game =
             self.with_contribution(Box::new(assets), move || match cooked_status(&stats) {
@@ -1208,11 +1241,11 @@ impl SkyGame {
                 })
         }));
         #[cfg(target_arch = "wasm32")]
-        return Ok((game, lease));
+        return Ok((game, lease, observation));
         #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(path) = std::env::var_os(MATERIAL_VARIABLE).map(PathBuf::from) else {
-                return Ok((game, lease));
+                return Ok((game, lease, observation));
             };
             let reload = material.clone();
             #[cfg(target_os = "macos")]
@@ -1237,7 +1270,7 @@ impl SkyGame {
                 game.reload_files = vec![watched];
                 game
             };
-            Ok((game, lease))
+            Ok((game, lease, observation))
         }
     }
 

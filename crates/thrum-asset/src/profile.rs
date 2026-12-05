@@ -15,6 +15,12 @@ pub enum ProductKind {
     Sound,
     /// Compressed 48 kHz music.
     Music,
+    /// Ordered skeletal bind hierarchy.
+    Skeleton,
+    /// Bind geometry with normalized joint influences.
+    Skin,
+    /// Local skeletal animation.
+    AnimationClip,
 }
 
 impl ProductKind {
@@ -28,6 +34,9 @@ impl ProductKind {
             Self::Font => 5,
             Self::Sound => 6,
             Self::Music => 7,
+            Self::Skeleton => 8,
+            Self::Skin => 9,
+            Self::AnimationClip => 10,
         }
     }
 
@@ -41,6 +50,9 @@ impl ProductKind {
             5 => Some(Self::Font),
             6 => Some(Self::Sound),
             7 => Some(Self::Music),
+            8 => Some(Self::Skeleton),
+            9 => Some(Self::Skin),
+            10 => Some(Self::AnimationClip),
             _ => None,
         }
     }

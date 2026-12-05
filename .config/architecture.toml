@@ -267,6 +267,10 @@ allowed_workspace_dependencies = ["thrum-app"]
 manifest = "examples/mirror/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-render", "thrum-test-support"]
 
+[packages.fauna-clearing]
+manifest = "examples/clearing/Cargo.toml"
+allowed_workspace_dependencies = ["mirror-scene", "thrum-app", "thrum-asset-gpu", "thrum-render"]
+
 [packages.thrum-stones]
 manifest = "examples/stones/Cargo.toml"
 # G6 creator trial: the first fresh-agent scene (a stone circle at dawn), ported to the kit.

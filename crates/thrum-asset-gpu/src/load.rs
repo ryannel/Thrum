@@ -20,6 +20,10 @@ use thrum_asset::{AssetStore, HeadWatcher, Manifest};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::CookedSource;
 use crate::mesh_upload::MeshUpload;
+use crate::skin::resident::Resident as SkinResident;
+use thrum_asset::animation::{Clip, Skeleton, Skin, SkinnedProduct};
+
+type SkinHashes = [ContentHash; 3];
 #[cfg(not(target_arch = "wasm32"))]
 use crate::staging::Progress;
 use crate::staging::{Bytes, Filler, StagedUpload, StagingPlan, StagingRing};
@@ -122,6 +126,7 @@ pub(crate) struct ResidentSet {
     pub(crate) leased: Vec<(ContentHash, ContentHash, Profile, Arc<GpuTexture>)>,
     pub(crate) generation: u64,
     pub(crate) meshes: Vec<ResidentPlacement>,
+    pub(crate) skins: Vec<(SkinHashes, ContentHash, Arc<SkinResident>, Arc<GpuTexture>)>,
     pub(crate) volume: Option<(ContentHash, Arc<GpuTexture>)>,
     pub(crate) texture_profile: Option<Profile>,
     pub(crate) volume_profile: Option<Profile>,
@@ -282,6 +287,7 @@ pub(crate) struct Confirmed {
     fonts: HashMap<ContentHash, Arc<GpuTexture>>,
     row_base_colours: HashMap<ContentHash, RowBaseColour>,
     meshes: HashMap<ContentHash, Arc<GpuMesh>>,
+    skins: HashMap<SkinHashes, Arc<SkinResident>>,
     textures: HashMap<ContentHash, Arc<GpuTexture>>,
     details: HashMap<ContentHash, ResidentDetail>,
 }
@@ -582,6 +588,10 @@ impl Loader {
         if let Some((hash, volume)) = &set.volume {
             next.textures.insert(*hash, Arc::clone(volume));
         }
+        for (hashes, texture_hash, skin, texture) in &set.skins {
+            next.skins.insert(*hashes, Arc::clone(skin));
+            next.textures.insert(*texture_hash, Arc::clone(texture));
+        }
         for binding in set.row_base_colours.iter().flatten() {
             next.textures
                 .insert(binding.hash, Arc::clone(&binding.texture));
@@ -835,6 +845,7 @@ impl Loader {
             leased: Vec::new(),
             generation: head.generation,
             meshes: Vec::new(),
+            skins: Vec::new(),
             volume: None,
             texture_profile,
             volume_profile,
@@ -953,8 +964,77 @@ impl Loader {
                 set.row_base_colours.push(binding);
             }
         }
+        self.prepare_skins(source, confirmed, &mut set, &mut textures, &mut plan)?;
         let (upload, filler) = plan.finish(&self.ring)?;
         Ok((set, upload, filler))
+    }
+
+    fn prepare_skins(
+        &self,
+        source: Source<'_>,
+        confirmed: &Confirmed,
+        set: &mut ResidentSet,
+        textures: &mut HashMap<ContentHash, Arc<GpuTexture>>,
+        plan: &mut StagingPlan,
+    ) -> Result<(), String> {
+        let mut skins = HashMap::<SkinHashes, Arc<SkinResident>>::new();
+        let hash = |name: &str, kind, profiles: &[Profile]| {
+            source
+                .resolve(name, profiles)
+                .filter(|entry| entry.kind == kind)
+                .map(|entry| entry.product)
+                .ok_or_else(|| format!("cooked skin: missing {kind:?} {name}"))
+        };
+        for placement in &self.config.skinned {
+            let portable = &[Profile::Portable];
+            let hashes = [
+                hash(&placement.skeleton, ProductKind::Skeleton, portable)?,
+                hash(&placement.geometry.mesh, ProductKind::Skin, portable)?,
+                hash(&placement.clip, ProductKind::AnimationClip, portable)?,
+            ];
+            let resident = if let Some(resident) =
+                skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))
+            {
+                Arc::clone(resident)
+            } else {
+                let product = |h: &ContentHash| source.map(h);
+                let assembled = (|| {
+                    SkinnedProduct::new(
+                        Skeleton::open(product(&hashes[0])?)?,
+                        Skin::open(product(&hashes[1])?)?,
+                        Clip::open(product(&hashes[2])?)?,
+                    )
+                })()
+                .map_err(|error| error.to_string())?;
+                Arc::new(SkinResident::stage(&self.device, plan, assembled)?)
+            };
+            let texture_hash = hash(
+                &placement.geometry.texture,
+                ProductKind::Texture,
+                &self.texture_profiles,
+            )?;
+            let texture = if let Some(texture) = textures.get(&texture_hash) {
+                Arc::clone(texture)
+            } else {
+                let opened = self
+                    .open_texture(source, confirmed, &texture_hash, ProductKind::Texture)
+                    .map_err(|error| error.to_string())?;
+                opened.map_or_else(
+                    || {
+                        confirmed
+                            .textures
+                            .get(&texture_hash)
+                            .cloned()
+                            .ok_or("lost skin texture")
+                    },
+                    |product| Ok(Arc::new(self.stage_texture(plan, product))),
+                )?
+            };
+            skins.insert(hashes, Arc::clone(&resident));
+            textures.insert(texture_hash, Arc::clone(&texture));
+            set.skins.push((hashes, texture_hash, resident, texture));
+        }
+        Ok(())
     }
 
     fn row_base_colour(

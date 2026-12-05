@@ -1,0 +1,212 @@
+"""Regenerate the original Thrum clearing and its in-place, four-beat fixture."""
+import json
+import math
+from pathlib import Path
+import struct
+import zlib
+
+ROOT = Path(__file__).parent / "assets"
+COAT = [
+    (135, 85, 49), (172, 113, 66), (195, 141, 91), (221, 175, 125),
+    (225, 202, 161), (87, 67, 55), (44, 37, 34), (149, 95, 78),
+]
+J = []
+V = []
+T = []
+IDENT = [0, 0, 0, 1]
+ONE = [1, 1, 1]
+
+
+def joint(name, parent, offset):
+    J.append(dict(name=name, parent=parent, rest=[offset, IDENT, ONE]))
+
+
+def vertex(position, normal, coat, joint_index, next_index=None, blend=0):
+    # A row gives a small amount of variation without crossing adjacent palette swatches.
+    u = (coat + .5) / len(COAT)
+    v = .15 + .7 * ((math.sin(position[0] * 19 + position[1] * 31 + position[2] * 27) + 1) / 2)
+    n = math.sqrt(sum(x * x for x in normal))
+    V.append(dict(position=position, normal=[i / n for i in normal], uv=[u, v],
+                  joints=[joint_index, next_index or 0, 0, 0], weights=[1-blend, blend, 0, 0]))
+
+
+def connect(start, rings, sides):
+    for k in range(rings - 1):
+        for j in range(sides):
+            a = start + k * sides + j
+            b = start + k * sides + (j + 1) % sides
+            T.extend([[a, a+sides, b], [a+sides, b+sides, b]])
+
+
+def shape(centre, radii, joint_index, colours, tilt=0, sides=14, rings=9):
+    """Ellipsoid in the animal's longitudinal plane."""
+    start = len(V)
+    c, s = math.cos(tilt), math.sin(tilt)
+    for k in range(rings):
+        theta = .001 + k / (rings - 1) * (math.pi - .002)
+        for j in range(sides):
+            phi = 2 * math.pi * j / sides
+            x, y, z = math.cos(theta), math.sin(theta)*math.cos(phi), math.sin(theta)*math.sin(phi)
+            a, b, d = (x*radii[0], y*radii[1], z*radii[2])
+            na, nb, nd = (x/radii[0], y/radii[1], z/radii[2])
+            vertex((centre[0]+a*c-b*s, centre[1]+a*s+b*c, centre[2]+d),
+                   (na*c-nb*s, na*s+nb*c, nd), colours(x, y, z), joint_index)
+    connect(start, rings, sides)
+
+
+def leg(x, y, z, upper, lower, front):
+    start, sides = len(V), 10
+    for depth, rx, rz, bend in [
+        (-.11, .070, .075, 0), (-.045, .117 if front else .145, .082, 0),
+        (.065, .087 if front else .115, .063, 0), (.17, .059, .048, .05),
+        (.27, .046, .039, .32), (.365, .042, .035, .68),
+        (.42, .036, .029, .93), (.54, .026, .024, 1),
+        (.64, .024, .023, 1), (.70, .041, .037, 1), (.738, .034, .032, 1),
+        (.753, .006, .006, 1),
+    ]:
+        for i in range(sides):
+            a = i * 2 * math.pi / sides
+            color = 6 if depth > .69 else 5 if depth > .46 else (2 if math.cos(a) >= .2 else 1)
+            toe = max(0, depth - .64) * .32
+            vertex((x+toe+rx*math.cos(a), y-depth, z+rz*math.sin(a)),
+                   (math.cos(a), 0.0, math.sin(a)), color, upper, lower, bend)
+    first_triangle = len(T)
+    connect(start, (len(V)-start)//sides, sides)
+    for tri in T[first_triangle:]:
+        tri[1], tri[2] = tri[2], tri[1]
+
+
+def quat(a):
+    return [0, 0, math.sin(a/2), math.cos(a/2)]
+
+
+def solve(dx, dy, upper, lower, knee_sign):
+    reach = min(math.hypot(dx, dy), upper + lower - .001)
+    a = math.atan2(dx, -dy) + knee_sign * math.acos(
+        max(-1, min(1, (upper*upper + reach*reach - lower*lower)/(2*upper*reach))))
+    b = math.atan2(dx-upper*math.sin(a), -(dy+upper*math.cos(a)))
+    return a, b - a
+
+
+def gait(phase):
+    stance, step = .66, .35
+    if phase < stance:
+        return step * (.5 - phase/stance), 0
+    swing = (phase-stance)/(1-stance)
+    # Match the stance derivative across contact, with soft lift and drop.
+    ease = swing*swing*(3-2*swing)
+    return step * (-.5+ease) - step*(1-stance)/stance * swing*(1-swing)*(1-2*swing), .115*math.sin(math.pi*swing)**2
+
+
+def animal():
+    joint("root", None, [0, 0, 0])
+    joint("body", 0, [0, .92, 0])
+    joint("neck", 1, [.38, .08, 0])
+    joint("head", 2, [.24, .38, 0])
+    shape((-.04, .98, 0), (.62, .225, .213), 1,
+          lambda x,y,z: 0 if y>.50 else 4 if y<-.63 else 1 if x<.3 else 2, tilt=-.03)
+    shape((-.47, 1.035, 0), (.27, .21, .202), 1, lambda x,y,z: 4 if x<-.55 else 1, tilt=.23)
+    shape((-.689, 1.025, 0), (.145, .052, .065), 1, lambda x,y,z: 4 if y<0 else 0, tilt=.66)
+    shape((.53, 1.19, 0), (.34, .135, .133), 2,
+          lambda x,y,z: 4 if y<-.1 else 1 if y>.5 else 2, tilt=1.03)
+    shape((.664, 1.415, 0), (.185, .112, .100), 3,
+          lambda x,y,z: 0 if y>.5 else 4 if y<-.35 else 1, tilt=-.12)
+    shape((.827, 1.359, 0), (.128, .06, .070), 3, lambda x,y,z: 6 if x>.72 else 3, tilt=-.33)
+    for sign in (-1, 1):
+        shape((.638, 1.532, sign*.093), (.15, .043, .048), 3,
+              lambda x,y,z: 7 if sign*z<-.24 else 1, tilt=2.03)
+        shape((.702, 1.444, sign*.092), (.033, .018, .013), 3, lambda *_: 6, sides=8, rings=5)
+        shape((.708, 1.45, sign*.104), (.008, .006, .003), 3, lambda *_: 4, sides=6, rings=5)
+    feet = []
+    for front, x, phase, knee in [(True, .40, .25, -1), (False, -.45, 0.0, 1)]:
+        for side, side_phase in [(-1, .5), (1, 0)]:
+            z = side*.154
+            upper, lower = len(J), len(J)+1
+            L1 = .345 if front else .375
+            L2 = (.753 - L1)
+            joint(f"{'front' if front else 'hind'}-{side}/upper", 1, [x, -.158, z])
+            joint(f"{'front' if front else 'hind'}-{side}/lower", upper, [0,-L1,0])
+            leg(x, .762, z, upper, lower, front)
+            feet.append((upper, lower, L1, L2, phase+side_phase, knee))
+    poses = []
+    for i in range(48):
+        p = i/48
+        t = 2*math.pi*p
+        bob = .014 * math.cos(2*t) - .017
+        pose = [j["rest"] for j in J]
+        pose[1] = [[0,.92+bob,0], quat(.012*math.sin(2*t)), ONE]
+        pose[2] = [J[2]["rest"][0], quat(.026*math.cos(2*t)), ONE]
+        pose[3] = [J[3]["rest"][0], quat(-.032*math.cos(2*t)), ONE]
+        for upper, lower, L1, L2, phase, knee in feet:
+            dx, lift = gait((p+phase) % 1)
+            # The subtle torso rise is compensated by the legs. Stance x cancels world
+            # route travel at .35 m per stance, producing a four-beat planted walk.
+            dy = -.731 - bob + lift
+            a, b = solve(dx, dy, L1, L2, knee)
+            pose[upper] = [J[upper]["rest"][0], quat(a), ONE]
+            pose[lower] = [J[lower]["rest"][0], quat(b), ONE]
+        poses.append(pose)
+    return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=1.2, poses=poses)
+
+
+def png(path, width, height, rgb):
+    def chunk(name, data):
+        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name+data))
+    raw = b"".join(b"\0" + bytes(component for x in range(width) for component in rgb(x,y)) for y in range(height))
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width,height,8,2,0,0,0))
+                     + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def gltf(name, positions, indices):
+    stride = struct.pack("<" + "f"*3*len(positions), *(v for row in positions for v in row))
+    (ROOT/f"{name}.bin").write_bytes(stride + struct.pack("<"+"I"*len(indices), *indices))
+    doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0)],
+               meshes=[dict(primitives=[dict(attributes=dict(POSITION=0),indices=1)])],
+               buffers=[dict(uri=f"{name}.bin",byteLength=len(stride)+4*len(indices))],
+               bufferViews=[dict(buffer=0,byteLength=len(stride),target=34962),
+                            dict(buffer=0,byteOffset=len(stride),byteLength=4*len(indices),target=34963)],
+               accessors=[dict(bufferView=0,componentType=5126,count=len(positions),type="VEC3",
+                               min=[min(c) for c in zip(*positions)],max=[max(c) for c in zip(*positions)]),
+                          dict(bufferView=1,componentType=5125,count=len(indices),type="SCALAR")])
+    (ROOT/f"{name}.gltf").write_text(json.dumps(doc,separators=(",",":"))+"\n")
+
+
+def landscape():
+    # The upper clearing is interrupted by the pool opening, with separate four bank strips.
+    positions, indices = [], []
+    def quad(x, z, X, Z, level):
+        start = len(positions)
+        positions.extend([(x,level,z),(x,level,Z),(X,level,Z),(X,level,z)])
+        indices.extend(start+i for i in (0,1,2,0,2,3))
+    quad(-75, -75, 75, -3.1, 0.0)
+    quad(-75, -.8, 75, 75, 0.0)
+    quad(-75, -3.1, -3.1, -.8, 0.0)
+    quad(3.1, -3.1, 75, -.8, 0.0)
+    gltf("floor",positions,indices)
+    # A tessellated bank ledge with top at the reflected walk's contact height.
+    gltf("bank", [(-4,0,-3.12),(4,0,-3.12),(-4,3,-3.42),(4,3,-3.42),
+                  (-4,3,-6),(4,3,-6),(-4,0,-7),(4,0,-7)],
+         [0,1,2,2,1,3,2,3,4,4,3,5,4,5,6,6,5,7,0,2,4,0,4,6,1,7,5,1,5,3])
+    # Tapered layered pine silhouette. Each layer has its own shoulder and overhang.
+    positions, indices = [], []
+    for y,r in [(0,.12),(1.2,.09),(1.0,1.05),(1.26,.94),(2.3,.24),(2.07,.75),
+                (2.34,.66),(3.22,.15),(3.0,.48),(3.19,.41),(4.1,.017)]:
+        start=len(positions)
+        for j in range(8):
+            a=2*math.pi*j/8
+            radius=r*(.92+.08*math.cos(j*2.7+y))
+            positions.append((radius*math.cos(a),y,radius*math.sin(a)))
+        if start:
+            for j in range(8):
+                a=start+j
+                b=start+(j+1)%8
+                indices.extend([a-8,a,b-8,a,b,b-8])
+    gltf("pine",positions,indices)
+
+
+if __name__ == "__main__":
+    ROOT.mkdir(exist_ok=True)
+    (ROOT/"roe.thanim").write_text(json.dumps(animal(), separators=(",", ":"), default=float)+"\n")
+    png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(7*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
+    png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
+    landscape()

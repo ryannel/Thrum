@@ -47,7 +47,9 @@ mod placement;
 mod ray_mesh;
 pub mod records;
 pub mod rows;
+mod skin;
 mod staging;
+pub use skin::{AnimationSample, AnimationStats, SkinnedPlacement};
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -282,6 +284,10 @@ pub struct CookedConfig {
     pub source: CookedSource,
     /// Meshes to draw, each with its texture, transform and material.
     pub meshes: Vec<MeshPlacement>,
+    /// Portable drawn skins sharing this resident publication.
+    pub skinned: Vec<SkinnedPlacement>,
+    /// Measure main-view skin drawing at a render pass boundary on a diagnostic run.
+    pub isolate_skin_draw: bool,
     /// A density volume to draw, if any. Default: none.
     pub volume: Option<VolumePlacement>,
     /// Bytes of staged copies recorded per frame, which spreads a large publication over
@@ -326,6 +332,8 @@ impl CookedConfig {
             font_scale: FontScale::default(),
             source: source.into(),
             meshes,
+            skinned: Vec::new(),
+            isolate_skin_draw: false,
             volume: None,
             upload_budget: DEFAULT_UPLOAD_BUDGET,
             poll_interval: Duration::from_millis(20),
@@ -453,6 +461,8 @@ pub struct PlacementProducts {
 /// Shared observations, readable while the contribution belongs to the frame host.
 #[derive(Debug, Default)]
 pub struct CookedStats {
+    /// Animation work recorded by the latest submitted frame.
+    pub animation: AnimationStats,
     /// Number of individual cooked mesh structures encoded in submitted frames on this surface.
     #[cfg(feature = "draw-probe")]
     pub submitted_ray_builds: usize,
@@ -609,6 +619,8 @@ struct Live {
     resident_tx: Sender<Arc<load::ResidentSet>>,
     pipelines: Option<draw::Pipelines>,
     secondary_views: Vec<thrum_render::contribution::SecondaryViewFrame>,
+    animation: AnimationStats,
+    secondary_count: usize,
     pending: Option<Pending>,
     current: Option<(Arc<load::ResidentSet>, Option<draw::Bound>)>,
     readback: Option<Readback>,
@@ -780,6 +792,13 @@ impl Live {
     }
 
     /// The material replacement this frame draws instead of the accepted mesh pipeline.
+    fn sample_skins(&mut self, frame: &ContributionFrame) {
+        self.animation = self.drawn().map_or_else(AnimationStats::default, |bound| {
+            self.draw_pipelines()
+                .sample_skins(bound, frame, &self.secondary_views)
+        });
+    }
+
     fn mesh_override(&self) -> Option<&material::MeshPipelines> {
         self.tentative
             .filter(|tentative| tentative.material)
@@ -849,6 +868,9 @@ impl CookedAssets {
     pub fn new(config: CookedConfig) -> Result<Self, PlacementError> {
         for (index, placement) in config.meshes.iter().enumerate() {
             placement.check(index)?;
+        }
+        for (index, placement) in config.skinned.iter().enumerate() {
+            placement.geometry.check(config.meshes.len() + index)?;
         }
         Ok(Self {
             lease: ProductLease::default(),
@@ -1028,6 +1050,8 @@ impl CookedAssets {
             resident_tx,
             pipelines,
             secondary_views: Vec::with_capacity(secondary_count),
+            secondary_count,
+            animation: AnimationStats::default(),
             pending: None,
             current,
             readback,
@@ -1071,7 +1095,12 @@ impl CookedAssets {
                 } else {
                     Arc::clone(set)
                 };
-                let bound = pipelines.bind(&set, &self.config.meshes, self.config.volume.as_ref());
+                let bound = pipelines.bind(
+                    &set,
+                    &self.config.meshes,
+                    self.config.volume.as_ref(),
+                    &self.config.skinned,
+                );
                 (set, bound)
             });
         let readback =
@@ -1171,6 +1200,7 @@ impl CookedAssets {
             live.pipelines = Some(prepared.pipelines);
             live.current = prepared.current.map(|(set, bound)| (set, Some(bound)));
             live.secondary_views = Vec::with_capacity(secondary_count);
+            live.secondary_count = secondary_count;
             live.tentative = None;
             #[cfg(feature = "draw-probe")]
             live.sun_caster_draws.get_mut().clear();
@@ -1335,7 +1365,7 @@ impl SceneContribution for CookedAssets {
     }
 
     fn secondary_views_enabled(&self) -> bool {
-        !self.config.meshes.is_empty()
+        !self.config.meshes.is_empty() || !self.config.skinned.is_empty()
     }
 
     fn encode_secondary_upload(
@@ -1349,6 +1379,7 @@ impl SceneContribution for CookedAssets {
             if let Some(pipelines) = &live.pipelines {
                 pipelines.stage_views(views);
             }
+            live.sample_skins(frame);
         }
     }
 
@@ -1358,6 +1389,9 @@ impl SceneContribution for CookedAssets {
         {
             live.draw_pipelines()
                 .draw_view(bound, pass, index, live.mesh_override());
+            if let Some(skin) = &live.draw_pipelines().skin {
+                skin.draw_secondary(&bound.skins, pass, index);
+            }
         }
     }
 
@@ -1372,11 +1406,15 @@ impl SceneContribution for CookedAssets {
         {
             live.draw_pipelines()
                 .draw_view_shadow(bound, pass, index, cascade);
+            if let Some(skin) = &live.draw_pipelines().skin {
+                skin.draw_shadow(&bound.skins, pass, Some((index, cascade)));
+            }
         }
     }
 
     fn draw_stages(&self) -> Vec<thrum_render::contribution::SceneDrawStage> {
         if self.config.meshes.is_empty()
+            && self.config.skinned.is_empty()
             && self.config.volume.is_none()
             && self.config.rows.is_none()
         {
@@ -1610,10 +1648,14 @@ impl SceneContribution for CookedAssets {
                 && pending.bound.is_none()
                 && let Some(pipelines) = &live.pipelines
             {
-                pending.bound = Some(pipelines.bind(&pending.set.set, meshes, volume));
+                pending.bound =
+                    Some(pipelines.bind(&pending.set.set, meshes, volume, &self.config.skinned));
             }
         }
         live.tentative = Some(tentative);
+        if live.secondary_count == 0 {
+            live.sample_skins(frame);
+        }
         let meshed = live.drawn().is_some_and(draw::Bound::has_meshes);
         let history = live
             .drawn()
@@ -1699,8 +1741,45 @@ impl SceneContribution for CookedAssets {
             && let Some(bound) = live.drawn()
         {
             let view_offset = live.tentative.map_or(0, |record| record.view_offset);
-            live.draw_pipelines()
-                .draw(bound, pass, live.mesh_override(), view_offset);
+            live.draw_pipelines().draw(
+                bound,
+                pass,
+                live.mesh_override(),
+                view_offset,
+                !self.config.isolate_skin_draw,
+            );
+        }
+    }
+
+    fn effect_graph(&self) -> thrum_render::contribution::EffectGraph {
+        use thrum_render::contribution::{
+            AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, EffectCadence, EffectGraph,
+        };
+        if !self.config.isolate_skin_draw || self.config.skinned.is_empty() {
+            return EffectGraph::default();
+        }
+        EffectGraph {
+            after_opaque: vec![AfterOpaquePass {
+                name: skin::draw::COST_PASS.into(),
+                kind: AfterOpaqueKind::LitRender,
+                cadence: EffectCadence::EveryFrame,
+                accesses: Vec::new(),
+                depth: false,
+                write_depth: true,
+                refraction: false,
+                images: AfterOpaqueImages::None,
+            }],
+            ..EffectGraph::default()
+        }
+    }
+
+    fn draw_after_opaque(&self, _: usize, pass: &mut wgpu::RenderPass<'_>, _: &ContributionFrame) {
+        if self.config.isolate_skin_draw
+            && let Some(live) = &self.live
+            && let Some(bound) = live.drawn()
+            && let Some(skin) = &live.draw_pipelines().skin
+        {
+            skin.draw(&bound.skins, pass, live.draw_pipelines().draws_dry());
         }
     }
 
@@ -1715,18 +1794,33 @@ impl SceneContribution for CookedAssets {
                 live.mesh_override(),
                 view_offset,
             );
+            if let Some(skin) = &live.draw_pipelines().skin {
+                skin.draw_receiver(&bound.skins, pass);
+            }
         }
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
-        self.live.as_ref()?.drawn()?.shadow_bounds
+        let bound = self.live.as_ref()?.drawn()?;
+        bound
+            .skins
+            .iter()
+            .filter_map(|skin| skin.caster.get())
+            .fold(bound.shadow_bounds, |all, next| {
+                Some(all.map_or(next, |all| all.union(next)))
+            })
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(live) = &self.live
             && let Some(bound) = live.drawn()
         {
-            let draws = live.draw_pipelines().draw_shadow(bound, pass);
+            let draws = live.draw_pipelines().draw_shadow(bound, pass)
+                + live
+                    .draw_pipelines()
+                    .skin
+                    .as_ref()
+                    .map_or(0, |skin| skin.draw_shadow(&bound.skins, pass, None));
             #[cfg(not(feature = "draw-probe"))]
             let _ = draws;
             #[cfg(feature = "draw-probe")]
@@ -1747,6 +1841,11 @@ impl SceneContribution for CookedAssets {
         };
         let (stages, indirect, direct) = live.drawn().map_or((0, 0, 0), draw::Bound::draw_counts);
         let compute = live.culls();
+        if let Some(bound) = live.drawn() {
+            for skin in &bound.skins {
+                skin.submitted(history_advanced);
+            }
+        }
         let Some(tentative) = live.tentative.take() else {
             return;
         };
@@ -1757,6 +1856,7 @@ impl SceneContribution for CookedAssets {
         }
         if let Ok(mut stats) = self.stats.lock() {
             stats.submitted_frames += 1;
+            stats.animation = live.animation;
             stats.last_frame_history = tentative.history;
             stats.mesh_stage_draws = stages;
             stats.indexed_indirect_draws = indirect;

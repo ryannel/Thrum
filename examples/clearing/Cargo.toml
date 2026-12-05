@@ -1,0 +1,25 @@
+[package]
+name = "fauna-clearing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A cooked articulated animal and a reflection-only animation witness"
+
+[lints]
+workspace = true
+
+[dependencies]
+mirror-scene = { path = "../mirror" }
+thrum-app = { path = "../../crates/thrum-app" }
+thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+pollster = "=1.0.1"
+thrum-render = { path = "../../crates/thrum-render" }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "fauna-clearing"
+path = "src/main.rs"
+test = false

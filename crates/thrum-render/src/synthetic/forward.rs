@@ -187,14 +187,10 @@ impl PreparedSynthetic {
         let offsets = [view_offset, 0];
         let bound = if self.bucket_route.is_some() { 2 } else { 1 };
         pass.set_bind_group(0, view_group, &offsets[..bound]);
-        if draw != CameraDraw::Depth
-            && (self.uses_shadow_rays()
-                || self.ambient.is_some()
-                || self.screen_occlusion.is_some())
-        {
-            pass.set_bind_group(1, &self.ray_light_group(exposure_side, target)?, &[]);
-        } else {
+        if draw == CameraDraw::Depth {
             pass.set_bind_group(1, &self.light[exposure_side], &[]);
+        } else {
+            self.bind_forward_lighting(pass, target, exposure_side)?;
         }
         pass.set_bind_group(2, &self.materials, &[]);
         pass.set_bind_group(3, self.history.read_group(), &[]);
@@ -219,6 +215,20 @@ impl PreparedSynthetic {
             buffers.indices.slice(row.index_bytes()),
             wgpu::IndexFormat::Uint32,
         );
+        Ok(())
+    }
+
+    pub(super) fn bind_forward_lighting(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        target: &OffscreenTarget,
+        exposure_side: usize,
+    ) -> Result<(), RenderError> {
+        if self.uses_shadow_rays() || self.ambient.is_some() || self.screen_occlusion.is_some() {
+            pass.set_bind_group(1, &self.ray_light_group(exposure_side, target)?, &[]);
+        } else {
+            pass.set_bind_group(1, &self.light[exposure_side], &[]);
+        }
         Ok(())
     }
 }

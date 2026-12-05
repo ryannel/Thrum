@@ -293,7 +293,21 @@ impl EffectGraph {
                 }
                 _ => {}
             }
-            if pass.write_depth && (pass.depth || pass.kind != AfterOpaqueKind::Render) {
+            if pass.kind == AfterOpaqueKind::LitRender
+                && (!pass.write_depth
+                    || pass.depth
+                    || pass.refraction
+                    || pass.images != AfterOpaqueImages::None)
+            {
+                return Err(Error::AfterOpaqueDepthConflict(pass.name.clone()));
+            }
+            if pass.write_depth
+                && (pass.depth
+                    || !matches!(
+                        pass.kind,
+                        AfterOpaqueKind::Render | AfterOpaqueKind::LitRender
+                    ))
+            {
                 return Err(Error::AfterOpaqueDepthConflict(pass.name.clone()));
             }
             if pass.kind == AfterOpaqueKind::PreTone

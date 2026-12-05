@@ -27,6 +27,7 @@ pub mod audio {
         layered_music_header, layered_music_header_size, music_header, qoa, sound_header,
     };
 }
+pub mod animation;
 mod bytes;
 mod container;
 mod error;

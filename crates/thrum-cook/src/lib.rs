@@ -11,6 +11,7 @@
 
 mod error;
 pub use error::{OriginError, TextureEncodeError, TripwireError};
+mod animation;
 mod audio;
 mod cas;
 mod cooker;

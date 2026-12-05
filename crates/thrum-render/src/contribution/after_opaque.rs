@@ -7,6 +7,9 @@ use crate::binding;
 pub enum AfterOpaqueKind {
     /// Load scene colour, motion and reactive targets and draw into them.
     Render,
+    /// Opaque material draw in an isolated render pass with the forward light group at group 1.
+    /// Use for an explicitly selected stage-boundary cost diagnostic.
+    LitRender,
     /// Read requested scene inputs and write declared effect-local resources.
     Compute,
     /// Draw a diagnostic into the resolved linear colour before tone mapping.

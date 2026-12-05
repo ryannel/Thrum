@@ -826,6 +826,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "fauna-clearing"
+version = "0.1.0"
+dependencies = [
+ "mirror-scene",
+ "pollster",
+ "thrum-app",
+ "thrum-asset-gpu",
+ "thrum-render",
+ "wgpu",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3400,6 +3412,7 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "bytemuck",
+ "glam",
  "js-sys",
  "memmap2",
  "thrum-audio-format",
@@ -3498,6 +3511,7 @@ dependencies = [
  "astcenc-rs",
  "blake3",
  "bytemuck",
+ "glam",
  "gltf",
  "harfrust",
  "hound",

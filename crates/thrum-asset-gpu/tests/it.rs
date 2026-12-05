@@ -9,3 +9,7 @@ mod mapped_indices;
 mod placement_detail;
 mod static_scene;
 mod wgsl_records;
+
+mod skin_binding;
+mod skin_fixture;
+mod skinned_motion;

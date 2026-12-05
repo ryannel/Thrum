@@ -1738,6 +1738,7 @@ impl super::SyntheticTargetInputs {
                     .kind
                 {
                     crate::contribution::AfterOpaqueKind::Render
+                    | crate::contribution::AfterOpaqueKind::LitRender
                     | crate::contribution::AfterOpaqueKind::PreTone => PassKind::Render,
                     crate::contribution::AfterOpaqueKind::Compute => PassKind::Compute,
                 };

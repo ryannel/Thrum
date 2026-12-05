@@ -1,0 +1,211 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use thrum_asset::{
+    AssetStore, ContentHash, Head, Profile,
+    layout::{ContainerHeader, ManifestMeta, ManifestRecord, Section, manifest_tag},
+};
+use thrum_asset_gpu::{AnimationSample, CookedStats, Drawn, await_drawn, draw_endpoint};
+use thrum_cook::{Cas, Durability};
+use thrum_test_support::{Scratch, wait};
+
+use super::skin_fixture as fixture;
+
+#[test]
+fn skin_binding_rejects_reordered_clip_and_out_of_range_skin_then_recovers_original() {
+    let Some(gpu) = fixture::open("skin binding resident retention") else {
+        return;
+    };
+    let scratch = Scratch::new("skin-binding");
+    let source = fixture::source();
+    let (store, good) = fixture::cook(&scratch, &source);
+    let rest = Arc::new(Mutex::new(AnimationSample {
+        blend: 0.0,
+        ..Default::default()
+    }));
+    let flex = Arc::new(Mutex::new(AnimationSample {
+        clip_seconds: 0.5,
+        ..Default::default()
+    }));
+    let placements = [
+        ([-0.40, 0.31, 0.0], Arc::clone(&rest)),
+        ([0.22, -0.31, 0.0], Arc::clone(&flex)),
+    ];
+    let (mut host, stats) = fixture::host(&gpu, store.root().to_path_buf(), &placements, true);
+    await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("original draw");
+    let baseline = host.capture_pixels().expect("two distinct poses");
+    assert_pose_pixels(&baseline);
+    {
+        let stats = stats.lock().expect("stats");
+        assert_eq!(
+            stats.indexed_direct_draws, 1,
+            "static neighbour draws on its own path"
+        );
+        assert_eq!((stats.animation.instances, stats.animation.joints), (2, 24));
+    }
+    let reordered = Scratch::new("reordered-clip");
+    // Only sibling identities change order. Parentage, inverse binds, poses and lengths are equal.
+    let reordered_source = source
+        .replace("fixed-0", "fixed-temp")
+        .replace("fixed-1\"", "fixed-0\"")
+        .replace("fixed-temp", "fixed-1");
+    let (alternate, alternate_head) = fixture::cook(&reordered, &reordered_source);
+    let clip = product(&alternate, alternate_head, "strip/clip");
+    publish_replacement(&store, good, 2, "strip/clip", &clip);
+    refused(
+        &mut host,
+        &stats,
+        good,
+        1,
+        "clip skeleton binding",
+        &baseline,
+    );
+
+    let mut skin = product(&store, good, "strip/skin");
+    let vertices = section(&skin, *b"VERT");
+    skin[vertices + 32..vertices + 36].copy_from_slice(&12_u32.to_le_bytes());
+    publish_replacement(&store, good, 3, "strip/skin", &skin);
+    refused(
+        &mut host,
+        &stats,
+        good,
+        2,
+        "skin influence outside the selected palette",
+        &baseline,
+    );
+
+    let (_device, queue, caps) = gpu
+        .gpu
+        .fresh_adapter()
+        .device_with_hardware(
+            thrum_test_support::Profile::Portable,
+            &thrum_test_support::Restriction::default(),
+            2,
+            &[],
+        )
+        .expect("replacement device");
+    let inputs = host.device_prepare_inputs().expect("retained inputs");
+    let profile = thrum_render::present::SurfaceProfile {
+        format: wgpu::TextureFormat::Bgra8Unorm,
+        extent: fixture::EXTENT,
+    };
+    let mut candidate = pollster::block_on(inputs.prepare(&caps, &queue, Some(profile)))
+        .expect("replacement preparation");
+    host.publish_device(&mut candidate).expect("replace");
+    await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("restored last good");
+    let restored = host.capture_pixels().expect("restored distinct poses");
+    assert_pose_pixels(&restored);
+    assert_eq!(
+        stats.lock().expect("stats").drawn_device_generation,
+        Some(2)
+    );
+}
+
+fn assert_pose_pixels(image: &[u8]) {
+    let point = |p: glam::Vec3| {
+        let projected = fixture::pixel(p);
+        pixel(image, projected)
+    };
+    let rest = point(glam::Vec3::new(0.10, 0.51, 0.0));
+    let flex = point(glam::Vec3::new(0.632, 0.102, 0.0));
+    let missing = point(glam::Vec3::new(0.72, -0.11, 0.0));
+    assert_ne!(
+        rest, missing,
+        "the first instance retains the straight limb"
+    );
+    assert_ne!(flex, missing, "the second instance draws its bent limb");
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "assertion points project inside the fixture extent"
+)]
+fn pixel(image: &[u8], p: glam::Vec2) -> [u8; 3] {
+    let offset = 4 * (p.y as usize * fixture::EXTENT[0] as usize + p.x as usize);
+    image[offset..offset + 3].try_into().expect("texel")
+}
+
+fn refused(
+    host: &mut fixture::Host,
+    stats: &Mutex<CookedStats>,
+    good: Head,
+    count: u64,
+    reason: &str,
+    baseline: &[u8],
+) {
+    wait::until("skin admission refusal", Duration::from_secs(2), || {
+        draw_endpoint(host).expect("keep rendering");
+        let stats = stats.lock().expect("stats");
+        assert_eq!(
+            (stats.drawn, stats.drawn_manifest_hash),
+            (Some(good.generation), Some(good.manifest))
+        );
+        (stats.failures >= count).then(|| {
+            assert!(
+                stats.errors.last().expect("refusal").contains(reason),
+                "{:?}",
+                stats.errors
+            )
+        })
+    });
+    let pixels = host.capture_pixels().expect("retained draw");
+    assert_pose_pixels(&pixels);
+    assert_eq!(
+        pixels, baseline,
+        "refusal leaves the old geometry and poses drawing"
+    );
+}
+
+fn section(bytes: &[u8], tag: [u8; 4]) -> usize {
+    let header_size = size_of::<ContainerHeader>();
+    let header: ContainerHeader = bytemuck::pod_read_unaligned(&bytes[..header_size]);
+    bytes[header_size..]
+        .chunks_exact(size_of::<Section>())
+        .take(header.section_count as usize)
+        .map(bytemuck::pod_read_unaligned::<Section>)
+        .find(|section| section.tag == tag)
+        .map(|section| usize::try_from(section.offset).expect("size"))
+        .expect("fixture section")
+}
+
+fn product(store: &AssetStore, head: Head, name: &str) -> Vec<u8> {
+    let manifest = thrum_asset::Manifest::parse(store.map(&head.manifest).expect("manifest bytes"))
+        .expect("manifest");
+    let entry = manifest.resolve(name, &[Profile::Portable]).expect("entry");
+    store.map(&entry.product).expect("product").to_vec()
+}
+
+fn publish_replacement(store: &AssetStore, good: Head, generation: u64, name: &str, bytes: &[u8]) {
+    let cas = Cas::open(store.root().to_path_buf(), Durability::Process).expect("CAS");
+    let product = cas.put(bytes).expect("replacement product");
+    let mut manifest = store.map(&good.manifest).expect("manifest bytes").to_vec();
+    let meta = section(&manifest, manifest_tag::META);
+    let mut info: ManifestMeta =
+        bytemuck::pod_read_unaligned(&manifest[meta..meta + size_of::<ManifestMeta>()]);
+    info.generation = generation;
+    manifest[meta..meta + size_of::<ManifestMeta>()].copy_from_slice(bytemuck::bytes_of(&info));
+    let start = section(&manifest, manifest_tag::ENTRIES);
+    let key = ContentHash::of(name.as_bytes()).prefix_u64();
+    let mut found = false;
+    for record in manifest[start..]
+        .chunks_exact_mut(size_of::<ManifestRecord>())
+        .take(info.entry_count as usize)
+    {
+        let mut entry: ManifestRecord = bytemuck::pod_read_unaligned(record);
+        if entry.name_key == key {
+            entry.product = *product.as_bytes();
+            entry.byte_len = bytes.len() as u64;
+            record.copy_from_slice(bytemuck::bytes_of(&entry));
+            found = true;
+        }
+    }
+    assert!(found, "fixture binding replaced");
+    let hash = cas.put(&manifest).expect("new manifest");
+    cas.publish(&Head {
+        generation,
+        manifest: hash,
+        ..good
+    })
+    .expect("publish candidate");
+}

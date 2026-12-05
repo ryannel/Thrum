@@ -25,6 +25,7 @@ pub(crate) struct Pipelines {
     device: wgpu::Device,
     queue: wgpu::Queue,
     mesh: MeshPipelines,
+    pub(crate) skin: Option<crate::skin::draw::Pipelines>,
     wetness: Option<thrum_render::wetness::PreparedWetness>,
     stage_layout: Option<crate::mesh_stages::Layout>,
     stage_cull: bool,
@@ -44,6 +45,7 @@ pub(crate) struct Pipelines {
 
 /// Per-set GPU bindings, rebuilt whenever the set or the surface changes.
 pub(crate) struct Bound {
+    pub(crate) skins: Vec<crate::skin::draw::Instance>,
     meshes: Vec<BoundMesh>,
     pub(crate) shadow_bounds: Option<ShadowBounds>,
     volume: Option<(wgpu::BindGroup, wgpu::Buffer)>,
@@ -415,6 +417,8 @@ impl Pipelines {
             device: wgpu::Device::clone(device),
             queue: surface.queue.clone(),
             mesh,
+            skin: (!config.skinned.is_empty())
+                .then(|| crate::skin::draw::Pipelines::new(surface, target)),
             wetness: surface.wetness.cloned(),
             stage_layout: target.stages.clone(),
             stage_cull: config.mesh_stage_cull,
@@ -473,6 +477,7 @@ impl Pipelines {
         set: &ResidentSet,
         placements: &[MeshPlacement],
         volume: Option<&VolumePlacement>,
+        skinned: &[crate::SkinnedPlacement],
     ) -> Bound {
         let visible = self
             .cull
@@ -504,57 +509,14 @@ impl Pipelines {
                 #[cfg(not(feature = "draw-probe"))]
                 let _ = placement_index;
                 let mesh = &placed.mesh;
-                let base = placed
-                    .base_colour
-                    .texture
-                    .create_view(&wgpu::TextureViewDescriptor {
-                        dimension: Some(wgpu::TextureViewDimension::D2Array),
-                        ..Default::default()
-                    });
                 let normal = placed
                     .detail
                     .as_ref()
                     .map_or(&self.defaults[0], |detail| &detail.array_view);
-                let material_buffer = self.buffer(
-                    "cooked material",
-                    thrum_render::abi::MATERIAL_BYTES as u64,
-                    wgpu::BufferUsages::STORAGE,
-                );
-                self.queue.write_buffer(
-                    &material_buffer,
-                    0,
-                    bytemuck::bytes_of(&material_record(&placement.material)),
-                );
-                let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("cooked material"),
-                    layout: &self.material_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: material_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&base),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(normal),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::TextureView(&self.defaults[1]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 4,
-                            resource: wgpu::BindingResource::TextureView(&self.defaults[2]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 5,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                    ],
-                });
+                let (material, material_buffer) =
+                    self.bind_material(&placed.base_colour, normal, &placement.material);
+                #[cfg(not(feature = "draw-probe"))]
+                drop(material_buffer);
                 let model = crate::placement::placed_model(placement, &mesh.rest_points);
                 let (scale, _, _) = model.to_scale_rotation_translation();
                 let max_scale = scale.abs().max_element();
@@ -665,7 +627,28 @@ impl Pipelines {
             .as_ref()
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
+        let skins = self.skin.as_ref().map_or_else(Vec::new, |pipelines| {
+            set.skins
+                .iter()
+                .zip(skinned)
+                .map(|((_, _, resident, texture), placement)| {
+                    let (material, _) = self.bind_material(
+                        texture,
+                        &self.defaults[0],
+                        &placement.geometry.material,
+                    );
+                    crate::skin::draw::Instance::new(
+                        &self.device,
+                        pipelines,
+                        std::sync::Arc::clone(resident),
+                        placement.clone(),
+                        material,
+                    )
+                })
+                .collect()
+        });
         Bound {
+            skins,
             meshes,
             shadow_bounds,
             volume,
@@ -674,6 +657,82 @@ impl Pipelines {
             draw_counts,
             indirect_meshlets,
         }
+    }
+
+    fn bind_material(
+        &self,
+        texture: &crate::load::GpuTexture,
+        normal: &wgpu::TextureView,
+        factors: &CookedMaterial,
+    ) -> (wgpu::BindGroup, wgpu::Buffer) {
+        let base = texture.texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let material_buffer = self.buffer(
+            "cooked material",
+            thrum_render::abi::MATERIAL_BYTES as u64,
+            wgpu::BufferUsages::STORAGE,
+        );
+        self.queue.write_buffer(
+            &material_buffer,
+            0,
+            bytemuck::bytes_of(&material_record(factors)),
+        );
+        let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("cooked material"),
+            layout: &self.material_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: material_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&base),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(normal),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&self.defaults[1]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&self.defaults[2]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        (material, material_buffer)
+    }
+
+    pub(crate) fn sample_skins(
+        &self,
+        bound: &Bound,
+        frame: &ContributionFrame,
+        views: &[thrum_render::contribution::SecondaryViewFrame],
+    ) -> crate::AnimationStats {
+        if bound.skins.is_empty() {
+            return crate::AnimationStats::default();
+        }
+        let start = crate::Instant::now();
+        let mut stats = crate::AnimationStats::default();
+        let casters = self.shadow.is_some() || views.iter().any(|view| view.shadow_count != 0);
+        for skin in &bound.skins {
+            skin.sample(&self.queue, frame, views, casters, &mut stats);
+        }
+        stats.cpu_time = start.elapsed();
+        stats
+    }
+
+    pub(crate) fn draws_dry(&self) -> bool {
+        self.wetness.as_ref().is_some_and(|field| !field.active())
     }
 
     fn instance_draw(&self, stages: bool, count: u32, history: bool, scale: f32) -> [u32; 4] {
@@ -937,6 +996,7 @@ impl Pipelines {
         pass: &mut wgpu::RenderPass<'_>,
         mesh: Option<&MeshPipelines>,
         view_offset: u32,
+        draw_skinned: bool,
     ) {
         let pipelines = mesh.unwrap_or(&self.mesh);
         let (main, stages) = pipelines
@@ -947,6 +1007,9 @@ impl Pipelines {
                 (&dry.main, dry.stages.as_ref())
             });
         Self::draw_meshes(bound, pass, main, stages, view_offset);
+        if draw_skinned && let Some(skin) = &self.skin {
+            skin.draw(&bound.skins, pass, self.draws_dry());
+        }
         if let Some((group, _)) = &bound.volume {
             pass.set_pipeline(&self.volume);
             pass.set_bind_group(2, group, &[]);

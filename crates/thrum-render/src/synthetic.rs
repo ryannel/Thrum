@@ -2144,6 +2144,10 @@ pub(crate) mod target_allocation {
 }
 
 impl OffscreenTarget {
+    pub(crate) fn reconstruction_motion(&self) -> &wgpu::Texture {
+        self.motion_view.texture()
+    }
+
     /// Air-shadow height field, when CPU readback was requested at preparation.
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     #[must_use]

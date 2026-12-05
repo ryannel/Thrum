@@ -591,3 +591,13 @@ Proposed: the planner chose the established rendering term.
 Deforming a mesh's vertices with weighted joint transforms from a skeleton pose. The animal's movement through the world and its choice of activity are separate from skinning. [Blender glTF exporter](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html).
 
 Proposed: the planner chose the animation term.
+
+### Joint palette
+
+The ordered per-instance model-space skinning transforms used by a draw. Palette order comes
+from the shared skeleton binding, while the matrices come from that instance's sampled pose.
+Defined in [FAUNA](FAUNA/DESIGN.md#from-cooked-clip-to-draw).
+
+- **Source** — the established rendering term for the set of matrices used for palette skinning.
+
+Proposed: the builder uses “joint palette” to distinguish draw transforms from the authored hierarchy.

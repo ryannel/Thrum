@@ -1,0 +1,554 @@
+use std::cell::{Cell, RefCell};
+use std::sync::Arc;
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3, Vec4};
+use thrum_asset::animation::SkinVertex;
+use thrum_render::{
+    binding,
+    contribution::{
+        ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
+        SecondaryViewFrame, ShadowBounds,
+    },
+    runtime::DeviceSite,
+};
+
+use super::{AnimationStats, SkinnedPlacement, resident::Resident};
+
+const LABEL: &str = "cooked skin";
+pub(crate) const COST_PASS: &str = "skinned draw";
+const DEFORM: &str = include_str!("deform.wgsl");
+const FORWARD: &str = include_str!("forward.wgsl");
+const SHADOW: &str = include_str!("shadow.wgsl");
+
+#[repr(C)]
+#[derive(Clone, Copy, PartialEq, Pod, Zeroable)]
+struct Header {
+    current_model: [[f32; 4]; 4],
+    history_model: [[f32; 4]; 4],
+    flags: [u32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct PaletteJoint {
+    current: [[f32; 4]; 4],
+    previous: [[f32; 4]; 4],
+}
+
+pub(crate) struct Pipelines {
+    layout: wgpu::BindGroupLayout,
+    main: wgpu::RenderPipeline,
+    dry: Option<wgpu::RenderPipeline>,
+    receiver: Option<wgpu::RenderPipeline>,
+    secondary: Vec<wgpu::RenderPipeline>,
+    shadow: Option<wgpu::RenderPipeline>,
+    secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
+}
+
+impl Pipelines {
+    pub(crate) fn new(surface: &SceneSurface<'_>, targets: &crate::material::Target) -> Self {
+        let device = surface.device;
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some(LABEL),
+            entries: &[binding::storage(4, wgpu::ShaderStages::VERTEX, true, 0)],
+        });
+        let groups = [
+            Some(surface.view_layout),
+            Some(surface.light_layout),
+            Some(surface.material_layout),
+            Some(&layout),
+        ];
+        let main_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(LABEL),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
+        let main = forward(device, &main_layout, &targets.main, surface.shader_source);
+        let dry = surface
+            .dry_shader_source
+            .map(|source| forward(device, &main_layout, &targets.main, source));
+        let receiver = targets
+            .receiver
+            .as_ref()
+            .map(|target| forward(device, &main_layout, target, surface.shader_source));
+        let secondary = surface
+            .secondary_surfaces
+            .iter()
+            .zip(&targets.secondary)
+            .map(|(view, target)| {
+                let pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some(LABEL),
+                        bind_group_layouts: &[
+                            Some(view.view_layout),
+                            Some(view.light_layout),
+                            Some(view.material_layout),
+                            Some(&layout),
+                        ],
+                        immediate_size: 0,
+                    });
+                forward(device, &pipeline_layout, target, view.shader_source)
+            })
+            .collect();
+        let shadow = surface
+            .shadow
+            .as_ref()
+            .map(|view| caster(device, &layout, view));
+        let secondary_shadow = surface
+            .secondary_surfaces
+            .iter()
+            .map(|view| {
+                view.shadow
+                    .as_ref()
+                    .map(|view| caster(device, &layout, view))
+            })
+            .collect();
+        Self {
+            layout: layout.into_raw(),
+            main,
+            dry,
+            receiver,
+            secondary,
+            shadow,
+            secondary_shadow,
+        }
+    }
+
+    pub(crate) fn draw(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>, dry: bool) {
+        let pipeline = self.dry.as_ref().filter(|_| dry).unwrap_or(&self.main);
+        Self::draw_colour(pipeline, instances, pass, None);
+    }
+
+    pub(crate) fn draw_receiver(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(pipeline) = &self.receiver {
+            Self::draw_colour(pipeline, instances, pass, None);
+        }
+    }
+
+    pub(crate) fn draw_secondary(
+        &self,
+        instances: &[Instance],
+        pass: &mut wgpu::RenderPass<'_>,
+        index: usize,
+    ) {
+        if let Some(pipeline) = self.secondary.get(index) {
+            Self::draw_colour(pipeline, instances, pass, Some(index));
+        }
+    }
+
+    fn draw_colour(
+        pipeline: &wgpu::RenderPipeline,
+        instances: &[Instance],
+        pass: &mut wgpu::RenderPass<'_>,
+        index: Option<usize>,
+    ) {
+        let mut selected = instances
+            .iter()
+            .filter(|instance| {
+                let visible = instance.visible.get();
+                index.map_or(visible.main, |i| visible.in_view(i))
+            })
+            .peekable();
+        if selected.peek().is_none() {
+            return;
+        }
+        pass.set_pipeline(pipeline);
+        for instance in selected {
+            pass.set_bind_group(2, &instance.material, &[]);
+            instance.draw(pass, 3);
+        }
+    }
+
+    pub(crate) fn draw_shadow(
+        &self,
+        instances: &[Instance],
+        pass: &mut wgpu::RenderPass<'_>,
+        secondary: Option<(usize, SecondaryShadowCascade)>,
+    ) -> usize {
+        let pipeline = match secondary {
+            None => self.shadow.as_ref(),
+            Some((index, _)) => self.secondary_shadow.get(index).and_then(Option::as_ref),
+        };
+        let Some(pipeline) = pipeline else { return 0 };
+        let mut selected = instances
+            .iter()
+            .filter(|instance| {
+                instance.caster.get().is_some_and(|bounds| {
+                    secondary.is_none_or(|(_, cascade)| cascade.overlaps(bounds))
+                })
+            })
+            .peekable();
+        if selected.peek().is_none() {
+            return 0;
+        }
+        pass.set_pipeline(pipeline);
+        let mut count = 0;
+        for instance in selected {
+            instance.draw(pass, 1);
+            count += 1;
+        }
+        count
+    }
+}
+
+const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Uint32x4, 4 => Float32x4];
+
+fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
+        array_stride: size_of::<SkinVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &VERTEX_ATTRIBUTES,
+    }
+}
+
+fn forward(
+    device: &DeviceSite,
+    layout: &wgpu::PipelineLayout,
+    target: &crate::material::MeshSurface,
+    source: &str,
+) -> wgpu::RenderPipeline {
+    let source = format!(
+        "{source}\n{}\n{DEFORM}\n{FORWARD}",
+        crate::draw::cooked_vertex_source(source)
+    );
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(LABEL),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    device.render(&wgpu::RenderPipelineDescriptor {
+        label: Some(LABEL),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("skin_forward"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(vertex_layout())],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(target.depth()),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some(target.fragment_entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &target.color_formats,
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn caster(
+    device: &DeviceSite,
+    palette: &wgpu::BindGroupLayout,
+    surface: &SceneShadowSurface<'_>,
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some(LABEL),
+        bind_group_layouts: &[Some(surface.view_layout), Some(palette)],
+        immediate_size: 0,
+    });
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(LABEL),
+        source: wgpu::ShaderSource::Wgsl(format!("{DEFORM}\n{SHADOW}").into()),
+    });
+    device.render(&wgpu::RenderPipelineDescriptor {
+        label: Some(LABEL),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("skin_caster"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(vertex_layout())],
+        },
+        primitive: crate::draw::caster_primitive(),
+        depth_stencil: Some(crate::draw::caster_depth(surface)),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: None,
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Visible {
+    main: bool,
+    secondary: u64,
+}
+
+impl Visible {
+    fn in_view(self, index: usize) -> bool {
+        u32::try_from(index)
+            .ok()
+            .and_then(|i| self.secondary.checked_shr(i))
+            .unwrap_or(0)
+            & 1
+            != 0
+    }
+
+    fn select(
+        frame: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+        centre: Vec3,
+        r: f32,
+    ) -> Self {
+        let main = in_frustum(frame.view_proj, centre, r);
+        let mut secondary = 0;
+        for view in views {
+            let record = view.record;
+            if record.options[0] != 0.0
+                && Vec4::from(record.clip_plane).dot(centre.extend(1.0)) < -r
+            {
+                continue;
+            }
+            if in_frustum(record.view_proj, centre, r) {
+                secondary |= 1_u64
+                    .checked_shl(u32::try_from(view.index).unwrap_or(u32::MAX))
+                    .unwrap_or(0);
+            }
+        }
+        Self { main, secondary }
+    }
+}
+
+fn in_frustum(matrix: [[f32; 4]; 4], centre: Vec3, r: f32) -> bool {
+    let rows = Mat4::from_cols_array_2d(&matrix)
+        .transpose()
+        .to_cols_array_2d()
+        .map(Vec4::from);
+    let [x, y, z, w] = rows;
+    [w + x, w - x, w + y, w - y, z, w - z]
+        .iter()
+        .all(|plane| plane.dot(centre.extend(1.0)) >= -r * plane.truncate().length())
+}
+
+#[derive(Default)]
+struct Pose {
+    key: Option<[u32; 2]>,
+    palette: Vec<Mat4>,
+}
+
+#[derive(Default)]
+struct Poses {
+    current: Pose,
+    history: Pose,
+    current_model: Mat4,
+    history_model: Mat4,
+    history_selected: bool,
+    global: Vec<Mat4>,
+    upload: Vec<PaletteJoint>,
+    uploaded_key: Option<([u32; 2], [u32; 2])>,
+    header: Option<Header>,
+}
+
+pub(crate) struct Instance {
+    resident: Arc<Resident>,
+    placement: SkinnedPlacement,
+    base_model: Mat4,
+    material: wgpu::BindGroup,
+    storage: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    poses: RefCell<Poses>,
+    visible: Cell<Visible>,
+    pub(crate) caster: Cell<Option<ShadowBounds>>,
+}
+
+impl Instance {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        pipelines: &Pipelines,
+        resident: Arc<Resident>,
+        placement: SkinnedPlacement,
+        material: wgpu::BindGroup,
+    ) -> Self {
+        let size = size_of::<Header>()
+            + resident.product.skeleton().joints().len() * size_of::<PaletteJoint>();
+        let storage = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(LABEL),
+            size: size as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(LABEL),
+            layout: &pipelines.layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 4,
+                resource: storage.as_entire_binding(),
+            }],
+        });
+        let mut base_model = Mat4::from_cols_array_2d(&placement.geometry.transform);
+        if placement.geometry.rest_on_ground {
+            let low = resident
+                .product
+                .skin()
+                .vertices()
+                .iter()
+                .map(|v| base_model.transform_vector3(Vec3::from(v.position)).y)
+                .fold(f32::INFINITY, f32::min);
+            base_model.w_axis.y -= low;
+        }
+        Self {
+            resident,
+            placement,
+            base_model,
+            material,
+            storage,
+            group,
+            poses: RefCell::default(),
+            visible: Cell::default(),
+            caster: Cell::default(),
+        }
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, palette_group: u32) {
+        pass.set_bind_group(palette_group, &self.group, &[]);
+        pass.set_vertex_buffer(0, self.resident.vertices.slice(..));
+        pass.set_index_buffer(self.resident.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..self.resident.count, 0, 0..1);
+    }
+
+    pub(crate) fn sample(
+        &self,
+        queue: &wgpu::Queue,
+        frame: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+        shadows: bool,
+        stats: &mut AnimationStats,
+    ) {
+        self.visible.set(Visible::default());
+        self.caster.set(None);
+        let product = &self.resident.product;
+        let sample = self.placement.sample(frame.time, product.clip().duration());
+        let delta = Vec3::from(sample.translation);
+        if !sample.active
+            || !delta.is_finite()
+            || !sample.clip_seconds.is_finite()
+            || !sample.blend.is_finite()
+        {
+            return;
+        }
+        let mut model = self.base_model;
+        model.w_axis += delta.extend(0.0);
+        let r = product.radius() * model.x_axis.truncate().length();
+        let centre = model.w_axis.truncate();
+        let visible = Visible::select(frame, views, centre, r);
+        let caster = (shadows && sample.casts_shadows && self.placement.geometry.casts_shadows)
+            .then(|| ShadowBounds::new((centre - r).into(), (centre + r).into()))
+            .flatten();
+        if !visible.main && visible.secondary == 0 && caster.is_none() {
+            return;
+        }
+        self.visible.set(visible);
+        self.caster.set(caster);
+        stats.instances += 1;
+        stats.main_instances += usize::from(visible.main);
+        stats.secondary_instances += usize::from(visible.secondary != 0);
+        stats.secondary_only_instances +=
+            usize::from(!visible.main && visible.secondary != 0 && caster.is_none());
+        stats.joints += product.skeleton().joints().len();
+        let distance = centre.distance(Vec3::from(frame.camera));
+        let loop_time = sample.clip_seconds.rem_euclid(product.clip().duration());
+        let seconds = if distance > self.placement.far_distance {
+            (loop_time * 12.0).floor() / 12.0
+        } else {
+            loop_time
+        };
+        let mut poses = self.poses.borrow_mut();
+        let Poses {
+            current, global, ..
+        } = &mut *poses;
+        let key = [seconds.to_bits(), sample.blend.to_bits()];
+        if current.key != Some(key) {
+            product.sample(seconds, sample.blend, global, &mut current.palette);
+            current.key = Some(key);
+            stats.sampled_joints += current.palette.len();
+        }
+        poses.current_model = model;
+        self.upload(
+            queue,
+            &mut poses,
+            key,
+            visible.main && !frame.history_reset,
+            stats,
+        );
+    }
+
+    fn upload(
+        &self,
+        queue: &wgpu::Queue,
+        poses: &mut Poses,
+        key: [u32; 2],
+        may_continue: bool,
+        stats: &mut AnimationStats,
+    ) {
+        let valid = may_continue && poses.history_selected && poses.history.key.is_some();
+        let header = Header {
+            current_model: poses.current_model.to_cols_array_2d(),
+            history_model: if valid {
+                poses.history_model
+            } else {
+                poses.current_model
+            }
+            .to_cols_array_2d(),
+            flags: [u32::from(valid), 0, 0, 0],
+        };
+        if poses.header != Some(header) {
+            queue.write_buffer(&self.storage, 0, bytemuck::bytes_of(&header));
+            poses.header = Some(header);
+        }
+        let old_key = if valid {
+            poses.history.key.unwrap_or(key)
+        } else {
+            key
+        };
+        if poses.uploaded_key != Some((key, old_key)) {
+            let old = if valid {
+                &poses.history.palette
+            } else {
+                &poses.current.palette
+            };
+            poses.upload.clear();
+            poses
+                .upload
+                .extend(
+                    poses
+                        .current
+                        .palette
+                        .iter()
+                        .zip(old)
+                        .map(|(current, previous)| PaletteJoint {
+                            current: current.to_cols_array_2d(),
+                            previous: previous.to_cols_array_2d(),
+                        }),
+                );
+            let bytes = bytemuck::cast_slice(&poses.upload);
+            queue.write_buffer(&self.storage, size_of::<Header>() as u64, bytes);
+            stats.palette_bytes += bytes.len() as u64;
+            poses.uploaded_key = Some((key, old_key));
+        }
+    }
+
+    pub(crate) fn submitted(&self, advanced: bool) {
+        if !advanced {
+            return;
+        }
+        let mut poses = self.poses.borrow_mut();
+        poses.history_selected = self.visible.get().main;
+        if poses.history_selected {
+            let Poses {
+                current, history, ..
+            } = &mut *poses;
+            // Keep the sampled current palette in place for repeated or held frames.
+            if history.key != current.key {
+                history.palette.clone_from(&current.palette);
+                history.key = current.key;
+            }
+            poses.history_model = poses.current_model;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

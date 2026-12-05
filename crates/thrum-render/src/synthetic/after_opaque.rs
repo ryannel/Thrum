@@ -139,7 +139,11 @@ impl SyntheticTargetInputs {
             keys.insert(key);
             let mut accesses = uniforms.to_vec();
             accesses.extend(resources.accesses(&declaration.accesses));
-            if declaration.kind == crate::contribution::AfterOpaqueKind::Render {
+            if matches!(
+                declaration.kind,
+                crate::contribution::AfterOpaqueKind::Render
+                    | crate::contribution::AfterOpaqueKind::LitRender
+            ) {
                 accesses.extend(
                     [scene, motion, reactive]
                         .map(|id| Access::new(id.clone(), 0..1, AccessKind::AttachmentLoad)),
@@ -186,7 +190,11 @@ impl SyntheticTargetInputs {
                 },
             );
             graph.dependency(last, pass)?;
-            if declaration.kind == crate::contribution::AfterOpaqueKind::Render {
+            if matches!(
+                declaration.kind,
+                crate::contribution::AfterOpaqueKind::Render
+                    | crate::contribution::AfterOpaqueKind::LitRender
+            ) {
                 for target in [scene, motion, reactive] {
                     graph.select_producer(previous_render, pass, target)?;
                 }
@@ -202,7 +210,11 @@ impl SyntheticTargetInputs {
             }
             first.get_or_insert(pass);
             last = pass;
-            if declaration.kind == crate::contribution::AfterOpaqueKind::Render {
+            if matches!(
+                declaration.kind,
+                crate::contribution::AfterOpaqueKind::Render
+                    | crate::contribution::AfterOpaqueKind::LitRender
+            ) {
                 previous_render = pass;
             }
         }
@@ -422,7 +434,7 @@ impl SceneContext<'_> {
         let declaration = &self.prepared.effect_graph.after_opaque[index];
         let pre_tone = match declaration.kind {
             AfterOpaqueKind::Compute => return self.after_opaque_compute(index, compiled),
-            AfterOpaqueKind::Render => false,
+            AfterOpaqueKind::Render | AfterOpaqueKind::LitRender => false,
             AfterOpaqueKind::PreTone => true,
         };
         if (pre_tone || declaration.cadence == crate::contribution::EffectCadence::Skippable)
@@ -485,7 +497,12 @@ impl SceneContext<'_> {
             1
         };
         pass.set_bind_group(0, &self.target.view_bind_group, &offsets[..count]);
-        pass.set_bind_group(1, &self.target.effects.groups[index], &[]);
+        if declaration.kind == AfterOpaqueKind::LitRender {
+            self.prepared
+                .bind_forward_lighting(&mut pass, self.target, self.exposure_side)?;
+        } else {
+            pass.set_bind_group(1, &self.target.effects.groups[index], &[]);
+        }
         if let Some(contribution) = self.contribution.as_deref() {
             contribution.draw_after_opaque(index, &mut pass, &self.contribution_frame);
         }

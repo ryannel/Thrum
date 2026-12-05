@@ -273,6 +273,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> EncodedFrame<'_, W, V> {
         }
     }
 
+    /// The motion attachment from this exact recording, for a reconstruction input witness.
+    #[doc(hidden)]
+    pub fn reconstruction_motion_witness(&self) -> Option<&wgpu::Texture> {
+        let ready = self.ready.as_ref()?;
+        let target = ready.host.slots[ready.recorded.slot_index]
+            .target
+            .three_d()?;
+        let motion = target.reconstruction_motion();
+        motion
+            .usage()
+            .contains(wgpu::TextureUsages::COPY_SRC)
+            .then_some(motion)
+    }
+
     /// Candidate/predecessor identity packed for this exact encoded token.
     pub fn history_identity(&self) -> Option<[u64; 2]> {
         Some(

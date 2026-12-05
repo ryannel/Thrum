@@ -86,6 +86,7 @@ struct CookPlan {
     failed: Vec<(String, String)>,
     retry: bool,
     fonts: BTreeMap<PathBuf, FontBindings>,
+    animation_families: Vec<[String; 3]>,
 }
 
 /// The input a font may claim and the private PNG bindings discovery may expose.
@@ -112,6 +113,7 @@ struct Job {
 }
 
 enum PreparedSource {
+    Animation(crate::animation::Cooked),
     Mesh(Vec<u8>),
     Texture(texture::TextureMips),
     Volume(texture::VolumeMips),
@@ -410,6 +412,7 @@ impl Cooker {
             mut failed,
             mut retry,
             fonts,
+            animation_families,
         } = self.plan();
         let mut products = BTreeMap::new();
         let mut misses = Vec::new();
@@ -429,6 +432,7 @@ impl Cooker {
         }
         // Planning emits all profiles of a source together. Cache hits leave
         // that order intact, and only groups with misses need preparation.
+        misses.sort_by(|left, right| left.source.cmp(&right.source));
         let groups: Vec<_> = misses.chunk_by(|a, b| a.source == b.source).collect();
         let outcomes: Vec<_> = groups
             .into_par_iter()
@@ -450,7 +454,7 @@ impl Cooker {
                 Err(error) => {
                     let job = &jobs[0];
                     retry |= self.retry_failure(job, &error);
-                    failed.push((job.name.clone(), error.to_string()));
+                    failed.extend(jobs.iter().map(|job| (job.name.clone(), error.to_string())));
                     if job.kind == ProductKind::SpriteSheet {
                         failed_sheets.insert(job.name.clone());
                     }
@@ -487,6 +491,7 @@ impl Cooker {
         if !failed_sheets.is_empty() {
             products.retain(|(name, _), _| !failed_sheets.contains(name));
         }
+        retain_animation_families(&animation_families, &mut products, &mut failed);
         let mut font_inputs = self.resolve_font_bindings(&mut products, fonts);
         // Keep serving the last good products of any asset that failed to plan or cook, except
         // those its current source refuses.
@@ -614,6 +619,19 @@ impl Cooker {
         let layers = self.layered_music_sources(&files, &mut plan.retry);
         let mut sources = BTreeMap::<String, Vec<_>>::new();
         for (path, hash) in &files {
+            if path.extension().is_some_and(|ext| ext == "thanim") {
+                let base = logical_name(&path.with_extension(""));
+                let family = crate::animation::KINDS.map(|(kind, suffix)| {
+                    let name = format!("{base}/{suffix}");
+                    sources
+                        .entry(name.clone())
+                        .or_default()
+                        .push((path, hash, kind, false));
+                    name
+                });
+                plan.animation_families.push(family);
+                continue;
+            }
             if let Some(parent) = path.parent() {
                 if plan
                     .fonts
@@ -731,7 +749,13 @@ impl Cooker {
             }
             let profiles = if matches!(
                 kind,
-                ProductKind::Mesh | ProductKind::Font | ProductKind::Sound | ProductKind::Music
+                ProductKind::Mesh
+                    | ProductKind::Font
+                    | ProductKind::Sound
+                    | ProductKind::Music
+                    | ProductKind::Skeleton
+                    | ProductKind::Skin
+                    | ProductKind::AnimationClip
             ) {
                 vec![Profile::Portable]
             } else {
@@ -908,6 +932,9 @@ impl Cooker {
             }
         };
         match job.kind {
+            ProductKind::Skeleton | ProductKind::Skin | ProductKind::AnimationClip => {
+                crate::animation::cook(&read_verified()?).map(PreparedSource::Animation)
+            }
             ProductKind::Mesh => {
                 let bytes = mesh::cook(&job.source)?;
                 for (path, hash) in &job.inputs {
@@ -974,6 +1001,7 @@ impl Cooker {
     fn run(&self, job: &Job, prepared: &PreparedSource) -> Result<Product, CookError> {
         let encoded;
         let bytes = match prepared {
+            PreparedSource::Animation(animation) => animation.product(job.kind),
             PreparedSource::Mesh(bytes)
             | PreparedSource::Font(bytes)
             | PreparedSource::Audio(bytes) => bytes.as_slice(),
@@ -1016,6 +1044,29 @@ impl Cooker {
         self.cas.publish(&head)?;
         self.generation = generation;
         Ok(head)
+    }
+}
+
+fn retain_animation_families(
+    families: &[[String; 3]],
+    products: &mut Products,
+    failed: &mut Vec<(String, String)>,
+) {
+    // All bindings from one authored source switch together, even on an I/O failure
+    // writing one product, a cache hit on another, or a logical name collision.
+    for family in families {
+        if let Some((_, cause)) = failed
+            .iter()
+            .find(|(name, _)| family.contains(name))
+            .cloned()
+        {
+            for name in family {
+                products.retain(|(candidate, _), _| candidate != name);
+                if !failed.iter().any(|(binding, _)| binding == name) {
+                    failed.push((name.clone(), cause.clone()));
+                }
+            }
+        }
     }
 }
 
@@ -1098,6 +1149,15 @@ fn action_key(
 fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
     let owned = || thrum_asset::ProductBytes::copy_from(bytes);
     match kind {
+        ProductKind::Skeleton => {
+            thrum_asset::animation::Skeleton::open(owned())?;
+        }
+        ProductKind::Skin => {
+            thrum_asset::animation::Skin::open(owned())?;
+        }
+        ProductKind::AnimationClip => {
+            thrum_asset::animation::Clip::open(owned())?;
+        }
         ProductKind::Mesh => thrum_asset::MeshProduct::open(owned())?.validate_references()?,
         ProductKind::SpriteSheet => {
             thrum_asset::SheetProduct::open(owned())?;

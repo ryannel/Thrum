@@ -8,7 +8,9 @@ import { Cdp, hardware, waitFor, cleanup, serve } from './check_v1_browser.mjs';
 import { captureReceiver } from './browser_capture_receiver.mjs';
 
 const mode = process.argv[3];
-assert(process.argv[2] === '--case' && ['view', 'inspection'].includes(mode));
+assert(process.argv[2] === '--case' && ['view', 'inspection', 'clearing'].includes(mode));
+const clearing = mode === 'clearing';
+const extent = clearing ? [1280, 720] : [2560, 1440];
 const output = path.resolve(process.env.THRUM_MIRROR_OUTPUT ?? `tmp/scene-views-m3/${mode}-${Date.now()}`);
 await fs.mkdir(output, { recursive: true });
 const probeFiles = new Map();
@@ -29,7 +31,7 @@ if (mode === 'view') {
 }
 const log = await fs.open(path.join(output, 'scene.log'), 'w+');
 const served = process.env.THRUM_MIRROR_URL;
-const scene = served ? null : spawn('./dev', ['scene', 'examples/mirror', '--web'], {
+const scene = served ? null : spawn('./dev', ['scene', clearing ? 'examples/clearing' : 'examples/mirror', '--web'], {
   env: { ...process.env, THRUM_SCENE_OUTPUT: output, THRUM_SCENE_WEB_CAPTURE: '1' },
   detached: true,
   stdio: ['ignore', log.fd, log.fd],
@@ -37,7 +39,7 @@ const scene = served ? null : spawn('./dev', ['scene', 'examples/mirror', '--web
 let chrome, cdp, profile, receiver, ended = false;
 const results = {
   commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-  extent: [2560, 1440],
+  extent,
   records: [],
   export_slots: 4,
   export_peak: 0,
@@ -114,8 +116,8 @@ try {
     globalThis.requestAnimationFrame = callback => globalThis.mirrorManual ? 0 : raf(callback);
     document.addEventListener('DOMContentLoaded', () => {
       const canvas = document.querySelector('canvas');
-      canvas.width = 2560;
-      canvas.height = 1440;
+      canvas.width = ${extent[0]};
+      canvas.height = ${extent[1]};
     });
   ` }, sessionId);
   const evaluate = async expression => {
@@ -139,7 +141,7 @@ try {
   assert.equal(results.adapter.fallback, false);
   results.frame = await evaluate('game.frame_info()');
   await fs.mkdir(path.join(output, 'frames'));
-  const exporter = captureReceiver(output, 2560 * 1440 * 4, results, error => { captureError = error; });
+  const exporter = captureReceiver(output, extent[0] * extent[1] * 4, results, error => { captureError = error; });
   receiver = await serve(probeFiles, (request, response) => {
     response.setHeader('Access-Control-Allow-Origin', new URL(url).origin);
     response.setHeader('Access-Control-Allow-Headers', 'x-frame, content-type');
@@ -185,6 +187,7 @@ try {
           const t = Math.max(0, Math.min(1, (time - 350) / 2000));
           const phase = t*t*(3 - 2*t);
           const values = { ...initial };
+          if (motion === 'gait') values['clearing.sample'] += time / 1000;
           if (motion === 'pan') values['camera.pan'] = 25 - 50*phase;
           if (motion === 'tilt') values['camera.tilt'] += 22*phase;
           if (motion === 'orbit') values['camera.orbit'] = -25 + 50*phase;
@@ -219,7 +222,18 @@ try {
       }
     })(${JSON.stringify(plan)})`);
   };
-  for (const [hour, elevation, azimuth] of [['noon', 51, 130], ['dusk', -5, 262]]) {
+  if (clearing) {
+    for (const [shot, name] of [[0, 'side'], [1, 'silhouette'], [2, 'mirror']]) {
+      const start = shot === 2 ? 0 : 1.2;
+      const fixed = Array.from({length: 13}, (_, i) => start + i / 10);
+      if (shot !== 2) fixed.push(0, 0.35, 7.3, 10.1);
+      const params = time => ({'clearing.shot': shot, 'clearing.sample': time});
+      for (const [index, time] of fixed.entries()) {
+        assert.equal(await runArm(`${name}-fixed-${String(index).padStart(2, '0')}`, params(time)), 1);
+      }
+      assert(await runArm(`${name}-realtime`, params(0), 'gait') >= 12, `incomplete ${name} motion`);
+    }
+  } else for (const [hour, elevation, azimuth] of [['noon', 51, 130], ['dusk', -5, 262]]) {
     const pose = (height, tilt) => ({
       'camera.height': height, 'camera.tilt': tilt, 'camera.pan': 0,
       'camera.orbit': 0, 'sun.elevation': elevation, 'sun.azimuth': azimuth,
