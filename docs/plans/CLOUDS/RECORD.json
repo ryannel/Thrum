@@ -21,7 +21,10 @@
       "output": 3148,
       "turns": 1
     },
-    "at": "2026-12-05T13:40:59Z"
+    "at": "2026-12-05T13:40:59Z",
+    "items_owed": [
+      "WP40"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3673,12 +3676,12 @@
       }
     },
     "WP37": {
-      "definitions": "614a9799c580fb662107ddbe6d3fd1332ccbaf08477b00b79923c86c1813a1d6",
+      "definitions": "95f2d933acbf31f3b16bbbb8c2de089bb13cf5ca53215bb1a0e69c8fcadaa3d3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-12-05T13:38:27Z"
+        "task": "CLOUDS WP37 (\"A fair bank grows over the ridge without bobbing\") is Blocked after the design's repeat-attempt limit on o",
+        "at": "2026-12-05T17:10:38Z"
       }
     },
     "WP38": {
@@ -3697,6 +3700,15 @@
         "by": "plan",
         "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
         "at": "2026-12-05T13:26:23Z"
+      }
+    },
+    "WP40": {
+      "definitions": "60998f6525c45e0dc6bad8f2077057bc55c55c071f2470b0b0d7b59981a49b8c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "CLOUDS WP37 (\"A fair bank grows over the ridge without bobbing\") is Blocked after the design's repeat-attempt limit on o",
+        "at": "2026-12-05T17:10:38Z"
       }
     }
   },
@@ -3980,11 +3992,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-05T13:38:27Z"
+    },
+    {
+      "task": "CLOUDS WP37 (\"A fair bank grows over the ridge without bobbing\") is Blocked after the design's repeat-attempt limit on one cue: the central bank's blunt right face and level lower line at player size. Read .orchestrate/evidence/CLOUDS/WP37-handoff.md in /Users/ryannel/Workspace/thrum/.claude/worktrees/clouds-clouds-2c1eedc9 (branch build/clouds-2c1eedc9, runtime 85e9219e1, docs 7e08bcc80) and the stills WP37/anchored-front/metal-still/player.png and chrome-still/player.png.\n\nLead's whole-look judgment of the Metal still: the sky now reads as plausible fair-weather cumulus at the shipped-game bar (owner, 17 Nov: plausible over accurate; references diagnose, never gate). The blocky, dithered, darkly blotched look in the owner's 5 Dec screenshot (.orchestrate/evidence/CLOUDS/owner-2026-12-05-clouds.png) is gone, and WP37.3 plus the frozen takes show the bob is gone. The blunt shoulder is polish, not a failure of the whole look.\n\nRevise the plan so WP37 can finish now on the selected checkpoint: rescope WP37.1-2 to that bar (no blocky or dithered patches, no flat strips, no bobbing, overlapping billows on both targets), and move the macro bank-form work (depth-separated updrafts and recesses at the lower shoulder, breaking the level base, separating merged sunlit lobes) into a later CLOUDS work package with its own bounded approach. Get the bob fix and the improved look to the owner quickly. Keep everything WP37 proved.\n",
+      "at": "2026-12-05T17:10:38Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T13:38:27Z"
+    "at": "2026-12-05T17:10:38Z"
   },
   "design_history": [
     {
