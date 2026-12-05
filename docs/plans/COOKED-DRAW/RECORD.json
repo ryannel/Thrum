@@ -80,12 +80,12 @@
       "ends_stretch": true
     },
     "WP2": {
-      "definitions": "45e1f7c39a94c0d3269cce7e7bd131faa918ba67996d02895aa9b19634b73c7c",
+      "definitions": "c517c57805804d47cc511d8f951098a88c3c7749346665718578f0075030abec",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "TERRAIN WP1 needs something no plan provides yet. The builder wrote: Commission a cooked terrain material path that adds",
-        "at": "2026-12-05T13:52:39Z"
+        "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 2 Mus",
+        "at": "2026-12-05T14:04:11Z"
       },
       "ends_stretch": true
     }
@@ -98,11 +98,15 @@
     {
       "task": "TERRAIN WP1 needs something no plan provides yet. The builder wrote: Commission a cooked terrain material path that adds lighting detail to the near rock without changing the fine triangles used for contact. The builder's handoff, .orchestrate/evidence/TERRAIN/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/terrain-d3d6d530 at 9adc218736f9, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP TERRAIN WP1: builder: <where the plan provides it>`.",
       "at": "2026-12-05T13:52:39Z"
+    },
+    {
+      "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-05T14:04:11Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T13:52:39Z"
+    "at": "2026-12-05T14:04:11Z"
   },
   "design_history": [
     {
