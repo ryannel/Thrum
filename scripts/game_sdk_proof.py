@@ -454,12 +454,16 @@ def edited_sheet(log, game, scratch):
     return assets, original, edited
 
 
+def require_attended_pointer():
+    if os.environ.get("THRUM_BACKGROUND") != "0":
+        raise RuntimeError("The native Skylark cursor-lock proof needs an attended foreground window. "
+                           "Rerun with THRUM_BACKGROUND=0 on the built-in panel.")
+
+
 def window(log, name, game, scratch):
     activator = scratch / "window-input"
     if name == "skylark":
-        if os.environ.get("THRUM_BACKGROUND") != "0":
-            raise RuntimeError("The native Skylark cursor-lock proof needs an attended foreground window; "
-                               "rerun with THRUM_BACKGROUND=0 on the built-in panel.")
+        require_attended_pointer()
         command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activator], ROOT)
     else:
         activator = None
@@ -714,6 +718,10 @@ def metal_pause_rewind(log, game, scratch):
 
 
 def play_2d(target):
+    # This command bundles both games. Refuse before opening even the first
+    # window if the later, necessarily attended, cursor-lock arm cannot run.
+    if target == "mac-metal":
+        require_attended_pointer()
     log = start_log(f"play-{target}.log", target=target)
     scratch = ROOT / "tmp" / "game-sdk-wp3"
     scratch.mkdir(parents=True, exist_ok=True)

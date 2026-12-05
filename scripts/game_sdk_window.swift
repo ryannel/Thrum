@@ -1,6 +1,11 @@
 import AppKit
 import Foundation
 
+guard ProcessInfo.processInfo.environment["THRUM_BACKGROUND"] == "0" else {
+    FileHandle.standardError.write(Data("Foreground input requires an attended run with THRUM_BACKGROUND=0.\n".utf8))
+    exit(75)
+}
+
 let args = CommandLine.arguments
 guard (2...3).contains(args.count), let process = Int32(args[1]) else { exit(2) }
 
