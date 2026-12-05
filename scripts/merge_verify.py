@@ -20,9 +20,9 @@ GIB = 1024 ** 3
 # the SDK guards and draw-probe pass. Leave room for that build so the
 # next scoped check can reuse its test units.
 CAP = 18 * GIB
-# Older launchers still trim merge-cargo to 8 GiB. Keep their lease and
-# retention maintenance away from these products.
-CACHE_DIRECTORY = "merge-cargo-v2"
+# Deployed launchers trim merge-cargo to 8 GiB or merge-cargo-v2 to 15 GiB.
+# Give this retention policy its own checkout and lease so either can still run.
+CACHE_DIRECTORY = "merge-cargo-v3"
 FREE_FLOOR = 30_000_000_000
 # The measured full-debug check with draw-probe and the 2D controls used
 # 12.31 GiB. Reserve room for a fresh build even with unrelated warm outputs.

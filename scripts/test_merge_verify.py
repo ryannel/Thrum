@@ -138,16 +138,27 @@ fi
         relative = Path("target/debug/build/common/0123456789abcdef")
         self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, f"check cwd={self.checkout}")
         retained = self.checkout / relative
-        snapshot = {path: path.stat().st_mtime_ns for path in retained.rglob("*")}
+
+        def inventory():
+            return {
+                path: (path.stat().st_ino, path.stat().st_mtime_ns, path.read_bytes())
+                for path in retained.rglob("*") if path.is_file()
+            }
+
+        snapshot = inventory()
         self.assertTrue(snapshot)
-        old_checkout = self.cache.with_name("merge-cargo") / "checkout"
-        with (self.cache / "lock").open("r+b") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            self.assert_check(self.run_check(cache_directory="merge-cargo", FIXTURE_PRODUCTS="full",
-                                             FIXTURE_CAP=str(512 * 1024)),
-                              0, f"check cwd={old_checkout}", "trimmed built=")
-        self.assertFalse((old_checkout / relative).exists())
-        self.assertEqual(snapshot, {path: path.stat().st_mtime_ns for path in retained.rglob("*")})
+        for directory in ("merge-cargo", "merge-cargo-v2"):
+            with self.subTest(directory=directory):
+                old_checkout = self.cache.with_name(directory) / "checkout"
+                # An older launcher can take its own lease while the active
+                # cache is in use, and its trim cannot remove the active units.
+                with (self.cache / "lock").open("r+b") as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    self.assert_check(self.run_check(cache_directory=directory, FIXTURE_PRODUCTS="full",
+                                                     FIXTURE_CAP=str(512 * 1024)),
+                                      0, f"check cwd={old_checkout}", "trimmed built=")
+                self.assertFalse((old_checkout / relative).exists())
+                self.assertEqual(snapshot, inventory())
 
     def test_first_pass_passes_nextests_threads_required_to_the_wrapper(self):
         profile_path = Path(__file__).resolve().parents[1] / ".config/nextest.toml"
