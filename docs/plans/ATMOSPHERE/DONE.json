@@ -1324,7 +1324,7 @@
     {
       "id": "WP22",
       "name": "The ridge at dawn and the foreground at dusk change light continuously at the authored rate",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Red Dead Redemption 2 for continuous moving sunlight and attached long shadows across open ground at dawn and dusk.",
       "items": [
         {
