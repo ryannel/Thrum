@@ -247,9 +247,9 @@ def conifer():
                 width *= .55
             along = (m.cos(angle), 0, m.sin(angle))
             across = (-along[2], 0, along[0])
-            base = stem(y)
+            branch_root = stem(y)
             def bow(t):
-                return add(add(add(base, along, width*t), across, .19*t*t), (0, 1, 0),
+                return add(add(add(branch_root, along, width*t), across, .19*t*t), (0, 1, 0),
                            width*(-.18*m.sin(t*2.9)+.13*t*t))
             steps = [0, .18, .38, .62, .83, 1.04]
             radius = .014+width*.016
@@ -266,16 +266,16 @@ def conifer():
                     tip = add(origin, heading, length*.57)
                     tube(trunk, [origin, tip], [.009+width*.004, .003],
                          [(stem_weight(y), .65*t), (stem_weight(y), .74)], 4)
-                    # Keep exposed branch structure before the tuft. The three
-                    # smaller sprays around each twig tip describe one round volume.
+                    # Keep exposed branch structure before the tuft. The two
+                    # pitched sprays around each twig tip describe one round volume.
                     turn = .5*m.sin(j*1.7+branch*2.9+whorl)
                     for plume, turn_sign in enumerate((-.59,.58)):
                         axis = unit(add(add(heading, plane, turn_sign), (0,1,0), .13+.33*turn_sign))
                         across_tuft = unit(cross(axis, (0, 1, 0)))
                         across_tuft = unit(add(across_tuft, (0,1,0), turn+turn_sign))
                         spread = length*(.63+.18*m.cos(whorl+branch*1.6+j*.4+plume))
-                        base = add(origin, heading, length*(.46+.035*plume))
-                        cluster(base, axis, across_tuft, spread, spread*(.78+.12*plume), y, j+branch+plume)
+                        tuft_root = add(origin, heading, length*(.46+.035*plume))
+                        cluster(tuft_root, axis, across_tuft, spread, spread*(.78+.12*plume), y, j+branch+plume)
     for k in range(12):
         a = k*2.4
         cluster(stem(8.35+k*.103), unit((m.cos(a), .7, m.sin(a))),
@@ -444,6 +444,8 @@ def stone():
 
 if __name__ == '__main__':
     for mesh, name in zip(conifer(), ('conifer-wood', 'conifer-needles', 'conifer-sprays')):
+        if any(m.hypot(x, z) > 5.2 for x, _, z, *_ in mesh.rows):
+            raise ValueError(f'{name} escaped the specimen crown')
         mesh.write(name)
     understory(False).write('fern')
     understory(True).write('grass')
