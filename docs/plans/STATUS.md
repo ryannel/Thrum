@@ -364,11 +364,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 - GAME-SDK WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed: Blocked: Needs Dependency: Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals. A planner adds it to the module that owns it
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): In Progress · [plan](ENVIRONMENT/PLAN.md)
+- Walk around a wind-bent conifer and through its understory (VEGETATION WP1): Not Started · [plan](VEGETATION/PLAN.md)
 - See an articulated animal walk in a lit clearing (FAUNA WP1): Not Started · [plan](FAUNA/PLAN.md)
-- See a close spruce and a distinct mid-distance crown from the forest floor (FOREST-ASSETS WP4): Ready for Review · [plan](FOREST-ASSETS/PLAN.md)
+- Restore and view a licensed riverbank asset kit (FOREST-ASSETS WP1): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
+- See a close spruce and a distinct mid-distance crown from the forest floor (FOREST-ASSETS WP4), 5 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP4-review.md)
 - A readdressed join ticket still checks the host's identity when packets from the previous client arrive late (TRANSPORT WP3), 5 Dec · [review](../../.orchestrate/evidence/TRANSPORT/WP3-review.md)
 - Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera (WATERS WP33), 5 Dec · [review](../../.orchestrate/evidence/WATERS/WP33-review.md)
 - A host refuses a new player at the game’s limit and keeps a returning player’s slot (SESSION WP9), 5 Dec · [review](../../.orchestrate/evidence/SESSION/WP9-review.md)
@@ -507,7 +509,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP0 of 6 · Waiting: Held On Purpose |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | WP1 of 2 · In Progress |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, FOREST-ASSETS:WP4 |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP1 of 2 · Not Started |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · Not Started |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP4 of 4 · Ready for Review |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP1 of 4 · Not Started |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
