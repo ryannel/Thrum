@@ -3,7 +3,7 @@
 | # | Module | What it's for | Needs |
 |---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss | |
-| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24 and WP25 and ATMOSPHERE WP21 and WP22 for WP18 |
@@ -172,7 +172,9 @@ judge for the showcase, and it is not `CULLING`.
   cause (WP7.9), the OS-reported presented intervals on the built-in panel (WP8.6) and a visible Chrome window's
   frame callbacks (WP8.7). WP8.6 judges windowed 120 Hz. WP8.14 records both Mac recipes at the shipping full-screen rate.
 - **`PLATFORM-RUNTIME-MAC`** owns the Mac's surface, present and cadence path, qualified on the cooked valley in
-  its WP2 and WP3. **`APPLE-PRESENTATION`** owns the governor, which holds the rate when a frame costs too much.
+  its WP2 and WP3. [WP6](PLATFORM-RUNTIME-MAC/DESIGN.md#background-windows-for-automated-runs-wp6) owns Mac
+  window activation and display selection for builders, SDK tools and unattended checks. Physical-display
+  qualification still uses an attended sitting. **`APPLE-PRESENTATION`** owns the governor, which holds the rate when a frame costs too much.
 - **`CULLING`** owns what culling adds to a frame, recorded as paired rows and tripwires, as milestone G3c requires.
   Its items judge which geometry each submitted frame holds, and none judges cadence or takes a sitting
   ([its design](CULLING/DESIGN.md#frame-cadence)). When `SHOWCASE`'s record names a culling pass as the cause of

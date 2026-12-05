@@ -89,3 +89,9 @@ Run the named case with the main-tier features and shared GPU admission during o
 Integrate [the numbered window policy](DESIGN.md#numbered-admission-in-the-ordinary-mac-window-wp5)
 after APPLE-PRESENTATION WP21. Exercise the actor without a panel sitting. Give SHOWCASE the
 release revision and ordinary configuration for WP8.6.
+
+## WP6 Builders can run Thrum on a chosen display while the owner works
+
+Start with the overlapping native launches in WP6.1. Use the same launch policy for a direct game binary,
+SDK tools and repository checks. The [design](DESIGN.md#background-windows-for-automated-runs-wp6) names
+the launchers that bypass the shell. All three items run on the development Mac with its existing display.

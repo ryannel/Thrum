@@ -20,6 +20,69 @@ built-in panel. WP3 repeats the
 complete qualification after APPLE-TILE WP3 changes the surface/present path. Each result identifies its actual
 build, content and recipe. The done-when file owns criteria and proof status.
 
+## Background windows for automated runs (WP6)
+
+`THRUM_BACKGROUND=1` selects unattended launch. Ordinary `thrum run`, playtests and the owner's browser
+opener keep their interactive defaults. Set the variable at the automation boundary so direct binaries,
+children and watch/restart launches inherit it. In AGENTS.md give builders and reviewers the one-command
+form, including ad hoc Cargo runs. Use orchestrate's existing role environment to apply the default to
+agent launches in this repository. Standalone check, capture and MCP game entry points apply it themselves
+even from a clean owner shell. For example, `THRUM_BACKGROUND=1 THRUM_DISPLAY='Thrum Capture' thrum run`
+uses an existing display of that name. Scope the default to the run. A user-wide environment change would affect playtests.
+
+**Mac window.** Choose the policy before constructing the winit event loop. With the pinned winit 0.30.13,
+use the macOS accessory activation policy (no Dock icon) and `with_activate_ignoring_other_apps(false)`.
+Create the window inactive and hidden, place it, then order it behind ordinary windows through AppKit.
+winit's visible inactive creation still calls `orderFront:` and its later `set_visible(true)` makes the
+window key. Apply the policy to both `focus_window()` sites in `app.rs`, proof/always-on-top attributes,
+fullscreen transitions and cursor grabs. The floating `MacPanel::show(None)` chooses the main screen
+and calls `orderFrontRegardless`. Keep it hidden unless a proof exercises the panel, in which case give
+it the same placement and ordering as the game. Background runs must never raise a window to obtain
+display-link callbacks, switch the owner's Space, or restore focus after briefly stealing it. Keep
+engine-only captures on their existing offscreen paths. [AppKit window ordering](https://developer.apple.com/documentation/appkit/nswindow)
+
+For the focus check, start the OS activation observer before the two games and register key-window
+notifications before creating their windows. Compare stacking using window numbers and a nonactivating
+witness. Overlap the launches in time while leaving drawable area for each game. Require a submitted
+frame from each so a permanently hidden or stalled shell cannot pass.
+
+**Display selection.** In background mode, optional `THRUM_DISPLAY` accepts an exact macOS display name
+or a 1-based index into the current `NSScreen.screens` list. Use `localizedName` and the native display
+ID together (winit's Mac monitor name is a model number). With no selector, use the primary screen.
+Place within the selected screen's visible frame in AppKit points before first show, including on screens
+left of or above the primary and at another backing scale. Qualification positions are relative to the
+chosen screen. Resolve once per launch, report the actual window screen ID, and on an unknown, ambiguous
+or out-of-range selector fail before showing a window and list the available numbers and names. Document
+how to see that list and select an existing extended BetterDisplay screen. Creating one is optional.
+
+**Launch paths the shell alone cannot cover.**
+
+- Native V1, starter, SDK and windowed match share `thrum-app`. Exercise the normal check/capture wrappers
+  as well as direct launches (`game_ui_status.py`, `session_windowed.py`, SDK proof and MCP drivers).
+  Retain checks with a real built-in-screen requirement on that screen. Run LaunchServices helper bundles
+  in the background, including the capture, cooked-draw, light-list and SDK proof launchers. Forward the
+  launch settings explicitly across `open` where the child otherwise gets a different environment.
+- Launch unattended Chrome with `--headless=new` and an owned profile. The headed paths are
+  `game_sdk_chrome.mjs`, `sdk_outside_chrome.mjs`, `sdk_recording_browser.mjs`, both the JS driver and
+  Python-generated opener in `sdk_tools_page*`, the windowed arm in `session_socket_browser.mjs`,
+  and `agent_game` in `tools/thrum-cli/src/launch.rs`. Route tools-page opens (including F1) and the
+  showcase Chrome opener to an owned headless browser or their existing URL-only path as appropriate.
+  Keep the G5 manual interactive browser command explicitly attended. Simulator checks can drive the
+  simulated app through simctl/XCTest without bringing Simulator.app onto the Mac desktop.
+- The Swift helpers `game_sdk_window` and `sdk_tools_page_key` also activate or AX-raise the target,
+  reposition it, or send a system-wide mouse click. Exercise the same game input handlers with
+  window-addressed events and the owned browser page with CDP. Check the observed game/tool response,
+  including F1 and a click. For pointer lock, check the page's actual acquire/release result. Any proof
+  that intrinsically requires foreground system input must explicitly run attended or in an isolated GUI
+  session. An unattended invocation must identify that requirement before opening UI and must never
+  report such a proof as passed by skipping its assertion.
+
+**Physical-display evidence.** Keep attended built-in ProMotion cadence, fullscreen/Spaces qualification
+and 1× panel smoothness sittings explicit in the operator docs. Those invocations deliberately use the
+interactive policy, clear the unattended display selector and verify the actual physical display before
+recording. A virtual display supplies simulated timing. It can prove window placement, rendering and
+capture function. A 120 Hz setting on it cannot qualify the built-in panel's refresh or smoothness.
+
 ## Ownership and lifetime
 
 Core's `ClockedWorld` and native `WorldLane` own authoritative time and tick admission under

@@ -224,6 +224,43 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP6",
+      "name": "Builders can run Thrum on a chosen display while the owner works",
+      "status": "not_started",
+      "quality_bar": "Two overlapping automated launches preserve the owner's active app, window order and keyboard focus from startup through exit. A real Mac window can be placed and exercised on the development Mac without an owner sitting or additional display.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "Two overlapping background launches use the ordinary Mac shell, including a game requesting focus and the controls/always-on-top paths. Both create real windows and draw. Neither game becomes frontmost, gains a key window, adds a Dock icon or orders a game or controls window above the ordinary window used as a witness.",
+          "target": "mac-metal",
+          "check": "python3 scripts/check_background_windows.py native",
+          "lock": "gpu",
+          "ask": "Does the probe observe workspace activation from before spawn to exit, AppKit key-window transitions as well as final state, actual activation policy, and window-server stacking by window number? Does it attribute failures to the launched PIDs, tolerate the owner switching between their own apps, and avoid activating the witness or requesting desktop recording?",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "A background game opened by display name and by 1-based number reports the expected NSWindow.screen display ID and bounds on the live Mac. On one screen both forms select that screen. With multiple screens exercise a secondary. The same placement logic also passes a two-screen fixture with a negative origin and different scales. Unknown names, duplicate names and invalid indices give the available choices before any window appears.",
+          "target": "mac-metal",
+          "check": "python3 scripts/check_background_windows.py displays",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "From a clean environment the unattended launch paths named in the design select background native or headless Chrome and propagate display selection through child launches and restarts. A representative SDK tools run opens its page and exercises input without activating any test PID or sending a desktop click. The owner launch resolves to today's interactive settings. Physical panel qualification explicitly selects the attended built-in display.",
+          "target": "mac-metal",
+          "check": "python3 scripts/check_background_windows.py launchers",
+          "lock": "chrome",
+          "ask": "Do actual child arguments and environments cover direct builder launches, standalone check/capture, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe an F1 tools open and a click response in the target? Do the operator instructions show background launch, screen selection and the physical-panel sitting, and do the affected proofs retain their assertions?",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
