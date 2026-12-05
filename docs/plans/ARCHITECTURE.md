@@ -3562,13 +3562,21 @@ On 5 December the owner put a misty mountain forest at sunset ahead of the racer
 | [FAUNA](FAUNA/DESIGN.md) | Cooked skins and clips, bounded pose evaluation, and simple tick-driven wildlife activities | Game-authored deer and bird in SHOWCASE |
 | [FOREST-ASSETS](FOREST-ASSETS/DESIGN.md) | Reviewed, licensed family deliveries from the existing library, Tripo v3 and headless Blender, pinned by content. The library holds editable masters and bulk assets. | Runtime packages staged through CONTENT-LOOP for TERRAIN, VEGETATION, FAUNA and the external showcase |
 
-C02 already admits versioned deterministic day and weather phases, C05 governs publication, C07 view histories, C08 source light, C09 the wind, rain and surface exchange and C12 the device proof. The plan selects these seams. A provider needing a different invariant returns the proposed change, affected producers and consumers and recommendation to the lead for a **decides: human** ruling before dependent work.
+C02 governs the committed day and weather phases that presentation reads. C05 governs delivery of the pinned forest assets, C07 view histories, C08 source light, C09 the wind, rain and surface exchange and C12 the device proof. A provider needing a different invariant returns the proposed change, affected producers and consumers and recommendation to the lead for a **decides: human** ruling before dependent work.
 
 ### Build order and what the owner can see
 
 1. **Start in parallel after each independent design review.** ENVIRONMENT WP1 runs a controllable day. TERRAIN WP1 runs a walk from the bank to the ridge. VEGETATION WP1 runs a wind-swept stand. FAUNA WP1 draws two independent moving poses. Each uses a small fixture on an existing public/proving-ground path. Share only the named seams. Each builder owns its selection and family-specific cook/draw work. FOREST-ASSETS WP1 is the first standing fill-in commission whenever a builder has no eligible engine work. Its trigger is available capacity, independent of the V1 exit or a Tripo key.
 2. **Bring the pieces together while V1 closes.** After the bank kit, TERRAIN WP2 shows the dressed river. ENVIRONMENT WP2 brings rain and CREATOR WP6 exposes the controls. FOREST-ASSETS WP2 supplies replacement crowns, then WP3 delivers a deer and bird using FAUNA WP1. VEGETATION WP2 shows the full canopy along the moving route. FAUNA WP2 shows life at the bank and in the sky. Each package includes a running inspection on both targets and an asynchronous owner digest. Work batches and asset pins are in [the asset plan](FOREST-ASSETS/DESIGN.md).
 3. **Deliver locally after V1.** SHOWCASE WP15 integrates the river and forest in the external showcase. WP16 integrates wildlife, the accepted sunset and viewer controls. WP17 closes on whole-look review and the named full-screen display-refresh sitting on both targets. The reviewer can reject a scene that passes every component inspection. Only WP17 releases the racer-specific packages. The [showcase design](SHOWCASE/DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17) defines the route and proof.
+
+### From the first builds to the running forest
+
+| When | Work a builder can take | Handoff |
+|---|---|---|
+| Before the five forest designs clear review | CLOUDS WP29 measures the repaired fair sky at gameplay cost. WATERS WP33 checks held-time water stability. | PUDDLES WP7 follows WATERS WP33. The valley uses RIVERS WP5's delivered riffle and pool while the separate waterfall work is blocked. |
+| As each new design clears review | ENVIRONMENT, TERRAIN, VEGETATION and FAUNA can each start WP1 on delivered prerequisites. When no engine package is eligible, FOREST-ASSETS WP1 stages the CC0 bank kit. | Inspect the first scenes on both targets. The bank kit goes to TERRAIN WP2, replacement crowns to VEGETATION WP2 and the rigged animals to FAUNA WP2. |
+| At the forest river bend | SHOWCASE WP15 establishes the sightline. WP16 replays one sequence of viewer edits on native Mac and Chrome, using the sunset checkpoint the owner accepts in CLOUDS WP27. | Pair the visible responses with their committed inputs. WP17 takes the integrated scene into the display-refresh sitting. |
 
 ## Track 9: the engine for the racer
 

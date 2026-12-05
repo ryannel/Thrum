@@ -838,9 +838,19 @@
         },
         {
           "id": "WP16.3",
-          "statement": "All scene components read the same committed weather and day inputs.",
+          "statement": "The native riverbank run traces held sunset, rain-off and the jump to dawn from viewer edits to the committed inputs used by the forest.",
           "target": "mac-metal",
-          "ask": "At sunset, rain-off and midnight, trace consumer samples to the tick and the same content pins. Does changing camera, pausing or skipping a frame preserve the physical stores and behaviour?",
+          "ask": "At the held sunset, do light, cloud and reflected water sample the same phase as the main view? At rain-off, does the first zero-input interval stop new rain while the bank drains? Across the jump to dawn, do the bank store and animal root advance only by elapsed world ticks? Follow each answer from the recorded edit and committed tick to its consumer in the running native scene.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.4",
+          "statement": "Hardware Chrome reproduces the riverbank weather and time-lapse sequence from the same scene pins, initial world state and effective edit ticks.",
+          "target": "chrome-webgpu",
+          "ask": "Compare the native and browser runs at held sunset, the first source-off rain interval and the jump to dawn. Do the committed phase, rain input and activity cue agree at each matching tick? Trace Chrome's main and reflected lighting, wet bank and animal response to the endpoints it actually submitted while the viewer changed the time.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

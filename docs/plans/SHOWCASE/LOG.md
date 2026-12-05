@@ -483,3 +483,4 @@
 - 2026-12-04 WP8 resumes from the integrated checkpoint at `ccf6279a8b7a`. Its five open still and motion items wait for the lighting, presentation and exact-reference landings. The eight builder passes retain their release attribution. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
 
 - 2026-12-05 The [owner’s forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) asks for “So a proper show case of what our engine can do?” Added WP15, WP16, WP17 for the running forest.
+- 2026-12-05 The owner asked for “Then being able to time lapse, etc.” WP16 now follows the same viewer edits from sunset through rain to dawn on both hosts, including the river, bank and animals across the hour jump.

@@ -106,6 +106,8 @@ ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 
 
 ## WP16 Watch weather and wildlife change through a day in the forest
 
+Use the bank viewpoint from WP15 for the [weather and time-lapse run](DESIGN.md#the-riverbank-weather-and-time-lapse-run). Supply the engine and game revisions, asset pins, camera and viewer edits with the native and browser launch instructions so the owner can repeat the transition.
+
 ## WP17 Run the finished forest at display refresh on Mac and Chrome
 
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
