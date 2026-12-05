@@ -144,7 +144,7 @@ def pigment(x, y, z, rise):
     scree = (151 + 44 * joint, 144 + 40 * joint, 131 + 32 * joint)
     granite = (123 + 35 * joint, 128 + 36 * joint, 132 + 38 * joint)
     alluvium = (149 + 42 * grain, 140 + 38 * grain, 122 + 35 * grain)
-    snow_line = y + 68 * fold - 34 * joint
+    snow_line = y + 62 * fold - 31 * joint
     snow = smooth(310, 402, snow_line) * (1 - smooth(0.87, 1.77, rise))
     near_colour = [
         ((e + (g - e) * cover * (1 - alpine) + (r - e) * alpine * (1 - stone))
@@ -159,9 +159,15 @@ def pigment(x, y, z, rise):
     slate *= smooth(26, 83, y) * (1 - smooth(-94, 64, x))
     granite_range = smooth(883, 1160, -z)
     skyline = smooth(1440, 1700, -z)
+    # Above the hanging snowline the headwall holds snow in cirques and
+    # gulleys. Exposed steeper ribs break up the lower snow boundary.
+    drift = noise(x + .24 * z, y * 1.8, 41)
+    snowfield = smooth(227, 392, y + 95 * drift + 33 * joint)
+    snowfield *= 1 - .88 * smooth(0.78, 1.67, rise)
+    snow = snow * (1 - skyline) + skyline * max(snow, snowfield)
     result = []
     for c, middle, back, far, frost in zip(
-        near_colour, (72, 72, 82), (83, 91, 112), (116, 145, 177), (215, 224, 232)
+        near_colour, (92, 63, 48), (47, 60, 79), (111, 139, 173), (229, 239, 249)
     ):
         c += .9 * slate * (middle + 19 * joint - c)
         c += .88 * granite_range * (back + 11 * joint - c)

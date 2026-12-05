@@ -47,6 +47,22 @@ fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurfa
         let oxide = mix(vec3(0.80, 0.76, 0.70), vec3(1.0, 0.99, 0.97), seam);
         colour *= mix(vec3(1.0), oxide, bed_weight);
     }
+    // Split beds along oblique joints and retain their weathered rims at
+    // metre scale. Derivatives widen the narrow seams before they alias.
+    let fracture = (at.world.y - 0.07 * at.world.x + 0.31 * at.world.z) * 1.7;
+    let joint = at.world.x * 0.41 + at.world.z * 0.79;
+    let fracture_width = clamp(fwidth(fracture), 0.026, 0.48);
+    if bed_weight > 0.0 {
+        let warp = stone_grain(p * vec3(0.7, 0.74, 0.76));
+        let offset = 0.5 * smoothstep(0.42, 0.64, warp);
+        let phase = fract(fracture + offset);
+        let seam = 1.0 - smoothstep(0.065, 0.065 + fracture_width, min(phase, 1.0 - phase));
+        let rim = smoothstep(0.09, 0.14 + fracture_width, phase)
+            * (1.0 - smoothstep(0.18, 0.25 + fracture_width, phase));
+        let continuity = smoothstep(0.33, 0.66, stone_grain(vec3(joint, fracture * 0.34, 3.6)));
+        colour *= 1.0 - 0.78 * bed_weight * seam * continuity;
+        colour *= mix(vec3(1.0), vec3(1.06, 1.025, 0.97), bed_weight * rim * continuity);
+    }
     if seam_weight > 0.0 {
         let stone = stone_grain(p * vec3(1.98, 1.09, 1.72));
         let splits = smoothstep(0.22, 0.66, stone);
