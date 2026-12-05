@@ -1,0 +1,130 @@
+use std::cell::RefCell;
+
+use super::*;
+
+fn first(name: &str, failure: bool, timed_out: bool) -> nextest::TestTime {
+    nextest::TestTime {
+        name: name.into(),
+        seconds: if timed_out { 10.0 } else { 0.1 },
+        failed: failure,
+        timed_out,
+        probe: false,
+        retry: None,
+    }
+}
+
+#[test]
+fn merge_build_overlap_propagates_late_build_failure_after_early_pass() {
+    let events = RefCell::new(Vec::new());
+    let verdict = joined_first_pass(
+        || {
+            events.borrow_mut().push("early");
+            Ok(Some((Ok(()), vec![first("crate succeeds", false, false)])))
+        },
+        || {
+            events.borrow_mut().push("build");
+            Err("late build failure".into())
+        },
+        || panic!("cannot read a partial final inventory"),
+        |_, _| panic!("cannot retry a failed build"),
+    );
+    assert_eq!(*events.borrow(), ["early", "build"]);
+    assert_eq!(verdict.unwrap_err().to_string(), "late build failure");
+}
+
+#[test]
+fn merge_build_overlap_assertion_fails_even_after_passing_late_batch() {
+    let mut record = CheckRecord::default();
+    let verdict = joined_first_pass(
+        || {
+            Ok(Some((
+                Err("early assertion".into()),
+                vec![first("crate asserts", true, false)],
+            )))
+        },
+        || Ok(()),
+        || Ok((Ok(()), vec![first("crate succeeds", false, false)])),
+        |status, tests| {
+            record.finish_nextest_with(
+                Path::new("unused"),
+                false,
+                &[],
+                status,
+                tests,
+                |_, _, _, _| panic!("assertions must not be retried"),
+            )
+        },
+    );
+    assert_eq!(verdict.unwrap_err().to_string(), "early assertion");
+    assert_eq!(record.tests.len(), 2);
+}
+
+#[test]
+fn merge_build_overlap_retries_exact_timeout_once_after_build_and_both_batches() {
+    let events = RefCell::new(Vec::new());
+    let mut record = CheckRecord {
+        admit_first_pass: true,
+        rerun_limit: nextest::RerunLimit::ObservedMerge,
+        ..CheckRecord::default()
+    };
+    let verdict = joined_first_pass(
+        || {
+            events.borrow_mut().push("early");
+            Ok(Some((
+                Err("early timeout".into()),
+                vec![first("early-lib exact::stopped", true, true)],
+            )))
+        },
+        || {
+            events.borrow_mut().push("workspace build completed");
+            Ok(())
+        },
+        || {
+            events.borrow_mut().push("remaining");
+            Ok((Ok(()), vec![first("late-lib succeeds", false, false)]))
+        },
+        |status, tests| {
+            let args = [
+                "--cargo-metadata",
+                "cargo.json",
+                "--binaries-metadata",
+                "full.json",
+            ];
+            record.finish_nextest_with(Path::new("unused"), false, &args, status, tests, |_, profile, args, admitted| {
+                events.borrow_mut().push("serial retry");
+                assert!(admitted);
+                assert_eq!(profile, "merge-first");
+                assert_eq!(args, [
+                    "--cargo-metadata", "cargo.json", "--binaries-metadata", "full.json",
+                    "-E", "(binary_id(=early-lib) & test(=exact::stopped))", "--test-threads", "1",
+                ]);
+                Ok((Ok(()), r#"<testcase classname="early-lib" name="exact::stopped" time="1.0"><system-out>thrum merge retry: pass 1000000000 queue=0
+</system-out></testcase>"#.into()))
+            })
+        },
+    );
+    assert_eq!(
+        *events.borrow(),
+        [
+            "early",
+            "workspace build completed",
+            "remaining",
+            "serial retry"
+        ]
+    );
+    assert_eq!(record.reruns.len(), 1);
+    // The existing retry deadline verifier also rejects a missing or malformed receipt.
+    assert_eq!(record.reruns[0].name, "early-lib exact::stopped");
+    verdict.unwrap();
+}
+
+#[test]
+fn merge_build_overlap_rejects_duplicate_inventory() {
+    let verdict = joined_first_pass(
+        || Ok(Some((Ok(()), vec![first("crate repeats", false, false)]))),
+        || Ok(()),
+        || Ok((Ok(()), vec![first("crate repeats", false, false)])),
+        |_, _| panic!("duplicate inventory must not be accepted"),
+    );
+    assert!(verdict.unwrap_err().to_string().contains("duplicate case"));
+}

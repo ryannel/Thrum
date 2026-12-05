@@ -1,6 +1,7 @@
 """Retain Mac merge verification independently of the worktree and check-log sweep."""
 
 import contextlib
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
@@ -25,7 +26,10 @@ MARKER_PATTERN = re.compile(r"^" + re.escape(MARKER) + r"([0-9a-f]{32})$", re.M)
 ROUTINE_AGE = 28 * 86400
 ROUTINE_BYTES = 512 * 1024 ** 2
 COLLECTOR_IDLE = 8 * 3600
-WINDOWS = ("post-WP21", "post-WP22", "post-WP25")
+WINDOWS = ("post-WP21", "post-WP22", "post-WP25", "post-WP26")
+OVERLAP_WINDOW = "post-WP26"
+OVERLAP_LAUNCHER = "scripts/merge_verify.py"
+OVERLAP_ENABLED = "MERGE_BUILD_OVERLAP = True"
 SETTINGS_EXCLUSION = "settings-only push"
 PLAN_PUSH_EXCLUSION = "plan-only push"
 # Orchestrate writes command starts and lock times rounded to tenths.
@@ -543,6 +547,32 @@ def activation_window(archive, name=WINDOWS[0]):
     return archive.parent / "WP5" / name
 
 
+def discover_overlap_activation(common, archive):
+    """Pin the actual ref update, not the inner commit that enabled the runner."""
+    directory = activation_window(archive, OVERLAP_WINDOW)
+    marker = directory / "activation.json"
+    if marker.is_file():
+        return
+
+    def enabled(commit):
+        try:
+            return OVERLAP_ENABLED in git(common, "show", f"{commit}:{OVERLAP_LAUNCHER}").splitlines()
+        except subprocess.CalledProcessError:
+            return False
+
+    # Skip older history immediately if this checkout has never enabled overlap.
+    if not enabled(MAIN):
+        return
+    for push in read_pushes(common):
+        old, new = push["previous"], push["commit"]
+        if not enabled(old) and enabled(new) and configured_command(common, new) == COMMAND:
+            stamp = push["pushed_s"]
+            directory.mkdir(parents=True, exist_ok=True)
+            write_json(marker, {"commit": new, "pushed_s": stamp, "command": COMMAND,
+                                "pushed_utc": datetime.fromtimestamp(stamp, timezone.utc).isoformat()})
+            return
+
+
 def activations(archive):
     for name in WINDOWS:
         directory = activation_window(archive, name)
@@ -647,6 +677,11 @@ class Collector:
         write_json(destination, sorted(retained.values(), key=lambda row: row[clock]))
 
     def poll(self, now):
+        reflog = self.common / "logs" / MAIN
+        first_push_poll = reflog not in self.changed
+        new_push = self.changed_since_poll(reflog)
+        if new_push:
+            discover_overlap_activation(self.common, self.archive)
         markers = list(activations(self.archive))
         protected_s = min((marker["pushed_s"] for _, marker in markers), default=None)
         earliest_s = min(now - ROUTINE_AGE, protected_s) if markers else now - ROUTINE_AGE
@@ -691,9 +726,6 @@ class Collector:
                 del self.pending[name]
         # Observe memo-only pushes even when no command has run for their key.
         # A later memo can never extend a previous version's observation.
-        reflog = self.common / "logs" / MAIN
-        first_push_poll = reflog not in self.changed
-        new_push = self.changed_since_poll(reflog)
         if new_push:
             ranges = push_retention_ranges(now, self.window_ends(markers))
             for key in collect_pushes(self.common, self.archive, ranges, opened_s=opened_s,

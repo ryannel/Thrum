@@ -10,6 +10,7 @@ use std::{
 
 mod check_schedule;
 // platform-only tests: verify Darwin file lease inheritance and process lifecycle for Mac merge checks.
+mod merge_build_overlap;
 #[cfg(target_os = "macos")]
 mod merge_capacity;
 mod merge_retry;
@@ -158,7 +159,28 @@ fn announce_suite(name: &str) -> TaskResult {
     Ok(())
 }
 
-fn check_web() -> TaskResult {
+fn checked_step_command(
+    program: &str,
+    args: &[&str],
+    isolated_target: Option<&Path>,
+) -> TaskResult {
+    let Some(target) = isolated_target else {
+        return run(program, args);
+    };
+    let status = Command::new(program)
+        .args(args)
+        .env("CARGO_TARGET_DIR", target)
+        .env("CARGO_BUILD_JOBS", "2")
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program} {} failed ({status})", args.join(" ")).into())
+    }
+}
+
+fn check_web(isolated_target: Option<&Path>) -> TaskResult {
+    let cargo = |args: &[&str]| checked_step_command(env!("CARGO"), args, isolated_target);
     cargo(&[
         "clippy",
         "--locked",
@@ -582,13 +604,40 @@ impl CheckRecord {
     /// the limit stopped is run once more after the others, alone, with the same build and the
     /// command's serial limit. The pass fails unless each such test passes then.
     fn nextest(&mut self, store: &Path, probe: bool, args: &[&str]) -> TaskResult {
-        let profile = if self.admit_first_pass {
+        let (ran, xml) = run_nextest(store, self.first_profile(), args, false)?;
+        let times = first_pass_times(&xml, self.admit_first_pass)?;
+        self.finish_nextest(store, probe, args, ran, times)
+    }
+
+    fn first_profile(&self) -> &'static str {
+        if self.admit_first_pass {
             "merge-first"
         } else {
             "default"
-        };
-        let (ran, xml) = run_nextest(store, profile, args, false)?;
-        let mut times = first_pass_times(&xml, self.admit_first_pass)?;
+        }
+    }
+
+    fn finish_nextest(
+        &mut self,
+        store: &Path,
+        probe: bool,
+        args: &[&str],
+        ran: TaskResult,
+        times: Vec<TestTime>,
+    ) -> TaskResult {
+        self.finish_nextest_with(store, probe, args, ran, times, run_nextest)
+    }
+
+    fn finish_nextest_with(
+        &mut self,
+        store: &Path,
+        probe: bool,
+        args: &[&str],
+        ran: TaskResult,
+        mut times: Vec<TestTime>,
+        run_serial: impl FnOnce(&Path, &str, &[&str], bool) -> nextest::NextestResult,
+    ) -> TaskResult {
+        let profile = self.first_profile();
         for test in &mut times {
             test.probe = probe;
         }
@@ -618,7 +667,7 @@ impl CheckRecord {
             } else {
                 self.rerun_limit.profile()
             };
-            let alone_times = match run_nextest(store, retry_profile, &alone, self.admit_first_pass)
+            let alone_times = match run_serial(store, retry_profile, &alone, self.admit_first_pass)
             {
                 Ok((ran, xml)) => {
                     let times = junit_times(&xml);
@@ -840,9 +889,12 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         })
         .and_then(|()| {
             let chosen = chosen.as_ref().ok_or("the selection step chose nothing")?;
-            check_schedule::run(&mut record, game_selected(&chosen.rust), |step, record| {
-                run_check_step(step, record, &store, chosen)
-            })
+            check_schedule::run(
+                &mut record,
+                game_selected(&chosen.rust),
+                merge_build_overlap::enabled(),
+                |step, record| run_check_step(step, record, &store, chosen),
+            )
         });
     record.summary()?;
     result
@@ -877,13 +929,23 @@ fn run_check_step(
 ) -> TaskResult {
     use check_schedule::Step;
 
+    let isolated =
+        merge_build_overlap::enabled().then(|| store.with_file_name("merge-check-controls"));
     match step {
         Step::Profile2d => {
-            python(&["scripts/sim2d_profile.py", "check"])?;
+            checked_step_command(
+                &python_executable(),
+                &["scripts/sim2d_profile.py", "check"],
+                isolated.as_deref(),
+            )?;
             python(&["scripts/sim2d_profile.py", "controls"])
         }
         Step::SdkSurface => {
-            python(&["scripts/sdk_surface.py", "check"])?;
+            checked_step_command(
+                &python_executable(),
+                &["scripts/sdk_surface.py", "check"],
+                isolated.as_deref(),
+            )?;
             python(&["scripts/sdk_surface.py", "controls"])
         }
         Step::ExactBaseline => python(&["scripts/exact_baselines.py", "guard"]),
@@ -905,10 +967,13 @@ fn run_check_step(
             "-D",
             "warnings",
         ]),
-        Step::ClippyWasm => check_web(),
+        Step::ClippyWasm => check_web(isolated.as_deref()),
         // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
         Step::ClippyFeatureTests => lint_feature_tests(),
         // Build once with workspace features; the selection only decides which tests run.
+        Step::WorkspaceTests if merge_build_overlap::enabled() => {
+            merge_build_overlap::run(record, store, &chosen.rust)
+        }
         Step::WorkspaceTests => workspace_tests(
             record,
             store,
@@ -1005,6 +1070,9 @@ const HELP: &[&str] = &[
 )]
 fn main() -> TaskResult {
     let args: Vec<String> = env::args().skip(1).collect();
+    if let Some(messages) = env::var_os("THRUM_MERGE_BUILD_MESSAGES") {
+        return merge_build_overlap::cargo_adapter(&args, Path::new(&messages));
+    }
     if let [command, gate, test @ ..] = args.as_slice()
         && command == "__merge-retry"
     {
@@ -1088,7 +1156,7 @@ fn main() -> TaskResult {
                 );
             }
         },
-        "check-web" => check_web()?,
+        "check-web" => check_web(None)?,
         "check-mobile-core" => {
             for target in [
                 "aarch64-apple-ios",

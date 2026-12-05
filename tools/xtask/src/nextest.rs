@@ -107,6 +107,23 @@ pub(crate) fn first_pass_times(xml: &str, admitted: bool) -> Result<Vec<TestTime
         .collect()
 }
 
+/// Earliest actual execution (not Nextest dispatch or admission) in this batch.
+pub(crate) fn first_execution_start(xml: &str) -> Option<f64> {
+    cases(xml)
+        .filter_map(|(_, body)| {
+            let (_, report) = body.rsplit_once(FIRST_REPORT)?;
+            report
+                .lines()
+                .next()?
+                .split_whitespace()
+                .nth(4)?
+                .parse::<u64>()
+                .ok()
+        })
+        .min()
+        .map(|nanos| Duration::from_nanos(nanos).as_secs_f64())
+}
+
 fn first_execution(body: &str) -> Option<(&str, f64)> {
     let (_, report) = body.rsplit_once(FIRST_REPORT)?;
     let mut fields = report.lines().next()?.split_whitespace();
@@ -264,6 +281,8 @@ pub(crate) fn serial_args<'a>(args: &[&'a str], filter: &'a str) -> Vec<&'a str>
     serial
 }
 
+pub(crate) type NextestResult = Result<(TaskResult, String), Box<dyn Error>>;
+
 /// Runs nextest and reads its profile's JUnit report. Only exit 100 (failed tests) permits
 /// recovery from the report. Build, configuration and runner errors propagate directly.
 pub(crate) fn run_nextest(
@@ -271,24 +290,18 @@ pub(crate) fn run_nextest(
     profile: &str,
     args: &[&str],
     admitted_retry: bool,
-) -> Result<(TaskResult, String), Box<dyn Error>> {
+) -> NextestResult {
     let junit = store.join(profile).join("junit.xml");
     // A report left by an earlier run must not be read as this one's.
     match std::fs::remove_file(&junit) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
         _ => {}
     }
-    let mut full = vec![
-        "nextest",
-        "run",
-        "--locked",
-        "--offline",
-        "--profile",
-        profile,
-        "--retries",
-        "0",
-        "--no-fail-fast",
-    ];
+    let mut full = vec!["nextest", "run"];
+    if !args.contains(&"--binaries-metadata") {
+        full.extend(["--locked", "--offline"]);
+    }
+    full.extend(["--profile", profile, "--retries", "0", "--no-fail-fast"]);
     full.extend_from_slice(args);
     let mut command = Command::new(env!("CARGO"));
     command.args(&full);

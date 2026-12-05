@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from merge_check_archive import (
     COMMAND, MAIN, PLAN_PUSH_EXCLUSION, ROUTINE_AGE, SETTINGS_EXCLUSION, WINDOWS, Collector, activation_window,
-    archive_path, checkout_key, collect_pushes, digest, prune, read_json, write_json,
+    archive_path, checkout_key, collect_pushes, digest, discover_overlap_activation, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
@@ -298,7 +298,7 @@ class MergeWindow(unittest.TestCase):
                     "gap_audit": before, "restored_audit": restored,
                 })
 
-    def test_three_windows_survive_routine_expiry_independently(self):
+    def test_four_windows_survive_routine_expiry_independently(self):
         with tempfile.TemporaryDirectory() as scratch:
             common = Path(scratch)
             archive = archive_path(common)
@@ -362,11 +362,28 @@ class MergeWindow(unittest.TestCase):
             self.assertEqual(("pass", 20, 3),
                              tuple(latest_before[field] for field in ("verdict", "count", "over_300")))
 
+            fourth_dir = activation_window(archive, "post-WP26")
+            fourth_start = latest_start + 2 * ROUTINE_AGE
+            fourth_first = make_complete(fourth_dir, activated=fourth_start, seed="fourth ", over=5)
+            fourth_archive = fourth_dir / "archive"
+            fourth_pushes = read_json(fourth_archive / "pushes.json")
+            prior = latest_pushes[-1]
+            fourth_pushes[0].update(previous=prior["commit"], previous_key=prior["checkout_key"])
+            for item in fourth_archive.iterdir():
+                if item.is_dir():
+                    item.rename(archive / item.name)
+            write_json(archive / "pushes.json", retained + latest_pushes + fourth_pushes)
+            collector.timed.extend(read_json(fourth_archive / "timed.json"))
+            write_json(archive / "timed.json", collector.timed)
+            fourth_before = window(fourth_dir, archive)
+            self.assertEqual(("pass", 20, 5),
+                             tuple(fourth_before[field] for field in ("verdict", "count", "over_300")))
+
             outside = archive / ("f" * 32)
             outside.mkdir()
             write_json(outside / "record.json", {"id": outside.name, "state": "incomplete",
                                                 "started_s": ROUTINE_AGE // 2})
-            later = latest_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
+            later = fourth_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
             collector.poll(later)
             self.assertEqual(list(WINDOWS), list(read_json(archive / "windows.json")["windows"]))
             self.assertFalse(outside.exists())
@@ -375,15 +392,60 @@ class MergeWindow(unittest.TestCase):
             self.assertEqual(latest_before, window(latest_dir, archive))
             self.assertTrue((archive / first.name / "stdout.gz").is_file())
             self.assertTrue((archive / latest_first.name / "stdout.gz").is_file())
-            if destination := os.environ.get("WP25_RETENTION_EVIDENCE"):
+            self.assertEqual(fourth_before, window(fourth_dir, archive))
+            self.assertTrue((archive / fourth_first.name / "stdout.gz").is_file())
+            if destination := os.environ.get("WP26_RETENTION_EVIDENCE"):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(archive, output / "archive", dirs_exist_ok=True)
-                for directory, result in ((old_dir, old_before), (new_dir, new_before), (latest_dir, latest_before)):
+                for directory, result in ((old_dir, old_before), (new_dir, new_before),
+                                          (latest_dir, latest_before), (fourth_dir, fourth_before)):
                     window_output = output / directory.name
                     window_output.mkdir(exist_ok=True)
                     shutil.copy2(directory / "activation.json", window_output)
                     write_json(window_output / "audit.json", result)
+
+    def test_wp26_activation_is_first_enabling_push_not_inner_commit(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            fixture_git(root, "init", "-q")
+            fixture_commit(root, "ORCHESTRATE.md", f"- **Test command:** {COMMAND}\n")
+            base = fixture_commit(root, "scripts/merge_verify.py", "MERGE_BUILD_OVERLAP = False\n")
+            fixture_git(root, "update-ref", "--create-reflog", "-m", "update by push", MAIN, base)
+            common = root / ".git"
+            archive = archive_path(common)
+            path = activation_window(archive, "post-WP26") / "activation.json"
+            discover_overlap_activation(common, archive)
+            self.assertFalse(path.exists())
+            enabling = fixture_commit(root, "scripts/merge_verify.py", "MERGE_BUILD_OVERLAP = True\n")
+            batched_tip = fixture_commit(root, "crates/example/src/lib.rs", "// batch tail\n")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, batched_tip)
+            later = fixture_commit(root, "docs/plans/STATUS.md", "just a plan update\n")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, later)
+            discover_overlap_activation(common, archive)
+            marker = read_json(path)
+            self.assertEqual(batched_tip, marker["commit"])
+            self.assertNotEqual(enabling, marker["commit"])
+            self.assertEqual(COMMAND, marker["command"])
+            stamp = next(line for line in (common / "logs" / MAIN).read_text().splitlines()
+                         if line.split()[1] == batched_tip)
+            self.assertEqual(int(stamp.partition("\t")[0].rsplit(" ", 2)[-2]), marker["pushed_s"])
+            discover_overlap_activation(common, archive)
+            self.assertEqual(marker, read_json(path))
+
+    def test_wp26_merges_overlap_timestamps_without_serializing_phases(self):
+        record = summarize(
+            "merge build overlap: first-early 110 180\n"
+            "merge build overlap: first-early-first-case 112.5\n"
+            "merge build overlap: workspace-build 105 170\n"
+            "merge build overlap: first-remaining 180 250\n"
+            "merge build overlap: workspace-verdict-and-retries 250 270\n",
+            "Nextest run ID abc\nSummary [ 70.0s] 101 tests run",
+        )
+        self.assertEqual(65, record["test_build_seconds"])
+        self.assertEqual([110, 180], record["overlap_intervals_s"]["first-early"])
+        self.assertEqual(112.5, record["overlap_first_cases_s"]["first-early"])
+        self.assertEqual([250, 270], record["overlap_intervals_s"]["workspace-verdict-and-retries"])
 
     def test_expiry_preserves_final_push_binding_and_queue_time(self):
         with tempfile.TemporaryDirectory() as scratch:

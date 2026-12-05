@@ -28,6 +28,20 @@ def summarize(stdout, stderr):
                         nextest[0]) if len(nextest) == 2 else []
     admission, selection_start, runner = stdout.partition("==> selection\n")
     closing = runner.rpartition("\n./dev check step times (wall):")[2] if phases and selection_start else ""
+    intervals = {
+        phase: [float(begin), float(end)]
+        for phase, begin, end in re.findall(
+            r"^merge build overlap: ([\w-]+) ([\d.]+) ([\d.]+)$", stdout, re.M)
+    }
+    starts = {
+        phase: float(start)
+        for phase, start in re.findall(
+            r"^merge build overlap: ([\w-]+)-first-case ([\d.]+)$", stdout, re.M)
+    }
+    build_seconds = int(builds[-1][0] or 0) * 60 + float(builds[-1][1]) if builds else None
+    last_target = re.search(r"^merge build overlap: workspace-last-test-target ([\d.]+)$", stdout, re.M)
+    if build_interval := intervals.get("workspace-build"):
+        build_seconds = round(build_interval[1] - build_interval[0], 6)
     return {
         "selection": selection[1] if selection else None,
         "selection_context": runner.partition("\n==> ")[0].splitlines(),
@@ -35,7 +49,9 @@ def summarize(stdout, stderr):
                   if line.startswith("merge verification cache:")],
         "step_seconds": {name: float(seconds) for seconds, name in
                          re.findall(r"^ +([\d.]+) s  (.+)$", phases[1], re.M)} if phases else {},
-        "test_build_seconds": int(builds[-1][0] or 0) * 60 + float(builds[-1][1]) if builds else None,
+        "test_build_seconds": build_seconds,
+        **({"overlap_intervals_s": intervals, "overlap_first_cases_s": starts,
+            "overlap_last_test_target_s": float(last_target[1]) if last_target else None} if intervals else {}),
         "nextest_summaries": re.findall(r"Summary \[\s*([\d.]+)s\] (\d+) tests? run", stderr),
         "retries": [line for line in stdout.splitlines()
                     if line.lstrip().startswith(("test stopped", "tests stopped", "serial passes over"))],

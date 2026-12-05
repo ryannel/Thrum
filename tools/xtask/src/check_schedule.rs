@@ -63,9 +63,24 @@ const RUST: &[Step] = &[
     Step::DocTests,
 ];
 
+const OVERLAP_WORKSPACE: &[Step] = &[
+    Step::WorkspaceTests,
+    Step::ClippyWorkspace,
+    Step::ClippyFeatureTests,
+    Step::DocTests,
+];
+
+const OVERLAP_CONTROLS: &[Step] = &[
+    Step::Format,
+    Step::Profile2d,
+    Step::ClippyWasm,
+    Step::SdkSurface,
+];
+
 pub(crate) fn run(
     record: &mut CheckRecord,
     draw_probe: bool,
+    overlap: bool,
     dispatch: impl Fn(Step, &mut CheckRecord) -> TaskResult + Sync,
 ) -> TaskResult {
     let lane = |record: &mut CheckRecord, steps: &[Step]| -> Result<(), String> {
@@ -88,7 +103,12 @@ pub(crate) fn run(
         };
         let guards = background("check-guards-and-suites", INDEPENDENT)?;
         let rules = background("check-external-game-rules", GAME_RULES)?;
-        let rust = lane(record, RUST).and_then(|()| {
+        let controls = if overlap {
+            Some(background("check-isolated-controls", OVERLAP_CONTROLS)?)
+        } else {
+            None
+        };
+        let rust = lane(record, if overlap { OVERLAP_WORKSPACE } else { RUST }).and_then(|()| {
             if draw_probe {
                 lane(record, &[Step::DrawProbe])
             } else {
@@ -100,7 +120,12 @@ pub(crate) fn run(
             }
         });
         let mut errors: Vec<_> = rust.err().into_iter().collect();
-        for (worker, name) in [(guards, "guard and suite"), (rules, "external game rules")] {
+        for (worker, name) in [
+            (Some(guards), "guard and suite"),
+            (Some(rules), "external game rules"),
+            (controls, "isolated control"),
+        ] {
+            let Some(worker) = worker else { continue };
             match worker.join() {
                 Ok((steps, result)) => {
                     record.steps.extend(steps);
@@ -186,7 +211,7 @@ mod tests {
         let on_independent_start = Mutex::new(on_independent_start);
         let on_rules_start = Mutex::new(on_rules_start);
         let mut record = CheckRecord::default();
-        let result = run(&mut record, draw_probe, |step, _| {
+        let result = run(&mut record, draw_probe, false, |step, _| {
             // The workspace lane waits for both workers to start. A serial
             // scheduler fails a bounded wait even if it later runs every lane.
             match step {

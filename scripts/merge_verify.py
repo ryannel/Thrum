@@ -23,6 +23,8 @@ CAP = 18 * GIB
 # Deployed launchers trim merge-cargo to 8 GiB or merge-cargo-v2 to 15 GiB.
 # Give this retention policy its own checkout and lease so either can still run.
 CACHE_DIRECTORY = "merge-cargo-v3"
+# The collector pins the push that first enables this route, not a plan-only push.
+MERGE_BUILD_OVERLAP = True
 FREE_FLOOR = 30_000_000_000
 # The measured full-debug check with draw-probe and the 2D controls used
 # 12.31 GiB. Reserve room for a fresh build even with unrelated warm outputs.
@@ -515,6 +517,8 @@ def cached_check(root, env, common):
             f"retained={retained} bytes, available={free} bytes")
         # The check inherits the lease. If the helper is interrupted, the
         # next caller still cannot clean up while the check is running.
+        if MERGE_BUILD_OVERLAP:
+            env["THRUM_MERGE_BUILD_OVERLAP"] = "1"
         child = subprocess.Popen(COMMAND, cwd=checkout, env=verification_environment(checkout, env),
                                  pass_fds=lease_fds)
         try:
@@ -542,6 +546,7 @@ def check():
         return cached_check(root, env, common)
     except (Unavailable, OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
         say(f"ordinary check in {root} ({error})")
+    env.pop("THRUM_MERGE_BUILD_OVERLAP", None)
     os.execve(COMMAND[0], COMMAND, verification_environment(root, capacity_environment(common, env)))
 
 
