@@ -31,8 +31,10 @@ surface can still lose water through percolation and its drains.
    steepest retaining slope, and wet appearance. Construct `GroundStores::new(&classes)`.
    One catchment uses one class for its fill account. Give contrasting catchments their own tree
    and state, as the yard does for its track and paving. The forward projection tags each
-   cell with its class, bed height, hollow label and pit. Build this projection with
-   `thrum_water::wet_ground::WetGround::new` and lend its `provider()` to the scene.
+   cell with its class, bed height, hollow label and pit. Give the
+   `thrum_water::wet_ground::WetGround::new` constructor the canopy's `canopy_grid()`,
+   the `HollowsGround` lattice, the classes and the hollow count. Lend its `provider()`
+   to the scene.
    Opaque ground and film share the same world-aligned relief. See the [yard recipe](../../examples/water/src/island/rain_yard.rs).
 
 ## Drive the committed tick
@@ -45,13 +47,16 @@ catchment, then `stores.step(rain, dt)` once. Publish the levels with
 levels, marks and damp margins through `WetGround::publish`. Keep that provider and map alive
 across slider edits.
 
-Attach `RainBands` to the map with `set_rain` for resolved raindrop rings. Use the same canopy,
-a `RingProfile::table`, a `RainBandsProfile` and a `RateHistory` that spans a ring's lifetime
-plus one tick. Commit one rate per interval and give the map the new history. Setting the rate
-to zero stops births at that interval. Keep committing zeros until the old rings expire.
+Attach `Some(RainBands)` to the map with `set_rain` for resolved raindrop rings. Build it
+with a `RainBandsProfile`, shared table from `RingProfile::table`, `RateHistory` that
+spans a ring's lifetime plus one tick, and the same canopy as the fill step.
+Commit one rate per interval and use `map.set_rate_history` to publish the new history.
+Setting the rate to zero stops births at that interval. Keep committing zeros until the old
+rings expire.
 
 Enable `interaction` in the water profile to give the game an impulse mailbox and add
-`fine_interaction` for the sub-metre interaction level. At a wet footfall post an
+`fine_interaction` for the sub-metre interaction level. Get the mailbox through
+`water.interaction_mailbox()`. At a wet footfall use its `post_impulse` with an
 `Impulse { id, place, vertical, radius, tick }` with a stable ID, world x/z in metres, a downward
 vertical impulse in newton-seconds, and the intended tick. Use the ordinary map or body query to
 skip dry contacts. A full input batch keeps impulses in ID order and counts the excess. Rain
