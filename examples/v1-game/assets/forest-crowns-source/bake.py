@@ -164,13 +164,12 @@ def shade_rgb(palette, shade):
     return np.array([round(a+(b-a)*t) for a, b in zip(*palette)], dtype=np.uint8)
 
 
-def bake_view(pieces, palette, profile):
+def bake_view(pieces, palette, angle):
     """Project the 3D component to one tile, z-testing unlit colour and occlusion.
 
     The two tilted projections carry different sides of each 3D curtain.
     RGB outside coverage is filled with the same middle value, never transparent black.
     """
-    angle = math.radians((34., -39.)[profile])
     sin, cos = math.sin(angle), math.cos(angle)
     source = np.array([item.corners for item in pieces])
     s, side, up = (source[:, :, n] for n in range(3))
@@ -202,7 +201,7 @@ def bake_view(pieces, palette, profile):
         window = depth[y0:y1, x0:x1]
         keep = (a >= 0) & (b >= 0) & (c >= 0) & (front > window)
         window[keep] = front[keep]
-        value = piece.shade + (.16 if not profile else -.03) + .20*piece.normal[2]
+        value = piece.shade + (.16 if angle > 0 else -.03) + .20*piece.normal[2]
         pixels[y0:y1, x0:x1][keep] = (*shade_rgb(palette, value), 255)
     return pixels, lo, hi
 
@@ -267,6 +266,7 @@ def paint(folder, name, master):
     wind = rgba.copy()
     views = {}
     textures = folder/'textures'
+    angles = tuple(map(math.radians, (34., -39.) if name == 'close-spruce' else (57., -41.)))
 
     def weights(variant, s):
         # The same authored 16-step pair is stored by both representations. The
@@ -277,7 +277,7 @@ def paint(folder, name, master):
 
     for v, pieces in enumerate(templates):
         for profile in range(ROWS):
-            pixels, lo, hi = bake_view(pieces, palette, profile)
+            pixels, lo, hi = bake_view(pieces, palette, angles[profile])
             rgba[profile*TILE:(profile+1)*TILE, v*TILE:(v+1)*TILE] = pixels
             for x in range(TILE):
                 s = lo[0]+(hi[0]-lo[0])*(x+.5)/TILE
@@ -309,6 +309,49 @@ def paint(folder, name, master):
         tube(wood, [(.12*dx, .22, .12*dz), (.57*reach*dx, .065, .57*reach*dz),
                     (reach*dx, 0., reach*dz)], [.105, .062, .008], [(0., 0.)]*3, 6)
 
+    def emit_packet(branch, variant, steps):
+        template = templates[variant]
+        for piece in template:
+            points = [branch(*p) for p in piece.corners]
+            nx, nw, ny = piece.normal
+            n = unit(add(add(scale(heading, nx), side, nw), UP, ny))
+            full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
+                              for p in piece.corners], [n]*3)
+
+        for profile in range(ROWS):
+            pixels, lo, hi = views[variant, profile]
+            # Split along the bough and tighten across it, adding enough support for filtered edges.
+            for i in range(steps):
+                x0, x1 = i*TILE//steps, (i+1)*TILE//steps
+                support = np.where(pixels[:, x0:x1, 3] > 0)
+                if not len(support[0]):
+                    continue
+                a = max(x0, x0+int(support[1].min())-4)
+                b = min(x1, x0+int(support[1].max())+5)
+                top = max(0, int(support[0].min())-5)
+                bottom = min(TILE, int(support[0].max())+6)
+                contours = ((a, bottom), (b, bottom), (b, top), (a, top))
+                coords = []
+                for x, y in contours:
+                    s = float((hi[0]-lo[0])*x/TILE+lo[0])
+                    q = float(hi[1]-(hi[1]-lo[1])*y/TILE)
+                    angle = angles[profile]
+                    sin, cos = math.sin(angle), math.cos(angle)
+                    folded = -.18*abs(q)+.025*math.sin(2.7*s)
+                    p = branch(s, q*sin+folded*cos, q*cos-folded*sin)
+                    # Keep vertex wind loads away from integer texel boundaries after cooking.
+                    uv = ((variant*TILE+x+.5)/(COLS*TILE),
+                          (profile*TILE+y+.5)/(ROWS*TILE))
+                    coords.append((p, uv))
+                for tri in ((0, 1, 2), (0, 2, 3)):
+                    p, uv = zip(*(coords[k] for k in tri))
+                    # The checkpoint's two-sided BRDF rejects N dot V <= 0.
+                    # Keep the actual curved surface orientation on both faces,
+                    # and put the small-scale canopy shading into the bake.
+                    n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
+                    cutout.tri(p, uv, [n]*3)
+
+
     landmarks = {}
     for tier, (height_at_trunk, length, pitch, breadth, angles) in enumerate(master['tiers']):
         for j, angle in enumerate(angles):
@@ -317,6 +360,8 @@ def paint(folder, name, master):
             reach = length*rng.uniform(.79, 1.19)
             root = stem(base_height)
             heading = (math.cos(azimuth), 0., math.sin(azimuth))
+            if name == 'close-spruce' and math.sin(azimuth) < -.47:
+                reach *= (.77, .87, .83)[(tier+j)%3]
             side = (-heading[2], 0., heading[0])
             arch = (.28 if name == 'close-spruce' else .18)*rng.uniform(.66, 1.23)
             elbow = rng.uniform(-.14, .17)
@@ -332,50 +377,12 @@ def paint(folder, name, master):
                  [radius*((1-t)**1.36+.037) for t in ts],
                  [(.55*(base_height/height)**1.2+.22*t, .55*t) for t in ts], 6)
             variant = (tier+3*j)%COLS
-            template = templates[variant]
-            for piece in template:
-                points = [branch(*p) for p in piece.corners]
-                nx, nw, ny = piece.normal
-                n = unit(add(add(scale(heading, nx), side, nw), UP, ny))
-                full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
-                                  for p in piece.corners], [n]*3)
-
             first_cutout_vertex = len(cutout.rows)
-            for profile in range(ROWS):
-                pixels, lo, hi = views[variant, profile]
-                # Split along the bough and tighten across it, adding enough support for filtered edges.
-                for i in range(4):
-                    x0, x1 = i*TILE//4, (i+1)*TILE//4
-                    support = np.where(pixels[:, x0:x1, 3] > 0)
-                    if not len(support[0]):
-                        continue
-                    a = max(x0, x0+int(support[1].min())-4)
-                    b = min(x1, x0+int(support[1].max())+5)
-                    top = max(0, int(support[0].min())-5)
-                    bottom = min(TILE, int(support[0].max())+6)
-                    contours = ((a, bottom), (b, bottom), (b, top), (a, top))
-                    coords = []
-                    for x, y in contours:
-                        s = float((hi[0]-lo[0])*x/TILE+lo[0])
-                        q = float(hi[1]-(hi[1]-lo[1])*y/TILE)
-                        angle = math.radians((34., -39.)[profile])
-                        sin, cos = math.sin(angle), math.cos(angle)
-                        folded = -.18*abs(q)+.025*math.sin(2.7*s)
-                        p = branch(s, q*sin+folded*cos, q*cos-folded*sin)
-                        # Keep vertex wind loads away from integer texel boundaries after cooking.
-                        uv = ((variant*TILE+x+.5)/(COLS*TILE),
-                              (profile*TILE+y+.5)/(ROWS*TILE))
-                        coords.append((p, uv))
-                    for tri in ((0, 1, 2), (0, 2, 3)):
-                        p, uv = zip(*(coords[k] for k in tri))
-                        # The checkpoint's two-sided BRDF rejects N dot V <= 0.
-                        # Keep the actual curved surface orientation on both faces,
-                        # and put the small-scale canopy shading into the bake.
-                        n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
-                        cutout.tri(p, uv, [n]*3)
+            emit_packet(branch, variant, 4)
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:
+                template = templates[variant]
                 name_of_tip = ('lower-bough-tip', 'side-bough-tip')[j]
                 p = max((corner for item in template for corner in item.corners), key=lambda p: p[0])
                 tip_mesh_uv = slot(*weights(variant, p[0]), next(
@@ -389,6 +396,24 @@ def paint(folder, name, master):
                     'geometry': {'point': point, 'uv': tip_mesh_uv, 'rg': rg},
                     'cutout': {'point': cut_tip[:3], 'uv': cut_tip[-2:], 'rg': rg},
                 }
+
+            # Give the near spruce a second, shorter tuft on selected lower
+            # boughs. These diverge from the trunk-bound shoot rather than
+            # repeating an entire fan at another height.
+            if name == 'close-spruce' and tier < 11 and (tier*3+j)%7 not in (0, 3):
+                hand = -1. if (tier+j)%2 else 1.
+                start = .24+.14*rng.random()
+                turn = hand*rng.uniform(.36, .72)
+                width = .48 + .15*rng.random()
+                lift = rng.uniform(.14, .31)
+                drop = rng.uniform(.12, .29)*(1. if tier < 6 else -.5)
+
+                def side_packet(s, w, v):
+                    return branch(start+width*s-turn*w*.49,
+                                  turn*s*.63+w*.71,
+                                  v*.73+lift*s-drop*s*s)
+
+                emit_packet(side_packet, (variant+1)%COLS, 3)
 
     root_row = wood.rows[0]
     landmarks['root'] = {'wood': {'point': root_row[:3], 'uv': root_row[-2:], 'rg': [0, 0]}}
