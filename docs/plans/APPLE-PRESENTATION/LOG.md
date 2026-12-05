@@ -976,3 +976,12 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   the same-depth adjacent post. WP25.4 adds D3.3c’s moving-light behaviour on continuous receivers
   and at a depth step. Run both small hardware cases before tuning the ridge and retain them for
   the final candidate. [Revised proof order](DESIGN.md#temporal-stability-of-distant-scatter-in-chrome-wp25)
+
+- 2026-12-05 WP25 replaces held mixed-colour retention with depth-tagged reprojection and a bounded
+  two-layer coverage estimate. Current layer chroma and measured weighted luminance limit history at a
+  reveal or departing light. Hardware Chrome passed both fixture matrices at half and native draw.
+  Matched Chrome stages place the ridge correction before display and retain WP22's input transitions.
+  Two authored-rate held takes, scale controls and both portable flythroughs retain the intended silhouettes.
+  The capture-off cost pair is a sizing record under uneven load. Shipment remains independently selectable
+  for APPLE-TILE WP18. [Stages and cost](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.1.md)
+  · [Visual record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.2.md)
