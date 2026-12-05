@@ -1,11 +1,194 @@
 {
-  "camera":{"position_m":[0,1.66,5.1],"target_m":[0,0.28,0],"vertical_fov_degrees":53,"near_m":0.08,"far_m":800},
-  "placements":[
-    {"mesh":"bank-floor.gltf","texture":"floor-colour","detail_normal":"floor-normal","translation_m":[0,0,0],"scale":[1,1,1],"material":{"baseColorFactor":[1,1,1,1],"metallicFactor":0,"roughnessFactor":0.8849}},
-    {"mesh":"bank-rock.gltf","texture":"rock-colour","detail_normal":"rock-normal","translation_m":[-1.42,0,-0.7],"scale":[1,1,1],"material":{"baseColorFactor":[1,1,1,1],"metallicFactor":0,"roughnessFactor":0.8471}},
-    {"mesh":"bank-deadwood.gltf","texture":"deadwood-colour","detail_normal":"deadwood-normal","translation_m":[1.75,0,-0.44],"scale":[1,1,1],"material":{"baseColorFactor":[1,1,1,1],"metallicFactor":0,"roughnessFactor":0.771}},
-    {"mesh":"bank-rock.gltf","texture":"rock-colour","detail_normal":"rock-normal","translation_m":[-4.1,-0.2,-4.9],"scale":[0.57,0.57,0.57],"material":{"baseColorFactor":[0.81,0.86,0.76,1],"metallicFactor":0,"roughnessFactor":0.8471}},
-    {"mesh":"bank-rock.gltf","texture":"rock-colour","detail_normal":"rock-normal","translation_m":[4.1,0.3,-4.8],"scale":[0.63,0.63,0.63],"material":{"baseColorFactor":[0.89,0.88,0.81,1],"metallicFactor":0,"roughnessFactor":0.8471}},
-    {"mesh":"bank-rock.gltf","texture":"rock-colour","detail_normal":"rock-normal","translation_m":[1.47,0.02,-2.6],"scale":[0.21,0.21,0.21],"material":{"baseColorFactor":[0.85,0.87,0.79,1],"metallicFactor":0,"roughnessFactor":0.8471}}
+  "camera": {
+    "position_m": [
+      0,
+      241.66,
+      5.1
+    ],
+    "target_m": [
+      0,
+      240.28,
+      0
+    ],
+    "vertical_fov_degrees": 53,
+    "near_m": 0.08,
+    "far_m": 800
+  },
+  "placements": [
+    {
+      "mesh": "bank-floor.gltf",
+      "texture": "floor-colour",
+      "detail_normal": "floor-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.86,
+          0.81,
+          0.74,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8849
+      }
+    },
+    {
+      "mesh": "bank-rock.gltf",
+      "texture": "rock-colour",
+      "detail_normal": "rock-normal",
+      "translation_m": [
+        -1.42,
+        240,
+        -0.7
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8471
+      }
+    },
+    {
+      "mesh": "bank-deadwood.gltf",
+      "texture": "deadwood-colour",
+      "detail_normal": "deadwood-normal",
+      "translation_m": [
+        1.75,
+        240,
+        -0.44
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.771
+      }
+    },
+    {
+      "mesh": "bank-rock.gltf",
+      "texture": "rock-colour",
+      "detail_normal": "rock-normal",
+      "translation_m": [
+        -4.1,
+        239.8,
+        -4.9
+      ],
+      "scale": [
+        0.57,
+        0.57,
+        0.57
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.81,
+          0.86,
+          0.76,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8471
+      }
+    },
+    {
+      "mesh": "bank-rock.gltf",
+      "texture": "rock-colour",
+      "detail_normal": "rock-normal",
+      "translation_m": [
+        4.1,
+        240.3,
+        -4.8
+      ],
+      "scale": [
+        0.63,
+        0.63,
+        0.63
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.89,
+          0.88,
+          0.81,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8471
+      }
+    },
+    {
+      "mesh": "bank-rock.gltf",
+      "texture": "rock-colour",
+      "detail_normal": "rock-normal",
+      "translation_m": [
+        1.47,
+        240.02,
+        -2.6
+      ],
+      "scale": [
+        0.21,
+        0.21,
+        0.21
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.85,
+          0.87,
+          0.79,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8471
+      }
+    },
+    {
+      "mesh": "bank-stand-context.gltf",
+      "texture": "deadwood-colour",
+      "detail_normal": "deadwood-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.6,
+          0.65,
+          0.62,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.93
+      }
+    }
   ]
 }

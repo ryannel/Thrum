@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+import random
 from pathlib import Path
 import shutil
 import struct
@@ -130,10 +131,11 @@ def floor_height(x, z):
     bend = -1.5 + 2.8 * math.sin(0.13 * z)
     distance = abs(x - bend)
     rim = max(0, -z - 4.0) / 5
-    bed = -0.75 * math.exp(-(distance / 2.0) ** 2)
-    shoulder = 2.2 * (1 - math.exp(-((x - bend) / 6) ** 2))
+    bed = -0.9 * math.exp(-(distance / 2.0) ** 2)
+    shoulder = 2.4 * (1 - math.exp(-((x - bend) / 5.3) ** 2))
+    far_bank = 4.2 * math.exp(-((z + 32) / 12) ** 2)
     texture = 0.14 * math.sin(x * 1.1 + z * 0.6) + 0.1 * math.cos(z * 1.8 - x * 0.7)
-    return min(rim, 1) * (bed + shoulder) + min(abs(z+1) / 3, 1) * texture * min(
+    return min(rim, 1) * (bed + shoulder + far_bank) + min(abs(z+1) / 3, 1) * texture * min(
         max(abs(x) - 3.8, -z - 1.8, z - 1.5, 0), 1)
 
 
@@ -158,6 +160,51 @@ def floor(source, tile_m):
     return mesh(source, "bank-floor", positions, normals, uv, indices)
 
 
+def stand_context(source):
+    """Trunks and woody roots frame the proof shot. Not part of either prop."""
+    rng = random.Random(12)
+    positions, normals, uv, indices = [], [], [], []
+    locations = [
+        (-4.2,-2.8,.43,10.5), (4.8,-2.9,.45,10), (-5.9,-6.1,.34,12),
+        (4.15,-7.4,.28,10), (6.2,-9.6,.47,15), (-3.5,-11,.38,16),
+        (-6.6,-14,.59,17), (1.45,-11.5,.51,12), (1.1,-15,.37,11),
+        (-1.6,-18,.32,10), (8,-16,.53,14), (-9,-17,.45,15),
+    ]
+    for row in range(3):
+        for col in range(12):
+            locations.append((-15+2.8*col+rng.uniform(-1.3,1.3),
+                              -20-6.1*row+rng.uniform(-2.2,2.2),
+                              rng.uniform(.21,.56), rng.uniform(10,18)))
+    segments = 14
+    for x, z, radius, height in locations:
+        origin = len(positions)
+        ground = floor_height(x, z)
+        phase = rng.uniform(0, math.tau)
+        u0, v0 = rng.random(), rng.random()
+        lean_x, lean_z = rng.uniform(-.45,.45), rng.uniform(-.32,.32)
+        for level, taper in ((-.3, 1.95), (.03, 1.48), (.39, 1.12),
+                             (1.25, .92), (.37*height,.78), (.64*height,.55),
+                             (.85*height,.30), (height,.045)):
+            for side in range(segments+1):
+                angle = math.tau*side/segments
+                a = angle + phase
+                corrugation = 1+.17*math.sin(5*a)+.08*math.cos(3*a+level)
+                distance = radius*taper*corrugation
+                nx, nz = math.cos(a), math.sin(a)
+                px = x + nx*distance + lean_x*max(0,level)/height
+                pz = z + nz*distance + lean_z*max(0,level)/height
+                y = floor_height(px,pz)+level if level < .1 else ground+level
+                positions.append((px, y, pz))
+                normals.append((nx, 0, nz))
+                uv.append((u0 + radius*angle, v0 + level*.68))
+        for ring in range(7):
+            for side in range(segments):
+                a = origin + ring*(segments+1) + side
+                b = a + segments + 1
+                indices.extend((v,) for v in (a, b, a+1, a+1, b, b+1))
+    return mesh(source, "bank-stand-context", positions, normals, uv, indices)
+
+
 def author(paths, source, recipe):
     blob = paths["rock_mesh"].read_bytes()
     size, tag = struct.unpack_from("<I4s", blob, 12)
@@ -170,6 +217,7 @@ def author(paths, source, recipe):
     matrix = read(paths["deadwood_rest"])["rotationRows"]
     stats = {
         "floor": floor(source, recipe["floor_tile_m"]),
+        "audition_stand": stand_context(source),
         "rock": prop(source, "bank-rock", rock, blob[start+8:start+8+length],
                      ((1, 0, 0), (0, 1, 0), (0, 0, 1)), recipe["rock_seating_m"]),
         "deadwood": prop(source, "bank-deadwood", wood, paths["deadwood_buffer"].read_bytes(),
@@ -178,7 +226,15 @@ def author(paths, source, recipe):
     for role in ("floor", "rock", "deadwood"):
         for channel in ("colour", "normal"):
             suffix = ".linear" if channel == "normal" else ""
-            shutil.copyfile(paths[f"{role}_{channel}"], source / f"{role}-{channel}{suffix}.jpg")
+            original = paths[f"{role}_{channel}"]
+            name = f"{role}-{channel}{suffix}"
+            if role == "floor":
+                shutil.copyfile(original, source / f"{name}.jpg")
+            else:
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "image2", "-c:v", "mjpeg",
+                                "-i", original, "-vf", "scale=1024:1024:flags=area",
+                                "-frames:v", "1", "-threads", "1", "-pix_fmt", "rgb24",
+                                source / f"{name}.png"], check=True)
     return stats
 
 
@@ -218,6 +274,7 @@ def publish(library, staging, cooker, candidate=None, *, trial=False):
         products = cooked(store)
         record = {"source": closure(source), "cooked": products, "geometry": stats}
         if trial:
+            delivery.rename(staging / "audition-candidate")
             return record
         if record != read(HERE / "delivery.json"):
             raise Refused("staged source or cooked products differ from the selected exact delivery")
@@ -242,9 +299,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path, required=True)
     parser.add_argument("--staging", type=Path, required=True)
-    parser.add_argument("--cooker", type=Path, default=Path("target/debug/thrum-cook"))
+    parser.add_argument("--cooker", type=Path, default=Path("target/release/thrum-cook"))
     parser.add_argument("--candidate-inputs", type=Path)
-    parser.add_argument("--trial", action="store_true", help="report candidate bytes, without switching either pin")
+    parser.add_argument("--trial", action="store_true", help="retain a candidate for audition, without switching either pin")
     args = parser.parse_args()
     try:
         result = publish(args.library.resolve(), args.staging.resolve(), args.cooker.resolve(),

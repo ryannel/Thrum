@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--library", type=Path, required=True)
     parser.add_argument("--restored", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--cooker", type=Path, default=Path("target/debug/thrum-cook"))
+    parser.add_argument("--cooker", type=Path, default=Path("target/release/thrum-cook"))
     args = parser.parse_args()
     args.output.mkdir()
     kit = read(HERE / "kit.json")

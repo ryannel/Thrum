@@ -33,7 +33,7 @@ index d940b48f4..5cfa2971e 100644
              [self.scale[0], 0.0, 0.0, 0.0],
              [0.0, self.scale[1], 0.0, 0.0],
 diff --git a/scripts/capture_v1_browser.mjs b/scripts/capture_v1_browser.mjs
-index 02e089ab4..7f657ae7e 100644
+index 02e089ab4..c573db92a 100644
 --- a/scripts/capture_v1_browser.mjs
 +++ b/scripts/capture_v1_browser.mjs
 @@ -17,6 +17,7 @@ const compress = promisify(gzip);
@@ -87,3 +87,14 @@ index 02e089ab4..7f657ae7e 100644
      const head = await cookedHead(output);
      if (head.root !== route.cooked_root || head.generation !== route.cooked_generation) throw new Error(`Cooked root mismatch ${JSON.stringify(head)}`);
      manifest.cooked = head;
+@@ -566,6 +591,10 @@ finally {
+         await Promise.all(pending);
+         await rawSpool?.close();
+       }
++      if (args['riverbank-store']) {
++        manifest.restored_product_requests = Object.fromEntries([...files.requested]
++          .filter(([url]) => url.startsWith('/cas/')));
++      }
+       manifest.encoded_bytes = manifest.records.reduce((total, row) => total + row.bytes, 0);
+       manifest.console_after = execFileSync('/usr/sbin/ioreg', ['-n', 'Root', '-d1'], { encoding: 'utf8' }).split('\n').filter(line => /IOConsoleLocked|CGSSessionScreenIsLocked/.test(line)).join('\n');
+     },

@@ -23,12 +23,13 @@ def main():
     kit = json.loads((HERE / "delivery.json").read_text())
     scene = json.loads((HERE / "audition.json").read_text())
     camera = scene["camera"]
+    base = scene["placements"][0]["translation_m"][1]
     keys = [
         key(0, camera["position_m"], camera["target_m"]),
-        key(54, [-0.75, 1.66, 4.30], [-0.28, 0.21, -0.07]),
-        key(112, [-0.50, 1.66, 3.40], [0.26, 0.23, -0.02]),
-        key(174, [0.56, 1.66, 2.98], [0.98, 0.20, -0.14]),
-        key(216, [0.56, 1.66, 2.98], [0.98, 0.20, -0.14]),
+        key(54, [-0.75, base + 1.66, 4.30], [-0.28, base + 0.21, -0.07]),
+        key(112, [-0.50, base + 1.66, 3.40], [0.26, base + 0.23, -0.02]),
+        key(174, [0.56, base + 1.66, 2.98], [0.98, base + 0.20, -0.14]),
+        key(216, [0.56, base + 1.66, 2.98], [0.98, base + 0.20, -0.14]),
     ]
     for name, hour in (("morning", 9.0), ("grazing", 17.65)):
         route = dict(format="thrum-v1-moving-route", version=1,
