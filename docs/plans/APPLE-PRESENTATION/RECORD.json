@@ -2925,7 +2925,7 @@
         {
           "verdict": "fail",
           "commit": "6f788c77229352585e4611419c7a60eda53c1c14",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review-3.md",
           "items": {
             "WP25.1": "pass",
             "WP25.2": "pass"
@@ -2957,6 +2957,50 @@
             "turns": 1
           },
           "at": "2026-12-05T08:53:40Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "ad0e7f5250a0ec6c9c35d290b6685cab2a4d3142",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "fail",
+            "WP25.3": "pass",
+            "WP25.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Distant scatter still flashes in the authored Chrome held day",
+              "item": "WP25.2",
+              "repeat": false
+            },
+            {
+              "name": "Fine terrain texture blurs during a slow camera pan",
+              "repeat": false
+            },
+            {
+              "name": "The matched reconstruction control leaves a recurring ridge pulse",
+              "item": "WP25.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25 fails. At reduced draw scale, distant squares still disappear into the hillside and light up again during the authored Chrome dusk. The vanished-pole and moving-light defects are repaired, but selecting the new resolve also blurs fine terrain texture during an ordinary camera pan.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 184261,
+            "cached": 9714176,
+            "output": 28866,
+            "turns": 1
+          },
+          "at": "2026-12-05T18:25:01Z"
         }
       ],
       "authorised": {
