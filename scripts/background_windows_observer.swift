@@ -128,7 +128,10 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
     var ids = [CGDirectDisplayID](repeating: 0, count: 128)
     var count: UInt32 = 0
     precondition(CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success)
-    let row: [String: Any] = ["event": "stack", "online": Array(ids.prefix(Int(count))).sorted(), "main": CGMainDisplayID(),
+    let online = Array(ids.prefix(Int(count))).sorted()
+    let geometry = mode == "lifetime" ? online.map { ["id": $0, "bounds": bounds(CGDisplayBounds($0))] as [String: Any] } : []
+    let row: [String: Any] = ["event": "stack", "online": online, "main": CGMainDisplayID(),
+                               "display_bounds": geometry,
                                "cover_key": physicalCover?.isKeyWindow ?? false,
                                "probe_key": physicalProbe?.isKeyWindow ?? false,
                                "probe_visible": physicalProbe?.occlusionState.contains(.visible) ?? false, "front": workspace.frontmostApplication?.processIdentifier ?? 0,

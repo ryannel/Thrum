@@ -401,7 +401,9 @@ def launchers(stage, output, observer, physical):
     ]
     outputs = {}
     for label, script, args, summary in entries:
-        path = output / label
+        # Runtime transition capture uses a raw spool. Only the compact join,
+        # hashes and checked traces belong in the shared evidence folder.
+        path = (stage if label == "window-capture" else output) / label
         stdout = output / f"{label}.log"
         settings = ({"THRUM_MAC_PATTERN": "1"} if label == "window-capture" else
                     {"CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_INCREMENTAL": "0"})
@@ -429,6 +431,7 @@ def launchers(stage, output, observer, physical):
                 # The check consumed its own raw spool. Retain the checked size,
                 # capture join, engine logs and digest rather than gigabytes of pixels.
                 spool.unlink()
+            shutil.copytree(path, output / label)
         outputs[label] = {"command": list(map(str, command)), "display": ready, "summary": summary, "overrides": settings}
     assert outputs["window-check"]["display"]["name"] != outputs["window-capture"]["display"]["name"]
     return {**result, "entrypoints": outputs}
@@ -446,30 +449,29 @@ def wrapper(program, output):
             program, "window-host", output / "game.jsonl", output / "control", 3600]
 
 
-def live_wrapper(run, output, log, observer):
+def observed_on_display(sample, window, display):
+    area = next((row["bounds"] for row in sample["display_bounds"] if row["id"] == display), None)
+    if area is None:
+        return False
+    x, y, width, height = area
+    for row in sample["windows"]:
+        if row["pid"] == window["pid"] and row["number"] == window["number"]:
+            bounds = row["bounds"]
+            return (x <= bounds["X"] and bounds["X"] + bounds["Width"] <= x + width and
+                    y <= bounds["Y"] and bounds["Y"] + bounds["Height"] <= y + height)
+    return False
+
+
+def live_wrapper(run, output, log):
     wait(lambda: (output / "lease.json").exists(), "allocated run display")
     assert run.poll() is None
     lease = json.loads((output / "lease.json").read_text())
     journal = sockets.Log(output / "window.jsonl")
     window = wait(lambda: journal.events("first_submission"), "ordinary game submitted")[0]
     assert window["display"] == lease["display_id"] and window["pid"] != run.pid
-    screens_for_run = screens(observer)
-
     def on_display():
-        screen = next((row for row in screens_for_run if row["id"] == lease["display_id"]), None)
-        assert screen
-        sx, sy, sw, sh = screen["frame"]
-        top = next(row for row in screens_for_run if row["main"])["frame"][3] - sy - sh
-        for sample in log.events("stack"):
-            if lease["display_id"] not in sample["online"]:
-                continue
-            for row in sample["windows"]:
-                if row["pid"] == window["pid"] and row["number"] == window["number"]:
-                    bounds = row["bounds"]
-                    if (sx <= bounds["X"] and bounds["X"] + bounds["Width"] <= sx + sw and
-                            top <= bounds["Y"] and bounds["Y"] + bounds["Height"] <= top + sh):
-                        return sample
-        return None
+        return next((sample for sample in log.events("stack")
+                     if observed_on_display(sample, window, lease["display_id"])), None)
     return lease, window, wait(on_display, "outside WindowServer observer saw the live run window")
 
 
@@ -487,7 +489,7 @@ def lifetime(output, observer, program, physical):
             with process(wrapper(program, dest), dest / "launcher.log",
                          env=dict(env, THRUM_WINDOW_REPORT=str(dest / "window.jsonl"),
                                   THRUM_FRAMES="150" if arm == "normal" else "3600")) as run:
-                lease, window, before = live_wrapper(run, dest, log, observer)
+                lease, window, before = live_wrapper(run, dest, log)
                 display = lease["display_id"]
                 peer = None
                 if arm == "launcher-kill":
@@ -496,7 +498,7 @@ def lifetime(output, observer, program, physical):
                     with process(wrapper(program, concurrent), concurrent / "launcher.log",
                                  env=dict(env, THRUM_FRAMES="420",
                                           THRUM_WINDOW_REPORT=str(concurrent / "window.jsonl"))) as other:
-                        peer, peer_window, peer_before = live_wrapper(other, concurrent, log, observer)
+                        peer, peer_window, peer_before = live_wrapper(other, concurrent, log)
                         assert peer["display_id"] != display
                         killed = time.monotonic()
                         run.kill()
@@ -509,7 +511,7 @@ def lifetime(output, observer, program, physical):
                         def gone_with_neighbor():
                             return next((row for row in log.events("stack") if row["time"] > empty["time"]
                                          and display not in row["online"] and peer["display_id"] in row["online"]
-                                         and any(win["pid"] == peer_window["pid"] for win in row["windows"])), None)
+                                         and observed_on_display(row, peer_window, peer["display_id"])), None)
                         gone = wait(gone_with_neighbor, "run ID removed with neighbor still live", seconds=10)
                         assert other.poll() is None
                         assert other.wait(timeout=20) == 0
