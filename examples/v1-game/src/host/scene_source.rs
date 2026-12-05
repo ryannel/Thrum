@@ -94,6 +94,7 @@ fn atmosphere_lighting(
     sun: crate::environment::SunSample,
     camera_altitude_m: f32,
     haze: Option<thrum_render::atmosphere::Aerosol>,
+    forest_air: bool,
     medium: Option<MediumSource>,
     cloud_air_shadow: bool,
     exit_night: Option<ExitNight>,
@@ -111,6 +112,10 @@ fn atmosphere_lighting(
     .expect("the sampled game clock is finite");
     let frame = if let Some(weather) = haze {
         frame.with_aerosol(weather).with_view_volume()
+    } else if forest_air {
+        // Use the ordinary prepared transport tables. Distance washes out the rear
+        // ranges without taking the Sun off the near shoulder.
+        frame.with_aerosol(aerosol(14_000.0, 1.15))
     } else if exit_night.is_some() {
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct
@@ -462,6 +467,8 @@ enum MediumSource {
 /// The game's scene: its content, camera, solar day and display choices, which
 /// the engine's frame host samples for each frame.
 pub struct GameScene {
+    pub(crate) forest: Option<crate::forest_terrain::LoadedForest>,
+    forest_air: bool,
     pub(super) rain: Option<std::cell::RefCell<crate::rain::RainSurface>>,
     #[cfg(feature = "proving")]
     interface: Option<crate::interface_card::Card>,
@@ -831,6 +838,8 @@ impl GameScene {
             #[cfg(feature = "proving")]
             sheet_stats: None,
             rain: None,
+            forest: None,
+            forest_air: setup.forest_air,
             cloud_input: None,
             weather_edits: None,
             cloud_sky: None,
@@ -1216,7 +1225,10 @@ impl SceneSource<PublishedPage> for GameScene {
         let routed = self.route.as_ref().zip(self.camera);
         let view = match routed {
             Some((route, camera)) => {
-                let pose = route.pose(source.tick, alpha);
+                let mut pose = route.pose(source.tick, alpha);
+                if let Some(forest) = &self.forest {
+                    pose.eye = forest.walk_eye(pose.eye).map_err(FrameError::Scene)?;
+                }
                 camera
                     .at(pose.eye)
                     .map_err(FrameError::Scene)?
@@ -1305,6 +1317,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 sun,
                 camera_altitude_m,
                 haze,
+                self.forest_air,
                 self.medium,
                 crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
                 exit_night,
@@ -1632,6 +1645,8 @@ mod tests {
             #[cfg(feature = "proving")]
             sheet_stats: None,
             rain: None,
+            forest: None,
+            forest_air: false,
             cloud_input: None,
             weather_edits: None,
             cloud_sky: None,

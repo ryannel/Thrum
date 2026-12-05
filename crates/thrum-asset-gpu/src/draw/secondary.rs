@@ -143,7 +143,7 @@ impl Pipelines {
     ) {
         if bound.has_meshes() {
             pass.set_pipeline(&meshes.unwrap_or(&self.mesh).secondary[index]);
-            for mesh in &bound.meshes {
+            for mesh in bound.meshes.iter().filter(|mesh| mesh.auxiliary) {
                 mesh.bind_draw(pass);
                 mesh.draw(pass, mesh.secondary.get(index));
             }

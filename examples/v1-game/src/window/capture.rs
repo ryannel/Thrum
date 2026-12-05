@@ -87,6 +87,7 @@ pub(super) fn run(
             | "checkpoint"
             | "clouds-route"
             | "exit-route"
+            | "forest-route"
             | "exit-drift"
             | "exit-stop"
             | "rain-shower"
@@ -518,6 +519,7 @@ fn start_writer(
                 | "clouds-placed"
                 | "clouds-route"
                 | "exit-route"
+                | "forest-route"
                 | "exit-drift"
                 | "sun-motion"
                 | "atmosphere-ground-pan"
@@ -661,7 +663,10 @@ fn requested_route(scenario: &str) -> Result<Option<Value>, String> {
 }
 
 fn is_route(scenario: &str) -> bool {
-    matches!(scenario, "route" | "clouds-route" | "exit-route")
+    matches!(
+        scenario,
+        "route" | "clouds-route" | "exit-route" | "forest-route"
+    )
 }
 
 fn world_moves(scenario: &str) -> bool {
@@ -985,7 +990,9 @@ async fn record(
         .transpose()?;
     let preview = preview.and_then(|record| record.lock().ok()?.clone());
     let governed = matches!(capture_output, RuntimeCaptureOutput::Governor { .. });
-    if governed && (!matches!(scenario, "route" | "exit-route") || mode != "realtime") {
+    if governed
+        && (!matches!(scenario, "route" | "exit-route" | "forest-route") || mode != "realtime")
+    {
         return Err("governor capture requires a real-time camera route".to_owned());
     }
     let motion_capture = mode == "realtime" && (governed || is_motion_capture(scenario));
@@ -1132,7 +1139,11 @@ async fn record(
         if mode == "realtime" && t >= hard_end {
             break;
         }
-        let fixed_end = if scenario == "exit-stop" { 24 } else { 480 };
+        let fixed_end = if matches!(scenario, "exit-stop" | "forest-route") {
+            24
+        } else {
+            480
+        };
         if (mode == "fixed" && opportunity.index > fixed_end)
             || (mode == "realtime"
                 && t >= soft_end
@@ -1290,6 +1301,15 @@ async fn record(
             "submitted":report.submitted,"tick":report.tick,"dropped_view":report.dropped_view,
             "admission_usage":admission_usage,"ring_omissions":driver.omissions()-omissions_before,
             "submission_id":if report.submitted {driver.last_submission()} else {None},"capture_usage":driver.capture_usage()});
+        if scenario == "forest-route"
+            && report.submitted
+            && let Some(forest) = &driver.host().source().forest
+        {
+            record["terrain"] = json!(forest.draw());
+            if !observer_only && mode == "realtime" {
+                record["terrain_contacts"] = forest.contact_samples()?;
+            }
+        }
         if cloud_take.is_some() {
             record["cloud_edit"] = json!(cloud_edit);
             if report.submitted {
@@ -1338,7 +1358,9 @@ async fn record(
     let interval_complete = mode == "still"
         || held_sample(scenario)
         || matches!(scenario, "sprites-status" | "sprites-menu") && mode == "fixed"
-        || (scenario == "exit-stop" && mode == "fixed" && trace.images.len() >= 24)
+        || (matches!(scenario, "exit-stop" | "forest-route")
+            && mode == "fixed"
+            && trace.images.len() >= 24)
         || (mode == "fixed" && last_sample_time >= Duration::from_secs(4))
         || (mode == "realtime"
             && if is_route(scenario) {
@@ -1471,6 +1493,7 @@ fn is_motion_capture(scenario: &str) -> bool {
         || matches!(
             scenario,
             "exit-route"
+                | "forest-route"
                 | "rain-shower"
                 | "sprites-status"
                 | "sprites-menu"
@@ -1508,7 +1531,7 @@ fn capture_game(
     let preview = (scenario == "content-edits").then(super::ContentPreviewCapture::default);
     cooked.preview.clone_from(&preview);
     let mut game = super::capture_game_with_route_limit(
-        matches!(scenario, "clouds-route" | "exit-route"),
+        matches!(scenario, "clouds-route" | "exit-route" | "forest-route"),
         Some(cooked),
     )?;
     if scenario == "sprites-menu" {
@@ -1848,7 +1871,7 @@ fn scenario_bounds(scenario: &str, recovery: super::NativeRecovery) -> (f64, f64
         "clouds-placed" => (31.1, 31.0, 31.0),
         "clouds-dusk" => (14.5, 14.0, f64::INFINITY),
         "clouds-route" => (34.5, 0.0, f64::INFINITY),
-        "exit-route" => (32.0, 0.0, f64::INFINITY),
+        "exit-route" | "forest-route" => (32.0, 0.0, f64::INFINITY),
         "sun-settle" | "sun-cut" | "sun-motion" => (5.0, 4.0, 4.0),
         "exit-drift" | "sprites-field" => (25.0, 23.0, 23.0),
         "content-edits" => (13.0, 12.0, 12.0),
@@ -1931,13 +1954,14 @@ pub(super) fn prepare_route(
     cloud_capture: bool,
     report_folder: Option<&Path>,
 ) -> Result<Duration, String> {
-    #[cfg(not(feature = "draw-probe"))]
-    let _ = report_folder;
     let camera = host
         .scene_camera()
         .ok_or("routed capture needs the cooked valley camera")?;
     let tick_hz = thrum_core::ClockConfig::default().tick_hz.get();
-    let route = if cloud_capture || crate::selected_setup()?.content == crate::GameContent::Exit {
+    let route = if cloud_capture
+        || host.source().forest.is_some()
+        || crate::selected_setup()?.content == crate::GameContent::Exit
+    {
         crate::CameraRoute::parse_long_capture(text, camera, tick_hz)
             .map_err(|error| error.to_string())
     } else {
@@ -1972,6 +1996,7 @@ pub(super) fn prepare_route(
             .create_view(&wgpu::TextureViewDescriptor::default())
     });
     host.world_mut().pause()?;
+    let preload = Instant::now();
     let generation = if let Some(view) = &preparation_output {
         thrum_asset_gpu::await_drawn_on_surface(
             host,
@@ -1987,6 +2012,16 @@ pub(super) fn prepare_route(
     };
     if generation != route.cooked_generation {
         return Err("routed capture generation mismatch".to_owned());
+    }
+    if let Some(folder) = report_folder
+        && let Some(forest) = &host.source().forest
+    {
+        let mut record = forest
+            .draw()
+            .ok_or("forest preload did not submit the pinned set")?;
+        record["elapsed_ns"] = json!(preload.elapsed().as_nanos());
+        std::fs::write(folder.join("terrain-preload.json"), record.to_string())
+            .map_err(|error| error.to_string())?;
     }
     #[cfg(feature = "draw-probe")]
     if let Some(output) = report_folder {

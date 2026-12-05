@@ -1,0 +1,281 @@
+//! One pinned forest valley binding shared by the cooked draw and fixed collision.
+
+use std::{collections::BTreeMap, fmt};
+
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use thrum_asset::{ContentHash, Head};
+use thrum_asset_gpu::{
+    CookedAssets, CookedConfig, CookedDrawPath, CookedSource, MeshLod, MeshPlacement,
+};
+use thrum_core::profile::Number;
+use thrum_sim3d::{FixedLevel, Heightfield, PieceBuilder};
+
+use crate::SceneCamera;
+
+/// The pinned patch set, fine collision and saved views of the bounded valley.
+pub struct ForestValley {
+    binding: Binding,
+    level: FixedLevel,
+    head: Head,
+}
+
+#[derive(Deserialize)]
+struct Binding {
+    schema: u32,
+    ground_sha256: String,
+    cooked_root: String,
+    cooked_epoch: u32,
+    cooked_generation: u64,
+    tiles: Vec<Tile>,
+    routes: BTreeMap<String, Vec<View>>,
+}
+
+#[derive(Deserialize)]
+struct Tile {
+    texture: String,
+    min: [f32; 3],
+    max: [f32; 3],
+    lods: Vec<Lod>,
+}
+
+#[derive(Deserialize)]
+struct Lod {
+    mesh: String,
+    error_m: f32,
+}
+
+#[derive(Deserialize)]
+struct View {
+    position_m: [f32; 3],
+    target_m: [f32; 3],
+}
+
+/// Why a forest valley cannot be opened.
+#[derive(Debug)]
+pub struct ForestValleyError(String);
+
+impl fmt::Display for ForestValleyError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ForestValleyError {}
+
+impl ForestValley {
+    /// Open the source binding and its SIM-3D heightfield.
+    ///
+    /// # Errors
+    /// Refuses a malformed manifest, wrong fine ground or unsupported heightfield.
+    pub fn open(manifest: &str, ground: &[u8]) -> Result<Self, ForestValleyError> {
+        let binding: Binding = serde_json::from_str(manifest).map_err(fault)?;
+        if binding.schema != 1
+            || binding.ground_sha256 != format!("{:x}", Sha256::digest(ground))
+            || binding.tiles.is_empty()
+        {
+            return Err(fault(
+                "forest valley schema, ground hash or tile set disagrees",
+            ));
+        }
+        let head = Head {
+            manifest: ContentHash::from_hex(&binding.cooked_root)
+                .ok_or_else(|| fault("forest valley cooked root is not a content hash"))?,
+            generation: binding.cooked_generation,
+            epoch: binding.cooked_epoch,
+        };
+        let field = Heightfield::decode(ground).map_err(fault)?;
+        let piece = PieceBuilder::default()
+            .heightfield(0, field)
+            .map_err(fault)?;
+        let level = FixedLevel::assemble(&[piece]);
+        Ok(Self {
+            binding,
+            level,
+            head,
+        })
+    }
+
+    /// The immutable cooked publication this valley is bound to.
+    #[must_use]
+    pub fn publication(&self) -> Head {
+        self.head
+    }
+
+    /// The collision level, containing the pinned fine triangles regardless of the visible level.
+    #[must_use]
+    pub fn collision(&self) -> &FixedLevel {
+        &self.level
+    }
+
+    /// Fine ground height in metres, absent beyond the valley boundary.
+    ///
+    /// # Errors
+    /// Refuses nonfinite coordinates and coordinates outside the SIM-3D query domain.
+    pub fn ground_height(&self, x: f32, z: f32) -> Result<Option<f32>, ForestValleyError> {
+        self.level
+            .ground_height(Number::literal(x), Number::literal(z), 1)
+            .map(|hit| hit.map(|height| f32::from_bits(height.to_bits())))
+            .map_err(fault)
+    }
+
+    /// The opening camera of one of the recorded approaches.
+    ///
+    /// # Errors
+    /// Refuses an unknown approach or an invalid authored camera.
+    pub fn camera(&self, route: &str) -> Result<SceneCamera, ForestValleyError> {
+        let first = self
+            .binding
+            .routes
+            .get(route)
+            .and_then(|route| route.first())
+            .ok_or_else(|| fault(format!("unknown forest approach {route}")))?;
+        SceneCamera::perspective(
+            first.position_m,
+            first.target_m,
+            50_f32.to_radians(),
+            0.1,
+            2600.0,
+        )
+        .map_err(fault)
+    }
+
+    /// Prepare all tile levels for the one pinned publication.
+    ///
+    /// # Errors
+    /// Refuses an unmatched remote publication or invalid tile layout.
+    pub fn prepare(&self, source: CookedSource) -> Result<CookedAssets, ForestValleyError> {
+        if let CookedSource::Remote(feed) = &source
+            && feed
+                .generation()
+                .is_none_or(|generation| generation.head() != self.head)
+        {
+            return Err(fault(
+                "forest valley was not bound to the fetched publication",
+            ));
+        }
+        let mut config = CookedConfig::new(source, Vec::new());
+        config.pinned = Some(self.head);
+        config.upload_budget = thrum_asset_gpu::COPY_UNIT;
+        config.draw_path = CookedDrawPath::Direct;
+        for tile in &self.binding.tiles {
+            let mut levels = Vec::new();
+            for level in &tile.lods {
+                let mut placement = MeshPlacement::new(&level.mesh, &tile.texture);
+                placement.material.roughness = 0.91;
+                levels.push((config.meshes.len(), level.error_m));
+                config.meshes.push(placement);
+            }
+            config.mesh_lods.push(MeshLod {
+                levels,
+                min: tile.min,
+                max: tile.max,
+                pixel_error: 7.0,
+            });
+        }
+        CookedAssets::new(config).map_err(fault)
+    }
+}
+
+fn fault(error: impl fmt::Display) -> ForestValleyError {
+    ForestValleyError(error.to_string())
+}
+
+pub(crate) struct LoadedForest {
+    pub(crate) valley: ForestValley,
+    pub(crate) stats: std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>,
+}
+
+impl LoadedForest {
+    pub(crate) fn walk_eye(&self, mut eye: [f32; 3]) -> Result<[f32; 3], String> {
+        // Only a fully drawn publication admits a routed walk on its collision.
+        let stats = self.stats.lock().map_err(|error| error.to_string())?;
+        if stats.drawn_manifest_hash != Some(self.valley.publication().manifest) {
+            return Err("forest walk needs the pinned terrain resident".into());
+        }
+        drop(stats);
+        eye[1] = self
+            .valley
+            .ground_height(eye[0], eye[2])
+            .map_err(|error| error.to_string())?
+            .ok_or("forest walk left the fine ground")?
+            + 1.65;
+        Ok(eye)
+    }
+}
+
+#[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
+impl LoadedForest {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn contact_samples(&self) -> Result<serde_json::Value, String> {
+        use serde_json::json;
+        use thrum_sim3d::{RayMode, Vector3};
+
+        let mut hits = Vec::new();
+        let mut samples = Vec::new();
+        for [x, z] in [
+            [-24.0, 0.0],
+            [-39.5, 0.5],
+            [-7.5, 0.5],
+            [0.0, -4.25],
+            [512.25, -4.25],
+        ] {
+            let query = self
+                .valley
+                .ground_height(x, z)
+                .map_err(|error| error.to_string())?;
+            let start = Vector3::new(
+                Number::literal(x),
+                Number::from_i32(600),
+                Number::literal(z),
+            );
+            let motion = Vector3::new(Number::ZERO, Number::from_i32(-700), Number::ZERO);
+            self.valley
+                .collision()
+                .ray(start, motion, 1, RayMode::First, &mut hits)
+                .map_err(|error| error.to_string())?;
+            let ray = hits
+                .first()
+                .map(|hit| (f32::from_bits(hit.hit.point.y.to_bits()), hit.id.triangle));
+            samples.push(json!([x, z, query, ray]));
+        }
+        Ok(json!(samples))
+    }
+
+    pub(crate) fn draw(&self) -> Option<serde_json::Value> {
+        let stats = self.stats.lock().ok()?;
+        let publication = self.valley.publication();
+        if stats.drawn_manifest_hash != Some(publication.manifest) {
+            return None;
+        }
+        let mut tiles = [0_u32; 3];
+        let mut triangles = 0;
+        for lod in &stats.mesh_lods {
+            if lod.visible {
+                *tiles.get_mut(lod.level)? += 1;
+                triangles += lod.triangles;
+            }
+        }
+        let selected = stats
+            .mesh_lods
+            .iter()
+            .filter(|lod| lod.visible)
+            .map(|lod| [lod.surface, lod.level, usize::from(lod.history_valid)])
+            .collect::<Vec<_>>();
+        Some(serde_json::json!({
+            "root": publication.manifest.to_hex(),
+            "generation": publication.generation,
+            "submitted_frames": stats.submitted_frames,
+            "tiles_by_level": tiles,
+            "triangles": triangles,
+            "selected": selected,
+            "uploaded_bytes": stats.last_frame_copy_bytes,
+            "mesh_bytes": stats.mesh_buffer_bytes,
+            "material_bytes": stats.mesh_lod_material_bytes,
+            "staging_bytes": stats.staging_peak_bytes,
+            "upload_total": stats.swaps.last()?.uploaded_bytes,
+            "texture_profile": stats.swaps.last()?.texture_profile.map(thrum_asset::Profile::name),
+            "material_samples": {"forward": 3, "sun_depth": 0},
+        }))
+    }
+}

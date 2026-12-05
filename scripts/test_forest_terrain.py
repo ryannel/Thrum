@@ -1,0 +1,50 @@
+"""Exact topology checks for the authored terrain level generator."""
+
+import importlib.util
+import sys
+import unittest
+from collections import Counter
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1] / "examples/v1-game/assets/forest-terrain"
+spec = importlib.util.spec_from_file_location("forest_terrain_generator", SOURCE / "generate.py")
+terrain = importlib.util.module_from_spec(spec)
+sys.path.insert(0, str(SOURCE))
+try:
+    spec.loader.exec_module(terrain)
+finally:
+    sys.path.remove(str(SOURCE))
+
+
+class TerrainLevels(unittest.TestCase):
+    def test_shared_edges_and_pinned_banks(self):
+        def bank(x, z, stride):
+            return 0 <= x < terrain.TILE and 0 <= z < terrain.TILE and x < 13 < x + stride + 1
+
+        groups = [list(terrain.indices_for(stride, lambda i, j: (i, j), bank))
+                  for stride in terrain.STRIDES]
+        for stride, indices in zip(terrain.STRIDES, groups, strict=True):
+            with self.subTest(stride=stride):
+                edges = Counter(tuple(sorted((a, b))) for tri in indices
+                                for a, b in zip(tri, (*tri[1:], tri[0])))
+                outer = {edge for edge, count in edges.items() if count == 1}
+                self.assertEqual(len(outer), 4 * terrain.TILE)
+                self.assertTrue(all(terrain.tile_border(*edge) for edge in outer))
+                self.assertTrue(all(count in (1, 2) for count in edges.values()))
+                double_areas = [(b[1]-a[1])*(c[0]-a[0]) - (c[1]-a[1])*(b[0]-a[0])
+                                for a, b, c in indices]
+                self.assertTrue(all(area > 0 for area in double_areas))
+                self.assertEqual(sum(double_areas), 2 * terrain.TILE ** 2)
+                drawn = set(indices)
+                # The guaranteed-fine cells in every level all have the 00–11 diagonal.
+                for fine in groups[0]:
+                    x = min(v[0] for v in fine)
+                    z = min(v[1] for v in fine)
+                    if bank(x // stride * stride, z // stride * stride, stride):
+                        self.assertIn(fine, drawn)
+        self.assertGreater(len(groups[0]), len(groups[1]))
+        self.assertGreater(len(groups[1]), len(groups[2]))
+
+
+if __name__ == "__main__":
+    unittest.main()

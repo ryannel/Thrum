@@ -371,7 +371,11 @@ impl Loader {
                 // waited to switch. Replan against the resources that actually won.
                 prepare = true;
             }
-            match watcher.poll() {
+            let head = match self.config.pinned {
+                Some(head) => Ok(latest.is_none().then_some(head)),
+                None => watcher.poll(),
+            };
+            match head {
                 Ok(Some(head)) => {
                     latest = Some((head, Instant::now()));
                     prepare = true;
@@ -481,6 +485,13 @@ impl Loader {
         restore: Option<RestoreAttempt>,
     ) -> Option<Filler> {
         let head = generation.head();
+        if self.config.pinned.is_some_and(|pinned| pinned != head) {
+            self.fail(
+                stop,
+                "fetched generation does not match the pinned publication",
+            );
+            return None;
+        }
         let seen = Instant::now();
         match self.prepare(Source::Remote(generation), &head, scale, confirmed) {
             Ok((mut set, upload, filler)) => {
@@ -678,6 +689,9 @@ impl Loader {
             volume: None,
         };
         let mut texture_profile = None;
+        let mut seen_meshes = std::collections::HashSet::new();
+        let mut seen_textures = std::collections::HashSet::new();
+        let pinned = self.config.pinned.is_some();
         for placement in &self.config.meshes {
             let mesh = source
                 .resolve(&placement.mesh, &[Profile::Portable])
@@ -687,14 +701,18 @@ impl Loader {
                 .resolve(&placement.texture, &self.texture_profiles)
                 .ok_or_else(missing)?;
             texture_profile = Some(texture.profile);
-            let mesh_product = if confirmed.meshes.contains_key(&mesh) {
+            let mesh_product =
+                if confirmed.meshes.contains_key(&mesh) || (pinned && !seen_meshes.insert(mesh)) {
+                    None
+                } else {
+                    let product = MeshProduct::open(source.map(&mesh)?)?;
+                    Some(product)
+                };
+            let texture_product = if pinned && !seen_textures.insert(texture.product) {
                 None
             } else {
-                let product = MeshProduct::open(source.map(&mesh)?)?;
-                Some(product)
+                self.open_texture(source, confirmed, &texture.product, ProductKind::Texture)?
             };
-            let texture_product =
-                self.open_texture(source, confirmed, &texture.product, ProductKind::Texture)?;
             opened
                 .meshes
                 .push((mesh, mesh_product, texture.product, texture_product));
@@ -832,6 +850,8 @@ impl Loader {
             }
         }
         let mut staged = HashMap::new();
+        let mut staged_textures = HashMap::new();
+        let pinned = self.config.pinned.is_some();
         for ((mesh_hash, mesh, texture_hash, texture), placement) in
             opened.meshes.into_iter().zip(&self.config.meshes)
         {
@@ -849,18 +869,25 @@ impl Loader {
                 );
                 if gpu.ray_mesh.is_some() {
                     plan.ray_mesh(Arc::clone(&gpu), &placement.mesh);
+                }
+                if pinned || gpu.ray_mesh.is_some() {
                     staged.insert(mesh_hash, Arc::clone(&gpu));
                 }
                 gpu
             };
-            let gpu_texture = match texture {
-                Some(texture) => Arc::new(self.stage_texture(&mut plan, texture)),
-                None => Arc::clone(
-                    confirmed
-                        .textures
+            let gpu_texture = if let Some(texture) = texture {
+                let gpu = Arc::new(self.stage_texture(&mut plan, texture));
+                if pinned {
+                    staged_textures.insert(texture_hash, Arc::clone(&gpu));
+                }
+                gpu
+            } else {
+                Arc::clone(
+                    staged_textures
                         .get(&texture_hash)
+                        .or_else(|| confirmed.textures.get(&texture_hash))
                         .ok_or("lost texture")?,
-                ),
+                )
             };
             set.products.extend([mesh_hash, texture_hash]);
             set.meshes.push((gpu_mesh, gpu_texture));

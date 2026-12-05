@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk from the riverbed to a mountain overlook",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP3",
         "CONTENT-LOOP:WP9"

@@ -45,6 +45,7 @@ pub(crate) struct Pipelines {
 /// Per-set GPU bindings, rebuilt whenever the set or the surface changes.
 pub(crate) struct Bound {
     meshes: Vec<BoundMesh>,
+    lods: Vec<crate::MeshLod>,
     pub(crate) shadow_bounds: Option<ShadowBounds>,
     volume: Option<(wgpu::BindGroup, wgpu::Buffer)>,
     /// Meshlets the last cull kept (one `u32`), copied out for [`crate::CookedStats`] and
@@ -61,7 +62,7 @@ impl Bound {
         &self,
         instances: &mut thrum_render::contribution::RayInstances<'_>,
     ) {
-        for mesh in &self.meshes {
+        for mesh in self.meshes.iter().filter(|mesh| mesh.auxiliary) {
             if let Some(blas) = &mesh.ray_mesh {
                 let transform = std::array::from_fn(|index| mesh.model.row(index / 4)[index % 4]);
                 instances.offer(blas, transform, mesh.ray_mask);
@@ -72,6 +73,52 @@ impl Bound {
     /// Whether a frame drawing this set dispatches any cull work.
     pub(crate) fn culls(&self, views: &[thrum_render::contribution::SecondaryViewFrame]) -> bool {
         self.visible.is_some() || self.culls_views(views)
+    }
+
+    pub(crate) fn select_lods(&self, frame: &ContributionFrame) {
+        for lod in &self.lods {
+            let (level, visible) = lod.select(frame);
+            for (candidate, &(index, _)) in lod.levels.iter().enumerate() {
+                let mesh = &self.meshes[index];
+                mesh.selected.set(candidate == level);
+                mesh.visible.set(candidate == level && visible);
+            }
+        }
+    }
+
+    pub(crate) fn accept_history(&self) {
+        self.continued.set(true);
+        for lod in &self.lods {
+            for &(index, _) in &lod.levels {
+                let mesh = &self.meshes[index];
+                mesh.accepted.set(mesh.visible.get());
+            }
+        }
+    }
+
+    pub(crate) fn lod_binding_bytes(&self) -> u64 {
+        self.meshes
+            .iter()
+            .map(|mesh| mesh.instance.size() + mesh.material_bytes)
+            .sum()
+    }
+
+    pub(crate) fn report_lods(&self, samples: &mut Vec<crate::MeshLodSample>) {
+        for (surface, lod) in self.lods.iter().enumerate() {
+            for (level, &(index, _)) in lod.levels.iter().enumerate() {
+                let mesh = &self.meshes[index];
+                if mesh.selected.get() {
+                    let visible = mesh.visible.get();
+                    samples.push(crate::MeshLodSample {
+                        surface,
+                        level,
+                        visible,
+                        triangles: if visible { mesh.index_count / 3 } else { 0 },
+                        history_valid: visible && mesh.history.get(),
+                    });
+                }
+            }
+        }
     }
 
     pub(crate) fn has_meshes(&self) -> bool {
@@ -162,7 +209,15 @@ impl Bound {
     }
 
     pub(crate) fn draw_counts(&self) -> (usize, usize, usize) {
-        self.draw_counts
+        if self.lods.is_empty() {
+            self.draw_counts
+        } else {
+            (
+                0,
+                0,
+                self.meshes.iter().filter(|mesh| mesh.visible.get()).count(),
+            )
+        }
     }
 }
 
@@ -172,7 +227,6 @@ struct BoundMesh {
     #[cfg(feature = "draw-probe")]
     probe: Option<crate::draw_probe::Bound>,
     material: wgpu::BindGroup,
-    #[cfg(feature = "draw-probe")]
     material_bytes: u64,
     stage: Option<wgpu::BindGroup>,
     indirect: Option<IndirectMesh>,
@@ -183,6 +237,11 @@ struct BoundMesh {
     max_scale: f32,
     /// Whether the instance buffer's history flag currently says "valid".
     history: Cell<bool>,
+    lod: bool,
+    auxiliary: bool,
+    selected: Cell<bool>,
+    visible: Cell<bool>,
+    accepted: Cell<bool>,
     meshlets: u32,
     vertex: [wgpu::Buffer; 2],
     indices: wgpu::Buffer,
@@ -401,8 +460,8 @@ impl Pipelines {
             ..Default::default()
         });
         let secondary_count = surface.secondary_surfaces.len();
-        let secondary_cull = if CookedDrawPath::select(surface.downlevel)
-            == CookedDrawPath::Indirect
+        let secondary_cull = if config.mesh_lods.is_empty()
+            && CookedDrawPath::select(surface.downlevel) == CookedDrawPath::Indirect
             && secondary_count != 0
         {
             SecondaryCull::new(surface, secondary_count)
@@ -473,6 +532,7 @@ impl Pipelines {
         set: &ResidentSet,
         placements: &[MeshPlacement],
         volume: Option<&VolumePlacement>,
+        lods: &[crate::MeshLod],
     ) -> Bound {
         let visible = self
             .cull
@@ -494,14 +554,19 @@ impl Pipelines {
         let secondary_cull = self.secondary_cull.as_ref().filter(|cull| cull.admits(set));
         let mut draw_counts = (0, 0, 0);
         let mut indirect_meshlets = 0_u32;
+        let mut membership = vec![None; placements.len()];
+        for lod in lods {
+            for (level, &(index, _)) in lod.levels.iter().enumerate() {
+                membership[index] = Some(level);
+            }
+        }
         let meshes = set
             .meshes
             .iter()
             .zip(placements)
             .enumerate()
             .map(|(placement_index, ((mesh, texture), placement))| {
-                #[cfg(not(feature = "draw-probe"))]
-                let _ = placement_index;
+                let level = membership[placement_index];
                 let base = texture.texture.create_view(&wgpu::TextureViewDescriptor {
                     dimension: Some(wgpu::TextureViewDimension::D2Array),
                     ..Default::default()
@@ -634,7 +699,6 @@ impl Pipelines {
                         probe.bind(&self.device, &self.queue, placement_index, mesh.index_count)
                     }),
                     material,
-                    #[cfg(feature = "draw-probe")]
                     material_bytes: material_buffer.size(),
                     stage,
                     indirect,
@@ -644,6 +708,11 @@ impl Pipelines {
                     model,
                     max_scale,
                     history: Cell::new(false),
+                    lod: level.is_some(),
+                    auxiliary: level.is_none_or(|level| level == 0),
+                    selected: Cell::new(level == Some(0)),
+                    visible: Cell::new(level.is_none_or(|level| level == 0)),
+                    accepted: Cell::new(false),
                     meshlets: mesh.meshlet_count,
                     vertex: [mesh.positions.clone(), mesh.attributes.clone()],
                     indices: mesh.indices.clone(),
@@ -658,6 +727,7 @@ impl Pipelines {
             .map(|(texture, placement)| self.bind_volume(texture, placement));
         Bound {
             meshes,
+            lods: lods.to_vec(),
             shadow_bounds,
             volume,
             visible,
@@ -777,8 +847,13 @@ impl Pipelines {
     /// discarded recording are overwritten from that state by the next recording.
     pub(crate) fn history(&self, bound: &Bound, frame: &ContributionFrame) -> bool {
         let continued = bound.continued.get() && !frame.history_reset;
+        let mut all = continued;
         for mesh in &bound.meshes {
-            if mesh.history.get() != continued {
+            let valid = continued && (!mesh.lod || mesh.accepted.get());
+            if mesh.visible.get() {
+                all &= valid;
+            }
+            if mesh.history.get() != valid {
                 self.queue.write_buffer(
                     &mesh.instance,
                     0,
@@ -787,15 +862,15 @@ impl Pipelines {
                         history: self.instance_draw(
                             mesh.stage.is_some(),
                             mesh.meshlets,
-                            continued,
+                            valid,
                             mesh.max_scale,
                         ),
                     }),
                 );
-                mesh.history.set(continued);
+                mesh.history.set(valid);
             }
         }
-        continued
+        all
     }
 
     /// Record the unchanged meshlet cull on the indirect path only.
@@ -892,8 +967,10 @@ impl Pipelines {
         let mut stages = None;
         let mut draws = 0;
         for mesh in bound.meshes.iter().filter(|mesh| {
-            mesh.caster_bounds
-                .is_some_and(|bounds| cascade.is_none_or(|cascade| cascade.overlaps(bounds)))
+            mesh.auxiliary
+                && mesh
+                    .caster_bounds
+                    .is_some_and(|bounds| cascade.is_none_or(|cascade| cascade.overlaps(bounds)))
         }) {
             draws += 1;
             let stage = mesh.stage.as_ref().zip(stage_pipeline);
@@ -966,7 +1043,7 @@ impl Pipelines {
         view_offset: u32,
     ) {
         let mut stages = None;
-        for mesh in &bound.meshes {
+        for mesh in bound.meshes.iter().filter(|mesh| mesh.visible.get()) {
             let stage = mesh.stage.as_ref().zip(stage_pipeline);
             if stages != Some(stage.is_some()) {
                 pass.set_pipeline(stage.map_or(pipeline, |(_, pipeline)| pipeline));

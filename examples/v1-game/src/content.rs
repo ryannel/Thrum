@@ -241,7 +241,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             crate::GameSetup::field_default_culling(field_meshes)
         }
         Err(std::env::VarError::NotPresent)
-            if matches!(scene.as_deref(), Ok("valley" | "exit")) =>
+            if matches!(scene.as_deref(), Ok("valley" | "exit" | "forest")) =>
         {
             crate::GameSetup::valley_default_culling()
         }
@@ -375,7 +375,8 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             crate::ExitEntities::Draw
         },
         camera_culling,
-        valley_stars: matches!(scene.as_deref(), Ok("valley" | "exit"))
+        forest_air: scene.as_deref() == Ok("forest"),
+        valley_stars: matches!(scene.as_deref(), Ok("valley" | "exit" | "forest"))
             && launch_value("THRUM_STARS").as_deref() != Ok("off"),
         #[cfg(feature = "proving")]
         route_overlay: match (
@@ -644,6 +645,29 @@ fn attach_selected(
         }
         return Ok(None);
     };
+    if scene.as_deref() == Ok("forest") {
+        let folder = launch_value("THRUM_FOREST_BINDING").map_err(|error| error.to_string())?;
+        let folder = std::path::Path::new(&folder);
+        let manifest =
+            std::fs::read_to_string(folder.join("valley.json")).map_err(|e| e.to_string())?;
+        let ground = std::fs::read(folder.join("ground.bin")).map_err(|e| e.to_string())?;
+        let valley = crate::ForestValley::open(&manifest, &ground).map_err(|e| e.to_string())?;
+        let route = launch_value("THRUM_FOREST_APPROACH").unwrap_or_else(|_| "open-bank".into());
+        let camera = valley.camera(&route).map_err(|e| e.to_string())?;
+        let assets = valley
+            .prepare(std::path::PathBuf::from(store).into())
+            .map_err(|e| e.to_string())?;
+        let assets = configure(assets)?;
+        let stats = assets.stats();
+        host.set_game_contribution(Box::new(assets))?;
+        host.set_scene_camera(camera)?;
+        host.set_time_of_day(17.36 / 24.0)?;
+        host.source_mut().forest = Some(crate::forest_terrain::LoadedForest {
+            valley,
+            stats: Arc::clone(&stats),
+        });
+        return Ok(Some(stats));
+    }
     let (camera, assets) = match scene.as_deref() {
         Ok("valley" | "exit") => {
             let source = std::path::PathBuf::from(store).into();
@@ -667,7 +691,7 @@ fn attach_selected(
         }),
         _ => {
             return Err(
-                "THRUM_SCENE must be valley, exit, diagnostic, field or sprites".to_owned(),
+                "THRUM_SCENE must be valley, exit, forest, diagnostic, field or sprites".to_owned(),
             );
         }
     };

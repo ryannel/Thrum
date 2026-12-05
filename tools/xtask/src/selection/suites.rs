@@ -33,6 +33,13 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
+        "test_forest_terrain.py",
+        Inputs {
+            paths: &["examples/v1-game/assets/forest-terrain/"],
+            packages: &[],
+        },
+    ),
+    (
         "test_game_rules.py",
         Inputs {
             paths: &[

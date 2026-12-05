@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Bind a cooked forest valley and its two routes to a single immutable publication."""
+
+import argparse
+import hashlib
+import json
+import math
+import struct
+from pathlib import Path
+
+TICK_HZ = 60
+
+
+def yaw_pitch(view):
+    x, y, z = (b-a for a, b in zip(view["position_m"], view["target_m"]))
+    return math.degrees(math.atan2(x, -z)), math.degrees(math.atan2(y, math.hypot(x, z)))
+
+
+def route(keys, name, publication, extent):
+    """Short continuous approaches, with a retreat for the bank LOD observation."""
+    if name == "open-bank":
+        keys = keys[:3] + keys[1::-1]
+    else:
+        keys = [keys[i] for i in (0, 1, 2, 3, 4)]
+    result = []
+    tick = 0
+    speed = 2.1 if name == "open-bank" else 2.2
+    for i, key in enumerate(keys):
+        if i:
+            tick += round(math.dist(key["position_m"], keys[i-1]["position_m"]) * TICK_HZ / speed)
+        yaw, pitch = yaw_pitch(key)
+        result.append(dict(tick=tick, eye=key["position_m"], yaw_degrees=yaw, pitch_degrees=pitch))
+        if i == 0:
+            tick += TICK_HZ
+            result.append(dict(result[-1], tick=tick))
+    result.append(dict(result[-1], tick=tick + TICK_HZ))
+    return dict(
+        format="thrum-v1-moving-route", version=1, **publication, tick_hz=TICK_HZ,
+        phase=[1, 2], origin_tick=2, render_extent=extent, overlay="off",
+        start=dict(solar_hours=17.36, hold_solar=True, ambient_occlusion="off"),
+        cuts=[], keys=result, checkpoints=[
+            dict(tick=TICK_HZ, name="approach"),
+            dict(tick=result[len(result)//2]["tick"], name="middle"),
+            dict(tick=tick, name="overlook"),
+        ])
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, separators=(",", ":"), allow_nan=False) + "\n")
+
+
+def bind(folder, store, extent):
+    head = (store / "HEAD").read_bytes()
+    if len(head) != 64:
+        raise ValueError("Invalid cooked HEAD size")
+    epoch, generation, manifest = struct.unpack_from("<IQ32s", head, 12)
+    source = json.loads((folder / "valley-source.json").read_text())
+    ground = (folder / source["fine_ground"]).read_bytes()
+    if hashlib.sha256(ground).hexdigest() != source["ground_sha256"]:
+        raise ValueError("Fine ground disagrees with source manifest")
+    publication = dict(cooked_root=manifest.hex(), cooked_generation=generation)
+    write_json(folder / "valley.json", dict(source, **publication, cooked_epoch=epoch))
+    for name, keys in source["routes"].items():
+        write_json(folder / f"{name}.json", route(keys, name, publication, extent))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("store", type=Path)
+    parser.add_argument("--extent", type=int, nargs=2, default=[1280, 720])
+    args = parser.parse_args()
+    bind(args.folder, args.store, args.extent)

@@ -39,6 +39,8 @@ args['frame-cost'] = 'off';
 args['capture-source'] = '';
 args.culling = 'default';
 args['solar-window'] = '';
+args['forest-binding'] = '';
+args['forest-store'] = '';
 for (let i = 2; i < process.argv.length; i += 2) {
   const key = process.argv[i].slice(2);
   if (!Object.hasOwn(args, key) || !process.argv[i + 1]) throw new Error(`Unknown or incomplete option ${process.argv[i]}`);
@@ -46,8 +48,12 @@ for (let i = 2; i < process.argv.length; i += 2) {
 }
 if (!['fixed', 'realtime'].includes(args.mode) || !['ordinary', 'stall', 'saturation', 'resize', 'loss', 'slow', 'off'].includes(args.control)) throw new Error('Invalid mode/control');
 if (!['sdr', 'scene-linear'].includes(args.source) || (args.source === 'scene-linear' && args.control !== 'ordinary')) throw new Error('Unsupported capture source/control');
-if (!['day', 'night', 'noon', 'exit', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(args.scene)) throw new Error('Unknown route scene');
+if (!['day', 'night', 'noon', 'exit', 'forest', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(args.scene)) throw new Error('Unknown route scene');
 if (!['off', 'on'].includes(args['wasm-receipt'])) throw new Error('Invalid Wasm receipt option');
+const forest = args.scene === 'forest';
+if (forest && (!args['forest-binding'] || !args['forest-store'] || !args['route-file'])) {
+  throw new Error('Forest capture requires a pinned binding, store and route');
+}
 const governed = args.governor === 'on';
 const chartTake = args['chart-take'];
 const chartCadence = args['chart-cadence'];
@@ -75,7 +81,7 @@ if (!['off', 'flythrough', 'day'].includes(exitRecord) ||
 const frameCost = args['frame-cost'];
 if (!['off', 'control', 'detailed', 'fixed'].includes(frameCost) ||
     (frameCost !== 'off' && (exitRecord !== 'off' || args.mode !== 'realtime' ||
-      !['day', 'exit'].includes(args.scene) || args.control !== 'off' || !args['route-file']))) {
+      !['day', 'exit', 'forest'].includes(args.scene) || args.control !== 'off' || !args['route-file']))) {
   throw new Error('Frame cost requires a capture-off authored route');
 }
 if (frameCost === 'fixed' && !args['web-root']) {
@@ -115,7 +121,7 @@ if (!['off','checkpoint','scrub','ground-pan','cost'].includes(args.atmosphere) 
        args.control !== (args.atmosphere === 'cost' ? 'off' : 'ordinary') ||
        args.mode !== (['checkpoint','cost'].includes(args.atmosphere) ? 'fixed' : 'realtime')))) throw new Error('Invalid atmosphere capture options');
 if (!['off', 'on'].includes(args['retain-raw']) || (args['retain-raw'] === 'on' &&
-    ((args.scene !== 'exit' && args.atmosphere === 'off' && chartTake === 'off') ||
+    ((args.scene !== 'exit' && !forest && args.atmosphere === 'off' && chartTake === 'off') ||
       args.mode !== 'realtime' || args.control !== 'ordinary'))) throw new Error('Raw retention requires a realtime exit or atmosphere capture');
 const output = path.resolve(args.output);
 const tmp = await fs.realpath('tmp');
@@ -152,20 +158,27 @@ const cloudView = args['cloud-view'] ? await fs.readFile(path.resolve(args['clou
 const cloudMotion = cloudView && args.mode === 'realtime';
 const cloudSpool = cloudMotion && args.clouds === 'world-light-local-volumes';
 const downloadSpool = spriteField || cloudSpool;
-const cloudFiles = new Map();
-if (args['cloud-store']) {
-  const store = path.resolve(args['cloud-store']);
-  const admit = async (url, file) => {
-    const bytes = await fs.readFile(file);
-    cloudFiles.set(url, { bytes, type: 'application/octet-stream', sha256: sha(bytes) });
-  };
-  await admit('/head', path.join(store, 'HEAD'));
+async function admitFile(collection, url, file, type = 'application/octet-stream') {
+  const bytes = await fs.readFile(file);
+  collection.set(url, { bytes, type, sha256: sha(bytes) });
+}
+async function pinnedStore(store) {
+  const products = new Map();
+  await admitFile(products, '/head', path.join(store, 'HEAD'));
   for (const shard of await fs.readdir(path.join(store, 'cas'))) {
     for (const hash of await fs.readdir(path.join(store, 'cas', shard))) {
-      await admit(`/cas/${hash}`, path.join(store, 'cas', shard, hash));
+      await admitFile(products, `/cas/${hash}`, path.join(store, 'cas', shard, hash));
     }
   }
+  return products;
 }
+const forestFiles = forest ? await pinnedStore(path.resolve(args['forest-store'])) : null;
+if (forest) {
+  const binding = path.resolve(args['forest-binding']);
+  await admitFile(files, '/valley.json', path.join(binding, 'valley.json'), 'application/json');
+  await admitFile(files, '/ground.bin', path.join(binding, 'ground.bin'));
+}
+const cloudFiles = args['cloud-store'] ? await pinnedStore(path.resolve(args['cloud-store'])) : new Map();
 if (cloudView) files.set('/capture-view.json', { bytes: cloudView, type: 'application/json', sha256: sha(cloudView) });
 for (const [name, type] of [['capture.html', 'text/html'], ['capture.mjs', 'text/javascript'], ['capture_upload.mjs', 'text/javascript']]) {
   const bytes = await fs.readFile(path.join(args['web-root'], name));
@@ -183,14 +196,14 @@ const route = JSON.parse(captureRoute ?? files.movingRoute);
 const extent = spriteField ? [1920, 1080] : cloudView ? JSON.parse(cloudView).extent : route.render_extent;
 const frameBytes = extent[0] * extent[1] * (args.source === 'scene-linear' ? 8 : 4);
 const spoolRaw = !cloudSpool && args.mode === 'realtime' && args.control === 'ordinary' &&
-  (governed || args.scene === 'exit' || args.witness !== 'off' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off');
+  (governed || args.scene === 'exit' || forest || args.witness !== 'off' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off');
 const manifest = { complete: false, target: 'chrome-webgpu', source: args.source, scene: args.scene, reconstruction: args.reconstruction, witness: args.witness, diagnostic_clouds: args['diagnostic-clouds'], overlay: args.overlay, mode: args.mode, control: args.control, records: [], export_peak: 0, export_working_byte_cap: 32 * frameBytes, output_allowance: 16 * 1024 ** 3,
   source_revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), dirty_diff_sha256: sha(execFileSync('git', ['diff', 'HEAD'])),
   route_file: args['route-file'] || null, route_sha256: sha(captureRoute ?? files.movingRoute),
   source_files: sourceHashes, artifacts: Object.fromEntries([...files].map(([name, value]) => [name, value.sha256])) };
 if (downloadSpool || args.scene === 'exit' || spoolRaw) {
   manifest.record_limit = cloudMotion ? 4096
-    : spriteField || args.scene === 'exit' || args.clouds !== 'off' ? 1800
+    : spriteField || args.scene === 'exit' || forest || args.clouds !== 'off' ? 1800
     : chartTake === 'fast' ? 1440
     : governed || args.atmosphere !== 'off' || chartTake !== 'off' ? 1024
     : 270;
@@ -205,6 +218,7 @@ if (downloadSpool || args.scene === 'exit' || spoolRaw) {
 if (solarWindow) manifest.solar_window = solarWindow;
 if (args.clouds !== 'off') manifest.clouds = args.clouds;
 if (cloudView) manifest.cloud_view = JSON.parse(cloudView);
+if (forestFiles) manifest.forest_store = Object.fromEntries([...forestFiles].map(([name, file]) => [name, file.sha256]));
 if (cloudFiles.size) manifest.cloud_store = Object.fromEntries([...cloudFiles].map(([name, file]) => [name, file.sha256]));
 manifest.effect = args.effect;
 manifest.atmosphere = args.atmosphere;
@@ -222,7 +236,7 @@ const retainRaw = args['retain-raw'] === 'on';
 const spoolPath = path.join(output, 'frames.rgba');
 const rawSpool = spoolRaw ? await fs.open(spoolPath, 'wx+') : undefined;
 const { receive, pending } = captureReceiver(output, frameBytes, manifest, error => { failure ??= error; }, { slow: args.control === 'slow', rawSpool });
-let cloudServer;
+let cloudServer, forestServer;
 try {
   let cookedOrigin, cloudOrigin, spriteSource, sheetEdit;
   if (cloudFiles.size) {
@@ -259,7 +273,17 @@ try {
     cookedOrigin = serving.origin;
     manifest.cooked = await cookedHead(output);
   }
-  if (!spriteField) {
+  if (forestFiles) {
+    ({ server: forestServer, origin: cookedOrigin } = await serve(forestFiles, (_request, response) => {
+      response.setHeader('Access-Control-Allow-Origin', '*');
+      return false;
+    }));
+    const head = forestFiles.get('/head').bytes;
+    const root = head.subarray(24,56).toString('hex');
+    const generation = Number(head.readBigUInt64LE(16));
+    if (root !== route.cooked_root || generation !== route.cooked_generation) throw new Error('Forest route pin differs from the store');
+    manifest.cooked = { root, generation };
+  } else if (!spriteField) {
     const serving = await serveCooked(args, output); cook = serving.cook;
     cookedOrigin = serving.origin;
     const head = await cookedHead(output);
@@ -305,7 +329,7 @@ try {
   await cdp.call('Page.enable', {}, sessionId);
   if (args['wasm-receipt'] === 'on') await installWasmReceipt(cdp, sessionId);
   if (downloadSpool) await cdp.call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
-  const completionSignal = (spriteField || args.scene === 'exit' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off') && args.mode === 'realtime' &&
+  const completionSignal = (spriteField || args.scene === 'exit' || forest || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off') && args.mode === 'realtime' &&
     (args.control === 'ordinary' || args.control === 'off');
   if (spriteSheets) await cdp.call('Network.enable', {}, sessionId);
   let captureDone = false;
@@ -337,8 +361,9 @@ try {
   const exitQuery = exitRecord === 'off' ? '' : `&exit-record=${exitRecord}`;
   const costQuery = frameCost === 'off' ? '' : `&frame-cost=${frameCost}`;
   const cullingQuery = args.culling === 'default' ? '' : `&culling=${args.culling}`;
+  const forestQuery = forest ? `&approach=${path.basename(args['route-file'], '.json')}` : '';
   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}${solarQuery}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}${solarQuery}${forestQuery}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;
@@ -346,7 +371,7 @@ try {
       const state = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.waiting', returnByValue: true }, sessionId);
       if (state.result.value === 'destroy-pending') { await destroyActualDevice(cdp, sessionId, undefined, () => {}); destroyed = true; }
     }
-    if (frameCost !== 'off' || exitRecord !== 'off') {
+    if (frameCost !== 'off' || exitRecord !== 'off' || forest) {
       // Long observer receipts can exceed a single DevTools message. Freeze
       // the completed page result and transfer it in bounded chunks.
       const size = await cdp.call('Runtime.evaluate', {
@@ -550,9 +575,10 @@ try {
 finally {
   cook?.kill();
   cloudServer?.close();
+  forestServer?.close();
   // Realtime atmosphere takes can keep large readback pools alive until the
   // owned Chrome process exits. Allow it to drain those pools under shared load.
-  const drainLargeCapture = downloadSpool || Boolean(args.haze) || (spoolRaw && (args.atmosphere !== 'off' || chartTake !== 'off'));
+  const drainLargeCapture = forest || downloadSpool || Boolean(args.haze) || (spoolRaw && (args.atmosphere !== 'off' || chartTake !== 'off'));
   manifest.encoding = { stage: 'final SDR engine output after history/tone/engine overlay, before canvas presentation', channel_order: 'RGBA8', colour: 'sRGB', row_stride: extent[0] * 4, extent };
   manifest.spool_encoding = spriteField ? 'browser File download, raw RGBA8'
     : cloudSpool ? 'browser File download, raw RGBA8 with deferred gzip'

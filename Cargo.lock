@@ -4035,6 +4035,7 @@ dependencies = [
  "thrum-rain-model",
  "thrum-render",
  "thrum-sea-model",
+ "thrum-sim3d",
  "thrum-test-support",
  "thrum-ui",
  "thrum-water",

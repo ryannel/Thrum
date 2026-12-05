@@ -1,0 +1,243 @@
+//! Offline source and product receipt. This never derives its expected sizes from renderer stats.
+use std::{collections::BTreeSet, error::Error, fs, mem::size_of, path::Path};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use thrum_asset::{AssetStore, ContentHash, Ktx2, Manifest, MeshProduct, Profile};
+use thrum_core::profile::Number;
+use thrum_sim3d::{Heightfield, RayMode, Vector3};
+use v1_game::ForestValley;
+
+#[derive(Deserialize)]
+struct Binding {
+    tiles: Vec<Tile>,
+}
+
+#[derive(Deserialize)]
+struct Tile {
+    patch: [u32; 2],
+    texture: String,
+    lods: Vec<Lod>,
+}
+
+#[derive(Deserialize)]
+struct Lod {
+    mesh: String,
+    triangles: usize,
+}
+
+#[derive(Default)]
+struct Account {
+    seen: BTreeSet<String>,
+    mesh_bytes: usize,
+    texture_bytes: u64,
+    uploaded_bytes: u64,
+    source_bytes: u64,
+    meshlet_ranges: usize,
+    products: Vec<Value>,
+}
+
+#[expect(clippy::print_stdout, reason = "the receipt is the command output")]
+fn main() -> Result<(), Box<dyn Error>> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let [folder, store] = args.as_slice() else {
+        return Err("usage: forest_receipt BINDING_DIRECTORY COOKED_STORE".into());
+    };
+    let folder = Path::new(folder);
+    let source = fs::read_to_string(folder.join("valley.json"))?;
+    let ground = fs::read(folder.join("ground.bin"))?;
+    let valley = ForestValley::open(&source, &ground)?;
+    let binding: Binding = serde_json::from_str(&source)?;
+    let store = AssetStore::new(Path::new(store));
+    let head = valley.publication();
+    let manifest = store.load_manifest(&head)?;
+    let contacts = contacts(&valley, &Heightfield::decode(&ground)?)?;
+    let mut profiles = serde_json::Map::new();
+    for profile in Profile::ALL {
+        let record = account(&store, &manifest, &binding, profile)?;
+        profiles.insert(profile.name().into(), record);
+    }
+    println!(
+        "{}",
+        json!({
+            "root": head.manifest.to_hex(),
+            "generation": head.generation,
+            "ground_contacts": contacts,
+            "profiles": profiles,
+        })
+    );
+    Ok(())
+}
+
+fn account(
+    store: &AssetStore,
+    manifest: &Manifest,
+    binding: &Binding,
+    profile: Profile,
+) -> Result<Value, Box<dyn Error>> {
+    let mut expected = Account::default();
+    let mut placements = 0;
+    for tile in &binding.tiles {
+        for lod in &tile.lods {
+            placements += 1;
+            let entry = manifest
+                .resolve(&lod.mesh, &[Profile::Portable])
+                .ok_or("tile mesh missing")?;
+            expected.mesh(store, entry.product, tile.patch, lod)?;
+        }
+        let entry = manifest
+            .resolve(&tile.texture, &[profile, Profile::Portable])
+            .ok_or("tile texture missing")?;
+        expected.texture(store, entry.product, &tile.texture)?;
+    }
+    // Direct draw uses one 5×vec4 instance and one 5×vec4 material per placement.
+    // The three shared normal/ORM/emissive fallbacks are one RGBA8 texel each.
+    let material_bytes = expected.texture_bytes + placements * (80 + 80) + 12;
+    let chunk = thrum_asset_gpu::COPY_UNIT;
+    let chunks = expected
+        .uploaded_bytes
+        .div_ceil(chunk)
+        .min(thrum_asset_gpu::STAGING_CHUNKS);
+    Ok(json!({
+        "mesh_bytes": expected.mesh_bytes,
+        "material_bytes": material_bytes,
+        "staging_bytes": chunk * chunks,
+        "uploaded_bytes": expected.uploaded_bytes,
+        "source_product_bytes": expected.source_bytes,
+        "cpu_meshlet_ranges_bytes": expected.meshlet_ranges,
+        "placements": placements,
+        "products": expected.products,
+    }))
+}
+
+impl Account {
+    fn mesh(
+        &mut self,
+        store: &AssetStore,
+        hash: ContentHash,
+        patch: [u32; 2],
+        lod: &Lod,
+    ) -> Result<(), Box<dyn Error>> {
+        if !self.seen.insert(hash.to_hex()) {
+            return Ok(());
+        }
+        let mesh = MeshProduct::open(store.map(&hash)?)?;
+        let vertices = mesh.positions().len();
+        let indices = mesh.indices().len();
+        if indices != lod.triangles * 3 {
+            return Err(format!("cooked triangle count differs at {:?}", lod.mesh).into());
+        }
+        self.source_bytes += u64::try_from(mesh.bytes().len())?;
+        let attributes = size_of::<thrum_asset::layout::VertexAttributes>();
+        let streams = [vertices * 12, vertices * attributes, indices * 4];
+        self.mesh_bytes += streams
+            .iter()
+            .map(|bytes| bytes.next_multiple_of(4).max(16))
+            .sum::<usize>();
+        self.uploaded_bytes += u64::try_from(
+            streams
+                .iter()
+                .map(|bytes| bytes.next_multiple_of(4))
+                .sum::<usize>(),
+        )?;
+        self.meshlet_ranges += mesh.meshlets().len() * 8;
+        self.products.push(json!({
+            "mesh": lod.mesh, "patch": patch, "hash": hash.to_hex(),
+            "vertices": vertices, "indices": indices, "stream_bytes": streams,
+        }));
+        Ok(())
+    }
+
+    fn texture(
+        &mut self,
+        store: &AssetStore,
+        hash: ContentHash,
+        name: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        if !self.seen.insert(hash.to_hex()) {
+            return Ok(());
+        }
+        let source = store.map(&hash)?;
+        self.source_bytes += u64::try_from(source.len())?;
+        let texture = Ktx2::open(source)?;
+        let format = texture.format();
+        let mut mips = Vec::new();
+        for mip in texture.levels() {
+            let bytes = format.level_bytes(mip.width, mip.height, 1);
+            let rows = u64::from(mip.rows_per_image(format));
+            let row = u64::from(mip.bytes_per_row(format)).next_multiple_of(256);
+            self.texture_bytes += bytes;
+            self.uploaded_bytes += rows * row;
+            mips.push([
+                u64::from(mip.width),
+                u64::from(mip.height),
+                bytes,
+                rows * row,
+            ]);
+        }
+        self.products
+            .push(json!({"texture": name, "hash": hash.to_hex(),
+            "format": format!("{format:?}"), "mips": mips}));
+        Ok(())
+    }
+}
+
+fn contacts(valley: &ForestValley, field: &Heightfield) -> Result<Vec<Value>, Box<dyn Error>> {
+    let mut records = Vec::new();
+    let mut hits = Vec::new();
+    for (name, x, z) in [
+        ("riverbed", -24.0, 0.0),
+        ("west bank", -39.5, 0.5),
+        ("east bank", -7.5, 0.5),
+        ("shared tile edge", 0.0, -4.25),
+        ("outer row", 512.0, -4.25),
+        ("outside valley", 512.25, -4.25),
+    ] {
+        let query = valley.ground_height(x, z)?;
+        let start = Vector3::new(
+            Number::literal(x),
+            Number::from_i32(600),
+            Number::literal(z),
+        );
+        let motion = Vector3::new(Number::ZERO, Number::from_i32(-700), Number::ZERO);
+        valley
+            .collision()
+            .ray(start, motion, 1, RayMode::First, &mut hits)?;
+        let contact = hits
+            .first()
+            .map(|hit| (f32::from_bits(hit.hit.point.y.to_bits()), hit.id.triangle));
+        let independent = triangle_height(field, x, z);
+        let matches = |a: Option<f32>, b: Option<f32>| match (a, b) {
+            (None, None) => true,
+            (Some(a), Some(b)) => (a - b).abs() <= 0.01,
+            _ => false,
+        };
+        if !matches(query, independent) || !matches(contact.map(|(y, _)| y), independent) {
+            return Err(format!(
+                "contact disagrees at {name}: {query:?} {contact:?} {independent:?}"
+            )
+            .into());
+        }
+        records.push(json!({"place":name, "x":x, "z":z, "height":query,
+            "ray_contact":contact, "fine_triangle_height":independent}));
+    }
+    Ok(records)
+}
+
+fn triangle_height(field: &Heightfield, x: f32, z: f32) -> Option<f32> {
+    for triangle in field.triangles() {
+        let [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] =
+            triangle.map(|p| [p.x, p.y, p.z].map(|v| f32::from_bits(v.to_bits())));
+        let u = [bx - ax, bz - az];
+        let v = [cx - ax, cz - az];
+        let px = x - ax;
+        let pz = z - az;
+        let denominator = u[0] * v[1] - u[1] * v[0];
+        let s = (px * v[1] - pz * v[0]) / denominator;
+        let t = (u[0] * pz - u[1] * px) / denominator;
+        if s >= 0.0 && t >= 0.0 && s + t <= 1.0 {
+            return Some(ay + s * (by - ay) + t * (cy - ay));
+        }
+    }
+    None
+}

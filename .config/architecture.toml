@@ -247,7 +247,7 @@ allowed_workspace_dependencies = ["thrum-cli"]
 manifest = "examples/v1-game/Cargo.toml"
 # thrum-asset-gpu draws cooked products (a mapped store natively, a fetched generation on wasm32); thrum-cook is a dev-dependency
 # only, for the in-game G5 tests and bench.
-allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-cook", "thrum-core", "thrum-render", "thrum-ui", "thrum-cloud-model", "thrum-clouds", "thrum-test-support", "thrum-fixtures", "thrum-water", "thrum-rain-model", "thrum-sea-model", "thrum-water-model"]
+allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-cook", "thrum-core", "thrum-render", "thrum-ui", "thrum-cloud-model", "thrum-clouds", "thrum-test-support", "thrum-fixtures", "thrum-water", "thrum-rain-model", "thrum-sea-model", "thrum-water-model", "thrum-sim3d"]
 implicit_dependencies = { wasm-bindgen-futures = "async wasm_bindgen export expansion calls wasm_bindgen_futures" }
 
 [packages.thrum-starter]
@@ -583,8 +583,8 @@ target_cost = "macOS/iOS thrum-app opt-in capture writer only; native zstd code,
 [external_dependencies.sha2]
 requirement = "=0.10.9"
 license = "MIT OR Apache-2.0"
-purpose = "Hash original RGBA records for independent decoder equality checks, check authored cloud sources, and derive rule-source and rule-set identities at build time"
-target_cost = "Capture hashes run on the macOS/iOS writer thread. Session proof and cloud library hashing run in host tools and tests. The cloud renderer computes its form receipt once when a target proof requests it"
+purpose = "Hash original RGBA records for independent decoder equality checks, check authored cloud sources, validate the forest fine ground against its pinned binding, and derive rule-source and rule-set identities at build time"
+target_cost = "Capture hashes run on the macOS/iOS writer thread. Session proof and cloud library hashing run in host tools and tests. The cloud renderer computes its form receipt once when a target proof requests it. Forest ground is hashed once on initial attachment on Mac and WebGPU"
 
 [external_dependencies.cpu-time]
 requirement = "=1.0.0"
