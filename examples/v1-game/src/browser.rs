@@ -586,7 +586,7 @@ async fn create_game_with_content(
     std::panic::set_hook(Box::new(|info| {
         web_sys::console::error_1(&JsValue::from_str(&info.to_string()));
     }));
-    let cloud_sky = setup.clouds.sky_profile([canvas.width(), canvas.height()]);
+    let cloud_sky = setup.selected_cloud_sky([canvas.width(), canvas.height()]);
     let hosted = HostedGame(game::PageGame {
         demo: setup.game_controls().map_err(js_error)?,
         setup,

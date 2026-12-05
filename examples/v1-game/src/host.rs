@@ -734,7 +734,7 @@ impl GameSetup {
         if setup.content == GameContent::Exit {
             setup.sun_proof_geometry.prepare(&mut scene);
         }
-        let cloud_sky = cloud_sky_profile(setup.clouds, config.render_extent, capabilities);
+        let cloud_sky = cloud_sky_profile(setup, config.render_extent, capabilities);
         let ground = ground_config(setup)?;
         let weather = clouded_weather(setup, shapes.as_ref(), ground.as_ref())?;
         let weather_edits = (weather.is_some()
@@ -801,11 +801,12 @@ impl GameSetup {
 }
 
 fn cloud_sky_profile(
-    selection: crate::CloudSelection,
+    setup: GameSetup,
     extent: [u32; 2],
     capabilities: &DeviceCapabilities,
 ) -> Option<thrum_clouds::SkyProfile> {
-    let mut sky = selection.sky_profile(extent)?;
+    let selection = setup.clouds;
+    let mut sky = setup.selected_cloud_sky(extent)?;
     if !selection.local_volumes()
         && matches!(
             capabilities.recipe(),
@@ -815,7 +816,7 @@ fn cloud_sky_profile(
         // Trace one member of each 2×2 block and reproject the other three
         // with the cloud's world-space travel between submissions.
         sky.refresh_stride = 2;
-        sky.step = 22.5;
+        sky.step = sky.step.max(22.5);
     }
     Some(sky)
 }
@@ -857,6 +858,22 @@ impl WeatherEdits {
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 impl GameSetup {
+    pub(crate) fn selected_cloud_sky(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
+        let sky = self.clouds.sky_profile(extent)?;
+        #[cfg(feature = "proving")]
+        if self.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
+            // The proving route uses a widely spaced deck, not the nearby
+            // detailed cumulus profile. Keep the ground's joint fog trace
+            // and reduce work in the separate upper-cloud march.
+            return Some(thrum_clouds::SkyProfile {
+                step: 30.0,
+                light_samples: 1,
+                ..sky
+            });
+        }
+        Some(sky)
+    }
+
     /// Declare controls for the selected scene capabilities.
     /// # Errors
     /// Refuses invalid initial control values.

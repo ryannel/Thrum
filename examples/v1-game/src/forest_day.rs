@@ -25,10 +25,10 @@ fn sky(coverage: f64) -> Parameters {
 pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
     use DayChange::{Hold, Jump, LowMist, Rate, Sky};
     let changes: &[DayChange] = match tick {
-        50 => &[LowMist(true), Sky(sky(0.28))],
+        50 => &[LowMist(true), Sky(sky(0.18))],
         111 => &[Rate(DayRate::Fastest)],
         119 => &[Hold(true)],
-        272 => &[Hold(false), Sky(sky(0.55))],
+        272 => &[Hold(false), Sky(sky(0.34))],
         320 => &[Sky(sky(0.0))],
         380 => &[Jump(7.1 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],
