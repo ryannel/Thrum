@@ -89,10 +89,60 @@ try {
     const key = (code, down) => run('Input.dispatchKeyEvent', {
       type: down ? 'rawKeyDown' : 'keyUp', code, key: code.at(-1).toLowerCase(),
     });
-    return { close: () => call('Target.closeTarget', { targetId }), frame, key };
+    return { close: () => call('Target.closeTarget', { targetId }), frame, key, evaluate: evalPage };
   }
 
-  if (mode === 'replay') {
+  if (mode === 'match') {
+    const config = await fs.readFile(path.join(output, 'match-config.json'), 'utf8')
+      .then(JSON.parse, error => { if (error.code !== 'ENOENT') throw error; return {}; });
+    const game = await page();
+    async function paced() {
+      await new Promise(resolve => setTimeout(resolve, 16));
+      return game.frame();
+    }
+    const admitted = await waitFor(async () => {
+      const row = await paced();
+      return row.match?.local_seat !== null && row.match?.local_seat !== undefined && row;
+    }, 'confirmed local match seat');
+    if (config.defer) {
+      assert(admitted.match.scene_type.endsWith('::Lobby'), admitted);
+      await fs.writeFile(path.join(output, 'chrome-in-lobby'), '');
+      await waitFor(async () => {
+        await paced();
+        return fs.stat(path.join(output, 'start-game')).then(() => true, () => false);
+      }, 'both guests in the windowless lobby', 180000);
+    }
+    if (config.start) {
+      await game.key(config.start, true);
+      await paced();
+      await game.key(config.start, false);
+    }
+    const initial = await waitFor(async () => {
+      const row = await paced();
+      return row.match?.scene_type.endsWith('::Arena') && row.ui_text.some(text => text.startsWith('Wave ')) && row;
+    }, 'first confirmed play picture');
+    await fs.writeFile(path.join(output, 'chrome-in-play'), '');
+    const trace = config.defer ? [admitted, initial] : [initial];
+    await game.key('KeyW', true);
+    for (let frame = 0; frame < 90; ++frame) trace.push(await paced());
+    await game.key('KeyW', false);
+
+    const capture = await game.evaluate('thrum.capture(); true');
+    assert(capture);
+    const witness = await paced();
+    const submitted = await waitFor(() => game.evaluate(`(() => {
+      const image = thrum.poll();
+      if (!image) return null;
+      const {pixels, ...record} = image;
+      return {record, rgba: Array.from(pixels)};
+    })()`), 'fixed Chrome T2 output');
+    assert.equal(submitted.record.tick, witness.commit_tick);
+    await fs.writeFile(path.join(output, 'chrome-play.rgba'), Buffer.from(submitted.rgba));
+    await save('chrome-play.json', {mode: 'fixed', record: submitted.record, witness});
+    trace.push(witness);
+    await save('chrome-match-trace.json', trace);
+    await game.close();
+  } else if (mode === 'replay') {
     const expected = JSON.parse(await fs.readFile(path.join(output, 'mac-end.json'), 'utf8'));
     const game = await page();
     const trace = [];

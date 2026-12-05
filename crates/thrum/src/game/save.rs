@@ -293,13 +293,6 @@ impl Storage {
     }
 
     #[cfg(feature = "multiplayer")]
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
     pub(super) fn confirmed_match_host(&mut self, state: &State, tick: u64, oldest: u64) {
         // A windowless host does not own the profile of the player who first occupies seat zero.
         self.confirmed_for(state, tick, oldest, |owner| owner == Owner::Game);
@@ -593,6 +586,28 @@ pub(crate) struct Decoder {
     ) -> Result<RestoredValue>,
 }
 
+impl Decoder {
+    pub(super) fn of<T: SaveType>() -> Self {
+        Self {
+            name: type_name::<T>(),
+            max: T::MAX_BYTES + crate::save::HEADER_BYTES,
+            read: |bytes, content, prefabs, tick| match bytes.read_at::<T>(
+                content,
+                Some(prefabs),
+                tick,
+            ) {
+                Loaded::Ready(value) => Ok(Arc::new(value)),
+                Loaded::Newer { version } => Err(Error::invalid(
+                    type_name::<T>(),
+                    format!("newer save version {version}"),
+                )),
+                Loaded::Failed(why) => Err(Error::invalid(type_name::<T>(), why)),
+                _ => Err(Error::invalid(type_name::<T>(), "save is unavailable")),
+            },
+        }
+    }
+}
+
 impl Capture {
     fn new<M, T: SaveType>(capture: impl ReadFunction<M, T>) -> Self {
         let Invocation {
@@ -627,23 +642,7 @@ impl Capture {
                 }),
             })),
             condition: None,
-            decoder: Decoder {
-                name: type_name::<T>(),
-                max: T::MAX_BYTES + crate::save::HEADER_BYTES,
-                read: |bytes, content, prefabs, tick| match bytes.read_at::<T>(
-                    content,
-                    Some(prefabs),
-                    tick,
-                ) {
-                    Loaded::Ready(value) => Ok(Arc::new(value)),
-                    Loaded::Newer { version } => Err(Error::invalid(
-                        type_name::<T>(),
-                        format!("newer save version {version}"),
-                    )),
-                    Loaded::Failed(why) => Err(Error::invalid(type_name::<T>(), why)),
-                    _ => Err(Error::invalid(type_name::<T>(), "save is unavailable")),
-                },
-            },
+            decoder: Decoder::of::<T>(),
         }
     }
 }

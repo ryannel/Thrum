@@ -5,7 +5,9 @@ use thrum_core::{
 };
 use thrum_network::session::{Host, RosterEvents, SLOTS, Settings, World};
 
-use super::{Game, Result};
+#[cfg(test)]
+use super::Game;
+use super::Result;
 use crate::{
     Error, TestGame,
     input::frame::session::{Sample, Wire},
@@ -79,13 +81,6 @@ impl Baseline<'_> {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-    )
-)]
 pub(super) struct MatchWorld {
     pub(super) game: TestGame,
     pub(super) identity: RuleSetIdentity,
@@ -94,26 +89,12 @@ pub(super) struct MatchWorld {
 }
 
 #[derive(Clone, Copy)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-    )
-)]
 pub(super) enum Role {
     Listen,
     Headless,
     Replica { windowed_host: bool },
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-    )
-)]
 impl Role {
     const fn screen_saves(self) -> ScreenSaveRole {
         match self {
@@ -133,13 +114,6 @@ impl Role {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-    )
-)]
 impl MatchWorld {
     pub(super) fn epoch(&self) -> WorldEpoch {
         self.game.runtime.epoch()
@@ -185,6 +159,7 @@ impl MatchWorld {
         Wire::registered(&self.game.authority.program)
     }
 
+    #[cfg(test)]
     pub(super) fn headless(
         game: Game,
         identity: RuleSetIdentity,
@@ -197,7 +172,11 @@ impl MatchWorld {
             value,
             seed,
             crate::game::DEFAULT_HISTORY,
-            &crate::game::restart::Entry::HeadlessMatch,
+            &crate::game::restart::Entry::Match {
+                headless: true,
+                startup_slot: true,
+                test_content: None,
+            },
         )?;
         Ok(Self::new(game, identity, limit, Role::Headless))
     }
@@ -209,6 +188,11 @@ impl MatchWorld {
             limit,
             role,
         };
+        world.game.match_screen = Some(match role {
+            Role::Listen => super::MatchScreen::Seated(0),
+            Role::Headless => super::MatchScreen::NoWindow,
+            Role::Replica { .. } => super::MatchScreen::Loading,
+        });
         world.game.screen.match_saves.role = role.screen_saves();
         #[cfg(feature = "dev")]
         {
@@ -311,13 +295,6 @@ impl World for MatchWorld {
 }
 
 impl MatchWorld {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the repair is reached by the rehearsal until the platform driver uses SDK matches"
-        )
-    )]
     fn restore_baseline(&mut self, tick: u64, image: &[u8]) -> Result {
         let epoch = WorldEpoch(
             self.epoch()

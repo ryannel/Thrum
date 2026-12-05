@@ -41,7 +41,26 @@ pub(super) fn launch(game: Game) -> Result {
                     .map_err(js)?;
                 game.description.save_setup.backend = crate::save::Backend::Browser(browser);
             }
-            let game = if let Some(replay) = replay {
+            #[cfg(feature = "multiplayer")]
+            let match_join = canvas
+                .get_attribute("data-join")
+                .map(|ticket| {
+                    use super::super::multiplayer::live::MatchTicket;
+                    Ok::<_, Error>((MatchTicket::read(&ticket)?, game.match_identity()?))
+                })
+                .transpose()
+                .map_err(js)?;
+            #[cfg(feature = "multiplayer")]
+            let live = match_join.is_some();
+            #[cfg(not(feature = "multiplayer"))]
+            let live = false;
+            let game = if live {
+                #[cfg(feature = "multiplayer")]
+                let started = game.start_live_match(false, false);
+                #[cfg(not(feature = "multiplayer"))]
+                let started = game.test();
+                started.map_err(js)?
+            } else if let Some(replay) = replay {
                 let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
                 game.open_recording(run).map_err(js)?
             } else if entry.is_some() {
@@ -88,6 +107,15 @@ pub(super) fn launch(game: Game) -> Result {
                 None
             };
             let mut warning = game.restart_warning.clone();
+            #[cfg(feature = "multiplayer")]
+            let mut hosted = if let Some((ticket, identity)) = match_join {
+                use super::super::multiplayer::live::RunningGame;
+                let running = RunningGame::join(game, identity, &ticket).map_err(js)?;
+                Hosted::with_game(running, assets, source).map_err(js)?
+            } else {
+                Hosted::new(game, assets, source).map_err(js)?
+            };
+            #[cfg(not(feature = "multiplayer"))]
             let mut hosted = Hosted::new(game, assets, source).map_err(js)?;
             #[cfg(feature = "dev")]
             hosted.tools_url(tools_url);

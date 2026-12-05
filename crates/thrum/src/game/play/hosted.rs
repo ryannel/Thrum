@@ -41,6 +41,11 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
+#[cfg(feature = "multiplayer")]
+use super::super::multiplayer::live::RunningGame;
+#[cfg(not(feature = "multiplayer"))]
+type RunningGame = TestGame;
+
 mod extraction;
 #[cfg(feature = "ui")]
 mod interface;
@@ -77,7 +82,7 @@ impl DevFrames {
 struct FocusOnOpen;
 
 pub(super) struct Hosted {
-    game: Option<TestGame>,
+    game: Option<RunningGame>,
     assets: Assets,
     cooked: Option<CookedSource>,
     input: SharedInput,
@@ -138,7 +143,17 @@ impl Hosted {
     }
 
     pub(super) fn new(
-        mut game: TestGame,
+        game: TestGame,
+        assets: Assets,
+        cooked: Option<CookedSource>,
+    ) -> crate::Result<Self> {
+        #[cfg(feature = "multiplayer")]
+        let game = RunningGame::Solo(game);
+        Self::with_game(game, assets, cooked)
+    }
+
+    pub(super) fn with_game(
+        mut game: RunningGame,
         assets: Assets,
         cooked: Option<CookedSource>,
     ) -> crate::Result<Self> {
@@ -857,7 +872,7 @@ pub(super) struct World {
     window_record: Option<std::fs::File>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     window_interface: Option<WindowInterface>,
-    game: Arc<Mutex<TestGame>>,
+    game: Arc<Mutex<RunningGame>>,
     input: SharedInput,
     clock: TickClock,
     host_paused: bool,
@@ -869,6 +884,29 @@ pub(super) struct World {
 }
 
 impl World {
+    fn write_witness(&self, _tick: u64) {
+        #[cfg(target_os = "macos")]
+        if let Some(folder) = &self.proof_input
+            && let Some(path) = super::scene_entry::witness_path(folder, _tick)
+        {
+            super::scene_entry::write(&path, &self.witness().to_string());
+        }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn match_alpha(&self, lead: Duration) -> Option<f32> {
+        let game = self.game.lock().expect("SDK world");
+        if !game.is_match() {
+            return None;
+        }
+        let tick = game.committed_tick();
+        let observed = game.screen.observed.saturating_add(lead);
+        let alpha = game.playout(observed).map_or(1.0, |sample| {
+            (sample.position - tick.saturating_sub(1) as f64).clamp(0.0, 1.0) as f32
+        });
+        Some(alpha)
+    }
+
     #[cfg(target_os = "macos")]
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn dev_attached(&self) -> bool {
@@ -977,9 +1015,14 @@ impl World {
             })
             .map(str::to_owned)
             .collect::<Vec<_>>();
+        #[cfg(feature = "multiplayer")]
+        let table = game.match_witness();
+        #[cfg(not(feature = "multiplayer"))]
+        let table: Option<()> = None;
         serde_json::json!({
             "interface": interface,
             "ui_text": ui_text,
+            "match": table,
             "commit_tick": tick,
             "digest": (game.replay_finished || game.playback.is_some() || game.recording.is_some()).then(|| format!("{:016x}", game.digest())),
             "timeline": game.runtime.timeline(),
@@ -1037,7 +1080,8 @@ impl FrameWorld for World {
             super::scene_entry::input(folder, &self.input);
         }
         let started = Instant::now();
-        let mut game = self.game.lock().expect("SDK world");
+        let mut running = self.game.lock().expect("SDK world");
+        let game: &mut TestGame = &mut running;
         game.screen.observed = now;
         let was_paused = game.authority.state.paused();
         for event in self.input.lock().expect("platform input").drain(..) {
@@ -1052,7 +1096,7 @@ impl FrameWorld for World {
                         interface
                             .lock()
                             .expect("SDK interface")
-                            .route(event, now, &mut game);
+                            .route(event, now, game);
                         continue;
                     }
                     game.screen_key(key, pressed);
@@ -1071,12 +1115,12 @@ impl FrameWorld for World {
                                     display.route(
                                         Event::Move(Contact::Pointer(button), position),
                                         now,
-                                        &mut game,
+                                        game,
                                     );
                                 }
                             }
                         } else {
-                            display.route(Event::Hover(position), now, &mut game);
+                            display.route(Event::Hover(position), now, game);
                         }
                         continue;
                     }
@@ -1105,7 +1149,7 @@ impl FrameWorld for World {
                         interface
                             .lock()
                             .expect("SDK interface")
-                            .route(event, now, &mut game);
+                            .route(event, now, game);
                         continue;
                     }
                     if let Some(key) = mouse_key(button) {
@@ -1123,7 +1167,7 @@ impl FrameWorld for World {
                         interface.lock().expect("SDK interface").route(
                             thrum_ui::Event::Interrupted,
                             now,
-                            &mut game,
+                            game,
                         );
                     }
                 }
@@ -1133,7 +1177,7 @@ impl FrameWorld for World {
                         interface
                             .lock()
                             .expect("SDK interface")
-                            .route(event, now, &mut game);
+                            .route(event, now, game);
                     }
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -1174,6 +1218,32 @@ impl FrameWorld for World {
                 self.next_dev_frame = None;
             }
         }
+        #[cfg(feature = "multiplayer")]
+        if let Some(completed) = running
+            .advance_match(now)
+            .map_err(|why| FrameError::World(why.to_string()))?
+        {
+            if let Some(entry) = &mut self.scene_entry {
+                entry.publish(&running);
+            }
+            let recovered_publication =
+                !running.runtime.has_current_publication() && running.publish_screen_page();
+            let tick = running.runtime.tick();
+            drop(running);
+            self.write_witness(tick);
+            return Ok(WorldAdvance {
+                tick,
+                completed_ticks: completed,
+                recovered_publication,
+                tick_cpu: started.elapsed(),
+                overload: None,
+                queued_ticks: 0,
+                projected_changes: 0,
+                projection_lost_ticks: 0,
+                skipped_publications: 0,
+            });
+        }
+        let game: &mut TestGame = &mut running;
         let paused = game.authority.state.paused();
         if game.playback.is_none() && !self.host_paused && paused != was_paused {
             sync_clock_pause(&mut self.clock, paused, now)?;
@@ -1221,18 +1291,13 @@ impl FrameWorld for World {
             }
         }
         if let Some(entry) = &mut self.scene_entry {
-            entry.publish(&game);
+            entry.publish(game);
         }
         let recovered_publication =
             !game.runtime.has_current_publication() && game.publish_screen_page();
         let tick = game.runtime.tick();
-        drop(game);
-        #[cfg(target_os = "macos")]
-        if let Some(folder) = &self.proof_input
-            && let Some(path) = super::scene_entry::witness_path(folder, tick)
-        {
-            super::scene_entry::write(&path, &self.witness().to_string());
-        }
+        drop(running);
+        self.write_witness(tick);
         Ok(WorldAdvance {
             tick,
             overload: self.overload,
@@ -1270,10 +1335,18 @@ impl FrameWorld for World {
     }
 
     fn presentation_alpha_at(&self, lead: Duration) -> f32 {
+        #[cfg(feature = "multiplayer")]
+        if let Some(alpha) = self.match_alpha(lead) {
+            return alpha;
+        }
         self.clock.presentation_alpha_at(lead)
     }
 
     fn display_phase_at(&self, lead: Duration) -> f32 {
+        #[cfg(feature = "multiplayer")]
+        if let Some(alpha) = self.match_alpha(lead) {
+            return alpha;
+        }
         self.clock.display_phase_at(lead)
     }
 
@@ -1311,7 +1384,7 @@ impl InlineWorld for World {
 }
 
 pub(super) struct Source {
-    game: Arc<Mutex<TestGame>>,
+    game: Arc<Mutex<RunningGame>>,
     clock: Duration,
     picture: Option<Picture>,
     rows: Vec<SpriteRow>,

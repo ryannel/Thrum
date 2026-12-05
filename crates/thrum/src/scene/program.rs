@@ -1355,6 +1355,15 @@ impl Program {
     }
 
     fn admit_restore(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
+        #[cfg(feature = "multiplayer")]
+        if authority.inputs.lobby_continue {
+            let restored = crate::game::multiplayer::lobby::read_checkpoint(
+                authority,
+                call.candidate,
+                call.tick,
+            )?;
+            call.candidate.restored = Some(restored);
+        }
         if authority.inputs.cancel_restore {
             call.candidate.state.restoring = None;
         }

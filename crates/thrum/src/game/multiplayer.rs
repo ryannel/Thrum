@@ -3,7 +3,16 @@ use std::ops::RangeInclusive;
 use super::{Description, Game, NewGame};
 use crate::{Error, Result, Seconds, seconds};
 
+mod drive;
+mod harness;
+mod identity;
+#[cfg(any(target_os = "macos", all(feature = "play", target_arch = "wasm32")))]
+pub(super) mod live;
+pub(crate) mod lobby;
 mod world;
+
+pub use harness::{Link, Peer, TestMatch, TestMatchSetup};
+pub use lobby::{Lobby, StandardLobby};
 
 /// Which players may ask to pause a match.
 ///
@@ -151,16 +160,82 @@ impl Game {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum MatchScreen {
+    Loading,
+    Seated(usize),
+    NoWindow,
+}
+
 impl super::TestGame {
+    /// Return the local player, even while the seat has no character.
+    ///
+    /// # Errors
+    /// The local match player has not entered or the host has no screen.
+    ///
+    /// ```
+    /// fn mine(game: &thrum::TestGame) -> thrum::Result<thrum::Player> { game.my_player() }
+    /// ```
+    pub fn my_player(&self) -> Result<crate::Player> {
+        let seat = match self.match_screen {
+            None => return Ok(self.screen.player.unwrap_or(crate::Player::FIRST)),
+            Some(MatchScreen::Seated(seat)) => seat,
+            Some(MatchScreen::NoWindow) => {
+                return Err(Error::invalid(
+                    "local player",
+                    "the host has no local screen",
+                ));
+            }
+            Some(MatchScreen::Loading) => {
+                return Err(Error::invalid(
+                    "local player",
+                    "the peer is still loading the world",
+                ));
+            }
+        };
+        self.authority
+            .state
+            .roster
+            .occupant(seat)
+            .map(|entry| entry.player)
+            .ok_or_else(|| {
+                Error::invalid("local player", "the local seat is not present at this tick")
+            })
+    }
+
+    /// Return the local player's current character.
+    ///
+    /// # Errors
+    /// The local player has not entered or has no character.
+    ///
+    /// ```
+    /// fn mine(game: &thrum::TestGame) -> thrum::Result<thrum::Entity> { game.my_character() }
+    /// ```
+    pub fn my_character(&self) -> Result<crate::Entity> {
+        self.character(self.my_player()?)
+    }
+
+    #[cfg(any(target_os = "macos", all(feature = "play", target_arch = "wasm32")))]
+    pub(super) fn match_witness(&self) -> Option<serde_json::Value> {
+        self.match_screen?;
+        let players = self.players();
+        let roster = players.iter().map(|player| {
+            let hero = players.character(player);
+            let pose = hero.and_then(|hero| self.get::<crate::Transform2d>(hero).ok());
+            serde_json::json!({"seat": player.index(), "player": format!("{player:?}"),
+                "status": format!("{:?}", players.status(player)), "hero": hero.map(|hero| format!("{hero:?}")),
+                "position": pose.map(|pose| [pose.position.x.float(), pose.position.y.float()])})
+        }).collect::<Vec<_>>();
+        Some(serde_json::json!({
+            "commit_tick": self.committed_tick(), "digest": format!("{:016x}", self.digest()),
+            "scene_type": self.authority.state.scene_value.as_ref().map(|value| value.0.name()),
+            "local_seat": self.my_player().ok().map(crate::Player::index),
+            "roster": roster,
+        }))
+    }
+
     // Listen hosts and replicas admit the same sampled frame types that a
     // solo world receives. In particular a held frame is not a new sample.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
     fn commit_session_input(
         &mut self,
         frames: &[thrum_core::sim::InputFrame<crate::input::frame::session::Sample>;
@@ -228,6 +303,21 @@ impl super::TestGame {
                             input.pause = Some(pause);
                             input.pause_by = Some(entry.player);
                         }
+                    } else if let Some(ready) = action.admits_ready() {
+                        self.admit_ready(ready, entry.player, &mut input);
+                    } else if let Some(resume) = action.lobby_entry() {
+                        if input.scene.is_none()
+                            && (!resume
+                                || self
+                                    .authority
+                                    .state
+                                    .resources
+                                    .get::<lobby::LobbyCheckpoint>()
+                                    .is_some_and(lobby::LobbyCheckpoint::held))
+                        {
+                            input.scene = self.lobby_destination(entry.player);
+                            input.lobby_continue = resume && input.scene.is_some();
+                        }
                     } else if let Some(command) = action.admitted_command(entry.player) {
                         input.commands.push(command);
                     }
@@ -255,14 +345,14 @@ impl super::TestGame {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     mod baseline;
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
     mod dev_reads;
     mod listen;
     mod pause;
     mod saves;
-    mod seats;
+    pub(super) mod seats;
     use crate::prelude::*;
 
     fn client(

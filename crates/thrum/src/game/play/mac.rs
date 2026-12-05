@@ -81,10 +81,36 @@ pub(super) fn launch(mut game: Game) -> Result {
         .rules_module
         .expect("checked digest")
         .package();
-    game.description.save_setup.backend = std::env::home_dir()
+    #[cfg(feature = "multiplayer")]
+    let backend = super::super::multiplayer::live::native_saves(package);
+    #[cfg(not(feature = "multiplayer"))]
+    let backend = std::env::home_dir()
         .map(|home| home.join("Library/Application Support/Thrum").join(package))
         .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
-    let mut game = if let Some(replay) = options.replay {
+    game.description.save_setup.backend = backend;
+    #[cfg(feature = "multiplayer")]
+    let match_identity = options
+        .table
+        .as_ref()
+        .map(|_| game.match_identity())
+        .transpose()?;
+    #[cfg(feature = "multiplayer")]
+    let live_local = options
+        .table
+        .as_ref()
+        .map(|mode| matches!(mode, TableMode::Listen(_)));
+    #[cfg(not(feature = "multiplayer"))]
+    let live_local: Option<bool> = None;
+    #[cfg(feature = "multiplayer")]
+    if live_local.is_some() && (options.replay.is_some() || options.scene.is_some()) {
+        return Err(Error::invalid(
+            "match launch",
+            "start in the standard lobby without scene or replay overrides",
+        ));
+    }
+    let mut game = if let Some(local) = live_local {
+        start_match(game, local)?
+    } else if let Some(replay) = options.replay {
         game.open_recording(crate::Recording::read(replay)?)?
     } else if output.is_some() {
         let resume = options
@@ -119,6 +145,18 @@ pub(super) fn launch(mut game: Game) -> Result {
         let _reported = writeln!(std::io::stderr().lock(), "{warning}");
     }
     let source = assets.store.clone().map(Into::into);
+    #[cfg(feature = "multiplayer")]
+    let mut hosted = if let Some((table, identity)) = options.table.zip(match_identity) {
+        use super::super::multiplayer::live::RunningGame;
+        let running = match table {
+            TableMode::Listen(address) => RunningGame::listen(game, identity, address, true)?,
+            TableMode::Join(ticket) => RunningGame::join(game, identity, &ticket)?,
+        };
+        Hosted::with_game(running, assets, source)?
+    } else {
+        Hosted::new(game, assets, source)?
+    };
+    #[cfg(not(feature = "multiplayer"))]
     let mut hosted = Hosted::new(game, assets, source)?;
     if let Some(output) = output {
         hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
@@ -181,8 +219,23 @@ pub(super) fn launch(mut game: Game) -> Result {
     Ok(())
 }
 
+fn start_match(game: Game, _local: bool) -> Result<crate::TestGame> {
+    #[cfg(feature = "multiplayer")]
+    return game.start_live_match(_local, _local);
+    #[cfg(not(feature = "multiplayer"))]
+    game.test()
+}
+
+#[cfg(feature = "multiplayer")]
+enum TableMode {
+    Listen(std::net::SocketAddr),
+    Join(super::super::multiplayer::live::MatchTicket),
+}
+
 #[derive(Default)]
 struct LaunchOptions {
+    #[cfg(feature = "multiplayer")]
+    table: Option<TableMode>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
     #[cfg(feature = "dev")]
@@ -219,6 +272,23 @@ impl LaunchOptions {
                 .next()
                 .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
             match flag.as_ref() {
+                #[cfg(feature = "multiplayer")]
+                "--thrum-host" => {
+                    let address = value.to_string_lossy().parse().map_err(
+                        |why: std::net::AddrParseError| {
+                            Error::invalid("match bind address", why.to_string())
+                        },
+                    )?;
+                    options.table = Some(TableMode::Listen(address));
+                }
+                #[cfg(feature = "multiplayer")]
+                "--thrum-join" => {
+                    options.table = Some(TableMode::Join(
+                        super::super::multiplayer::live::MatchTicket::read(
+                            &value.to_string_lossy(),
+                        )?,
+                    ));
+                }
                 #[cfg(feature = "ui")]
                 "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
                 "--thrum-proof-window" => options.proof_window = Some(value.into()),

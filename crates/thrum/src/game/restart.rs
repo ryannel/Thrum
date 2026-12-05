@@ -33,13 +33,6 @@ impl EntryCounts {
     }
 
     #[cfg(feature = "multiplayer")]
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
     pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>) {
         self.entity.write(writer);
         self.piece.write(writer);
@@ -73,14 +66,11 @@ impl EntryCounts {
 pub(super) enum Entry {
     Ordinary,
     #[cfg(feature = "multiplayer")]
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
-    HeadlessMatch,
+    Match {
+        headless: bool,
+        startup_slot: bool,
+        test_content: Option<Arc<crate::content::Catalog>>,
+    },
     Fresh,
     Resume(Restart),
     Replay {
@@ -91,10 +81,33 @@ pub(super) enum Entry {
 }
 
 impl Entry {
+    #[cfg(feature = "multiplayer")]
+    pub(super) const fn holds_lobby_checkpoint(&self) -> bool {
+        matches!(
+            self,
+            Self::Match {
+                startup_slot: true,
+                ..
+            } | Self::Replay { headless: true, .. }
+        )
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) const fn reports_lobby_checkpoint(&self) -> bool {
+        matches!(
+            self,
+            Self::Match {
+                startup_slot: true,
+                headless: true,
+                test_content: None
+            }
+        )
+    }
+
     pub(super) const fn starts_without_player(&self) -> bool {
         match self {
             #[cfg(feature = "multiplayer")]
-            Self::HeadlessMatch => true,
+            Self::Match { headless, .. } => *headless,
             Self::Replay { headless, .. } => *headless,
             _ => false,
         }

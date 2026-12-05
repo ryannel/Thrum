@@ -33,9 +33,11 @@ mod checked;
 mod dev;
 mod input;
 #[cfg(feature = "multiplayer")]
-mod multiplayer;
+pub(crate) mod multiplayer;
 #[cfg(feature = "multiplayer")]
-pub use multiplayer::{Multiplayer, Pausing};
+pub use multiplayer::{
+    Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+};
 pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
@@ -98,6 +100,10 @@ struct Description {
     save_setup: save::Setup,
     #[cfg(feature = "multiplayer")]
     multiplayer: Option<Multiplayer>,
+    #[cfg(feature = "multiplayer")]
+    lobby_start: Option<ValueRef>,
+    #[cfg(feature = "multiplayer")]
+    lobby_checkpoint: Option<multiplayer::lobby::Continue>,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -216,6 +222,10 @@ impl Game {
             save_setup: save::Setup::default(),
             #[cfg(feature = "multiplayer")]
             multiplayer: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_start: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_checkpoint: None,
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
         })
@@ -293,6 +303,10 @@ impl Game {
             save_setup,
             #[cfg(feature = "multiplayer")]
             multiplayer,
+            #[cfg(feature = "multiplayer")]
+            lobby_start,
+            #[cfg(feature = "multiplayer")]
+            lobby_checkpoint,
             content,
             fixtures,
             settings,
@@ -327,14 +341,24 @@ impl Game {
             .map(serde_json::from_str)
             .transpose()
             .map_err(|error| Error::invalid("embedded content", error.to_string()))?;
-        let content = crate::content::Catalog::compile(
-            content,
-            fixtures,
-            embedded.as_ref(),
-            initial_values,
-            &prefabs,
-            |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
-        )?;
+        let compile_content = || {
+            crate::content::Catalog::compile(
+                content,
+                fixtures,
+                embedded.as_ref(),
+                initial_values,
+                &prefabs,
+                |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
+            )
+        };
+        let content = match entry {
+            #[cfg(feature = "multiplayer")]
+            restart::Entry::Match {
+                test_content: Some(content),
+                ..
+            } => Arc::clone(content),
+            _ => compile_content()?,
+        };
         let restart_warning = entry.select(&mut value, &scenes, &content)?;
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
@@ -357,8 +381,14 @@ impl Game {
             crate::runtime::check_value(resource.as_ref())?;
             state.resources.install(resource.as_ref(), false);
         }
-        let storage = save_setup.start(persisted, &mut state, &content)?;
-        let decoders = save::check_captures(&captures, rules_module, &mut columns)?;
+        let mut storage = save_setup.start(persisted, &mut state, &content)?;
+        let _ = &mut storage;
+        let mut decoders = save::check_captures(&captures, rules_module, &mut columns)?;
+        let _ = &mut decoders;
+        #[cfg(feature = "multiplayer")]
+        if let Some(checkpoint) = &lobby_checkpoint {
+            checkpoint.register(&mut decoders, &mut columns);
+        }
         let global = state.resources.types();
         let views: Vec<_> = scenes
             .iter()
@@ -452,6 +482,16 @@ impl Game {
         runtime
             .edit_current(&mut authority, &mut candidate)
             .map_err(operation_result)?;
+        #[cfg(feature = "multiplayer")]
+        if entry.holds_lobby_checkpoint()
+            && let Some(checkpoint) = &lobby_checkpoint
+        {
+            checkpoint.seed(
+                &mut authority,
+                &mut storage,
+                entry.reports_lobby_checkpoint(),
+            );
+        }
         assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
         if let Some(events) = &mut events {
             events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
@@ -502,6 +542,10 @@ impl Game {
             settings_storage: crate::settings::Storage::default(),
             #[cfg(feature = "multiplayer")]
             multiplayer,
+            #[cfg(feature = "multiplayer")]
+            match_screen: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_start,
             #[cfg(feature = "dev")]
             dev_link: None,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
@@ -774,6 +818,10 @@ pub struct TestGame {
     settings_storage: crate::settings::Storage,
     #[cfg(feature = "multiplayer")]
     multiplayer: Option<Multiplayer>,
+    #[cfg(feature = "multiplayer")]
+    match_screen: Option<multiplayer::MatchScreen>,
+    #[cfg(feature = "multiplayer")]
+    lobby_start: Option<ValueRef>,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]

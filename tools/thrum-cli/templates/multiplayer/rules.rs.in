@@ -1,0 +1,78 @@
+use thrum::prelude::*;
+
+#[derive(Scene, Default)]
+pub(super) struct Arena;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Keys::ARROWS)]
+    direction: Stick,
+}
+
+#[derive(Component)]
+struct Follower;
+
+#[derive(Resource, Default)]
+pub(super) struct Wave {
+    pub number: u16,
+    pub count: u16,
+}
+
+pub(super) fn arena(scene: &mut Scene<Arena>) {
+    scene.resource(Wave::default());
+    scene.players().spawn(hero).control(steer);
+    scene.on_enter((resume, populate));
+    scene.rules((populate.every(seconds(5)), follow));
+}
+
+fn hero(joined: Joined) -> impl Spawn {
+    let x = Num::from(joined.player.index()) * 2 - 3;
+    (Transform2d::at(x, 0), Shape2d::triangle(0.85).color(Color::rgb(0.22, 0.91, 0.79)))
+}
+
+fn steer(at: &mut Transform2d, walk: &Walk, tick: Tick) {
+    let next = at.position + walk.direction * (Num::from(7) * tick.dt());
+    at.position = vec2(next.x.clamp(-11, 11), next.y.clamp(-8, 8));
+}
+
+#[derive(Save)]
+pub(super) struct Journey { wave: u16 }
+
+pub(super) fn capture(wave: Res<'_, Wave>) -> Journey {
+    Journey { wave: wave.number }
+}
+
+fn resume(save: Restored<'_, Journey>, mut wave: ResMut<'_, Wave>) {
+    if let Some(save) = save.get() { wave.number = save.wave; }
+}
+
+fn populate(mut entities: Entities<'_>, mut wave: ResMut<'_, Wave>, mut saving: Saving<'_>) {
+    if wave.count >= 700 { return; }
+    wave.number += 1;
+    let count = (700 - wave.count).min(32);
+    for index in 0..count {
+        let row = index / 8;
+        let column = index % 8;
+        let y = if row < 2 { Num::from(row) * 2 - 7 } else { Num::from(row) + 3 };
+        entities.spawn((
+            Follower, Transform2d::at(num(-10.5) + Num::from(column) * 3, y),
+            Shape2d::circle(0.26).color(Color::rgb(0.92, 0.43, 0.29)),
+        ));
+    }
+    wave.count += count;
+    saving.request::<Journey>(Slot::AUTO);
+}
+
+fn follow(
+    heroes: Query<'_, &Transform2d, With<Player>>,
+    mut followers: Query<'_, &mut Transform2d, With<Follower>>,
+    tick: Tick,
+) {
+    let Some(hero) = heroes.iter().next() else { return };
+    for mut follower in &mut followers {
+        let delta = hero.position - follower.position;
+        if delta.length_squared() > 2 {
+            follower.position += delta * (num(0.25) * tick.dt());
+        }
+    }
+}

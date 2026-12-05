@@ -258,7 +258,10 @@ impl<S: SceneType> Scene<S> {
     /// Scene::<()>::default().accepts::<Results>();
     /// ```
     pub fn accepts<T: SceneType>(&mut self) {
-        let kind = TypeId::of::<T>();
+        self.accepts_id(TypeId::of::<T>());
+    }
+
+    pub(crate) fn accepts_id(&mut self, kind: TypeId) {
         if !self.definition.accepts.contains(&kind) {
             self.definition.accepts.push(kind);
         }

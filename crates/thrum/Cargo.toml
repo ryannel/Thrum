@@ -22,7 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 [features]
 pinned-metal = ["play", "thrum-app/pinned-metal", "thrum-render/pinned-metal"]
 default = ["play", "ui"]
-multiplayer = ["dep:thrum-network"]
+multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getrandom"]
 dev = ["dep:web-time"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
 play = ["dep:thrum-app", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
@@ -32,6 +32,9 @@ thrum-controls = { version = "=0.1.0", path = "../thrum-controls", default-featu
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-derive = { version = "=0.1.0", path = "../thrum-derive" }
 thrum-network = { version = "=0.1.0", path = "../thrum-network", optional = true }
+thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, optional = true }
+sha2 = { version = "=0.10.9", optional = true }
+getrandom = { version = "=0.4.3", optional = true, features = ["wasm_js"] }
 thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
 smallvec = "1.16.4"
 ron = "0.12.2"
@@ -51,9 +54,11 @@ image = { version = "0.25.10", default-features = false, features = ["png"], opt
 
 [target.'cfg(target_os = "macos")'.dependencies]
 pollster = { version = "1.0.1", optional = true }
+thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, features = ["native"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = { version = "0.3.106", optional = true }
+thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, features = ["browser"], optional = true }
 wasm-bindgen = { version = "0.2.129", optional = true }
 wasm-bindgen-futures = { version = "0.4.79", optional = true }
 web-sys = { version = "0.3.106", features = ["HtmlCanvasElement", "Document", "Window"], optional = true }

@@ -857,6 +857,12 @@ impl ScreenState {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn setting_clone<T: Clone + Send + 'static>(&self) -> Option<T> {
+        let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
+        slot.downcast_ref::<T>().cloned()
+    }
+
     pub(crate) fn value<T: Copy + Send + 'static>(&self) -> Option<T> {
         let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
         slot.downcast_ref::<T>().copied()

@@ -158,6 +158,8 @@ pub(super) struct Input {
     roster: Vec<RosterChange>,
     restore: Option<super::save::Piece>,
     cancel_restore: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lobby_continue: bool,
     scene: Option<Portable>,
     commands: Vec<(RecordedPlayer, Portable)>,
     settings: Vec<Portable>,
@@ -176,6 +178,10 @@ impl Input {
             roster: input.roster.clone(),
             restore: input.restore.clone(),
             cancel_restore: input.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            lobby_continue: input.lobby_continue,
+            #[cfg(not(feature = "multiplayer"))]
+            lobby_continue: false,
             scene: input.scene.as_deref().map(Portable::new).transpose()?,
             commands: input
                 .commands
@@ -222,6 +228,12 @@ impl Input {
                 "requires a build with dev enabled",
             ));
         }
+        if self.lobby_continue && !cfg!(feature = "multiplayer") {
+            return Err(Error::invalid(
+                "recording",
+                "Continue requires a build with multiplayer enabled",
+            ));
+        }
         if self.commands.len() > ADMITTED_COMMAND_LIMIT
             || self
                 .commands
@@ -262,6 +274,15 @@ impl Input {
             .settings
             .into_iter()
             .map(|portable| {
+                #[cfg(feature = "multiplayer")]
+                if let Some(value) = super::multiplayer::lobby::decode_ready(
+                    &portable.name,
+                    &portable.bytes,
+                    &program.content,
+                ) {
+                    return portable
+                        .check(value.map_err(|why| Error::invalid(&portable.name, why))?);
+                }
                 let setting = game
                     .shared_settings
                     .iter()
@@ -305,6 +326,8 @@ impl Input {
             roster: self.roster,
             restore: self.restore,
             cancel_restore: self.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            lobby_continue: self.lobby_continue,
             scene,
             commands,
             settings,

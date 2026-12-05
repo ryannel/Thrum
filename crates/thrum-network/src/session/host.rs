@@ -310,6 +310,12 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         &self.world
     }
 
+    /// Borrow the world for local screen work between session advances.
+    /// Callers must not advance ticks or change confirmed state through this borrow.
+    pub fn world_mut(&mut self) -> &mut W {
+        &mut self.world
+    }
+
     /// Authority pacing or terminal state.
     pub fn state(&self) -> HostState {
         self.state
@@ -408,6 +414,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             self.state = HostState::Running;
             self.next = now + u64::from(self.settings.tick_us);
         }
+    }
+
+    /// The time at which the next authority tick becomes due, if running.
+    pub fn next_tick_at(&self) -> Option<u64> {
+        (self.state == HostState::Running).then_some(self.next)
     }
 
     /// Sample the authority's local display position between its committed endpoints.

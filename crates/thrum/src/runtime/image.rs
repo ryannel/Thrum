@@ -5,13 +5,6 @@ use super::{ResourceSlot, Resources};
 impl Resources {
     /// The receiving program registers the same ordered providers when it
     /// starts. Names need not be cloned or resolved from untrusted input.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
     pub(crate) fn write_image(&self, digest: &mut Digest<'_>) {
         (self.active().count() as u64).encode(digest);
         for slot in self.active() {
@@ -117,13 +110,6 @@ pub(crate) fn registered(
 }
 
 impl super::State {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
     pub(crate) fn write_image(&self, sink: &mut Digest<'_>) {
         use crate::{Data, data::DataWriter};
         1_u16.encode(sink);
@@ -156,13 +142,6 @@ impl super::State {
         self.write_pending(sink);
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-        )
-    )]
     fn write_pending(&self, sink: &mut Digest<'_>) {
         use crate::{Data, data::DataWriter};
         self.pause.is_some().encode(sink);
@@ -335,13 +314,6 @@ fn read_pause(
     }))
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-    )
-)]
 fn write_list<T: crate::Data>(sink: &mut Digest<'_>, list: &[T]) {
     (list.len() as u64).encode(sink);
     let mut writer = crate::data::DataWriter::new(sink);

@@ -14,7 +14,10 @@ use super::{ACTION_BYTES, Frame, OfferedFrame};
 
 const SAMPLE: u32 = 1;
 const PAUSE: u32 = 2;
-const FIRST_COMMAND: u32 = 3;
+const LOBBY_START: u32 = 3;
+const LOBBY_READY: u32 = 4;
+const LOBBY_CONTINUE: u32 = 5;
+const FIRST_COMMAND: u32 = 6;
 const RADIX: u64 = 65_535;
 const AXIS_MAX: i32 = 32_767;
 const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
@@ -73,6 +76,8 @@ impl ActionWire<Sample> for Wire {
         let value = match view.schema_id {
             SAMPLE if view.payload.last() != Some(&0) => None,
             PAUSE if matches!(view.payload, [0 | 1]) => None,
+            LOBBY_START | LOBBY_CONTINUE if view.payload.is_empty() => None,
+            LOBBY_READY if matches!(view.payload, [0 | 1]) => None,
             schema if schema >= FIRST_COMMAND => {
                 let index = usize::try_from(schema - FIRST_COMMAND)
                     .map_err(|_| InputCodecError::InvalidAction)?;
@@ -100,13 +105,6 @@ impl Sample {
         self.schema != SAMPLE
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "only the pause rehearsal authors requests until the screen is wired"
-        )
-    )]
     pub(crate) fn pause(paused: bool) -> Self {
         Self {
             schema: PAUSE,
@@ -115,17 +113,46 @@ impl Sample {
         }
     }
 
+    pub(crate) fn lobby_start() -> Self {
+        Self {
+            schema: LOBBY_START,
+            bytes: SmallVec::new(),
+            value: None,
+        }
+    }
+
+    pub(crate) fn lobby_ready(ready: bool) -> Self {
+        Self {
+            schema: LOBBY_READY,
+            bytes: SmallVec::from_slice(&[u8::from(ready)]),
+            value: None,
+        }
+    }
+
+    pub(crate) fn admits_ready(&self) -> Option<bool> {
+        (self.schema == LOBBY_READY).then(|| self.bytes.as_slice() == [1])
+    }
+
+    pub(crate) fn lobby_continue() -> Self {
+        Self {
+            schema: LOBBY_CONTINUE,
+            bytes: SmallVec::new(),
+            value: None,
+        }
+    }
+
+    pub(crate) const fn lobby_entry(&self) -> Option<bool> {
+        match self.schema {
+            LOBBY_START => Some(false),
+            LOBBY_CONTINUE => Some(true),
+            _ => None,
+        }
+    }
+
     pub(crate) fn admitted_pause(&self) -> Option<bool> {
         (self.schema == PAUSE).then(|| self.bytes.as_slice() == [1])
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "used by the SESSION command rehearsal until the platform drivers are wired"
-        )
-    )]
     pub(crate) fn command(
         message: &crate::input::command::Message,
         program: &crate::scene::Program,

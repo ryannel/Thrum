@@ -162,6 +162,8 @@ impl TestGame {
     ) -> Result {
         self.record_pending_command_waits();
         self.prepare_save_picture();
+        #[cfg(feature = "multiplayer")]
+        self.prepare_lobby_picture();
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;

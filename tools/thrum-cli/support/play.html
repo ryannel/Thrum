@@ -58,6 +58,8 @@ if (window.thrumToolsUrl) {
     exchangeDev();
 }
 const canvas = document.querySelector("#game");
+const joinTicket = new URLSearchParams(location.search).get("join");
+if (joinTicket !== null && !canvas.hasAttribute("data-join")) canvas.dataset.join = joinTicket;
 const fail = (error) => { document.querySelector("#error").textContent = String(error); };
 const size = () => {
     const width = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio));

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down]\n       thrum run [--mac|--web] [--scene <name>] [--record <file>|--replay <file>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web] [--scene <name>] [--record <file>|--replay <file>]\n       thrum serve [--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -20,6 +20,7 @@ pub(crate) enum Mode {
     Check,
     Shot,
     Offscreen,
+    Serve,
 }
 
 #[derive(Debug, Default)]
@@ -28,6 +29,8 @@ pub(crate) struct GameCommand {
     pub(crate) mcp: bool,
     pub(crate) json: bool,
     pub(crate) game_args: Vec<String>,
+    pub(crate) bind: Option<String>,
+    pub(crate) join: Option<String>,
     pub(crate) scene: Option<String>,
     pub(crate) record: Option<PathBuf>,
     pub(crate) replay: Option<PathBuf>,
@@ -61,9 +64,12 @@ pub(crate) fn parse(
                 if let Some(other) = input.next() {
                     return Err(format!("unexpected argument {other}"));
                 }
-                if !matches!(template.as_str(), "2d" | "platformer" | "top-down") {
+                if !matches!(
+                    template.as_str(),
+                    "2d" | "platformer" | "top-down" | "multiplayer"
+                ) {
                     return Err(format!(
-                        "unknown template {template}. Templates: 2d, platformer, top-down"
+                        "unknown template {template}. Templates: 2d, platformer, top-down, multiplayer"
                     ));
                 }
                 return Ok(Action::New { folder, template });
@@ -83,6 +89,7 @@ pub(crate) fn parse(
                 };
             }
             Some("run") => (),
+            Some("serve") => game.mode = Mode::Serve,
             Some("check") => game.mode = Mode::Check,
             Some("shot") => {
                 game.mode = Mode::Shot;
@@ -127,6 +134,19 @@ pub(crate) fn parse(
                 }
                 game.json = format == "json";
             }
+            "--host" if game.mode == Mode::Mac && game.bind.is_none() => {
+                game.bind = Some("127.0.0.1:0".into());
+            }
+            "--bind" if matches!(game.mode, Mode::Mac | Mode::Serve) => {
+                let address = argument(&mut input, &option)?;
+                let address: std::net::SocketAddr = address
+                    .parse()
+                    .map_err(|why| format!("invalid bind address: {why}"))?;
+                game.bind = Some(address.to_string());
+            }
+            "--join" if matches!(game.mode, Mode::Mac | Mode::Web) && game.join.is_none() => {
+                game.join = Some(argument(&mut input, &option)?);
+            }
             "--scene" if game.mode != Mode::Check => {
                 let scene = argument(&mut input, &option)?;
                 game.game_args
@@ -166,6 +186,14 @@ pub(crate) fn parse(
             }
             _ => return Err(format!("unexpected argument {option}")),
         }
+    }
+    if game.bind.is_some() && (game.join.is_some() || game.mode == Mode::Web) {
+        return Err("a match can either be hosted on the Mac or joined by ticket".into());
+    }
+    if (game.bind.is_some() || game.join.is_some() || game.mode == Mode::Serve)
+        && (game.replay.is_some() || game.scene.is_some())
+    {
+        return Err("start a match in its lobby without a scene or replay override".into());
     }
     if game.replay.is_some() && (game.record.is_some() || game.scene.is_some()) {
         return Err(

@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Prove the installed multiplayer template and its ticketed Mac and Chrome routes."""
+import argparse
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+from urllib.parse import urlencode
+
+from sdk_outside_game import ROOT, capture, installed, key, process, read_json, run, wait_for
+
+EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
+
+
+def new_game(tool, log, work, env):
+    game = work / "swarm"
+    run(log, [tool, "new", game, "--template", "multiplayer"], work, env)
+    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
+    run(log, [tool, "check"], game, env)
+    return game
+
+
+def portable_tree(log, game, env):
+    tree = run(log, ["cargo", "tree", "--locked", "--no-default-features", "-e", "normal"], game, env)
+    for needed in ("thrum-transport", "thrum-network"):
+        assert needed in tree, tree
+    for forbidden in ("thrum-render", "thrum-app", "thrum-asset-gpu", "wgpu", "winit"):
+        assert forbidden not in tree, tree
+    return tree
+
+
+def template(tool, log, game, env, output):
+    run(log, ["cargo", "build", "--locked"], game, env)
+    run(log, ["cargo", "test", "--locked"], game, env)
+    run(log, ["cargo", "build", "--locked", "--no-default-features"], game, env)
+    (output / "renderer-free-runtime.txt").write_text(portable_tree(log, game, env))
+
+
+def announced(child, log, prefix, timeout=420):
+    def read():
+        if child.poll() is not None:
+            raise RuntimeError(f"game exited with status {child.returncode}: {log}")
+        return next((line[len(prefix):] for line in log.read_text().splitlines() if line.startswith(prefix)), None)
+    return wait_for(read, prefix, timeout=timeout)
+
+
+def native_window(stack, tool, log, game, env, trace, *action):
+    trace.mkdir()
+    return stack.enter_context(process(log, ["/usr/bin/caffeinate", "-di", tool, "run", *action,
+                                               "--proof-window", trace], game, env))
+
+
+def browser(stack, url, work, output):
+    return stack.enter_context(process(output / "browser-driver.log", ["/usr/bin/caffeinate", "-di", "node",
+        ROOT / "scripts/sdk_recording_browser.mjs", "match", url, output, work / "chrome"], ROOT, None))
+
+
+def ready_browser(url, ticket):
+    return url + "?" + urlencode({"join": ticket})
+
+
+def state_rows(folder, label="trace"):
+    rows = (read_json(file) for file in folder.glob(f"{label}.world-*.json"))
+    return {row["match"]["commit_tick"]: row for row in rows if row and row.get("match")}
+
+
+def confirmed(browser_rows, native_a, native_b):
+    lookup = [{row["match"]["commit_tick"]: row for row in browser_rows if row.get("match")}, native_a, native_b]
+    ticks = set(lookup[0]).intersection(*lookup[1:])
+    for tick in sorted(ticks, reverse=True):
+        rows = [trace[tick]["match"] for trace in lookup]
+        if not rows[0]["scene_type"].endswith("::Arena") or len(rows[0]["roster"]) != 3:
+            continue
+        for row in rows[1:]:
+            assert row["digest"] == rows[0]["digest"], rows
+            assert row["roster"] == rows[0]["roster"], rows
+        return rows
+    raise AssertionError("the three processes did not retain a common confirmed play tick")
+
+
+def read_browser(output):
+    return wait_for(lambda: read_json(output / "chrome-match-trace.json"), "Chrome match trace", timeout=60)
+
+
+def windowed(tool, game, work, env, output, url):
+    with ExitStack() as stack:
+        host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
+        host_log = output / "window-host.log"
+        host_log.unlink(missing_ok=True)
+        host = native_window(stack, tool, host_log, game, env, host_folder, "--host")
+        ticket = announced(host, host_log, "Match ticket ")
+        (output / "ticket.txt").write_text(ticket + "\n")
+        host_ready = capture(host_folder, "lobby", host)
+        assert "Start" in host_ready["world"]["ui_text"]
+        key(host_folder, "down F")
+        key(host_folder, "up F")
+        (host_folder / "capture.request").write_text("trace")
+        wait_for(lambda: any("Wave 2" in row["ui_text"] for row in state_rows(host_folder).values()),
+                 "the host to reach the next wave before joining", timeout=30)
+        peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder, "--join", ticket)
+        (peer_folder / "capture.request").write_text("trace")
+        wait_for(lambda: any(row["match"]["local_seat"] == 1 for row in state_rows(peer_folder).values()),
+                 "second Mac's late join", timeout=420)
+        chrome = browser(stack, ready_browser(url, ticket), work, output)
+        wait_for(lambda: (output / "chrome-in-play").is_file(), "Chrome's late join", timeout=60)
+        key(host_folder, "down A")
+        key(peer_folder, "down D")
+        trace = read_browser(output)
+        key(host_folder, "up A")
+        key(peer_folder, "up D")
+        match = confirmed(trace, state_rows(host_folder), state_rows(peer_folder))
+        assert [row["local_seat"] for row in match] == [2, 0, 1]
+        assert trace[0]["match"]["scene_type"].endswith("::Arena")
+        before = {hero["seat"]: hero["position"] for hero in trace[0]["match"]["roster"]}
+        after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
+        assert after[0][0] < before[0][0] and after[1][0] > before[1][0] and after[2][1] > before[2][1], (before, after)
+        assert chrome.poll() in (None, 0)
+        native = capture(host_folder, "native-play", host)
+        # Preserve the actual mode reported by the active-window submission tap.
+        for file in ("native-play.json", "native-play.png"):
+            shutil.copyfile(host_folder / file, output / file)
+        (output / "window-common.json").write_text(json.dumps(match, indent=2) + "\n")
+        (output / "mac-host-trace.json").write_text(json.dumps(state_rows(host_folder), indent=2) + "\n")
+        (output / "mac-peer-trace.json").write_text(json.dumps(state_rows(peer_folder), indent=2) + "\n")
+        if native.get("mode") != "fixed":
+            raise AssertionError("the active-window Mac submission is not a fixed-time T2 proof")
+
+
+def newer_save(data):
+    assert data[:8] == b"THRUMSV1"
+    version = int.from_bytes(data[8:12], "little") + 1
+    header = data[:8] + version.to_bytes(4, "little") + data[12:28]
+    digest = 0xcbf29ce484222325
+    for byte in header + data[36:]:
+        digest = ((digest ^ byte) * 0x100000001b3) & ((1 << 64) - 1)
+    return header + digest.to_bytes(8, "little") + data[36:]
+
+
+def serve(tool, game, work, env, output, url):
+    log = output / "serve-build.log"
+    (output / "renderer-free-runtime.txt").write_text(portable_tree(log, game, env))
+    save = work / "source.save"
+    run(log, ["cargo", "test", "--locked", "--lib", "save_fixture_when_requested"], game,
+        dict(env, THRUM_MATCH_TEST_SAVE=str(save)))
+    for name in ("saved", "empty", "newer"):
+        root, proof = work / name, output / name
+        root.mkdir()
+        proof.mkdir(exist_ok=True)
+        slots = root / "slots"
+        slots.mkdir()
+        if name != "empty":
+            (slots / "auto.save").write_bytes(save.read_bytes() if name == "saved" else newer_save(save.read_bytes()))
+        tracefile = root / "authority.jsonl"
+        host_env = dict(env, THRUM_SLOT_DIRECTORY=str(slots), THRUM_MATCH_TRACE=str(tracefile))
+        with ExitStack() as stack:
+            host_log = proof / "windowless-host.log"
+            host_log.unlink(missing_ok=True)
+            host = stack.enter_context(process(host_log, [tool, "serve"], game, host_env))
+            ticket = announced(host, host_log, "Match ticket ")
+            assert {"saved": "holding a valid checkpoint", "empty": "empty slot", "newer": "newer save version"}[name] in host_log.read_text()
+            (proof / "match-config.json").write_text(json.dumps({"start": "KeyC" if name == "saved" else "KeyF", "defer": True}))
+            chrome = browser(stack, ready_browser(url, ticket), root, proof)
+            wait_for(lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat", timeout=60)
+            peer_folder = root / "peer"
+            native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
+            (peer_folder / "capture.request").write_text("trace")
+            wait_for(lambda: any(row["match"]["local_seat"] == 1 for row in state_rows(peer_folder).values()),
+                     "the Mac to join as seat one", timeout=420)
+            (proof / "start-game").touch()
+            rows = read_browser(proof)
+            assert chrome.poll() in (None, 0)
+            assert rows[0]["match"]["local_seat"] == 0
+            assert ("Continue" in rows[0]["ui_text"]) == (name == "saved"), rows[0]
+            assert ("Wave 3" if name == "saved" else "Wave 1") in rows[1]["ui_text"], rows[1]
+            assert any(row["match"]["scene_type"].endswith("::Arena") for row in rows)
+            authority = {row["commit_tick"]: {"match": row} for line in tracefile.read_text().splitlines()
+                         if line.endswith("}") for row in [json.loads(line)]}
+            # Windowless runs have two player seats, not three. Compare all common play tick endpoints.
+            native = state_rows(peer_folder)
+            agreed = [(row["match"], authority[tick]["match"], native[tick]["match"])
+                      for row in rows if row.get("match") and row["match"]["scene_type"].endswith("::Arena")
+                      for tick in [row["match"]["commit_tick"]] if tick in authority and tick in native]
+            assert agreed
+            for states in agreed:
+                assert len(states[0]["roster"]) == 2
+                assert len({state["digest"] for state in states}) == 1, states
+                assert all(state["roster"] == states[0]["roster"] for state in states), states
+            (proof / "common.json").write_text(json.dumps(agreed, indent=2) + "\n")
+            shutil.copyfile(tracefile, proof / "host-trace.jsonl")
+            (proof / "mac-peer-trace.json").write_text(json.dumps(native, indent=2) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("template", "windowed", "serve"))
+    mode = parser.parse_args().mode
+    scratch = ROOT / "tmp" / "wp5-proof"
+    scratch.mkdir(parents=True, exist_ok=True)
+    output = EVIDENCE / mode
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "pass.json").unlink(missing_ok=True)
+    log = output / "run.log"
+    with tempfile.TemporaryDirectory(dir=scratch) as work:
+        work = Path(work)
+        tool, revision, env, binding = installed(work, log)
+        if binding:
+            add = Path(env["PATH"]) / "wasm-bindgen"
+            add.symlink_to(binding)
+        game = new_game(tool, log, work, env)
+        if mode == "template":
+            template(tool, log, game, env, output)
+        else:
+            web_env = dict(env, CARGO_TARGET_DIR=str(work / "web-target"))
+            (output / "web-tool.log").unlink(missing_ok=True)
+            with process(output / "web-tool.log", [tool, "run", "--web"], game, web_env) as server:
+                url = announced(server, output / "web-tool.log", "THRUM_GAME_URL=")
+                {"windowed": windowed, "serve": serve}[mode](tool, game, work, env, output, url)
+        (output / "pass.json").write_text(json.dumps({"revision": revision, "mode": mode, "pass": True}) + "\n")
+    print(f"{mode} passed on {revision}. Evidence under {output.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

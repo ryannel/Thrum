@@ -141,13 +141,6 @@ pub(crate) type RestoredValue = Arc<dyn Any + Send + Sync>;
 
 #[cfg(feature = "multiplayer")]
 #[derive(Clone, Copy, Default)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
-    )
-)]
 pub(crate) enum ScreenSaveRole {
     #[default]
     Local,

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "docs" / "sdk"
 LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
 BLOCK = re.compile(r"^```(\w+)\n(.*?)^```", re.M | re.S)
-CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md", "interface.md", "tools.md", "agent.md"]
+CHAPTERS = ["install.md", "new.md", "manifest.md", "sprites.md", "rules.md", "run.md", "multiplayer.md", "interface.md", "tools.md", "agent.md"]
 
 
 def internal_links(page, text):
@@ -80,7 +80,7 @@ def compile_blocks():
         work = Path(work)
         manifest = (
             '[workspace]\n[package]\nname="thrum-sdk-guide-tests"\nversion="0.0.0"\nedition="2024"\n'
-            f'[dependencies]\nthrum={{ package={json.dumps(sdk_package_name())}, path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false }}\n'
+            f'[dependencies]\nthrum={{ package={json.dumps(sdk_package_name())}, path={json.dumps(str(ROOT / "crates/thrum"))}, default-features=false, features=[\"multiplayer\"] }}\n'
         )
         for name, sources in projects.items():
             project = work / name

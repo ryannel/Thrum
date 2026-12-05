@@ -151,7 +151,7 @@ fn initial(
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let root = session.0.join("1");
     bind(wasm, &root)?;
-    let scene = options.scene.as_ref().map_or_else(String::new, |scene| {
+    let mut scene = options.scene.as_ref().map_or_else(String::new, |scene| {
         let scene = scene
             .replace('&', "&amp;")
             .replace('"', "&quot;")
@@ -159,6 +159,15 @@ fn initial(
             .replace('>', "&gt;");
         format!("data-scene=\"{scene}\"")
     });
+    if let Some(ticket) = &options.join {
+        let ticket = ticket
+            .replace('&', "&amp;")
+            .replace('"', "&quot;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        use std::fmt::Write as _;
+        write!(scene, " data-join=\"{ticket}\"")?;
+    }
     let page = GamePage {
         origin,
         tools_url,

@@ -64,6 +64,7 @@ pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInpu
             "D" => crate::Key::D,
             "A" => crate::Key::A,
             "F" => crate::Key::F,
+            "C" => crate::Key::C,
             _ => continue,
         };
         if let Some(pressed) = match action {

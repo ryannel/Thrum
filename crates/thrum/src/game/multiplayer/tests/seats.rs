@@ -13,7 +13,7 @@ use crate::{input::frame::session::Wire, prelude::*};
 const IDENTITY: RuleSetIdentity = RuleSetIdentity([91; 32]);
 
 #[derive(Resource, Default)]
-struct Arrivals(u32);
+pub(in crate::game::multiplayer) struct Arrivals(pub(in crate::game::multiplayer) u32);
 
 #[expect(
     clippy::needless_pass_by_value,
@@ -30,11 +30,21 @@ fn offer_to_joiners(
     }
 }
 
-fn two_seats() -> Game {
+pub(in crate::game::multiplayer) fn two_seats() -> Game {
     Game::new("Two seats")
         .multiplayer(Multiplayer::players(1..=2))
         .resource(Arrivals::default())
         .scene(|scene: &mut Scene| {
+            scene
+                .players()
+                .spawn(|joined: Joined| (Transform2d::at(joined.player.index(), 1),));
+            scene.rules(offer_to_joiners);
+        })
+}
+
+pub(in crate::game::multiplayer) fn add_two_seat_rules<S: crate::SceneType>(game: Game) -> Game {
+    game.resource(Arrivals::default())
+        .scene(|scene: &mut Scene<S>| {
             scene
                 .players()
                 .spawn(|joined: Joined| (Transform2d::at(joined.player.index(), 1),));

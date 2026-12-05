@@ -1,0 +1,42 @@
+use thrum::prelude::*;
+
+mod rules;
+
+pub fn game() -> Game {
+    Game::new("Swarm")
+        .add(rules_module!(crate::rules))
+        .max_entities(736)
+        .multiplayer(Multiplayer::players(1..=4))
+        .save(rules::capture)
+        .lobby(Lobby::standard().ready_up().starts(rules::Arena).continues::<rules::Journey>(Slot::AUTO))
+        .scene((rules::arena, screen))
+}
+
+fn screen(scene: &mut Scene<rules::Arena>) {
+    scene.background(Color::rgb(0.030, 0.044, 0.071));
+    scene.camera(Camera2d::fit(24.0, 17.0));
+    scene.each_frame(hud);
+}
+
+fn hud(mut ui: Ui<'_>, wave: Res<'_, rules::Wave>, players: Players<'_>) {
+    ui.top_left(|ui| {
+        ui.title(format!("Wave {}", wave.number));
+        ui.text(format!("{} players · {} followers", players.count(), wave.count));
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_fixture_when_requested() -> Result {
+        let Ok(path) = std::env::var("THRUM_MATCH_TEST_SAVE") else { return Ok(()); };
+        let mut game = game().test()?;
+        game.screen().click("Play alone")?;
+        game.step_for(seconds(6))?;
+        let bytes = game.save_bytes(Slot::AUTO)?.expect("the wave saved its checkpoint");
+        std::fs::write(path, bytes).expect("write the requested fixture");
+        Ok(())
+    }
+}

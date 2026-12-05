@@ -49,6 +49,15 @@ impl Sampler {
         self.maps.poll_devices(Player::FIRST, input);
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn poll_match_devices(
+        &mut self,
+        player: Player,
+        input: &crate::frame::input::ScreenInput,
+    ) {
+        self.maps.poll_devices(player, input);
+    }
+
     #[cfg(feature = "dev")]
     pub(super) fn dev_control(
         &mut self,
@@ -109,6 +118,20 @@ impl Sampler {
 }
 
 impl TestGame {
+    fn local_controls(&mut self) -> TestPlayer<'_> {
+        #[cfg(feature = "multiplayer")]
+        if self.match_screen.is_some() {
+            return match self.my_player() {
+                Ok(player) => self.player(player),
+                Err(_) => TestPlayer {
+                    sampler: None,
+                    player: Player::FIRST,
+                },
+            };
+        }
+        self.player(Player::FIRST)
+    }
+
     /// Supply input for one current or joining player. Input for a departed player is ignored.
     ///
     /// ```
@@ -147,7 +170,7 @@ impl TestGame {
     /// game.hold(Controls::JUMP);
     /// ```
     pub fn hold<A: Actions>(&mut self, action: Action<A, Button>) {
-        self.player(Player::FIRST).hold(action);
+        self.local_controls().hold(action);
     }
 
     /// Release the first player's button.
@@ -163,7 +186,7 @@ impl TestGame {
     /// game.release(Controls::JUMP);
     /// ```
     pub fn release<A: Actions>(&mut self, action: Action<A, Button>) {
-        self.player(Player::FIRST).release(action);
+        self.local_controls().release(action);
     }
 
     /// Press the first player's button for the next tick.
@@ -179,7 +202,7 @@ impl TestGame {
     /// game.press(Controls::JUMP);
     /// ```
     pub fn press<A: Actions>(&mut self, action: Action<A, Button>) {
-        self.player(Player::FIRST).press(action);
+        self.local_controls().press(action);
     }
 
     /// Supply the first player's direction, axis or heading.
@@ -195,7 +218,7 @@ impl TestGame {
     /// game.steer(Controls::MOVE_X, 1);
     /// ```
     pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
-        self.player(Player::FIRST).steer(action, value);
+        self.local_controls().steer(action, value);
     }
 
     /// Lose a number of consecutive frames from the first player.
@@ -211,7 +234,7 @@ impl TestGame {
     /// game.stall_input(2);
     /// ```
     pub fn stall_input(&mut self, ticks: u64) {
-        self.player(Player::FIRST).stall_input(ticks);
+        self.local_controls().stall_input(ticks);
     }
 }
 

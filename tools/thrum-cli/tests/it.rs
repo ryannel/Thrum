@@ -6,6 +6,8 @@ mod dev_fixture;
 mod dev_messages;
 mod dev_reads;
 mod match_dev_reads;
+mod match_rehearsal;
+mod match_roster;
 mod named_commands;
 mod templates;
 mod tools_page;

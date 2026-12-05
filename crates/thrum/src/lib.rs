@@ -47,7 +47,7 @@ pub use game::{
     Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
 };
 #[cfg(feature = "multiplayer")]
-pub use game::{Multiplayer, Pausing};
+pub use game::{Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup};
 pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
@@ -241,7 +241,9 @@ pub mod prelude {
         Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,
     };
     #[cfg(feature = "multiplayer")]
-    pub use crate::{Multiplayer, Pausing};
+    pub use crate::{
+        Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+    };
 }
 
 /// Implementation details used by the game SDK's derives.
