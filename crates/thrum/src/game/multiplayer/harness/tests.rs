@@ -128,16 +128,54 @@ fn resume(save: Restored<'_, Checkpoint>, mut progress: ResMut<'_, Progress>) {
     progress.0 = save.get().map_or(1, |save| save.0);
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are value loans"
+)]
+fn capture(progress: Res<'_, Progress>) -> Checkpoint {
+    Checkpoint(progress.0)
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are value loans"
+)]
+fn arena_saves(mut ui: Ui<'_>, saves: Saves<'_>, mut request: Request<'_>) {
+    ui.text(if saves.can_save::<Checkpoint>() {
+        "Can save"
+    } else {
+        "Cannot save"
+    });
+    if ui.button("Save progress").clicked() {
+        saves.save::<Checkpoint>(Slot::AUTO);
+    }
+    if ui.button("Restore progress").clicked() {
+        request.scene(Arena).restoring::<Checkpoint>(Slot::AUTO);
+    }
+}
+
 fn journey() -> Game {
     Game::new("Windowless journey")
+        .add(crate::RulesModule::declared(
+            module_path!(),
+            module_path!(),
+            Some("windowless-journey"),
+            None,
+            (None, None, "windowless-journey", None),
+        ))
         .multiplayer(Multiplayer::players(1..=4))
+        .save(capture)
         .lobby(
             Lobby::standard()
                 .starts(Arena)
                 .continues::<Checkpoint>(Slot::AUTO),
         )
         .resource(Progress::default())
-        .scene(|arena: &mut Scene<Arena>| arena.on_enter(resume))
+        .scene(|arena: &mut Scene<Arena>| {
+            arena.accepts::<Arena>();
+            arena.on_enter(resume);
+            arena.each_frame(arena_saves);
+        })
 }
 
 #[test]
@@ -147,6 +185,7 @@ fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
             .with_save(Slot::AUTO, Checkpoint(23))
             .start_match_with_no_window()
             .unwrap();
+        table.host().start_recording().unwrap();
         let peer = table.join(Link::default()).unwrap();
         table.step_for(seconds(1)).unwrap();
         assert!(table.peer(peer).screen().has_text("Lobby"));
@@ -163,13 +202,13 @@ fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
             table.peer(peer).start().unwrap();
         }
         table.step_for(seconds(1)).unwrap();
-        for game in [table.host() /* peer checked below */] {
-            assert_eq!(game.resource::<Progress>().unwrap().0, expected);
-            assert!(
-                game.resource::<super::super::lobby::LobbyCheckpoint>()
-                    .is_err()
-            );
-        }
+        assert_eq!(table.host().resource::<Progress>().unwrap().0, expected);
+        assert!(
+            table
+                .host()
+                .resource::<super::super::lobby::LobbyCheckpoint>()
+                .is_err()
+        );
         assert_eq!(table.peer(peer).resource::<Progress>().unwrap().0, expected);
         assert!(
             table
@@ -178,7 +217,32 @@ fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
                 .is_err()
         );
         assert!(table.digests_agree());
+        assert!(table.peer(peer).screen().has_text("Cannot save"));
+        for (action, reason) in [
+            ("Save progress", "no host screen"),
+            ("Restore progress", "continues"),
+        ] {
+            table.peer(peer).screen().click(action).unwrap();
+            let SaveStatus::Failed(issue) = table.peer(peer).save_status(Slot::AUTO) else {
+                panic!("a windowless host must refuse {action} on its lowest seat");
+            };
+            assert!(issue.contains(reason), "{issue}");
+        }
+        let digest = table.host().digest();
+        let tick = table.host().committed_tick();
+        let recording = table.host().finish_recording().unwrap();
+        let replay = journey()
+            .test_setup()
+            .with_save(Slot::AUTO, Checkpoint(999))
+            .game
+            .play_run(recording)
+            .unwrap();
+        assert_eq!((replay.committed_tick(), replay.digest()), (tick, digest));
+        assert_eq!(replay.resource::<Progress>().unwrap().0, expected);
     }
+    println!(
+        "The windowless checkpoint was in neither guest's local slot and left the world after both Start and Continue"
+    );
 }
 
 #[derive(Actions)]
@@ -266,3 +330,5 @@ fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
 }
 
 mod lobby;
+
+mod restores;

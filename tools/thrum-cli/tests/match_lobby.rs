@@ -15,3 +15,11 @@ fn continue_selects_the_saved_region_and_refuses_an_outside_selector() {
         "Continue selected saved Region B on both worlds",
     );
 }
+
+#[test]
+fn continue_restores_the_host_checkpoint_in_the_starting_scene() {
+    rehearsal(
+        "game::multiplayer::harness::tests::lobby::continue_restores_the_host_checkpoint_in_the_starting_scene",
+        "Continue restored 23 from the host checkpoint across the table",
+    );
+}

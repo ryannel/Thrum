@@ -322,20 +322,33 @@ impl super::TestGame {
                             input.scene = self.lobby_destination(entry.player, &input);
                             input.lobby_continue = resume && input.scene.is_some();
                         }
+                    } else if action.is_restore() {
+                        if windowed_host && seat == 0 {
+                            crate::input::frame::session::take_restore(
+                                &mut input,
+                                action,
+                                &self.authority.program,
+                            );
+                        }
                     } else if let Some(command) = action.admitted_command(entry.player) {
                         input.commands.push(command);
                     }
                 }
             }
         }
-        let recording = self
-            .recording
-            .is_some()
-            .then(|| super::recording::Input::capture(&input))
-            .transpose()?;
-        self.step_admitted(&input)?;
-        if let Some(recording) = recording
-            && let Err(error) = self.record_commit(recording)
+        if let Err(error) = self.step_admitted(&input) {
+            let Some(piece) = input.restore.take() else {
+                return Err(error);
+            };
+            self.storage.fail(&piece.slot, error.to_string());
+            self.restore = None;
+            input.scene = None;
+            input.cancel_restore = true;
+            self.step_admitted(&input)?;
+        }
+        if self.recording.is_some()
+            && let Err(error) = super::recording::Input::capture(&input)
+                .and_then(|recording| self.record_commit(recording))
         {
             // A local file error cannot refuse a tick already committed by
             // the world or leave the peers waiting for its set.

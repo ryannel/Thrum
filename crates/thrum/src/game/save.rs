@@ -974,6 +974,81 @@ impl Assembly {
 }
 
 impl TestGame {
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn stage_match_restore(
+        &mut self,
+        actions: &mut Vec<crate::input::frame::session::Sample>,
+    ) {
+        use crate::input::frame::session::Sample;
+
+        if let Some(request) = self.screen.requested_restore.get_mut().take()
+            && let Some(scene) = self.screen.requested_scene.get_mut().take()
+        {
+            let bytes = self.storage.slot_bytes(request.save.slot);
+            self.queue_restore(scene, request.save, bytes);
+        }
+        let Some(restore) = self.restore.as_mut() else {
+            return;
+        };
+        let budget = (thrum_transport::DATAGRAM_LIMIT - 96)
+            .saturating_sub(actions.iter().map(Sample::wire_bytes).sum::<usize>());
+        if actions.len() + 2 > thrum_network::input_batch::MAX_ACTIONS {
+            return;
+        }
+        let name = restore.save.slot.name();
+        if restore.bytes.0.is_empty() || restore.save.slot.check().is_err() {
+            self.storage
+                .fail(name, "empty checkpoint or invalid slot name");
+            self.restore = None;
+            return;
+        }
+        let program = &self.authority.program;
+        let Some(scene) = Sample::restore_scene(restore.scene.as_ref(), program) else {
+            self.storage.fail(
+                name,
+                "destination scene does not fit an ordered match action",
+            );
+            self.restore = None;
+            return;
+        };
+        let room = Sample::restore_room(name, budget.saturating_sub(6));
+        let remaining = restore.bytes.0.len().saturating_sub(restore.offset);
+        // When the final piece and its destination do not fit together, leave a
+        // byte for a later tick rather than advertising an incomplete scene.
+        let finish =
+            remaining <= Sample::restore_room(name, budget.saturating_sub(6 + scene.wire_bytes()));
+        let count = if finish {
+            remaining
+        } else {
+            room.min(remaining.saturating_sub(1))
+        };
+        if count == 0 {
+            return;
+        }
+        let offset = restore.offset;
+        let end = offset + count;
+        let piece = Piece {
+            name: restore.save.name.into(),
+            slot: name.into(),
+            total: restore.bytes.0.len(),
+            offset,
+            bytes: restore.bytes.0[offset..end].to_vec(),
+        };
+        let Some(action) = Sample::restore_piece(&piece, budget.saturating_sub(6), program) else {
+            self.storage
+                .fail(name, "restore type or piece does not fit a match action");
+            self.restore = None;
+            return;
+        };
+        actions.push(action);
+        if finish {
+            actions.push(scene);
+            self.restore = None;
+        } else {
+            restore.offset = end;
+        }
+    }
+
     fn queue_restore(
         &mut self,
         scene: ValueRef,

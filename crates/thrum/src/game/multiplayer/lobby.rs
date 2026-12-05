@@ -547,7 +547,7 @@ impl TestGame {
     }
 }
 
-pub(super) fn validate(game: &Game, start: &dyn crate::runtime::Value) -> Result {
+pub(super) fn validate(game: &Game, start: &dyn Value) -> Result {
     if start.id() == TypeId::of::<Lobby>()
         || !game
             .description

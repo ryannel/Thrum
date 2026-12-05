@@ -18,7 +18,11 @@ const LOBBY_START: u32 = 3;
 const LOBBY_READY: u32 = 4;
 const LOBBY_CONTINUE: u32 = 5;
 const LOBBY_SETUP: u32 = 6;
-const FIRST_COMMAND: u32 = 7;
+mod restore;
+pub(crate) use restore::take_restore;
+use restore::{RESTORE_PIECE, RESTORE_SCENE};
+
+const FIRST_COMMAND: u32 = 9;
 const RADIX: u64 = 65_535;
 const AXIS_MAX: i32 = 32_767;
 const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
@@ -81,6 +85,7 @@ impl ActionWire<Sample> for Wire {
             PAUSE if matches!(view.payload, [0 | 1]) => None,
             LOBBY_START | LOBBY_CONTINUE if view.payload.is_empty() => None,
             LOBBY_READY if matches!(view.payload, [0 | 1]) => None,
+            RESTORE_PIECE | RESTORE_SCENE => None,
             LOBBY_SETUP => {
                 let decoder = self.setup.ok_or(InputCodecError::InvalidAction)?.decode;
                 Some(

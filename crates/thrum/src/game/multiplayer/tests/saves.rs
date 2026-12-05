@@ -145,6 +145,9 @@ fn repairs_do_not_give_a_guest_the_hosts_saves_or_let_its_screen_restore() {
         assert_eq!(slot(&host.game), 10);
         assert_eq!(slot(&guest.game), 20);
     }
+    println!(
+        "Guest save and restore refused, local and host slots held 20 and 10, all matched control"
+    );
 }
 
 #[test]
@@ -165,6 +168,7 @@ fn a_windowless_host_has_no_solo_seat_but_rules_can_write_its_slot() {
     assert_eq!(host.world().tick(), 1);
     assert_eq!(host.world().game.players().count(), 0);
     assert_eq!(slot(&host.world().game), 40);
+    println!("Windowless screen restore refused, rule saved 40 without a local seat");
 }
 
 #[test]

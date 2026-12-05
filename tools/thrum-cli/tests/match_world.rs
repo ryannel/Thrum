@@ -43,6 +43,14 @@ fn the_baseline_carries_level_collision_and_tile_appearance() {
 }
 
 #[test]
+fn the_public_rehearsal_guest_hits_the_wall_and_draws_the_selected_tile() {
+    rehearsal(
+        "game::multiplayer::tests::baseline::a_test_match_late_join_steers_into_the_host_wall_and_draws_the_selected_tile",
+        "TestMatch guest stopped at",
+    );
+}
+
+#[test]
 fn a_late_join_installs_the_current_world_and_repairs_divergence() {
     rehearsal(
         "game::multiplayer::tests::baseline::a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence",

@@ -10,6 +10,7 @@ mod match_lobby;
 mod match_pause;
 mod match_rehearsal;
 mod match_roster;
+mod match_saves;
 mod match_world;
 mod named_commands;
 mod templates;

@@ -67,7 +67,7 @@ fn outside(checkpoint: &Checkpoint) -> RegionB {
     RegionB(checkpoint.0)
 }
 
-fn describe(lobby: crate::StandardLobby) -> Game {
+fn describe(lobby: StandardLobby) -> Game {
     Game::new("Routes")
         .add(crate::RulesModule::declared(
             module_path!(),
@@ -147,7 +147,9 @@ fn continue_selects_the_saved_region_and_refuses_an_outside_selector() {
     fn invalid() -> Game {
         describe(Lobby::standard().continues_with(Slot::AUTO, outside))
     }
-    let error = TestMatch::new(invalid).unwrap_err();
+    let Err(error) = TestMatch::new(invalid) else {
+        panic!("the selector must be in the rules module")
+    };
     assert_eq!(error.code(), "T0208");
     assert!(error.to_string().contains("outside"));
 
@@ -171,5 +173,38 @@ fn continue_selects_the_saved_region_and_refuses_an_outside_selector() {
     assert_eq!(table.peer(peer).scene::<RegionB>().unwrap().0, 24);
     println!(
         "Continue selected saved Region B on both worlds and rejected an outside selector at registration"
+    );
+}
+
+#[test]
+fn continue_restores_the_host_checkpoint_in_the_starting_scene() {
+    use super::super::{Link, TestMatch};
+
+    for (resume, expected) in [(true, 23), (false, 1)] {
+        let mut table = TestMatch::setup(super::journey)
+            .with_save(Slot::AUTO, super::Checkpoint(23))
+            .start_match()
+            .unwrap();
+        let peer = table.join(Link::default()).unwrap();
+        table.step_for(seconds(1)).unwrap();
+        assert!(table.peer(peer).save_bytes(Slot::AUTO).unwrap().is_none());
+        if resume {
+            table.host().continue_saved().unwrap();
+        } else {
+            table.host().start().unwrap();
+        }
+        table.step_for(seconds(0.5)).unwrap();
+        assert_eq!(
+            table.host().resource::<super::Progress>().unwrap().0,
+            expected
+        );
+        assert_eq!(
+            table.peer(peer).resource::<super::Progress>().unwrap().0,
+            expected
+        );
+        assert!(table.digests_agree());
+    }
+    println!(
+        "Continue restored 23 from the host checkpoint across the table and Start entered at 1"
     );
 }

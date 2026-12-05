@@ -47,11 +47,20 @@ struct Terrain {
 struct Flight {
     #[bind(Key::Space)]
     fire: Button,
+    #[bind(Keys::WASD)]
+    walk: Stick,
 }
 
-fn hop(at: &mut Transform2d, input: &Flight) {
+fn hop(at: &mut Transform2d, input: &Flight, level: Level2d<'_>) {
     if input.fire.pressed {
         at.position.y += Num::ONE;
+    }
+    let step = input.walk * num(0.25);
+    if step != Vec2::ZERO {
+        at.position = level
+            .move_shape(at.position, &Collider2d::circle(0.25), step)
+            .on(WALL)
+            .position;
     }
 }
 
@@ -109,6 +118,36 @@ pub(super) fn world(role: Role) -> MatchWorld {
 }
 
 #[test]
+fn a_test_match_late_join_steers_into_the_host_wall_and_draws_the_selected_tile() {
+    use super::super::{Link, TestMatch};
+
+    let mut table = TestMatch::new(game).unwrap();
+    table.step_for(seconds(0.25)).unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    table.step_for(seconds(0.6)).unwrap();
+    let hero = table.peer(peer).my_character().unwrap();
+    let player = table.peer(peer).my_player().unwrap();
+    table.peer(peer).steer(Flight::WALK, vec2(1, 0));
+    table.step_for(seconds(1)).unwrap();
+    table.peer(peer).steer(Flight::WALK, Vec2::ZERO);
+    table.step_for(seconds(0.5)).unwrap();
+    let blocked = table.peer(peer).get::<Transform2d>(hero).unwrap().position;
+    assert!(blocked.x > 6 && blocked.x < 7, "{blocked:?}");
+    assert_eq!(blocked.y, 1);
+    assert_eq!(table.host().character(player).unwrap(), hero);
+    assert_eq!(
+        table.host().get::<Transform2d>(hero).unwrap().position,
+        blocked
+    );
+    assert_eq!(table.peer(peer).get::<Hero>(hero).unwrap().health, 80);
+    assert_tile_submission(table.peer(peer));
+    assert!(table.digests_agree());
+    println!(
+        "TestMatch guest stopped at {blocked:?} and selected snow/wall at a common confirmed endpoint"
+    );
+}
+
+#[test]
 fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
     let mut authority = world(Role::Listen);
     authority.game.step_ticks(11).unwrap();
@@ -156,21 +195,7 @@ fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
         .level2d()
         .sweep_circle(vec2(6, 1), vec2(9, 1), num(0.25));
     assert!(hit.first_hit().is_some());
-    let tiles = peer.game.authority.program.level(0).0;
-    let mut submissions = Vec::new();
-    for (_, draw) in peer.game.authority.state.level.drawn_layers(tiles) {
-        draw.visit(
-            tiles,
-            &peer.game.authority.program.content,
-            |sheet, tile, at, _, _| {
-                submissions.push((sheet.to_owned(), tile.to_owned(), at));
-            },
-        );
-    }
-    assert_eq!(
-        submissions,
-        [("snow".into(), "wall".into(), vec2(0.5, 0.5))]
-    );
+    assert_tile_submission(&peer.game);
     println!(
         "Restored wall hit and snow/wall submission at confirmed tick {tick}, digest {:016x}",
         peer.digest()
@@ -182,6 +207,24 @@ fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
     peer.game.step().unwrap();
     assert_eq!(peer.game.resource::<Age>().unwrap(), Age(91));
     assert_eq!(peer.digest(), authority.digest());
+}
+
+fn assert_tile_submission(game: &crate::TestGame) {
+    let tiles = game.authority.program.level(0).0;
+    let mut submissions = Vec::new();
+    for (_, draw) in game.authority.state.level.drawn_layers(tiles) {
+        draw.visit(
+            tiles,
+            &game.authority.program.content,
+            |sheet, tile, at, _, _| {
+                submissions.push((sheet.to_owned(), tile.to_owned(), at));
+            },
+        );
+    }
+    assert_eq!(
+        submissions,
+        [("snow".into(), "wall".into(), vec2(0.5, 0.5))]
+    );
 }
 
 struct FaultOnce {

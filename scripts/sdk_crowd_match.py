@@ -48,8 +48,10 @@ def announced(child, log, prefix, timeout=420):
 
 def native_window(stack, tool, log, game, env, trace, *action):
     trace.mkdir()
+    slots = trace / "slots"
+    slots.mkdir()
     return stack.enter_context(process(log, ["/usr/bin/caffeinate", "-di", tool, "run", *action,
-                                               "--proof-window", trace], game, env))
+                                               "--proof-window", trace, "--slot-directory", slots], game, env))
 
 
 def browser(stack, url, work, output):
@@ -216,28 +218,39 @@ def serve(tool, game, work, env, output, url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("template", "windowed", "serve"))
+    parser.add_argument("mode", choices=("template", "windowed", "serve", "all"))
     mode = parser.parse_args().mode
-    output = EVIDENCE / mode
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "pass.json").unlink(missing_ok=True)
-    log = output / "run.log"
+    cases = ("template", "windowed", "serve") if mode == "all" else (mode,)
+    for case in cases:
+        output = EVIDENCE / case
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "pass.json").unlink(missing_ok=True)
+    log = EVIDENCE / cases[0] / "run.log"
     with tempfile.TemporaryDirectory(prefix="thrum-wp5-") as work:
         work = Path(work)
+        assert not work.resolve().is_relative_to(ROOT), "the game must be outside the engine checkout"
         tool, revision, env, binding = installed(work, log)
         if binding:
             add = Path(env["PATH"]) / "wasm-bindgen"
             add.symlink_to(binding)
         game = new_game(tool, log, work, env)
-        if mode == "template":
-            template(tool, log, game, env, output)
-        else:
+        if "template" in cases:
+            template(tool, log, game, env, EVIDENCE / "template")
+            passed(revision, "template")
+        if mode != "template":
             web_env = dict(env, CARGO_TARGET_DIR=str(work / "web-target"))
-            (output / "web-tool.log").unlink(missing_ok=True)
-            with process(output / "web-tool.log", [tool, "run", "--web"], game, web_env) as server:
-                url = announced(server, output / "web-tool.log", "THRUM_GAME_URL=")
-                {"windowed": windowed, "serve": serve}[mode](tool, game, work, env, output, url)
-        (output / "pass.json").write_text(json.dumps({"revision": revision, "mode": mode, "pass": True}) + "\n")
+            web_log = EVIDENCE / cases[-1] / "web-tool.log"
+            web_log.unlink(missing_ok=True)
+            with process(web_log, [tool, "run", "--web"], game, web_env) as server:
+                url = announced(server, web_log, "THRUM_GAME_URL=")
+                for case in (case for case in cases if case != "template"):
+                    {"windowed": windowed, "serve": serve}[case](tool, game, work, env, EVIDENCE / case, url)
+                    passed(revision, case)
+
+
+def passed(revision, mode):
+    output = EVIDENCE / mode
+    (output / "pass.json").write_text(json.dumps({"revision": revision, "mode": mode, "pass": True}) + "\n")
     print(f"{mode} passed on {revision}. Evidence under {output.relative_to(ROOT)}")
 
 

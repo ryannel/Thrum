@@ -12,6 +12,7 @@ pub(super) fn stage(host: &mut Host<MatchWorld, Wire>, tick: u64) -> Result {
     let world = host.world_mut();
     let mut sample = local_controls(world, Some(0));
     sample.actions.extend(screen_orders(&mut world.game)?);
+    world.game.stage_match_restore(&mut sample.actions);
     host.stage_local(tick, sample.axes, sample.actions)
         .map_err(link_error)?;
     host.world_mut().game.sampler.finish();
