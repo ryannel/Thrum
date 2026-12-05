@@ -232,8 +232,27 @@ def slot(stem, tip, shade=.5, grain=.5):
     return ((round(15*stem)+(.18+.64*min(1., max(0., shade))))/16,
             (round(15*tip)+(.18+.64*grain))/16)
 
+def bark_atlas():
+    """Give the trunk continuous bark UVs and reserve the right half for small branches."""
+    rgb, weights = lut(((0, 0, 0), (0, 0, 0)), bark=True)
+    y, x = np.indices((256, 256), dtype=np.float64)
+    u = x*math.tau/255
+    v = y/255
+    grain = np.random.default_rng(42).random((256, 256))-.5
+    warp = .71*np.sin(v*14+np.sin(5*u))+.31*np.sin(v*54+7*u)
+    plates = (.5+.5*np.cos(37*u+warp))**.45
+    fissures = .2*(.5+.5*np.sin(71*u-warp*1.1))**6
+    rib = .73+.15*np.sin(13*u+v*45)+.06*np.cos(115*u-2.1*warp)+.11*grain
+    grey = np.clip(rib + .24*plates - fissures, .31, 1.18)
+    rgb[:, :, :3] = np.asarray([120, 103, 87])*grey[:, :, None]
+    weights[:, :, 0] = np.rint(15*.88*np.clip((v-.035)/.93, 0., 1.)**1.3).astype(np.uint8)*17
+    weights[:, :, 1] = 0
+    branch_rgb, branch_weights = lut(((0, 0, 0), (0, 0, 0)), bark=True)
+    return np.concatenate((rgb, branch_rgb), axis=1), np.concatenate((weights, branch_weights), axis=1)
 
-def tube(mesh, path, radii, weights, sides):
+
+
+def tube(mesh, path, radii, weights, sides, trunk_height=None):
     rings = []
     for i, (p, r, (wr, wg)) in enumerate(zip(path, radii, weights)):
         forward = unit(sub(path[min(i+1, len(path)-1)], path[max(0, i-1)]))
@@ -246,13 +265,20 @@ def tube(mesh, path, radii, weights, sides):
             rim = add(p, n, r*(1+.08*math.cos(7*a+.28*p[1])))
             if p[1] == 0. or rim[1] < 0.:
                 rim = (rim[0], 0., rim[2])
-            ring.append((rim, n, slot(wr, wg, .5+.32*math.sin(a*3+p[1]*.83),
-                                      .5+.36*math.sin(a*2+p[1]*2.37))))
+            if trunk_height is None:
+                tex_u, tex_v = slot(wr, wg, j/sides, .5+.36*math.sin(p[1]*2.37))
+                uv = .5+.5*tex_u, tex_v
+            else:
+                uv = (.002+.496*j/sides, .032+.935*p[1]/trunk_height)
+            ring.append((rim, n, uv))
         rings.append(ring)
     for lower, upper in zip(rings, rings[1:]):
         for j in range(sides):
             k = (j+1) % sides
-            for tri in ((lower[j], lower[k], upper[j]), (upper[j], lower[k], upper[k])):
+            lower_k, upper_k = lower[k], upper[k]
+            if trunk_height is not None and k == 0:
+                lower_k, upper_k = [(p, n, (.498, uv[1])) for p, n, uv in (lower_k, upper_k)]
+            for tri in ((lower[j], lower_k, upper[j]), (upper[j], lower_k, upper_k)):
                 p, n, uv = zip(*tri)
                 mesh.tri(p, uv, n)
 
@@ -301,7 +327,7 @@ def paint(folder, name, master):
     ys = [0., .12, .35]+[height*i/25 for i in range(1, 26)]
     tube(wood, [stem(y) for y in ys],
          [master['trunk_radius']*((1-y/height)**1.39+.015)+.07*math.exp(-y*10) for y in ys],
-         [(.88*(y/height)**1.3, 0.) for y in ys], 13)
+         [(.88*(y/height)**1.3, 0.) for y in ys], 19, trunk_height=height)
     for j in range(6):
         theta = math.tau*j/6+rng.uniform(-.31, .31)
         dx, dz = math.cos(theta), math.sin(theta)
@@ -379,8 +405,28 @@ def paint(folder, name, master):
                  [radius*((1-t)**1.36+.037) for t in ts],
                  [(.55*(base_height/height)**1.2+.22*t, .55*t) for t in ts], 6)
             variant = (tier+3*j)%COLS
+            if name == 'close-spruce':
+                bank = 1. if (tier+j)%2 else -1.
+                skew = rng.uniform(.14, .35)*bank
+                sweep = rng.uniform(.10, .24)
+                short = .42 if broken_shoulder else .51
+
+                def core(s, w, v):
+                    return branch(.035+.59*s+skew*w*.19, w*.68+skew*s*.51,
+                                  v*.82+sweep*math.sin(math.pi*s)-.12*s)
+
+                def outer(s, w, v):
+                    return branch(.44+short*s-skew*w*.24, w*.59-skew*s*.62,
+                                  v*.70-.12+sweep*s*s)
+
+                # Separate the airy terminal extension from the heavy inner
+                # mass. Turn the outer growth across the old, exposed shoot.
+                emit_packet(core, (variant+2)%COLS, 3)
+                principal = outer
+            else:
+                principal = branch
             first_cutout_vertex = len(cutout.rows)
-            emit_packet(branch, variant, 4)
+            emit_packet(principal, variant, 4)
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:
@@ -389,7 +435,7 @@ def paint(folder, name, master):
                 p = max((corner for item in template for corner in item.corners), key=lambda p: p[0])
                 tip_mesh_uv = slot(*weights(variant, p[0]), next(
                     item.shade+.17*item.normal[2] for item in template if p in item.corners))
-                point = branch(*p)
+                point = principal(*p)
                 rg = [round(w*255) for w in weights(variant, p[0])]
                 terminal = [row for row in cutout.rows[first_cutout_vertex:]
                             if wind[int(row[-1]*ROWS*TILE), int(row[-2]*COLS*TILE), :2].tolist() == rg]
@@ -399,23 +445,19 @@ def paint(folder, name, master):
                     'cutout': {'point': cut_tip[:3], 'uv': cut_tip[-2:], 'rg': rg},
                 }
 
-            # Give the near spruce a second, shorter tuft on selected lower
-            # boughs. These diverge from the trunk-bound shoot rather than
-            # repeating an entire fan at another height.
+            # Fill the lower bough's interior with a short, turned drooping
+            # packet. Skip selected boughs and leave the broken shoulder open.
             if (name == 'close-spruce' and tier < 11 and not (broken_shoulder and 3 <= tier <= 8)
                     and (tier*3+j)%7 not in (0, 3)):
-                hand = -1. if (tier+j)%2 else 1.
-                start = .24+.14*rng.random()
-                turn = hand*rng.uniform(.36, .72)
-                width = .48 + .15*rng.random()
-                lift = rng.uniform(.14, .31)
-                drop = rng.uniform(.12, .29)*(1. if tier < 6 else -.5)
+                turn = bank*rng.uniform(.31, .56)
+                start = .24+.12*rng.random()
 
                 def side_packet(s, w, v):
-                    return branch(start+width*s-turn*w*.49,
-                                  turn*s*.63+w*.71,
-                                  v*.73+lift*s-drop*s*s)
+                    return branch(start+.48*s-turn*w*.47,
+                                  turn*s*.71+w*.49,
+                                  v*.73+.05*s-rng_lift*s*s)
 
+                rng_lift = rng.uniform(.13, .27)
                 emit_packet(side_packet, (variant+1)%COLS, 3)
 
     root_row = wood.rows[0]
@@ -437,7 +479,7 @@ def main():
     folder.mkdir()
     (folder/'meshes').mkdir()
     (folder/'textures').mkdir()
-    rgb, mask = lut(((0, 0, 0), (0, 0, 0)), bark=True)
+    rgb, mask = bark_atlas()
     png(folder/'textures'/'crown-bark.png', rgb)
     png(folder/'textures'/'crown-wood-wind.linear.png', mask)
     result = {name: paint(folder, name, master)

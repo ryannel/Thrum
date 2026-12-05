@@ -7,18 +7,22 @@ seed. Neither tree is a resized copy of the other.
 
 The [Blender background recipe](bake.py) expands four variations of the 3D shoot, secondary forks
 and needles into each tree. It projects depth-tested colour and coverage from two angles, rather
-than painting flat fans. Lower shoots make hanging curtains on the close spruce. The shoulder
-fir's shorter curtains and separately spaced, upturned tiers leave larger breaks in its outline.
-The vertical and upper projection strips are clipped to occupied texels with a filter margin.
+than painting flat fans. Lower shoots make hanging curtains on the close spruce. Short,
+turned packets cover the inner bough, while an offset outer packet carries the airy extension.
+The shoulder fir's shorter curtains and separately spaced, upturned tiers leave larger breaks
+in its outline. Each angled projection is clipped to occupied texels with a filter margin.
 Both representations use the same woody geometry and the same branch transforms.
-The cutout uses two projections per bough and emits at most 16 triangles per bough.
+The cutout uses two projections per packet, emitting no more than 40 triangles per close
+bough and 16 per fir bough.
 For this two-tree audition the remaining trees, controls, shadow paths and environment are unchanged.
 
 Each cutout texture uses the cooker's `.cutout.png` mip path. The default RGB is filled even outside
 coverage so texture filtering does not pull in black. UV0 resolves a paired linear RG mask at mip
 zero. Bough weights are authored at 16 steps in each channel. Opaque foliage uses one padded texel
 slot per pair, while the cutout atlas stores the same pairs along its axial coordinates. Both arms
-share a zero-weight contact plane on the wood. The generated landmark document identifies a wood
+share a zero-weight contact plane on the wood. Trunk UVs follow the continuous bark
+and read the broad bend from the left half of the same wind atlas. The branch half
+keeps padded 16-step slots. The generated landmark document identifies a wood
 root and two contrasting needle tips with coordinates, UVs and expected mask bytes.
 
 ## Clean restore
