@@ -342,3 +342,9 @@
   [Target checks and builder trace](../../../.orchestrate/evidence/SESSION/WP9/README.md)
 
 - 2026-12-05 WP10 planned for GAME-SDK WP5. SESSION retains and reconciles 64 ticks of independently owned controller snapshots. The game supplies exact comparison by reference. A stationary character’s changed resource exercises the contract before SDK integration.
+
+- WP10 gives the predicted controller owned, cloneable snapshots and compares their complete encodings by
+  reference. SESSION still retains 64 ticks and owns replay. The guide and C13 record the contract.
+  On the Mac CPU, a resource-only change at an admitted stationary tick corrected one predicted branch.
+  The replay matched an independent calculation and the crowd isolation regression passed.
+  [Checks and ownership trace](../../../.orchestrate/evidence/SESSION/WP10/README.md)

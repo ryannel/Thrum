@@ -892,7 +892,7 @@
     {
       "id": "WP10",
       "name": "A change to what a stationary character reads corrects its predicted steps",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The prediction-enabled client detects a change in a declared read at the same tick as an exact comparison of the complete values. Replaying from that tick produces the same endpoint as the authoritative rule.",
       "items": [
         {
@@ -901,8 +901,8 @@
           "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=prediction_isolated::owned_resource_corrects_a_stationary_controller)' --no-tests=fail",
           "ask": "Trace read, step, retained endpoints and correction through PredictedController. Can each snapshot outlive or advance independently of the world and other snapshots, including immutable shared inputs? Does same_bits borrow both complete values and test exact encoding equality, with SESSION retaining at most 64 authored ticks and owning replay? Do C13 and the session guide describe this contract?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SESSION/WP10/README.md",
           "verdict": "",
           "review": ""
         },
@@ -911,8 +911,8 @@
           "statement": "With the existing crowd controller, prediction enabled and disabled yield identical authoritative digests and publication pages. Guard: the existing CPU crowd isolation regression.",
           "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=prediction_isolated::prediction_preserves_all_peer_digests_and_publication_pages)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SESSION/WP10/README.md",
           "verdict": "",
           "review": ""
         }
