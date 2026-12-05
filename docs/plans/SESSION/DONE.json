@@ -861,7 +861,7 @@
     {
       "id": "WP9",
       "name": "A host refuses a new player at the game\u2019s limit and keeps a returning player\u2019s slot",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Mechanism 9\u2019s existing negotiation and reconnect behavior, exercised through the host and client in virtual time.",
       "items": [
         {
@@ -870,7 +870,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-network --test it -E 'test(=negotiation::two_player_limit_preserves_the_returning_guest)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SESSION/WP9/item-checks.json"
+          "evidence": ".orchestrate/evidence/SESSION/WP9/item-checks.json",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SESSION/WP9-review.md"
         },
         {
           "id": "WP9.2",
@@ -879,7 +881,9 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SESSION/WP9/README.md",
-          "ask": "Does host construction admit only limits from one to four, with existing callers defaulting to four? Trace Hello through slot selection and refusal. Does the limit apply only to the free-slot search, using the existing owner table, token and grace rules, link cap and four-slot wire format?"
+          "ask": "Does host construction admit only limits from one to four, with existing callers defaulting to four? Trace Hello through slot selection and refusal. Does the limit apply only to the free-slot search, using the existing owner table, token and grace rules, link cap and four-slot wire format?",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SESSION/WP9-review.md"
         }
       ],
       "failed_reviews": 0,

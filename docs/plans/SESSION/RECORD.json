@@ -1274,7 +1274,34 @@
     },
     "WP9": {
       "definitions": "9bf2f2a3200df273decc32cb880db2c06f7bd30c78eb548e692b2b6f0da63df3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "656f38e557e1838b45611397cb4be58f8d73fb5f",
+          "review": ".orchestrate/evidence/SESSION/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass"
+          },
+          "summary": "WP9 passes. The host enforces the game's player limit at Hello, including while a join is synchronising or a disconnected player holds a slot through grace. The original guest can return to the same character with a fresh epoch, and existing hosts still admit four players by default.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 57873,
+            "cached": 960000,
+            "output": 5035,
+            "turns": 1
+          },
+          "at": "2026-12-05T08:48:00Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GAME-SDK WP5 needs something no plan provides yet. The builder wrote: SESSION needs a planner-approved seat limit at the",
@@ -1306,6 +1333,13 @@
           "output": 30445,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "656f38e557e1838b45611397cb4be58f8d73fb5f",
+        "review": ".orchestrate/evidence/SESSION/WP9-review.md",
+        "checked": "5d9a41efcb084ba27e08658e46553e9a8c4abc14",
+        "at": "2026-12-05T08:48:00Z"
       }
     }
   },
