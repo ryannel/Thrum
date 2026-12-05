@@ -52,6 +52,7 @@ def run(args):
     root = store_root(args.store)
     route = read(ROOT / 'examples/v1-game/routes/moving-v1.json')
     route['cooked_root'] = root
+    route['overlay'] = 'off'
     route_path = target / 'attach.json'
     write(route_path, route)
     takes = {

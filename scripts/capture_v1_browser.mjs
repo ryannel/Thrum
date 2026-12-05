@@ -232,13 +232,14 @@ const rawSpool = spoolRaw ? await fs.open(spoolPath, 'wx+') : undefined;
 const { receive, pending } = captureReceiver(output, frameBytes, manifest, error => { failure ??= error; }, { slow: args.control === 'slow', rawSpool });
 let cloudServer;
 try {
-  let cookedOrigin, cloudOrigin, spriteSource, sheetEdit;
+  let cookedOrigin, libraryOrigin, spriteSource, sheetEdit;
   if (cloudFiles.size) {
-    ({ server: cloudServer, origin: cloudOrigin } = await serve(cloudFiles, (_request, response) => {
+    ({ server: cloudServer, origin: libraryOrigin } = await serve(cloudFiles, (_request, response) => {
       response.setHeader('Access-Control-Allow-Origin', '*');
       return false;
     }));
   }
+  const cloudOrigin = args['cloud-store'] ? libraryOrigin : undefined;
   const requests = [];
   const serveCapture = (request, response) => {
     if (!spriteSheets || request.method !== 'POST' || request.url !== '/sprite-sheet-edit') {
@@ -268,7 +269,7 @@ try {
     manifest.cooked = await cookedHead(output);
   }
   if (args.scene === 'vegetation') {
-    cookedOrigin = cloudOrigin;
+    cookedOrigin = libraryOrigin;
     manifest.cooked = { root: route.cooked_root, generation: route.cooked_generation };
   } else if (!spriteField) {
     const serving = await serveCooked(args, output); cook = serving.cook;
