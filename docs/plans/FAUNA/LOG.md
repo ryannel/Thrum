@@ -8,3 +8,5 @@
 - 2026-12-05 Design review 5. WP1.3 exercises assembled binding identity with a valid triple and a same-size, differently ordered clip before asset audition.
 - 2026-12-05 Design review 6. WP1.6 and WP2.4 require measured near and far costs on the shared Mac for the fixtures and selected animals. Full-forest cadence stays with SHOWCASE WP17.
 - 2026-12-05 Took the culling suggestion. A conservative sphere can still lose a turning wing to a bind-pose normal cone, so the design applies the existing visibility requirement to both tests through clips and blends.
+- 2026-12-05 Design review 2, Must Fix 1. WP1.3 now exercises runtime admission of a cooked skin with a matching 12-joint binding and an influence at index 12, alongside the reordered clip. Both refusals must leave the last good generation drawing under CONTENT-LOOP’s publication rule.
+- 2026-12-05 Took the motion-check suggestion. WP1.5 requires GPU admission so an unavailable Metal adapter fails the standalone check.

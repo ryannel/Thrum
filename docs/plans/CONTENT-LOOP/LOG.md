@@ -299,3 +299,4 @@
   held tick through the crossing.
 
 - 2026-12-05 The [forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) puts the racer after forest delivery. Added the SHOWCASE WP17 dependency.
+- 2026-12-05 FAUNA design review 2, Must Fix 1. The whole-publication refusal rule now names the invalid cooked skin replacement exercised by FAUNA WP1.3.

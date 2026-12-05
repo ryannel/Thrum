@@ -327,6 +327,8 @@ gameplay. WP1 builds them for placements and leases, and WP2 adds rows as a thir
    invalid one, one the device cannot hold, a failed upload, a row the arena refuses), the publication is refused
    for every reader. All of them keep the last good generation, and the record names the product, the reader and
    the reason. The store's manifest has still moved; what stays is residency's last good resident generation.
+   [FAUNA WP1](../FAUNA/DESIGN.md#from-cooked-clip-to-draw) applies this rule when a replacement skin matches
+   its skeleton binding but a vertex influence falls outside the joint palette.
    Each later publication is tried the same way, so once the cause is fixed everything saved since appears in one
    switch. A fault the cooker detects never gets this far: the manifest keeps that asset's previous product and
    the rest of the save publishes.

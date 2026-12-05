@@ -33,9 +33,9 @@
         },
         {
           "id": "WP1.3",
-          "statement": "A matching skin, clip and skeleton supply two independent poses. A clip bound to the same joints in a different order fails draw admission. Guard: matching and reordered bindings at assembly.",
+          "statement": "A matching cooked skin, clip and skeleton supply two independent poses. Runtime draw admission refuses a reordered clip and a correctly bound skin with an out-of-range influence. A refused replacement leaves the last good resident generation drawing.",
           "target": "mac-metal",
-          "ask": "Trace the matching triple and one with only the clip exchanged. Does assembly check the clip and skin against the selected skeleton before drawing, even when both joint counts match and all indices are in range? On the valid path, do the two instances share the rig and clip, recover distinct rest and flex poses after device replacement, and leave the neighbouring static mesh free of palette work?",
+          "ask": "Trace the skin_binding tests from a valid resident draw through two separate cooked replacements. Does runtime admission check both bindings and refuse a clip whose only difference is the order of the same joints? With matching bindings for a 12-joint skeleton, does it refuse a skin whose vertex has a nonzero influence at index 12 before that skin becomes drawable? Does each refusal keep the previous generation drawing? On the valid path, do the two instances share the rig and clip, recover distinct rest and flex poses after device replacement, and leave the neighbouring static mesh free of palette work?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -55,7 +55,7 @@
         {
           "id": "WP1.5",
           "statement": "With camera and root fixed, the motion and validity inputs to reconstruction at a bent limb match the projected displacement of the same skinned point from current to history, while a stationary body point has valid zero motion. On return without a corresponding history pose, the limb reports invalid motion. Guard: a small cooked draw reads the GPU outputs consumed by reconstruction.",
-          "check": "rg -q 'mod skinned_motion;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skinned_motion::/)' --no-tests=fail",
+          "check": "rg -q 'mod skinned_motion;' crates/thrum-asset-gpu/tests/it.rs && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skinned_motion::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
