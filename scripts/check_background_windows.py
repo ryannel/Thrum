@@ -426,7 +426,9 @@ def window_entrypoints(stage, output):
             rows = sockets.Log(journal)
             submissions = rows.events("first_submission")
             assert submissions and submissions[0]["display"] == ready["display_id"], journal
-            check_game(rows, submissions[0]["pid"])
+            # A bounded capture can finish on the first successful readback,
+            # before the occlusion admission timer used by the match.
+            check_game(rows, submissions[0]["pid"], settled=False)
         if label == "window-capture":
             for run_dir in sorted(j.parent for j in journals):
                 spool = run_dir / "frames.rgba"
