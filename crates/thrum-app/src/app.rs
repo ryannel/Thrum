@@ -904,7 +904,8 @@ impl<G: WindowGame + 'static> App<G> {
                 .create_window(attributes.with_title(self.config.window_title))
                 .map_err(|error| format!("window: {error}"))?,
         );
-        if self.background.is_none() && self.game.wants_window_focus() {
+        let wants_focus = self.game.wants_window_focus();
+        if self.background.is_none() && wants_focus {
             window.focus_window();
         }
         let physical = std::env::var("THRUM_REQUIRE_BUILTIN_DISPLAY").as_deref() == Ok("1");
@@ -920,6 +921,8 @@ impl<G: WindowGame + 'static> App<G> {
                 size,
                 self.config.window_position,
                 self.extent_capture.is_none(),
+                wants_focus,
+                governor_proof || self.config.window_always_on_top,
             )?;
         }
         self.prepare_transition_window(&window)?;

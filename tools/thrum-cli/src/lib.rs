@@ -47,7 +47,7 @@ impl ProcessEnvironment {
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
                 Some("THRUM_BACKGROUND") => background = Some(value == "1"),
                 Some("ORCHESTRATE_ROLE") => {
-                    automation = matches!(value.to_str(), Some("build" | "review"))
+                    automation = matches!(value.to_str(), Some("build" | "review"));
                 }
                 _ => (),
             }

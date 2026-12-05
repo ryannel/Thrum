@@ -295,6 +295,8 @@ impl Background {
         size: Option<Size>,
         offset: Option<[i32; 2]>,
         fit: bool,
+        wants_focus: bool,
+        wants_top: bool,
     ) -> Result<(), String> {
         let native = super::display::window_view(window)?
             .window()
@@ -326,6 +328,8 @@ impl Background {
         }
         let mut row = receipt(&native, "game");
         row["selected_screen"] = json!(rect(self.screen.frame));
+        row["wants_focus"] = json!(wants_focus);
+        row["wants_top"] = json!(wants_top);
         if let Some(journal) = &self.journal {
             journal.record(&row);
             if let Some(error) = &journal.ivars().borrow().1 {

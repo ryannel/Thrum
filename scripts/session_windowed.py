@@ -180,7 +180,8 @@ def proof(target, scenario, output, motion):
     except CoveredWindow as error:
         print(json.dumps({"result": "deferred", "reason": str(error), "peer": error.peer,
                           "window": error.state, "pids": match.launches, "records": str(match.output),
-                          "host_started": bool(match.host.events("start"))}), flush=True)
+                          "host_started": bool(match.host.events("start")),
+                          "children": [process.pid for process, _ in match.processes]}), flush=True)
         raise
     finally:
         try:

@@ -150,9 +150,16 @@ def native(stage, output, observer, program, screen):
             assert all(child.poll() is None for child, _ in runner.processes), "launches did not overlap"
             receipts = [row for peer, journal in runner.windows.items()
                         for row in check_game(journal, runner.launches[peer], controls=True)]
+            assert all(row["wants_focus"] and row["wants_top"] for row in receipts
+                       if row["event"] == "game"), receipts
             wait(lambda: any(
                 {row["pid"] for row in stack["windows"]} >= set(runner.launches.values())
                 for stack in log.events("stack")), "both game PIDs ordered concurrently")
+            for child, stderr in runner.processes:
+                if child.pid in runner.launches.values():
+                    assert child.wait(timeout=45) == 0, stderr
+            receipts = [row for peer, journal in runner.windows.items()
+                        for row in check_game(journal, runner.launches[peer], controls=True)]
         finally:
             runner.close()
             copy_window_records(runner, output)
@@ -249,7 +256,8 @@ def match(output, observer, screen):
                     (r["tick"], r["digest"]) for r in replica.events("digest")]
                 pids = {"host": authority.events("host")[0]["pid"], "client": replica.events("client")[0]["pid"]}
                 check_no_activation(log, list(pids.values()))
-            for pid in pids.values():
+            exited = record["children"] if arm == "covered" else pids.values()
+            for pid in exited:
                 assert subprocess.run(["/bin/kill", "-0", str(pid)], capture_output=True).returncode, pid
     return {"deferral": "covered/deferral.json", "match": "exposed/match.json"}
 
@@ -368,7 +376,7 @@ def main():
             if args.arm == "native":
                 # WindowMatch uses the same direct child-launch path as the normal windowed command.
                 os.environ.update(THRUM_BACKGROUND="1", THRUM_DISPLAY=str(screen["index"]),
-                                  THRUM_BACKGROUND_CONTROLS="1")
+                                  THRUM_BACKGROUND_CONTROLS="1", THRUM_FRAMES="360")
                 result = native(stage, output, observer, program, screen)
             elif args.arm == "displays":
                 result = displays(output, observer, program, screen, all_screens)
