@@ -308,6 +308,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - MATCH-HOSTING assumes: a match the service starts begins with no saved run and keeps none after it ends, so two groups never see each other's saves. Friends who want to continue a saved run host it by hand. Continuing a hosted run in a later match would need accounts, and is not planned. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: a game says its own website address, on the line where it names the match service. The invite link is that address with the code. The service is not told it. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: Linux is proved on the architecture this Mac's containers run, arm64. A rented machine of another architecture runs the same conformance first, as the opening step of WP4. ([plan](MATCH-HOSTING/PLAN.md))
+- ENVIRONMENT assumes: The forest time-lapse uses the proving ground's five-minute ordinary day and a 60× fastest preset. Clouds evolve faster while a steady wind carries them the same distance per world second. ([plan](ENVIRONMENT/PLAN.md))
 - TERRAIN assumes: The viewer explores one bounded mountain valley on foot or by a short camera route. ([plan](TERRAIN/PLAN.md))
 - FAUNA assumes: A deer at the bank and a bird crossing the canopy are the forest's first animals. ([plan](FAUNA/PLAN.md))
 - SPLIT-SCREEN assumes: the engine fixture uses 100 m/s cruise and 200 m/s boost at 60 ticks/s. The game sets its speeds in its own design. ([plan](SPLIT-SCREEN/PLAN.md))
@@ -376,7 +377,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): Not Started · [plan](GAME-SDK/PLAN.md)
-- ENVIRONMENT's design: Design Changes Requested · [design](ENVIRONMENT/DESIGN.md) · [plan](ENVIRONMENT/PLAN.md)
 - TERRAIN's design: Design Changes Requested · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
 - VEGETATION's design: Design Changes Requested · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
 - FAUNA's design: Design Changes Requested · [design](FAUNA/DESIGN.md) · [plan](FAUNA/PLAN.md)
@@ -526,7 +526,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 2 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Waiting: Held On Purpose |
-| 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | Design Changes Requested |
+| 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | WP1 of 2 · Invalid |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3 and CONTENT-LOOP WP9, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Design Changes Requested |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3 and CONTENT-LOOP WP9, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Design Changes Requested |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Design Changes Requested |
