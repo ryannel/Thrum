@@ -171,31 +171,31 @@ pub(crate) fn for_content(
         vec![
             Fog {
                 liquid_water: match preset {
-                    _ if forest => 0.000_064,
+                    _ if forest => 0.000_105,
                     GroundWeather::DawnMist => 0.000_018,
                     GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
                     _ => 0.000_054,
                 },
                 droplet_radius: 10e-6,
                 depth: match preset {
-                    _ if forest => 34.0,
+                    _ if forest => 43.0,
                     GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => {
                         37.0
                     }
                     _ => 36.0,
                 },
                 depression: 12.0,
-                softness: if forest { 13.0 } else { 18.0 },
+                softness: if forest { 10.0 } else { 18.0 },
                 // The forest route looks diagonally along local hollows.
                 // A finite drifting pocket lets the ridge emerge through
                 // the veil instead of filling the skyline at one height.
-                pooling: if forest { 0.63 } else { 1.0 },
+                pooling: if forest { 0.88 } else { 1.0 },
                 drifting: forest,
                 affinity: Affinity::Land,
-                centre: if forest { [-325.0, -235.0] } else { [0.0; 2] },
-                radius: if forest { [900.0, 620.0] } else { [1.0; 2] },
-                noise: if forest { 0.86 } else { 0.18 },
-                noise_scale: if forest { 54.0 } else { 85.0 },
+                centre: if forest { [-270.0, -235.0] } else { [0.0; 2] },
+                radius: if forest { [640.0, 435.0] } else { [1.0; 2] },
+                noise: if forest { 0.98 } else { 0.18 },
+                noise_scale: if forest { 46.0 } else { 85.0 },
                 radiative: true,
             },
             Fog {
@@ -222,7 +222,7 @@ pub(crate) fn for_content(
         // substituting the mean density for every sample in the valley.
         // The small filaments evolve on the weather clock. The footprint
         // still travels with the world wind and cools with the solar clock.
-        fog.with_noise_stretch([2.4, 0.46])?.with_noise_rate(32.0)?
+        fog.with_noise_stretch([5.0, 1.1])?.with_noise_rate(32.0)?
     } else {
         fog
     };

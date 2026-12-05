@@ -32,8 +32,8 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
             Hold(false),
             Rate(DayRate::TimeLapse),
             Sky(Parameters {
-                kind: 0.47,
-                ..sky(0.44)
+                kind: 0.26,
+                ..sky(0.62)
             }),
         ],
         260 => &[Sky(sky(0.14))],
