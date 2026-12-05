@@ -2842,7 +2842,7 @@
         {
           "verdict": "fail",
           "commit": "c205cbc6cf22168db16bc210c760d19c1837c9bb",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review-1.md",
           "items": {
             "WP25.1": "fail",
             "WP25.2": "fail"
@@ -2880,6 +2880,47 @@
             "turns": 1
           },
           "at": "2026-12-05T05:10:35Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "e93988bcc082915c3e27a92a88a18e9cc0975217",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Distant scatter still flashes in the authored Chrome held day",
+              "item": "WP25.2",
+              "repeat": true
+            },
+            {
+              "name": "Stationary coverage retains a vanished occluder across a depth discontinuity",
+              "repeat": true
+            },
+            {
+              "name": "A translating light leaves its colour on a stationary receiver",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25.1 passes. The matched Chrome controls locate the original flecks in the current scene input and show that the repaired resolve clears the pulse at the three previously reported positions. WP25.2 fails because another group of distant objects still flashes in the authored held day, and the same reconstruction also leaves ghosts behind thin foreground objects and moving lights.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 123087,
+            "cached": 5628032,
+            "output": 23433,
+            "turns": 1
+          },
+          "at": "2026-12-05T07:33:14Z"
         }
       ],
       "authorised": {
