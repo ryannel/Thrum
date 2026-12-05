@@ -2500,7 +2500,7 @@
     {
       "id": "WP33",
       "name": "Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A held frame is one image, as a paused frame is in a shipped game, whichever frame it is and whichever copy of the scene draws it. In motion the gale looks as it did: the same waves on the same mesh.",
       "items": [
         {
@@ -2512,8 +2512,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP33/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP33-review.md"
         }
       ],
       "failed_reviews": 0,
