@@ -1213,7 +1213,7 @@
     {
       "id": "WP26",
       "name": "Selected tests start while the remaining workspace test binaries build",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP26.1",
@@ -1221,20 +1221,20 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_build_overlap/)'",
           "ask": "Compare the before/after inventories and the broad rebuild timeline. Do setup, inputs, group limits and host capacity cover the batches that overlap? Trace the runner tests for late build failure, assertion and exact timeout retry through the production scheduler. Does each produce the claimed outcome?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP26/runner-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md"
         },
         {
           "id": "WP26.2",
           "statement": "On the Mac, both configured commands pass on each of c804217b5, 8349d097e and 3b83061f7 with the original selected cases and required checks. Under comparable outside builder load, the revised runner\u2019s total elapsed time across the three replays is lower than the control total, and the broad rebuild at 3b83061f7 finishes sooner than its paired control. Each time includes setup, in-command queueing and cleanup.",
           "ask": "From the six full command logs, verify each pair\u2019s candidate/base diff, selected first-pass cases, required checks, equivalent starting cache contents, comparable outside builder load and successful exits. What are the three pairs of whole-command times? Is the revised total lower, and does the broad rebuild improve against its control? Which build, execution or retry intervals account for the difference?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP26/qualification.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md"
         },
         {
           "id": "WP26.3",
@@ -1242,14 +1242,20 @@
           "check": "(cd scripts && python3 -m unittest test_merge_window) && python3 - <<'PY'\nimport json\nfrom pathlib import Path\nimport subprocess\nimport sys\n\nsys.path.insert(0, 'scripts')\nfrom merge_check_archive import WINDOWS\n\nassert 'post-WP26' in WINDOWS, 'collector does not retain post-WP26 yet'\nold = Path('tests/fixtures/gate-time/post-WP25')\nrun = subprocess.run([sys.executable, 'scripts/verify_merge_window.py', str(old)], capture_output=True, text=True)\naudit = json.loads(run.stdout)\nassert run.returncode == 1 and audit['count'] == 19 and audit['over_300'] == 11\nassert [gap['commit'][:9] for gap in audit['gaps']] == ['63330b8bc']\nPY",
           "ask": "Match the live post-WP26 marker to the enabling push, UTC time and configured command. Does the expiry fixture re-read the fourth window from the retained data? On the broad rebuild, do the reader\u2019s phase times match the overlapping build and execution intervals in the streams?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP26/window-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "SDK fixture setup and workspace Clippy contend for the same Cargo build directory",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP5",

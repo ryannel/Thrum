@@ -2938,7 +2938,41 @@
     },
     "WP26": {
       "definitions": "7e78607706bdb8a6ee2222fd8c6bf46b099b0bef4966913197a3a202bc3c4985",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "eb22c27c27a7de1427f9ba23e4e7da5d5e00b801",
+          "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass",
+            "WP26.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "SDK fixture setup and workspace Clippy contend for the same Cargo build directory",
+              "repeat": false
+            }
+          ],
+          "summary": "WP26 fails the design\u2019s output-isolation requirement on a current SDK test selection. The three historical replay pairs preserved the selected cases and saved 83.260 seconds overall, and the collector retained the correct enabling push. A separate Mac probe showed that workspace Clippy and the current SDK fixture setup each waited for the other\u2019s Cargo build-directory lock.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 119239,
+            "cached": 5544448,
+            "output": 21893,
+            "turns": 1
+          },
+          "at": "2026-12-05T07:05:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts b",
