@@ -2838,7 +2838,50 @@
     },
     "WP25": {
       "definitions": "4b46d8d9e099af712839f6229f5fba57643e8066f24d4e95771c7f5f9b84a204",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "c205cbc6cf22168db16bc210c760d19c1837c9bb",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "The matched reconstruction control leaves a recurring ridge pulse",
+              "item": "WP25.1",
+              "repeat": false
+            },
+            {
+              "name": "Distant scatter still flashes in the authored Chrome held day",
+              "item": "WP25.2",
+              "repeat": false
+            },
+            {
+              "name": "Stationary coverage retains a vanished occluder across a depth discontinuity",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25 correctly locates the first bright samples in the half-scale Chrome scene, but the selected reconstruction still lets a square in the distant scatter fade into the hillside and light up again within 150 ms. It also introduces a disocclusion regression on hardware Chrome. A newly exposed background retains the colour of the foreground object that just left it.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 142877,
+            "cached": 9091072,
+            "output": 29300,
+            "turns": 1
+          },
+          "at": "2026-12-05T05:10:35Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
