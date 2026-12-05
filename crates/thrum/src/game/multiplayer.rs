@@ -447,24 +447,31 @@ pub(super) mod tests {
 
     #[test]
     fn multiplayer_admission_requires_explicit_opt_out_for_queries_and_event_reads() {
-        let illegal = Game::new("Arena")
-            .multiplayer(Multiplayer::players(1..=4))
-            .scene(|scene: &mut Scene| {
-                scene.players().control(reads_crowd);
-            });
-        let error = illegal.check_multiplayer().unwrap_err().to_string();
+        fn illegal() -> Game {
+            Game::new("Arena")
+                .multiplayer(Multiplayer::players(1..=4))
+                .scene(|scene: &mut Scene| {
+                    scene.players().control(reads_crowd);
+                })
+        }
+        fn opt_out() -> Game {
+            Game::new("Arena")
+                .multiplayer(Multiplayer::players(1..=4))
+                .scene(|scene: &mut Scene| {
+                    scene.players().control(reads_crowd).unpredicted();
+                })
+        }
+        let Err(error) = TestMatch::new(illegal) else {
+            panic!("a match cannot predict through Query");
+        };
+        let error = error.to_string();
         assert!(error.contains("Query"), "{error}");
         assert!(error.contains(".unpredicted()"), "{error}");
-        illegal
+        illegal()
             .test()
             .expect("this declaration can still play alone");
 
-        let opt_out = Game::new("Arena")
-            .scene(|scene: &mut Scene| {
-                scene.players().control(reads_crowd).unpredicted();
-            })
-            .multiplayer(Multiplayer::players(2..=2));
-        opt_out.check_multiplayer().expect("explicit opt-out");
+        TestMatch::new(opt_out).expect("match starts with the explicit opt-out");
 
         let reads_events = Game::new("Arena")
             .multiplayer(Multiplayer::players(1..=4))

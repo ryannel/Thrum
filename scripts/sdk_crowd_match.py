@@ -5,6 +5,7 @@ from contextlib import ExitStack
 import json
 from pathlib import Path
 import shutil
+import signal
 import sys
 import tempfile
 from urllib.parse import urlencode
@@ -12,6 +13,7 @@ from urllib.parse import urlencode
 from sdk_outside_game import ROOT, capture, installed, key, process, read_json, run, wait_for
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
+NATIVE_START_TIMEOUT = 720
 
 
 def new_game(tool, log, work, env):
@@ -38,7 +40,7 @@ def template(tool, log, game, env, output):
     (output / "renderer-free-runtime.txt").write_text(portable_tree(log, game, env))
 
 
-def announced(child, log, prefix, timeout=420):
+def announced(child, log, prefix, timeout=NATIVE_START_TIMEOUT):
     def read():
         if child.poll() is not None:
             raise RuntimeError(f"game exited with status {child.returncode}: {log}")
@@ -84,16 +86,48 @@ def confirmed(browser_rows, native_a, native_b):
     raise AssertionError("the three processes did not retain a common confirmed play tick")
 
 
-def read_browser(output):
-    return wait_for(lambda: read_json(output / "chrome-match-trace.json"), "Chrome match trace", timeout=60)
+def browser_result(child, output, file, label):
+    def read():
+        value = file()
+        if not value and child.poll() is not None:
+            raise RuntimeError(f"Chrome driver exited with status {child.returncode}: {output / 'browser-driver.log'}")
+        return value
+    return wait_for(read, label, timeout=60)
 
 
-def wait_for_rows(folder, output, label, predicate, timeout):
+def read_browser(child, output):
+    return browser_result(child, output, lambda: read_json(output / "chrome-match-trace.json"), "Chrome match trace")
+
+
+def wait_for_rows(folder, output, child, label, predicate, timeout):
+    def matching():
+        if child.poll() is not None:
+            raise RuntimeError(f"Mac process exited with status {child.returncode} while waiting for {label}")
+        rows = state_rows(folder)
+        for row in rows.values():
+            if predicate(row):
+                return True
+            for why in ("The match is full.", "This game uses a different rule set.",
+                        "This match uses a different protocol."):
+                if why in row["ui_text"]:
+                    raise RuntimeError(f"{label}: {why}")
+        return False
     try:
-        return wait_for(lambda: any(predicate(row) for row in state_rows(folder).values()), label, timeout=timeout)
+        return wait_for(matching, label, timeout=timeout)
     finally:
         rows = state_rows(folder)
         (output / (folder.name + "-witness.json")).write_text(json.dumps(rows, indent=2) + "\n")
+
+
+def first_drawn_wave(rows):
+    # Native commit witnesses are read before the next submission. The first
+    # Arena endpoint can still carry the previous picture's lobby text.
+    for row in rows:
+        if row["match"]["scene_type"].endswith("::Arena"):
+            for text in row["ui_text"]:
+                if text.startswith("Wave "):
+                    return int(text.split()[1])
+    raise AssertionError("the late joiner did not draw the current wave")
 
 
 def windowed(tool, game, work, env, output, url):
@@ -111,17 +145,17 @@ def windowed(tool, game, work, env, output, url):
         key(host_folder, "down F")
         key(host_folder, "up F")
         (host_folder / "trace.request").write_text("trace")
-        wait_for_rows(host_folder, output, "the host to reach the next wave before joining",
+        wait_for_rows(host_folder, output, host, "the host to reach the next wave before joining",
                       lambda row: "Wave 2" in row["ui_text"], timeout=30)
         peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder, "--join", ticket)
         (peer_folder / "trace.request").write_text("trace")
-        wait_for_rows(peer_folder, output, "second Mac's late join",
-                      lambda row: row["match"]["local_seat"] == 1, timeout=420)
+        wait_for_rows(peer_folder, output, peer, "second Mac's late join",
+                      lambda row: row["match"]["local_seat"] == 1, timeout=NATIVE_START_TIMEOUT)
         chrome = browser(stack, ready_browser(url, ticket), work, output)
-        wait_for(lambda: (output / "chrome-in-play").is_file(), "Chrome's late join", timeout=60)
+        browser_result(chrome, output, lambda: (output / "chrome-in-play").is_file(), "Chrome's late join")
         key(host_folder, "down A")
         key(peer_folder, "down D")
-        trace = read_browser(output)
+        trace = read_browser(chrome, output)
         key(host_folder, "up A")
         key(peer_folder, "up D")
         match = confirmed(trace, state_rows(host_folder), state_rows(peer_folder))
@@ -129,9 +163,7 @@ def windowed(tool, game, work, env, output, url):
         assert trace[0]["match"]["scene_type"].endswith("::Arena")
         native_trace = state_rows(peer_folder)
         for rows in (trace, (native_trace[tick] for tick in sorted(native_trace))):
-            first_play = next(row for row in rows if row["match"]["scene_type"].endswith("::Arena"))
-            wave = next(text for text in first_play["ui_text"] if text.startswith("Wave "))
-            assert int(wave.split()[1]) >= 2, first_play
+            assert first_drawn_wave(rows) >= 2, "the late joiner drew the opening wave"
         before = {hero["seat"]: hero["position"] for hero in trace[0]["match"]["roster"]}
         after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
         assert after[0][0] < before[0][0] and after[1][0] > before[1][0] and after[2][1] > before[2][1], (before, after)
@@ -192,16 +224,19 @@ def serve(tool, game, work, env, output, url):
             host = stack.enter_context(process(host_log, [tool, "serve", "--slot-directory", slots, "--match-trace", tracefile], game, host_env))
             ticket = announced(host, host_log, "Match ticket ")
             assert {"saved": "holding a valid checkpoint", "empty": "empty slot", "newer": "newer save version"}[name] in host_log.read_text()
-            (proof / "match-config.json").write_text(json.dumps({"start": "KeyC" if name == "saved" else "KeyF", "defer": True}))
+            (proof / "match-config.json").write_text(json.dumps({
+                "start": "KeyC" if name == "saved" else "KeyF",
+                "waitForPeerMs": (NATIVE_START_TIMEOUT + 10) * 1000,
+            }))
             chrome = browser(stack, ready_browser(url, ticket), root, proof)
-            wait_for(lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat", timeout=60)
+            browser_result(chrome, proof, lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat")
             peer_folder = root / "peer"
-            native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
+            peer = native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
             (peer_folder / "trace.request").write_text("trace")
-            wait_for_rows(peer_folder, proof, "the Mac to join as seat one",
-                          lambda row: row["match"]["local_seat"] == 1, timeout=420)
+            wait_for_rows(peer_folder, proof, peer, "the Mac to join as seat one",
+                          lambda row: row["match"]["local_seat"] == 1, timeout=NATIVE_START_TIMEOUT)
             (proof / "start-game").touch()
-            rows = read_browser(proof)
+            rows = read_browser(chrome, proof)
             assert chrome.poll() in (None, 0)
             assert rows[0]["match"]["local_seat"] == 0
             assert ("Continue" in rows[0]["ui_text"]) == (name == "saved"), rows[0]
@@ -272,4 +307,10 @@ def passed(revision, mode):
 
 
 if __name__ == "__main__":
+    # The lock runner can stop the proof while its children run in their own
+    # process groups. Unwind the active contexts to stop them as well.
+    def terminate(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, terminate)
     sys.exit(main())

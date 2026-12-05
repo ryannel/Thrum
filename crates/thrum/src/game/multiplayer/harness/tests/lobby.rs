@@ -202,7 +202,12 @@ fn continue_restores_the_host_checkpoint_in_the_starting_scene() {
         if resume {
             table.host().continue_saved().unwrap();
         } else {
-            table.host().start().unwrap();
+            // A physical key arrives in the picture path before the match
+            // admits the Start request on a later tick.
+            table.host().screen().key(Key::F, true);
+            table.host().screen().picture(true).unwrap();
+            table.host().screen().key(Key::F, false);
+            assert!(table.host().in_scene::<Lobby>());
         }
         table.step_for(seconds(0.5)).unwrap();
         assert_eq!(

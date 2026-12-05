@@ -1584,3 +1584,20 @@
   exact and the retained tick horizon unchanged. The SDK can then run just the controller against one
   character's typed columns on that branch. Keep event identity with its emitting player and invocation,
   and keep the predicted branch out of the committed crowd and save slots.
+
+- WP5 follow-up. For WP5.2 and WP5.3, the approved design uses SESSION's predicted
+  controller. `PredictedController::State: Copy` cannot own the SDK's captured resource values, character
+  columns or built level. Both live guests and TestMatch still construct `Client::adaptive` without a
+  predicted controller. The interface change above still needs a SESSION design ruling. An SDK-owned ring
+  would duplicate SESSION's authority over reconciliation, and a digest alone would lose the required
+  exact comparison. Once the seam is available, the SDK also needs to run the same control invocation on
+  isolated state and feed the corrected pose and deduplicated emissions into the screen.
+- The focused Mac rehearsal starts a match with `.unpredicted()` and refuses the same Query controller without
+  it. A late join read Example B's confirmed hop at height 1.345 with a nonzero tilt. Host and peer then read the
+  same landed transform and digest `9d6666853b324069`. Neither check exercises speculative poses or correction.
+  [Focused rehearsal](../../../.orchestrate/evidence/GAME-SDK/WP5/focused-mac-proof.log)
+- The repository gate does not recognize the CLI's named nextest setup as admission for the SDK's feature-gated
+  library tests. Its feature guard asks for `thrum-engine features=multiplayer,dev lib` in the main-tier list,
+  but the shape guard rejects a new entry without a planned item that names it. A planner can approve that
+  admission or recognize the existing named checks. The combined Mac log at `d66cab5db` shows 23 passes
+  in the existing rehearsal suite. [Result](../../../.orchestrate/evidence/GAME-SDK/WP5/post-profile-mac-items.log)

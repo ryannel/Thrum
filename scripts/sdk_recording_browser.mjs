@@ -104,13 +104,13 @@ try {
       const row = await paced();
       return row.match?.local_seat !== null && row.match?.local_seat !== undefined && row;
     }, 'confirmed local match seat');
-    if (config.defer) {
+    if (config.waitForPeerMs) {
       assert(admitted.match.scene_type.endsWith('::Lobby'), admitted);
       await fs.writeFile(path.join(output, 'chrome-in-lobby'), '');
       await waitFor(async () => {
         await paced();
         return fs.stat(path.join(output, 'start-game')).then(() => true, () => false);
-      }, 'both guests in the windowless lobby', 180000);
+      }, 'both guests in the windowless lobby', config.waitForPeerMs);
     }
     if (config.start) {
       await game.key(config.start, true);
@@ -122,7 +122,7 @@ try {
       return row.match?.scene_type.endsWith('::Arena') && row.ui_text.some(text => text.startsWith('Wave ')) && row;
     }, 'first confirmed play picture');
     await fs.writeFile(path.join(output, 'chrome-in-play'), '');
-    const trace = config.defer ? [admitted, initial] : [initial];
+    const trace = config.waitForPeerMs ? [admitted, initial] : [initial];
     await game.key('KeyW', true);
     for (let frame = 0; frame < 90; ++frame) trace.push(await paced());
     await game.key('KeyW', false);
