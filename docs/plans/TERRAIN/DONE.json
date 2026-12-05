@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk from the riverbed to a mountain overlook",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [
         "SIM-3D:WP3",
         "CONTENT-LOOP:WP9"
@@ -63,7 +63,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "Commission a cooked terrain material path that adds lighting detail to the near rock without changing the fine triangles used for contact.",
+        "work": {
+          "commit": "9adc218736f953306df38a47768cf04bc465e86e",
+          "branch": "build/terrain-d3d6d530",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/TERRAIN/WP1-handoff.md"
+      }
     },
     {
       "id": "WP2",
