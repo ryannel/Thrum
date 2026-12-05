@@ -1,6 +1,28 @@
 {
   "module": "TERRAIN",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/TERRAIN/design-review.md",
+    "commit": "11ade97a4a1142bd5c2c06f0c5e97c3fb5e9872e",
+    "hash": "fa0ad5dabbd320e5de52e789d3b5ccb6797da7f84fa3d6be3e195250a6c8b684",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 84860,
+      "cached": 1326080,
+      "output": 5528,
+      "turns": 1
+    },
+    "at": "2026-12-05T08:45:56Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "944e6419b45f045c4d2a5aa8fd5f47e69453e9de80b45e72f14b81ab875fef4c",
