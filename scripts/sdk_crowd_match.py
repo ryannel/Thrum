@@ -2,6 +2,7 @@
 """Prove the installed multiplayer template and its ticketed Mac and Chrome routes."""
 import argparse
 from contextlib import ExitStack
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -48,12 +49,16 @@ def announced(child, log, prefix, timeout=NATIVE_START_TIMEOUT):
     return wait_for(read, prefix, timeout=timeout)
 
 
-def native_window(stack, tool, log, game, env, trace, *action):
+def native_process(stack, log, game, env, trace, command, flag_prefix=""):
     trace.mkdir()
     slots = trace / "slots"
     slots.mkdir()
-    return stack.enter_context(process(log, ["/usr/bin/caffeinate", "-di", tool, "run", *action,
-                                               "--proof-window", trace, "--slot-directory", slots], game, env))
+    return stack.enter_context(process(log, ["/usr/bin/caffeinate", "-di", *command,
+        f"--{flag_prefix}proof-window", trace, f"--{flag_prefix}slot-directory", slots], game, env))
+
+
+def native_window(stack, tool, log, game, env, trace, *action):
+    return native_process(stack, log, game, env, trace, [tool, "run", *action])
 
 
 def browser(stack, url, work, output):
@@ -209,6 +214,7 @@ def serve(tool, game, work, env, output, url):
     save = work / "source.save"
     run(log, ["cargo", "test", "--locked", "--lib", "save_fixture_when_requested"], game,
         dict(env, THRUM_MATCH_TEST_SAVE=str(save)))
+    guest_binary = work / "mac-guest"
     for name in ("saved", "empty", "newer"):
         root, proof = work / name, output / name
         root.mkdir()
@@ -232,10 +238,22 @@ def serve(tool, game, work, env, output, url):
             chrome = browser(stack, ready_browser(url, ticket), root, proof)
             browser_result(chrome, proof, lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat")
             peer_folder = root / "peer"
-            peer = native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
+            if name == "saved":
+                peer = native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
+            else:
+                peer = native_process(stack, proof / "mac-peer.log", game, env, peer_folder,
+                                      [guest_binary, "--thrum-join", ticket], flag_prefix="thrum-")
             (peer_folder / "trace.request").write_text("trace")
             wait_for_rows(peer_folder, proof, peer, "the Mac to join as seat one",
                           lambda row: row["match"]["local_seat"] == 1, timeout=NATIVE_START_TIMEOUT)
+            if name == "saved":
+                # Preserve the admitted windowed binary before the subsequent
+                # `thrum serve` builds replace the same Cargo bin with the
+                # renderer-free build. Every case gets a new Mac process.
+                shutil.copy2(Path(env["CARGO_TARGET_DIR"]) / "debug" / game.name, guest_binary)
+                with guest_binary.open("rb") as binary:
+                    digest = hashlib.file_digest(binary, "sha256").hexdigest()
+                (output / "mac-guest-sha256.txt").write_text(digest + "\n")
             (proof / "start-game").touch()
             rows = read_browser(chrome, proof)
             assert chrome.poll() in (None, 0)
