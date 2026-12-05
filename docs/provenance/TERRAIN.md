@@ -16,6 +16,7 @@ states the licence. The [National Map elevation image service](https://elevation
 supplied a float32 TIFF on 5 December 2026. Its UTM 11N bounding box was
 `267000,4176000,279000,4186000`, sampled bilinearly at 8 m as a 1500 × 1250 image.
 The TIFF SHA-256 was `5016393fefe15e93c7bd8ea376ef478eca413ae4c7f70f5290cdda5238b2ecae`.
+Map services and data available from U.S. Geological Survey, National Geospatial Program.
 
 The checked-in relief is the retainable source, so cooking needs no network or TIFF tool.
 Its SHA-256 is `07e7f614896c76771124a44a3b8d4ca83e494967bc664eade9c359a5d551e60b`.
