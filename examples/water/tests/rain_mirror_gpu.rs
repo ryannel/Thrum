@@ -156,12 +156,11 @@ mod oracle {
         (map, wet)
     }
 
-    #[test]
     #[expect(
         clippy::cast_possible_truncation,
         reason = "axis-aligned fixture levels in GPU metres"
     )]
-    fn sheltered_dry_paving_cannot_take_a_submitted_puddle_slot() {
+    pub(super) fn check_sheltered_slot() {
         let Some(gpu) =
             thrum_test_support::gpu("rain yard shelter ranking", Some(wgpu::Backend::Metal))
         else {
@@ -412,5 +411,11 @@ fn the_lower_mirror_keeps_the_posts_foot_and_the_film_keeps_the_wall() {
         return;
     };
     oracle::check(&gpu);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn sheltered_dry_paving_cannot_take_a_submitted_puddle_slot() {
+    oracle::check_sheltered_slot();
 }
 }

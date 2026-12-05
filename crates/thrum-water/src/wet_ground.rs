@@ -6,8 +6,6 @@ use thrum_water_model::{CanopyGrid, Map, NO_HOLLOW};
 
 mod mirror;
 mod shore;
-#[cfg(test)]
-pub(crate) use mirror::design_size_test_field;
 pub(super) use mirror::{FilmIndex, MirrorFilm};
 use shore::ShoreLayout;
 
@@ -499,4 +497,23 @@ fn append_canopy(
         (upper[1] as f64 + half) as f32,
     ];
     Some(())
+}
+
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use super::{ADMISSION_ROW, HEADER};
+
+    pub(crate) fn design_size_test_field() -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+        let mut rows = vec![[0.0; 4]; 256];
+        rows[2] = [0.0, 0.0, 0.05, 800.0];
+        rows[3] = [256.0, 800.0, 0.0, 0.0];
+        rows[HEADER] = [0.001, 0.2, 0.5, 0.0];
+        rows[HEADER + 2][0] = 0.001;
+        rows[ADMISSION_ROW][2] = 1.0;
+        (rows, vec![[0.0, -1.0, 0.0, 0.0]; 800 * 800])
+    }
+
+    pub(crate) fn set_open_surface(rows: &mut [[f32; 4]], surface: f32) {
+        rows[HEADER + 2][0] = surface;
+    }
 }

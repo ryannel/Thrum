@@ -123,12 +123,9 @@ fn a_wall_shadows_the_direct_sun_at_both_water_heights() {
         );
         rig.host.set_scene_contribution(Box::<witness::Probe>::default()).expect("prepare lent Sun witness");
         let (_, image) = rig.scene_colour();
-        [20, 70].map(|y| {
-            let start = y * extent[0] as usize;
-            image[start..start + extent[0] as usize]
-                .iter()
-                .map(|pixel| [pixel[0], pixel[1]])
-                .collect::<Vec<_>>()
+        let split = image.len() / 2;
+        [&image[..split], &image[split..]].map(|scan| {
+            scan.iter().map(|pixel| [pixel[0], pixel[1]]).collect::<Vec<_>>()
         })
     };
     let clear = render(false);
@@ -140,11 +137,15 @@ fn a_wall_shadows_the_direct_sun_at_both_water_heights() {
                 (0.01..0.99).contains(&fraction)
             }).count()
         };
-        assert!(penumbra(1) > penumbra(0), "the filtered caster edge did not widen");
+        assert!(
+            penumbra(1) > penumbra(0),
+            "samples in penumbra: point {}, footprint {}",
+            penumbra(0), penumbra(1)
+        );
         for filter in 0..2 {
-            assert!(clear[26][filter] > 0.0 && clear[120][filter] > 0.0);
-            assert!(shaded[26][filter] < clear[26][filter] * 0.01, "full shadow changed");
-            assert_eq!(shaded[120][filter].to_bits(), clear[120][filter].to_bits(), "lit half changed");
+            assert!(clear[1200][filter] > 0.0 && clear[6000][filter] > 0.0);
+            assert!(shaded[1200][filter] < clear[1200][filter] * 0.01, "full shadow changed");
+            assert_eq!(shaded[6000][filter].to_bits(), clear[6000][filter].to_bits(), "lit half changed");
         }
     }
 }

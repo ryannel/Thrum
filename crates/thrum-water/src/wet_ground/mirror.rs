@@ -18,17 +18,6 @@ pub(in crate::wet_ground) struct Ground<'a> {
 
 pub(crate) struct MirrorFilm<'a>(Ground<'a>);
 
-#[cfg(test)]
-pub(crate) fn design_size_test_field() -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
-    let mut rows = vec![[0.0; 4]; 256];
-    rows[2] = [0.0, 0.0, 0.05, 800.0];
-    rows[3] = [256.0, 800.0, 0.0, 0.0];
-    rows[HEADER] = [0.001, 0.2, 0.5, 0.0];
-    rows[HEADER + 2][0] = 0.001;
-    rows[ADMISSION_ROW][2] = 1.0;
-    (rows, vec![[0.0, -1.0, 0.0, 0.0]; 800 * 800])
-}
-
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

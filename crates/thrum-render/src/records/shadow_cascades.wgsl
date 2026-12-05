@@ -11,6 +11,12 @@ struct ShadowCascades {
     horizon: vec4<f32>,
 }
 
+const SUN_OUTLINE_PHASES = array(
+    vec2(SUN_OUTLINE_X1, SUN_OUTLINE_Y1),
+    vec2(SUN_OUTLINE_X2, SUN_OUTLINE_Y2),
+    vec2(SUN_OUTLINE_X3, SUN_OUTLINE_Y3),
+);
+
 struct ShadowChoice {
     layer: u32,
     blend: f32,

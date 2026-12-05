@@ -372,12 +372,6 @@ fn filter_outline(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32,
 
 // The first layer owns the projection and blocker search. Integrate each
 // shifted outline in that same coordinate system before averaging coverage.
-const SUN_OUTLINE_PHASES = array(
-    vec2(SUN_OUTLINE_X1, SUN_OUTLINE_Y1),
-    vec2(SUN_OUTLINE_X2, SUN_OUTLINE_Y2),
-    vec2(SUN_OUTLINE_X3, SUN_OUTLINE_Y3),
-);
-
 fn filtered_shadow(index: u32, receiver: CascadeReceiver, size: f32, radius: f32,
     lower: f32, upper: f32) -> f32 {
     var visible = filter_outline(index, receiver, size, radius, lower, upper, vec2(0.0));

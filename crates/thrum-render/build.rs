@@ -29,16 +29,12 @@ fn emit(out: &std::path::Path, name: &str, integers: &[(&str, u32)], floats: &[(
     std::fs::write(out.join(name), prelude).expect("write WGSL prelude");
 }
 
-fn emit_scene_shadows(out: &std::path::Path, shader_tangent: f32) {
+fn emit_sun_cascade_layout(out: &std::path::Path) {
     emit(
         out,
-        "scene_shadows.wgsl",
+        "sun_cascade_layout.wgsl",
+        &[("SUN_CASCADE_COUNT", SUN_CASCADE_COUNT)],
         &[
-            ("SHADOW_HEIGHT_LAYER", SHADOW_HEIGHT_LAYER),
-            ("SHADOW_HEIGHT_SIZE", SHADOW_HEIGHT_SIZE),
-        ],
-        &[
-            ("SUN_TAN_RADIUS", shader_tangent),
             ("SUN_OUTLINE_RADIUS", SUN_OUTLINE_RADIUS),
             (
                 "SUN_OUTLINE_X1",
@@ -127,12 +123,7 @@ fn main() {
         ],
         &[],
     );
-    emit(
-        &out,
-        "sun_cascade_layout.wgsl",
-        &[("SUN_CASCADE_COUNT", SUN_CASCADE_COUNT)],
-        &[],
-    );
+    emit_sun_cascade_layout(&out);
     // Preserve the original shader's rounding to nine decimal places before
     // conversion to f32. The CPU shadow fit uses the unrounded tangent.
     let sun_tangent = f64::from(SUN_ANGULAR_RADIUS).tan();
@@ -141,7 +132,15 @@ fn main() {
         reason = "The shader constant is f32"
     )]
     let shader_tangent = ((sun_tangent * 1e9).round() / 1e9) as f32;
-    emit_scene_shadows(&out, shader_tangent);
+    emit(
+        &out,
+        "scene_shadows.wgsl",
+        &[
+            ("SHADOW_HEIGHT_LAYER", SHADOW_HEIGHT_LAYER),
+            ("SHADOW_HEIGHT_SIZE", SHADOW_HEIGHT_SIZE),
+        ],
+        &[("SUN_TAN_RADIUS", shader_tangent)],
+    );
     for (file, name, size) in [
         ("history.wgsl", "HISTORY_WORKGROUP", HISTORY_WORKGROUP),
         (

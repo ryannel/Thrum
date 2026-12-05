@@ -15,8 +15,13 @@ struct Output {
 }
 
 @fragment fn fragment(input: VertexOutput) -> Output {
-    let x = mix(-1.5, 1.5, input.uv.x);
-    let surface = select(-0.15, 0.0, input.uv.y >= 0.5);
+    // Each half of the 160 by 90 target is one dense line across the
+    // caster, at one receiver height. The scan does not assume the raster
+    // puts the projected shadow edge at a particular world coordinate.
+    let pixel = vec2<u32>(input.clip.xy);
+    let sample = (pixel.y % 45u) * 160u + pixel.x;
+    let x = -1.5 + 3.0 * (f32(sample) + 0.5) / 7200.0;
+    let surface = select(0.0, -0.15, pixel.y >= 45u);
     let point = vec3(x, surface, 0.0);
     let direct = point_sun_visibility(point) * 0.6;
     let resolved = point_sun_visibility_footprint(point) * 0.6;

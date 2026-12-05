@@ -532,7 +532,7 @@ mod tests {
             },
         )
         .expect("prepared map");
-        let (mut rows, mut field) = crate::wet_ground::design_size_test_field();
+        let (mut rows, mut field) = crate::wet_ground::fixtures::design_size_test_field();
         #[expect(
             clippy::cast_possible_truncation,
             reason = "packed wetness uses GPU metres"
@@ -578,7 +578,7 @@ mod tests {
         let raised = hollow_receivers(&map, &higher);
         assert!(bands.prepare(&map, &raised, &higher, 1.7, None, Some(&film)));
         assert!((bands.levels[0].height + 0.08).abs() < 0.001);
-        rows[9][0] = 0.0;
+        crate::wet_ground::fixtures::set_open_surface(&mut rows, 0.0);
         let dry = MirrorFilm::new(&rows, &field).expect("retained field after drying");
         assert!(bands.prepare(&map, &raised, &higher, 1.7, None, Some(&dry)));
         assert_eq!(bands.levels.len(), 1);

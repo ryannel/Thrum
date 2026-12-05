@@ -14,7 +14,18 @@ fn point_sun_cascade(index: u32, point: vec3<f32>, filter_footprint: bool) -> f3
     let extent = vec2<f32>(textureDimensions(shadow_maps));
     let pixel = uv * extent - 0.5;
     if filter_footprint {
-        return point_sun_footprint(pixel, extent, index, p.z + bias, gradient / extent);
+        let depth_gradient = gradient / extent;
+        var coverage = point_sun_footprint(pixel, extent, index, p.z + bias, depth_gradient, vec2(0.0));
+        if shadows.cascade_metrics[index].x > SUN_OUTLINE_RADIUS { return coverage; }
+        // Integrate the same shifted rasters that keep the opaque receiver's
+        // low-Sun shadow edge continuous. Filtering one raster cannot recover
+        // caster coverage that it missed altogether.
+        let first = u32(shadows.profile.w) + 3u * index;
+        for (var sample = 0u; sample < 3u; sample++) {
+            coverage += point_sun_footprint(pixel, extent, first + sample,
+                p.z + bias, depth_gradient, SUN_OUTLINE_PHASES[sample]);
+        }
+        return coverage * 0.25;
     }
     let first = floor(pixel);
     let blend = fract(pixel);
@@ -35,9 +46,9 @@ fn point_sun_cascade(index: u32, point: vec3<f32>, filter_footprint: bool) -> f3
 // receiver. Use the same plane-corrected comparison at every tap. A
 // deeper caster on the bank must not become a shadow on the water.
 fn point_sun_footprint(pixel: vec2<f32>, extent: vec2<f32>, layer: u32,
-                       at_receiver: f32, gradient: vec2<f32>) -> f32 {
-    let first = floor(pixel);
-    let fraction = pixel - first;
+                       at_receiver: f32, gradient: vec2<f32>, phase: vec2<f32>) -> f32 {
+    let first = floor(pixel - phase);
+    let fraction = pixel - phase - first;
     // A shadow texel covers a range of depths on a horizontal receiver.
     // Integrate that interval as well as the spatial taps: a rising sheet
     // must not flip the whole comparison when it crosses one terrain texel.
@@ -47,7 +58,7 @@ fn point_sun_footprint(pixel: vec2<f32>, extent: vec2<f32>, layer: u32,
         for (var x = -1; x <= 2; x++) {
             let offset = vec2(f32(x), f32(y));
             let texel = clamp(first + offset, vec2(0.0), extent - 1.0);
-            let plane_depth = at_receiver + dot(gradient, texel - pixel);
+            let plane_depth = at_receiver + dot(gradient, texel + phase - pixel);
             let caster = textureLoad(shadow_maps, vec2<i32>(texel), i32(layer), 0);
             let weight = max(vec2(0.0), 2.0 - abs(offset - fraction));
             let coverage = smoothstep(-half_depth, half_depth, plane_depth - caster);
@@ -65,7 +76,7 @@ fn point_sun_height(point: vec3<f32>, filter_footprint: bool) -> f32 {
     let depth = shadows.horizon.x * point.y + shadows.horizon.y;
     if filter_footprint {
         let extent = vec2(f32(SHADOW_HEIGHT_SIZE));
-        return point_sun_footprint(uv * extent - 0.5, extent, SHADOW_HEIGHT_LAYER, depth, vec2(0.0));
+        return point_sun_footprint(uv * extent - 0.5, extent, SHADOW_HEIGHT_LAYER, depth, vec2(0.0), vec2(0.0));
     }
     let caster = textureLoad(shadow_maps, vec2<i32>(uv * f32(SHADOW_HEIGHT_SIZE)),
         i32(SHADOW_HEIGHT_LAYER), 0);
