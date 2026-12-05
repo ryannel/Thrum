@@ -1,3 +1,8 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rule and frame parameters are passed by value"
+)]
+
 use thrum::{RulesModule, TestGame, prelude::*};
 
 const OTHER: Slot = Slot::new("other");

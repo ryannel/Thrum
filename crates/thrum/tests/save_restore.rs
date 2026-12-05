@@ -1,3 +1,8 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rule and frame parameters are passed by value"
+)]
+
 use thrum::{TestGame, TestSetup, prelude::*};
 
 #[derive(Scene, Default)]
@@ -90,7 +95,7 @@ fn resume(
         read.long = run.long;
         read.cooldown = run.cooldown;
         if run.converted {
-            read.ordinary += 100
+            read.ordinary += 100;
         }
     }
 }

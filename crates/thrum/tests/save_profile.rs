@@ -1,3 +1,8 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rule parameters are passed by value"
+)]
+
 use thrum::{RulesModule, prelude::*};
 
 const BEST: Slot = Slot::new("best");
