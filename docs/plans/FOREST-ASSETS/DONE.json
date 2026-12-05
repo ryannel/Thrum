@@ -12,9 +12,9 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "Stage a CC0 forest-floor material, rock and deadwood from exact pins and inspect them in a lit proving-ground scene.",
+          "statement": "In the restored CC0 bank kit, the rock and deadwood sit naturally on the forest-floor material when placed using the kit's scale and contact plane.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the kit read as part of one forest bank at walking distance? 2. Do contact, roughness and texture scale survive morning and grazing light? 3. Does the cleanly restored native and browser kit match the accepted selection?",
+          "inspect": "Run the cleanly staged kit on Mac at walking distance. Place the rock and deadwood at unit scale with local y = 0 on the bank surface, using only the kit convention. Inspect T2 fixed and realtime views in morning and grazing light. 1. Do the floor, rock and deadwood read as one forest bank? 2. Do both props sit naturally against the soil at that placement? 3. Do the restored forms, roughness and texture scale match the accepted kit?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -22,9 +22,9 @@
         },
         {
           "id": "WP1.2",
-          "statement": "Stage a CC0 forest-floor material, rock and deadwood from exact pins and inspect them in a lit proving-ground scene.",
+          "statement": "In the restored CC0 bank kit, the rock and deadwood sit naturally on the forest-floor material when placed using the kit's scale and contact plane.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the kit read as part of one forest bank at walking distance? 2. Do contact, roughness and texture scale survive morning and grazing light? 3. Does the cleanly restored native and browser kit match the accepted selection?",
+          "inspect": "Run the cleanly staged kit on hardware Chrome at walking distance. Place the rock and deadwood at unit scale with local y = 0 on the bank surface, using only the kit convention. Inspect T2 fixed and realtime views in morning and grazing light. 1. Do the floor, rock and deadwood read as one forest bank? 2. Do both props sit naturally against the soil at that placement? 3. Do the restored forms, roughness and texture scale match the accepted kit?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -32,9 +32,9 @@
         },
         {
           "id": "WP1.3",
-          "statement": "A clean staged package verifies its full rights and hash closure before replacement.",
+          "statement": "The accepted native and web pins survive each of three invalid replacement deliveries.",
           "target": "mac-metal",
-          "ask": "Restore the selected inputs and products by identity. Remove one dependency, substitute bytes, then mark one source redistribution-limited. Is each bad delivery refused before displacing the last accepted pin, including the web bundle?",
+          "ask": "Start each case from a valid, restored kit. For a missing dependency, substituted bytes under the recorded hash, and a source with insufficient redistribution rights, does publication refuse that case and keep the accepted pin usable on both targets?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -53,9 +53,9 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "Compare distinct replacement crown structures and the rejected library form from below, alongside and at skyline distance in the engine.",
+          "statement": "The staged plant family retains its character from the understory at walking distance to the relit spruce and fir crowns seen from above.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Would the selected spruce and fir belong in a shipped forest? 2. Do tips, branching gaps and silhouettes distinguish species and avoid the rejected crown shape? 3. Do the lighter geometry and baked far views retain each chosen form when exchanged at the same projected size?",
+          "inspect": "Run the staged family on Mac and inspect T2 fixed and realtime views at normal viewing size. 1. At walking distance, do the trees and selected understory read together as a layered forest? 2. From below and alongside, do the spruce and fir leaders, branch gaps and tips distinguish them from each other and the rejected library crown? 3. Against the skyline and looking down from the overlook, select full geometry, reduced geometry and the baked view at equal projected size. Does each preserve the chosen crown's outline and gaps? 4. In each fixed view, move the Sun to the opposite side. Does the lit side of the baked crown shift with the full crown while its form holds?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -63,9 +63,9 @@
         },
         {
           "id": "WP2.2",
-          "statement": "Compare distinct replacement crown structures and the rejected library form from below, alongside and at skyline distance in the engine.",
+          "statement": "The staged plant family retains its character from the understory at walking distance to the relit spruce and fir crowns seen from above.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Would the selected spruce and fir belong in a shipped forest? 2. Do tips, branching gaps and silhouettes distinguish species and avoid the rejected crown shape? 3. Do the lighter geometry and baked far views retain each chosen form when exchanged at the same projected size?",
+          "inspect": "Run the staged family on hardware Chrome and inspect T2 fixed and realtime views at normal viewing size. 1. At walking distance, do the trees and selected understory read together as a layered forest? 2. From below and alongside, do the spruce and fir leaders, branch gaps and tips distinguish them from each other and the rejected library crown? 3. Against the skyline and looking down from the overlook, select full geometry, reduced geometry and the baked view at equal projected size. Does each preserve the chosen crown's outline and gaps? 4. In each fixed view, move the Sun to the opposite side. Does the lit side of the baked crown shift with the full crown while its form holds?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -73,9 +73,9 @@
         },
         {
           "id": "WP2.3",
-          "statement": "The chosen crowns, wind weights, LODs, impostor views and understory sources are pinned and recoverable.",
+          "statement": "Restoring the licensed plant family reproduces the selected cooked crowns, understory and readable wind weights for both targets.",
           "target": "mac-metal",
-          "ask": "Follow the selected assets from package IDs and source hashes through their scripted Blender bake. Are the old and new pins available and are source recovery and licence recorded for each?",
+          "ask": "Trace the old and selected pins, source licences and a clean restore of the selected masters through the Blender recipe and cook. Do the resulting native and web products match the family pins for the full and reduced crowns, impostor views (base colour, coverage, depth and normals), understory and paired masks, with the authored root, trunk or stem, and tip weights readable at the corresponding cooked mesh UVs?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
