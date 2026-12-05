@@ -11,4 +11,14 @@ Cooked draw paths and surface materials belong to G5 under
 
 Use the [authored rock witness](DESIGN.md#wp2-shading-normals-on-cooked-rock) in a small ordinary cooked scene on main. The terrain handoff identifies a CC0 rock-face scan with pinned inputs suitable for baking the witness. [Scan and provenance](../../../.orchestrate/evidence/TERRAIN/WP1/ledge-scree/README.md)
 
+Once CONTENT-LOOP WP11 supplies the texture binding, use one hooked rock placement for the three near views on Mac and hardware Chrome. Keep the camera, grazing Sun and detail texture fixed.
+
+| Placement binding | What to compare in the same near view |
+| --- | --- |
+| Authored scale and strength | Use the known face span to read the distance in metres between repeats of an identifiable ridge. |
+| Double metres per repeat, keep authored strength | The distance between repeats of that ridge doubles. |
+| Restore authored scale, lower strength to a smaller positive value | The ridge returns to its original spacing and position, with weaker relief lighting. |
+
+For WP2.3, follow the shader selected for that detail-enabled placement from the G6 hook to shared lighting. Its base colour and roughness must reach the light step together with its perturbed normal. [WP2 acceptance items](DONE.json)
+
 TERRAIN WP1 owns the valley integration and its final walk. The witness and the material binding can be built independently of the unmerged terrain branch.
