@@ -24,7 +24,7 @@ pub(crate) fn run(
     command: &GameCommand,
     output: &Path,
     digest: &str,
-    browser: Option<&std::ffi::OsStr>,
+    browser: &tools_page::Browser,
 ) -> Result<()> {
     let dev = development(cargo, command);
     if command.mode == Mode::Web {
@@ -153,6 +153,7 @@ pub(super) fn agent_game(
         let child = Command::new(chrome)
             .arg(format!("--user-data-dir={}", profile.display()))
             .args([
+                "--headless=new",
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--window-size=960,640",
@@ -170,7 +171,14 @@ pub(super) fn agent_game(
             _session: session,
         })
     } else {
-        let tools = tools_page::Server::start(cargo.directory, false, None)?;
+        let tools = tools_page::Server::start(
+            cargo.directory,
+            false,
+            &tools_page::Browser {
+                unattended: true,
+                ..tools_page::Browser::default()
+            },
+        )?;
         let child = native(
             cargo,
             command,
@@ -241,6 +249,9 @@ fn native(
         if let Some(resume) = resume {
             launch.arg("--thrum-entry-in").arg(resume);
         }
+    }
+    if command.mcp {
+        launch.env("THRUM_BACKGROUND", "1");
     }
     if command.mode == Mode::Offscreen || command.mcp {
         launch

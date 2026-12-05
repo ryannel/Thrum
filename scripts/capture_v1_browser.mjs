@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Exact submitted canvas records. Packaging and elapsed-time inspection use the saved timeline.
+import {openBackground} from './background_launch.mjs';
 import fs from 'node:fs/promises';
 import { loadavg } from 'node:os';
 import path from 'node:path';
@@ -270,8 +271,8 @@ try {
   manifest.flags = [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-crashpad-for-testing', '--disable-component-update', '--window-size=1280,1100', 'about:blank'];
   if (spriteField) manifest.flags.splice(-1, 0, '--disable-renderer-backgrounding', '--disable-background-timer-throttling');
   control = await openLauncherControl();
-  const wrapper = spawn('/usr/bin/open', ['-n', '-W', bundle, '--args', output, '--owned',
-    String(control.port), control.token, profile, args.chrome, ...manifest.flags], { stdio: 'ignore' });
+  const wrapper = spawn('/usr/bin/open', openBackground(bundle, output, '--owned',
+    String(control.port), control.token, profile, args.chrome, ...manifest.flags), { stdio: 'ignore' });
   wrapper.once('error', error => { launchError = error; });
   wrapper.unref();
   const browserReady = async () => {

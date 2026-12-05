@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Verify the presentation path on its named target."""
+import background_launch
+
 import argparse
 import hashlib
 import json
@@ -41,6 +43,8 @@ def check_pixels(raw, extent):
 def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
     env = {key: value for key, value in os.environ.items() if not key.startswith("THRUM_")}
     env.update(CARGO_TARGET_DIR=str(ROOT / "target"), RUSTC_WRAPPER="")
+    env.update({key: os.environ[key] for key in ("THRUM_BACKGROUND", "THRUM_DISPLAY") if key in os.environ})
+    env = background_launch.environment(env)
     env.update(build_env or {})
     package = "crowd-2d-view" if crowd else "v1-game"
     targets = ["-p", package, "--bin", package]
@@ -66,6 +70,8 @@ def mac_extent(output):
             arm.mkdir()
             launch = dict(env, THRUM_RECIPE=recipe, THRUM_V1_FRAMES="12", THRUM_MAC_PATTERN="1",
                           THRUM_MAC_EXTENT_PROOF=str(arm), THRUM_MAC_EXTENT_WINDOW=setting)
+            if setting == "fullscreen":
+                launch = background_launch.attended(launch, built_in=True)
             run("/usr/bin/caffeinate", "-d", "-i", "-u", str(binary), env=launch, timeout=90)
             window = json.loads((arm / "window.json").read_text())
             submission = json.loads((arm / "submitted.json").read_text())

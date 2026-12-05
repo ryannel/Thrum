@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 
+import background_launch
 import session_sockets as sockets
 import sim2d_conformance as conformance
 
@@ -46,24 +47,93 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+class CoveredWindow(RuntimeError):
+    def __init__(self, peer, state):
+        self.peer = peer
+        self.state = state
+        super().__init__(f"deferred: {peer} window {state['number']} (PID {state['pid']}) "
+                         f"fully covered on display {state['display']}")
+
+
 class WindowMatch(sockets.Match):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.windows = {}
+        self.measured = {}
+        self.launches = {}
+
+    def launch_native(self, peer, arguments, stderr):
+        env = background_launch.environment()
+        path = stderr.with_suffix(".window.jsonl")
+        if env["THRUM_BACKGROUND"] == "1":
+            env["THRUM_WINDOW_REPORT"] = str(path)
+            self.windows[peer] = sockets.Log(path)
+        # caffeinate is scoped to the complete proof, not another foreground app.
+        process = self.process([self.programs[sockets.MAC], *arguments], stderr, env=env)
+        self.launches[peer] = process.pid
+        return process
+
+    def current_visibility(self, peer):
+        report = self.windows[peer]
+        baseline = report.events("game")
+        settled = report.events("settled")
+        if not (baseline and settled):
+            return None
+        number = baseline[0]["number"]
+        states = [row for row in report.read() if row["number"] == number
+                  and row["time"] >= settled[0]["time"] and row["event"] in ("settled", "occlusion")]
+        state = states[-1]
+        if state["pid"] != self.launches[peer] or state["display"] is None or not state["ordered"]:
+            raise RuntimeError(f"{peer} missing its ordered native window: {state}")
+        if not state["visible"]:
+            raise CoveredWindow(peer, state)
+        return state
+
+    def watch_visibility(self):
+        for peer, initial in self.measured.items():
+            for row in self.windows[peer].events("occlusion"):
+                if (row["number"] == initial["number"] and row["time"] >= initial["time"]
+                        and not row["visible"]):
+                    raise CoveredWindow(peer, row)
+
+    def wait(self, name, test, seconds=75):
+        def check():
+            self.watch_visibility()
+            return test()
+        return super().wait(name, check, seconds)
+
+    def admit(self, peer):
+        if peer in self.windows:
+            return self.wait(f"{peer} window visibility", lambda: self.current_visibility(peer), 30)
+        return None
+
     def launch_host(self):
         self.directory.mkdir()
-        self.process(["caffeinate", "-d", "-i", self.programs[sockets.MAC], "window-host",
-                      self.host.path, self.output / "host-control", self.ticks], self.output / "host.stderr")
+        self.launch_native("host", ["window-host", self.host.path, self.output / "host-control", self.ticks],
+                           self.output / "host.stderr")
+        self.admit("host")
         self.config = self.wait("Mac host window and ticket", lambda: self.host.events("host"), 30)[0]
 
     def spawn(self, peer):
         if peer.target == sockets.CHROME:
-            command = ["caffeinate", "-d", "-i", "node", "scripts/session_socket_browser.mjs",
+            command = ["node", "scripts/session_socket_browser.mjs",
                        peer.output / "chrome", self.programs[sockets.CHROME], peer.log.path,
                        peer.output / "control", peer.output / "page", peer.ticket,
                        self.config["bodies"], "seeded", "windowed"]
+            peer.process = self.process(command, peer.output / "peer.stderr",
+                                        env=background_launch.environment())
         else:
             capture = peer.output / "control" if self.capture else "-"
-            command = ["caffeinate", "-d", "-i", self.programs[sockets.MAC], "window-client",
-                       peer.ticket, peer.log.path, capture]
-        peer.process = self.process(command, peer.output / "peer.stderr")
+            peer.process = self.launch_native("client", ["window-client", peer.ticket, peer.log.path, capture],
+                                              peer.output / "peer.stderr")
+            self.admit("client")
+
+    def start(self):
+        # Refresh both receipts immediately before releasing the lobby. Keep the
+        # event stream from that point, including brief coverage between polls.
+        self.measured = {peer: self.current_visibility(peer) for peer in self.windows}
+        self.watch_visibility()
+        super().start()
 
     def tick(self):
         advances = self.host.events("advance")
@@ -96,7 +166,8 @@ def proof(target, scenario, output, motion):
     provenance = conformance.identity()
     match = WindowMatch(stage / "match", artifacts, 2_000, TICKS, listen=True)
     match.capture = motion
-    subprocess.run(["caffeinate", "-u", "-t", "1"], check=True)
+    subprocess.run(["caffeinate", "-u", "-t", "3"], check=True)
+    display = subprocess.Popen(["caffeinate", "-d", "-i", "-w", str(os.getpid())])
     print(f"Windowed {target} {scenario or 'steady'} in {stage}", flush=True)
     try:
         match.launch_host()
@@ -106,8 +177,17 @@ def proof(target, scenario, output, motion):
         match.wait("replica Playing", peer.playing, 25)
         run_events(match, peer, scenario, motion)
         match.finish([peer])
+    except CoveredWindow as error:
+        print(json.dumps({"result": "deferred", "reason": str(error), "peer": error.peer,
+                          "window": error.state, "pids": match.launches, "records": str(match.output),
+                          "host_started": bool(match.host.events("start"))}), flush=True)
+        raise
     finally:
-        match.close()
+        try:
+            match.close()
+        finally:
+            display.terminate()
+            display.wait(timeout=5)
     row = validate(match, peer, scenario)
     if motion:
         capture = peer.log.events("capture_finished")[-1]

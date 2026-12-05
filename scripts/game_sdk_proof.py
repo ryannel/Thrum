@@ -1,4 +1,6 @@
 """GAME-SDK 2D work-package probes, invoked by the retained evidence drivers."""
+import background_launch
+
 import hashlib
 import json
 import os
@@ -26,7 +28,7 @@ EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP3"
 
 
 def command(output, arguments, directory, *expected, refused=False, env=None, transient=None):
-    initial = cargo_environment()
+    initial = background_launch.environment(cargo_environment())
     initial.update(CARGO_TARGET_DIR=str(ROOT / "target"), CARGO_INCREMENTAL="0")
     if env:
         initial.update(env)
@@ -286,9 +288,8 @@ def offscreen():
         image = EVIDENCE / "rockfall-offscreen.png"
         witness = EVIDENCE / "rockfall-offscreen.json"
         cargo = shutil.which("cargo", path=environment["PATH"])
-        command(log, ["/usr/bin/open", "-n", "-W", bundle, "--args",
-                      proof, cargo, ROOT / "examples" / "rockfall", environment["PATH"],
-                      "play", "--shot", image, "--shot-witness", witness], ROOT)
+        command(log, background_launch.open_background(bundle, proof, cargo, ROOT / "examples" / "rockfall",
+                      environment["PATH"], "play", "--shot", image, "--shot-witness", witness), ROOT)
         attribution = json.loads(proof.read_text())
         assert attribution["launcher"] == identity
         assert attribution["screen_recording_before"] is False and attribution["screen_recording_after"] is False
@@ -454,8 +455,14 @@ def edited_sheet(log, game, scratch):
 
 
 def window(log, name, game, scratch):
-    activator = scratch / "window-activate"
-    command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activator], ROOT)
+    activator = scratch / "window-input"
+    if name == "skylark":
+        if os.environ.get("THRUM_BACKGROUND") != "0":
+            raise RuntimeError("The native Skylark cursor-lock proof needs an attended foreground window; "
+                               "rerun with THRUM_BACKGROUND=0 on the built-in panel.")
+        command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activator], ROOT)
+    else:
+        activator = None
     for attempt in range(3):
         if window_take(log, name, game, activator):
             return
@@ -470,8 +477,9 @@ def window_take(log, name, game, activator):
     witness = EVIDENCE / f"window-{name}.txt"
     witness.unlink(missing_ok=True)
     frame_budget = 480 if name == "skylark" else 120
-    environment = dict(cargo_environment(), CARGO_INCREMENTAL="0",
-                       THRUM_FRAMES=str(frame_budget), THRUM_REPORT="1")
+    base = cargo_environment()
+    environment = background_launch.attended(base) if activator else background_launch.environment(base)
+    environment.update(CARGO_INCREMENTAL="0", THRUM_FRAMES=str(frame_budget), THRUM_REPORT="1")
     output = EVIDENCE / f"window-{name}.log"
     witness_flag = "--window-pointer-proof" if name == "skylark" else "--window-witness"
     before, at_launch = wake_window_display()
@@ -487,7 +495,7 @@ def window_take(log, name, game, activator):
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Mac game did not enter its window launch path")
                 time.sleep(0.05)
-            if player.poll() is None:
+            if activator and player.poll() is None:
                 pid = int(witness.read_text().splitlines()[0].split()[1])
                 arguments = [activator, str(pid)]
                 helper = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, timeout=35)
@@ -546,9 +554,7 @@ def browser(log, name, game, output, profile):
     if name == "skylark":
         assets, sheet, edited = edited_sheet(log, game, Path(profile))
         environment["THRUM_PROOF_ASSETS"] = str(assets)
-        activate = Path(profile) / "activate-chrome"
-        command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activate], ROOT)
-        browser_args.extend([sheet, edited, activate])
+        browser_args.extend([sheet, edited])
     if name == "named-scene":
         launch.extend(["--scene", 'Level(def: "foundry")'])
     with launch_log.open("w") as server_output:

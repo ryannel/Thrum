@@ -4,6 +4,8 @@
 Run under the repository's gpu lock. The game must be built first. Each session
 has a 16 GiB allowance; output must be new. Live lossless encoding runs on the writer; PNG/movie packaging is deferred.
 """
+import background_launch
+
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -429,7 +431,7 @@ def run(args):
     manifest['screen_recording_preflight'] = ('false' if manifest['permission_before']['denied'] is True
         else 'true' if manifest['permission_before']['denied'] is False else None)
     manifest['screen_recording_preflight_error'] = manifest['permission_before']['error']
-    environment = dict(os.environ, THRUM_CAPTURE_RUNTIME=str(output), THRUM_CAPTURE_CASE=args.case, THRUM_CAPTURE_MODE=args.mode, THRUM_CAPTURE_SOURCE=args.source, THRUM_CAPTURE_RUNTIME_PARAMS=str(args.params.resolve()))
+    environment = dict(background_launch.environment(), THRUM_CAPTURE_RUNTIME=str(output), THRUM_CAPTURE_CASE=args.case, THRUM_CAPTURE_MODE=args.mode, THRUM_CAPTURE_SOURCE=args.source, THRUM_CAPTURE_RUNTIME_PARAMS=str(args.params.resolve()))
     environment['THRUM_CAPTURE_ADMISSION'] = manifest['admission_policy']
     if observer_only:
         environment['THRUM_CAPTURE_OBSERVER_ONLY'] = '1'

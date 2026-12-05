@@ -54,12 +54,9 @@ const server = createServer(async (request, response) => {
     }
 });
 await new Promise(resolve => server.listen(hosted ? Number(pagePort) : 0, '127.0.0.1', resolve));
-// The isolated proof page represents an active player. Keep both its timer
-// wakeups and renderer scheduling in the foreground class. The freeze
-// scenario still suspends the renderer explicitly.
-const display = windowed ? ['--disable-backgrounding-occluded-windows', '--window-position=25,60',
-    '--window-size=700,450'] : ['--headless=new'];
-const flags = [...display,
+// Keep the isolated renderer's timers available while exercising tab
+// visibility. Its windows belong to the headless browser, not the desktop.
+const flags = ['--headless=new', ...(windowed ? ['--window-size=700,450'] : []),
     '--remote-debugging-port=0', `--user-data-dir=${directory}`,
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--no-first-run', 'about:blank'];
 const chrome = spawn(chromePath, flags, { detached: true, stdio: ['ignore', 'ignore', 'inherit'] });

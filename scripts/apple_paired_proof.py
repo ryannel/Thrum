@@ -1,6 +1,8 @@
 """Compare the Metal presentation paths on the same routed world and scale trace."""
 
 from collections import Counter, defaultdict
+import background_launch
+
 import csv
 import hashlib
 import json
@@ -96,6 +98,8 @@ def window_arm(output, binary, env, route, name, recipe, reconstruction, headroo
         launch["THRUM_MAC_CAPTURE_CUE"] = json.dumps(cue)
     if frame_rate is not None:
         launch["THRUM_MAC_FRAME_RATE"] = str(frame_rate)
+    if fullscreen:
+        launch = background_launch.attended(launch, built_in=True)
     with awake_display():
         load = LoadRecord(arm)
         try:

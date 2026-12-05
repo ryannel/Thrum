@@ -228,7 +228,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Two overlapping automated launches preserve the owner's active app, window order and keyboard focus from startup through exit. A real Mac window can be placed and exercised on the development Mac without an owner sitting or additional display.",
       "items": [
         {

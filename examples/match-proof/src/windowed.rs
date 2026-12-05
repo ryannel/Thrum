@@ -76,6 +76,11 @@ impl Game for WindowMatch {
         Ok(Prepared::inline(host))
     }
 
+    #[cfg(target_os = "macos")]
+    fn wants_window_focus(&self) -> bool {
+        true
+    }
+
     fn controls(&self) -> &Controls {
         &self.controls
     }

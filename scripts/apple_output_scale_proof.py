@@ -1,5 +1,7 @@
 """Verify the launch setting and animated AppKit mode changes on the Mac display."""
 
+import background_launch
+
 import hashlib
 import json
 from pathlib import Path
@@ -22,6 +24,7 @@ def launch(arm, binary, launch_env, *, mode=False, value=None, capture=False):
         THRUM_MAC_TRANSITION_ARM="output-scale-mode" if mode else "output-scale-fullscreen",
         THRUM_MAC_EDR="2",
     )
+    env = background_launch.attended(env, built_in=True)
     if value is not None:
         env["THRUM_MAC_OUTPUT_SCALE"] = str(value)
     if mode:

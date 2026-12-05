@@ -1,5 +1,7 @@
 """Collect the six capture-off V1 frame cost rows on one Mac."""
 
+import background_launch
+
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
@@ -241,7 +243,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         switches = None
     else:
         (output / 'display').mkdir()
-        switches = showcase.native_exit_environment(stores / scene / 'store', row)
+        switches = background_launch.attended(
+            showcase.native_exit_environment(stores / scene / 'store', row), built_in=True)
         switches.update(THRUM_SCENE=scene, THRUM_GOVERNOR_ROUTE=str(route_file),
                         THRUM_ROUTE_OVERLAY=route['overlay'], THRUM_GOVERNOR_RECORD=(
                             'observed' if detailed else 'cadence-only'),

@@ -14,8 +14,9 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAccessibility, NSBackingStoreType, NSBitmapImageFileType, NSButton, NSColor, NSControl,
-    NSControlStateValueOn, NSFont, NSLayoutAttribute, NSPanel, NSPopUpButton, NSScreen, NSSlider,
-    NSStackView, NSTextField, NSUserInterfaceLayoutOrientation, NSView, NSWindowStyleMask,
+    NSControlStateValueOn, NSFont, NSLayoutAttribute, NSNormalWindowLevel, NSPanel, NSPopUpButton,
+    NSScreen, NSSlider, NSStackView, NSTextField, NSUserInterfaceLayoutOrientation, NSView,
+    NSWindowOrderingMode, NSWindowStyleMask,
 };
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSDictionary, NSEdgeInsets, NSObject, NSObjectProtocol, NSPoint,
@@ -218,6 +219,22 @@ impl MacPanel {
             None => self.panel.center(),
         }
         self.panel.orderFrontRegardless();
+    }
+
+    /// Place the controls in a selected display's visible frame and order them behind
+    /// ordinary windows without making the panel floating, key, or active.
+    pub fn show_behind(&self, visible: [f64; 4]) -> isize {
+        let [x, y, width, height] = visible;
+        let mut frame = self.panel.frame();
+        frame.origin.x = x + (width - frame.size.width - 20.0).max(0.0);
+        frame.origin.y = y + (height - frame.size.height - 20.0).max(0.0);
+        self.panel.setFloatingPanel(false);
+        self.panel.setIgnoresMouseEvents(true);
+        self.panel.setLevel(NSNormalWindowLevel);
+        self.panel.setFrame_display(frame, false);
+        self.panel
+            .orderWindow_relativeTo(NSWindowOrderingMode::Below, 0);
+        self.panel.windowNumber()
     }
 
     /// Apply queued widget edits to `controls` (snapped, clamped and counted by the model),

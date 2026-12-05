@@ -1,5 +1,7 @@
 """Submitted-window and release-cost checks for the V1 status display."""
 
+import background_launch
+
 import json
 import os
 from pathlib import Path
@@ -95,7 +97,7 @@ def windows(root, destination, scratch, revision, environment):
             env["THRUM_MAC_EXTENT_RESIZE"] = "x".join(map(str, resized))
         with (directory / "run.log").open("wb") as log:
             subprocess.run(["/usr/bin/caffeinate", "-d", "-i", "-u", game],
-                           cwd=root, env=env, check=True, timeout=40, stdout=log, stderr=log)
+                           cwd=root, env=background_launch.environment(env), check=True, timeout=40, stdout=log, stderr=log)
         window = json.loads((directory / "window.json").read_text())
         if window["points"] != points or window["scale"] != 2 or len(window["insets"]) != 4:
             raise ValueError(f"unexpected AppKit window record: {window}")

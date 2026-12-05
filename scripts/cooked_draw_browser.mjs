@@ -1,4 +1,5 @@
 // One owned Chrome session, real hardware WebGPU, exact T2 submitted RGBA bytes.
+import {openBackground} from './background_launch.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
@@ -42,7 +43,7 @@ try {
  server=serving.server;report.origin=serving.origin;
  const flags=[`--user-data-dir=${profile}`,'--remote-debugging-port=0','--headless=new','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--window-size=1920,1200','about:blank'];
  report.flags=flags;
- child=spawn('/usr/bin/open',['-n','-W',bundle,'--args',output,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',...flags],{stdio:'ignore'});
+ child=spawn('/usr/bin/open',openBackground(bundle,output,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',...flags),{stdio:'ignore'});
  child.once('exit',()=>{ended=true;});
  const endpoint=await waitFor(async()=>{if(ended)throw Error('Chrome exited');try{return (await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).trim().split('\n');}catch(error){if(error.code!=='ENOENT')throw error;}},15000,'Chrome DevTools');
  const socket=new WebSocket(`ws://127.0.0.1:${endpoint[0]}${endpoint[1]}`);
