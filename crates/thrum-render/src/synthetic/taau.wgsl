@@ -375,6 +375,11 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     var z: f32;
                     if wide_filter { z = probe_depth[i]; }
                     else { z = textureLoad(depth,at,0); }
+                    // This pixel's original footprint is opaque. A sky sample
+                    // in the extended support is not either opaque layer.
+                    // Mask it rather than switching both layers back to the
+                    // signed spatial kernel as the jitter approaches the ridge.
+                    if wide_filter && z == 0.0 { continue; }
                     taps[i] = vec4(textureLoad(colour,at,0).rgb,z);
                     tap_weights[i] = w;
                     edge_sky = edge_sky || z == 0.0;
@@ -413,8 +418,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         let current_fraction = f.a/max(f.a+b.a,1e-20);
         // A thin foreground interruption is bracketed by background
-        // within one row or column of the weighted footprint.
-        // The horizontal mask removes row boundaries before testing neighbours.
+        // along an axis or diagonal of the weighted footprint.
         let fine_edge = undersampled && bracketed(front_mask,back_mask,u32(side));
         var fraction = current_fraction;
         var ratio = vec2(1.0);
