@@ -66,7 +66,8 @@ def bind(folder, store, extent):
     if hashlib.sha256(ground).hexdigest() != source["ground_sha256"]:
         raise ValueError("Fine ground disagrees with source manifest")
     publication = dict(cooked_root=manifest.hex(), cooked_generation=generation)
-    views = dict(source["routes"], overlook=source["routes"]["shoulder-opening"][-1:])
+    shoulder = source["routes"]["shoulder-opening"]
+    views = dict(source["routes"], reveal=shoulder[-2:-1], overlook=shoulder[-1:])
     write_json(folder / "valley.json", dict(source, **publication, cooked_epoch=epoch, routes=views))
     for name, keys in source["routes"].items():
         write_json(folder / f"{name}.json", route(keys, name, publication, extent))
@@ -87,5 +88,5 @@ if __name__ == "__main__":
             output = args.fixed_views / label
             output.mkdir(parents=True, exist_ok=True)
             saved = json.loads((args.folder / f"{name}.json").read_text())
-            view = "overlook" if label == "overlook" else name
+            view = label if label in ("reveal", "overlook") else name
             write_json(output / f"{view}.json", fixed_view(saved, key))
