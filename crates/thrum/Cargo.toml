@@ -14,7 +14,7 @@ exclude = ["/tests/", "/benches/", "/examples/", "/test-fixtures/", "/src/bin/"]
 name = "thrum"
 
 [package.metadata.docs.rs]
-features = ["dev", "thrum-asset/docs-rs"]
+features = ["dev", "multiplayer", "thrum-asset/docs-rs"]
 default-target = "aarch64-apple-darwin"
 targets = ["wasm32-unknown-unknown"]
 rustdoc-args = ["--cfg", "docsrs"]
@@ -22,6 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 [features]
 pinned-metal = ["play", "thrum-app/pinned-metal", "thrum-render/pinned-metal"]
 default = ["play", "ui"]
+multiplayer = ["dep:thrum-network"]
 dev = ["dep:web-time"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
 play = ["dep:thrum-app", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
@@ -30,6 +31,7 @@ play = ["dep:thrum-app", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-re
 thrum-controls = { version = "=0.1.0", path = "../thrum-controls", default-features = false }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-derive = { version = "=0.1.0", path = "../thrum-derive" }
+thrum-network = { version = "=0.1.0", path = "../thrum-network", optional = true }
 thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
 smallvec = "1.16.4"
 ron = "0.12.2"

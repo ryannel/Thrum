@@ -562,17 +562,7 @@ impl TestGame {
             ));
         }
         let input = entry.input.decode(self)?;
-        self.history
-            .step(
-                &mut self.runtime,
-                &mut self.authority,
-                &mut self.candidate,
-                &input,
-            )
-            .map_err(super::history_error)?;
-        self.candidate.end_motion();
-        self.collect_step_events();
-        self.sync_input_state();
+        self.step_admitted(&input)?;
         verify(self, replay.compare, entry.tick, entry.digest)?;
         if replay.remaining.peek().is_some() {
             self.playback = Some(replay);

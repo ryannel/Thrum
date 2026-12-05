@@ -1,0 +1,221 @@
+//! Boundary between the SDK's sampled action map and SESSION's three axes and
+//! ordered actions. Only sampled maps use the first action. Commands use the
+//! remaining positions once the host admits them.
+
+use smallvec::SmallVec;
+use thrum_network::{
+    input_batch::{ActionView, ActionWire, InputCodecError, MAX_ACTION_BYTES},
+    session::Controls,
+};
+
+use super::{ACTION_BYTES, Frame, OfferedFrame};
+
+const SAMPLE: u32 = 1;
+const RADIX: u64 = 65_535;
+const AXIS_MAX: i32 = 32_767;
+const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Sample(SmallVec<[u8; 32]>);
+
+pub(crate) struct Wire;
+
+impl ActionWire<Sample> for Wire {
+    fn encode(
+        &self,
+        sample: &Sample,
+        destination: &mut [u8],
+    ) -> Result<(u32, usize), InputCodecError> {
+        if sample.0.len() > MAX_ACTION_BYTES {
+            return Err(InputCodecError::ActionTooLarge);
+        }
+        let output = destination
+            .get_mut(..sample.0.len())
+            .ok_or(InputCodecError::DestinationTooSmall)?;
+        output.copy_from_slice(&sample.0);
+        Ok((SAMPLE, sample.0.len()))
+    }
+
+    fn decode(&self, view: ActionView<'_>) -> Result<Sample, InputCodecError> {
+        if view.schema_id != SAMPLE || view.payload.len() > ACTION_BYTES {
+            return Err(InputCodecError::InvalidAction);
+        }
+        Ok(Sample(SmallVec::from_slice(view.payload)))
+    }
+}
+
+pub(crate) fn controls(sample: &OfferedFrame) -> Controls<Sample> {
+    let OfferedFrame::Sample(frame) = sample else {
+        return Controls::axes([0.0; 3]);
+    };
+    if !sample.fresh() {
+        return Controls::axes([0.0; 3]);
+    }
+    let end = frame
+        .action
+        .iter()
+        .rposition(|&byte| byte != 0)
+        .map_or(0, |i| i + 1);
+    // Drop the sampled flag from the 48-bit word. There are then exactly
+    // 2^47 possible values, all of which fit three base-65535 digits. Offset by
+    // one so transport's all-zero neutral axes can never be a fresh sample.
+    let mut packed = (frame.axes >> 1) + 1;
+    let axes = std::array::from_fn(|_| {
+        let digit = i32::try_from(packed % RADIX).expect("a digit fits i32");
+        packed /= RADIX;
+        let signed = if digit > AXIS_MAX {
+            digit - 65_535
+        } else {
+            digit
+        };
+        f32::from(i16::try_from(signed).expect("a signed SESSION axis")) / 32_767.0
+    });
+    let mut controls = Controls::axes(axes);
+    controls
+        .actions
+        .push(Sample(SmallVec::from_slice(&frame.action[..end])));
+    controls
+}
+
+pub(crate) fn admitted(axes: [f32; 3], samples: &[Sample]) -> OfferedFrame {
+    let Some(packed) = unpack_axes(axes) else {
+        return OfferedFrame::Neutral;
+    };
+    let Some(sample) = samples.first() else {
+        // SESSION retains axes on a held frame but removes its timed actions.
+        // Leave the SDK's last press count and sent fields standing.
+        return OfferedFrame::Repeat;
+    };
+    let mut frame = Frame {
+        axes: ((packed - 1) << 1) | 1,
+        ..Frame::default()
+    };
+    frame.action[..sample.0.len()].copy_from_slice(&sample.0);
+    OfferedFrame::Sample(frame)
+}
+
+fn unpack_axes(axes: [f32; 3]) -> Option<u64> {
+    let mut packed = 0;
+    for axis in axes.into_iter().rev() {
+        if !(-1.0..=1.0).contains(&axis) {
+            return None;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "values are finite and bounded to a signed axis"
+        )]
+        let signed = (f64::from(axis) * f64::from(AXIS_MAX)).round() as i32;
+        let digit = if signed < 0 { signed + 65_535 } else { signed };
+        packed = packed * RADIX + u64::try_from(digit).expect("nonnegative digit");
+    }
+    (1..=PACKED_LIMIT).contains(&packed).then_some(packed)
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_network::input_batch::canonical_axes;
+
+    use super::*;
+
+    #[test]
+    fn sampled_bits_round_trip_through_session_quantization() {
+        let essentials = [
+            0,
+            1,
+            32_767,
+            32_768,
+            RADIX - 1,
+            RADIX,
+            RADIX + 1,
+            PACKED_LIMIT - 1,
+        ];
+        let mut bits = 1_u64;
+        for packed in essentials.into_iter().chain((0..8_192).map(|_| {
+            bits = bits.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            bits % PACKED_LIMIT
+        })) {
+            let frame = Frame {
+                axes: packed << 1 | 1,
+                ..Frame::default()
+            };
+            let mut frame = frame;
+            frame.action[0] = 8;
+            frame.action[ACTION_BYTES - 1] = 17;
+            let controls = controls(&OfferedFrame::Sample(frame));
+            let axes = canonical_axes(controls.axes).unwrap();
+            let mut bytes = vec![0; ACTION_BYTES];
+            let (schema_id, len) = Wire.encode(&controls.actions[0], &mut bytes).unwrap();
+            let sample = Wire
+                .decode(ActionView {
+                    schema_id,
+                    payload: &bytes[..len],
+                })
+                .unwrap();
+            let restored = admitted(axes, &[sample]);
+            assert!(matches!(restored, OfferedFrame::Sample(candidate) if candidate == frame));
+        }
+    }
+
+    #[test]
+    fn idle_samples_held_controls_and_neutral_controls_stay_distinct() {
+        let authored = controls(&OfferedFrame::Sample(Frame {
+            axes: 1,
+            ..Frame::default()
+        }));
+        let axes = canonical_axes(authored.axes).unwrap();
+        assert!(admitted(axes, &authored.actions).fresh());
+        assert!(matches!(admitted(axes, &[]), OfferedFrame::Repeat));
+        assert!(matches!(
+            admitted([0.0; 3], &authored.actions),
+            OfferedFrame::Neutral
+        ));
+        assert!(matches!(
+            admitted([f32::NAN; 3], &[]),
+            OfferedFrame::Neutral
+        ));
+    }
+}
+
+#[cfg(test)]
+mod baseline_tests {
+    use thrum_core::profile::{StateBytes, StateReader};
+
+    use super::super::{Map, Maps};
+    use crate::{Actions, Button, Player, input::frame::OfferedFrame, player::Roster};
+
+    #[derive(Actions)]
+    struct Buttons {
+        #[bind(Key::Space)]
+        jump: Button,
+    }
+
+    #[test]
+    fn a_joined_world_does_not_read_an_already_admitted_press_again() {
+        let roster = Roster::default();
+        let layout = Maps::layout(std::iter::once(Map::of::<Buttons>())).unwrap();
+        let mut host = layout.clone();
+        let mut device = layout.clone();
+        host.synchronize(&roster);
+        device.synchronize(&roster);
+
+        let player = Player::FIRST;
+        let sample = device.sample::<Buttons>(player).unwrap();
+        sample.jump.held = true;
+        sample.jump.presses = 1;
+        let pressed = OfferedFrame::Sample(device.capture(player));
+        host.admit(player, &pressed, false);
+        assert!(host.read::<Buttons>(0).unwrap().jump.pressed);
+
+        let mut image = StateBytes::new(1_024);
+        image.record(|digest| host.write_image(digest));
+        let bytes = image.into_bytes().unwrap();
+        let mut reader = StateReader::new(&bytes, 1_024).unwrap();
+        let mut joined = Maps::read_image(&layout, &roster, &mut reader).unwrap();
+        assert!(reader.is_finished());
+        joined.admit(player, &pressed, false);
+        assert!(joined.read::<Buttons>(0).unwrap().jump.held);
+        assert!(!joined.read::<Buttons>(0).unwrap().jump.pressed);
+        host.admit(player, &pressed, false);
+        assert!(joined.eq(&host), "decoded action state differs");
+    }
+}

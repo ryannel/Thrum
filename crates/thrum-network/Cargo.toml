@@ -10,9 +10,9 @@ autotests = false
 workspace = true
 
 [dependencies]
-thrum-core = { path = "../thrum-core" }
-thrum-transport = { path = "../thrum-transport", default-features = false }
-getrandom = { version = "=0.4.3", features = ["wasm_js"] }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false }
+getrandom = { version = "0.4.3", features = ["wasm_js"] }
 
 # Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
 # target of its own below only while something names its binary or it has to run apart.

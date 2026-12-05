@@ -32,6 +32,10 @@ mod checked;
 #[cfg(feature = "dev")]
 mod dev;
 mod input;
+#[cfg(feature = "multiplayer")]
+mod multiplayer;
+#[cfg(feature = "multiplayer")]
+pub use multiplayer::{Multiplayer, Pausing};
 pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
@@ -92,6 +96,8 @@ struct Description {
     persisted: Vec<save::Persisted>,
     captures: Vec<save::Capture>,
     save_setup: save::Setup,
+    #[cfg(feature = "multiplayer")]
+    multiplayer: Option<Multiplayer>,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -208,6 +214,8 @@ impl Game {
             persisted: Vec::new(),
             captures: Vec::new(),
             save_setup: save::Setup::default(),
+            #[cfg(feature = "multiplayer")]
+            multiplayer: None,
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
         })
@@ -273,6 +281,8 @@ impl Game {
             persisted,
             captures,
             save_setup,
+            #[cfg(feature = "multiplayer")]
+                multiplayer: _,
             content,
             fixtures,
             settings,
@@ -404,7 +414,8 @@ impl Game {
                 Column::of::<crate::Sprite>(),
             ]) {
                 if !selected.contains(&column.key) {
-                    (column.publish)(&mut registry, false)?;
+                    let temporal = column.key == Column::of::<crate::Transform3d>().key;
+                    (column.publish)(&mut registry, temporal)?;
                     selected.push(column.key);
                 }
             }
@@ -1134,6 +1145,25 @@ impl TestGame {
             self.publish_dev_tick();
         }
         Ok(stepped)
+    }
+
+    // A replay, like a replica, steps the input it was given. It must not
+    // sample the screen, read the local save slot, or re-admit commands.
+    fn step_admitted(&mut self, input: &TickInputs) -> Result {
+        self.candidate
+            .level_cache
+            .discard_before(self.history.oldest_tick());
+        let result = self.history.step(
+            &mut self.runtime,
+            &mut self.authority,
+            &mut self.candidate,
+            input,
+        );
+        self.candidate.end_motion();
+        result.map_err(history_error)?;
+        self.collect_step_events();
+        self.sync_input_state();
+        Ok(())
     }
 
     fn collect_step_events(&mut self) {

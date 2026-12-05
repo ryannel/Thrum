@@ -1,0 +1,317 @@
+use std::ops::Mul;
+
+use thrum_core::profile::{Vector, rotate_horizontal};
+
+use crate::{Angle, Data, Num, Vec3, vec2, vec3};
+
+use crate::data::{DataReader, DataWriter, InvalidData, schema_id};
+
+use super::Rot3;
+
+/// Pure yaw keeps exact quarter turns and avoids normalization on the
+/// common path. Composed tilts store a unit quaternion, including roll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Orientation {
+    Yaw(Angle),
+    Tilt(Quaternion),
+}
+
+#[derive(Data, Copy)]
+pub(super) struct Quaternion {
+    vector: Vec3,
+    real: Num,
+}
+
+// A finite yaw is the original one-word encoding, including when nested in a
+// component or a save. The reserved nonfinite word cannot be a legitimate yaw.
+const TILT: u32 = 0x7fc0_0000;
+
+impl Data for Rot3 {
+    const SCHEMA: &'static str = "thrum::transform::Rot3(Angle)";
+    const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[Angle::SCHEMA_ID]);
+    const MAX_ENCODED_BYTES: usize = 4 + Quaternion::MAX_ENCODED_BYTES;
+
+    fn same_encoding(&self, other: &Self) -> bool {
+        match (self.0, other.0) {
+            (Orientation::Yaw(a), Orientation::Yaw(b)) => a.same_encoding(&b),
+            (Orientation::Tilt(a), Orientation::Tilt(b)) => a.same_encoding(&b),
+            _ => false,
+        }
+    }
+
+    fn write(&self, writer: &mut DataWriter<'_, '_>) {
+        match self.0 {
+            Orientation::Yaw(angle) => angle.write(writer),
+            Orientation::Tilt(quaternion) => {
+                TILT.write(writer);
+                quaternion.write(writer);
+            }
+        }
+    }
+
+    fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
+        let word = u32::read(reader)?;
+        if word == TILT {
+            let quaternion = Quaternion::read(reader)?;
+            let norm = quaternion.vector.length_squared() + quaternion.real * quaternion.real;
+            if (norm - Num::ONE).abs() > 0.000_01 {
+                return Err(InvalidData);
+            }
+            return Ok(Self(Orientation::Tilt(quaternion)));
+        }
+        if !f32::from_bits(word).is_finite() {
+            return Err(InvalidData);
+        }
+        let angle = Angle::from_input_bits(word);
+        if angle.input_bits() != word {
+            return Err(InvalidData);
+        }
+        Ok(Self::about_y(angle))
+    }
+}
+
+impl Default for Rot3 {
+    fn default() -> Self {
+        Self::IDENTITY
+    }
+}
+
+impl Rot3 {
+    /// The rotation that leaves a vector where it is.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::IDENTITY, Rot3::about_y(Angle::ZERO));
+    /// ```
+    pub const IDENTITY: Self = Self::about_y(Angle::ZERO);
+
+    /// Turn by an angle about the upward axis.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let rotation = Rot3::about_y(Angle::degrees(90));
+    /// assert_eq!(rotation.forward(), vec3(-1, 0, 0));
+    /// ```
+    pub const fn about_y(angle: Angle) -> Self {
+        Self(Orientation::Yaw(angle))
+    }
+
+    /// Face the given direction, with no roll. A zero direction faces forward.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::facing(vec3(0, 0, -1)), Rot3::IDENTITY);
+    /// assert!(Rot3::facing(vec3(0, 1, -1)).forward().y > 0.7);
+    /// ```
+    pub fn facing(direction: Vec3) -> Self {
+        let heading = Angle::of(vec2(-direction.z, -direction.x));
+        if direction.y == Num::ZERO {
+            return Self::about_y(heading);
+        }
+        let run = vec2(direction.x, direction.z).length();
+        let pitch = Angle::of(vec2(run, direction.y));
+        let half = Angle::turns(signed_turn(pitch) * 0.5).direction();
+        let pitch = Quaternion {
+            vector: vec3(half.y, 0, 0),
+            real: half.x,
+        };
+        Self(Orientation::Tilt(
+            Self::about_y(heading).quaternion().compose(pitch),
+        ))
+    }
+
+    /// The orientation's horizontal heading.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::IDENTITY.heading(), Angle::ZERO);
+    /// ```
+    pub fn heading(self) -> Angle {
+        match self.0 {
+            Orientation::Yaw(angle) => angle,
+            Orientation::Tilt(_) => {
+                let forward = self.forward();
+                Angle::of(vec2(-forward.z, -forward.x))
+            }
+        }
+    }
+
+    /// The direction of the rotated forward vector.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::IDENTITY.forward(), vec3(0, 0, -1));
+    /// ```
+    pub fn forward(self) -> Vec3 {
+        self.rotate(vec3(0, 0, -1))
+    }
+
+    /// Rotate a three-dimensional vector.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::about_y(Angle::degrees(90)).rotate(vec3(0, 0, -2)), vec3(-2, 0, 0));
+    /// ```
+    pub fn rotate(self, point: Vec3) -> Vec3 {
+        match self.0 {
+            Orientation::Yaw(turn) => {
+                let rotated = rotate_horizontal(
+                    turn.0.0,
+                    Vector {
+                        x: point.x.0,
+                        y: point.z.0,
+                    },
+                );
+                vec3(Num(rotated.x), point.y, Num(rotated.y))
+            }
+            Orientation::Tilt(quaternion) => {
+                let double = cross(quaternion.vector, point) * 2;
+                point + double * quaternion.real + cross(quaternion.vector, double)
+            }
+        }
+    }
+
+    /// Interpolate toward another orientation along the shorter arc.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let a = Rot3::about_y(Angle::degrees(350));
+    /// let b = Rot3::about_y(Angle::degrees(10));
+    /// assert!(a.interpolate(b, 0.5).forward().distance(vec3(0, 0, -1)) < 0.00001);
+    /// ```
+    #[must_use]
+    pub fn interpolate(self, to: Self, fraction: impl Into<Num>) -> Self {
+        let fraction = fraction.into();
+        if fraction <= Num::ZERO {
+            return self;
+        }
+        if fraction >= Num::ONE {
+            return to;
+        }
+        if let (Orientation::Yaw(from), Orientation::Yaw(to)) = (self.0, to.0) {
+            return Self::about_y(Angle::turns(from.0 + signed_turn(to - from) * fraction));
+        }
+        let a = self.quaternion();
+        let mut b = to.quaternion();
+        if a.vector.dot(b.vector) + a.real * b.real < Num::ZERO {
+            b.vector = b.vector * -1;
+            b.real = -b.real;
+        }
+        Self(Orientation::Tilt(
+            Quaternion {
+                vector: a.vector.lerp(b.vector, fraction),
+                real: a.real + (b.real - a.real) * fraction,
+            }
+            .normalized(),
+        ))
+    }
+
+    pub(super) fn inverse(self) -> Self {
+        match self.0 {
+            Orientation::Yaw(angle) => Self::about_y(angle.inverse()),
+            Orientation::Tilt(q) => Self(Orientation::Tilt(Quaternion {
+                vector: q.vector * -1,
+                real: q.real,
+            })),
+        }
+    }
+
+    fn quaternion(self) -> Quaternion {
+        match self.0 {
+            Orientation::Yaw(angle) => {
+                let half = Angle::turns(signed_turn(angle) * 0.5).direction();
+                Quaternion {
+                    vector: vec3(0, half.y, 0),
+                    real: half.x,
+                }
+            }
+            Orientation::Tilt(q) => q,
+        }
+    }
+}
+
+impl Mul for Rot3 {
+    type Output = Self;
+
+    fn mul(self, local: Self) -> Self {
+        if let (Orientation::Yaw(parent), Orientation::Yaw(local)) = (self.0, local.0) {
+            return Self::about_y(parent.plus(local));
+        }
+        Self(Orientation::Tilt(
+            self.quaternion().compose(local.quaternion()),
+        ))
+    }
+}
+
+impl Quaternion {
+    fn compose(self, local: Self) -> Self {
+        Self {
+            vector: local.vector * self.real
+                + self.vector * local.real
+                + cross(self.vector, local.vector),
+            real: self.real * local.real - self.vector.dot(local.vector),
+        }
+        .normalized()
+    }
+
+    fn normalized(self) -> Self {
+        let length = (self.vector.length_squared() + self.real * self.real).sqrt();
+        Self {
+            vector: self.vector / length,
+            real: self.real / length,
+        }
+    }
+}
+
+fn signed_turn(angle: Angle) -> Num {
+    if angle.0 > 0.5 {
+        angle.0 - Num::ONE
+    } else {
+        angle.0
+    }
+}
+
+fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    vec3(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_core::profile::{StateBytes, StateReader};
+
+    use super::*;
+
+    fn encode(data: &impl Data) -> Vec<u8> {
+        let mut bytes = StateBytes::new(Rot3::MAX_ENCODED_BYTES);
+        bytes.record(|digest| data.write(&mut DataWriter::new(digest)));
+        bytes.into_bytes().unwrap()
+    }
+
+    #[test]
+    fn rotation_keeps_the_legacy_yaw_bytes_and_round_trips_tilt_exactly() {
+        let yaw = Angle::degrees(73);
+        assert_eq!(encode(&Rot3::about_y(yaw)), encode(&yaw));
+        let tilted = Rot3::facing(vec3(-2, 1, -3));
+        let bytes = encode(&tilted);
+        let mut input = StateReader::new(&bytes, bytes.len()).unwrap();
+        let recovered = Rot3::read(&mut DataReader::new(&mut input)).unwrap();
+        assert!(input.is_finished());
+        assert!(recovered.same_encoding(&tilted));
+    }
+
+    #[test]
+    fn rotation_refuses_invalid_yaw_and_zero_quaternion() {
+        let mut invalid = [0; Rot3::MAX_ENCODED_BYTES];
+        invalid[..4].copy_from_slice(&TILT.to_le_bytes());
+        let mut input = StateReader::new(&invalid, invalid.len()).unwrap();
+        assert!(Rot3::read(&mut DataReader::new(&mut input)).is_err());
+
+        let outside = 2.0_f32.to_bits().to_le_bytes();
+        let mut input = StateReader::new(&outside, outside.len()).unwrap();
+        assert!(Rot3::read(&mut DataReader::new(&mut input)).is_err());
+    }
+}

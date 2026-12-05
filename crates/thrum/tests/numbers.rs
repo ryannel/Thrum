@@ -104,3 +104,50 @@ fn angle_and_rotation_agree_with_the_xy_and_xz_axes() {
     assert_eq!((rot * rot).forward(), vec3(0, 0, 1));
     assert_eq!(Rot3::facing(rot.forward()), rot);
 }
+
+#[test]
+fn three_dimensional_facing_responds_to_rise_and_fall_and_eases_across_heading_wrap() {
+    let before = Transform3d::at(0, 0.5, 0);
+    let mut rising = before;
+    rising.face(vec3(-0.15, 2, -4));
+    let falling = before.facing(vec3(0.15, -1, -4));
+    let direction = rising.rotation.forward();
+    assert!(direction.distance(vec3(-0.15, 2, -4).normalized_or_zero()) < 0.000_01);
+    assert!(falling.rotation.forward().y < -0.2);
+
+    let correction = rising.rotation.interpolate(falling.rotation, 0.5);
+    let forward = correction.forward();
+    assert!(forward.z < -0.98 && forward.y > 0.07 && forward.y < 0.2);
+    assert_eq!(
+        rising.rotation.interpolate(falling.rotation, 0),
+        rising.rotation
+    );
+    assert_eq!(
+        rising.rotation.interpolate(falling.rotation, 1),
+        falling.rotation
+    );
+}
+
+#[test]
+fn keep_world_preserves_pitch_as_well_as_yaw() -> Result {
+    let mut game = Game::new("Tilted frames")
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let parent = game.spawn((Transform3d::at(5, 1, 2).facing(vec3(2, 1, -5)),))?;
+    let before = Transform3d::at(1, 3, 5).facing(vec3(-3, -4, 6));
+    let child = game.spawn((before,))?;
+    game.run(move |mut entities: Entities<'_>| entities.attach(child).to(parent).keep_world())?;
+    game.run(move |family: Family<'_>| {
+        let after = family.world3d(child);
+        assert!(after.position.distance(before.position) < 0.000_01);
+        for basis in [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)] {
+            assert!(
+                after
+                    .rotation
+                    .rotate(basis)
+                    .distance(before.rotation.rotate(basis))
+                    < 0.000_01
+            );
+        }
+    })
+}
