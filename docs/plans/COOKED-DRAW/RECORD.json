@@ -16,7 +16,10 @@
     },
     "cli": "codex-cli 0.167.0-alpha.3.2",
     "path": "visible",
-    "at": "2026-11-09T18:32:09Z"
+    "at": "2026-11-09T18:32:09Z",
+    "items_owed": [
+      "WP2"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -72,16 +75,30 @@
         }
       ],
       "ends_stretch": true
+    },
+    "WP2": {
+      "definitions": "45e1f7c39a94c0d3269cce7e7bd131faa918ba67996d02895aa9b19634b73c7c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "TERRAIN WP1 needs something no plan provides yet. The builder wrote: Commission a cooked terrain material path that adds",
+        "at": "2026-12-05T13:52:39Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
     {
       "task": "The design review of SESSION at .orchestrate/evidence/SESSION/design-review.md asked for changes, with its 2 Must Fix findings. The first needs CULLING's, COOKED-DRAW's and PLATFORM-RUNTIME-IOS's files and T2-CAPTURE's guide to align their iOS commands on one simulator lock through verified shutdown (a simulator left booted after Thrum runs storms into ~290 respawning daemons and load 100-422). A previous whole-project planner finished this work but its merge check was interrupted (exit 130, by the lead): its files are in the git stash 'planner: The design review of SESSION at .orchestrate/evidence/SESSIO' (stash@{0}); start from the main branch's tip and reuse what holds up.\n\nYour last turn on this finished, but its files couldn't merge: couldn't merge the plan: it changes the same lines as work that landed meanwhile, in docs/plans/SESSION/PLAN.md. rebase onto origin/main failed: \nhint: \"git add/rm <conflicted_files>\", then run \"git rebase --continue\".\nhint: You can instead skip this commit: run \"git rebase --skip\".\nhint: To abort and get back to the state before \"git rebase\", run \"git rebase --abort\".\nhint: Disable this message w. They are kept in the latest stash, 'planner: The design review of SESSION at .orchestrate/evidence/SESSIO'; start from the main branch's tip and reuse what holds up.",
       "at": "2026-11-23T23:18:45Z"
+    },
+    {
+      "task": "TERRAIN WP1 needs something no plan provides yet. The builder wrote: Commission a cooked terrain material path that adds lighting detail to the near rock without changing the fine triangles used for contact. The builder's handoff, .orchestrate/evidence/TERRAIN/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/terrain-d3d6d530 at 9adc218736f9, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP TERRAIN WP1: builder: <where the plan provides it>`.",
+      "at": "2026-12-05T13:52:39Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-23T23:18:45Z"
+    "at": "2026-12-05T13:52:39Z"
   }
 }
