@@ -2963,6 +2963,32 @@
         "by": "plan",
         "task": "APPLE-PRESENTATION WP25 (Distant scatter stays steady in the held Chrome view) has failed review four times, most recent",
         "at": "2026-12-05T09:21:19Z"
+      },
+      "ready_for_review": {
+        "commit": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
+        "checked": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
+        "at": "2026-12-05T18:10:51Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1212880,
+          "cached": 77188352,
+          "output": 140048,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 1212880,
+          "cached": 77188352,
+          "output": 140048,
+          "turns": 6
+        }
       }
     }
   },
