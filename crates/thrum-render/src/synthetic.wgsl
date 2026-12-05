@@ -535,9 +535,15 @@ fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: v
     return ambient_source(n);
 }
 
+// Fixed per-pipeline for contributed foliage. Ordinary scene materials retain
+// their authored normal and do not reject coverage.
+override scene_two_sided_material: bool = false;
+override scene_alpha_cutoff: f32 = 0.0;
+
 fn shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool) -> vec4<f32> {
     let material=materials[input.material];
     let base=textureSampleBias(base_textures,material_sampler,input.uv,i32(material.texture_layers.x),view.mip_bias);
+    if scene_alpha_cutoff > 0.0 && base.a < scene_alpha_cutoff { discard; }
     let orm=textureSampleBias(orm_textures,material_sampler,input.uv,i32(material.texture_layers.z),view.mip_bias);
     let emissive=textureSampleBias(emissive_textures,material_sampler,input.uv,i32(material.texture_layers.w),view.mip_bias);
     // Keep implicit-derivative texture operations before the divergent Sun searches.

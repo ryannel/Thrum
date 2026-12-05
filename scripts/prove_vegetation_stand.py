@@ -35,11 +35,16 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def validate_manifest(path):
-    manifest = read(path / 'manifest.json')
-    if not manifest['complete']:
-        raise ValueError(f'{path}: incomplete target run')
-    return manifest
+def capture_identity(path, target, identity, manifest, runtime):
+    binary_key = 'binary_sha256' if target == 'mac-metal' else 'instantiated_wasm_sha256'
+    if (manifest['source_revision'] != identity['revision']
+            or manifest[binary_key] != identity['binary_sha256']):
+        raise ValueError(f'{path}: capture revision or executable does not match the recorded run')
+    vegetation = runtime['vegetation']
+    if (vegetation['cooked_root'] != identity['cooked_root'] or vegetation['drawn'] != 1
+            or vegetation['errors'] or vegetation['draw_path'] != 'Some(Direct)'):
+        raise ValueError(f'{path}: cooked stand did not settle on the matched portable direct path')
+    return vegetation
 
 
 def run(args):
@@ -140,19 +145,29 @@ def landmarks(records, key, units_per_second):
 
 def retain(args):
     evidence = args.evidence
+    targets = ('mac-metal', 'chrome-webgpu')
+    identities = {target: read(args.output / target / 'identity.json') for target in targets}
+    pins = {(identity['revision'], identity['cooked_root']) for identity in identities.values()}
+    if len(pins) != 1:
+        raise ValueError('visual proof targets disagree on the revision or cooked publication')
     evidence.mkdir(parents=True, exist_ok=True)
-    for target in ('mac-metal', 'chrome-webgpu'):
+    for target, identity in identities.items():
+        target_output = args.output / target
         folder = evidence / target
         folder.mkdir(exist_ok=True)
         for name in ('fixed-still', 'fixed-crosswind', 'walk-still', 'walk-crosswind'):
-            source = args.output / target / name
+            source = target_output / name
             manifest = read(source / 'manifest.json')
+            if target == 'mac-metal' and manifest.get('packaging_pending'):
+                subprocess.run([sys.executable, 'scripts/capture_v1_runtime.py', '--output',
+                                str(source), '--finalize'], check=True)
+                manifest = read(source / 'manifest.json')
+            runtime = read(source / 'runtime.json')
+            if not manifest['complete'] or not runtime['complete'] or not manifest['records']:
+                raise ValueError(f'{source}: incomplete target run')
+            vegetation = capture_identity(source, target, identity, manifest, runtime)
+            records = manifest['records']
             if target == 'mac-metal':
-                if manifest.get('packaging_pending'):
-                    subprocess.run([sys.executable, 'scripts/capture_v1_runtime.py', '--output',
-                                    str(source), '--finalize'], check=True)
-                manifest = validate_manifest(source)
-                records = manifest['records']
                 if name.startswith('fixed'):
                     shutil.copyfile(source / 'png' / f"{records[0]['submission_id']:06}.png",
                                     folder / f'{name}.png')
@@ -162,19 +177,17 @@ def retain(args):
                         frame = source / 'png' / f"{records[index]['submission_id']:06}.png"
                         shutil.copyfile(frame, folder / f'{name}-{label}.png')
             else:
-                manifest = validate_manifest(source)
-                records = manifest['records']
                 if name.startswith('fixed'):
                     with gzip.open(source / records[0]['file']) as image:
                         to_png(image.read(), folder / f'{name}.png')
                 else:
                     web_movie(folder, name, source, records)
-            runtime = read(source / 'runtime.json')
             write(folder / f'{name}-receipt.json', {
-                'source_revision': manifest['source_revision'], 'target': target,
+                'source_revision': identity['revision'], 'binary_sha256': identity['binary_sha256'],
+                'cooked_root': identity['cooked_root'], 'target': target,
                 'mode': manifest.get('mode', runtime.get('mode')),
                 'adapter': manifest.get('gpu', runtime.get('adapter')), 'records': records,
-                'complete': manifest['complete'], 'diagnostics': runtime.get('vegetation'),
+                'complete': manifest['complete'], 'diagnostics': vegetation,
                 'cooked': manifest.get('cooked', runtime.get('vegetation', {}).get('cooked_root')),
                 'timing': runtime.get('scheduling', runtime.get('presentation_lead_policy')),
             })
@@ -210,15 +223,10 @@ def web_movie(folder, name, source, records):
 
 def timing(path, target, identity):
     manifest, runtime = read(path / 'manifest.json'), read(path / 'runtime.json')
-    binary_key = 'binary_sha256' if target == 'mac-metal' else 'instantiated_wasm_sha256'
     if (not manifest.get('observer_only') or manifest.get('failure') or not runtime['complete']
-            or manifest['records'] or manifest['source_revision'] != identity['revision']
-            or manifest[binary_key] != identity['binary_sha256']):
-        raise ValueError(f'{path}: incomplete or mismatched capture-off receipt')
-    vegetation = runtime['vegetation']
-    if (vegetation['drawn'] != 1 or vegetation['errors']
-            or vegetation['draw_path'] != 'Some(Direct)'):
-        raise ValueError(f'{path}: cooked stand did not settle on the portable direct path')
+            or manifest['records']):
+        raise ValueError(f'{path}: incomplete capture-off receipt')
+    vegetation = capture_identity(path, target, identity, manifest, runtime)
     if target == 'mac-metal':
         samples = [{'submission': s['submission_id'], 'frame_ns': s['timed_pass_span_ns'],
                     'passes_ns': dict(s['gpu_pass_ns'])}

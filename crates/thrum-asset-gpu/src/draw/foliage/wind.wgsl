@@ -33,6 +33,7 @@ fn plant_position(input: PlantVertex, model: mat4x4<f32>, weight: vec2<f32>, fra
     return (model * vec4(input.position, 1.0)).xyz + vec3(bend.x + flutter.x, 0.0, bend.y + flutter.y);
 }
 
+override plant_alpha_cutoff: f32 = 0.0;
 fn plant_rejected(alpha: f32) -> bool {
-    return plant_sample.current.w > 0.0 && alpha < 0.5;
+    return plant_sample.current.w > 0.0 && alpha < plant_alpha_cutoff;
 }

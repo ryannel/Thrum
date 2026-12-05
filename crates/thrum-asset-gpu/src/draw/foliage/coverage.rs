@@ -10,7 +10,7 @@ use std::{
 
 use thrum_render::{binding, contribution::SceneSurface};
 
-use super::{material_layout_entries, vertices};
+use super::{ALPHA_CUTOFF, material_layout_entries, vertices};
 use crate::{IDLE, MAPPED, MAPPING};
 
 const MAX_WIDTH: u32 = 1920;
@@ -90,7 +90,10 @@ impl Probe {
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("plant_coverage"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &[("plant_alpha_cutoff", ALPHA_CUTOFF)],
+                    ..Default::default()
+                },
                 targets: &targets,
             }),
             multiview_mask: None,
@@ -185,7 +188,7 @@ impl Probe {
         if let Some(extent) = self.pending.take() {
             self.submitted_extent.set(Some(extent));
         }
-        if self.copied.replace(false) {
+        if self.copied.take() {
             self.state.store(MAPPING, Ordering::Release);
             let state = Arc::clone(&self.state);
             self.readback

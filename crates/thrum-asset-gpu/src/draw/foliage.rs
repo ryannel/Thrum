@@ -20,6 +20,7 @@ mod coverage;
 const WIND: &str = include_str!("foliage/wind.wgsl");
 const FORWARD: &str = include_str!("foliage/forward.wgsl");
 const SHADOW: &str = include_str!("foliage/shadow.wgsl");
+const ALPHA_CUTOFF: f64 = 0.5;
 const STRIDE: u64 = size_of::<Instance>() as u64;
 
 #[repr(C)]
@@ -198,23 +199,12 @@ impl Pipelines {
             immediate_size: 0,
         });
         let cooked = cooked_vertex_source(surface.shader_source);
-        let source = format!("{}\n{cooked}\n{WIND}\n{FORWARD}", surface.shader_source).replace(
-            "var n = normalize(input.normal);",
-            "var n = normalize(select(-input.normal, input.normal, front_facing));",
-        );
-        let cutout_source = source.replace(
-            "    let orm=textureSampleBias",
-            "    if plant_rejected(base.a) { discard; }\n    let orm=textureSampleBias",
-        );
-        assert_ne!(
-            cutout_source, source,
-            "foliage alpha test must precede opaque lighting"
-        );
-        let forward_pipeline = |label, text: &str| {
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(text.into()),
-            });
+        let source = format!("{}\n{cooked}\n{WIND}\n{FORWARD}", surface.shader_source);
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("foliage forward"),
+            source: wgpu::ShaderSource::Wgsl(source.as_str().into()),
+        });
+        let forward_pipeline = |label, alpha_cutoff| {
             device.render(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&layout),
@@ -233,7 +223,13 @@ impl Pipelines {
                 fragment: Some(wgpu::FragmentState {
                     module: &module,
                     entry_point: Some(target.main.fragment_entry),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &[
+                            ("scene_two_sided_material", 1.0),
+                            ("scene_alpha_cutoff", alpha_cutoff),
+                        ],
+                        ..Default::default()
+                    },
                     targets: &target.main.color_formats,
                 }),
                 multiview_mask: None,
@@ -245,8 +241,8 @@ impl Pipelines {
                 .then(|| coverage::Probe::new(surface, &source))
                 .flatten(),
             sun_draws: std::cell::Cell::new(0),
-            forward: forward_pipeline("foliage geometry", &source),
-            cutout: forward_pipeline("foliage cutouts", &cutout_source),
+            forward: forward_pipeline("foliage geometry", 0.0),
+            cutout: forward_pipeline("foliage cutouts", ALPHA_CUTOFF),
             shadow: surface
                 .shadow
                 .map(|shadow| Self::caster(device, shadow, &shadow_group)),
@@ -289,7 +285,10 @@ impl Pipelines {
                 fragment: cutout.then_some(wgpu::FragmentState {
                     module: &module,
                     entry_point: Some("plant_shadow_cutout"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &[("plant_alpha_cutoff", ALPHA_CUTOFF)],
+                        ..Default::default()
+                    },
                     targets: &[],
                 }),
                 multiview_mask: None,

@@ -49,3 +49,17 @@ candidate, two independent readings found that broad planar sprays still lacked 
 silhouette of the Mount Shann conifers. The follow-up studies contrast filled envelopes with a bake of
 fine individual needles along the supporting twigs, adapting the production technique of baking whole
 twig clusters. No external model or image is used. [SpeedTree cluster technique](https://docs.unity.com/en-us/speedtree-modeler/10/clusters).
+
+## 2026-12-05 WP1 native realtime startup retake
+
+The rebuilt Metal take starts with the measured sculpted publication drawn. All 38 exact submissions completed
+with no cooked-draw errors. The evidence driver now checks that retained images and capture-off receipts came from
+the declared revision, binary and cooked publication. Repacking the measured comparison produced a byte-identical
+timing record. The radial-shoot and dense-tuft art studies are unselected. The former still read as a thin screen
+against the Mount Shann skyline, and the latter brought back flat leaves at walking distance.
+[Native receipt and target studies](../../../.orchestrate/evidence/VEGETATION/WP1/index.md)
+
+The repository guard caught shader source substitutions in the foliage pipeline. The forward pass now declares
+pipeline overrides for two-sided lighting and alpha rejection. Ordinary materials retain their default behavior.
+The foliage forward, Sun caster and coverage replay use the same Rust half-alpha threshold. The repository guard
+passed after the substitutions were removed. The target rebuild and next visual candidate are not yet qualified.
