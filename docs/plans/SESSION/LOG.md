@@ -340,3 +340,5 @@
   returning with a new epoch, and overlapping joins reserving both slots. Both regressions failed with
   the limit removed from the slot search. No new socket or performance result is claimed.
   [Target checks and builder trace](../../../.orchestrate/evidence/SESSION/WP9/README.md)
+
+- 2026-12-05 WP10 planned for GAME-SDK WP5. SESSION retains and reconciles 64 ticks of independently owned controller snapshots. The game supplies exact comparison by reference. A stationary character’s changed resource exercises the contract before SDK integration.

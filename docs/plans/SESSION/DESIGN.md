@@ -530,6 +530,18 @@ profile, and the game's own rule calls it, so prediction and authority are one p
 ([A5 controller replay](../../design/decisions/A5-CONTROLLER-REPLAY.md)). Its signature is the closure C13 asks
 to be complete: it is given nothing of the crowd, so it cannot depend on it.
 
+**Owned snapshots (WP10).** In `thrum-network`, `PredictedController::State: Clone`.
+The game reads an independently owned snapshot at a committed tick. Stepping an owned snapshot produces
+the next one. History entries, adjacent view endpoints and the before/after states of a correction keep
+their values when the world or a later step changes. A snapshot can share immutable backing for large
+inputs such as level collision or a declared resource. Its lifetime and value are independent of mutable
+world storage. The retention bound is in ticks, with the snapshot size determined by the declared reads.
+
+The game implements `same_bits(first: &Self::State, second: &Self::State) -> bool` as exact equality of
+the complete deterministic encodings. Separately allocated equal values compare equal. A difference in
+any captured value compares unequal even when the pose and admitted input agree. Borrow both endpoints
+for comparison. The reference crowd’s four numeric fields still compare by their stored bits.
+
 **How it runs.** The client keeps a ring of its authored frames and the predicted state after each, with axes
 stored through [the engine's input conversion](../SIM-2D/DESIGN.md#the-input-conversion). When it commits
 confirmed tick `t` it reads the controller from the world and compares it with the ring's entry for `t`, bit for
@@ -638,7 +650,7 @@ Provided to other modules, as [the module list](../ARCHITECTURE.md#interfaces-tr
 
 | Interface | To | What it is |
 |---|---|---|
-| **Session** | `GAME-SDK` | A host and a client driven by time: join and leave, roster events, the admitted set for each tick, how many ticks to commit now and the playout interpolation, with each stall and skip, the predicted controller's two states and its corrections, commands with their results, the match settings, and a host-side player limit at construction (WP9) |
+| **Session** | `GAME-SDK` | A host and a client driven by time: join and leave, roster events, the admitted set for each tick, how many ticks to commit now and the playout interpolation, with each stall and skip, the predicted controller's adjacent owned snapshots and corrections (WP10), with the SDK supplying the complete snapshot and its exact comparison, commands with their results, the match settings, and a host-side player limit at construction (WP9) |
 | **Connection state** | `GAME-SDK`, `GAME-UI` | Mechanism 9's states and reasons for this peer and for each slot, with the lead, the confirmed delay and the counters |
 | **Match proof** | Match tests | The scripted-player harness and the command that runs a match on the in-memory link and across the three targets through `TRANSPORT`'s relay |
 
@@ -646,8 +658,7 @@ Used from other modules: the message link, the in-memory link, the join ticket a
 profile, the digest, the state encoding, the input conversion, the conformance command and the reference crowd
 from `SIM-2D`.
 
-**The addition to C13,** to be written into [CONTRACTS](../../design/CONTRACTS.md) by this module's last
-work package, in these words:
+**Deterministic matches.** WP6 recorded this agreement in [C13](../../design/CONTRACTS.md):
 
 > A game may declare a deterministic rule set under the rules profile. Its gameplay semantic manifest then names
 > the rule set and its build, and a peer whose identity differs is refused at negotiation. Such a match shares
@@ -658,8 +669,12 @@ work package, in these words:
 Its producers and consumers are this module, `SIM-2D`, core and the game. `SIM-2D`'s design already leaves the
 wording to this one.
 
-**No other contract changes.** C13's authority, epochs, results, bounded peers and optional prediction are kept
-as written, and the mechanisms above say where each is met. In particular a result is reported committed only
+**Controller prediction.** WP10 records the local snapshot agreement in C13. The game supplies a
+cloneable snapshot of the complete state its controller reads and exact encoding equality on borrowed
+snapshots. SESSION retains up to 64 authored ticks, restores the confirmed snapshot on a mismatch and
+replays the later inputs. GAME-SDK consumes the resulting endpoints and corrections for presentation.
+
+C13 also governs authority, epochs, results and bounded peers. In particular a result is reported committed only
 after the host's step has committed, because no set is sent before it. A5's input batch is used byte for byte, so
 `SIM-2D`'s wire-route proofs stay valid. A5's state deltas, their acknowledgements and the three `StateGroup`
 modes are not used by a deterministic match and stay in `thrum-network` as they are. New message kinds join the

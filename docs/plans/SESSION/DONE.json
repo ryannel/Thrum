@@ -888,6 +888,35 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP10",
+      "name": "A change to what a stationary character reads corrects its predicted steps",
+      "status": "not_started",
+      "quality_bar": "The prediction-enabled client detects a change in a declared read at the same tick as an exact comparison of the complete values. Replaying from that tick produces the same endpoint as the authoritative rule.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "A host and one guest run a stationary character with a non-Copy, cloneable resource read by its controller. Independently allocated equal resource values at an admitted tick compare equal without correction. At another admitted tick only the resource differs. The retained prediction keeps its old value, the client reports an unequal comparison and one correction at that tick, and replays at least one later frame whose result depends on the new resource value. The before and after states at the same horizon differ, and the replacement matches an independent step from the confirmed value through those frames. Guard: a small CPU match through the public session client with simulated time.",
+          "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=prediction_isolated::owned_resource_corrects_a_stationary_controller)' --no-tests=fail",
+          "ask": "Trace read, step, retained endpoints and correction through PredictedController. Can each snapshot outlive or advance independently of the world and other snapshots, including immutable shared inputs? Does same_bits borrow both complete values and test exact encoding equality, with SESSION retaining at most 64 authored ticks and owning replay? Do C13 and the session guide describe this contract?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "With the existing crowd controller, prediction enabled and disabled yield identical authoritative digests and publication pages. Guard: the existing CPU crowd isolation regression.",
+          "check": "cargo nextest run --locked --offline -p match-proof --test it -E 'test(=prediction_isolated::prediction_preserves_all_peer_digests_and_publication_pages)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

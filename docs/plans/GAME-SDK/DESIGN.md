@@ -1934,6 +1934,13 @@ panel, the Chrome page and parameter files work as they do today, and the profil
   scene and its phase were entered; this player's input state; whether the match is paused; and what the
   function reads of the confirmed world, which is the resources it names, the phase and the level's identity.
   Content and the seed are the rule set's constants.
+  In WP5 the live guest and `TestMatch` give the same registered control function to the prediction-enabled
+  SESSION client. Its step runs on the isolated local character. Each endpoint owns the captured values,
+  with immutable sharing for resources and fixed collision. The SDK compares borrowed snapshots field
+  by field using exact encoding equality (`Data::same_encoding` for registered values).
+  SESSION owns the 64-tick history, comparison at the confirmed tick and replay. Both clients use
+  its adjacent endpoints and corrections for the shown pose. Speculative emissions belong to the
+  local screen. It matches them on confirmation by tick, emitting player, invocation, type and ordinal.
 - **The whole state is compared with the host's, bit for bit**, so a change to anything the step reads
   corrects it even where the character has not moved. **A step run ahead equals the host's step of that tick
   when the host admitted the frame this machine stepped with and nothing the step reads had changed on the
@@ -5676,9 +5683,10 @@ order and C13's authority are what the core stands on.
    storage for saves on each target; a driver that need not step a paused tick that admits nothing; the game
    commands in `./dev`; and, for O8, a pad's sticks, buttons and triggers and its rumble on the Mac and in
    the browser, and a game hosted with no window.
-4. **The interface and the match** (`GAME-UI`, `SESSION`). WP5 supplies the game’s maximum to the host admission interface from `SESSION:WP9`. A press count and a sampled bit on
-   the input frame's axes; the predicted controller's whole state carrying what the step reads, compared as
-   `SESSION` compares it; seats, with bots, that the SDK keeps in world state over `SESSION`'s slots; a lobby
+4. **The interface and the match** (`GAME-UI`, `SESSION`). WP5 supplies the game’s maximum to the
+   host admission interface from `SESSION:WP9` and the complete controller snapshot and its comparison
+   to `SESSION:WP10` for live play and rehearsal. A press count and a sampled bit on
+   the input frame's axes; seats, with bots, that the SDK keeps in world state over `SESSION`'s slots; a lobby
    that runs on `SESSION`'s ticks from the moment of hosting; a pause kept as world state while the host goes
    on committing; a save brought in as pieces budgeted against the host's whole 920-byte frame, with a
    failed restore retried inside the world's one step; a note of a step's
@@ -5836,7 +5844,7 @@ each capture by its own two ticks and fraction.
 | WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; the tool installed from a registry on this Mac and a game it makes built from that registry, with no patch and with no path and no git source among what it depends on, on the Mac and in Chrome, each as the template wrote it and with the one engine line alone; the pinned backend as an opt-in the running game's capability selection shows; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
 | WP34 | The default workspace build keeps qualification capture compression on Mac. SHA-2 assembly is optional and may be enabled only for Apple targets. Linux and Windows type-check the workspace and its tests, and the packaged SDK retains WP24’s archive, pinned and portable game, and docs.rs paths | Its own WP24 |
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick, a dev edit and a shared setting set over [the dev link](#the-dev-link) among them | Its own WP6, WP28 for the dev edit, and WP32 for the session with no window its proof records |
-| WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7`, `SESSION:WP9` |
+| WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7`, `SESSION:WP9`, `SESSION:WP10` |
 | WP31 | [The dev link](#the-dev-link) in a match: the authority of the screen a link is attached to, each setting with its owner across machines, network conditions with the link's figures, `thrum mcp`'s network tool and [the tools page](#the-tools-page)'s network part | Its own WP5, for the match, WP13, for the match's recording, WP29 and WP32. [Ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8) for the conditioner |
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |

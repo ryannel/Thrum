@@ -86,3 +86,11 @@ view with a session attached, in a package of its own so the view still links no
 
 Extend the host’s [Hello handling](DESIGN.md#9-negotiation-and-leaving). Exercise it with the small
 in-memory negotiation fixture and virtual time. GAME-SDK WP5 supplies the game’s maximum at host construction.
+
+## WP10 A change to what a stationary character reads corrects its predicted steps
+
+Extend the [predicted controller](DESIGN.md#11-the-predicted-controller) in `thrum-network`.
+Adapt its existing consumers in `match-proof`, including the crowd and the alternate controller, and
+update the session guide and C13 with the owned-snapshot contract in this landing.
+Use the public client on the in-memory link with simulated time. GAME-SDK WP5 supplies the
+registered control function and its captured values after this package lands.

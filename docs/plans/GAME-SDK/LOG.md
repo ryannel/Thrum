@@ -1551,3 +1551,5 @@
 
 - 2026-12-05 GAME-SDK design review, Must Fix 1. WP5.4 and its design proof now trace the game's two-player limit from SESSION's `Refusal::Full` at Hello through the `TestMatch::join` error and the joining player's lobby, both with the guest present and with their seat held through grace. The token return checks the same seat, character and open offer. Took the review suggestion to name the loading error in the `my_player()` row and clarify that a seated player keeps their identity between characters.
 - 2026-12-05 WP5 builder unblock at `152d30ef68ab`. R6 takes the game factory for both match starts so each world registers its own mutable callbacks, as the checkpoint's seat rehearsal does. WP5.10–WP5.12 now name a driver to track under `scripts/`. The shared evidence directory holds its output.
+
+- 2026-12-05 WP5 now depends on SESSION WP10 for the complete owned controller snapshot used by both the live guest and TestMatch. WP5.13 approves main-tier admission for the multiplayer/dev library tests and the corresponding guard version change. The named CPU rehearsals and the three-process acceptance proofs keep their existing entry points.
