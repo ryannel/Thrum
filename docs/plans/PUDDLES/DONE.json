@@ -895,8 +895,8 @@
           "ask": "Is the record paired, taken on this work package's work, with the load on the machine? Does each tripped wire's investigation say what was measured to find the cause and what was fixed or logged?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp78-paired-cost-records",
           "verdict": "",
           "review": ""
         },

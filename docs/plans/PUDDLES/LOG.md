@@ -392,3 +392,9 @@
   omissions. A small angular edge remains visible on one frame sequence without alternating across
   adjacent frames. Both games loaded their typed rain parameter files and resumed new drops only
   after the stop ran out. [Current target evidence](../../../.orchestrate/evidence/PUDDLES/WP7/current-notes.md)
+
+- 2026-12-05 WP7 cost proof. Paired 1440p Metal yard and 1080p V1 valley records include tick
+  and repeat frames and their shared-machine load. The yard separates its actual GPU span from
+  the pass sum, and lists the secondary views and their filter separately. The valley names the
+  added wet forward work apart from same-algorithm timestamp variation.
+  [Paired records and tripwire notes](../../../.orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp78-paired-cost-records)
