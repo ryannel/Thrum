@@ -36,7 +36,6 @@ fn two_seats() -> Game {
 fn world(role: Role) -> MatchWorld {
     MatchWorld::new(
         two_seats().test().unwrap(),
-        two_seats,
         IDENTITY,
         Settings::default().image_limit as usize,
         role,

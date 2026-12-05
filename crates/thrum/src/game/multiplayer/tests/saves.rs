@@ -82,7 +82,7 @@ fn limit() -> usize {
 
 fn world(value: u32, role: Role) -> MatchWorld {
     let setup = game().test_setup().with_save(SLOT, Checkpoint(value));
-    MatchWorld::new(setup.start().unwrap(), game, IDENTITY, limit(), role)
+    MatchWorld::new(setup.start().unwrap(), IDENTITY, limit(), role)
 }
 
 fn quiet_tick(world: &mut MatchWorld) {
@@ -149,7 +149,7 @@ fn repairs_do_not_give_a_guest_the_hosts_saves_or_let_its_screen_restore() {
 
 #[test]
 fn a_windowless_host_has_no_solo_seat_but_rules_can_write_its_slot() {
-    let mut world = MatchWorld::headless(game(), game, IDENTITY, 0, limit()).unwrap();
+    let mut world = MatchWorld::headless(game(), IDENTITY, 0, limit()).unwrap();
     assert_eq!(world.game.players().count(), 0);
     assert_eq!(world.game.count::<With<Transform2d>>(), 0);
     assert!(world.game.screen().has_text("Cannot save"));

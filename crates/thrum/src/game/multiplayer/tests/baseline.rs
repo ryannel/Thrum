@@ -102,7 +102,6 @@ fn game() -> Game {
 pub(super) fn world(role: Role) -> MatchWorld {
     MatchWorld::new(
         game().test().unwrap(),
-        game,
         IDENTITY,
         Settings::default().image_limit as usize,
         role,
@@ -125,6 +124,7 @@ fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
     let mut peer = world(Role::Replica {
         windowed_host: true,
     });
+    peer.game.screen.set_value("replica-only screen state");
     let before = peer.digest();
     assert!(peer.restore(tick - 1, &bytes).is_err());
     assert!(peer.restore(tick, &bytes[..bytes.len() - 1]).is_err());
@@ -136,6 +136,10 @@ fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
     peer.restore(tick, &bytes).unwrap();
 
     assert_eq!(peer.tick(), tick);
+    assert_eq!(
+        peer.game.screen.value::<&str>(),
+        Some("replica-only screen state")
+    );
     assert_eq!(peer.game.resource::<Age>().unwrap(), Age(11));
     assert_eq!(
         peer.game.level2d().bounds(),
@@ -248,12 +252,12 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
         memory.advance(now / 1_000);
         client.advance(now, |_| Controls::axes([0.0; 3])).unwrap();
         let world = &client.world().inner;
-        if world.epoch != WorldEpoch(0) && !saw_baseline {
+        if world.epoch() != WorldEpoch(0) && !saw_baseline {
             assert!(world.tick() >= 16);
             assert_eq!(world.game.level2d().bounds().max.x, 8);
             saw_baseline = true;
         }
-        if saw_fault && world.epoch.0 >= 2 && matches!(client.state(), ClientState::Playing) {
+        if saw_fault && world.epoch().0 >= 2 && matches!(client.state(), ClientState::Playing) {
             assert_eq!(history.get(&world.tick()), Some(&world.digest()));
             compared_after = true;
             break;
@@ -266,7 +270,7 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
         host.roster().occupied,
         client.world().tick(),
         client.state(),
-        client.world().inner.epoch.0
+        client.world().inner.epoch().0
     );
     assert_eq!(client.world().inner.game.players().count(), 2);
 }
@@ -298,7 +302,7 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
         client.state(),
         ClientState::Refused(thrum_network::session::Refusal::RuleSet)
     ));
-    assert_eq!(client.world().epoch, WorldEpoch(0));
+    assert_eq!(client.world().epoch(), WorldEpoch(0));
     assert_eq!(client.world().tick(), 0);
     assert_eq!(host.world().game.players().count(), 1);
 }
@@ -387,8 +391,7 @@ fn gameplay_bytes(enemies: u16) -> ([u64; 2], [u64; 2]) {
             }
         })
         .unwrap();
-    let world =
-        |game, role| MatchWorld::new(game, crowded, IDENTITY, settings.image_limit as usize, role);
+    let world = |game, role| MatchWorld::new(game, IDENTITY, settings.image_limit as usize, role);
 
     let mut host = world(authority, Role::Listen)
         .host(settings, [5; 16], 0)
