@@ -16,9 +16,10 @@ import merge_check_archive
 
 
 GIB = 1024 ** 3
-# A whole check built up to 14.4 GB in the frozen window. Keep that
-# build plus room for changed units without trimming the test links.
-CAP = 15 * GIB
+# The Mac whole-workspace check retained 18.83 GB before eviction with
+# the SDK guards and draw-probe pass. Leave room for that build so the
+# next scoped check can reuse its test units.
+CAP = 18 * GIB
 # Older launchers still trim merge-cargo to 8 GiB. Keep their lease and
 # retention maintenance away from these products.
 CACHE_DIRECTORY = "merge-cargo-v2"
@@ -429,7 +430,9 @@ def trim(checkout, retained):
     # libraries and standalone 2D build products to example and test links.
     real_directory(debug)
     tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
-    for path in (debug / "incremental", debug / "examples"):
+    # Rendered rustdoc is cheap to regenerate, unlike native test links or
+    # the isolated Cargo build products used by the SDK and rule guards.
+    for path in (debug / "incremental", debug / "examples", target / "doc"):
         if retained > CAP and (path.exists() or path.is_symlink()):
             evict(eviction_group(path))
             retained = retained_bytes(checkout)

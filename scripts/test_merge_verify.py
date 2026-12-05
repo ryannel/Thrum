@@ -274,6 +274,21 @@ fi
                 self.assertFalse(self.target.exists())
         self.assertEqual("next\n", (self.root / "target/debug/deps/libcommon.rlib").read_text())
 
+    def test_trims_rendered_docs_before_workspace_test_units(self):
+        self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, "cold")
+        test_unit = self.target / "debug/build/common/0123456789abcdef"
+        rustdoc = self.target / "doc"
+        rustdoc.mkdir()
+        (rustdoc / "index.html").write_bytes(b"x" * (1024 * 1024))
+        cap = verify.retained_bytes(self.checkout) - 512 * 1024
+
+        with patch.object(verify, "CAP", cap):
+            retained = verify.trim(self.checkout, verify.retained_bytes(self.checkout))
+
+        self.assertLessEqual(retained, cap)
+        self.assertFalse(rustdoc.exists())
+        self.assertTrue((test_unit / "out/it-0123456789abcdef").is_file())
+
     def test_verification_debug_defaults_keep_caller_overrides(self):
         self.assert_check(self.run_check(), 0, "dev=line-tables-only test=line-tables-only")
         self.assert_check(self.run_check(RUSTFLAGS="-Cdebuginfo=1", CARGO_PROFILE_TEST_DEBUG="2"),
