@@ -65,7 +65,8 @@ const RUST: &[Step] = &[
 
 // These commands write Clippy metadata, explicit cross-target check products
 // or SDK guard documents, not the native test executables. They retain their
-// existing cache paths and wait for Cargo's native test build to release the target.
+// existing cache paths and wait for the native test build to release the target.
+// Cargo subprocesses of the overlapping Nextest passes use separate output paths.
 const AFTER_TEST_BUILD: &[Step] = &[
     Step::Profile2d,
     Step::SdkSurface,

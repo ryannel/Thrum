@@ -432,9 +432,10 @@ def trim(checkout, retained):
     # libraries and standalone 2D build products to example and test links.
     real_directory(debug)
     tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
-    # Rendered rustdoc is cheap to regenerate, unlike native test links or
-    # the isolated Cargo build products used by the SDK and rule guards.
-    for path in (debug / "incremental", debug / "examples", target / "doc"):
+    # Prefer retaining the native test links over rendered docs and the
+    # optional Cargo products of Nextest setup scripts and test subprocesses.
+    for path in (debug / "incremental", debug / "examples", target / "doc",
+                 target / "nextest-cargo"):
         if retained > CAP and (path.exists() or path.is_symlink()):
             evict(eviction_group(path))
             retained = retained_bytes(checkout)
