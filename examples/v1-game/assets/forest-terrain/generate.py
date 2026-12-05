@@ -140,12 +140,17 @@ def pigment(x, y, z, rise):
     granite = (123 + 35 * joint, 128 + 36 * joint, 132 + 38 * joint)
     alluvium = (149 + 42 * grain, 140 + 38 * grain, 122 + 35 * grain)
     snow = smooth(267, 352, y + 37 * fold) * (1 - smooth(0.57, 1.34, rise))
-    return [
+    # Rear range exposes pale compact stone, while the nearer escarpments
+    # retain warmer, more broken bedding. Transport adds its own graded haze.
+    rear = smooth(730, 1240, -z)
+    near_colour = [
         ((e + (g - e) * cover * (1 - alpine) + (r - e) * alpine * (1 - stone))
          * (1 - stone) + q * stone) * (1 - gravel_margin)
         + a * gravel_margin + snow * white
         for e, g, q, r, a, white in zip(earth, grass, granite, scree, alluvium, (80, 84, 87))
     ]
+    return [c + rear * strength * (target + 10 * joint - c)
+            for c, target, strength in zip(near_colour, (128, 147, 168), (.83, .78, .78))]
 
 
 def write_material(path, origin_x, origin_z, resolution, surface):
@@ -162,7 +167,13 @@ def write_material(path, origin_x, origin_z, resolution, surface):
             m = ((int(x * 16) * 19349663) ^ (int(z * 16) * 73856093)) & 0xFFFFFFFF
             m = ((m ^ (m >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
             detail = ((m & 255) / 255 - .5) * 20
-            detail += 16 * noise(x + z * .61, z, 2.6)
+            detail += 12 * noise(x + z * .61, z, 2.6)
+            if resolution > 256:
+                # The walked banks expose fine stone chips and darker joints,
+                # not just the low-frequency albedo of the distant pages.
+                fleck = noise(x + z * .23, z, .57)
+                detail += 48 * smooth(.14, .67, fleck) - 25 * smooth(.08, .68, -fleck)
+            detail *= 1 - .68 * smooth(680, 1220, -z)
             y, rise = surface.sample(x, z)
             color = pigment(x, y, z, rise)
             rows.extend(min(255, max(0, round(c + detail))) for c in color)
@@ -239,7 +250,8 @@ def write_tile(products, row, col, surface):
         return surface.vertex(col * TILE + i, row * TILE + j)
 
     origin_x, origin_z = X0 + STEP * col * TILE, Z0 + STEP * row * TILE
-    resolution = 256 if row >= ROWS - 2 and 2 <= col <= 5 else 64
+    on_walk = row >= ROWS - 2 and col in (3, 4)
+    resolution = 512 if on_walk else 128 if row >= ROWS - 2 and 2 <= col <= 5 else 64
     texture = f"stone-{col:02}-{row:02}"
     write_material(products / f"{texture}.png", origin_x, origin_z, resolution, surface)
 

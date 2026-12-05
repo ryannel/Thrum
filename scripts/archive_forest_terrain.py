@@ -39,7 +39,7 @@ class Sources:
                      time=row["submit_ns"] / 1e9, sha256=sha, file="frames.rgba",
                      offset=index * step, bytes=step)
                 for index, (row, sha) in enumerate(zip(
-                    runtime["images"], runtime["writer_result"]["frame_sha256"], strict=True))
+                    runtime["images"], runtime["writer_result"]["Ok"]["frame_sha256"], strict=True))
             ]
             self.decisions = {row["submission_id"]: row for row in runtime["opportunities"]
                               if row.get("terrain")}

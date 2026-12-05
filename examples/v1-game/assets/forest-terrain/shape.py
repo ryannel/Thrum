@@ -60,12 +60,15 @@ def elevation(x, z):
     ranges = max(
         ridge(x, z, -345, 203, 121, -265, 2.4) * smooth(30, 230, d),
         ridge(x, z, -620, 213, 203, 200, 1.0) * smooth(8, 175, d),
-        ridge(x, z, -897, 247, 347, 20, 4.1),
-        ridge(x, z, -1196, 235, 510, -110, 1.65),
+        ridge(x, z, -862, 224, 301, 55, 4.1),
+        ridge(x, z, -1234, 225, 543, -110, 1.65),
     )
     shoulder_x = 68 + 0.10 * (z + 32)
     shoulder = 21 * exp(-((x - shoulder_x) / 14) ** 2 - ((z + 20) / 22) ** 2)
-    shoulder += 4.3 * exp(-((x - shoulder_x + 10) / 7) ** 2 - ((z + 11) / 13) ** 2)
+    shoulder += 5.3 * exp(-((x - shoulder_x + 9) / 7) ** 2 - ((z + 11) / 13) ** 2)
+    shoulder += 3.8 * exp(-((x - shoulder_x + 3) / 11) ** 2 - ((z + 29) / 8) ** 2)
+    crease = z + 15 - (x - shoulder_x) * .54
+    shoulder -= 3.4 * exp(-(crease / 3.8) ** 2 - ((x - shoulder_x) / 15) ** 2)
     spur = 18 * exp(-((x - 154) / 67) ** 2 - ((z + 48) / 71) ** 2)
     talus = smooth(8, 19, banks + walls + ranges)
     detail = talus * (
@@ -87,8 +90,8 @@ ROUTES = {
         (-7, -3, -13, -460, 46),
     ],
     "shoulder-opening": [
-        (72, 18, -101, -570, 68),
-        (80, 9, -126, -570, 70),
+        (77, 20, -114, -570, 68),
+        (83, 9, -126, -570, 70),
         (85, 0, -117, -570, 71),
         (86, -11, -83, -570, 71),
         (77, -27, -16, -570, 72),
