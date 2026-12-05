@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-22 of 46 modules done · 19 in progress · 5 to come
+21 of 46 modules done · 20 in progress · 5 to come
 
 ### Needs you now
 
@@ -371,6 +371,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
+- PLATFORM-RUNTIME-MAC's design: Design Ready for Review · [design](PLATFORM-RUNTIME-MAC/DESIGN.md) · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Distant scatter stays steady in the held Chrome view (APPLE-PRESENTATION WP25): Not Started · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
 - In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close (WATERS WP30): In Progress · [plan](WATERS/PLAN.md)
 - The repaired fair sky keeps its crowns and clearings at gameplay cost (CLOUDS WP29): Not Started · [plan](CLOUDS/PLAN.md)
@@ -482,15 +483,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The long tests on main pass every run: each test behind a Cargo feature runs in a process of its own, as tests do before a merge (GATE-TIME WP16), 28 Nov · review `.orchestrate/evidence/GATE-TIME/WP16-review.md` (cleared)
 - A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play (GAME-SDK WP11), 28 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 - A busy Mac can verify a merge when fast tests time out on their first attempt (GATE-TIME WP17), 28 Nov · review `.orchestrate/evidence/GATE-TIME/WP17-review.md` (cleared)
-- A program plays sounds into a buffer with no device, placed, pitched, looped and limited, and a test reads exactly what would be heard (AUDIO WP1), 28 Nov · review `.orchestrate/evidence/AUDIO/WP1-review.md` (cleared)
-- The weather's own clouds take a new form, a cluster of rounded heaps, in what a game reads and in stills drawn from it on the CPU (CLOUDS WP23), 28 Nov · review `.orchestrate/evidence/CLOUDS/WP23-review.md` (cleared)
 
 ## All modules
 
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | Done 4 Dec |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | Design Ready for Review |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24 and WP25 and ATMOSPHERE WP21 and WP22 for WP18 | Waiting: On Dependency, APPLE-PRESENTATION:WP25 |
