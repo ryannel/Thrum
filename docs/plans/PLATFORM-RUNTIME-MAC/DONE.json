@@ -238,8 +238,8 @@
           "check": "python3 scripts/check_background_windows.py native",
           "lock": "gpu",
           "ask": "Does the probe join actual submissions to the covered interval, both game PIDs and their observed window screen IDs? Does it observe built-in coverage, workspace activation from before spawn to exit, key-window transitions, activation policy and window order by number, while allowing the owner to switch apps without giving the witness focus or requesting desktop recording?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/native/20261205-142110/result.json",
           "verdict": "",
           "review": ""
         },
@@ -294,8 +294,8 @@
           "statement": "With the private API forced unavailable and with mode setup forced to fail after allocation, the ordinary unattended launcher reports a non-passing skipped/deferred result naming the failed operation, macOS version and concrete remedy. Both cases open zero game windows on any display, leave no run-owned display and publish no passing capture or match result.",
           "target": "mac-metal",
           "check": "python3 scripts/check_background_windows.py unavailable",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/unavailable/20261205-142155/result.json",
           "verdict": "",
           "review": ""
         }
