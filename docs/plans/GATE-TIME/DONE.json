@@ -1190,8 +1190,8 @@
           "statement": "On the Mac's merge cache, in one qualification pair run through the configured command, the second check compiles no workspace package outside its selection before its first test dispatch. The pair is a completed whole-workspace check of one commit, then a package-selected check of a candidate whose merge base is that commit and whose changed paths are a build input of no package outside its selection: no such package's build script declares them and none includes them. In the post-WP22 window, checks that selected two to six packages compiled 27 to 41 outside theirs. The retained cache stays within its configured size and above the 30 GB free-space floor, and a check started from a checkout that predates the change leaves the retained test units in place.",
           "ask": "In the WP18 archive, find the whole-workspace check and the package-selected check that followed it. Is the second's merge base the first's commit, and did both run the configured command in the detached cache? List the candidate's changed paths, then search the build scripts and the `include_str!` and `include_bytes!` lines of the workspace packages outside its selection. Does any take one of those paths as an input? Recount the workspace packages on Cargo's `Compiling` lines before the second check's first dispatch. Is each one in its selection? What did the cache hold between the two checks, against its configured size and the free-space floor? Does the record show a check started from a checkout that predates the change, with the retained test units still present after it? Are the second check's step times set beside the frozen-window row it mirrors?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP25/requalification/cache-proof.md",
           "verdict": "",
           "review": ""
         },

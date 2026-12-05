@@ -472,3 +472,12 @@
   tests. The original enabling push at `87c9ab352` agrees with the collector's marker, and the
   frozen post-WP22 audit reproduces 14 landings, a 578.4 s median, 12 over 300 s and zero gaps.
   [Window evidence](../../../.orchestrate/evidence/GATE-TIME/WP25/requalification/window-proof.md).
+
+- 2026-12-05 WP25.1 Mac requalification. The 15 GiB cap evicted test units after
+  a complete 18.83 GB build. The following check compiled ten unselected workspace
+  packages. With an 18 GiB cap and rendered docs first for eviction, the passing
+  whole-workspace and package-selected pair compiled all seven selected packages
+  and zero outside that set before first dispatch. The cache stayed within the cap
+  and above the 30 GB free-space floor. The pre-WP25 launcher replay preserved all
+  30,358 inventoried files in the new cache.
+  [Mac retention evidence](../../../.orchestrate/evidence/GATE-TIME/WP25/requalification/cache-proof.md).
