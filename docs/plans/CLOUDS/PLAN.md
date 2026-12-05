@@ -98,21 +98,21 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [WP28 record](RECORD.json)
 
-## WP37 A fair bank grows over the ridge without bobbing
+## WP37 A fair bank grows over the ridge without bobbing: done
 
-Resume `build/clouds-2c1eedc9` at documentation checkpoint `7e08bcc80`, runtime `85e9219e1`. Review the selected Metal and portable Chrome builds at player size using the revised WP37.1–2. Credit the matching stills, 1× holds, zero-wind lapses, frozen refresh replays, wind replays and dense Metal control. The wind replays start from the tagged shoulder at Metal tick 799 and Chrome tick 798. Carry forward WP37.3’s regression and keyed witnesses. Complete the outstanding package check and independent review on this checkpoint. Give the lead the checksummed playable archive, launch recipes and unmarked takes for the owner as soon as WP37 closes. [Checkpoint and receipts](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/README.md) · [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP37-handoff.md)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP37-review.md)
+
+## WP40 The fair bank’s lower shoulder recedes between overlapping sunlit billows
+
+Before WP38 resumes, repair the blunt right shoulder, level lower outline and merged sunlit lobes in WP37’s fixed noon view. Compare one candidate, with at most one structural revision. Judge the whole sky at player size on Metal and portable Chrome. [Shoulder design and inspection](DESIGN.md#the-fair-banks-lower-shoulder-wp40)
 
 ## WP38 Banks, clearings and wisps keep their shape as the player turns and walks
 
-Walk and turn past the ridge on both targets. Inspect the near and distant banks together, then revisit the owner’s sightline.
+After WP40, resume the saved implementation on `build/clouds-afff34b4` at `17cdbf82ca64` (runtime `9b0b03c82`) and integrate the qualified shoulder. Carry forward the field, reconstruction, conservative skips, keyed witnesses and playable replay recipes. On the combined build, rerun the held dense comparison, the 2 m and 40 m fair pans, and the fair and broken translating turn, cut and return on Metal and portable Chrome. Keep the first submitted frame after each cut with its history receipt. Use an overload-free Chrome take. Record actual fresh and skipped rays and live cloud uploads on both targets to complete the device evidence. Judge whether the whole unmarked sky in motion would pass in a shipped high-end game at player size. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md) · [Playable and replay recipes](../../../.orchestrate/evidence/CLOUDS/WP38/playable/README.md)
 
 ## WP39 Sunlight picks out crowns, rims and sheltered cores over the valley
 
 Carry the selected field through a day. Deliver the same playable noon-to-sunset passage on both targets. Include the land under the sky.
-
-## WP40 The fair bank’s lower shoulder recedes between overlapping sunlit billows
-
-Use the WP37 noon stills to locate the long lower line and merged sunlit lobes. Compare a bounded change to the updraft arrangement against the incoming field at the same camera, weather keys and lighting on both targets. Carry the selected form into WP29’s gameplay qualification. [Macro bank form](DESIGN.md#the-fair-banks-lower-shoulder-wp40)
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
