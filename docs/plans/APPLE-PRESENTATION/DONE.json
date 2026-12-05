@@ -1526,7 +1526,7 @@
     {
       "id": "WP25",
       "name": "Distant scatter stays steady in the held Chrome view",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP22"
       ],
@@ -1537,8 +1537,8 @@
           "statement": "Matched Chrome controls locate the first stage that produces or removes the recurring bright flecks. Record: consecutive current-input, reconstructed and submitted frames with the shell and accepted-history identities.",
           "target": "chrome-webgpu",
           "ask": "At the patches near ticks 964 and 968, do paired arms at the same scale, jitter and history distinguish scene lighting, reconstruction and a skipped or mismatched shell submission? Does the evidence establish which correction clears the flecks? For each low-Sun jump WP22 traced to presentation, do the repaired output and consecutive input pair now show the same continuous transition on the affected rows?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/review-repair/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
@@ -1547,27 +1547,22 @@
           "statement": "The corrected Chrome held day resolves the distant scatter without recurring square flashes. Record: hardware Chrome T2 realtime at the authored rate and matching Portable Metal controls.",
           "target": "chrome-webgpu",
           "inspect": "1. At player size and 1\u00d7, does the landscape remain steady as low light crosses the scatter? 2. In consecutive native crops around ticks 964 and 968, do the dark objects keep their silhouettes as the light moves? 3. Do the same objects remain visible on both portable rows and do moving balloon edges stay sharp without a trail in the flythrough excerpt?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/second-repair/README.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
-        {
-          "name": "Distant scatter still flashes in the authored Chrome held day",
-          "item": "WP25.2",
-          "repeat": true
-        },
         {
           "name": "Stationary coverage retains a vanished occluder across a depth discontinuity",
           "repeat": true
         },
         {
           "name": "A translating light leaves its colour on a stationary receiver",
-          "repeat": false
+          "repeat": true
         }
       ]
     },

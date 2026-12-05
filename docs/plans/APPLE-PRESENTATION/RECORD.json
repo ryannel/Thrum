@@ -2884,7 +2884,7 @@
         {
           "verdict": "fail",
           "commit": "e93988bcc082915c3e27a92a88a18e9cc0975217",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review-2.md",
           "items": {
             "WP25.1": "pass",
             "WP25.2": "fail"
@@ -2921,6 +2921,42 @@
             "turns": 1
           },
           "at": "2026-12-05T07:33:14Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "6f788c77229352585e4611419c7a60eda53c1c14",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Stationary coverage retains a vanished occluder across a depth discontinuity",
+              "repeat": true
+            },
+            {
+              "name": "A translating light leaves its colour on a stationary receiver",
+              "repeat": true
+            }
+          ],
+          "summary": "Both WP25 items pass. The matched Chrome frames locate the original square flashes in jittered scene input, and the repaired reconstruction keeps the distant groups visible through dusk on Chrome and Portable Metal. WP25 fails because the same reconstruction still leaves a visible pole after its removal and a coloured stripe after a light moves away.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 122600,
+            "cached": 4507904,
+            "output": 17609,
+            "turns": 1
+          },
+          "at": "2026-12-05T08:53:40Z"
         }
       ],
       "authorised": {
