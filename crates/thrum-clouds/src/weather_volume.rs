@@ -25,9 +25,10 @@ const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
 
 pub(crate) fn key_shader(mut source: String, local_volumes: bool) -> String {
     use std::fmt::Write as _;
+    let side = thrum_cloud_model::HEAPED_PLUME_SIDE;
     writeln!(
         source,
-        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};"
+        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\nconst PLUME_SIDE: u32 = {side}u;"
     )
     .expect("write to a string");
     source

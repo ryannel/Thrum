@@ -107,6 +107,15 @@ fn far_cloud_word(range: vec2<u32>, lane: u32) -> u32 {
     return weather_volume.far_words[range.x + lane / 4u][lane % 4u];
 }
 
+const FAR_INTERVALS: u32 = PLUME_SIDE - 1u;
+const FAR_L0: u32 = PLUME_SIDE * PLUME_SIDE * PLUME_SIDE;
+const FAR_SIDE1: u32 = 1u + (FAR_INTERVALS >> 1u);
+const FAR_SIDE2: u32 = 1u + (FAR_INTERVALS >> 2u);
+const FAR_SIDE3: u32 = 1u + (FAR_INTERVALS >> 3u);
+const FAR_L1: u32 = FAR_SIDE1 * FAR_SIDE1 * FAR_SIDE1;
+const FAR_L2: u32 = FAR_SIDE2 * FAR_SIDE2 * FAR_SIDE2;
+const FAR_L3: u32 = FAR_SIDE3 * FAR_SIDE3 * FAR_SIDE3;
+
 struct FarCloud {
     local: vec3<f32>,
     rotation: vec2<f32>,
@@ -127,19 +136,20 @@ fn far_cloud_at(index: u32, point: vec3<f32>) -> FarCloud {
                      dot(offset, vec2(-horizontal.y, horizontal.x)));
     let scale = vec3(horizontal.z * 0.5, 1.0 / position.w, horizontal.w * 0.5);
     return FarCloud(local, horizontal.xy, scale, bitcast<f32>(attributes.x),
-                    weather_volume.far_words[index + 3u].x / 4913u, bitcast<f32>(attributes.y));
+                    weather_volume.far_words[index + 3u].x / FAR_L0, bitcast<f32>(attributes.y));
 }
 
 fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
-    let address = profile * (4913u + 729u + 125u) + offset;
+    let address = profile * (FAR_L0 + FAR_L1 + FAR_L2 + FAR_L3) + offset;
     let word = weather_volume.far_words[weather_volume.far_words[0].x + address / 16u][address / 4u % 4u];
     return f32((word >> (8u * (address % 4u))) & 255u) * (1.0 / 255.0);
 }
 
 fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
     let profile = cell.profile;
-    let side = 1u + (16u >> mip);
-    let first = select(select(0u, 4913u, mip == 1u), 5642u, mip == 2u);
+    let side = 1u + (FAR_INTERVALS >> mip);
+    let first = select(0u, FAR_L0, mip >= 1u)
+        + select(0u, FAR_L1, mip >= 2u) + select(0u, FAR_L2, mip == 3u);
     let p = uv * f32(side - 1u);
     let lo = min(vec3<u32>(p), vec3(side - 2u));
     let f = p - vec3<f32>(lo);
@@ -164,8 +174,8 @@ fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f3
         let cell = far_cloud_at(far_cloud_word(range, lane), point);
         let uv = cell.local * cell.scale + vec3(0.5, 0.0, 0.5);
         if any(uv <= vec3(0.0)) || any(uv >= vec3(1.0)) { continue; }
-        let texels = footprint * 16.0 * max(max(cell.scale.x, cell.scale.z), cell.scale.y);
-        let mip = clamp(log2(max(texels, 1.0)), 0.0, 2.0);
+        let texels = footprint * f32(FAR_INTERVALS) * max(max(cell.scale.x, cell.scale.z), cell.scale.y);
+        let mip = clamp(log2(max(texels, 1.0)), 0.0, 3.0);
         let lo = u32(mip);
         let delay = plume_crown_delay(2.0 * uv.xz - 1.0);
         var value = far_cloud_mip(cell, uv, lo, delay);

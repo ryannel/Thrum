@@ -3,7 +3,7 @@
 from math import cos, sin, sqrt
 from pathlib import Path
 
-SIDE = 17
+SIDE = 33
 
 # Each tuple is a centre and three radii in the local frame (x, height, z).
 # A shallow lower body ties crowns together without filling their upper saddles.
@@ -52,9 +52,12 @@ def voxel(profile, x, y, z):
     # Warp in 3D before taking the union. The varying displacement breaks
     # ellipsoidal arcs without cutting the entire crown at one height.
     point = (
-        x + .070 * sin(13 * y + 7 * z) + .041 * cos(14 * x - 9 * z),
-        y + .049 * sin(11 * x + 9 * z) + .032 * cos(19 * z - 8 * y),
-        z + .071 * sin(8 * x - 11 * y) + .032 * cos(17 * z + 6 * x),
+        x + .070 * sin(13 * y + 7 * z) + .041 * cos(14 * x - 9 * z)
+        + .021 * sin(31 * y - 22 * x + 19 * z),
+        y + .049 * sin(11 * x + 9 * z) + .032 * cos(19 * z - 8 * y)
+        + .018 * sin(21 * x + 17 * z) * cos(18 * y - 9 * z),
+        z + .071 * sin(8 * x - 11 * y) + .032 * cos(17 * z + 6 * x)
+        + .025 * cos(21 * z - 19 * x + 22 * y),
     )
     depth = max(inside(point, centre, radius) for centre, radius in profile)
     border = min(1.0 - abs(x), 1.0 - abs(z), 2.0 * (1.0 - y))

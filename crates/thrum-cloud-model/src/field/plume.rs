@@ -7,7 +7,9 @@ use crate::{Parameters, smooth};
 use std::f64::consts::{PI, TAU};
 
 /// Voxel count along each axis of an authored plume.
-pub const HEAPED_PLUME_SIDE: usize = 17;
+pub const HEAPED_PLUME_SIDE: usize = 33;
+const PLUME_INTERVALS: usize = HEAPED_PLUME_SIDE - 1;
+const INTERVALS: f64 = PLUME_INTERVALS as f64;
 const PROFILE_COUNT: usize = 4;
 const COLUMN_SUBINTERVALS: u32 = 16;
 // Each half-width is bounded by this fraction of the air-frame pitch.
@@ -50,7 +52,7 @@ impl HeapedPlume {
         ];
         local.iter().all(|x| x.abs() < 1.0).then(|| PlumeColumn {
             plume: self,
-            grid: local.map(|x| (x + 1.0) * 8.0),
+            grid: local.map(|x| (x + 1.0) * (0.5 * INTERVALS)),
             delay: crown_delay(local),
         })
     }
@@ -95,7 +97,12 @@ impl PlumeColumn {
         let second = sample(HEAPED_PLUME_SIDE)
             + fx * (sample(HEAPED_PLUME_SIDE + 1) - sample(HEAPED_PLUME_SIDE));
         let profile = first + fz * (second - first);
-        plume_life(profile, layer as f64 / 16.0, self.plume.age, self.delay)
+        plume_life(
+            profile,
+            layer as f64 / INTERVALS,
+            self.plume.age,
+            self.delay,
+        )
     }
 
     #[expect(
@@ -104,8 +111,8 @@ impl PlumeColumn {
         reason = "checked normalized coordinates address only the baked profile"
     )]
     fn at(&self, y: f64) -> f64 {
-        let grid = (y - self.plume.origin[1]) / self.plume.height * 16.0;
-        if !(0.0..16.0).contains(&grid) {
+        let grid = (y - self.plume.origin[1]) / self.plume.height * INTERVALS;
+        if !(0.0..INTERVALS).contains(&grid) {
             return 0.0;
         }
         let low = grid.floor() as usize;
@@ -278,9 +285,9 @@ impl Field {
         let mut top = 0.0_f64;
         for source in &sources {
             let origin = source.plume.origin[1] - kind.base;
-            let stride = source.plume.height / 16.0;
+            let stride = source.plume.height / INTERVALS;
             let mut lower = source.layer(0);
-            for layer in 0..16 {
+            for layer in 0..PLUME_INTERVALS {
                 let upper = source.layer(layer + 1);
                 let start = origin + layer as f64 * stride;
                 let end = origin + (layer + 1) as f64 * stride;

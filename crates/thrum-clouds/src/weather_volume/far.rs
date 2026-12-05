@@ -126,7 +126,12 @@ fn same_weather(a: RowStamp, b: RowStamp) -> bool {
 
 // Each mip is averaged from base texels with a zero border. The box's extent
 // stays fixed at each level, and the outer voxel at each side stays empty.
-const SIDES: [usize; 3] = [17, 9, 5];
+const SIDES: [usize; 4] = [
+    HEAPED_PLUME_SIDE,
+    1 + ((HEAPED_PLUME_SIDE - 1) >> 1),
+    1 + ((HEAPED_PLUME_SIDE - 1) >> 2),
+    1 + ((HEAPED_PLUME_SIDE - 1) >> 3),
+];
 
 fn profile_mips() -> &'static [geometry::Word] {
     static MIPS: std::sync::OnceLock<Vec<geometry::Word>> = std::sync::OnceLock::new();

@@ -165,7 +165,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                     var diffuse=vec3(0.0,0.0,1.0);
                     if sunlit {
                         if sparse && cloud.light_samples == 0u {
-                            let bank_sun = cloud_bank_sun(point, world, footprint);
+                            let bank_sun = cloud_bank_sun(point, world, material_footprint, at);
                             sun_depths = vec2(bank_sun.beam_depth, bank_sun.bank_depths.y);
                             diffuse = vec3(bank_sun.bank_depths, 1.0);
                         } else {
@@ -189,7 +189,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         // on the same Sun path, not a second shadow product.
                         let daylight = smoothstep(0.28, 0.65, mapping.path_border.y);
                         let open = exp(-0.15 * sun_depths.x);
-                        source *= mix(1.0, mix(0.55, 0.89, open), daylight);
+                        source *= mix(1.0, mix(0.55, 0.76, open), daylight);
                     }
                     if bank>0.0 && placed.x==0.0 && sunlit {
                         source=cloud_bank_light(source,solar,point,upper_sigma,at,footprint,sun_depths.x,sun_alignment,bank);

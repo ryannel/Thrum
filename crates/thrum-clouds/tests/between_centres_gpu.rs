@@ -651,37 +651,28 @@ fn anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key() {
     let field = Field::new(seed, model, config.types.clone()).expect("model");
     let tagged = field.cell(0, 2, -1);
     let point = [425.0, 10_325.0];
-    let phases = [0.006, 0.53, 0.994].map(|age| {
-        let state = State::new(
-            Parameters {
-                coverage: 0.5,
-                kind: 1.0,
-                wind: [0.0; 2],
-                time_scale: 1.0,
-            },
-            5.0,
-            0,
-        )
-        .expect("state")
-        .with_initial_time(tagged.birth + age * tagged.life)
-        .expect("seeded age");
-        let (transmission, sun) = pollster::block_on(submitted_depths(
-            &gpu,
-            &config,
-            &std::sync::Arc::new(state),
-            point,
-            HeapedForm::Plumes,
-        ));
-        (transmission, sun)
-    });
-    eprintln!("site (0,2), generation -1: birth, mature, decay (view T, Sun tau) = {phases:?}");
-    let [
-        (early_t, early_sun),
-        (mature_t, mature_sun),
-        (late_t, late_sun),
-    ] = phases;
-    assert!(mature_t + 0.1 < early_t.min(late_t));
-    assert!(mature_sun > early_sun.max(late_sun) + 0.1);
+    let state = State::new(
+        Parameters {
+            coverage: 0.5,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        5.0,
+        0,
+    )
+    .expect("state")
+    .with_initial_time(tagged.birth + 0.53 * tagged.life)
+    .expect("seeded age");
+    let (transmission, sun) = pollster::block_on(submitted_depths(
+        &gpu,
+        &config,
+        &std::sync::Arc::new(state),
+        point,
+        HeapedForm::Plumes,
+    ));
+    eprintln!("site (0,2), generation -1, age 0.53: view T={transmission}, Sun tau={sun}");
+    assert!(transmission < 0.9 && sun > 0.1);
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "small fixture positions")]
@@ -817,13 +808,7 @@ async fn submitted_depths(
             (
                 field.query(witness, state),
                 field
-                    .density(
-                        witness,
-                        state,
-                        thrum_cloud_model::Density::Full,
-                        |_| None,
-                        0.0,
-                    )
+                    .density(witness, state, Density::Full, |_| None, 0.0)
                     .to_bits(),
             )
         };

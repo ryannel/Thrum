@@ -76,13 +76,25 @@ struct CloudBankSun {
     bank_depths: vec2<f32>,
 }
 
-fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> CloudBankSun {
+fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> CloudBankSun {
     let direction = mapping.path_border.xyz;
     let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
         * (1.0 - smoothstep(260.0, 580.0, footprint));
     if resolve == 0.0 {
-        let cached = cloud_sun_depths(world, world.y).xy;
-        return CloudBankSun(cached.x, cached);
+        // Keep the large Sun product as the tail. Replace its first short
+        // segment with the occupied material at the view ray's footprint so
+        // narrow shoulders do not inherit an entire coarse Sun texel's shade.
+        let local = smoothstep(0.36, 0.64, direction.y)
+            * (1.0 - smoothstep(16000.0, 26000.0, distance));
+        let reach = local * min(180.0, max(0.0, cloud.heights.y - point.y) / direction.y);
+        let end = world + direction * reach;
+        let cached = cloud_sun_depths(end, end.y).xy;
+        var beam = cached.x;
+        if reach > 0.0 {
+            beam += reach * cloud_density(point + direction * (0.5 * reach),
+                max(footprint, 0.5 * reach));
+        }
+        return CloudBankSun(beam, vec2(beam, max(beam, cached.y)));
     }
     let extent = vec2(cloud.heights.y - point.y, point.y - cloud.heights.x);
     let reach = min(vec2(8400.0), extent / direction.y);
