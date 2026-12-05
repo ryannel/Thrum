@@ -32,6 +32,9 @@ uses an existing display of that name. Scope the default to the run. A user-wide
 
 **Mac window.** Choose the policy before constructing the winit event loop. With the pinned winit 0.30.13,
 use the macOS accessory activation policy (no Dock icon) and `with_activate_ignoring_other_apps(false)`.
+winit still calls AppKit's activation method at startup. From Sonoma, AppKit ignores that Boolean
+and uses launch context to decide the request. WP6.1 observes the outcome throughout the launch.
+[Pinned winit startup](https://docs.rs/winit/0.30.13/src/winit/platform_impl/macos/app_state.rs.html#134-137) · [Apple on cooperative activation](https://developer.apple.com/videos/play/wwdc2023/10054/?time=559)
 Create the window inactive and hidden, place it, then order it behind ordinary windows through AppKit.
 winit's visible inactive creation still calls `orderFront:` and its later `set_visible(true)` makes the
 window key. Apply the policy to both `focus_window()` sites in `app.rs`, proof/always-on-top attributes,
@@ -45,6 +48,25 @@ For the focus check, start the OS activation observer before the two games and r
 notifications before creating their windows. Compare stacking using window numbers and a nonactivating
 witness. Overlap the launches in time while leaving drawable area for each game. Require a submitted
 frame from each so a permanently hidden or stalled shell cannot pass.
+
+**Proofs that need window submissions.** macOS can suspend presentation when another window fully
+covers a game. On the selected screen, place proof windows behind the owner's work with room for
+each to draw. Once ordered, each native window reports its AppKit occlusion state to the launcher,
+independently of render callbacks. Admit the measured run when each required window is at least
+partly visible. For the Mac-to-Mac windowed match, check both peers before starting play and observe changes
+through the measured interval. [AppKit window occlusion](https://developer.apple.com/documentation/appkit/nswindow/occlusionstate-swift.property)
+
+If a required window is fully covered at admission or becomes fully covered during measurement,
+end the attempt, clean up its processes and return a nonzero deferred result naming the window,
+display and reason. Release the proof's resources so the ordinary command can be retried later on
+the same display when space is available. An existing extended display is another option.
+A missing window, renderer fault or insufficient submissions on visible windows fails the check.
+Only the match validator can publish a passing match record.
+
+WP6.4 exercises the normal Mac-to-Mac match command on one display. An opaque, nonactivating test
+window ordered behind the owner's work covers a peer at launch. Check the deferral and window order,
+then remove only the test window. Run the exposed case when both peers have drawable area and retain
+the match validator's per-peer counts. If the desktop is still covered, the exposed case remains due.
 
 **Display selection.** In background mode, optional `THRUM_DISPLAY` accepts an exact macOS display name
 or a 1-based index into the current `NSScreen.screens` list. Use `localizedName` and the native display

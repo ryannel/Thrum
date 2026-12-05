@@ -259,6 +259,15 @@
           "ask": "Do actual child arguments and environments cover direct builder launches, standalone check/capture, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe an F1 tools open and a click response in the target? Do the operator instructions show background launch, screen selection and the physical-panel sitting, and do the affected proofs retain their assertions?",
           "builder_result": "open",
           "evidence": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "On one display, the unattended Mac-to-Mac windowed match with a fully covered peer exits nonzero before play, identifies the covered peer and display in its deferral, and leaves no running peers or passing match record. The cover and peers stay behind the owner's windows without taking focus. Retried with both peers partly visible, the same command passes SESSION WP7.3, including equal digests at every digest tick over 3,600 ticks and at least 600 actual surface submissions from each peer.",
+          "target": "mac-metal",
+          "check": "python3 scripts/check_background_windows.py match",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,

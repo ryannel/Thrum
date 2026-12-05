@@ -94,4 +94,5 @@ release revision and ordinary configuration for WP8.6.
 
 Start with the overlapping native launches in WP6.1. Use the same launch policy for a direct game binary,
 SDK tools and repository checks. The [design](DESIGN.md#background-windows-for-automated-runs-wp6) names
-the launchers that bypass the shell. All three items run on the development Mac with its existing display.
+the launchers that bypass the shell. WP6.4 uses SESSION's windowed match command on the built-in
+display to prove both deferral under full coverage and a completed run with drawable area for each peer.

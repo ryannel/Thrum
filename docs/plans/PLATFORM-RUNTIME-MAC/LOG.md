@@ -233,3 +233,9 @@ loss after the present call. Times are relative to the measured arm's start.
 
 - 2026-12-05 Owner: "How do I stop thrum from taking over my display when I'm trying to use the laptop. For exaple the game keeps poping up over my work. Can we use something like a virtual display maybe? What's the best way to do this?" Approved: "Yes, plan it".
   WP6 puts unattended windows behind the owner's work, with optional display routing. The built-in panel remains the reference for attended cadence and smoothness.
+
+- 2026-12-05 Design review, Must Fix 1. WP6.4 exercises SESSION's windowed match on one display
+  under full coverage and with drawable area for both peers. Occlusion defers the proof with a
+  reason. The exposed run owes the complete match and both frame counts. SESSION's design records
+  that handoff. Took the activation suggestion because winit still issues the AppKit request with
+  the flag set to false. [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)

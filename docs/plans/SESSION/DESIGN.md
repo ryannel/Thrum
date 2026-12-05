@@ -763,6 +763,10 @@ adapt holds all of them. The floor catches a collapse and is no target.
   that touches certificates, QUIC or origins; none of them opens a window or needs the GPU. WP7 alone opens
   windows on the Mac and a visible Chrome page, takes the GPU lock, and shows a reviewer motion through T2
   engine capture in `realtime` mode. The simulator proves function, never speed.
+- **Unattended Mac match.** [PLATFORM-RUNTIME-MAC WP6](../PLATFORM-RUNTIME-MAC/DESIGN.md#background-windows-for-automated-runs-wp6)
+  owns window placement and deferral when a required Mac window is fully covered. On retry the
+  Mac-to-Mac match runs from the start. Its validator requires 3,600 committed ticks per peer,
+  matching digests at every digest tick and at least 600 actual surface submissions per peer.
 - **The sandbox.** Nothing in `./dev check` opens a socket, starts Chrome or calls the simulator: every such
   proof is behind the match command. [The project settings](../../../ORCHESTRATE.md) give Codex full access
   ([owner decision 11](../ARCHITECTURE.md#owner-decisions)), so a builder or a reviewer runs the match command
