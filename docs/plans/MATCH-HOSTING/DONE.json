@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code",
-      "status": "in_progress",
+      "status": "not_started",
       "depends_on": [
         "SESSION:WP7",
         "TRANSPORT:WP2"
@@ -23,8 +23,8 @@
           ],
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -38,8 +38,8 @@
           ],
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.3",
@@ -53,8 +53,8 @@
           ],
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.4",
@@ -68,8 +68,8 @@
           ],
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.5",
@@ -80,8 +80,8 @@
           "lock": "chrome",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.6",
@@ -90,8 +90,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.7",
@@ -101,22 +101,12 @@
           "lock": "chrome",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Enabled host logging silently loses completed rows",
-          "repeat": true
-        },
-        {
-          "name": "A stalled log reader leaves host output unbounded in service memory",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",

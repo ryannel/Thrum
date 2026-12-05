@@ -25,7 +25,7 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "60b3ebe82b450572f01190a72aced7d8e9252c68d932be867c725068372a4fe7",
+      "definitions": "04e66ee3059246427f8aff8e8ddfb7e9aa901e1a3ea7286ad04b1e93026dfed5",
       "reviews": [
         {
           "verdict": "fail",
@@ -117,43 +117,17 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
-        "at": "2026-12-02T08:36:43Z"
-      },
-      "ready_for_review": {
-        "commit": "7e001393e9a7edacdaf08fc8914af222e5165707",
-        "checked": "7e001393e9a7edacdaf08fc8914af222e5165707",
-        "at": "2026-12-02T18:44:51Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 574312,
-          "cached": 33787264,
-          "output": 29552,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 732474,
-          "cached": 55704704,
-          "output": 52276,
-          "turns": 3
-        }
+        "task": "Revise MATCH-HOSTING's design for its outstanding design review (.orchestrate/evidence/MATCH-HOSTING/design-review.md); ",
+        "at": "2026-12-05T13:58:20Z"
       }
     },
     "WP2": {
-      "definitions": "cacaab68f1c991d3561f187baeb6975671c82e38da1e5b3fbb536bbb9cf7a2fa",
+      "definitions": "491fcafc5eecc1054b328a691fbd6648fd2bf7496fb6399b069a3b589d4cc46e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
-        "at": "2026-12-02T08:36:43Z"
+        "task": "Revise MATCH-HOSTING's design for its outstanding design review (.orchestrate/evidence/MATCH-HOSTING/design-review.md); ",
+        "at": "2026-12-05T13:58:20Z"
       },
       "ends_stretch": true
     }
@@ -170,11 +144,15 @@
     {
       "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3 Must Fix findings. Revise MATCH-HOSTING and GAME-SDK wherever those findings call for a plan change. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-12-02T08:36:43Z"
+    },
+    {
+      "task": "Revise MATCH-HOSTING's design for its outstanding design review (.orchestrate/evidence/MATCH-HOSTING/design-review.md); three reviews have asked for changes and the planner has not acted since. The module stays under the owner's hold and nothing will be built; the aim is an approved design, because its owed review currently stops every chained plan in the repository. Address each Must Fix finding, or where a finding needs an owner decision, leave a decides: human ask with your recommendation.",
+      "at": "2026-12-05T13:58:20Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-02T08:36:43Z"
+    "host": "codex",
+    "at": "2026-12-05T13:58:20Z"
   },
   "design_history": [
     {
