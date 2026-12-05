@@ -207,6 +207,7 @@ mod tests {
     mod dev_reads;
     mod listen;
     mod saves;
+    mod seats;
     use crate::prelude::*;
 
     #[derive(Event)]

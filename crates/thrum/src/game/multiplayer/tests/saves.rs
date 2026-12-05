@@ -3,10 +3,10 @@ use thrum_core::{
     profile::StateBytes,
     sim::{InputFrame, RuleSetIdentity},
 };
-use thrum_network::session::{Host, RosterEvents, SLOTS, Settings as SessionSettings, World};
+use thrum_network::session::{RosterEvents, SLOTS, Settings as SessionSettings, World};
 
 use super::super::world::{MatchWorld, Role};
-use crate::{TestGame, input::frame::session::Wire, prelude::*};
+use crate::{TestGame, prelude::*};
 
 const IDENTITY: RuleSetIdentity = RuleSetIdentity([47; 32]);
 const SLOT: Slot = Slot::new("checkpoint");
@@ -159,16 +159,7 @@ fn a_windowless_host_has_no_solo_seat_but_rules_can_write_its_slot() {
     };
     assert!(reason.contains("continues"), "{reason}");
     world.game.set_resource(Live(40)).unwrap();
-    let mut host = Host::new(
-        world,
-        Wire,
-        SessionSettings::default(),
-        [6; 16],
-        0,
-        false,
-        0,
-    )
-    .unwrap();
+    let mut host = world.host(SessionSettings::default(), [6; 16], 0).unwrap();
     host.start(0);
     host.advance(u64::from(SessionSettings::default().tick_us), 1);
     assert_eq!(host.world().tick(), 1);
