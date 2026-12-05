@@ -949,8 +949,9 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
 
 - 2026-12-05 WP25 review repair compares the opaque depth footprints before
   carrying stationary coverage, and relates retained colour to present local
-  illumination. The matched Chrome 3 × 3 contrast reversal peaked at 4.7 luma
+  illumination. The matched Chrome 3 × 3 contrast reversal peaked at 4.6 luma
   codes, down from 19.2 below the ridge. Authored Chrome and both Portable
-  Metal rows retained the scatter groups and clean balloon edges. Four hardware
-  Chrome disocclusions exposed pure background on the first frame.
+  Metal rows retained the scatter groups and clean balloon edges. Five hardware
+  Chrome disocclusions exposed pure background on the first frame. The final
+  depth check also rejects a vanished 2 × 2 occluder.
   [Repair evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/review-repair/README.md)

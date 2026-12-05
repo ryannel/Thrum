@@ -1507,11 +1507,11 @@
         "scope": "Fixed T2 submissions on Apple M3 Max Metal and hardware Chrome WebGPU. APPLE-TILE WP18 owns activation and registered reference review."
       },
       "WP25": {
-        "implementation": "The stationary-coverage opt-in retains jittered coverage relative to local median luminance once the current and prior opaque depth footprints support it. The existing pass retains the mixed sky/geometry spatial bound and uses ordinary rejection outside the stationary case. No pass, attachment or transfer is added.",
-        "functional_validation": "Matched hardware Chrome controls at 50% join raw scene, spatial-only luminance, reconstructed colour and submitted SDR to the same jitter phase, exposure, surface and accepted history. Four hardware Chrome fixtures reveal the correct opaque background on the first frame across depth discontinuities.",
-        "experienced_quality": "In matched hardware Chrome the largest multi-submission contrast reversal across the scatter band fell from 19.2 to 4.7 SDR luma codes. Authored Chrome and matching Portable Metal crops retain the scatter groups and clean balloon edges.",
+        "implementation": "The stationary-coverage opt-in retains jittered coverage relative to local median luminance once the current and prior opaque depth footprints support it. It rejects a vanished nearer layer spanning a 2×2 quad. The existing pass retains the mixed sky/geometry spatial bound and uses ordinary rejection outside the stationary case. No pass, attachment or transfer is added.",
+        "functional_validation": "Matched hardware Chrome controls at 50% join raw scene, spatial-only luminance, reconstructed colour and submitted SDR to the same jitter phase, exposure, surface and accepted history. Five hardware Chrome fixtures reveal the correct opaque background on the first frame across depth discontinuities.",
+        "experienced_quality": "In matched hardware Chrome the largest multi-submission contrast reversal across the scatter band fell from 19.2 to 4.6 SDR luma codes. Authored Chrome and matching Portable Metal crops retain the scatter groups and clean balloon edges.",
         "platform_performance": {
-          "browser": "Capture-off M3 Max Chrome at 1280×720 output and 640×360 input measured the existing portable TAAU pass at 0.721/0.918 ms p50/p95 before and 0.983/1.507 ms after the repair in a shared-host held-day pair."
+          "browser": "Capture-off M3 Max Chrome at 1280×720 output and 640×360 input measured the existing portable TAAU pass at 0.721/0.918 ms p50/p95 before and 0.983/1.507 ms with the median-depth repair in a shared-host held-day pair. The final observer held native scale, so its data is a separate measurement."
         },
         "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/review-repair/README.md",
         "scope": "T2 hardware Chrome and Portable Metal submissions of the exit scene. Activation and registered reference review belong to APPLE-TILE WP18."
