@@ -140,30 +140,33 @@ def conifer():
                     pts=[world(x,y) for x,y in tri]
                     cards.tri(pts,[((tile_x+(1-x if mirror else x))/8,(tile_y+y)/8)
                                    for x,y in tri],[normal]*3)
-    # Put the live boughs in offset groups by age rather than evenly spaced
-    # radial tiers. Pockets remain clear below and between the overlapping groups.
-    tiers=(2.05,2.77,3.34,4.08,4.27,4.49,5.47,5.61,5.94,6.76,6.98,7.39,8.11,8.70)
-    for whorl,h in enumerate(tiers):
-        count=6 if whorl<10 else 5
+    # Open a few pockets under uneven, declining shelves of boughs. The
+    # low limbs carry foliage along their wood, not just at the tips.
+    tiers = (1.93, 2.45, 2.92, 3.50, 3.92, 4.42, 4.87, 5.41, 5.98, 6.50, 7.02, 7.56, 8.15, 8.60)
+    branches = (4, 4, 5, 5, 6, 6, 6, 6, 6, 5, 5, 4, 4, 3)
+    for whorl, (h, count) in enumerate(zip(tiers, branches)):
         for branch in range(count):
             angle=whorl*2.08+branch*TAU/count+rng.uniform(-.39,.38)
-            y=h+rng.uniform(-.18,.19)
-            width=(2.50*(1-(h-1.6)/8.6)**.71+.12)*rng.uniform(.79,1.22)
-            width*=.91+.26*m.cos(angle-.80)+.15*m.cos(whorl*1.89+branch*4.2)
-            live = (whorl >= 3 and m.cos(branch*3.1+whorl*1.91) > -.93
-                    or whorl in (0,2) and branch==whorl%count)
+            y=h+rng.uniform(-.21,.20)
+            taper=1-(h-1.6)/8.6
+            width=(2.76*taper**1.14+.09)*rng.uniform(.82,1.20)
+            width*=.94+.23*m.cos(angle-.68)+.17*m.cos(whorl*1.72+branch*4.2)
+            live = (whorl > 2 and (whorl+3*branch)%11 not in (0,)
+                    or whorl==2 and branch!=3
+                    or whorl==1 and branch in (0,2,3)
+                    or whorl==0 and branch in (1,3))
             along = (m.cos(angle), 0, m.sin(angle))
             across = (-along[2], 0, along[0])
             branch_root = stem(y)
             def bow(t):
                 return add(add(add(branch_root, along, width*t), across, .19*t*t), (0, 1, 0),
-                           width*(-.18*m.sin(t*2.7)+(.17+.16*m.sin(angle+whorl))*t*t))
+                           width*(-.23*m.sin(t*2.4)+(.11+.12*m.sin(angle+whorl))*t*t))
             steps = [0, .18, .38, .62, .83, 1.04]
             radius = .014+width*.016
             if live:
                 tube(trunk, [bow(t) for t in steps], [max(.005, radius*(1-t*.91)) for t in steps],
                      [(stem_weight(y), .65*t) for t in steps], 6)
-            for j, t in enumerate([.50, .72, .92]):
+            for j, t in enumerate((.39, .66, .90) if whorl<7 else (.49, .72, .91)):
                 for sign in (-1, 1):
                     origin = bow(t+rng.uniform(-.032, .032))
                     heading = unit(add(add(along, across, sign*rng.uniform(.53, 1.31)),
@@ -182,7 +185,7 @@ def conifer():
                          [(stem_weight(y), .65*t), (stem_weight(y), .66),
                           (stem_weight(y), .76), (stem_weight(y), .92)], 4)
                     # Stagger radial shoots and twist each about its own axis.
-                    for k, f in enumerate((.25,.53,.80) if whorl >= 3 and (whorl+branch)%6!=1 else (.53,.82)):
+                    for k, f in enumerate((.30,.57,.84) if whorl<8 and (whorl+branch)%5!=1 else (.50,.80)):
                         a = twist+k*2.39
                         radial = add(tuple(v*m.cos(a) for v in plane), shoulder, m.sin(a))
                         axis = unit(add(heading, radial, 0.86 if k < 2 else .65))
@@ -190,14 +193,14 @@ def conifer():
                         rolled = unit(add(edge, cross(axis,edge), .64*m.sin(a*1.17)))
                         reach = length*(1.21-.104*k)*(.89+.22*m.cos(a+sign))
                         cluster(shoot(f), axis, rolled, reach, reach*(.98 if whorl>=3 else .61), y, j+branch+k)
-    for k in range(28):
-        fraction = k/27
+    for k in range(20):
+        fraction = k/19
         a = k*2.4
-        reach = .82-.72*fraction
+        reach = .65-.59*fraction
         axis = unit((m.cos(a), .45+.52*fraction, m.sin(a)))
         perpendicular = unit(cross(axis, (0,1,0)))
         side = unit(add(perpendicular,cross(axis,perpendicular), m.sin(k*1.31)))
-        cluster(stem(7.74+k*.065), axis, side, reach, reach*.74, 9.0, k)
+        cluster(stem(7.85+k*.087), axis, side, reach, reach*.74, 9.0, k)
     return trunk, needles, cards
 
 

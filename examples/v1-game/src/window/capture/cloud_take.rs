@@ -56,7 +56,10 @@ impl Take {
         match self {
             Self::Sweep { .. } => (22.5, 22.0, 22.0),
             Self::Day => (5.4, 5.2, 4.6),
-            Self::VegetationHold => (6.0, 5.3, 0.0),
+            // The opaque comparison can complete fewer than 24 GPU
+            // samples in six seconds under shared load. Keep the same
+            // settled camera and wind, and measure a longer interval.
+            Self::VegetationHold => (12.5, 12.0, 0.0),
             _ => (8.5, 8.0, 8.0),
         }
     }
