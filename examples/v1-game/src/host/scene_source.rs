@@ -116,7 +116,7 @@ fn atmosphere_lighting(
         // The bare valley is only about a kilometre deep. Author hazier air
         // here so the mid-wall and back crest don't share one value range.
         // Use the same medium for the sky, sunlight and drawn ground.
-        frame.with_aerosol(aerosol(5_800.0, 1.15))
+        frame.with_aerosol(aerosol(9_300.0, 1.15))
     } else if exit_night.is_some() {
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct

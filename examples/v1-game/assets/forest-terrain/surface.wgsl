@@ -32,7 +32,12 @@ fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurfa
     let bed_weight = (1.0 - smoothstep(0.36, 1.45, footprint)) * cliff;
     let chip_weight = 1.0 - smoothstep(0.045, 0.25, footprint);
     let seam_weight = 1.0 - smoothstep(0.12, 0.52, footprint);
-    var colour = vec3(1.0);
+    // The eroded layers are not the same stone. The near cliff has a warm
+    // oxidised face, while the back crest exposes the cooler interior.
+    // Anchor the pigment to the mountain, not the viewer or view distance.
+    let granite = smoothstep(770.0, 1240.0, -at.world.z);
+    let face = mix(vec3(0.99, 0.88, 0.75), vec3(0.70, 0.86, 0.99), granite);
+    var colour = mix(vec3(1.0), face, 0.68 * cliff);
     // Broad mineral beds remain legible on the middle slope after the two
     // walking scales are below the pixel footprint. Only the finer scales
     // affect the valley floor. There is no texture lookup in these bands.
