@@ -9,6 +9,7 @@ use super::{Game, Result};
 use crate::{
     Error, TestGame,
     input::frame::session::{Sample, Wire},
+    player::TickInputs,
     runtime::{Authority, Candidate, State},
     save::params::ScreenSaveRole,
 };
@@ -32,13 +33,7 @@ impl Baseline<'_> {
                 if tick != self.expected {
                     return Err(StateDecodeError::Invalid);
                 }
-                crate::runtime::State::read_image(
-                    reader,
-                    &authority.program,
-                    &authority.state,
-                    tick,
-                    capacity,
-                )
+                State::read_image(reader, &authority.program, &authority.state, tick, capacity)
             })
             .map_err(|why| Error::invalid("match baseline", why.to_string()))?;
         let world = runtime.read();
@@ -235,7 +230,7 @@ impl TestGame {
         }
         self.shown_scene = None;
         self.input_scene = None;
-        self.inputs = Default::default();
+        self.inputs = TickInputs::default();
         self.restore = None;
         self.pending_commands.clear();
         self.screen.outbox.get_mut().clear();
@@ -312,6 +307,19 @@ impl World for MatchWorld {
     }
 
     fn restore(&mut self, tick: u64, image: &[u8]) -> Result {
+        self.restore_baseline(tick, image)
+    }
+}
+
+impl MatchWorld {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the repair is reached by the rehearsal until the platform driver uses SDK matches"
+        )
+    )]
+    fn restore_baseline(&mut self, tick: u64, image: &[u8]) -> Result {
         let game = &mut self.game;
         let epoch = WorldEpoch(
             game.runtime
@@ -349,7 +357,7 @@ impl World for MatchWorld {
         game.authority.program.bind(&runtime);
         game.authority.state = state;
         game.authority.events.clear();
-        game.authority.inputs = Default::default();
+        game.authority.inputs = TickInputs::default();
         game.candidate = Candidate {
             attempt: game.candidate.attempt,
             ..Candidate::default()

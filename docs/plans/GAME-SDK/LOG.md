@@ -1550,3 +1550,12 @@
 - Fixed the save and recording examples to import the headless harness from the public crate. The outside-game proof keeps its Git cache, candidate mirror, and build products in its disposable run directory. Registry dependencies can still use the machine's shared registry cache.
 
 - 2026-12-05 GAME-SDK design review, Must Fix 1. WP5.4 and its design proof now trace the game's two-player limit from SESSION's `Refusal::Full` at Hello through the `TestMatch::join` error and the joining player's lobby, both with the guest present and with their seat held through grace. The token return checks the same seat, character and open offer. Took the review suggestion to name the loading error in the `my_player()` row and clarify that a seated player keeps their identity between characters.
+
+- 2026-12-05 WP5 continuation. The SDK rehearsal passes its declared player ceiling to SESSION. A two-seat
+  listen host refused newcomers both while the guest was present and while its seat was held, then restored
+  the original guest's character and offer. Ordered commands, a guest pause, per-commit replay and factory-free
+  baseline repair passed focused Mac tests. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/resumed-exact-and-sdk.log)
+- WP5.10–WP5.12 proof command proposal. Point the commands at a tracked driver such as
+  `scripts/sdk_crowd_match.py`, with its logs and captures still under WP5's evidence directory. Git cannot
+  track the current executable path because `.orchestrate/evidence` is a link to the shared working folder.
+  Keep the targets and assertions unchanged. [Path probe](../../../.orchestrate/evidence/GAME-SDK/WP5/proof-driver-path.log)
