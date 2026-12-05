@@ -56,8 +56,8 @@
           "statement": "The bank and ridge on hardware Chrome have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
           "target": "chrome-webgpu",
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP1 chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/chrome-webgpu-route-cost.json",
           "verdict": "",
           "review": ""
         }
