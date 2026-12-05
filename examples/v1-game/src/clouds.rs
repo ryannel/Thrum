@@ -222,9 +222,13 @@ impl CloudSelection {
             // Put the broken layer within view of the low western Sun.
             // A shorter life exposes formation and breakup within one
             // authored day without scaling its physical travel.
+            // The route looks almost along the West valley. Use a seed
+            // with a bank entering that sightline instead of merely
+            // increasing cover until a distant wisp happens to appear.
+            config.seed = 75;
             config.model.period = 80.0;
             for ty in &mut config.types {
-                ty.base = 910.0;
+                ty.base = 1200.0;
             }
         }
         if self == Self::Ground(GroundWeather::LowDeck) {

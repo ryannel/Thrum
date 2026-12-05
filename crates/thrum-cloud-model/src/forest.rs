@@ -194,8 +194,10 @@ impl ForestDay {
             clouds.set_target(target)?;
         }
         if phase.mist != self.phase.mist {
+            // Let the liquid-water pocket read independently of broad
+            // clear-air haze, especially along the sunward valley.
             let (amount, range) = if phase.mist {
-                (1.0, 60_000.0)
+                (1.0, 150_000.0)
             } else {
                 (0.0, 244_000.0)
             };
