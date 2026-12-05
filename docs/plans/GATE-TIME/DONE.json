@@ -1183,7 +1183,7 @@
     {
       "id": "WP25",
       "name": "A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP25.1",
@@ -1192,7 +1192,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP25/cache-generation/cache-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md"
         },
         {
@@ -1208,14 +1208,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The previous 15 GiB launcher evicts test units retained by the repaired cache",
-          "item": "WP25.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP26",

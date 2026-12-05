@@ -2814,7 +2814,6 @@
         {
           "verdict": "pass",
           "commit": "804834aaecdb74a10779564636b7f263c44cafae",
-          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
           "items": {
             "WP25.1": "pass",
             "WP25.2": "pass"
@@ -2835,12 +2834,13 @@
             "output": 9564,
             "turns": 1
           },
-          "at": "2026-12-03T02:37:21Z"
+          "at": "2026-12-03T02:37:21Z",
+          "review_in_history": ".orchestrate/evidence/GATE-TIME/WP25-review.md"
         },
         {
           "verdict": "fail",
           "commit": "2ce7783c30296ef8ba82476759d3123b5456125d",
-          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review-1.md",
           "items": {
             "WP25.1": "fail",
             "WP25.2": "pass"
@@ -2869,6 +2869,32 @@
             "turns": 1
           },
           "at": "2026-12-05T02:47:56Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "8b403605f9c35dc5b69b0988e06414ba72e6abf6",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "pass"
+          },
+          "summary": "WP25 passes both items. In the Mac qualification pair, Cargo compiled exactly the seven selected workspace packages before first dispatch, and both deployed older launchers preserved every test unit in the repaired cache. All three timing windows reproduced from their own markers after routine expiry, and a separate replay preserved the gap in the historical post-WP25 window.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 79603,
+            "cached": 1486848,
+            "output": 9016,
+            "turns": 1
+          },
+          "at": "2026-12-05T03:57:35Z"
         }
       ],
       "authorised": {
@@ -2901,6 +2927,13 @@
           "output": 165744,
           "turns": 9
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8b403605f9c35dc5b69b0988e06414ba72e6abf6",
+        "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+        "checked": "52d0e862a0e719ea4120c97215f68b5ced25d5e8",
+        "at": "2026-12-05T03:57:35Z"
       }
     },
     "WP26": {
