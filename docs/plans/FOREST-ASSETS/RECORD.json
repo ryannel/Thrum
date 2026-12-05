@@ -1,6 +1,28 @@
 {
   "module": "FOREST-ASSETS",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/FOREST-ASSETS/design-review.md",
+    "commit": "11ade97a4a1142bd5c2c06f0c5e97c3fb5e9872e",
+    "hash": "da4a7409925300ad3ed6e8b59fc3149bf890e1c4fd354a2dc6062e0f6bc7443c",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 68177,
+      "cached": 960512,
+      "output": 6435,
+      "turns": 1
+    },
+    "at": "2026-12-05T08:46:00Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "fe61f109467613de80e5066904272a73bcca1f7622b26adb73f427f942448acd",
