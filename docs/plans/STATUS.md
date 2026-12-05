@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-19 of 46 modules done · 22 in progress · 5 to come
+19 of 46 modules done · 23 in progress · 4 to come
 
 ### Needs you now
 
@@ -364,7 +364,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A change to what a stationary character reads corrects its predicted steps (SESSION WP10): Not Started · [plan](SESSION/PLAN.md)
 - Match tests get a fresh run folder after an interrupted run (MATCH-HOSTING WP0): Not Started · [plan](MATCH-HOSTING/PLAN.md)
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): In Progress · [plan](ENVIRONMENT/PLAN.md)
-- Walk around a wind-bent conifer and through its understory (VEGETATION WP1): Not Started · [plan](VEGETATION/PLAN.md)
 - See an articulated animal walk in a lit clearing (FAUNA WP1): Not Started · [plan](FAUNA/PLAN.md)
 - Restore and view a licensed riverbank asset kit (FOREST-ASSETS WP1): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 
@@ -509,7 +508,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP0 of 6 · Not Started |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | WP1 of 2 · In Progress |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP1 of 2 · Not Started |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP1 of 2 · Blocked: Needs Hardware |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · Not Started |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP1 of 4 · Not Started |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
