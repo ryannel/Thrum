@@ -435,12 +435,12 @@
       }
     },
     "WP6": {
-      "definitions": "401b8206fbc8b96e78e085422710613fd72ed0e78889e8d40a17dfc2aff72a1d",
+      "definitions": "f46af53339440b9a77666a7865cdb7a28109135e7cf43b6398b1223c58b31904",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner, 5 Dec 2026: \"How do I stop thrum from taking over my display when I'm trying to use the laptop. For exaple th",
-        "at": "2026-12-05T10:42:56Z"
+        "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
+        "at": "2026-12-05T10:54:36Z"
       },
       "ends_stretch": true
     }
@@ -473,11 +473,15 @@
     {
       "task": "The owner, 5 Dec 2026: \"How do I stop thrum from taking over my display when I'm trying to use the laptop. For exaple the game keeps poping up over my work. Can we use something like a virtual display maybe? What's the best way to do this?\" They approved planning the fix (\"Yes, plan it\").\n\nCause: crates/thrum-app/src/app.rs (around line 874) creates the macOS window with winit's default attributes, so every builder or test run that opens a real window activates the app and takes focus over the owner's work. Several builders run at once, so it happens often. Most Chrome checks already use --headless=new; find any agent-run path that opens visible Chrome or a native window and include it.\n\nOutcome: when an agent or automated check runs Thrum, its windows never come to the front or take focus, and can be routed to a chosen display (for example a virtual display the owner may add with BetterDisplay). Interactive use by the owner (thrum run, playtests) keeps today's normal behaviour.\n\nPlan this as work in the module that owns the Mac app shell (decide which; add items to an existing module rather than a new one if that fits). Shape to consider, choosing the best current approach: one documented opt-in (an environment variable builders and checks set, plus orchestrate's builder environment via the project settings or AGENTS.md if that is where it belongs) that opens windows without activation (winit's macOS activation and activation-policy options, no Dock icon, window ordered without becoming key), and a display selector so a window can open on a named or numbered screen. Make the repository's check and capture tools set it by default for unattended runs. Keep attended sittings that measure real-display refresh or judge smoothness on the real display, and say so in the docs: a virtual display's timing is simulated and proves nothing about 120 Hz.\n\nItems must be checkable without the owner present (for example the app does not become frontmost and its window is not key after launch in background mode; the window lands on the requested display). Keep it small and ready for a builder to start now. Done when the plan is merged, ./dev check-docs and the plan checks pass, and your report names the work package and its first item.\n",
       "at": "2026-12-05T10:42:56Z"
+    },
+    {
+      "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 1 Must Fix findings. Revise PLATFORM-RUNTIME-MAC and SESSION wherever those findings call for a plan change.",
+      "at": "2026-12-05T10:54:36Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T10:42:56Z"
+    "at": "2026-12-05T10:54:36Z"
   },
   "design_history": [
     {

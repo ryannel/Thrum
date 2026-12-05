@@ -239,7 +239,9 @@
           "lock": "gpu",
           "ask": "Does the probe observe workspace activation from before spawn to exit, AppKit key-window transitions as well as final state, actual activation policy, and window-server stacking by window number? Does it attribute failures to the launched PIDs, tolerate the owner switching between their own apps, and avoid activating the witness or requesting desktop recording?",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.2",
@@ -248,7 +250,9 @@
           "check": "python3 scripts/check_background_windows.py displays",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.3",
@@ -258,7 +262,9 @@
           "lock": "chrome",
           "ask": "Do actual child arguments and environments cover direct builder launches, standalone check/capture, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe an F1 tools open and a click response in the target? Do the operator instructions show background launch, screen selection and the physical-panel sitting, and do the affected proofs retain their assertions?",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.4",
@@ -267,7 +273,9 @@
           "check": "python3 scripts/check_background_windows.py match",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
