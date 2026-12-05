@@ -154,7 +154,9 @@ export async function qualifyRainValley({ cdp, origin, assetsOrigin, selectedAss
     if (!(soakedLuminance < dryLuminance * 0.94)) {
       throw new Error(`Cooked terrain did not darken enough: ${dryLuminance} to ${soakedLuminance}`);
     }
-    await set(game, { 'rain.rate': 10, 'rain.enabled': false, 'rain.drying': 3, 'world.paused': false });
+    const preset = JSON.parse(await fs.readFile('examples/v1-game/params/rain.params.json', 'utf8'));
+    await set(game, preset);
+    await set(game, { 'rain.enabled': false, 'rain.drying': 3, 'world.paused': false });
     const stopped = await waitFor(async () => {
       const row = await observe(game);
       return row.tick > falling.tick + 64 && row.rain_drops?.every(count => count === 0) ? row : undefined;
@@ -167,7 +169,7 @@ export async function qualifyRainValley({ cdp, origin, assetsOrigin, selectedAss
     if (JSON.stringify(falling.resources) !== JSON.stringify(resumed.resources)) {
       throw new Error('Editing valley weather replaced the prepared resources');
     }
-    return { dry, soaked, dryLuminance, soakedLuminance, before, falling, stopped, resumed };
+    return { dry, soaked, dryLuminance, soakedLuminance, before, falling, stopped, resumed, preset };
   });
   const metadata = ({ pixels, ...rest }) => rest;
   const record = { case: 'rain', offMeanByteDelta, original: metadata(original), off: metadata(off),

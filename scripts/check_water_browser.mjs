@@ -1743,6 +1743,9 @@ try {
       assert(during.mirrors>0&&during.tiles>0,'mirror views and the hollows surface must submit');
       await capture('puddles-and-film',0);
       if(mode==='rain-controls'){
+        const preset=await fs.readFile('examples/water/rain.params.json','utf8');
+        const refusal=await evaluate(`game.apply_params(${JSON.stringify(preset)})`);
+        assert(!refusal,`rain preset was refused: ${refusal}`);
         assert(await evaluate("game.edit_control('rain.enabled',false);true"),'rain toggle');
         await evaluate("game.edit_control('rain.drying',3)");
         await steps(18);
@@ -1758,6 +1761,17 @@ try {
         const resumed=await state();
         assert(resumed.yard.slice(5).some(n=>n>0)&&resumed.rings>stopped.rings,'rain did not resume');
         result.live_rain={during,fading,stopped,resumed};
+        const light=[];
+        for(const [name,hour] of [['dawn',6.5],['noon',12],['sunset',18],['night',0.5]]){
+          await evaluate(`game.edit_control('sky.solar_time',${hour})`);
+          await steps(2);
+          const value=await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='sky.solar_time').value");
+          assert(Math.abs(value-hour)<0.001,`solar time edit was not applied: ${value}`);
+          const frame=await capture(`yard-${name}`,0);
+          light.push({name,hour,image:frame.file,sha256:frame.sha256_rgba});
+        }
+        assert(new Set(light.map(frame=>frame.sha256)).size===light.length,'solar time produced identical submitted images');
+        result.solar_time=light;
       }else{
         result.live_rain={during};
       }

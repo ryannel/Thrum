@@ -4,6 +4,14 @@ Puddles stand only inside a hollows body. Ground elsewhere can take the forward 
 become darker or shinier. The game owns the rain record and its fixed-step state. The water map and
 forward wetness provider read projections of the same committed tick.
 
+The [Water example](../../examples/water/README.md#rain-yard) and the V1 valley
+both opt in when the scene starts. Their shipped [yard](../../examples/water/rain.params.json)
+and [valley](../../examples/v1-game/params/rain.params.json) parameter files use
+`rain.enabled`, `rain.rate`, `rain.drying` and `sky.solar_time`.
+Within a prepared scene the Rain toggle stops new drops without discarding the
+live history. Drying still advances at the selected rate. At zero drying the
+surface can still lose water through percolation and its drains.
+
 ## Author the yard
 
 1. Sample the modelled ground at cell centres on an x/z lattice. Pass the corner, spacing, counts
@@ -49,7 +57,9 @@ vertical impulse in newton-seconds, and the intended tick. Use the ordinary map 
 skip dry contacts. A full input batch keeps impulses in ID order and counts the excess. Rain
 rings use the rate history directly.
 
-Lend the ground provider only when forward wetness is desired. With a hollows body, that provider
+Declare a hollows body only where puddles can stand. Attach rain bands only to a map that needs
+rain rings and omit the fine level when ordinary interaction waves suffice. Lend the
+ground provider only when forward wetness is desired. With a hollows body, that provider
 also admits the standing film unless the water profile sets `omit_standing_film`. A forward-only
 field can be prepared with `new_forward_at_datum`. Set `scene_mirror` on a water profile that
 also enables the optics scene-reflection path. Enable Sun shadows on the scene so the

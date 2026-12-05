@@ -1208,7 +1208,7 @@ impl SceneContribution for Water {
         let surface_map = live_map.unwrap_or(&map);
         let row = reference_row(surface_map, self.body);
         let film = p.film_reader();
-        let displayed_map = match &mut p.map {
+        let (displayed_map, displayed_hollows) = match &mut p.map {
             Some(gpu) => {
                 let (displayed, hollow_levels) =
                     gpu.record(&p.queue, surface_map, frame.time, live_map.is_some());
@@ -1219,9 +1219,9 @@ impl SceneContribution for Water {
                         .expect("water report")
                         .hollow_surface_vertices = tiles.index_count() / 6 * 4;
                 }
-                displayed
+                (displayed, hollow_levels)
             }
-            None => surface_map,
+            None => (surface_map, &[][..]),
         };
         if let Some((mirrors, quality)) = p.mirrors.as_mut().zip(self.mirror_quality.as_ref()) {
             mirrors.record(
@@ -1231,6 +1231,7 @@ impl SceneContribution for Water {
                 (
                     (!self.mapped).then_some(self.body),
                     p.wet_ground.as_ref().filter(|_| film.is_some()),
+                    displayed_hollows,
                 ),
                 &self.opaque,
                 quality,

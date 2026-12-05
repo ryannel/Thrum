@@ -20,7 +20,7 @@ use thrum_render::{
     },
     synthetic::SyntheticView,
 };
-use thrum_water_model::{Bed, BodyKind, Map};
+use thrum_water_model::{Bed, BodyKind, Hollows, Map};
 
 pub(crate) const COUNT: usize = 2;
 const PLANE_TOLERANCE: f64 = 1.0;
@@ -84,6 +84,39 @@ struct Level {
     has_film: bool,
 }
 
+/// Standing water on this frame, in the same label order and at the same
+/// interpolated heights as the GPU map and the submitted puddle tiles.
+struct HollowReceivers<'a> {
+    body: usize,
+    hollow: &'a Hollows,
+    display: &'a [[u32; 2]],
+}
+
+impl HollowReceivers<'_> {
+    fn level(&self, label: u32) -> Option<f64> {
+        self.display
+            .get(label as usize)
+            .map(|pair| f64::from(f32::from_bits(pair[0])))
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "finite grid coordinates are checked inside the rectangle before indexing"
+    )]
+    fn standing_at(&self, point: DVec3) -> Option<f64> {
+        let (origin, spacing, [width, height]) = self.hollow.lattice();
+        let x = (point.x - origin[0]) / spacing;
+        let z = (point.z - origin[1]) / spacing;
+        if !(0.0..width as f64).contains(&x) || !(0.0..height as f64).contains(&z) {
+            return None;
+        }
+        let cell = z as usize * width + x as usize;
+        let level = self.level(self.hollow.labels()[cell])?;
+        (level > self.hollow.heights()[cell]).then_some(level)
+    }
+}
+
 impl Level {
     #[expect(
         clippy::cast_possible_truncation,
@@ -96,6 +129,7 @@ impl Level {
 
 fn levels(
     map: &Map,
+    hollows: &[HollowReceivers<'_>],
     eye_height: f64,
     open_sea: Option<usize>,
     film: Option<&MirrorFilm<'_>>,
@@ -108,29 +142,29 @@ fn levels(
         let height = declaration.level + declaration.stage.value;
         match &declaration.kind {
             BodyKind::Chart(_) => {}
-            BodyKind::Hollows(hollows) => {
+            BodyKind::Hollows(hollow) => {
+                let Some(receivers) = hollows.iter().find(|receiver| receiver.body == body) else {
+                    continue;
+                };
                 let mut candidates = Vec::new();
                 // Only levels that have a covered cell can take a view.
-                let mut covered = vec![false; hollows.hollow_count()];
-                for (&height, &label) in hollows.heights().iter().zip(hollows.labels()) {
+                let mut covered = vec![false; hollow.hollow_count()];
+                for (&height, &label) in hollow.heights().iter().zip(hollow.labels()) {
                     if let Some(wet) = covered.get_mut(label as usize) {
-                        *wet |= hollows.levels()[label as usize] > height;
+                        *wet |= receivers.level(label).is_some_and(|level| level > height);
                     }
                 }
-                candidates.extend(
-                    hollows
-                        .levels()
-                        .iter()
-                        .copied()
-                        .enumerate()
-                        .filter(|&(label, height)| covered[label] && height <= eye_height)
-                        .map(|(label, height)| (height, label, true)),
-                );
-                if let Some(film) = film.filter(|film| film.matches(hollows)) {
+                candidates.extend(receivers.display.iter().enumerate().filter_map(
+                    |(label, pair)| {
+                        let height = f64::from(f32::from_bits(pair[0]));
+                        (covered[label] && height <= eye_height).then_some((height, label, true))
+                    },
+                ));
+                if let Some(film) = film.filter(|film| film.matches(hollow)) {
                     candidates.extend(
                         film.levels()
                             .filter(|&(_, height)| height <= eye_height)
-                            .map(|(cell, height)| (height, cell + hollows.hollow_count(), false)),
+                            .map(|(cell, height)| (height, cell + hollow.hollow_count(), false)),
                     );
                 }
                 candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -188,6 +222,7 @@ fn levels(
 fn select(
     frame: &ContributionFrame,
     map: &Map,
+    hollow_display: &[[u32; 2]],
     open_sea: Option<usize>,
     film: Option<&MirrorFilm<'_>>,
     previous: [Option<LevelKey>; COUNT],
@@ -197,7 +232,8 @@ fn select(
         return std::array::from_fn(|_| None);
     }
     let eye = Vec3::from_array(frame.camera);
-    let mut levels = levels(map, f64::from(eye.y), open_sea, film);
+    let hollows = hollow_receivers(map, hollow_display);
+    let mut levels = levels(map, &hollows, f64::from(eye.y), open_sea, film);
     let world_from_clip = Mat4::from_cols_array_2d(&frame.view_proj).inverse();
     for y in 0..GRID[1] {
         for x in 0..GRID[0] {
@@ -205,8 +241,15 @@ fn select(
             let near = world_from_clip * Vec4::new(ndc(x, GRID[0]), ndc(y, GRID[1]), 1.0, 1.0);
             let ray = near.truncate() / near.w - eye;
             if ray.y.abs() >= f32::EPSILON
-                && let Some(first) =
-                    first_water(map, &levels, open_sea, film, eye.as_dvec3(), ray.as_dvec3())
+                && let Some(first) = first_water(
+                    map,
+                    &levels,
+                    &hollows,
+                    open_sea,
+                    film,
+                    eye.as_dvec3(),
+                    ray.as_dvec3(),
+                )
             {
                 levels[first].pixels += 1;
             }
@@ -215,9 +258,28 @@ fn select(
     choose(&levels, previous, count)
 }
 
+fn hollow_receivers<'a>(map: &'a Map, mut display: &'a [[u32; 2]]) -> Vec<HollowReceivers<'a>> {
+    (0..)
+        .map_while(|body| map.body(body).map(|declaration| (body, declaration)))
+        .filter_map(|(body, declaration)| {
+            let BodyKind::Hollows(hollow) = &declaration.kind else {
+                return None;
+            };
+            let (current, rest) = display.split_at_checked(hollow.hollow_count())?;
+            display = rest;
+            Some(HollowReceivers {
+                body,
+                hollow,
+                display: current,
+            })
+        })
+        .collect()
+}
+
 fn first_water(
     map: &Map,
     levels: &[Level],
+    hollows: &[HollowReceivers<'_>],
     open_sea: Option<usize>,
     film: Option<&MirrorFilm<'_>>,
     eye: DVec3,
@@ -227,24 +289,34 @@ fn first_water(
     let mut first = None;
     let mut closest = f64::INFINITY;
     for (index, level) in levels.iter().enumerate() {
+        let receiver = level.key.hollows.then(|| {
+            hollows
+                .iter()
+                .find(|entry| entry.body == level.key.body)
+                .expect("a band has a hollows body")
+        });
         for &height in &level.samples {
             let t = (height - eye.y) / ray.y;
             if t < 1.0 || t >= closest {
                 continue;
             }
             let point = eye + t * ray;
-            if map.sample([point.x, point.z]).is_some_and(|sample| {
-                sample.depth > 0.0
-                    && open_sea.is_none_or(|sea| sea == sample.body)
-                    && if level.key.hollows {
-                        sample.body == level.key.body && (sample.row.level - height).abs() < 0.000_1
-                    } else {
-                        !matches!(
+            let stands = if let Some(receiver) = receiver {
+                receiver
+                    .standing_at(point)
+                    .is_some_and(|sample| sample.to_bits() == height.to_bits())
+            } else {
+                map.sample([point.x, point.z]).is_some_and(|sample| {
+                    sample.depth > 0.0
+                        && open_sea.is_none_or(|sea| sea == sample.body)
+                        && !matches!(
                             map.body(sample.body).map(|body| &body.kind),
                             Some(BodyKind::Hollows(_))
-                        ) && (sample.row.level - height).abs() <= PLANE_TOLERANCE
-                    }
-            }) {
+                        )
+                        && (sample.row.level - height).abs() <= PLANE_TOLERANCE
+                })
+            };
+            if stands {
                 first = Some(index);
                 closest = t;
             }
@@ -256,9 +328,7 @@ fn first_water(
                 && t < closest
                 && film.height(point).is_some_and(|bed| {
                     (0.0..=HOLLOWS_BAND_HEIGHT).contains(&(bed - level.height))
-                        && map
-                            .sample([point.x, point.z])
-                            .is_none_or(|water| water.depth <= 0.0)
+                        && receiver.is_some_and(|receiver| receiver.standing_at(point).is_none())
                 })
             {
                 first = Some(index);
@@ -493,7 +563,7 @@ impl Mirrors {
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
         map: &Map,
-        (open_sea, film): (Option<usize>, Option<&PreparedWetness>),
+        (open_sea, film, hollow_display): (Option<usize>, Option<&PreparedWetness>, &[[u32; 2]]),
         opaque: &OpticsBodies,
         quality: &QualitySettings,
     ) {
@@ -506,7 +576,15 @@ impl Mirrors {
             self.selected
         };
         let select = |film: Option<&MirrorFilm<'_>>| {
-            select(frame, map, open_sea, film, previous, count.value as usize)
+            select(
+                frame,
+                map,
+                hollow_display,
+                open_sea,
+                film,
+                previous,
+                count.value as usize,
+            )
         };
         let selected = if let Some(field) = film {
             field.read_field(|rows, immutable| {
@@ -652,6 +730,81 @@ mod tests {
             direction * 0.5,
             10.0
         ));
+    }
+
+    #[test]
+    fn hollow_bands_rank_the_water_in_the_displayed_frame() {
+        use thrum_water_model::{Body, NO_HOLLOW, Profile, Stage};
+
+        let bed = Bed::new([0.0; 2], 8.0, [2; 2], vec![-1.0; 4]).expect("outer bed");
+        let hollow = Hollows::new(
+            [0.0; 2],
+            1.0,
+            [7, 1],
+            vec![-1.0; 7],
+            vec![0, NO_HOLLOW, 1, NO_HOLLOW, 2, NO_HOLLOW, 3],
+            vec![0.06, 0.04, 0.14, 0.29],
+        )
+        .expect("four separated hollows");
+        let map = Map::prepare(
+            bed,
+            vec![Body {
+                kind: BodyKind::Hollows(hollow),
+                name: "mirror receivers".into(),
+                level: 0.0,
+                stage: Stage {
+                    min: 0.0,
+                    max: 0.0,
+                    value: 0.0,
+                },
+                fetch: 1.0,
+                gains: [0.0; 4],
+            }],
+            Profile {
+                margin_height: 0.0,
+                swash_ratio: 0.0,
+            },
+        )
+        .expect("prepared map");
+        let display = [0.02_f32, 0.0, 0.125, 0.25].map(|level| [level.to_bits(); 2]);
+        let hollows = hollow_receivers(&map, &display);
+        let mut bands = levels(&map, &hollows, 2.0, None, None);
+        assert_eq!(
+            bands
+                .iter()
+                .map(|band| band.height.to_bits())
+                .collect::<Vec<_>>(),
+            [0.0_f64, 0.125, 0.25].map(f64::to_bits),
+        );
+        assert_eq!(bands[0].samples.len(), 2);
+
+        let eye = DVec3::new(3.5, 2.0, 2.0);
+        for (x, height, area) in [
+            (0.5, 0.02, 5),
+            (2.5, 0.0, 5),
+            (4.5, 0.125, 8),
+            (6.5, 0.25, 6),
+        ] {
+            let ray = (DVec3::new(x, height, 0.5) - eye) * 0.5;
+            let index = first_water(&map, &bands, &hollows, None, None, eye, ray)
+                .expect("visible standing water at the submitted height");
+            bands[index].pixels += area;
+        }
+        let initial = choose(&bands, [None; COUNT], COUNT);
+        let ids = |selected: &[Option<Level>; COUNT]| {
+            selected
+                .each_ref()
+                .map(|slot| slot.as_ref().map(|band| band.key.band))
+        };
+        assert_eq!(ids(&initial), [Some(1), Some(2)]);
+
+        let previous = initial
+            .each_ref()
+            .map(|slot| slot.as_ref().map(|band| band.key));
+        bands[2].pixels = 10;
+        assert_eq!(ids(&choose(&bands, previous, COUNT)), [Some(1), Some(2)]);
+        bands[2].pixels = 11;
+        assert_eq!(ids(&choose(&bands, previous, COUNT)), [Some(1), Some(3)]);
     }
 
     #[test]

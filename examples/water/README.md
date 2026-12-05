@@ -128,8 +128,12 @@ from the same triangles the cooker draws. Regenerate those triangles from
 
 Run `THRUM_WATER_RAIN=calm ./dev scene examples/water` on Metal or add
 `?rain=calm` to the web scene URL. Raise **Rain time scale** to fill the
-paving puddles, then set **Rain (mm/h)** to zero to hold their levels and
-let the rain rings fade. **Yard view** 8 shows both puddles from eye height.
+paving puddles. Turn off **Rain** to stop new rings without cutting off old
+ones. Set **Drying (mm/h)** to zero to hold the puddles, or raise it to see
+the film and puddles recede. Turn Rain back on to resume at the selected rate.
+Use **Solar time** (in hours) to take the same wet yard from dawn through night.
+The [yard parameter file](rain.params.json) starts it at noon in light rain.
+**Yard view** 8 shows both puddles from eye height.
 Use **Walk through the puddles** to send a marker across the paving, or
 drop a stone into either hollow. Return a control to zero to use it again.
 
