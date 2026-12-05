@@ -1507,13 +1507,13 @@
         "scope": "Fixed T2 submissions on Apple M3 Max Metal and hardware Chrome WebGPU. APPLE-TILE WP18 owns activation and registered reference review."
       },
       "WP25": {
-        "implementation": "The stationary-coverage opt-in retains jittered coverage relative to local median luminance once the current and prior opaque depth footprints support it. It rejects a vanished nearer layer spanning a 2×2 quad. The existing pass retains the mixed sky/geometry spatial bound and uses ordinary rejection outside the stationary case. No pass, attachment or transfer is added.",
-        "functional_validation": "Matched hardware Chrome controls at 50% join raw scene, spatial-only luminance, reconstructed colour and submitted SDR to the same jitter phase, exposure, surface and accepted history. Five hardware Chrome fixtures reveal the correct opaque background on the first frame across depth discontinuities.",
-        "experienced_quality": "In matched hardware Chrome the largest multi-submission contrast reversal across the scatter band fell from 19.2 to 4.6 SDR luma codes. Authored Chrome and matching Portable Metal crops retain the scatter groups and clean balloon edges.",
+        "implementation": "The stationary-coverage opt-in stabilizes jittered depth edges in held views at native and reduced extents. It makes the blend continuous in output-pixel travel and rejects a lost nearer layer when coherent depth support persists across three accepted phases. Planar receivers keep ordinary colour clipping. No pass, attachment or transfer is added.",
+        "functional_validation": "Matched hardware Chrome controls join current scene, reconstruction and submitted SDR to jitter, exposure, surface and accepted history. Eleven reveal cases clear the exposed pixels on the first frame at both half and native scale. Four translating lights on flat or inclined receivers match ordinary reconstruction byte for byte at both scales.",
+        "experienced_quality": "Authored realtime hardware Chrome retains the central and right-hand scatter through dusk at 640×360 and 1280×720 draw extents. The matching Portable Metal held views retain the same groups. Both portable flythroughs keep the moving contours single and baskets attached.",
         "platform_performance": {
-          "browser": "Capture-off M3 Max Chrome at 1280×720 output and 640×360 input measured the existing portable TAAU pass at 0.721/0.918 ms p50/p95 before and 0.983/1.507 ms with the median-depth repair in a shared-host held-day pair. The final observer held native scale, so its data is a separate measurement."
+          "browser": "The existing portable TAAU pass at 1280×720 output and 640×360 draw measured 0.393/1.245 ms p50/p95 with the reviewed shader and 0.328/0.721 ms with the repair. This capture-off M3 Max Chrome pair ran under uneven shared load and is a cost tripwire, not a speed ranking."
         },
-        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/review-repair/README.md",
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/second-repair/README.md",
         "scope": "T2 hardware Chrome and Portable Metal submissions of the exit scene. Activation and registered reference review belong to APPLE-TILE WP18."
       }
     }

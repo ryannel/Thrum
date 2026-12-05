@@ -1547,8 +1547,8 @@
           "statement": "The corrected Chrome held day resolves the distant scatter without recurring square flashes. Record: hardware Chrome T2 realtime at the authored rate and matching Portable Metal controls.",
           "target": "chrome-webgpu",
           "inspect": "1. At player size and 1\u00d7, does the landscape remain steady as low light crosses the scatter? 2. In consecutive native crops around ticks 964 and 968, do the dark objects keep their silhouettes as the light moves? 3. Do the same objects remain visible on both portable rows and do moving balloon edges stay sharp without a trail in the flythrough excerpt?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/second-repair/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         }

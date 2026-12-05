@@ -955,3 +955,12 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Chrome disocclusions exposed pure background on the first frame. The final
   depth check also rejects a vanished 2 × 2 occluder.
   [Repair evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/review-repair/README.md)
+
+- 2026-12-05 WP25 retake. Hardware Chrome located loss of right-hand coverage at the old
+  accepted-interval motion cutoff and at some jitter-driven depth rejections. The resolve
+  now blends by output-pixel travel at native and reduced extents. It uses three accepted
+  phases to distinguish a lost occluder from a jitter miss, and leaves planar receivers
+  on ordinary colour clipping. Two authored Chrome held days retained the scatter groups.
+  Eleven hardware fixtures cleared all exposed pixels at first reveal, and four translating
+  light controls matched stock at both scales. The capture-off cost pair was under shared load.
+  [Retake evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/second-repair/README.md)
