@@ -119,7 +119,9 @@ fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, dist
     let direction = mapping.path_border.xyz;
     // Deep samples have very little weight in the final picture. Use
     // shorter refinement there and rely on the same cached tail.
-    let local = (1.0 - smoothstep(16000.0, 26000.0, distance))
+    // Keep the receiver's relief into the distant banks. Switching too
+    // early to the coarse columns turns the horizon into bright shelves.
+    let local = (1.0 - smoothstep(35000.0, 65000.0, distance))
         * smoothstep(0.025, 0.12, transmission);
     let extent = max(0.0, cloud.heights.y - point.y) / direction.y;
     let front = cloud_daylight_path(point, direction, local * extent, footprint);
