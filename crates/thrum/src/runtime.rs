@@ -13,7 +13,7 @@ use thrum_core::{
 use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, time::PhaseTicks};
 
 #[cfg(feature = "multiplayer")]
-mod image;
+pub(crate) mod image;
 
 pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
@@ -34,6 +34,7 @@ pub(crate) trait Value: Send + Sync {
     fn read_image_value(
         &self,
         reader: &mut thrum_core::profile::StateReader<'_>,
+        content: &crate::content::Catalog,
     ) -> std::result::Result<Box<dyn Value>, thrum_core::profile::StateDecodeError>;
     fn copy_to(&self, target: &mut dyn Value);
     fn encode_value(&self, digest: &mut Digest<'_>);
@@ -81,10 +82,11 @@ impl<T: Data> Value for T {
     fn read_image_value(
         &self,
         reader: &mut thrum_core::profile::StateReader<'_>,
+        content: &crate::content::Catalog,
     ) -> std::result::Result<Box<dyn Value>, thrum_core::profile::StateDecodeError> {
         use thrum_core::profile::StateDecodeError;
         reader.charge_allocation(size_of::<T>())?;
-        let value = T::read(&mut crate::data::DataReader::new(reader))
+        let value = T::read(&mut crate::data::DataReader::checking(reader, content))
             .map_err(|_| StateDecodeError::Invalid)?;
         Ok(Box::new(value))
     }

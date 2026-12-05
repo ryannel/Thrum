@@ -1,0 +1,378 @@
+use thrum_core::{
+    WorldEpoch,
+    profile::StateBytes,
+    sim::{InputFrame, RuleSetIdentity},
+};
+use thrum_network::session::{
+    Client, ClientState, Controls, Host, RosterEvents, SLOTS, Settings, World,
+};
+use thrum_transport::{
+    Profile,
+    memory::{Conditioner, Memory},
+};
+
+use super::super::world::MatchWorld;
+use crate::{
+    input::frame::session::{Sample, Wire},
+    prelude::*,
+};
+
+const IDENTITY: RuleSetIdentity = RuleSetIdentity([19; 32]);
+const WALL: Layer = Layer::new("world");
+
+#[derive(Resource, Default)]
+struct Age(u32);
+
+#[derive(Command)]
+struct SetAge(u32);
+
+fn commanded(mut commands: Commands<'_, SetAge>, mut age: ResMut<'_, Age>) {
+    for (_, value) in commands.read() {
+        age.0 = value.0;
+    }
+}
+
+#[derive(Component)]
+pub(super) struct Hero {
+    pub(super) health: u32,
+}
+
+#[derive(Settings)]
+pub(super) struct Feel {
+    #[slider(0.0..=10.0, default = 1.0)]
+    pub(super) speed: Num,
+}
+
+#[derive(Content)]
+struct Terrain {
+    tiles: Tilemap,
+}
+
+#[derive(Actions)]
+struct Flight {
+    #[bind(Key::Space)]
+    fire: Button,
+}
+
+fn hop(at: &mut Transform2d, input: &Flight) {
+    if input.fire.pressed {
+        at.position.y += Num::ONE;
+    }
+}
+
+fn tick(
+    mut age: ResMut<'_, Age>,
+    mut level: LevelMut2d<'_>,
+    mut offers: Offers<'_, u8>,
+    terrain: Content<'_, Terrain>,
+) {
+    age.0 += 1;
+    if age.0 == 3 {
+        level
+            .load(&terrain.get(test_id("arena")).tiles)
+            .drawn_with("snow");
+        level.add_rect(Rect::new(vec2(7, 0), vec2(8, 2)), WALL);
+        offers.open(Offer::to(Player::FIRST).choices([1, 2]));
+    }
+}
+
+fn game() -> Game {
+    let mut game = Game::new("Match baseline")
+        .component::<Hero>()
+        .resource(Age::default())
+        .settings::<Feel>()
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("cobble").solid('#', WALL));
+            scene
+                .players()
+                .spawn(|joined: Joined| {
+                    (
+                        Transform2d::at(joined.player.index(), 1),
+                        Hero { health: 80 },
+                    )
+                })
+                .control(hop);
+            scene.rules((tick, commanded));
+        });
+    game.description.fixtures.push(crate::content::Fixture::of(
+        "arena".into(),
+        Terrain {
+            tiles: Tilemap::from_rows(["#"]),
+        },
+    ));
+    game
+}
+
+fn world() -> MatchWorld {
+    MatchWorld::new(
+        game().test().unwrap(),
+        game,
+        IDENTITY,
+        Settings::default().image_limit as usize,
+    )
+}
+
+#[test]
+fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
+    let mut authority = world();
+    authority.game.step_ticks(11).unwrap();
+    authority.game.pause();
+    authority.game.step().unwrap();
+    assert_eq!(authority.game.send(SetAge(91)), Delivery::Queued);
+    authority.game.step().unwrap();
+    let tick = authority.tick();
+    let mut image = StateBytes::new(authority.limit);
+    authority.image(&mut image).unwrap();
+    let bytes = image.into_bytes().unwrap();
+
+    let mut peer = world();
+    let before = peer.digest();
+    assert!(peer.restore(tick - 1, &bytes).is_err());
+    assert!(peer.restore(tick, &bytes[..bytes.len() - 1]).is_err());
+    peer.identity = RuleSetIdentity([20; 32]);
+    assert!(peer.restore(tick, &bytes).is_err());
+    assert_eq!(peer.tick(), 0);
+    assert_eq!(peer.digest(), before);
+    peer.identity = IDENTITY;
+    peer.restore(tick, &bytes).unwrap();
+
+    assert_eq!(peer.tick(), tick);
+    assert_eq!(peer.game.resource::<Age>().unwrap(), Age(11));
+    assert_eq!(
+        peer.game.level2d().bounds(),
+        authority.game.level2d().bounds()
+    );
+    assert_eq!(
+        peer.game.offer::<u8>(Player::FIRST).unwrap().choices(),
+        [1, 2]
+    );
+    assert_eq!(peer.game.level2d().solid_at(vec2(7.5, 1)), Some(WALL));
+    assert_eq!(peer.game.level2d().solid_at(vec2(0.5, 0.5)), Some(WALL));
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    assert_eq!(
+        peer.game
+            .authority
+            .state
+            .level
+            .drawn_layers(peer.game.authority.program.level(0).0)
+            .next()
+            .unwrap()
+            .1
+            .sheet,
+        "snow"
+    );
+    assert_eq!(peer.digest(), authority.digest());
+    authority.game.unpause();
+    peer.game.unpause();
+    authority.game.step().unwrap();
+    peer.game.step().unwrap();
+    assert_eq!(peer.game.resource::<Age>().unwrap(), Age(91));
+    assert_eq!(peer.digest(), authority.digest());
+}
+
+struct FaultOnce {
+    inner: MatchWorld,
+    at: Option<u64>,
+}
+
+impl World for FaultOnce {
+    type Action = Sample;
+    type Error = Error;
+
+    fn tick(&self) -> u64 {
+        self.inner.tick()
+    }
+    fn identity(&self) -> RuleSetIdentity {
+        self.inner.identity()
+    }
+    fn digest(&self) -> u64 {
+        self.inner.digest()
+    }
+    fn image(&self, out: &mut StateBytes) -> Result {
+        self.inner.image(out)
+    }
+    fn restore(&mut self, tick: u64, bytes: &[u8]) -> Result {
+        self.inner.restore(tick, bytes)
+    }
+
+    fn step(&mut self, frames: &[InputFrame<Sample>; SLOTS], events: RosterEvents) -> Result {
+        self.inner.step(frames, events)?;
+        if self.at == Some(self.tick()) {
+            self.at = None;
+            self.inner.game.set_resource(Age(40_000))?;
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
+    let settings = Settings {
+        digest_interval: 4,
+        ..Settings::default()
+    };
+    let period = u64::from(settings.tick_us);
+    let mut host = Host::new(world(), Wire, settings, [1; 16], 0, true, 0).unwrap();
+    host.start(0);
+    for now in 1..=16 {
+        host.advance(now * period, now);
+    }
+    let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
+    memory.advance(16 * period / 1_000);
+    let [peer, authority] = memory.connect().unwrap();
+    host.connect(authority, 16 * period).unwrap();
+    let mut client = Client::adaptive(
+        FaultOnce {
+            inner: world(),
+            at: Some(50),
+        },
+        Wire,
+        peer,
+        16 * period,
+    );
+    let mut saw_baseline = false;
+    let mut saw_fault = false;
+    let mut compared_after = false;
+    let mut history = std::collections::BTreeMap::new();
+    for step in 17..=180 {
+        let now = step * period;
+        memory.advance(now / 1_000);
+        host.advance(now, step);
+        history.insert(host.world().tick(), host.world().digest());
+        while host.take_divergence().is_some() {
+            saw_fault = true;
+        }
+        memory.advance(now / 1_000);
+        client.advance(now, |_| Controls::axes([0.0; 3])).unwrap();
+        let world = &client.world().inner;
+        if world.epoch != WorldEpoch(0) && !saw_baseline {
+            assert!(world.tick() >= 16);
+            assert_eq!(world.game.level2d().bounds().max.x, 8);
+            saw_baseline = true;
+        }
+        if saw_fault && world.epoch.0 >= 2 && matches!(client.state(), ClientState::Playing) {
+            assert_eq!(history.get(&world.tick()), Some(&world.digest()));
+            compared_after = true;
+            break;
+        }
+    }
+    assert!(
+        saw_baseline && saw_fault && compared_after,
+        "baseline={saw_baseline} fault={saw_fault} compared={compared_after} host={}/{} client={}/{:?} epochs={}",
+        host.world().tick(),
+        host.roster().occupied,
+        client.world().tick(),
+        client.state(),
+        client.world().inner.epoch.0
+    );
+    assert_eq!(client.world().inner.game.players().count(), 2);
+}
+
+#[test]
+fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
+    let settings = Settings::default();
+    let period = u64::from(settings.tick_us);
+    let mut host = Host::new(world(), Wire, settings, [3; 16], 0, true, 0).unwrap();
+    let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
+    let [peer, authority] = memory.connect().unwrap();
+    host.connect(authority, 0).unwrap();
+    let mut foreign = world();
+    foreign.identity = RuleSetIdentity([20; 32]);
+    let mut client = Client::adaptive(foreign, Wire, peer, 0);
+    host.start(0);
+    for step in 1..=90 {
+        let now = step * period;
+        memory.advance(now / 1_000);
+        host.advance(now, step);
+        client.advance(now, |_| Controls::axes([0.0; 3])).unwrap();
+        if matches!(client.state(), ClientState::Refused(_)) {
+            break;
+        }
+    }
+    assert!(matches!(
+        client.state(),
+        ClientState::Refused(thrum_network::session::Refusal::RuleSet)
+    ));
+    assert_eq!(client.world().epoch, WorldEpoch(0));
+    assert_eq!(client.world().tick(), 0);
+    assert_eq!(host.world().game.players().count(), 1);
+}
+
+#[derive(Component)]
+struct Enemy(u16);
+
+fn crowded() -> Game {
+    game().component::<Enemy>().max_entities(1_024)
+}
+
+fn gameplay_bytes(enemies: u16) -> ([u64; 2], [u64; 2]) {
+    let settings = Settings::default();
+    let period = u64::from(settings.tick_us);
+    let mut authority = crowded().test().unwrap();
+    authority
+        .run(move |mut entities: Entities<'_>| {
+            for id in 0..enemies {
+                entities.spawn((Enemy(id), Transform2d::at(u32::from(id), 20)));
+            }
+        })
+        .unwrap();
+    let world = |game| MatchWorld::new(game, crowded, IDENTITY, settings.image_limit as usize);
+
+    let mut host = Host::new(world(authority), Wire, settings, [5; 16], 0, true, 0).unwrap();
+    let mut memory = Memory::new(
+        Profile::default(),
+        Conditioner {
+            delay_ms: 2,
+            jitter_ms: 0,
+            loss_ppm: 0,
+            ..Conditioner::default()
+        },
+    )
+    .unwrap();
+    let [peer, authority] = memory.connect().unwrap();
+    host.connect(authority.clone(), 0).unwrap();
+    let mut client = Client::adaptive(world(crowded().test().unwrap()), Wire, peer.clone(), 0);
+    host.start(0);
+
+    let mut starting = None;
+    let mut ending = None;
+    for step in 1..=240 {
+        let now = step * period;
+        let ms = now / 1_000;
+        memory.advance(ms);
+        host.advance(now, step);
+        client.advance(now, |_| Controls::axes([0.0; 3])).unwrap();
+        if matches!(step, 120 | 240) {
+            assert!(matches!(client.state(), ClientState::Playing));
+            assert_eq!(
+                client.world().game.count::<With<Enemy>>(),
+                u32::from(enemies)
+            );
+            let counts = [authority.counters(ms), peer.counters(ms)]
+                .map(|report| report.lanes.map(|lane| lane.sent_bytes));
+            if step == 120 {
+                starting = Some(counts);
+            } else {
+                ending = Some(counts);
+            }
+        }
+        assert!(host.take_divergence().is_none());
+    }
+    let [home, guest] = ending.unwrap();
+    let [home_start, guest_start] = starting.unwrap();
+    (
+        std::array::from_fn(|lane| home[lane] - home_start[lane]),
+        std::array::from_fn(|lane| guest[lane] - guest_start[lane]),
+    )
+}
+
+#[test]
+fn post_baseline_traffic_does_not_scale_with_700_extra_enemies() {
+    let empty = gameplay_bytes(0);
+    let crowded = gameplay_bytes(700);
+    assert!(
+        empty.0[1] > 0 && empty.1[1] > 0,
+        "the route must have carried gameplay"
+    );
+    assert_eq!(empty, crowded);
+}

@@ -53,6 +53,19 @@ impl<'a> StateReader<'a> {
         Ok(*value)
     }
 
+    /// Borrow and consume a variable-width field without allocating.
+    ///
+    /// # Errors
+    /// The input has fewer than `count` bytes remaining.
+    pub fn read_slice(&mut self, count: usize) -> Result<&'a [u8], StateDecodeError> {
+        let (value, rest) = self
+            .bytes
+            .split_at_checked(count)
+            .ok_or(StateDecodeError::Truncated)?;
+        self.bytes = rest;
+        Ok(value)
+    }
+
     /// Charge a prospective allocation including its elements but excluding allocator overhead.
     ///
     /// # Errors

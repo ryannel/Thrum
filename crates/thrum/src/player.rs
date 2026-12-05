@@ -6,6 +6,7 @@ pub(crate) const SEAT_COUNT: usize = 4;
 
 /// One player's stay in a seat. A later occupant receives a new identity.
 #[derive(Data, Copy, Eq, Hash)]
+#[data(codec = Self)]
 ///
 /// ```
 /// assert_eq!(thrum::Player::FIRST.index(), 0);
@@ -23,6 +24,22 @@ pub(crate) struct RecordingPlayer {
 }
 
 impl Player {
+    fn write_fields(&self, writer: &mut crate::data::DataWriter<'_, '_>) {
+        self.seat.write(writer);
+        self.stay.write(writer);
+    }
+
+    fn read_fields(
+        reader: &mut crate::data::DataReader<'_, '_>,
+    ) -> Result<Self, crate::data::InvalidData> {
+        let seat: u8 = reader.field("seat")?;
+        let stay: u32 = reader.field("stay")?;
+        if usize::from(seat) >= SEAT_COUNT || stay == 0 {
+            return Err(crate::data::InvalidData);
+        }
+        Ok(Self { seat, stay })
+    }
+
     /// The first player of a new game.
     ///
     /// ```
@@ -350,6 +367,17 @@ impl Default for Roster {
 }
 
 impl Roster {
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn validate_image(&self) -> bool {
+        self.seats.iter().enumerate().all(|(seat, entry)| {
+            entry.is_none_or(|entry| {
+                entry.player.seat() == seat
+                    && entry.player.stay == self.stays[seat]
+                    && entry.status != PlayerStatus::Gone
+            })
+        })
+    }
+
     pub(crate) fn identity_counts(&self) -> [u32; SEAT_COUNT] {
         self.stays
     }

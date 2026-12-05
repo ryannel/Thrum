@@ -41,6 +41,8 @@ pub(crate) struct Program {
     pub(crate) content: Arc<crate::content::Catalog>,
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
     pub(crate) save_decoders: Vec<crate::game::save::Decoder>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) image_readers: crate::runtime::image::ValueReaders,
     pub(crate) command_readers: Vec<(&'static str, crate::runtime::DecodeValue)>,
     pub(crate) input: crate::input::frame::Maps,
 }
@@ -581,12 +583,21 @@ impl Program {
                 command_readers.push((*name, *decode));
             }
         }
+        #[cfg(feature = "multiplayer")]
+        let image_readers = main
+            .iter()
+            .flat_map(Step::signatures)
+            .flat_map(|(_, signature)| &signature.2)
+            .map(|&(kind, schema, id, decode)| ((kind, schema), (id, decode)))
+            .collect();
         let (slots, systems, rule_names) =
             Self::bind_schedule(main, &columns, &scenes, rules_module)?;
         Ok((
             Self {
                 names: Arc::new(names),
                 command_readers,
+                #[cfg(feature = "multiplayer")]
+                image_readers,
                 save_decoders: Vec::new(),
                 slots,
                 scenes,
@@ -718,6 +729,25 @@ impl Program {
             }
         }
         Ok(())
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn image_scene_layout(
+        &self,
+        scene: usize,
+        globals: &crate::runtime::Resources,
+    ) -> Option<(
+        crate::runtime::Resources,
+        Option<crate::CellSize>,
+        crate::Away,
+    )> {
+        let plan = self.scenes.get(scene)?;
+        let mut layout = globals.clone();
+        layout.remove_scene();
+        for resource in &plan.resources {
+            layout.install(resource.as_ref(), true);
+        }
+        Some((layout, plan.space_cell, plan.away))
     }
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {

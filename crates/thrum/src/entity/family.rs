@@ -120,6 +120,9 @@ pub(crate) struct Tree {
     hidden: BTreeSet<Entity>,
 }
 
+#[cfg(feature = "multiplayer")]
+mod image;
+
 impl Tree {
     pub(crate) fn parent(&self, child: Entity) -> Option<Entity> {
         self.parents.get(&child).copied()

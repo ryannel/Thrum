@@ -3,6 +3,9 @@ use std::ops::RangeInclusive;
 use super::{Description, Game, NewGame};
 use crate::{Error, Result, Seconds, seconds};
 
+mod world;
+pub(super) use world::Baseline;
+
 /// Which players may ask to pause a match.
 ///
 /// ```
@@ -192,6 +195,7 @@ impl super::TestGame {
 
 #[cfg(test)]
 mod tests {
+    mod baseline;
     mod listen;
     use crate::prelude::*;
 

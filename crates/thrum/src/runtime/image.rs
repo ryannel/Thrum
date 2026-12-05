@@ -17,6 +17,7 @@ impl Resources {
     pub(crate) fn read_image(
         layout: &Self,
         reader: &mut StateReader<'_>,
+        content: &crate::content::Catalog,
     ) -> Result<Self, StateDecodeError> {
         let count = layout.active().count();
         if u64::decode(reader)? != count as u64 {
@@ -33,7 +34,7 @@ impl Resources {
                 return Err(StateDecodeError::Invalid);
             }
             active.push(ResourceSlot {
-                value: slot.value.read_image_value(reader)?,
+                value: slot.value.read_image_value(reader, content)?,
                 local: slot.local,
                 active: true,
             });
@@ -42,6 +43,292 @@ impl Resources {
     }
 }
 
+pub(crate) fn read_data<T: crate::Data>(
+    reader: &mut StateReader<'_>,
+) -> Result<T, StateDecodeError> {
+    T::read(&mut crate::data::DataReader::new(reader)).map_err(|_| StateDecodeError::Invalid)
+}
+
+pub(crate) fn read_index(reader: &mut StateReader<'_>) -> Result<usize, StateDecodeError> {
+    usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)
+}
+
+pub(crate) fn read_count<T>(
+    reader: &mut StateReader<'_>,
+    limit: usize,
+) -> Result<usize, StateDecodeError> {
+    let count = read_index(reader)?;
+    if count > limit {
+        return Err(StateDecodeError::Limit);
+    }
+    reader.charge_allocation(
+        count
+            .checked_mul(size_of::<T>())
+            .ok_or(StateDecodeError::Limit)?,
+    )?;
+    Ok(count)
+}
+
+pub(crate) fn text<'a>(reader: &mut StateReader<'a>) -> Result<&'a str, StateDecodeError> {
+    let count = read_index(reader)?;
+    std::str::from_utf8(reader.read_slice(count)?).map_err(|_| StateDecodeError::Invalid)
+}
+
+pub(crate) type ReadValue =
+    fn(&mut StateReader<'_>, &crate::content::Catalog) -> Result<super::ValueRef, StateDecodeError>;
+
+pub(crate) fn read_value<T: crate::Data>(
+    reader: &mut StateReader<'_>,
+    content: &crate::content::Catalog,
+) -> Result<super::ValueRef, StateDecodeError> {
+    reader.charge_allocation(size_of::<T>())?;
+    let value = T::read(&mut crate::data::DataReader::checking(reader, content))
+        .map_err(|_| StateDecodeError::Invalid)?;
+    Ok(std::sync::Arc::new(value))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ValueKind {
+    Command,
+    Offer,
+}
+
+pub(crate) type ValueReaders =
+    std::collections::BTreeMap<(ValueKind, u128), (std::any::TypeId, ReadValue)>;
+
+pub(crate) fn registered(
+    program: &crate::scene::Program,
+    kind: ValueKind,
+    schema: u128,
+    reader: &mut StateReader<'_>,
+) -> Result<super::ValueRef, StateDecodeError> {
+    let (_, read) = program
+        .image_readers
+        .get(&(kind, schema))
+        .ok_or(StateDecodeError::Invalid)?;
+    read(reader, &program.content)
+}
+
+impl super::State {
+    pub(crate) fn write_image(&self, sink: &mut Digest<'_>) {
+        use crate::{Data, data::DataWriter};
+        1_u16.encode(sink);
+        (self.scene as u64).encode(sink);
+        if let Some(value) = &self.scene_value {
+            value.0.encode_value(sink);
+        }
+        self.scene_entered.encode(sink);
+        self.scene_entry.encode(sink);
+        self.phase
+            .map(|index| index as u64)
+            .write(&mut DataWriter::new(sink));
+        self.phase_clock.write(&mut DataWriter::new(sink));
+        self.next_entity.encode(sink);
+        self.seed.encode(sink);
+        self.entry_counts.is_some().encode(sink);
+        if let Some(counts) = self.entry_counts {
+            counts.write_image(&mut DataWriter::new(sink));
+        }
+        (self.random_runs.len() as u64).encode(sink);
+        for &(_, count) in &self.random_runs {
+            count.encode(sink);
+        }
+        self.resources.write_image(sink);
+        self.tree.encode(sink);
+        self.level.encode(&mut DataWriter::new(sink));
+        self.roster.write(&mut DataWriter::new(sink));
+        self.input.write_image(sink);
+        write_list(sink, &self.entry_characters);
+        self.write_pending(sink);
+    }
+
+    fn write_pending(&self, sink: &mut Digest<'_>) {
+        use crate::{Data, data::DataWriter};
+        self.pause.is_some().encode(sink);
+        if let Some(pause) = &self.pause {
+            pause.game_tick.encode(sink);
+            pause.by.write(&mut DataWriter::new(sink));
+            write_list(sink, &pause.waiting_joins);
+        }
+        self.held.is_some().encode(sink);
+        if let Some(held) = &self.held {
+            held.encode(sink);
+        }
+        (self.commands.len() as u64).encode(sink);
+        for command in &self.commands {
+            command.encode(sink);
+        }
+        self.offers.encode_entries(sink);
+        self.restoring.is_some().encode(sink);
+        if let Some(assembly) = &self.restoring {
+            assembly.encode_payload(sink);
+        }
+    }
+
+    pub(crate) fn read_image(
+        reader: &mut StateReader<'_>,
+        program: &crate::scene::Program,
+        unseeded: &Self,
+        tick: u64,
+        capacity: usize,
+    ) -> Result<Self, StateDecodeError> {
+        use super::{SceneValue, Transition};
+        let invalid = StateDecodeError::Invalid;
+        if u16::decode(reader)? != 1 {
+            return Err(invalid);
+        }
+        let scene = read_index(reader)?;
+        let (layout, space_cell, away) = program
+            .image_scene_layout(scene, &unseeded.resources)
+            .ok_or(invalid)?;
+        let names = &program.names().0;
+        let scene_value = Some(SceneValue((names[scene].image)(reader, &program.content)?));
+        let scene_entered = u64::decode(reader)?;
+        let scene_entry = u64::decode(reader)?;
+        if scene_entered > tick || scene_entry == 0 {
+            return Err(invalid);
+        }
+        let phase = read_data::<Option<u64>>(reader)?
+            .map(usize::try_from)
+            .transpose()
+            .map_err(|_| invalid)?;
+        if phase.is_some_and(|index| index >= names[scene].phase_values.len()) {
+            return Err(invalid);
+        }
+        let phase_clock = read_data(reader)?;
+        let next_entity = u128::decode(reader)?;
+        let seed = u64::decode(reader)?;
+        let entry_counts = if bool::decode(reader)? {
+            Some(crate::game::restart::EntryCounts::read_image(reader)?)
+        } else {
+            None
+        };
+        let mut random_runs = program.rule_names.run_counters();
+        if read_index(reader)? != random_runs.len() {
+            return Err(invalid);
+        }
+        for (_, counter) in &mut random_runs {
+            *counter = u64::decode(reader)?;
+        }
+        let resources = Resources::read_image(&layout, reader, &program.content)?;
+        let tree = std::sync::Arc::new(crate::entity::family::Tree::read_image(reader, capacity)?);
+        let (tiles, limit) = program.level(scene);
+        let level = std::sync::Arc::new(crate::level::Recipe::read_image(
+            reader,
+            limit,
+            &program.content,
+        )?);
+        let level_built = level.rebuild(tiles, &program.content)?;
+        let roster: crate::player::Roster = read_data(reader)?;
+        if !roster.validate_image() {
+            return Err(invalid);
+        }
+        let input = crate::input::frame::Maps::read_image(&program.input, &roster, reader)?;
+        let entry_characters = read_list(reader, usize::MAX)?;
+        let pause = read_pause(reader, tick)?;
+        let held = if bool::decode(reader)? {
+            let tag = u8::decode(reader)?;
+            let index = read_index(reader)?;
+            Some(match tag {
+                0 => Transition::Scene(
+                    index,
+                    (names.get(index).ok_or(invalid)?.image)(reader, &program.content)?,
+                ),
+                1 if index < names[scene].phase_values.len() => Transition::Phase(index),
+                _ => return Err(invalid),
+            })
+        } else {
+            None
+        };
+        let commands = read_commands(reader, program)?;
+        let offers = crate::input::offer::Book::read_image(reader, program, scene, scene_entry)?;
+        let restoring = if bool::decode(reader)? {
+            Some(std::sync::Arc::new(
+                crate::game::save::Assembly::read_image(reader, &program.save_decoders)?,
+            ))
+        } else {
+            None
+        };
+        Ok(Self {
+            restoring,
+            entry_counts,
+            resources,
+            scene_value,
+            scene,
+            space_cell,
+            level,
+            level_built,
+            scene_entered,
+            scene_entry,
+            phase,
+            phase_clock,
+            presentation: unseeded.presentation,
+            cuts: Vec::new(),
+            pause,
+            commands,
+            offers,
+            held,
+            next_entity,
+            tree,
+            seed,
+            random_runs,
+            roster,
+            input,
+            away,
+            entry_characters,
+        })
+    }
+}
+
+fn read_commands(
+    reader: &mut StateReader<'_>,
+    program: &crate::scene::Program,
+) -> Result<Vec<crate::input::command::Message>, StateDecodeError> {
+    use crate::input::command::Message;
+    let count = read_count::<Message>(reader, usize::MAX)?;
+    (0..count)
+        .map(|_| {
+            let player = read_data(reader)?;
+            let schema = u128::decode(reader)?;
+            let value = registered(program, ValueKind::Command, schema, reader)?;
+            Ok(Message { player, value })
+        })
+        .collect()
+}
+
+fn read_pause(
+    reader: &mut StateReader<'_>,
+    tick: u64,
+) -> Result<Option<super::PauseState>, StateDecodeError> {
+    if !bool::decode(reader)? {
+        return Ok(None);
+    }
+    let game_tick = u64::decode(reader)?;
+    if game_tick > tick {
+        return Err(StateDecodeError::Invalid);
+    }
+    Ok(Some(super::PauseState {
+        game_tick,
+        by: read_data(reader)?,
+        waiting_joins: read_list(reader, crate::player::SEAT_COUNT)?,
+    }))
+}
+
+fn write_list<T: crate::Data>(sink: &mut Digest<'_>, list: &[T]) {
+    (list.len() as u64).encode(sink);
+    let mut writer = crate::data::DataWriter::new(sink);
+    for value in list {
+        value.write(&mut writer);
+    }
+}
+
+fn read_list<T: crate::Data>(
+    reader: &mut StateReader<'_>,
+    max: usize,
+) -> Result<Vec<T>, StateDecodeError> {
+    let count = read_count::<T>(reader, max)?;
+    (0..count).map(|_| read_data(reader)).collect()
+}
 #[cfg(test)]
 mod tests {
     use thrum_core::profile::StateBytes;
@@ -54,6 +341,7 @@ mod tests {
 
     #[test]
     fn resources_restore_the_host_value_not_the_local_starting_value() {
+        let content = crate::content::Catalog::default();
         let mut world = Resources::default();
         world.install(&Speed(num(2.0)), false);
         world.install(&Speed(num(4.0)), true);
@@ -65,14 +353,18 @@ mod tests {
         buffer.record(|digest| world.write_image(digest));
         let image = buffer.into_bytes().unwrap();
         let mut input = StateReader::new(&image, 1_024).unwrap();
-        let restored = Resources::read_image(&layout, &mut input).unwrap();
+        let restored = Resources::read_image(&layout, &mut input, &content).unwrap();
         assert!(input.is_finished());
         assert_eq!(restored.get::<Speed>(), Some(&Speed(num(4.0))));
 
         let mut missing = Resources::default();
         missing.install(&Speed(num(1.0)), true);
         assert!(matches!(
-            Resources::read_image(&missing, &mut StateReader::new(&image, 1_024).unwrap()),
+            Resources::read_image(
+                &missing,
+                &mut StateReader::new(&image, 1_024).unwrap(),
+                &content
+            ),
             Err(StateDecodeError::Invalid)
         ));
     }

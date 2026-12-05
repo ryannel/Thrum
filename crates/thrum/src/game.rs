@@ -258,16 +258,34 @@ impl Game {
         self.start_with_entry(value, seed, history_ticks, &restart::Entry::Ordinary)
     }
 
+    fn start_with_entry(
+        self,
+        value: ValueRef,
+        seed: u64,
+        history_ticks: NonZeroUsize,
+        entry: &restart::Entry,
+    ) -> Result<TestGame> {
+        self.boot(
+            value,
+            seed,
+            history_ticks,
+            entry,
+            #[cfg(feature = "multiplayer")]
+            None,
+        )
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "ordered startup of the initial committed world and its screen"
     )]
-    fn start_with_entry(
+    fn boot(
         self,
         mut value: ValueRef,
         seed: u64,
         history_ticks: NonZeroUsize,
         entry: &restart::Entry,
+        #[cfg(feature = "multiplayer")] baseline: Option<multiplayer::Baseline<'_>>,
     ) -> Result<TestGame> {
         let Description {
             name,
@@ -420,8 +438,11 @@ impl Game {
                 }
             }
         }
+        let epoch = WorldEpoch(0);
+        #[cfg(feature = "multiplayer")]
+        let epoch = baseline.as_ref().map_or(epoch, |baseline| baseline.epoch);
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
-            WorldEpoch(0),
+            epoch,
             capacity as usize,
             registry,
             systems,
@@ -450,15 +471,25 @@ impl Game {
             inputs: TickInputs::default(),
         };
         let mut candidate = Candidate::default();
+        let installed = false;
+        #[cfg(feature = "multiplayer")]
+        let installed = if let Some(baseline) = baseline {
+            baseline.install(&mut runtime, &mut authority, capacity as usize)?;
+            true
+        } else {
+            installed
+        };
         runtime.publish_initial(&mut authority, &mut candidate);
-        runtime
-            .edit_current(&mut authority, &mut candidate)
-            .map_err(operation_result)?;
-        assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
-        if let Some(events) = &mut events {
-            events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
+        if !installed {
+            runtime
+                .edit_current(&mut authority, &mut candidate)
+                .map_err(operation_result)?;
+            assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
+            if let Some(events) = &mut events {
+                events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
+            }
+            authority.events.collect(&mut candidate.events);
         }
-        authority.events.collect(&mut candidate.events);
         *authority.operation.get_mut().expect("operation") = Operation::Tick;
         let history = RuntimeHistory::new(&runtime, &authority, history_ticks);
         let sampler = input::Sampler::new(authority.program.input.clone());
@@ -499,6 +530,12 @@ impl Game {
             settings_storage: crate::settings::Storage::default(),
             #[cfg(feature = "dev")]
             dev_link: None,
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            dev_access: if installed {
+                dev::Access::MatchReadOnly
+            } else {
+                dev::Access::Solo
+            },
             #[cfg(feature = "dev")]
             dev_key,
         };
@@ -747,6 +784,8 @@ pub struct TestGame {
     settings_storage: crate::settings::Storage,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    dev_access: dev::Access,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -970,6 +1009,17 @@ impl TestGame {
             self.record_commit(input)?;
         }
         Ok(())
+    }
+
+    /// The oldest unanswered offer of this type for a player.
+    ///
+    /// ```
+    /// let game = thrum::Game::new("Trades").scene(|_: &mut thrum::Scene| {}).test()?;
+    /// assert!(game.offer::<u32>(thrum::Player::FIRST).is_none());
+    /// # Ok::<(), thrum::Error>(())
+    /// ```
+    pub fn offer<T: Data>(&self, player: crate::Player) -> Option<crate::Pending<T>> {
+        self.authority.state.offers.pending(player)
     }
 
     /// Read the current players.
