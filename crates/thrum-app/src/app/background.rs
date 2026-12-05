@@ -299,11 +299,18 @@ impl Drop for WindowJournal {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Admission {
+    Idle,
+    AwaitingRunLoop,
+    OrderedAt(Instant),
+}
+
 pub(super) struct Background {
     pub(super) show_controls: bool,
     screen: Screen,
     journal: Option<Retained<WindowJournal>>,
-    settle: Cell<Option<Instant>>,
+    admission: Cell<Admission>,
 }
 
 impl Background {
@@ -349,7 +356,7 @@ impl Background {
             show_controls: options.show_controls,
             screen,
             journal,
-            settle: Cell::new(None),
+            admission: Cell::new(Admission::Idle),
         })
     }
 
@@ -392,8 +399,7 @@ impl Background {
         native.setIgnoresMouseEvents(true);
         native.orderWindow_relativeTo(NSWindowOrderingMode::Below, 0);
         if self.journal.is_some() {
-            self.settle
-                .set(Some(Instant::now() + Duration::from_millis(250)));
+            self.admission.set(Admission::AwaitingRunLoop);
         }
         let mut row = receipt(&native, "game");
         row["selected_screen"] = json!(rect(self.screen.frame));
@@ -435,13 +441,18 @@ impl Background {
 
     // Report ordered-window admission on the main loop, not from a drawable callback.
     pub(super) fn settled(&self, window: &Window) -> Result<Option<Instant>, String> {
-        let Some(deadline) = self.settle.get() else {
-            return Ok(None);
-        };
-        if Instant::now() < deadline {
-            return Ok(Some(deadline));
+        match self.admission.get() {
+            Admission::Idle => return Ok(None),
+            Admission::AwaitingRunLoop => {
+                // AppKit flushes the window-server order after returning from
+                // synchronous renderer preparation to the main run loop.
+                let at = Instant::now() + Duration::from_millis(250);
+                self.admission.set(Admission::OrderedAt(at));
+                return Ok(Some(at));
+            }
+            Admission::OrderedAt(at) if Instant::now() < at => return Ok(Some(at)),
+            Admission::OrderedAt(_) => self.admission.set(Admission::Idle),
         }
-        self.settle.set(None);
         if let Some(journal) = &self.journal {
             let native = super::display::window_view(window)?
                 .window()
