@@ -1,10 +1,19 @@
-use std::ops::{Add, Div, Mul, Sub};
+use std::ops::{Add, AddAssign, Div, Mul, Sub};
 
-use thrum_core::profile::{
-    StateEncode, Vector, direction_turn, normalize_turn, rotate_horizontal, rotate_vector,
-};
+use thrum_core::profile::{StateEncode, Vector, direction_turn, normalize_turn, rotate_vector};
 
 use crate::{Component, Data, Num, Vec2, num, vec2};
+
+mod rotation;
+/// An orientation in three dimensions, calculated with portable numbers.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let up_slope = Rot3::facing(vec3(0, 1, -1));
+/// assert!(up_slope.forward().y > 0.7);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rot3(rotation::Orientation);
 
 /// Three portable coordinates.
 #[derive(Data, Copy, Default)]
@@ -151,6 +160,12 @@ impl Add for Vec3 {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         vec3(self.x + rhs.x, self.y + rhs.y, self.z + rhs.z)
+    }
+}
+
+impl AddAssign for Vec3 {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
     }
 }
 
@@ -351,89 +366,6 @@ impl<T: Into<Num>> Mul<T> for Angle {
     }
 }
 
-/// A rotation about the upward axis.
-#[derive(Data, Copy, Default)]
-/// ```
-/// use thrum::prelude::*;
-/// let turn = Rot3::about_y(Angle::degrees(90));
-/// assert_ne!(turn, Rot3::IDENTITY);
-/// ```
-pub struct Rot3(Angle);
-
-impl Rot3 {
-    /// The rotation that leaves a vector where it is.
-    /// ```
-    /// use thrum::prelude::*;
-    /// assert_eq!(Rot3::IDENTITY, Rot3::about_y(Angle::ZERO));
-    /// ```
-    pub const IDENTITY: Self = Self(Angle::ZERO);
-
-    /// Turn by an angle about the upward axis.
-    /// ```
-    /// use thrum::prelude::*;
-    /// assert_eq!(Transform3d::at(1, 2, 3).turned_y(Angle::degrees(90)).rotation, Rot3::about_y(Angle::degrees(90)));
-    /// ```
-    pub const fn about_y(angle: Angle) -> Self {
-        Self(angle)
-    }
-
-    /// Turn to face a horizontal direction.
-    /// ```
-    /// use thrum::prelude::*;
-    /// assert_eq!(Rot3::facing(vec3(0, 0, -1)), Rot3::IDENTITY);
-    /// ```
-    pub fn facing(direction: Vec3) -> Self {
-        Self::about_y(Angle::of(vec2(-direction.z, -direction.x)))
-    }
-
-    /// The rotation's horizontal heading.
-    /// ```
-    /// use thrum::prelude::*;
-    /// assert_eq!(Rot3::IDENTITY.heading(), Angle::ZERO);
-    /// ```
-    pub const fn heading(self) -> Angle {
-        self.0
-    }
-
-    /// The direction of the rotated forward vector.
-    /// ```
-    /// use thrum::prelude::*;
-    /// assert_eq!(Rot3::IDENTITY.forward(), vec3(0, 0, -1));
-    /// ```
-    pub fn forward(self) -> Vec3 {
-        self.0.direction_xz()
-    }
-
-    /// Rotate a three-dimensional vector around y.
-    /// ```
-    /// use thrum::prelude::*;
-    /// assert_eq!(Rot3::about_y(Angle::degrees(90)).rotate(vec3(0, 0, -2)), vec3(-2, 0, 0));
-    /// ```
-    pub fn rotate(self, point: Vec3) -> Vec3 {
-        let Self(Angle(Num(turn))) = self;
-        let rotated = rotate_horizontal(
-            turn,
-            Vector {
-                x: point.x.0,
-                y: point.z.0,
-            },
-        );
-        vec3(Num(rotated.x), point.y, Num(rotated.y))
-    }
-}
-
-impl Mul for Rot3 {
-    type Output = Self;
-
-    #[expect(
-        clippy::suspicious_arithmetic_impl,
-        reason = "composing turns adds their angles"
-    )]
-    fn mul(self, rhs: Self) -> Self {
-        Self(self.0 + rhs.0)
-    }
-}
-
 /// The local position, turn and uniform scale of a 2D entity.
 #[derive(Data, Copy)]
 /// ```
@@ -598,6 +530,31 @@ impl Transform3d {
         self
     }
 
+    /// Set the orientation so forward points along the given vector.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut at = Transform3d::ORIGIN;
+    /// at.face(vec3(0, 1, -1));
+    /// assert!(at.rotation.forward().y > 0.7);
+    /// ```
+    pub fn face(&mut self, direction: Vec3) {
+        self.rotation = Rot3::facing(direction);
+    }
+
+    /// Set the orientation while building a transform.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let at = Transform3d::ORIGIN.facing(vec3(0, 0, 1));
+    /// assert_eq!(at.rotation.forward(), vec3(0, 0, 1));
+    /// ```
+    #[must_use]
+    pub fn facing(mut self, direction: Vec3) -> Self {
+        self.face(direction);
+        self
+    }
+
     /// Set the uniform scale.
     #[must_use]
     /// ```
@@ -673,32 +630,18 @@ impl Transform for Transform3d {
     const ORIGIN: Self = Self::ORIGIN;
 
     fn compose(self, local: Self) -> Self {
-        let turn = self.rotation.0;
-        let plane = turn.rotate(vec2(local.position.x, -local.position.z) * self.scale);
         Self {
-            position: vec3(
-                self.position.x + plane.x,
-                self.position.y + local.position.y * self.scale,
-                self.position.z - plane.y,
-            ),
-            rotation: Rot3(turn.plus(local.rotation.0)),
+            position: self.position + self.rotation.rotate(local.position * self.scale),
+            rotation: self.rotation * local.rotation,
             scale: self.scale * local.scale,
         }
     }
 
     fn local(self, world: Self) -> Self {
-        let turn = self.rotation.0.inverse();
-        let plane = turn.rotate(vec2(
-            world.position.x - self.position.x,
-            self.position.z - world.position.z,
-        ));
+        let inverse = self.rotation.inverse();
         Self {
-            position: vec3(
-                plane.x / self.scale,
-                (world.position.y - self.position.y) / self.scale,
-                -plane.y / self.scale,
-            ),
-            rotation: Rot3(turn.plus(world.rotation.0)),
+            position: inverse.rotate(world.position - self.position) / self.scale,
+            rotation: inverse * world.rotation,
             scale: world.scale / self.scale,
         }
     }
@@ -711,15 +654,18 @@ impl Transform for Transform3d {
         let p = self.position;
         let e = expected.position;
         let b = parent.position;
-        residual(
-            &[p.x, p.y, p.z],
-            &[e.x, e.y, e.z],
-            &[b.x, b.y, b.z],
-            self.rotation.0,
-            expected.rotation.0,
-            self.scale,
-            expected.scale,
-        )
+        let delta = max_abs([p.x - e.x, p.y - e.y, p.z - e.z]);
+        let extent = maximum(Num::ONE, max_abs([e.x, e.y, e.z, b.x, b.y, b.z]));
+        let linear = [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)]
+            .into_iter()
+            .map(|basis| {
+                let error = self.rotation.rotate(basis) * self.scale
+                    - expected.rotation.rotate(basis) * expected.scale;
+                max_abs([error.x, error.y, error.z])
+            });
+        let relative = max_abs(linear.chain([self.scale - expected.scale]))
+            / maximum(Num::ONE, expected.scale.abs());
+        (maximum(delta / extent, relative), Num::ratio(1, 1 << 17))
     }
 }
 

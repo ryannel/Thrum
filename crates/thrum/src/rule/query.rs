@@ -7,7 +7,7 @@ use thrum_core::{
 };
 
 use crate::{
-    Component, Entity, Error, Pose2d, Result, Transform2d,
+    Component, Entity, Error, Pose2d, Pose3d, Result, Transform2d, Transform3d,
     data::{FrameComponent, Stored, WritableComponent},
     entity::family::Tree,
     frame::{EventCursor, FrameArgument, FrameContext},
@@ -516,7 +516,7 @@ impl sealed::Filter for () {
 // scope until it has journaled all touched rows.
 fn buffers_writes<T: Component>() -> bool {
     let ty = TypeId::of::<T>();
-    ty == TypeId::of::<Transform2d>() || ty == TypeId::of::<crate::Transform3d>()
+    ty == TypeId::of::<Transform2d>() || ty == TypeId::of::<Transform3d>()
 }
 
 #[expect(
@@ -1080,61 +1080,68 @@ impl ReadProjection for () {
     fn bind_frame(_: &PublicationPage) {}
 }
 
-impl QueryData for &Pose2d {
-    type RowData = Pose2d;
-    type Read<'a> = &'a Pose2d;
-    type Item<'a> = &'a Pose2d;
-    type For<'a> = &'a Pose2d;
+macro_rules! screen_pose {
+    ($pose:ident, $transform:ident) => {
+        impl QueryData for &$pose {
+            type RowData = $pose;
+            type Read<'a> = &'a $pose;
+            type Item<'a> = &'a $pose;
+            type For<'a> = &'a $pose;
+        }
+
+        impl sealed::Data for &$pose {
+            type Owned = $pose;
+            type Presence<'a> = ();
+            type Columns = ();
+
+            fn describe(projection: &mut Projection) {
+                projection.present.push(Column::of::<$transform>());
+            }
+            fn presence<'a>(_: &'a WorldRead<'_>, _: &'a Bindings) {}
+            fn matches((): &(), _: u32) -> bool {
+                unreachable!("a screen pose has no world row")
+            }
+            fn bind(_: &Loans) {}
+            fn read<'a>(
+                (): &Self::Columns,
+                _: Entity,
+                _: usize,
+                pose: &'a Self::Owned,
+            ) -> <Self as QueryData>::Read<'a> {
+                pose
+            }
+            fn item<'a>(
+                (): &Self::Columns,
+                _: Entity,
+                _: usize,
+                pose: &'a mut Self::Owned,
+            ) -> <Self as QueryData>::Item<'a> {
+                pose
+            }
+        }
+
+        impl ReadProjection for &$pose {
+            fn bind_frame(_: &PublicationPage) {}
+
+            fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<$pose> {
+                let at = context.page.component::<Stored<$transform>>(handle)?.0;
+                let before = context
+                    .page
+                    .previous_component::<Stored<$transform>>(handle);
+                Some($pose::sample(
+                    at,
+                    before.map(|previous| previous.0),
+                    context.alpha,
+                    context.world.cuts.contains(&entity),
+                    context.pose_cuts.contains(&entity),
+                ))
+            }
+        }
+    };
 }
 
-impl sealed::Data for &Pose2d {
-    type Owned = Pose2d;
-    type Presence<'a> = ();
-    type Columns = ();
-
-    fn describe(projection: &mut Projection) {
-        projection.present.push(Column::of::<Transform2d>());
-    }
-    fn presence<'a>(_: &'a WorldRead<'_>, _: &'a Bindings) {}
-    fn matches((): &(), _: u32) -> bool {
-        unreachable!("a screen pose has no world row")
-    }
-    fn bind(_: &Loans) {}
-    fn read<'a>(
-        (): &Self::Columns,
-        _: Entity,
-        _: usize,
-        pose: &'a Self::Owned,
-    ) -> <Self as QueryData>::Read<'a> {
-        pose
-    }
-    fn item<'a>(
-        (): &Self::Columns,
-        _: Entity,
-        _: usize,
-        pose: &'a mut Self::Owned,
-    ) -> <Self as QueryData>::Item<'a> {
-        pose
-    }
-}
-
-impl ReadProjection for &Pose2d {
-    fn bind_frame(_: &PublicationPage) {}
-
-    fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<Pose2d> {
-        let at = context.page.component::<Stored<Transform2d>>(handle)?.0;
-        let before = context
-            .page
-            .previous_component::<Stored<Transform2d>>(handle);
-        Some(Pose2d::sample(
-            at,
-            before.map(|previous| previous.0),
-            context.alpha,
-            context.world.cuts.contains(&entity),
-            context.pose_cuts.contains(&entity),
-        ))
-    }
-}
+screen_pose!(Pose2d, Transform2d);
+screen_pose!(Pose3d, Transform3d);
 
 fn frame_columns<D: ReadProjection, F: Filter>(columns: &mut Vec<Column>) {
     let mut projection = Projection::default();

@@ -12,6 +12,8 @@ impl Game {
     #[doc(hidden)]
     pub fn __check_play(self) -> Result {
         self.checked_digest()?;
+        #[cfg(feature = "multiplayer")]
+        self.check_multiplayer()?;
         let assets =
             super::assets::Assets::load(self.description.rules_module.expect("checked digest"))?;
         let game = self.test()?;

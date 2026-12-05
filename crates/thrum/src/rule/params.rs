@@ -62,10 +62,23 @@ impl ParameterList {
     }
 
     pub(crate) fn writer<T: 'static>(&mut self, name: &str) {
+        self.exclusive_writer::<T>(name, Kind::Writer);
+    }
+
+    pub(crate) fn event_writer<E: Event>(&mut self, name: &str) {
+        self.exclusive_writer::<E>(name, Kind::EventWriter);
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn confirmed_only(&mut self, name: &'static str) {
+        self.0.0.push(Parameter::ConfirmedOnly(name));
+    }
+
+    fn exclusive_writer<T: 'static>(&mut self, name: &str, kind: Kind) {
         self.0.0.push(Parameter::Exclusive(
             name.to_owned(),
             Exclusive {
-                kind: Kind::Writer,
+                kind,
                 id: TypeId::of::<T>(),
                 name: type_name::<T>(),
                 write: true,
@@ -550,7 +563,12 @@ impl<E: Event> Emit<'_, E> {
 unsafe impl<E: Event> Param for Events<'_, E> {
     type State = Vec<E>;
     type Item<'t> = Events<'t, E>;
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = list;
+        #[cfg(feature = "multiplayer")]
+        list.confirmed_only("Events");
+    }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.clear();
         state.extend_from_slice(context.candidate.events.read::<E>());
@@ -568,7 +586,7 @@ unsafe impl<E: Event> Param for Emit<'_, E> {
     type State = Vec<E>;
     type Item<'t> = Emit<'t, E>;
     fn describe(name: &str, list: &mut ParameterList) {
-        list.writer::<E>(name);
+        list.event_writer::<E>(name);
     }
     fn read(state: &mut Self::State, _: &ReadContext<'_>) -> Result {
         state.clear();

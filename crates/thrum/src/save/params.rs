@@ -112,7 +112,12 @@ unsafe impl<T: SaveType> Param for Restored<'_, T> {
     type State = Option<Arc<T>>;
     type Item<'a> = Restored<'a, T>;
 
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = list;
+        #[cfg(feature = "multiplayer")]
+        list.confirmed_only("Restored");
+    }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         *state = if matches!(context.stage, Landing::EnteringScene) {
             context

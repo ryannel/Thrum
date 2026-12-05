@@ -5,7 +5,7 @@ mod pose;
 mod request;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
-pub use pose::Pose2d;
+pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
 pub use ui::{ButtonView, Modal, Ui};
 
@@ -296,7 +296,7 @@ pub struct FrameCallback {
 #[diagnostic::on_unimplemented(
     message = "this function takes a parameter unavailable to a frame function",
     note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
-    note = "For a 2D transform in a frame query, ask for `&Pose2d`."
+    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`."
 )]
 pub trait FrameFunction<M> {
     /// Compile the argument loans.

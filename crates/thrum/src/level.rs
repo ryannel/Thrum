@@ -16,6 +16,8 @@ use crate::{
     vec2,
 };
 
+#[cfg(feature = "multiplayer")]
+mod image;
 mod tile_collision;
 mod tiles;
 pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};

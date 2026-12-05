@@ -13,6 +13,9 @@ use crate::{
     player::{Roster, SEAT_COUNT},
 };
 
+#[cfg(feature = "multiplayer")]
+pub(crate) mod session;
+
 const AXIS_BITS: usize = 3 * 16;
 pub(crate) const ACTION_BYTES: usize = 256;
 
@@ -458,6 +461,50 @@ impl Maps {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn write_image(&self, digest: &mut Digest<'_>) {
+        self.players
+            .write(&mut crate::data::DataWriter::new(digest));
+        for (_, values) in &self.maps {
+            values.encode(digest);
+        }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn read_image(
+        layout: &Self,
+        roster: &Roster,
+        reader: &mut StateReader<'_>,
+    ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
+        use thrum_core::profile::StateDecodeError;
+        let mut reader = crate::data::DataReader::new(reader);
+        let players = <[Option<Player>; SEAT_COUNT]>::read(&mut reader)
+            .map_err(|_| StateDecodeError::Invalid)?;
+        for (seat, player) in players.iter().enumerate() {
+            if let Some(player) = player
+                && (player.seat() != seat || roster.get(*player).is_none())
+            {
+                return Err(StateDecodeError::Invalid);
+            }
+        }
+        let count = layout.maps.len();
+        reader.0.charge_allocation(
+            count
+                .checked_mul(size_of::<(Map, Box<dyn MapValues>)>())
+                .ok_or(StateDecodeError::Limit)?,
+        )?;
+        let mut maps = Vec::with_capacity(count);
+        for (map, template) in &layout.maps {
+            reader.0.charge_allocation(size_of_val(template.as_ref()))?;
+            let mut values = (map.allocate)();
+            values
+                .read_image(&mut reader)
+                .map_err(|_| StateDecodeError::Invalid)?;
+            maps.push((*map, values));
+        }
+        Ok(Self { maps, players })
+    }
+
     pub(crate) fn encode(&self, digest: &mut Digest<'_>) {
         for (map, values) in &self.maps {
             digest.bytes(map.name.as_bytes());
@@ -486,6 +533,11 @@ trait MapValues: Send + Sync {
     fn finish_sample(&mut self);
     fn resume_samples(&mut self, authority: &dyn MapValues);
     fn clear(&mut self, seat: usize);
+    #[cfg(feature = "multiplayer")]
+    fn read_image(
+        &mut self,
+        reader: &mut crate::data::DataReader<'_, '_>,
+    ) -> std::result::Result<(), crate::data::InvalidData>;
     fn encode(&self, digest: &mut Digest<'_>);
 }
 
@@ -583,6 +635,17 @@ impl<A: Actions> MapValues for Values<A> {
         self.last[seat] = A::default();
         self.bot_entry[seat] = A::default();
     }
+    #[cfg(feature = "multiplayer")]
+    fn read_image(
+        &mut self,
+        reader: &mut crate::data::DataReader<'_, '_>,
+    ) -> std::result::Result<(), crate::data::InvalidData> {
+        self.admitted = Data::read(reader)?;
+        self.last = Data::read(reader)?;
+        self.bot_entry = Data::read(reader)?;
+        Ok(())
+    }
+
     fn encode(&self, digest: &mut Digest<'_>) {
         let mut writer = crate::__derive::DataWriter::new(digest);
         self.admitted.write(&mut writer);

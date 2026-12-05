@@ -257,6 +257,7 @@ pub(crate) struct Projection {
 pub(crate) enum Kind {
     Resource,
     Writer,
+    EventWriter,
 }
 
 #[derive(Clone, Copy)]
@@ -281,6 +282,8 @@ pub(crate) enum Parameter {
     CharacterIdentity(String),
     SpawnIdentity(String),
     GlyphIdentity(String),
+    #[cfg(feature = "multiplayer")]
+    ConfirmedOnly(&'static str),
 }
 
 impl Parameter {
@@ -297,6 +300,8 @@ impl Parameter {
             Self::Family => "Family",
             Self::Keep => "Keep",
             Self::Space => "Space2d",
+            #[cfg(feature = "multiplayer")]
+            Self::ConfirmedOnly(name) => name,
         }
     }
 }
@@ -514,6 +519,8 @@ impl Signature {
                 | Parameter::CharacterIdentity(_)
                 | Parameter::SpawnIdentity(_)
                 | Parameter::GlyphIdentity(_) => {}
+                #[cfg(feature = "multiplayer")]
+                Parameter::ConfirmedOnly(_) => {}
             }
         }
         columns
@@ -524,6 +531,38 @@ impl Signature {
             Parameter::Input(_, map, _) => Some(*map),
             _ => None,
         })
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn validate_prediction(&self, rule: &str) -> Result {
+        for parameter in &self.0 {
+            let name = match parameter {
+                Parameter::Query(..) => "Query or Single",
+                Parameter::Input(_, _, false) => "Inputs",
+                Parameter::Exclusive(_, access) => match (access.kind, access.write) {
+                    (Kind::Resource, false) | (Kind::EventWriter, _) => continue,
+                    (Kind::Resource, true) => "ResMut",
+                    (Kind::Writer, _) => access.name,
+                },
+                Parameter::Family
+                | Parameter::Space
+                | Parameter::Keep
+                | Parameter::ConfirmedOnly(_)
+                | Parameter::SpawnIdentity(_)
+                | Parameter::GlyphIdentity(_) => parameter.name(),
+                Parameter::Input(_, _, true)
+                | Parameter::Character(..)
+                | Parameter::CharacterIdentity(_)
+                | Parameter::Random(_) => continue,
+            };
+            return Err(Error::refused(
+                "T0241",
+                rule,
+                format!("{name} cannot be predicted in a match"),
+                "Add .unpredicted() to this control line or move the parameter into an ordinary rule.",
+            ));
+        }
+        Ok(())
     }
 
     pub(crate) fn validate_route(&self, rule: &str, route: &str) -> Result {

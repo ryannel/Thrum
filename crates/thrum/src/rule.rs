@@ -361,6 +361,8 @@ pub struct Rule {
     pub(crate) cadence: Option<Seconds>,
     pub(crate) conditions: Vec<Arc<Condition>>,
     pub(crate) control: bool,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) unpredicted: bool,
     pub(crate) even_when_paused: bool,
     pub(crate) phases: Vec<Arc<dyn PhaseSelection>>,
 }
@@ -444,6 +446,8 @@ impl Rule {
             cadence: None,
             conditions: Vec::new(),
             control: false,
+            #[cfg(feature = "multiplayer")]
+            unpredicted: false,
             even_when_paused: false,
             phases: Vec::new(),
         }

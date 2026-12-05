@@ -953,7 +953,12 @@ unsafe impl Param for Players<'_> {
     type State = Roster;
     type Item<'t> = Players<'t>;
 
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = list;
+        #[cfg(feature = "multiplayer")]
+        list.confirmed_only("Players");
+    }
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> crate::Result {
         state.clone_from(&context.candidate.state.roster);

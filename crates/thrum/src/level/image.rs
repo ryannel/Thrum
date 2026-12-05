@@ -1,0 +1,151 @@
+use std::{mem::size_of, sync::Arc};
+
+use thrum_core::profile::{StateDecodeError, StateReader};
+
+use super::{Catalog, LevelPiece, Piece, Recipe, SolidPiece};
+use crate::{Data, data::DataReader};
+
+impl Recipe {
+    /// Read the level at a committed endpoint. The active scene and the local
+    /// catalog supply the validation limits. Only stable map and sheet names
+    /// cross the image boundary, never a derived collision index.
+    pub(crate) fn read_image(
+        reader: &mut StateReader<'_>,
+        scene_limit: usize,
+        content: &Catalog,
+    ) -> Result<Self, StateDecodeError> {
+        let mut input = DataReader::new(reader);
+        let invalid = |_| StateDecodeError::Invalid;
+        let next = u64::read(&mut input).map_err(invalid)?;
+        let count = u64::read(&mut input).map_err(invalid)?;
+        let count = usize::try_from(count).map_err(|_| StateDecodeError::Limit)?;
+        if count > scene_limit {
+            return Err(StateDecodeError::Limit);
+        }
+        input.0.charge_allocation(
+            count
+                .checked_mul(size_of::<Piece>())
+                .ok_or(StateDecodeError::Limit)?,
+        )?;
+        let mut pieces = Vec::with_capacity(count);
+        let mut last_id = 0;
+        for _ in 0..count {
+            let id = LevelPiece::read(&mut input).map_err(invalid)?;
+            if id.0 <= last_id || id.0 > next {
+                return Err(StateDecodeError::Invalid);
+            }
+            last_id = id.0;
+            let solid = SolidPiece::read(&mut input).map_err(invalid)?;
+            let has_sheet = bool::read(&mut input).map_err(invalid)?;
+            let sheet = match solid {
+                SolidPiece::Map(key, _) if has_sheet && content.tiles.contains_key(&key) => {
+                    Some(read_sheet(&mut input)?)
+                }
+                SolidPiece::Map(..) => return Err(StateDecodeError::Invalid),
+                _ if has_sheet => return Err(StateDecodeError::Invalid),
+                _ => None,
+            };
+            pieces.push(Piece { id, solid, sheet });
+        }
+        Ok(Self { next, pieces })
+    }
+}
+
+fn read_sheet(input: &mut DataReader<'_, '_>) -> Result<Arc<str>, StateDecodeError> {
+    let len = u64::read(input).map_err(|_| StateDecodeError::Invalid)?;
+    let len = usize::try_from(len).map_err(|_| StateDecodeError::Limit)?;
+    input.0.charge_allocation(len.saturating_mul(2))?;
+    let mut name = Vec::new();
+    name.try_reserve_exact(len)
+        .map_err(|_| StateDecodeError::Limit)?;
+    for _ in 0..len {
+        name.push(input.0.read::<1>()?[0]);
+    }
+    let valid = String::from_utf8(name).map_err(|_| StateDecodeError::Invalid)?;
+    Ok(Arc::from(valid.as_str()))
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_core::profile::StateBytes;
+
+    use super::*;
+    use crate::{Layer, Rect, Tileset, data::DataWriter, vec2};
+
+    fn bytes(recipe: &Recipe) -> Vec<u8> {
+        let mut bytes = StateBytes::new(1_024);
+        bytes.record(|digest| recipe.encode(&mut DataWriter::new(digest)));
+        bytes.into_bytes().unwrap()
+    }
+
+    fn level() -> Recipe {
+        Recipe {
+            next: 5,
+            pieces: vec![
+                Piece {
+                    id: LevelPiece(3),
+                    solid: SolidPiece::Rect(
+                        Rect::new(vec2(12, 0), vec2(15, 2)),
+                        Layer::new("wall"),
+                    ),
+                    sheet: None,
+                },
+                Piece {
+                    id: LevelPiece(4),
+                    solid: SolidPiece::Map(2, vec2(1, 0)),
+                    sheet: Some(Arc::from("snow")),
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn level_baseline_keeps_the_dynamic_wall_and_selected_sheet() {
+        let level = level();
+        let data = bytes(&level);
+        let mut reader = StateReader::new(&data, 1_024).unwrap();
+        let mut content = Catalog::default();
+        content.tiles.insert(2, crate::Tilemap::from_rows(["#"]));
+        let copy = Recipe::read_image(&mut reader, 2, &content).unwrap();
+        assert_eq!(copy, level);
+        assert!(reader.is_finished());
+
+        let tiles = Tileset::new("original").solid('#', Layer::new("wall"));
+        let built = super::super::Built::compile(&copy, &tiles, &content).unwrap();
+        assert_eq!(built.bounds, Rect::new(vec2(1, 0), vec2(15, 2)));
+        assert_eq!(built.solids.len(), 2);
+
+        #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+        assert_eq!(copy.drawn_layers(&tiles).next().unwrap().1.sheet, "snow");
+    }
+
+    #[test]
+    fn level_baseline_refuses_unregistered_maps_out_of_order_pieces_and_exhausted_budget() {
+        let mut level = level();
+        let data = bytes(&level);
+        let mut content = Catalog::default();
+        let read = |data: &[u8], limit, content: &Catalog| {
+            Recipe::read_image(&mut StateReader::new(data, 1_024).unwrap(), limit, content)
+        };
+        assert_eq!(read(&data, 1, &content), Err(StateDecodeError::Limit));
+        assert_eq!(read(&data, 2, &content), Err(StateDecodeError::Invalid));
+
+        content.tiles.insert(2, crate::Tilemap::from_rows(["#"]));
+        let truncated = &data[..data.len() - 1];
+        assert!(read(truncated, 2, &content).is_err());
+        assert_eq!(
+            Recipe::read_image(
+                &mut StateReader::new(&data, data.len()).unwrap(),
+                2,
+                &content
+            ),
+            Err(StateDecodeError::Limit)
+        );
+
+        level.pieces[1].id = level.pieces[0].id;
+        assert_eq!(
+            read(&bytes(&level), 2, &content),
+            Err(StateDecodeError::Invalid)
+        );
+    }
+}

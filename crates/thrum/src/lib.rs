@@ -41,11 +41,13 @@ pub use frame::look::{
 };
 pub use frame::{
     ButtonView, Frame, InputContext, Modal, MyInput, Pause, Pointer, PointerCapture, Pose2d,
-    Request, Screen, Ui,
+    Pose3d, Request, Screen, Ui,
 };
 pub use game::{
     Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
 };
+#[cfg(feature = "multiplayer")]
+pub use game::{Multiplayer, Pausing};
 pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
@@ -228,16 +230,18 @@ pub mod prelude {
         Layer, Layers, Level2d, LevelMut2d, LevelPiece, List, LocalActions, Mark, MyInput, MyOffer,
         Num, Offer, OfferId, OfferStatus, Offers, Outbox, Params, Part, Pause, Pending, PerPlayer,
         Phase, PhaseClock, PhaseMut, Placed, Player, PlayerAway, PlayerBack, PlayerJoined,
-        PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Prefab, PrefabDef, Query,
-        Random, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Scene, Scenes, Screen,
-        Seconds, Settings, Shape2d, Shown, Side, Single, Space2d, Spawn, Sprite, SpriteAsset,
-        Stick, Tally, Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer,
-        Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, prefabs,
-        rules_module, seconds, test_id, vec2, vec3,
+        PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef,
+        Query, Random, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Scene, Scenes,
+        Screen, Seconds, Settings, Shape2d, Shown, Side, Single, Space2d, Spawn, Sprite,
+        SpriteAsset, Stick, Tally, Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset,
+        Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num,
+        prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,
     };
+    #[cfg(feature = "multiplayer")]
+    pub use crate::{Multiplayer, Pausing};
 }
 
 /// Implementation details used by the game SDK's derives.

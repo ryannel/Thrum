@@ -1,0 +1,270 @@
+use std::ops::RangeInclusive;
+
+use super::{Description, Game, NewGame};
+use crate::{Error, Result, Seconds, seconds};
+
+/// Which players may ask to pause a match.
+///
+/// ```
+/// use thrum::Pausing;
+/// assert_eq!(Pausing::default(), Pausing::Nobody);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pausing {
+    /// Play keeps running, including behind a player's own menu.
+    ///
+    /// ```
+    /// let _ = thrum::Pausing::Nobody;
+    /// ```
+    #[default]
+    Nobody,
+    /// Only the host's player may pause.
+    ///
+    /// ```
+    /// let _ = thrum::Pausing::Host;
+    /// ```
+    Host,
+    /// Any player may pause.
+    ///
+    /// ```
+    /// let _ = thrum::Pausing::Anyone;
+    /// ```
+    Anyone,
+}
+
+/// Match options declared beside the game's scenes and rules.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let game = Game::new("Arena").multiplayer(Multiplayer::players(1..=4))
+///     .scene(|_: &mut Scene| {});
+/// let _solo = game.test().unwrap();
+/// ```
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Multiplayer {
+    players: RangeInclusive<usize>,
+    pausing: Pausing,
+    grace: Seconds,
+}
+
+impl Multiplayer {
+    /// Declare the range of players for a match, between one and four.
+    ///
+    /// ```
+    /// let _two_players = thrum::Multiplayer::players(2..=2);
+    /// ```
+    pub fn players(players: RangeInclusive<usize>) -> Self {
+        Self {
+            players,
+            pausing: Pausing::Nobody,
+            grace: seconds(30),
+        }
+    }
+
+    /// Choose which players can ask to pause the match. The default is nobody.
+    ///
+    /// ```
+    /// use thrum::{Multiplayer, Pausing};
+    /// let _ = Multiplayer::players(1..=4).pause(Pausing::Host);
+    /// ```
+    pub const fn pause(mut self, permission: Pausing) -> Self {
+        self.pausing = permission;
+        self
+    }
+
+    /// Choose how long a lost connection reserves its player's seat.
+    ///
+    /// ```
+    /// use thrum::{Multiplayer, seconds};
+    /// let _ = Multiplayer::players(1..=4).grace(seconds(10));
+    /// ```
+    pub const fn grace(mut self, duration: Seconds) -> Self {
+        self.grace = duration;
+        self
+    }
+
+    fn validate(&self, game: &Description) -> Result {
+        if self.players.is_empty()
+            || *self.players.start() == 0
+            || *self.players.end() > thrum_network::session::SLOTS
+        {
+            return Err(Error::invalid(
+                &game.name,
+                "match player range must be within 1..=4",
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl NewGame {
+    /// Register the options used when playing in a match.
+    ///
+    /// ```
+    /// use thrum::{Game, Multiplayer, Scene};
+    /// let _ = Game::new("Arena").multiplayer(Multiplayer::players(1..=2))
+    ///     .scene(|_: &mut Scene| {});
+    /// ```
+    pub fn multiplayer(mut self, options: Multiplayer) -> Self {
+        self.0.multiplayer = Some(options);
+        self
+    }
+}
+
+impl Game {
+    /// Register the options used when playing in a match.
+    ///
+    /// ```
+    /// use thrum::{Game, Multiplayer, Scene};
+    /// let _ = Game::new("Arena").scene(|_: &mut Scene| {})
+    ///     .multiplayer(Multiplayer::players(1..=2));
+    /// ```
+    pub fn multiplayer(mut self, options: Multiplayer) -> Self {
+        self.description.multiplayer = Some(options);
+        self
+    }
+
+    pub(super) fn check_multiplayer(&self) -> Result {
+        let Some(options) = &self.description.multiplayer else {
+            return Ok(());
+        };
+        options.validate(&self.description)?;
+        for scene in &self.description.scenes {
+            let (_, scene) = scene
+                .as_ref()
+                .map_err(|why| Error::invalid(&self.description.name, why.to_string()))?;
+            for (_, rule) in &scene.main {
+                if rule.control && !rule.unpredicted {
+                    rule.invoke
+                        .signature
+                        .validate_prediction(rule.invoke.name)?;
+                    for condition in &rule.conditions {
+                        condition.signature.validate_prediction(condition.name)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl super::TestGame {
+    // Listen hosts and replicas admit the same sampled frame types that a
+    // solo world receives. In particular a held frame is not a new sample.
+    fn commit_session_input(
+        &mut self,
+        frames: &[thrum_core::sim::InputFrame<crate::input::frame::session::Sample>;
+             thrum_network::session::SLOTS],
+        events: thrum_network::session::RosterEvents,
+    ) -> Result {
+        use crate::player::RosterChange;
+        let mut input =
+            crate::player::TickInputs {
+                frames: Box::new(frames.each_ref().map(|frame| {
+                    crate::input::frame::session::admitted(frame.axes, &frame.actions)
+                })),
+                ..crate::player::TickInputs::default()
+            };
+        for seat in 0..thrum_network::session::SLOTS {
+            let bit = 1 << seat;
+            let occupant = self.authority.state.roster.occupant(seat);
+            if let Some(occupant) = occupant {
+                let player = occupant.player;
+                if events.left & bit != 0 {
+                    input.roster.push(RosterChange::Leave(player));
+                } else if events.away & bit != 0 {
+                    input.roster.push(RosterChange::Away(player));
+                } else if events.back & bit != 0 {
+                    input.roster.push(RosterChange::Back(player));
+                }
+            }
+            if events.joined & bit != 0
+                && (occupant.is_none_or(|entry| entry.status == crate::PlayerStatus::Bot)
+                    || events.left & bit != 0)
+            {
+                input.roster.push(RosterChange::Join { seat, bot: false });
+            }
+        }
+        self.step_admitted(&input)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    mod listen;
+    use crate::prelude::*;
+
+    #[derive(Event)]
+    struct Dust;
+
+    #[derive(Resource)]
+    struct Speed(u32);
+
+    fn reads_crowd(_: Query<'_, &Transform2d>) {}
+
+    fn moves_using_confirmed_reads(
+        _: &mut Transform2d,
+        _: Level2d<'_>,
+        _: Res<'_, Speed>,
+        _: Tick,
+        _: Emit<'_, Dust>,
+    ) {
+    }
+
+    fn reads_events(_: Events<'_, Dust>) {}
+
+    #[test]
+    fn multiplayer_admission_requires_explicit_opt_out_for_queries_and_event_reads() {
+        let illegal = Game::new("Arena")
+            .multiplayer(Multiplayer::players(1..=4))
+            .scene(|scene: &mut Scene| {
+                scene.players().control(reads_crowd);
+            });
+        let error = illegal.check_multiplayer().unwrap_err().to_string();
+        assert!(error.contains("Query"), "{error}");
+        assert!(error.contains(".unpredicted()"), "{error}");
+        illegal
+            .test()
+            .expect("this declaration can still play alone");
+
+        let opt_out = Game::new("Arena")
+            .scene(|scene: &mut Scene| {
+                scene.players().control(reads_crowd).unpredicted();
+            })
+            .multiplayer(Multiplayer::players(2..=2));
+        opt_out.check_multiplayer().expect("explicit opt-out");
+
+        let reads_events = Game::new("Arena")
+            .multiplayer(Multiplayer::players(1..=4))
+            .scene(|scene: &mut Scene| {
+                scene.players().control(reads_events);
+            });
+        let error = reads_events.check_multiplayer().unwrap_err().to_string();
+        assert!(error.contains("Events"), "{error}");
+    }
+
+    #[test]
+    fn controller_can_read_confirmed_dependencies_and_emit() {
+        let game = Game::new("Arena")
+            .multiplayer(Multiplayer::players(1..=4))
+            .resource(Speed(4))
+            .scene(|scene: &mut Scene| {
+                scene.players().control(moves_using_confirmed_reads);
+            });
+        game.check_multiplayer().expect("depth-one control");
+    }
+
+    #[test]
+    fn invalid_match_seat_ranges_are_refused() {
+        for range in [0..=2, 1..=5, RangeInclusive::new(4, 2)] {
+            let game = Game::new("Arena")
+                .multiplayer(Multiplayer::players(range))
+                .scene(|_: &mut Scene| {});
+            let error = game.check_multiplayer().unwrap_err().to_string();
+            assert!(error.contains("1..=4"), "{error}");
+        }
+    }
+
+    use std::ops::RangeInclusive;
+}

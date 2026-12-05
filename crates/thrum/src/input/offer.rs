@@ -61,7 +61,12 @@ pub struct Asked {
 unsafe impl Param for Asked {
     type State = ();
     type Item<'a> = Self;
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = list;
+        #[cfg(feature = "multiplayer")]
+        list.confirmed_only("Asked");
+    }
     fn read((): &mut (), context: &ReadContext<'_>) -> Result {
         if context.candidate.asked.is_none() {
             return Err(Error::invalid(
