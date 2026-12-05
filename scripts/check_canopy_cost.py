@@ -12,17 +12,28 @@ ARMS = ('geometry', 'cutout', 'off')
 TARGETS = ('mac-metal', 'chrome-webgpu')
 
 
-def receipt(arm):
+def receipt(arm, target):
     frames = arm['samples']
     if len(frames) < 24 or len({frame['submission'] for frame in frames}) != len(frames):
         raise ValueError('missing or repeated steady submissions')
     for frame in frames:
-        if not all(isinstance(value, (int, float)) and math.isfinite(value) and value > 0
-                   for value in (frame['frame_ns'], *(frame['passes_ns'][name] for name in PASSES))):
-            raise ValueError('nonpositive or invalid frame or pass timestamp')
+        span = frame['frame_ns']
+        if not isinstance(span, (int, float)) or not math.isfinite(span) or span <= 0:
+            raise ValueError('nonpositive or invalid whole-frame timestamp')
+        # Chrome quantizes hardware timestamps. Equal endpoints report a
+        # measured zero for that sample, distinct from an absent query.
+        for name in PASSES:
+            value = frame['passes_ns'][name]
+            if (not isinstance(value, (int, float)) or not math.isfinite(value)
+                    or value < 0 or value == 0 and target != 'chrome-webgpu'):
+                raise ValueError(f'invalid pass timestamp: {name}')
+    if any(statistics.median(frame['passes_ns'][name] for frame in frames) <= 0 for name in PASSES):
+        raise ValueError('browser quantization obscured a whole pass measurement')
     def sun_depth(frame):
         return sum(value for name, value in frame['passes_ns'].items()
-                   if value is not None and (name in PASSES[1:] or name.startswith('synthetic Sun cascade ')))
+                   if value is not None and (name.startswith('synthetic Sun shadow ')
+                                             or name.startswith('synthetic Sun cascade ')
+                                             or name in ('synthetic Sun air shadow heights', 'synthetic Sun horizon heights')))
     return {
         'whole_ms': statistics.median(row['frame_ns'] for row in frames) / 1e6,
         'opaque_ms': statistics.median(row['passes_ns'][PASSES[0]] for row in frames) / 1e6,
@@ -56,7 +67,7 @@ def validate(record):
                     or arm['capture_enabled'] is not False or len(arm['load_1m']) != 2
                     or any(not math.isfinite(value) or value < 0 for value in arm['load_1m'])):
                 raise ValueError(f'{target}/{name} is not a matched, reported capture-off arm')
-            summary[name] = receipt(arm)
+            summary[name] = receipt(arm, target)
             if name == 'off':
                 if arm['draws'] is not None or arm['coverage'] is not None:
                     raise ValueError('vegetation-disabled arm submitted foliage')
