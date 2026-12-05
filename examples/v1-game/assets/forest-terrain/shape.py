@@ -8,24 +8,29 @@ import zlib
 
 STEP = 2
 TILE = 64
-COLS, ROWS = 8, 12
-X0, Z0 = -512, -1408
+COLS, ROWS = 8, 18
+X0, Z0 = -512, -2176
 NX, NZ = COLS * TILE + 1, ROWS * TILE + 1
 
 # Yosemite 3DEP elevations in sixteenths of an authored metre, after the
 # survey is cropped and remapped into the bounded valley. See provenance.
 SURVEY_PATH = Path(__file__).with_name("survey-relief.u16.zlib")
+SURVEY_Z0, SURVEY_NZ = -1408, 769
 SURVEY = array("H", zlib.decompress(SURVEY_PATH.read_bytes()))
 if sys.byteorder != "little":
     SURVEY.byteswap()
-if len(SURVEY) != NX * NZ:
+if len(SURVEY) != NX * SURVEY_NZ:
     raise ValueError("Survey relief disagrees with the authored grid")
 
 
 def elevation_from_survey(x, z):
-    i = max(0, min(NX - 1, int((x-X0) / STEP)))
-    j = max(0, min(NZ - 1, int((z-Z0) / STEP)))
-    return SURVEY[i + NX*j] / 16
+    u = min(NX - 1, max(0, (x - X0) / STEP))
+    v = min(SURVEY_NZ - 1, max(0, (z - SURVEY_Z0) / STEP))
+    i, j = min(NX - 2, int(u)), min(SURVEY_NZ - 2, int(v))
+    a, b = u - i, v - j
+    k = i + NX * j
+    return ((1 - b) * ((1 - a) * SURVEY[k] + a * SURVEY[k + 1])
+            + b * ((1 - a) * SURVEY[k + NX] + a * SURVEY[k + NX + 1])) / 16
 
 
 def smooth(a, b, x):
@@ -54,6 +59,43 @@ def channel(z):
     return -23 + 20 * sin(-z / 77) + 35 * smooth(-25, 490, -z)
 
 
+def ridge(x, distance, *, centre, depth, width, foot, crown, tilt):
+    """A crooked surveyed crest with a long talus apron and a steeper far face."""
+    dx = x - centre
+    along = abs(dx) / width
+    reach = 1 - smooth(0.10, 1, along)
+    if reach == 0:
+        return 0
+    spine = depth + tilt * dx + 36 * noise(x, depth, 112) + 15 * noise(x, depth, 41)
+    cross = distance - spine
+    section = (smooth(-foot, -30, cross) * (1 - smooth(16, 0.53 * foot, cross)))
+    if section == 0:
+        return 0
+    rock = elevation_from_survey(0.94 * dx - 120, -980 + 1.7 * cross + .21 * dx)
+    cuts = 28 * noise(x + 0.42 * cross, 0.20 * cross + depth, 57)
+    return reach * section * (crown + 0.68 * (rock - 130) + cuts)
+
+
+def headwall(x, z, survey):
+    """Three real surfaces, offset in plan so the eye can read behind each crest."""
+    distance = -z
+    # Keep the two surveyed walls, but leave a lower throat down the bend.
+    throat = (1 - smooth(48, 366, abs(x - channel(z)))) * smooth(190, 450, distance)
+    relief = survey - max(0, survey - 35) * (0.74 * throat)
+    local_range = 1 - smooth(1080, 1420, distance)
+    floor = 31 + 0.016 * distance + 8 * noise(x, z, 90)
+    base = floor + (relief - floor) * local_range
+    middle = ridge(x, distance, centre=-196, depth=696, width=262,
+                   foot=264, crown=129, tilt=.31)
+    back = ridge(x, distance, centre=-269, depth=1192, width=337,
+                 foot=304, crown=230, tilt=-.28)
+    skyline = ridge(x, distance, centre=-65, depth=1814, width=523,
+                    foot=449, crown=428, tilt=.36)
+    east_peak = ridge(x, distance, centre=220, depth=1910, width=321,
+                      foot=375, crown=440, tilt=-.30)
+    return base + middle + back + max(skyline, east_peak) + 0.28 * min(skyline, east_peak)
+
+
 def elevation(x, z):
     d = abs(x - channel(z))
     axial = smooth(12, 340, d)
@@ -76,30 +118,7 @@ def elevation(x, z):
     )
     gravel = 0.19 * noise(x, z, 8) * (1 - smooth(6, 9, d))
     local = bed + banks + walls + shoulder + spur + detail + gravel
-    survey = 7 + elevation_from_survey(x, z)
-    # Carry another piece of surveyed relief across the head of the valley.
-    # Its diagonal flank emerges between the existing walls instead of
-    # raising the whole horizon. Fade its foot into the real survey.
-    rear_z = z + 1268 + 0.19 * (x + 174)
-    rear_x = x + 172 + 0.22 * rear_z
-    west = exp(-((rear_x + 77) / 58) ** 2 - ((rear_z - 12) / 80) ** 2)
-    crest = exp(-(rear_x / 61) ** 2 - (rear_z / 73) ** 2)
-    spur = exp(-((rear_x - 75) / 64) ** 2 - ((rear_z + 12) / 101) ** 2)
-    talus = smooth(1080, 1180, -z) * (1 - smooth(1350, 1408, -z))
-    if talus > 0:
-        # The envelope places the skyline; shifted survey samples give its
-        # flank connected ravines and irregular ledges at the same scale.
-        relief = elevation_from_survey(x - 184, z + 88) - 100
-        survey += talus * (190 * west + 246 * crest + 126 * spur
-                           + 0.74 * max(west, crest, spur) * relief)
-    # A lower ridge on the opposite wall crosses under the far crest, leaving
-    # a visible gap in height and distance between those two silhouettes.
-    flank = smooth(-362, -244, x) * (1 - smooth(-176, -82, x))
-    middle_z = -z - 869 - 0.37 * (x + 185)
-    slope = smooth(-170, -4, middle_z) * (1 - smooth(2, 133, middle_z))
-    if flank > 0 and slope > 0:
-        ledges = elevation_from_survey(x - 228, z - 220)
-        survey += flank * slope * max(0, 1.10 * ledges - 12)
+    survey = headwall(x, z, 7 + elevation_from_survey(x, z))
     # Step the west wall down toward the bend. Looking along its rim can
     # then pick out a darker near buttress, the blue middle ridge behind it
     # and the lower survey skyline to the left of the far crest.

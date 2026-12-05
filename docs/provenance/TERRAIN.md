@@ -21,15 +21,19 @@ Map services and data available from U.S. Geological Survey, National Geospatial
 
 The checked-in relief is the retainable source, so cooking needs no network or TIFF tool.
 Its SHA-256 is `07e7f614896c76771124a44a3b8d4ca83e494967bc664eade9c359a5d551e60b`.
-It stores zlib-compressed little-endian unsigned 16-bit heights at 1/16 authored metre.
+It stores a zlib-compressed 513 × 769 survey window of little-endian unsigned 16-bit heights
+at 1/16 authored metre, independent of the runtime tile grid.
 For each authored 2 m grid point `(x,z)`, the import sampled easting
 `268500 + 5.1 × (sin(15°) × x − cos(15°) × z)` and northing
 `4178470 − 5.1 × (cos(15°) × x + sin(15°) × z)`.
 It used pixel-centred bilinear interpolation, clamping the input border. Heights subtract
 1200 survey metres, clamp at zero, divide by 5.1 and round to the nearest 1/16 authored metre.
 The source blend fades the survey into the local, authored riverbed and shoulder.
-Two smaller insets of the same relief place an offset middle ridge and far crest behind
-the bend. Their envelopes blend into the continuous height field. They are not sky scenery.
+Three offset relief bands sit behind the bend. The middle and back ridges cross the view
+at different distances, and the headwall extends the valley north to hold a broader
+skyline behind both. The ridges use continuous, resampled windows of the same survey,
+with asymmetric talus aprons and shifted crests. They are part of the continuous height
+field, not sky scenery.
 
 The surface keeps the cooked tile's broad colour variation and adds world-space variation
 at two walking scales and a broader cliff-only mineral band, tapered by pixel footprint.
@@ -41,7 +45,7 @@ shows why a single projected texture stretches on cliffs and why one detail scal
 Here three-dimensional grain gives steep faces the same sampling density as flat ground without another
 texture fetch or a change to the fine triangles.
 
-The cook bakes a slope-weighted side projection of
+The cook bakes a slope-weighted blend of two height-aligned side projections of
 [Poly Haven Rock Face 03](https://polyhaven.com/a/rock_face_03), photographed by Dario Barresi and
 processed by Rico Cilliers under CC0, into the existing tile albedo. Its diffuse and ambient-occlusion
 1K JPGs have SHA-256 `ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d` and

@@ -140,27 +140,33 @@ def pigment(x, y, z, rise):
     alpine = smooth(90, 275, y)
     cover = smooth(-0.49, 0.23, grain + 0.26 * fold)
     earth = (108 + 28 * grain, 92 + 20 * grain, 72 + 16 * grain)
-    grass = (73 + 29 * grain, 91 + 27 * grain, 51 + 19 * grain)
+    grass = (71 + 17 * grain, 78 + 23 * grain, 52 + 14 * grain)
     scree = (151 + 44 * joint, 144 + 40 * joint, 131 + 32 * joint)
     granite = (123 + 35 * joint, 128 + 36 * joint, 132 + 38 * joint)
     alluvium = (149 + 42 * grain, 140 + 38 * grain, 122 + 35 * grain)
-    snow = smooth(267, 352, y + 37 * fold) * (1 - smooth(0.57, 1.34, rise))
-    # Rear range exposes pale compact stone, while the nearer escarpments
-    # retain warmer, more broken bedding. Transport adds its own graded haze.
-    rear = smooth(730, 1240, -z)
+    snow = smooth(338, 435, y + 48 * fold) * (1 - smooth(0.68, 1.35, rise))
     near_colour = [
         ((e + (g - e) * cover * (1 - alpine) + (r - e) * alpine * (1 - stone))
          * (1 - stone) + q * stone) * (1 - gravel_margin)
         + a * gravel_margin + snow * white
         for e, g, q, r, a, white in zip(earth, grass, granite, scree, alluvium, (80, 84, 87))
     ]
-    # A darker band of exposed slate marks the middle wall. The farther
-    # sandstone and granite retain more of the sky-lit blue.
-    slate = smooth(645, 815, -z) * (1 - smooth(979, 1112, -z))
-    slate *= smooth(28, 95, y) * (1 - smooth(-126, 16, x))
-    return [c + rear * strength * (target + 10 * joint - c) - slate * dark
-            for c, target, strength, dark in zip(
-                near_colour, (129, 149, 176), (.83, .78, .78), (26, 22, 18))]
+    # Lithology follows the authored spans of the ridges. Keep high local
+    # contrast on the warm foreground rock and limit it on the farther rock.
+    # The light transport still supplies view-dependent aerial perspective.
+    slate = smooth(450, 640, -z) * (1 - smooth(820, 1010, -z))
+    slate *= smooth(26, 83, y) * (1 - smooth(-94, 64, x))
+    granite_range = smooth(883, 1160, -z)
+    skyline = smooth(1440, 1700, -z)
+    result = []
+    for c, middle, back, far, frost in zip(
+        near_colour, (79, 81, 93), (111, 126, 147), (139, 158, 179), (219, 224, 230)
+    ):
+        c += .9 * slate * (middle + 19 * joint - c)
+        c += .88 * granite_range * (back + 11 * joint - c)
+        c += skyline * (far + 6 * joint - c)
+        result.append(c + snow * (frost - c))
+    return result
 
 
 def rock_texel(u, v):
@@ -190,9 +196,13 @@ def rock_detail(x, y, z, dx, dz, rise):
     face = (face_z * az + face_x * ax) / total
     close = (1 - smooth(34, 112, abs(x - 30))) * (1 - smooth(36, 102, abs(z - 7)))
     if close > 0:
-        near = rock_texel((x + z * .61) / 7.3, (y - x * .13) / 5.1)
-        face += close * (.46 * near - .32 * face)
-    return strength * face * 1.05
+        # Keep height as the vertical chart axis on cliff faces. In
+        # particular, do not rotate both cliff directions into one chart.
+        close_x = rock_texel((z + 0.16 * y) / 6.7 + .31, (y + .14 * z) / 5.4)
+        close_z = rock_texel((x - 0.17 * y) / 6.7, (y - .21 * x) / 5.4)
+        near = (close_z * az + close_x * ax) / total
+        face += close * (.70 * near - .48 * face)
+    return strength * face * (1.05 - .85 * smooth(700, 1600, -z))
 
 
 def write_material(path, origin_x, origin_z, resolution, surface):
@@ -215,7 +225,7 @@ def write_material(path, origin_x, origin_z, resolution, surface):
                 # not just the low-frequency albedo of the distant pages.
                 fleck = noise(x + z * .23, z, .57)
                 detail += 48 * smooth(.14, .67, fleck) - 25 * smooth(.08, .68, -fleck)
-            detail *= 1 - .68 * smooth(680, 1220, -z)
+            detail *= 1 - .91 * smooth(640, 1540, -z)
             y, rise, dx, dz = surface.sample(x, z)
             color = pigment(x, y, z, rise)
             detail += rock_detail(x, y, z, dx, dz, rise)
@@ -303,7 +313,7 @@ def write_tile(products, row, col, surface):
 
     origin_x, origin_z = X0 + STEP * col * TILE, Z0 + STEP * row * TILE
     on_walk = row >= ROWS - 2 and col in (3, 4)
-    resolution = 512 if on_walk else 128 if row >= ROWS - 2 and 2 <= col <= 5 else 64
+    resolution = 768 if on_walk else 128 if row >= ROWS - 2 and 2 <= col <= 5 else 64
     texture = f"stone-{col:02}-{row:02}"
     write_material(products / f"{texture}.png", origin_x, origin_z, resolution, surface)
 
