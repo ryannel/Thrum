@@ -528,6 +528,15 @@
           "../../.orchestrate/evidence/APPLE-TILE/WP17/VERIFICATION.md"
         ]
       },
+      "exit_low_sun_continuity": {
+        "implementation": "The independently selected exit candidate shares the low-Sun filter support between the terrain horizon and distant mapped coverage. It bounds twilight aerial age by solar motion using the existing volume and pass. The stock path and emitter are unchanged.",
+        "correctness": "Release-matched term controls separate the mapped and horizon visibility from incident Sun, aerial composition and camera response. A governed replay traces the recurring dawn jump to held aerial transport before reconstruction.",
+        "visuals": "The selected full-rate T2 sweeps cover the dawn ridge and dusk foreground, attached long shadows, and the visible and hidden setting Sun at 17.4 and 17.9 hours.",
+        "device": "Apple M3 Max, Apple Tile MetalFX, Portable Metal TAAU and hardware Chrome WebGPU. The capture-off Metal timing comparison is separate from the visual submissions. No panel-cadence or iPhone qualification.",
+        "evidence": [
+          "../../.orchestrate/evidence/ATMOSPHERE/WP22/README.md"
+        ]
+      },
       "lookup_regressions": {
         "correctness": "The H4 referee compares the production Metal decode with an independent f64 blend of the stored aerial cell. It exercises the live and known fields, fixed texels, depth interpolation, the far clamp, exposure independence and three wrong lookups. The diffuse referee checks the production projection and evaluator against the seven analytic sky cases.",
         "device": "M11 records fast-tier test durations on Apple M3 Max Metal under shared builder load.",

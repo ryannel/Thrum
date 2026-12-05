@@ -1636,3 +1636,12 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-05 WP21 review repair replaces the checkout-layout handoff with the pinned WP8 release plus the unchanged WP21 runtime patch. The shared cooked root did not identify the compiled-in layout or TAAU shader. The producer recipe now checks both complete release inputs in the native executable and browser Wasm, then records matched submitted pixels and exposure. The independent six-stop native check matched all stock release bytes and changed only night with the candidate enabled.
   [Pinned-release submissions](../../../.orchestrate/evidence/ATMOSPHERE/WP21/release-submissions/README.md) ·
   [APPLE-TILE WP18 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP21/APPLE-TILE-WP18.md)
+
+- 2026-12-05 WP22 separated two faults on the pinned full-rate exit. The distant cascades and terrain horizon each
+  compressed the low-Sun terrain transition, and retained aerial transport independently stepped on governed dawn
+  submissions. The selectable correction filters distant coverage consistently and bounds twilight aerial freshness
+  by solar motion. Both Metal recipes and hardware Chrome retained the advancing dawn edge, attached long shadows
+  and a progressive dusk transition at the authored rate. The default and exact references stay in place.
+  [Target proof and cost](../../../.orchestrate/evidence/ATMOSPHERE/WP22/README.md) ·
+  [Term controls](../../../.orchestrate/evidence/ATMOSPHERE/WP22/ISOLATION.md) ·
+  [APPLE-TILE WP18 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP22/APPLE-TILE-WP18.md)

@@ -1324,7 +1324,7 @@
     {
       "id": "WP22",
       "name": "The ridge at dawn and the foreground at dusk change light continuously at the authored rate",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2 for continuous moving sunlight and attached long shadows across open ground at dawn and dusk.",
       "items": [
         {
@@ -1332,8 +1332,8 @@
           "statement": "The current full-rate release sweep locates the first discontinuity at the dawn ridge and dusk foreground. Record: isolated and restored terms at both receivers with consecutive submission identities and timing.",
           "target": "mac-metal",
           "ask": "Do fresh matched controls explain the release change at ticks 345\u2013346 and 915\u2013917 separately? Does the corrected light advance continuously across each receiver with shadows and air enabled? For a residual introduced by presentation, do the matched scene-linear and displayed crops identify the handoff to WP25?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP22/ISOLATION.md",
           "verdict": "",
           "review": ""
         },
@@ -1342,8 +1342,8 @@
           "statement": "At the original held-day sweep speed the scene lighting at both low-Sun transitions is continuous on Apple and Portable Metal. Record: T2 realtime with native consecutive crops and intervals through both windows and fixed west-stop controls.",
           "target": "mac-metal",
           "inspect": "1. At player size and 1\u00d7 on Apple and Portable Metal, does low sunlight move continuously across the held landscape? 2. Around ticks 345\u2013346 does the lit edge travel across the ridge, and around 915\u2013917 does the foreground pass into shade without a flash? 3. Do long shadows stay attached, with the clear setting disk above the west ridge at 17.4 h and hidden at 17.9 h? If the final output steps, inspect the matched scene-linear sequence and locate the first discontinuity for WP25.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP22/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1352,8 +1352,8 @@
           "statement": "At the original held-day sweep speed the scene lighting at both low-Sun transitions is continuous on hardware Chrome. Record: T2 realtime with native consecutive crops and intervals through both windows and fixed west-stop controls.",
           "target": "chrome-webgpu",
           "inspect": "1. At player size and 1\u00d7 on hardware Chrome, does low sunlight move continuously across the held landscape? 2. Around ticks 345\u2013346 does the lit edge travel across the ridge, and around 915\u2013917 does the foreground pass into shade without a flash? 3. Do long shadows stay attached, with the clear setting disk above the west ridge at 17.4 h and hidden at 17.9 h? If the final output steps, inspect the matched scene-linear sequence and locate the first discontinuity for WP25.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP22/README.md",
           "verdict": "",
           "review": ""
         }
