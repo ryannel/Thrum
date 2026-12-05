@@ -33,7 +33,7 @@ thrum-render = { version = "=0.1.0", path = "../thrum-render" }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-cpu-time = "=1.0.0"
+cpu-time = "1.0.0"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-time = "1.1.0"
