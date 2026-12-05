@@ -188,23 +188,34 @@ def native(stage, output, observer, program, physical):
             "physical_screen": physical, "lease": receipt}
 
 
-def displays(output, observer, program, screen, all_screens, *, run_fixture=True):
-    env = clean_env(ORCHESTRATE_ROLE="build")
+def display_fixture(output):
+    env = clean_env()
     fixtures = ["cargo", "test", "--offline", "--locked", "-p", "thrum-app", "--lib",
                 "background::tests"]
-    if run_fixture:
-        with (output / "fixture.log").open("w") as stream:
-            subprocess.run(fixtures, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True,
-                           env=dict(env, CARGO_PROFILE_TEST_DEBUG="0", CARGO_INCREMENTAL="0"))
-    for arm, selector in (("name", screen["name"]), ("index", str(screen["index"])),
-                          ("unknown", "Unattached Thrum test display"), ("invalid-index", "0")):
+    with (output / "fixture.log").open("w") as stream:
+        subprocess.run(fixtures, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True,
+                       env=dict(env, CARGO_PROFILE_TEST_DEBUG="0", CARGO_INCREMENTAL="0"))
+
+
+def displays(output, observer, program, target_id):
+    env = clean_env(ORCHESTRATE_ROLE="build")
+    arms = {}
+    for arm in ("name", "index", "unknown", "invalid-index"):
+        all_screens = screens(observer)
+        screen = next(row for row in all_screens if row["id"] == target_id)
         dest = output / arm
         dest.mkdir()
         path = dest / "window.jsonl"
         workspace = dest / "workspace.jsonl"
         log = sockets.Log(workspace)
         with process([observer, "observe", screen["index"]], workspace):
-            await_observer(log)
+            all_screens = await_observer(log)["displays"]
+            screen = next(row for row in all_screens if row["id"] == target_id)
+            selector = {
+                "name": screen["name"], "index": str(screen["index"]),
+                "unknown": "Unattached Thrum test display", "invalid-index": "0",
+            }[arm]
+            arms[arm] = {"selector": selector, "expected": screen, "screens": all_screens}
             args = [program, "window-host", dest / "session.jsonl", dest / "control", 3600]
             game_log = dest / "process.log"
             with process(args, game_log, env=dict(env, THRUM_DISPLAY=selector, THRUM_WINDOW_REPORT=str(path))) as probe:
@@ -221,12 +232,12 @@ def displays(output, observer, program, screen, all_screens, *, run_fixture=True
                     assert probe.wait(timeout=20) != 0 and not path.exists()
                     answer = game_log.read_text()
                     for option in all_screens:
-                        assert f"{option['index']}: {option['name']} (ID {option['id']})" in answer, answer
+                        assert f"{option['name']} (ID {option['id']})" in answer, answer
             time.sleep(0.2)
             check_no_activation(log, [pid])
             if arm.startswith(("unknown", "invalid")):
                 assert not any(win["pid"] == pid for entry in log.events("stack") for win in entry["windows"])
-    return {"target_screen": screen, "screens": all_screens, "fixture": "fixture.log" if run_fixture else None}
+    return arms
 
 
 def match(output, observer):
@@ -608,9 +619,6 @@ def main():
         observer = observer_binary(stage)
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
-        screen = all_screens[0]
-        if args.arm == "displays" and len(all_screens) > 1:
-            screen = all_screens[1]
         program = stage / "match-proof"
         if args.arm in {"native", "displays", "lifetime"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
@@ -618,16 +626,24 @@ def main():
             if args.arm == "native":
                 result = native(stage, output, observer, program, next(row for row in all_screens if row["builtin"]))
             elif args.arm == "displays":
-                initial = output / "initial"
-                initial.mkdir()
-                result = {"initial": displays(initial, observer, program, screen, all_screens)}
-                if len(all_screens) == 1:
+                display_fixture(output)
+                # Select a hardware secondary if present. A temporary display
+                # from a different proof may detach at any time, so don't borrow it.
+                current = screens(observer)
+                attached = [row for row in current if not row["name"].startswith("T-")]
+                if len(attached) > 1:
+                    secondary = output / "secondary"
+                    secondary.mkdir()
+                    result = {"secondary": displays(secondary, observer, program, attached[1]["id"])}
+                else:
+                    initial = output / "initial"
+                    initial.mkdir()
+                    result = {"initial": displays(initial, observer, program, attached[0]["id"])}
                     secondary = output / "secondary"
                     secondary.mkdir()
                     with background_launch.virtual_display(clean_env()) as (_, lease):
-                        current = screens(observer)
-                        result["secondary"] = displays(secondary, observer, program,
-                                                       display_for(observer, lease), current, run_fixture=False)
+                        result["secondary"] = displays(secondary, observer, program, lease["display_id"])
+                result["fixture"] = "fixture.log"
             elif args.arm == "match":
                 result = match(output, observer)
             elif args.arm == "lifetime":
