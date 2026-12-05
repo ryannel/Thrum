@@ -179,7 +179,7 @@ pub(crate) fn for_content(
             },
             droplet_radius: 10e-6,
             depth: match preset {
-                _ if forest => 38.0,
+                _ if forest => 47.0,
                 GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => 37.0,
                 _ => 36.0,
             },
@@ -222,7 +222,7 @@ pub(crate) fn for_content(
             liquid_water: 0.000_052,
             centre: [-420.0, -580.0],
             radius: [235.0, 178.0],
-            depth: 27.0,
+            depth: 33.0,
             pooling: 0.33,
             depression: 9.0,
             noise_scale: 43.0,
@@ -235,7 +235,9 @@ pub(crate) fn for_content(
         // substituting the mean density for every sample in the valley.
         // The small filaments evolve on the weather clock. The footprint
         // still travels with the world wind and cools with the solar clock.
-        fog.with_noise_stretch([2.4, 1.35])?.with_noise_rate(32.0)?
+        fog.with_noise_stretch([2.4, 1.35])?
+            .with_noise_rate(32.0)?
+            .with_top_variation(18.0)?
     } else {
         fog
     };

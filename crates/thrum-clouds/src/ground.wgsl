@@ -8,7 +8,7 @@ struct GroundFrame {
     seed: u32,
     upper_heights: vec2<f32>,
     has_active_rows: u32,
-    padding: u32,
+    top_variation: f32,
     ground_heights: vec4<f32>,
 }
 struct GroundRow {
@@ -62,10 +62,21 @@ fn ground_noise(at: vec3<f32>) -> f32 {
     return value;
 }
 
+// A broad horizontal slice leaves the column top coherent through depth.
+fn ground_top_noise(at: vec2<f32>) -> f32 {
+    let cell = vec2<i32>(floor(at));
+    let f = smoothstep(vec2(0.0), vec2(1.0), fract(at));
+    let a = ground_random(vec3(cell.x, 0, cell.y));
+    let b = ground_random(vec3(cell.x + 1, 0, cell.y));
+    let c = ground_random(vec3(cell.x, 0, cell.y + 1));
+    let d = ground_random(vec3(cell.x + 1, 0, cell.y + 1));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 // Coefficient and vertical optical depths of a row at the point.
 fn ground_row(point: vec3<f32>, surface: vec3<f32>, row: GroundRow, coarse: bool) -> vec3<f32> {
     let amount = row.optics.y;
-    let top = surface.x + amount * row.shape.x
+    var top = surface.x + amount * row.shape.x
         + row.shape.w * (surface.y - surface.x - row.shape.y);
     if amount == 0.0 || point.y < surface.x || point.y >= top { return vec3(0.0); }
     let affinity = row.affinity.x;
@@ -78,6 +89,15 @@ fn ground_row(point: vec3<f32>, surface: vec3<f32>, row: GroundRow, coarse: bool
                         row.affinity.y != 0u);
     let peak = row.optics.x * amount * mask * extent;
     if peak == 0.0 { return vec3(0.0); }
+    if ground_frame.top_variation > 0.0 {
+        var crest = 0.5;
+        if !coarse {
+            let at = (air / row.noise_stretch) * (0.625 * row.optics.w);
+            crest = ground_top_noise(at + vec2(0.0, ground_frame.time / 1000.0));
+        }
+        top -= ground_frame.top_variation * (1.0 - crest);
+        if point.y >= top { return vec3(0.0); }
+    }
     var noise = 0.5;
     if !coarse && row.optics.z > 0.0 {
         noise = ground_noise(vec3(air.x / row.noise_stretch.x, point.y, air.y / row.noise_stretch.y) * row.optics.w

@@ -56,7 +56,7 @@ struct GroundFrame {
     seed: u32,
     upper_heights: [f32; 2],
     has_active_rows: u32,
-    padding: u32,
+    top_variation: f32,
     ground_heights: [f32; 4],
 }
 
@@ -183,6 +183,7 @@ impl GroundField {
             travel: [0.0; 2],
             time: 0.0,
             seed,
+            top_variation: config.fog.top_variation() as f32,
             ground_heights: config.heights(),
             ..GroundFrame::zeroed()
         };
@@ -496,7 +497,7 @@ mod tests {
                 thrum_test_support::record!(
                     GroundFrame as "GroundFrame",
                     origin, spacing, shore_margin, travel, time, seed, upper_heights,
-                    has_active_rows, padding, ground_heights
+                    has_active_rows, top_variation, ground_heights
                 ),
                 thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch),
             ],

@@ -280,6 +280,7 @@ pub struct Ground {
     profile: GroundProfile,
     noise_stretch: [f64; 2],
     noise_rate: f64,
+    top_variation: f64,
 }
 
 impl Ground {
@@ -307,6 +308,7 @@ impl Ground {
             profile,
             noise_stretch: [1.0; 2],
             noise_rate: 1.0,
+            top_variation: 0.0,
         })
     }
 
@@ -347,6 +349,24 @@ impl Ground {
     #[must_use]
     pub fn noise_time(&self, weather_seconds: f64) -> f64 {
         weather_seconds * self.noise_rate
+    }
+
+    /// Let the moving air field lower the mist top by up to this many metres.
+    /// The unmodulated column remains a conservative bound.
+    /// # Errors
+    /// Refuses non-finite variation and values outside 0 to 32 metres.
+    pub fn with_top_variation(mut self, meters: f64) -> Result<Self, Error> {
+        if !(0.0..=32.0).contains(&meters) {
+            return Err(Error::Invalid);
+        }
+        self.top_variation = meters;
+        Ok(self)
+    }
+
+    /// Maximum reduction of each column top by the air field, in metres.
+    #[must_use]
+    pub fn top_variation(&self) -> f64 {
+        self.top_variation
     }
 
     /// The authored rows in the same order as the state's amounts.
@@ -412,9 +432,25 @@ impl Ground {
         if amount == 0.0 {
             return 0.0;
         }
-        let [_, top] = self.column(i, surface, world, amount);
+        let [_, mut top] = self.column(i, surface, world, amount);
         if top <= height || point[1] >= top {
             return 0.0;
+        }
+        let [x, z] =
+            std::array::from_fn(|axis| air[axis] / r.noise_scale / self.noise_stretch[axis]);
+        let time = self.noise_time(state.time()) / 1000.0;
+        if self.top_variation > 0.0 {
+            // Height noise uses a single horizontal slice so it describes
+            // the same crest all the way down a vertical column.
+            let crest = match fidelity {
+                Density::Uneroded => 1.0,
+                Density::Coarse => 0.5,
+                Density::Full => field.noise([0.625 * x, 0.0, 0.625 * z + time], 70),
+            };
+            top -= self.top_variation * (1.0 - crest);
+            if point[1] >= top {
+                return 0.0;
+            }
         }
         let affinity = match r.affinity {
             Affinity::Any => 1.0,
@@ -432,15 +468,7 @@ impl Ground {
         let noise_value = match fidelity {
             Density::Uneroded => 1.0,
             Density::Coarse => 0.5,
-            Density::Full => field.noise(
-                [
-                    air[0] / r.noise_scale / self.noise_stretch[0],
-                    point[1] / r.noise_scale,
-                    air[1] / r.noise_scale / self.noise_stretch[1]
-                        + self.noise_time(state.time()) / 1000.0,
-                ],
-                70,
-            ),
+            Density::Full => field.noise([x, point[1] / r.noise_scale, z + time], 70),
         };
         let noise = if matches!(fidelity, Density::Uneroded) {
             1.0
@@ -538,7 +566,7 @@ impl GroundState {
         if radiative && self.authored_mist {
             // The authored selection supplies low mist at sunset. Continuous
             // radiative cooling can deepen it, without turning a clear target into fog.
-            self.amounts.get(row).copied().unwrap_or(0.0) * (0.40 + 0.60 * self.cooling)
+            self.amounts.get(row).copied().unwrap_or(0.0) * (0.57 + 0.43 * self.cooling)
         } else if radiative && self.radiative_day {
             // Even saturated air needs finite cooling to condense. Warming
             // approaches zero asymptotically, so a zero threshold would leave
