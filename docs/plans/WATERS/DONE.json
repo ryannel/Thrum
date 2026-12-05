@@ -2522,7 +2522,7 @@
     {
       "id": "WP30",
       "name": "In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Sea of Thieves sets the deck-to-masthead read, Assassin's Creed IV: Black Flag the tall faces and narrow peaks, and Atlas the broken whitecaps, crest spray and streaks that reveal the wind. At deck distance the lighting follows the larger face through the fine chop.",
       "items": [
         {
@@ -2617,7 +2617,17 @@
           "name": "River flow bands disable offshore Gale spray across the map",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "The renewed round reached the module\u2019s three-look stop. Reopen the crest geometry and direct-sun shading treatment in planning.",
+        "work": {
+          "commit": "2252dffbd6ff6a74ec8df6fd9d949f05acd3d602",
+          "branch": "build/waters-wp33",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP30-handoff.md"
+      }
     },
     {
       "id": "WP32",
