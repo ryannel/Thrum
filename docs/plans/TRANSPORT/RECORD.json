@@ -239,7 +239,34 @@
     },
     "WP3": {
       "definitions": "979e94a315983747663eb1ec21f75f7d77ced63ae24f7bcc5cc1bc7616218a9e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "46b244e7493ca4bdec05026ac44bf22670343ead",
+          "review": ".orchestrate/evidence/TRANSPORT/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass"
+          },
+          "summary": "WP3 passed both items. Each client kept its own return route when the previous client sent after the host switch. All 20 native pin runs passed, and an independent two-link run confirmed that the replacement refused the stale pin while both valid links could still exchange reliable messages.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 61729,
+            "cached": 850048,
+            "output": 4294,
+            "turns": 1
+          },
+          "at": "2026-12-05T17:50:47Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The live test thrum-transport tests/ticket_address.rs `same_host_at_another_address_and_port_keeps_its_pin` fails interm",
@@ -271,6 +298,13 @@
           "output": 28513,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "46b244e7493ca4bdec05026ac44bf22670343ead",
+        "review": ".orchestrate/evidence/TRANSPORT/WP3-review.md",
+        "checked": "52df1be04412bc588a8ea09b32896088f16e694c",
+        "at": "2026-12-05T17:50:47Z"
       }
     }
   },

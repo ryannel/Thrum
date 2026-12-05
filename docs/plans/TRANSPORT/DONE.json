@@ -267,7 +267,7 @@
     {
       "id": "WP3",
       "name": "A readdressed join ticket still checks the host's identity when packets from the previous client arrive late",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The original host and its replacement each accept their own pin on the published loopback socket. Late traffic from an earlier client cannot turn a valid join or a certificate refusal into a timeout.",
       "items": [
         {
@@ -277,7 +277,9 @@
           "ask": "How does the test establish that the live proof's forwarder processed the late packet before the reply was sent, and where did that reply go when the same regression ran against the old forwarder?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TRANSPORT/WP3/README.md"
+          "evidence": ".orchestrate/evidence/TRANSPORT/WP3/README.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TRANSPORT/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -286,7 +288,9 @@
           "ask": "What load was recorded during the repeated run? Do the native host and client still enforce the profile's startup deadline through the link hello and its idle timeout, with both defaults at 4,000 ms? If any test deadline changed, what observation on the corrected route justified the change?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TRANSPORT/WP3/README.md"
+          "evidence": ".orchestrate/evidence/TRANSPORT/WP3/README.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TRANSPORT/WP3-review.md"
         }
       ],
       "failed_reviews": 0,
