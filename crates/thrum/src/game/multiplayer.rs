@@ -196,7 +196,10 @@ impl super::TestGame {
 #[cfg(test)]
 mod tests {
     mod baseline;
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    mod dev_reads;
     mod listen;
+    mod saves;
     use crate::prelude::*;
 
     #[derive(Event)]

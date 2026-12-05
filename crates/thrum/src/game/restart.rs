@@ -65,6 +65,8 @@ impl EntryCounts {
 
 pub(super) enum Entry {
     Ordinary,
+    #[cfg(feature = "multiplayer")]
+    HeadlessMatch,
     Fresh,
     Resume(Restart),
     Replay(Restart, bool),
@@ -94,6 +96,8 @@ impl Entry {
     pub(super) fn restore_counts(&self, state: &mut State) {
         match self {
             Self::Ordinary | Self::Replay(_, false) => (),
+            #[cfg(feature = "multiplayer")]
+            Self::HeadlessMatch => state.roster = crate::player::Roster::empty(),
             Self::Fresh => state.entry_counts = Some(EntryCounts::default()),
             Self::Resume(restart) | Self::Replay(restart, true) => restart.counts.restore(state),
         }

@@ -356,17 +356,22 @@ pub struct Roster {
 
 impl Default for Roster {
     fn default() -> Self {
-        let mut roster = Self {
-            stays: [0; SEAT_COUNT],
-            seats: [None; SEAT_COUNT],
-            announce_first: true,
-        };
+        let mut roster = Self::empty();
+        roster.announce_first = true;
         roster.enter(0, false);
         roster
     }
 }
 
 impl Roster {
+    pub(crate) const fn empty() -> Self {
+        Self {
+            stays: [0; SEAT_COUNT],
+            seats: [None; SEAT_COUNT],
+            announce_first: false,
+        }
+    }
+
     #[cfg(feature = "multiplayer")]
     pub(crate) fn validate_image(&self) -> bool {
         self.seats.iter().enumerate().all(|(seat, entry)| {

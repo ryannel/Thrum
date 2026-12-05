@@ -289,11 +289,30 @@ impl Storage {
     }
 
     pub(super) fn confirmed(&mut self, state: &State, tick: u64, oldest: u64) {
+        self.confirmed_for(state, tick, oldest, |_| true);
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn confirmed_match_host(&mut self, state: &State, tick: u64, oldest: u64) {
+        // A windowless host does not own the profile of the player who first occupies seat zero.
+        self.confirmed_for(state, tick, oldest, |owner| owner == Owner::Game);
+    }
+
+    fn confirmed_for(
+        &mut self,
+        state: &State,
+        tick: u64,
+        oldest: u64,
+        keeps: impl Fn(Owner) -> bool,
+    ) {
         if matches!(self.backend, Backend::Replay) {
             return;
         }
         for index in 0..self.persisted.len() {
             let entry = &self.persisted[index];
+            if !keeps(entry.owner) {
+                continue;
+            }
             let Some(value) = (entry.confirmed)(state) else {
                 continue;
             };
