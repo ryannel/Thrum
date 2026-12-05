@@ -370,7 +370,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- CREATOR's design: Design Ready for Review · [design](CREATOR/DESIGN.md) · [plan](CREATOR/PLAN.md)
+- CREATOR's design: Design Changes Requested · [design](CREATOR/DESIGN.md) · [plan](CREATOR/PLAN.md)
 - Distant scatter stays steady in the held Chrome view (APPLE-PRESENTATION WP25): In Progress · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
 - CONTENT-LOOP's design: Design Ready for Review · [design](CONTENT-LOOP/DESIGN.md) · [plan](CONTENT-LOOP/PLAN.md)
 - SHOWCASE's design: Design Ready for Review · [design](SHOWCASE/DESIGN.md) · [plan](SHOWCASE/PLAN.md)
@@ -484,7 +484,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A busy Mac can verify a merge when fast tests time out on their first attempt (GATE-TIME WP17), 28 Nov · review `.orchestrate/evidence/GATE-TIME/WP17-review.md` (cleared)
 - A program plays sounds into a buffer with no device, placed, pitched, looped and limited, and a test reads exactly what would be heard (AUDIO WP1), 28 Nov · review `.orchestrate/evidence/AUDIO/WP1-review.md` (cleared)
 - The weather's own clouds take a new form, a cluster of rounded heaps, in what a game reads and in stills drawn from it on the CPU (CLOUDS WP23), 28 Nov · review `.orchestrate/evidence/CLOUDS/WP23-review.md` (cleared)
-- An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window (GAME-SDK WP1), 28 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
 ## All modules
 
@@ -495,7 +494,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24 and WP25 and ATMOSPHERE WP21 and WP22 for WP18 | Waiting: On Dependency, APPLE-PRESENTATION:WP25 |
-| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Design Ready for Review |
+| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Design Changes Requested |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP25 of 28 · In Progress |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 | Done 5 Dec |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
