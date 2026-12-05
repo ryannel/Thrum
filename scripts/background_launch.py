@@ -19,13 +19,18 @@ def environment(base=None):
     return child
 
 
+def built_in_display(base):
+    """Keep the particular geometry or hardware that a proof already requires."""
+    child = dict(base, THRUM_REQUIRE_BUILTIN_DISPLAY="1")
+    child.pop("THRUM_DISPLAY", None)
+    return child
+
+
 def attended(base=None, *, built_in=False):
     """A physical panel or foreground-input take is not an unattended run."""
     child = dict(os.environ if base is None else base, THRUM_BACKGROUND="0")
     child.pop("THRUM_DISPLAY", None)
-    if built_in:
-        child["THRUM_REQUIRE_BUILTIN_DISPLAY"] = "1"
-    return child
+    return built_in_display(child) if built_in else child
 
 
 def open_background(bundle, *args, base=None):

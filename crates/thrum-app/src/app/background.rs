@@ -338,7 +338,17 @@ impl Background {
                     .ok_or("THRUM_DISPLAY must be a display name or index in Unicode")
             })
             .transpose()?;
-        let index = choose(&screens, selector)?;
+        let index = if options.built_in && selector.is_none() {
+            screens
+                .iter()
+                .position(|screen| built_in(screen.id))
+                .ok_or("the required built-in display is not active")?
+        } else {
+            choose(&screens, selector)?
+        };
+        if options.built_in && !built_in(screens[index].id) {
+            return Err("THRUM_DISPLAY does not select the required built-in display".into());
+        }
         let screen = screens.swap_remove(index);
         let journal = options
             .journal

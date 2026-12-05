@@ -95,9 +95,11 @@ def windows(root, destination, scratch, revision, environment):
                    THRUM_MAC_EXTENT_WINDOW=label, THRUM_V1_FRAMES="100")
         if resized:
             env["THRUM_MAC_EXTENT_RESIZE"] = "x".join(map(str, resized))
+        # This proof checks the built-in panel's point/backing map, not its cadence.
+        env = background_launch.built_in_display(background_launch.environment(env))
         with (directory / "run.log").open("wb") as log:
             subprocess.run(["/usr/bin/caffeinate", "-d", "-i", "-u", game],
-                           cwd=root, env=background_launch.environment(env), check=True, timeout=40, stdout=log, stderr=log)
+                           cwd=root, env=env, check=True, timeout=40, stdout=log, stderr=log)
         window = json.loads((directory / "window.json").read_text())
         if window["points"] != points or window["scale"] != 2 or len(window["insets"]) != 4:
             raise ValueError(f"unexpected AppKit window record: {window}")

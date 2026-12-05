@@ -2391,10 +2391,9 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     };
     let unattended = options.unattended;
     if unattended
-        && (options.built_in
-            || extent_capture
-                .as_ref()
-                .is_some_and(|capture| matches!(capture.window, ExtentWindow::Fullscreen))
+        && (extent_capture
+            .as_ref()
+            .is_some_and(|capture| matches!(capture.window, ExtentWindow::Fullscreen))
             || transition_proof.as_ref().is_some_and(|proof| {
                 matches!(
                     proof.arm,
