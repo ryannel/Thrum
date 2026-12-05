@@ -26,12 +26,13 @@ or to the external showcase manifest.
 
 ## Representation and scope
 
-The close spruce bakes individual lateral groups from the 3D master at the scale of their
-supporting shoots. The mid-distance form instead bakes pairs of folded bough layers. This avoids
-the long, uniform sheets exposed by the walking camera in the earlier trials. The selected
-cutout streams contain 9,248 close and 1,504 mid-distance triangles before their shared wood,
-compared with 390,912 and 176,520 opaque needle triangles. Empty alpha borders are clipped around
-the shoot or bough before export. The two foliage base-colour and two linear weight textures
-have base extents of 1024 × 1024 and 1024 × 512 respectively. This is the authoring cost account,
+The close spruce bakes individual shoots from the complete 3D bough. The mid-distance fir
+instead bakes larger lateral groups. This avoids the full-width sheets exposed by the walking
+camera in earlier trials. Three close boughs have denser hanging growth and the bake uses local
+shelter to distinguish their interiors from tips. The cutout streams contain 43,860 close and
+4,176 mid-distance triangles before wood, compared with 386,484 and 176,520 opaque needle
+triangles. Empty alpha borders are clipped around each distinct projection before export. The
+foliage base-colour textures and their paired linear weight textures have base extents of
+2048 × 2048 for the spruce and 1024 × 1024 for the fir. This is the authoring cost account,
 not a device timing or canopy draw budget. VEGETATION still owns wind, caster and stand-cost
 qualification. The two crowns are not a full far-view family.

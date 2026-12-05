@@ -3,18 +3,19 @@
 The [editable crown master](crowns.json) describes two trees in right-handed Y-up metres, with each
 trunk pivot on the local ground plane. A tier lists height at the trunk, length, pitch control,
 breadth and the individual bough azimuths. Each tree has its own tier schedule, lean, palette and
-seed. Neither tree is a resized copy of the other.
+seed. Neither tree is a resized copy of the other. The spruce also lists its bough clusters as axial
+attachment, side sign, spread and vertical drop in normalized bough coordinates. Zero-based
+`heavy_boughs` pairs select a tier and bough whose lower growth gets a deeper, wider interior.
 
-The [Blender background recipe](bake.py) expands four variations of the 3D shoot, secondary forks
-and needles into each tree. It projects depth-tested colour
-and coverage from the 3D needle and shoot geometry, rather than painting branch fans.
-The close spruce keeps each lateral shoot's relative depth and orientation. Two tightly
-clipped layers per shoot retain parallax and build the overhanging bough from within.
-Short, turned packets cover the inner bough, while an offset outer packet carries the airy
-extension. The shoulder fir keeps one paired projection per complete bough and broader
-gaps between the upturned tiers. It uses fewer than one sixth of the close spruce's
-cutout triangles. Both representations of each tree retain the same woody geometry
-and branch transforms.
+The [Blender background recipe](bake.py) grows four variations of 3D boughs from curved shoots,
+secondary forks and needles. It projects depth-tested colour and coverage from the needle geometry.
+On the close spruce, each cutout pair represents one tightly clipped shoot at its own depth and
+orientation. Several such shoots form a lobe, and lower lobes hang from selected old boughs.
+The bake estimates shelter from neighbouring shoots in three dimensions before projecting each pair.
+Younger distal needles carry lighter values so the dense bough body and lighter fringe read separately.
+The shoulder fir groups several shoots in each cutout pair and leaves broader openings between its
+upturned tiers. It uses fewer than one tenth of the close spruce's cutout triangles. Both representations
+retain the same woody mesh, root pivot and principal axes for each tree.
 For this two-tree audition the remaining trees, controls, shadow paths and environment are unchanged.
 
 Each cutout texture uses the cooker's `.cutout.png` mip path. The default RGB is filled even outside
@@ -64,7 +65,7 @@ From the audition worktree, use the checkpoint's `scripts/prove_vegetation_stand
 `--take fixed-still --take walk-still`, `--target <target>`, and `--store` set to that target's
 fresh store. Supply the release binary for Metal with `--binary target/release/v1-game`, or
 `--web-root target/v1-game-web-proving` for hardware Chrome. Wrap just the native run in the
-`gpu` lock and the browser run in the `chrome` and `gpu` locks. The capture records 1280 × 720
+`gpu` lock and the browser run in the `chrome` lock. The capture records 1280 × 720
 SDR at the checkpoint's 17.28 solar hour, using still wind, the original walking orbit and the
 portable cutout draw. Browser UI and display composition are not evidence.
 
