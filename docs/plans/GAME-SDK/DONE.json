@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "blocked",
+      "status": "not_started",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1601,17 +1601,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals.",
-        "work": {
-          "commit": "822a45ebe4143024c21cb48c5038c7ba1672bd51",
-          "branch": "build/game-sdk-97cd0392",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/GAME-SDK/WP5-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

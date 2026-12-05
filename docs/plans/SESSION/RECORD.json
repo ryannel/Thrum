@@ -21,7 +21,10 @@
       "output": 2044,
       "turns": 1
     },
-    "at": "2026-12-05T11:00:49Z"
+    "at": "2026-12-05T11:00:49Z",
+    "items_owed": [
+      "WP10"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1341,6 +1344,16 @@
         "checked": "5d9a41efcb084ba27e08658e46553e9a8c4abc14",
         "at": "2026-12-05T08:48:00Z"
       }
+    },
+    "WP10": {
+      "definitions": "d9979046497fc452c3a217dd0823279731095bb342de7efe77566d1fd5a6d326",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner (5 Dec) released every hold: \"Let's get everything out of held, now's the time to get stuff done.\" GAME-SDK WP5 (c",
+        "at": "2026-12-05T19:00:03Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1391,11 +1404,15 @@
     {
       "task": "GAME-SDK WP5 needs something no plan provides yet. The builder wrote: SESSION needs a planner-approved seat limit at the handshake so it can refuse a third player before assigning a seat in a two-seat match. The builder's handoff, .orchestrate/evidence/GAME-SDK/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/game-sdk at e322f7618ec7, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GAME-SDK WP5: builder: <where the plan provides it>`.",
       "at": "2026-12-05T07:08:06Z"
+    },
+    {
+      "task": "Owner (5 Dec) released every hold: \"Let's get everything out of held, now's the time to get stuff done.\" GAME-SDK WP5 (crowd hosted on the Mac, joined from Chrome and a second Mac process) is Blocked: needs dependency: \"Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals.\" Resolve it: plan the SESSION contract work with its producer and consumers (SESSION is otherwise done), decide the rehearsals' test tier under the tiered-test rules (small worlds, CPU first, soaks on main, no long merge checks), and leave WP5 buildable after that dependency.\n\nA planner limited to GAME-SDK stopped. The end of its report:\n Add `SESSION:WP10` for independently owned, cloneable prediction snapshots. Compare complete snapshots by reference using exact encoding equality. SESSION keeps its 64-tick history and owns reconciliation. Prove the contract on a small CPU world with a non-`Copy` resource whose value changes while the character stands still. That change must trigger correction and replay, and the existing crowd controller must still pass. Update the SESSION-to-GAME-SDK interface and add `SESSION:WP10` to WP5\u2019s `depends_on`. Both the live guest and `TestMatch` then use that predictor. [Current contract](crates/thrum-network/src/session/prediction.rs) \u00b7 [SDK prediction design](docs/plans/GAME-SDK/DESIGN.md#11-multiplayer)\n\n**Test-tier decision.** Keep the named SDK rehearsals on the smallest CPU worlds that expose each fault, using simulated time and the existing test binary. Keep merge cases within the repository\u2019s roughly ten-second limit per case. Add a WP5 done-when item authorizing `thrum-engine features=multiplayer,dev lib` in `.config/long-tests.txt` and the corresponding guard-version update. Merge compiles those feature-gated library tests and main runs them. Full-size soaks belong on main when their item identifies a scale-only fault. The Mac host, Chrome join and second Mac process remain WP5 acceptance evidence. [Tier rules](ORCHESTRATE.md#what-keeps-the-merge-tier-fast)\n\nBLOCKED: needs SESSION's files to plan the owned-snapshot contract in SESSION:WP10 and wire GAME-SDK WP5 to it.",
+      "at": "2026-12-05T19:00:03Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T07:08:06Z"
+    "at": "2026-12-05T19:00:03Z"
   },
   "design_history": [
     {
