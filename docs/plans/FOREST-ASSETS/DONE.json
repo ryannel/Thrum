@@ -4,7 +4,7 @@
     {
       "id": "WP4",
       "name": "See a close spruce and a distinct mid-distance crown from the forest floor",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],

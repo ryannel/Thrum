@@ -59,6 +59,32 @@
         "by": "plan",
         "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1",
         "at": "2026-12-05T15:46:00Z"
+      },
+      "ready_for_review": {
+        "commit": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
+        "checked": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
+        "at": "2026-12-05T18:10:38Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 433357,
+          "cached": 28083712,
+          "output": 35386,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 433357,
+          "cached": 28083712,
+          "output": 35386,
+          "turns": 2
+        }
       }
     }
   },
