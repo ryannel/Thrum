@@ -2154,7 +2154,7 @@
     {
       "id": "WP37",
       "name": "A fair bank grows over the ridge without bobbing",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2189,7 +2189,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP37.1 and WP37.2 need the tall cloud\u2019s solid-looking underside resolved and the whole sky to pass inspection on both targets.",
+        "work": {
+          "commit": "874ffa822c9f51976ff991c03f4b0e52419daf18",
+          "branch": "build/clouds-2c1eedc9",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP37-handoff.md"
+      }
     },
     {
       "id": "WP38",
