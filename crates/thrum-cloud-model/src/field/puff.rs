@@ -5,7 +5,7 @@ mod tests;
 
 pub use column::ProceduralColumn;
 
-use crate::{Cell, Density, Field, HeapedForm, State, Type};
+use crate::{Cell, Density, Field, HeapedForm, State, Type, smooth};
 use std::cell::RefCell;
 use std::f64::consts::TAU;
 
@@ -331,8 +331,18 @@ impl Field {
         let eroding = !matches!(fidelity, Density::Uneroded);
         let heaped = self.heaped_profile(point, state.time(), parameters, state.procedural_share());
         let heaped_density = if heaped > 0.0 && eroding && self.profile.puff_erosion > 0.0 {
-            let threshold = self.heaped_threshold(point, fidelity);
-            firm((heaped - threshold) / (1.0 - threshold))
+            let mut threshold = self.heaped_threshold(point, fidelity);
+            if self.heaped_form == HeapedForm::Plumes {
+                // Match the local-volume envelope. The exposure of the
+                // intermediate shell is greater than either the thin
+                // last condensate or the sheltered interior.
+                threshold *= 0.69 + 0.29 * smooth((heaped - 0.21) / 0.23)
+                    - 0.66 * smooth((heaped - 0.30) / 0.27);
+                let surviving = ((heaped - threshold) / (1.0 - threshold)).clamp(0.0, 1.0);
+                surviving.powf(0.84).max(0.045 * heaped * heaped)
+            } else {
+                firm((heaped - threshold) / (1.0 - threshold))
+            }
         } else {
             firm(heaped)
         };
@@ -396,9 +406,26 @@ impl Field {
     pub fn heaped_threshold(&self, point: [f64; 3], fidelity: Density) -> f64 {
         if matches!(fidelity, Density::Uneroded) || self.profile.puff_erosion == 0.0 {
             0.0
+        } else if self.heaped_form == HeapedForm::Plumes {
+            self.plume_threshold(point, fidelity)
         } else {
             self.puff_threshold(point, fidelity, self.profile.puff_erosion)
         }
+    }
+
+    fn plume_threshold(&self, point: [f64; 3], fidelity: Density) -> f64 {
+        // The CPU evaluates the same two bands at its declared fidelity
+        // without the projected window footprint of a GPU ray.
+        let coarse = 1.0 - self.shape_noise(point.map(|axis| axis * 1.45));
+        let fine = if matches!(fidelity, Density::Full) {
+            let stretch = [5.3, 3.6, 5.3];
+            let offset = [811.0, 243.0, 1601.0];
+            let stretched = std::array::from_fn(|i| point[i] * 1.45 * stretch[i] + offset[i]);
+            1.0 - self.shape_noise(stretched)
+        } else {
+            self.profile.detail_mean
+        };
+        self.profile.puff_erosion * (0.49 * coarse + 0.75 * fine - 0.16).clamp(0.0, 1.0)
     }
 
     fn puff_threshold(&self, point: [f64; 3], fidelity: Density, erosion: f64) -> f64 {

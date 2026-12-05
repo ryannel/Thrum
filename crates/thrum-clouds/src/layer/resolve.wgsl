@@ -138,7 +138,8 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
         return;
     }
     let stride = cloud.temporal.z;
-    let offset = vec2(cloud.temporal.y % stride, cloud.temporal.y / stride);
+    let phase = cloud.temporal.y % (stride * stride);
+    let offset = vec2(phase % stride, phase / stride);
     let traced = cloud.temporal.w != 0u || all(texel % stride == offset);
     let sample = sparse_sky_fresh(at, vec2<i32>(offset), i32(stride), traced);
     var value = sample.transport;
@@ -223,7 +224,8 @@ fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
         return;
     }
     let stride = cloud.temporal.z;
-    let offset = vec2(cloud.temporal.y % stride, cloud.temporal.y / stride);
+    let phase = cloud.temporal.y % (stride * stride);
+    let offset = vec2(phase % stride, phase / stride);
     let traced = cloud.temporal.w != 0u || all(id.xy % stride == offset);
     let sample = cloud_fresh(at, vec2<i32>(offset), i32(stride), traced);
     var value = sample.transport;

@@ -94,6 +94,20 @@ impl State {
         })
     }
 
+    /// Place tick zero at a chosen position on the weather timeline.
+    ///
+    /// The epoch changes the seeded field's age, not its wind integral. This
+    /// allows a scene to start before or after a tagged formation's birth.
+    /// # Errors
+    /// Refuses a nonfinite epoch or a state that has already advanced.
+    pub fn with_initial_time(mut self, time: f64) -> Result<Self, Error> {
+        if self.tick != 0 || !time.is_finite() {
+            return Err(Error::Invalid);
+        }
+        self.time = time;
+        Ok(self)
+    }
+
     /// Set control targets without changing committed values.
     /// # Errors
     /// Rejects nonfinite or out-of-domain controls.

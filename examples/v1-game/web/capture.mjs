@@ -114,7 +114,7 @@ async function runCapture() {
   }
   record.diagnostic_clouds = query.get('diagnostic-clouds') === 'on';
   if (clouds !== 'off') record.clouds = clouds;
-  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, view ? JSON.stringify({preset: view.preset, rate: view.weather_rate, wind: view.wind, placed_origin: query.get("cloud-store") ?? undefined, placement: view.placement}) : undefined);
+  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, view ? JSON.stringify({preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time, placed_origin: query.get("cloud-store") ?? undefined, placement: view.placement}) : undefined);
   if (detailedRecord) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();
@@ -684,12 +684,12 @@ async function captureCloudView(view, extent) {
     if (!Number.isFinite(duration) || duration < 1 || duration > 60) fail('Cloud view duration must be 1 to 60 seconds');
     const start = performance.now();
     record.elapsed_origin_ms = start;
-    game.set_paused(false, heldTime);
+    game.set_paused(view.motion?.kind === 'frozen', heldTime);
     let timestamp = 0;
     let ordinal = 0;
     let discreteEditDone = false;
     const motion = view.motion;
-    if (motion && !['pan', 'walk', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep'].includes(motion.kind)) {
+    if (motion && !['pan', 'walk', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind'].includes(motion.kind)) {
       fail('unknown cloud motion');
     }
     if (motion?.kind === 'pan' && motion.seconds !== undefined &&
@@ -725,6 +725,9 @@ async function captureCloudView(view, extent) {
         discreteEditDone = true;
         if (motion.kind === 'lapse') {
           cloudEdit = { 'clouds.time_lapse': 60 };
+        } else if (motion.kind === 'wind') {
+          cloudEdit = { 'clouds.wind_speed': motion.speed, 'clouds.wind_direction': motion.direction,
+            'clouds.time_lapse': motion.rate };
         } else if (motion.kind === 'preset') {
           cloudEdit = { 'clouds.coverage': 100, 'clouds.type': 0, 'clouds.time_lapse': 1,
             'clouds.wind_speed': 10, 'clouds.wind_direction': 0 };
@@ -736,7 +739,7 @@ async function captureCloudView(view, extent) {
           game.cloud_capture_scale(75);
           cloudEdit = { layer_scale: 75 };
         }
-        if (['lapse', 'preset'].includes(motion.kind)) applyCaptureParameters(JSON.stringify(cloudEdit), heldTime + timestamp);
+        if (['lapse', 'preset', 'wind'].includes(motion.kind)) applyCaptureParameters(JSON.stringify(cloudEdit), heldTime + timestamp);
       }
       const before = game.presented();
       game.frame(heldTime + timestamp);

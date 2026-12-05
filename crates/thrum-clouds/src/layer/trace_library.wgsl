@@ -76,13 +76,79 @@ struct CloudBankSun {
     bank_depths: vec2<f32>,
 }
 
-fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> CloudBankSun {
+// Resolve the lobe around this receiver before asking the shared Sun
+// product for the rest of the ray. Widen the intervals as they recede
+// from the receiver. The view and this segment read the same weather keys.
+fn cloud_daylight_path(point: vec3<f32>, direction: vec3<f32>, reach: f32,
+                       footprint: f32) -> vec2<f32> {
+    var distance = 0.0;
+    var depth = 0.0;
+    for (var i = 0u; i < 6u && distance < reach && depth < 42.0; i++) {
+        let width = min(reach - distance, 72.0 + 0.42 * distance);
+        let sample = point + direction * (distance + 0.5 * width);
+        depth += width * cloud_density(sample, max(footprint, 0.42 * width));
+        distance += width;
+    }
+    return vec2(distance, depth);
+}
+
+fn cloud_daylight_weight(sun_alignment: f32) -> f32 {
+    // Keep the grazing and forward-lit paths, where the narrow droplet
+    // phase and longer shadow intervals dominate the appearance.
+    return smoothstep(0.38, 0.65, mapping.path_border.y)
+        * (1.0 - smoothstep(0.62, 0.84, sun_alignment))
+        * (1.0 - smoothstep(0.0, 0.20, cloud.bank_noise.w));
+}
+
+fn cloud_daylight_source(solar: vec3<f32>, depth: f32, extinction: f32) -> vec3<f32> {
+    // A compact approximation for daylight away from the narrow forward
+    // lobe. The shorter band picks out exposed shoulders while successive
+    // scattering carries some light farther into the recessed billows.
+    let response = 0.0014 + 0.012 * exp(-0.027 * depth)
+        + 0.016 * exp(-0.12 * depth) + 0.030 * exp(-0.51 * depth);
+    // The local heaped form has no analytic deck column from which to
+    // estimate diffuse escape. Grade the sky fill by its material instead:
+    // denser cores are sheltered, and the thin fringe sees more sky.
+    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
+    let fill = mix(0.44, 0.11, smoothstep(0.035, 0.65, profile));
+    return solar * response + fill * (cloud_ambient[0].rgb + cloud_ambient[1].rgb);
+}
+
+fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32,
+                        transmission: f32) -> f32 {
+    let direction = mapping.path_border.xyz;
+    // Deep samples have very little weight in the final picture. Use
+    // shorter refinement there and rely on the same cached tail.
+    // Keep the receiver's relief into the distant banks. Switching too
+    // early to the coarse columns turns the horizon into bright shelves.
+    let local = (1.0 - smoothstep(35000.0, 65000.0, distance))
+        * smoothstep(0.025, 0.12, transmission);
+    let extent = max(0.0, cloud.heights.y - point.y) / direction.y;
+    let front = cloud_daylight_path(point, direction, local * extent, footprint);
+    // Both integrals meet at one endpoint on the same Sun ray.
+    let end = world + direction * front.x;
+    return front.y + cloud_sun_depths(end, end.y).x;
+}
+
+fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> CloudBankSun {
     let direction = mapping.path_border.xyz;
     let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
         * (1.0 - smoothstep(260.0, 580.0, footprint));
     if resolve == 0.0 {
-        let cached = cloud_sun_depths(world, world.y).xy;
-        return CloudBankSun(cached.x, cached);
+        // Keep the large Sun product as the tail. Replace its first short
+        // segment with the occupied material at the view ray's footprint so
+        // narrow shoulders do not inherit an entire coarse Sun texel's shade.
+        let local = smoothstep(0.36, 0.64, direction.y)
+            * (1.0 - smoothstep(16000.0, 26000.0, distance));
+        let reach = local * min(180.0, max(0.0, cloud.heights.y - point.y) / direction.y);
+        let end = world + direction * reach;
+        let cached = cloud_sun_depths(end, end.y).xy;
+        var beam = cached.x;
+        if reach > 0.0 {
+            beam += reach * cloud_density(point + direction * (0.5 * reach),
+                max(footprint, 0.5 * reach));
+        }
+        return CloudBankSun(beam, vec2(beam, max(beam, cached.y)));
     }
     let extent = vec2(cloud.heights.y - point.y, point.y - cloud.heights.x);
     let reach = min(vec2(8400.0), extent / direction.y);

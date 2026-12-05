@@ -1,9 +1,36 @@
+// Periodic 16x16 void-and-cluster rank tile, packed four pixels per word.
+// The temporal rotation advances per submission, not per refresh phase.
+const CLOUD_RAY_RANKS = array(
+    0xe20033c0u, 0xa80e823au, 0x744e123eu, 0x8c69ea07u,
+    0x8ea2da25u, 0x29d6b95fu, 0x37b091c5u, 0xaf4d7ea1u,
+    0xb3467960u, 0x7c49ee26u, 0xcce568f7u, 0xf216dc1eu,
+    0x11fac709u, 0x96049e70u, 0x86270c56u, 0x953fba5bu,
+    0xbd358851u, 0xdbc253e4u, 0x489cbf34u, 0xd2a36cffu,
+    0x671caae8u, 0x781b2e8au, 0xd171f0a9u, 0x20812f02u,
+    0x47f17539u, 0x41fca5d5u, 0x8d2b155au, 0x63e3c3abu,
+    0x97c90392u, 0xca7f5e0du, 0xec65e094u, 0xb8105942u,
+    0x3655b1ddu, 0x0532e6bbu, 0x0ab74cadu, 0x4af4997bu,
+    0x83f96b23u, 0xf59d6d24u, 0xd7852173u, 0x841ac82du,
+    0xcd133da4u, 0x1750d9a7u, 0xef3bc1d3u, 0xcf5dac6au,
+    0x5c8fe976u, 0x66934308u, 0x90579f2cu, 0x30fd4514u,
+    0xdeae4fbcu, 0xe1b2f377u, 0xb401fb7du, 0x06987adfu,
+    0x284018d4u, 0x0b3822beu, 0x316ecb4bu, 0x64e71dc6u,
+    0x89eda080u, 0x8bd09b61u, 0x449a1fb6u, 0x3ca65887u,
+    0xc46f54f8u, 0x7252fe19u, 0xf6d862ebu, 0x0fce2ab5u,
+);
+
+fn cloud_ray_phase(texel: vec2<u32>, ordinal: u32) -> f32 {
+    let pixel = (texel.y & 15u) * 16u + (texel.x & 15u);
+    let rank = (CLOUD_RAY_RANKS[pixel / 4u] >> ((pixel & 3u) * 8u)) & 255u;
+    return f32((rank + 149u * ordinal) & 255u) * (1.0 / 256.0) + (0.5 / 256.0);
+}
 
 @compute @workgroup_size(8,8)
 fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=cloud.active_extent;
     let stride=cloud.temporal.z;
-    let offset=vec2(cloud.temporal.y%stride,cloud.temporal.y/stride);
+    let phase_index = cloud.temporal.y % (stride * stride);
+    let offset = vec2(phase_index % stride, phase_index / stride);
     // Dispatch just the current phase of a sparse trace. This visits the
     // same texels as a full dispatch with skipped lanes, without idle groups.
     let sparse_stops = cloud.sparse_stops != 0u;
@@ -89,8 +116,21 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
     let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
+    let daylight = select(0.0, cloud_daylight_weight(sun_alignment), sparse && cloud.light_samples == 0u);
     var occupied_until = 0.0;
-    for(var i=0u;i<cloud.sample_cap && distance<end && total.transmittance*part.transmittance>transmission_floor;i++) {
+    // Bound the extra reads independently of the coarse traversal budget.
+    // Once exhausted, complete the ray at its original rate.
+    const extra_cap = 72u;
+    var extra = 0u;
+    var remaining = 0u;
+    var fine_end = 0.0;
+    var fine_width = 0.0;
+    var previous_density = 0.0;
+    let refine = WEATHER_SHARED_KEYS && sparse && cloud.density_profile.y == 0.0;
+    let jitter = cloud_ray_phase(texel, cloud.temporal.y);
+    for (var coarse = 0u; (coarse < cloud.sample_cap || remaining > 0u) &&
+         distance < end && total.transmittance * part.transmittance > transmission_floor;) {
+        if remaining == 0u { coarse += 1u; }
         let in_cloud=distance>=cloud_interval.x && distance<cloud_interval.y;
         let in_ground=distance>=fog_interval.x && distance<fog_interval.y;
         if !in_cloud && !in_ground {
@@ -100,6 +140,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
             continue;
         }
         if sparse && in_cloud && !in_ground && distance >= occupied_until {
+            previous_density = 0.0;
             let span = cloud_ray_interval(air_camera + ray * distance, ray);
             if span.x > 0.25 {
                 distance = min(end, distance + span.x);
@@ -124,7 +165,34 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                 step = min(step, cloud_interval.x - distance);
             }
         }
-        let at=distance+step*0.5;
+        let adaptive = refine && in_cloud && !in_ground && occupied_until > distance;
+        var probe = vec4(0.0);
+        var reuse_probe = false;
+        if remaining == 0u && adaptive && extra + 2u <= extra_cap && step >= 30.0 {
+            // Search with a single sample in empty support. Return to the
+            // start of this unintegrated interval on entry or when a change
+            // in optical thickness warrants finer sampling. In smooth
+            // interiors reuse the probe, including its material footprint.
+            let probe_at = distance + step * jitter;
+            let footprint = max(probe_at / f32(size.y), 0.5 * step);
+            probe = cloud_full_column(air_camera + ray * probe_at, footprint);
+            reuse_probe = true;
+            let enters = probe.x > 0.0 && previous_density == 0.0;
+            let gradient = abs(probe.x - previous_density) * step;
+            if enters || gradient > 0.045 {
+                fine_end = distance + step;
+                fine_width = step / 3.0;
+                remaining = 3u;
+                extra += 2u;
+                reuse_probe = false;
+            }
+        }
+        let fine = remaining > 0u;
+        if fine {
+            remaining -= 1u;
+            step = select(fine_width, fine_end - distance, remaining == 0u);
+        }
+        let at = distance + step * select(0.5, jitter, adaptive);
         let point=air_camera+ray*at;
         let world=camera+ray*at;
         let footprint=at/f32(size.y);
@@ -144,7 +212,12 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         }
         if in_cloud && detail > 0.0 {
             let placed=cloud_placed(point,footprint);
-            var column=cloud_full_column(point, footprint);
+            let material_footprint = select(footprint, max(footprint, 0.5 * step), WEATHER_SHARED_KEYS);
+            var column = probe;
+            if !reuse_probe {
+                column = cloud_full_column(point, material_footprint);
+            }
+            previous_density = column.x;
             if column.x+placed.x>0.0 {
                 let upper_sigma=column.x+placed.x;
                 let detailed_sigma = upper_sigma * (far * detail);
@@ -162,9 +235,9 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                     let sunlit=any(solar>vec3(0.0));
                     var sun_depths=vec2(0.0);
                     var diffuse=vec3(0.0,0.0,1.0);
-                    if sunlit {
+                    if sunlit && daylight < 1.0 {
                         if sparse && cloud.light_samples == 0u {
-                            let bank_sun = cloud_bank_sun(point, world, footprint);
+                            let bank_sun = cloud_bank_sun(point, world, material_footprint, at);
                             sun_depths = vec2(bank_sun.beam_depth, bank_sun.bank_depths.y);
                             diffuse = vec3(bank_sun.bank_depths, 1.0);
                         } else {
@@ -180,10 +253,23 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         }
                     }
                     let vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
-                    var source=cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
-                        vertical,light_angles,at,transmission);
-                    if bank>0.0 && placed.x==0.0 && sunlit {
-                        source=cloud_bank_light(source,solar,point,upper_sigma,at,footprint,sun_depths.x,sun_alignment,bank);
+                    var source = vec3(0.0);
+                    if daylight < 1.0 || !sunlit {
+                        source = cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
+                            vertical,light_angles,at,transmission);
+                        if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
+                            let high_sun = smoothstep(0.28, 0.65, mapping.path_border.y);
+                            let open = exp(-0.095 * sun_depths.x);
+                            source *= mix(1.0, mix(0.70, 0.86, open), high_sun);
+                        }
+                        if bank > 0.0 && placed.x == 0.0 && sunlit {
+                            source = cloud_bank_light(source,solar,point,upper_sigma,at,footprint,
+                                sun_depths.x,sun_alignment,bank);
+                        }
+                    }
+                    if daylight > 0.0 && sunlit {
+                        let depth = cloud_daylight_depth(point, world, material_footprint, at, transmission) + fog_depth;
+                        source = mix(source, cloud_daylight_source(solar, depth, upper_sigma), daylight);
                     }
                     radiance += detailed_sigma * source;
                 }
@@ -231,7 +317,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
             part_weighted+=local_amount*at;part_mass+=local_amount;
             part=cloud_then(part,segment);
         }
-        distance+=step;
+        distance = select(distance + step, fine_end, fine && remaining == 0u);
     }
     if per_pixel {
         let final_stop = cloud_stop(CloudTracePart(total, part, weighted, opacity, part_weighted, part_mass),

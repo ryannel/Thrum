@@ -1146,7 +1146,8 @@ async fn record(
             break;
         }
         let work = WorkClock::start().map_err(|e| e.to_string())?;
-        let active_world = world_moves(scenario)
+        let frozen_cloud = matches!(cloud_take, Some(cloud_take::Take::Frozen));
+        let active_world = (world_moves(scenario) && !frozen_cloud)
             || bank_mover
             || matches!(scenario, "sprites-status" | "sprites-menu") && mode == "realtime";
         if active_world
@@ -1551,6 +1552,9 @@ fn write_runtime_report(
             "mode": format!("{:?}", setup.clouds),
             "coverage": setup.cloud_weather.coverage,
             "kind": setup.cloud_weather.kind,
+            "initial_time": setup.cloud_initial_time,
+            "time_scale": setup.cloud_weather.time_scale,
+            "wind": setup.cloud_weather.wind,
             "resource_bytes": driver.host().cloud_resource_bytes(),
             "placed": driver.host().cloud_placed_input()
                 .and_then(crate::clouds::qualification::placed_capture_report),

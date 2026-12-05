@@ -831,6 +831,8 @@ pub async fn create_route_game(
             #[cfg(feature = "proving")]
             cloud_weather,
             #[cfg(feature = "proving")]
+            cloud_initial_time: weather.initial_time.unwrap_or(0.0),
+            #[cfg(feature = "proving")]
             haze: crate::host::haze_selection(haze.as_deref()).map_err(js_error)?,
             #[cfg(feature = "proving")]
             test_bank: haze.as_deref() == Some(crate::host::scene_source::test_bank::SELECTION),
@@ -851,6 +853,7 @@ struct CaptureWeather {
     preset: Option<String>,
     rate: Option<f64>,
     wind: Option<f64>,
+    initial_time: Option<f64>,
     placed_origin: Option<String>,
     placement: Option<String>,
 }

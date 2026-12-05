@@ -230,7 +230,8 @@ fn eroded(
     (texture, noise): (&wgpu::TextureView, &wgpu::Sampler),
 ) -> [f64; 2] {
     let source = format!(
-        "{read}\n{threshold}\n{probe}",
+        "{read}\n{threshold}\n{erosion}\n{probe}",
+        erosion = include_str!("../src/erosion.wgsl"),
         read = WeatherVolume::read_shader(),
         threshold = include_str!("../src/weather_volume/threshold.wgsl"),
         probe = format_args!(

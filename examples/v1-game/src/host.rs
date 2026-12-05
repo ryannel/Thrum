@@ -113,6 +113,9 @@ pub struct GameSetup {
     pub rain: crate::RainSelection,
     /// Initial authoritative weather controls; ignored when clouds are off.
     pub cloud_weather: thrum_cloud_model::Parameters,
+    /// Weather seconds at tick zero for reproducible inspection takes.
+    #[cfg(feature = "proving")]
+    pub cloud_initial_time: f64,
     /// Optional tick-driven sequence for the selected weather.
     #[cfg(feature = "proving")]
     pub cloud_sequence: crate::clouds::WeatherSequence,
@@ -202,6 +205,8 @@ impl Default for GameSetup {
             clouds: crate::CloudSelection::Off,
             rain: crate::RainSelection::Off,
             cloud_weather: crate::clouds::initial_state().parameters(),
+            #[cfg(feature = "proving")]
+            cloud_initial_time: 0.0,
             #[cfg(feature = "proving")]
             cloud_sequence: crate::clouds::WeatherSequence::Held,
             reconstruction: GameReconstruction::Off,
@@ -946,6 +951,8 @@ fn clouded_weather(
         || thrum_cloud_model::State::new(initial, 5.0, 0),
         |placed| placed.state(initial),
     );
+    #[cfg(feature = "proving")]
+    let state = state.and_then(|state| state.with_initial_time(setup.cloud_initial_time));
     state
         .and_then(|mut state| {
             if let crate::CloudSelection::Ground(preset) = setup.clouds {

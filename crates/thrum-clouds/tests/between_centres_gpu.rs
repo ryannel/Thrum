@@ -569,9 +569,20 @@ fn heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear() {
     }
     let (cloudy, clear) = witness.expect("cloudy volume column whose map taps are clear");
     let state = std::sync::Arc::new(state);
-    let (transmission, sun) = pollster::block_on(submitted_depths(&gpu, &config, &state, cloudy));
-    let (clear_transmission, _) =
-        pollster::block_on(submitted_depths(&gpu, &config, &state, clear));
+    let (transmission, sun) = pollster::block_on(submitted_depths(
+        &gpu,
+        &config,
+        &state,
+        cloudy,
+        thrum_cloud_model::HeapedForm::Puffs,
+    ));
+    let (clear_transmission, _) = pollster::block_on(submitted_depths(
+        &gpu,
+        &config,
+        &state,
+        clear,
+        thrum_cloud_model::HeapedForm::Puffs,
+    ));
     let tolerance = 0.002;
     assert!(
         transmission < 1.0 - tolerance,
@@ -581,12 +592,96 @@ fn heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear() {
     assert_eq!(clear_transmission, 1.0, "{clear:?}");
 }
 
+#[test]
+fn anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key() {
+    use thrum_cloud_model::HeapedForm;
+
+    let Some(gpu) = thrum_test_support::open(
+        "anchored bank life, shared view and Sun",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    ) else {
+        return;
+    };
+    let seed = 39;
+    let model = Profile {
+        pitch: 4600.0,
+        period: 1800.0,
+        detail_mean: 0.5,
+        erosion: 0.0,
+        puff_fade: 300.0,
+        puff_erosion: 0.85,
+    };
+    let kind = Type {
+        base: 1600.0,
+        depth: [1450.0, 3800.0],
+        liquid_water: 0.00032,
+        droplet_radius: 12e-6,
+        deck: 0.0,
+        profile: [0.25, 0.47],
+    };
+    let config = ShadeConfig {
+        seed,
+        model,
+        types: vec![kind; 2],
+        weather: WeatherProfile {
+            size: 4,
+            texels: vec![160.0, 480.0, 1200.0, 3200.0],
+            maximum_age: 0.5,
+        },
+        volume: WeatherVolumeProfile {
+            size: 12,
+            voxels: vec![50.0, 100.0],
+            parts: [2, 1],
+            key_interval: 4,
+        },
+        sun: SunProfile {
+            size: 4,
+            levels: [50.0, 100.0, 200.0].map(|texel| SunLevel {
+                texel,
+                slices: 24,
+                maximum_age: 0.5,
+            }),
+            ground_size: 8,
+            lowest_elevation: 2_f64.to_radians(),
+            border_fraction: 0.15,
+        },
+    };
+    let field = Field::new(seed, model, config.types.clone()).expect("model");
+    let tagged = field.cell(0, 2, -1);
+    let point = [425.0, 10_325.0];
+    let state = State::new(
+        Parameters {
+            coverage: 0.5,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        5.0,
+        0,
+    )
+    .expect("state")
+    .with_initial_time(tagged.birth + 0.53 * tagged.life)
+    .expect("seeded age");
+    let (transmission, sun) = pollster::block_on(submitted_depths(
+        &gpu,
+        &config,
+        &std::sync::Arc::new(state),
+        point,
+        HeapedForm::Plumes,
+    ));
+    eprintln!("site (0,2), generation -1, age 0.53: view T={transmission}, Sun tau={sun}");
+    assert!(transmission < 0.9 && sun > 0.1);
+}
+
 #[expect(clippy::cast_possible_truncation, reason = "small fixture positions")]
 async fn submitted_depths(
     gpu: &thrum_test_support::Opened,
     config: &ShadeConfig,
     state: &std::sync::Arc<State>,
     point: [f64; 2],
+    form: thrum_cloud_model::HeapedForm,
 ) -> (f64, f64) {
     use thrum_clouds::{Shade, SkyProfile};
     use thrum_render::{
@@ -595,16 +690,19 @@ async fn submitted_depths(
         synthetic::SyntheticView,
     };
     let [x, z] = point.map(|axis| axis as f32);
-    let view = SyntheticView::perspective(
-        [x, 40.0, z],
-        [x, 160.0, z],
-        [0.0, 0.0, -1.0],
-        0.65,
-        1.0,
-        0.1,
-        200_000.0,
-    )
-    .expect("vertical trace");
+    let aimed_view = |altitude| {
+        SyntheticView::perspective(
+            [x, altitude, z],
+            [x, altitude + 120.0, z],
+            [0.0, 0.0, -1.0],
+            0.65,
+            1.0,
+            0.1,
+            200_000.0,
+        )
+        .expect("vertical trace")
+    };
+    let view = aimed_view(40.0);
     let extent = [66, 66];
     let format = wgpu::TextureFormat::Bgra8Unorm;
     let mut host = crate::scene_fixture::prepare_view(
@@ -623,6 +721,7 @@ async fn submitted_depths(
     .await;
     let shade = Shade::new(config.clone())
         .expect("Shade")
+        .with_heaped_form(form)
         .with_sky(SkyProfile {
             extent,
             step: 5.0,
@@ -699,10 +798,70 @@ async fn submitted_depths(
             .expect("ground texel on the Sun ray")
     });
     let ground = crate::shadow_scene::ground(&gpu.device, &gpu.queue, &input);
-    (
-        transmission,
-        read_half(&ground, ((row * side + col) * 8) as usize),
-    )
+    let sun = read_half(&ground, ((row * side + col) * 8) as usize);
+    if form == thrum_cloud_model::HeapedForm::Plumes {
+        let field = Field::new(config.seed, config.model, config.types.clone())
+            .expect("headless field")
+            .with_heaped_form(form);
+        let witness = [point[0], 1820.0, point[1]];
+        let sample = || {
+            (
+                field.query(witness, state),
+                field
+                    .density(witness, state, Density::Full, |_| None, 0.0)
+                    .to_bits(),
+            )
+        };
+        let committed = sample();
+        let stamps = || {
+            let (shown, keys) = input
+                .weather_volume()
+                .expect("shared volume")
+                .keys
+                .expect("shared keys");
+            assert_eq!(shown, state.tick());
+            assert!(keys.stamps.iter().all(|stamp| stamp.tick == state.tick()
+                && stamp.time.to_bits() == state.time().to_bits()));
+            keys.stamps.map(|stamp| {
+                (
+                    stamp.tick,
+                    stamp.time.to_bits(),
+                    stamp.parameters,
+                    stamp.procedural_share.to_bits(),
+                )
+            })
+        };
+        let initial_keys = stamps();
+        for (millis, reset) in [(17, true), (34, false)] {
+            // This witness needs an admitted view, not a demonstration of
+            // optional-frame backpressure on a busy GPU.
+            gpu.device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("drain the preceding witness submission");
+            if reset {
+                host.invalidate_history();
+            } else {
+                host.continuous_source_mut().view = aimed_view(55.0);
+            }
+            assert!(
+                host.drive(
+                    Duration::from_millis(millis),
+                    Some(&SurfaceOutput {
+                        view: &target,
+                        extent
+                    })
+                )
+                .expect("submit a new view on the same weather publication")
+                .submitted
+            );
+            if reset {
+                assert!(!input.sky_products().expect("reset trace").history_valid);
+            }
+            assert_eq!(stamps(), initial_keys);
+            assert_eq!(sample(), committed);
+        }
+    }
+    (transmission, sun)
 }
 
 #[test]
