@@ -136,6 +136,26 @@ fn coverage_filter(distance: f32, wide: bool) -> f32 {
     let tail = max(0.0,2.0-x);
     return tail*tail*tail/6.0;
 }
+fn mixed_sky_spatial(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
+    local_colour: array<vec3<f32>,9>) -> vec3<f32> {
+    let lo = vec2<i32>(floor(phase+0.5))-2;
+    var accum = vec4(0.0);
+    for (var y = 0; y < 5; y++) {
+        for (var x = 0; x < 5; x++) {
+            let r = vec2(x,y)+lo;
+            let delta = vec2<f32>(r)-phase;
+            let w = coverage_filter(delta.x,true)*coverage_filter(delta.y,true);
+            if w > 0.0 {
+                var sample: vec3<f32>;
+                if all(r >= vec2(-1)) && all(r <= vec2(1)) {
+                    sample = local_colour[(r.y+1)*3+r.x+1];
+                } else { sample = textureLoad(colour,bounded(p+r,extent),0).rgb; }
+                accum += w*vec4(sample,1.0);
+            }
+        }
+    }
+    return accum.rgb/accum.a;
+}
 fn history_position(p: vec2<f32>, extent: vec2<u32>) -> bool {
     return all(p >= vec2(0.0)) && all(p <= vec2<f32>(extent)-1.0);
 }
@@ -278,10 +298,16 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // centre, including when disocclusion leaves no usable temporal history.
     // The view-volume shader substitutes this expression before compilation.
     let filtered = max(vec3(0.0),centre+source/source_weight);
-    // Keep the checkpoint's mixed sky/geometry ring guard on this selection.
+    let undersampled = params.state.y != 0.0 && !same_grid;
+    // At a held reduced-scale skyline the sky really contributes to the
+    // current footprint. Use positive spatial support rather than signed
+    // lobes at that boundary, and keep the original local colour bound.
     var edge_filtered = filtered;
     if STATIONARY_COVERAGE != 0u && has_sky_tap && front > 0.0 {
-        edge_filtered = clamp(filtered,lower_rgb,upper_rgb);
+        if undersampled {
+            edge_filtered = mixed_sky_spatial(p,extent,params.jitter.xy+phase_offset,local_colour);
+        }
+        edge_filtered = clamp(edge_filtered,lower_rgb,upper_rgb);
     }
     let velocity = textureLoad(motion,nearest,0).xy;
     let previous = output_pixel+velocity/render_per_output;
@@ -311,7 +337,6 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var retained = vec4(0.0);
     var resolved = bounded_spatial;
 
-    let undersampled = params.state.y != 0.0 && !same_grid;
     let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
         && curved_depth(local_depth[0],local_depth[1],local_depth[2],
             front*select(1.0,0.10,undersampled),p,extent);
