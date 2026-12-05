@@ -845,9 +845,10 @@ impl Pipelines {
 
     /// History derives only from committed state, on both draw paths. Queue writes from a
     /// discarded recording are overwritten from that state by the next recording.
-    pub(crate) fn history(&self, bound: &Bound, frame: &ContributionFrame) -> bool {
+    pub(crate) fn history(&self, bound: &Bound, frame: &ContributionFrame) -> (bool, u64) {
         let continued = bound.continued.get() && !frame.history_reset;
         let mut all = continued;
+        let mut lod_upload_bytes = 0;
         for mesh in &bound.meshes {
             let valid = continued && (!mesh.lod || mesh.accepted.get());
             if mesh.visible.get() {
@@ -868,9 +869,12 @@ impl Pipelines {
                     }),
                 );
                 mesh.history.set(valid);
+                if mesh.lod {
+                    lod_upload_bytes += INSTANCE_BYTES;
+                }
             }
         }
-        all
+        (all, lod_upload_bytes)
     }
 
     /// Record the unchanged meshlet cull on the indirect path only.

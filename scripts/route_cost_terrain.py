@@ -65,7 +65,10 @@ def holds(target, directory, view):
                          frame_cpu_ms=elapsed(frame), gpu_span_ns=span(frame),
                          tiles_by_level=terrain["tiles_by_level"], triangles=terrain["triangles"],
                          material_samples=terrain["material_samples"],
-                         uploaded_bytes=terrain["uploaded_bytes"], root=terrain["root"]))
+                         uploaded_bytes=terrain["uploaded_bytes"],
+                         staged_copy_bytes=terrain["staged_copy_bytes"],
+                         lod_history_upload_bytes=terrain["lod_history_upload_bytes"],
+                         root=terrain["root"]))
     return dict(view=view, rows=rows, preload=preload, recipe=recipe, load=load, device=device,
                 render_extent=route["render_extent"], revision=manifest["source_revision"],
                 root=route["cooked_root"])
@@ -96,7 +99,9 @@ def check(record, expected):
             required(row["root"] == root and row["triangles"] > 0 and sum(row["tiles_by_level"]) > 0,
                      "draw evidence missing")
             required(row["material_samples"] == {"forward": 3, "sun_depth": 0}
-                     and row["uploaded_bytes"] >= 0, "missing material or upload count")
+                     and row["staged_copy_bytes"] >= 0 and row["lod_history_upload_bytes"] >= 0
+                     and row["uploaded_bytes"] == row["staged_copy_bytes"] + row["lod_history_upload_bytes"],
+                     "missing material or upload count")
             required(all(math.isfinite(x) and x > 0 for x in (row["interval_ms"], row["frame_cpu_ms"])),
                      "missing whole-frame timing")
             intervals.append(row["interval_ms"])

@@ -542,6 +542,8 @@ pub struct CookedStats {
     pub last_frame_history: Option<bool>,
     /// Primary draw selections from the last successful submission.
     pub mesh_lods: Vec<MeshLodSample>,
+    /// Bytes of level-specific instance history records written for the last submitted frame.
+    pub mesh_lod_history_upload_bytes: u64,
     /// Logical material, instance and texture bytes in the preloaded direct-level set.
     pub mesh_lod_material_bytes: u64,
 }
@@ -661,6 +663,7 @@ struct Tentative {
     counted: Option<u32>,
     /// The meshes' history flag this frame.
     history: Option<bool>,
+    lod_history_upload_bytes: u64,
     /// This frame draws the held material replacement.
     material: bool,
     /// This frame records draws of at least one resident cooked mesh (whose cull may still leave
@@ -1653,7 +1656,8 @@ impl SceneContribution for CookedAssets {
             });
         if let Some(tentative) = live.tentative.as_mut() {
             tentative.meshed = meshed;
-            tentative.history = history;
+            tentative.history = history.map(|(valid, _)| valid);
+            tentative.lod_history_upload_bytes = history.map_or(0, |(_, bytes)| bytes);
         }
         if let Ok(mut stats) = self.stats.lock() {
             stats.recorded_frames += 1;
@@ -1775,6 +1779,7 @@ impl SceneContribution for CookedAssets {
         if let Ok(mut stats) = self.stats.lock() {
             stats.submitted_frames += 1;
             stats.last_frame_history = tentative.history;
+            stats.mesh_lod_history_upload_bytes = tentative.lod_history_upload_bytes;
             stats.mesh_lods.clear();
             if let Some(bound) = live.drawn() {
                 bound.report_lods(&mut stats.mesh_lods);
