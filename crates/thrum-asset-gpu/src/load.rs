@@ -135,10 +135,10 @@ pub(crate) struct ResidentSet {
 #[derive(Clone)]
 pub(crate) struct ResidentSkin {
     hashes: SkinHashes,
-    base_hash: ContentHash,
+    products: PlacementProducts,
     pub(crate) skin: Arc<SkinResident>,
     pub(crate) base_colour: Arc<GpuTexture>,
-    pub(crate) detail: Option<(ContentHash, ResidentDetail)>,
+    pub(crate) detail: Option<ResidentDetail>,
 }
 
 #[derive(Clone)]
@@ -239,6 +239,9 @@ impl ResidentSet {
         stats
             .drawn_placements
             .extend(self.meshes.iter().map(|placed| placed.products));
+        stats
+            .drawn_placements
+            .extend(self.skins.iter().map(|placed| placed.products));
         let mut counted = HashSet::new();
         stats.resident_detail_bytes = self
             .meshes
@@ -247,7 +250,7 @@ impl ResidentSet {
             .chain(
                 self.skins
                     .iter()
-                    .filter_map(|placed| placed.detail.as_ref().map(|(_, detail)| detail)),
+                    .filter_map(|placed| placed.detail.as_ref()),
             )
             .filter(|detail| counted.insert(Arc::as_ptr(&detail.texture)))
             .map(|detail| detail.texture.bytes)
@@ -605,10 +608,11 @@ impl Loader {
         for placed in &set.skins {
             next.skins.insert(placed.hashes, Arc::clone(&placed.skin));
             next.textures
-                .insert(placed.base_hash, Arc::clone(&placed.base_colour));
-            if let Some((hash, detail)) = &placed.detail {
-                next.textures.insert(*hash, Arc::clone(&detail.texture));
-                next.details.insert(*hash, detail.clone());
+                .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
+            if let (Some((hash, _)), Some(detail)) = (placed.products.detail_normal, &placed.detail)
+            {
+                next.textures.insert(hash, Arc::clone(&detail.texture));
+                next.details.insert(hash, detail.clone());
             }
         }
         for binding in set.row_base_colours.iter().flatten() {
@@ -1043,22 +1047,26 @@ impl Loader {
             };
             let base_colour =
                 self.resident_texture(plan, confirmed, textures, texture_hash, opened)?;
-            let detail = placement
+            let detail_normal = placement
                 .geometry
                 .detail_normal
                 .as_deref()
                 .map(|name| {
-                    let (hash, _) = self
-                        .open_detail(source, name, confirmed, &mut details.opened)
-                        .map_err(|error| format!("detail normal {name}: {error}"))?;
-                    let detail = self.stage_detail(plan, confirmed, textures, details, hash)?;
-                    Ok::<_, String>((hash, detail))
+                    self.open_detail(source, name, confirmed, &mut details.opened)
+                        .map_err(|error| format!("detail normal {name}: {error}"))
                 })
+                .transpose()?;
+            let detail = detail_normal
+                .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
                 .transpose()?;
             skins.insert(hashes, Arc::clone(&resident));
             placements.push(ResidentSkin {
                 hashes,
-                base_hash: texture_hash,
+                products: PlacementProducts {
+                    mesh: hashes[1],
+                    base_colour: texture_hash,
+                    detail_normal,
+                },
                 skin: resident,
                 base_colour,
                 detail,

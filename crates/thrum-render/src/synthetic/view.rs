@@ -77,6 +77,8 @@ pub struct SyntheticView {
     output_extent: Option<[u32; 2]>,
     render_scale: super::RenderScale,
     sun_shadow_profile: Option<(u32, f32)>,
+    #[cfg(feature = "creation-counters")]
+    pub(super) sun_shadow_readback: bool,
     low_sun_continuity: bool,
 }
 
@@ -113,6 +115,8 @@ impl Default for SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            #[cfg(feature = "creation-counters")]
+            sun_shadow_readback: false,
             low_sun_continuity: false,
         }
     }
@@ -257,6 +261,8 @@ impl SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            #[cfg(feature = "creation-counters")]
+            sun_shadow_readback: false,
             low_sun_continuity: false,
         })
     }
@@ -278,6 +284,14 @@ impl SyntheticView {
 
     pub(super) fn sun_shadow_profile(&self) -> Option<(u32, f32)> {
         self.sun_shadow_profile
+    }
+
+    /// Prepare a copyable Sun depth attachment for diagnostics on a real device.
+    #[cfg(feature = "creation-counters")]
+    #[must_use]
+    pub fn with_sun_shadow_readback(mut self) -> Self {
+        self.sun_shadow_readback = true;
+        self
     }
 
     /// Select the candidate low-Sun terrain filter and aerial freshness bound.

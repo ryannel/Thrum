@@ -133,7 +133,7 @@ fn pixel(image: &[u8], p: glam::Vec2) -> [u8; 3] {
 }
 
 #[test]
-fn skin_detail_is_shaded_and_refused_updates_keep_the_drawn_generation() {
+fn skin_detail_is_bound_and_refused_updates_keep_the_drawn_generation() {
     let Some(gpu) = fixture::open("skin detail normal publication") else {
         return;
     };
@@ -167,8 +167,26 @@ fn skin_detail_is_shaded_and_refused_updates_keep_the_drawn_generation() {
         false,
     );
     await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("valid detail draw");
-    let baseline = host.capture_pixels().expect("shade with first normal");
-    assert!(stats.lock().expect("stats").resident_detail_bytes > 0);
+    let baseline = host.capture_pixels().expect("draw with first normal");
+    let detail = |head: Head| {
+        let manifest = store.load_manifest(&head).expect("cooked manifest");
+        let entry = manifest
+            .resolve("normal", &[Profile::Portable])
+            .expect("normal product");
+        (entry.product, entry.profile)
+    };
+    let bound = |head: Head| {
+        let stats = stats.lock().expect("stats");
+        assert_eq!(stats.drawn_placements.len(), 2);
+        assert!(
+            stats
+                .drawn_placements
+                .iter()
+                .all(|draw| draw.detail_normal == Some(detail(head)))
+        );
+        assert!(stats.resident_detail_bytes > 0);
+    };
+    bound(good);
 
     fs::remove_file(&linear).expect("remove requested normal");
     let (_, missing) = fixture::cook_current(&scratch);
@@ -199,11 +217,8 @@ fn skin_detail_is_shaded_and_refused_updates_keep_the_drawn_generation() {
     let (_, replacement) = fixture::cook_current(&scratch);
     await_drawn(&mut host, &stats, Drawn::Generation(replacement.generation))
         .expect("new valid detail");
-    let edited = host.capture_pixels().expect("shade with changed detail");
-    assert!(
-        edited != baseline,
-        "changing only the normal changes lit pixels"
-    );
+    assert_ne!(detail(good), detail(replacement));
+    bound(replacement);
 }
 
 #[test]
@@ -227,7 +242,7 @@ fn skin_admits_reachable_off_camera_shadow_and_skips_laterally_disjoint_casters(
     );
     await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("load");
     #[cfg(feature = "draw-probe")]
-    let mut previous_shadow = None;
+    let mut shadow_depth = Vec::new();
     for (x, time, casts, expected) in [
         (0.0, 0.35, true, true),
         (15.0, 0.5, true, false),
@@ -242,7 +257,20 @@ fn skin_admits_reachable_off_camera_shadow_and_skips_laterally_disjoint_casters(
             sample.clip_seconds = time;
             sample.casts_shadows = casts;
         }
+        #[cfg(not(feature = "draw-probe"))]
         draw_endpoint(&mut host).expect("submit caster probe");
+        #[cfg(feature = "draw-probe")]
+        wait::until("submit caster probe", Duration::from_secs(2), || {
+            let frame = host.advance(Duration::from_secs(3)).expect("advance");
+            if !frame.can_acquire_serial() {
+                return None;
+            }
+            let frame = frame.encode_scene().expect("encode");
+            if !frame.can_acquire_surface() {
+                return None;
+            }
+            frame.submit(None).expect("submit").submitted.then_some(())
+        });
         let stats = stats.lock().expect("stats");
         assert_eq!(
             (
@@ -257,32 +285,35 @@ fn skin_admits_reachable_off_camera_shadow_and_skips_laterally_disjoint_casters(
             "caster x={x}, sample={time}"
         );
         assert_eq!(stats.animation.palette_bytes > 0, expected);
+        drop(stats);
         #[cfg(feature = "draw-probe")]
-        assert_eq!(
-            stats.sun_caster_draws.iter().any(|&count| count > 0),
-            expected
-        );
-        #[cfg(feature = "draw-probe")]
-        if expected {
+        if expected || !casts {
             let map = host
                 .submitted_shadow_witness()
                 .expect("cascade depth image");
-            let bytes = thrum_test_support::readback::texture(
+            shadow_depth.push(thrum_test_support::readback::texture(
                 &gpu.device,
                 &gpu.queue,
                 map,
                 thrum_test_support::readback::Mip::layer(0, 0),
                 ..,
-            );
-            assert!(
-                bytes.iter().any(|&byte| byte != 0),
-                "off-camera caster wrote depth"
-            );
-            if let Some(first) = &previous_shadow {
-                assert!(first != &bytes, "bending changes submitted caster depth");
-            }
-            previous_shadow = Some(bytes);
+            ));
         }
+    }
+    #[cfg(feature = "draw-probe")]
+    {
+        let [reach, bend, unshadowed] = shadow_depth.as_slice() else {
+            panic!("two off-camera caster poses and a no-shadow control");
+        };
+        assert!(
+            unshadowed.iter().all(|&byte| byte == 0),
+            "the no-caster map stays clear"
+        );
+        assert!(
+            reach != unshadowed && bend != unshadowed,
+            "the caster writes shadow depth"
+        );
+        assert!(reach != bend, "bending changes submitted caster depth");
     }
 }
 

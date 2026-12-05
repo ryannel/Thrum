@@ -639,7 +639,7 @@ impl Pipelines {
                     let normal = placed
                         .detail
                         .as_ref()
-                        .map_or(&self.defaults[0], |(_, detail)| &detail.array_view);
+                        .map_or(&self.defaults[0], |detail| &detail.array_view);
                     let (material, _) = self.bind_material(
                         &placed.base_colour,
                         normal,
@@ -958,7 +958,7 @@ impl Pipelines {
                 set.skins
                     .iter()
                     .filter_map(|placed| placed.detail.as_ref())
-                    .map(|(_, detail)| &detail.texture.texture),
+                    .map(|detail| &detail.texture.texture),
             )
             .collect::<std::collections::HashSet<_>>()
             .into_iter()

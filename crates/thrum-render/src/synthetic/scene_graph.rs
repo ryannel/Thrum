@@ -1259,6 +1259,19 @@ impl super::SyntheticTargetInputs {
         }
 
         let layers_end = shadow::LAYERS + self.sun_outline_count * shadow::OUTLINE_EXTRA;
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        #[cfg(feature = "creation-counters")]
+        let usage = if cfg!(test)
+            || self.view_sample.sun_shadow_readback
+            || self
+                .capabilities
+                .features()
+                .contains(wgpu::Features::EXPERIMENTAL_MESH_SHADER)
+        {
+            usage | wgpu::TextureUsages::COPY_SRC
+        } else {
+            usage
+        };
         let maps = graph.resource(
             ResourceDescriptor::Texture {
                 dimension: crate::graph::TextureKind::D2,
@@ -1268,19 +1281,7 @@ impl super::SyntheticTargetInputs {
                 mips: 1,
                 samples: 1,
                 format: shadow::FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING
-                    | if cfg!(feature = "creation-counters")
-                        && (cfg!(test)
-                            || self
-                                .capabilities
-                                .features()
-                                .contains(wgpu::Features::EXPERIMENTAL_MESH_SHADER))
-                    {
-                        wgpu::TextureUsages::COPY_SRC
-                    } else {
-                        wgpu::TextureUsages::empty()
-                    },
+                usage,
             },
             ResourceScope::Transient,
         )?;

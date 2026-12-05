@@ -497,7 +497,7 @@ pub struct CookedStats {
     pub drawn: Option<u64>,
     /// Manifest hash from the same publication as [`Self::drawn`], committed on submission.
     pub drawn_manifest_hash: Option<ContentHash>,
-    /// Submitted products in placement order, committed with the drawn manifest.
+    /// Submitted products in placement order (rigid, then skinned), committed with the manifest.
     pub drawn_placements: Vec<PlacementProducts>,
     /// Logical mip bytes of distinct detail images in the submitted placement set.
     /// This is a subtotal, not additional to the draw's sampled texture bytes.

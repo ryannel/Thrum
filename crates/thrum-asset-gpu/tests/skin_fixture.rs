@@ -101,6 +101,12 @@ pub(super) fn host_detail(
     } else {
         view()
     };
+    #[cfg(feature = "draw-probe")]
+    let view = if sun_shadows {
+        view.with_sun_shadow_readback()
+    } else {
+        view
+    };
     let mut scene = SyntheticScene::grid(1).expect("scene");
     scene.view = view;
     scene.sun_shadows = sun_shadows;
