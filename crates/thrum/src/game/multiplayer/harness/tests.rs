@@ -82,7 +82,8 @@ fn public_match_join_reports_full_and_token_resumes_the_same_stay() {
         assert!(world.game.screen().has_text("The match is full."));
         assert!(world.game.players().iter().next().is_none());
         assert!(!world.game.alive(character));
-        assert!(table.host().events::<PlayerJoined>().is_empty());
+        let joins = table.host().events::<PlayerJoined>();
+        assert_eq!(joins.len(), 0);
         assert_eq!(table.host().resource::<Arrivals>().unwrap().0, progress);
         assert_eq!(table.host().count::<With<Transform2d>>(), 2);
     }
@@ -124,6 +125,10 @@ struct Checkpoint(u32);
 #[derive(Resource, Default)]
 struct Progress(u32);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are value loans"
+)]
 fn resume(save: Restored<'_, Checkpoint>, mut progress: ResMut<'_, Progress>) {
     progress.0 = save.get().map_or(1, |save| save.0);
 }
@@ -255,6 +260,10 @@ struct Buttons {
 #[derive(Resource, Default)]
 struct Presses(u16);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are value loans"
+)]
 fn delayed_presses(mut total: ResMut<'_, Presses>, pressed: Inputs<'_, Buttons>) {
     for (_, map) in pressed.iter() {
         total.0 += u16::from(map.shoot.presses);
@@ -320,7 +329,11 @@ fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
     lose_datagrams(&mut table, peer, false);
     table.step_for(seconds(0.5)).unwrap();
     assert!(!table.peer(peer).authority.state.paused());
+    lose_datagrams(&mut table, peer, true);
     table.peer(peer).press(Buttons::SHOOT);
+    table.step_for(seconds(0.15)).unwrap();
+    assert_eq!(table.host().resource::<Presses>().unwrap().0, 5);
+    lose_datagrams(&mut table, peer, false);
     table.step_for(seconds(1)).unwrap();
     assert_eq!(table.host().resource::<Presses>().unwrap().0, 6);
     assert_eq!(table.peer(peer).resource::<Presses>().unwrap().0, 6);

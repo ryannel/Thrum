@@ -527,6 +527,13 @@ impl TestGame {
         Ok(())
     }
 
+    #[cfg_attr(
+        not(all(feature = "play", target_os = "macos")),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "a native recorded file can fail to write"
+        )
+    )]
     pub(super) fn record_commit(&mut self, input: Input) -> Result {
         let entry = Committed {
             tick: self.runtime.tick(),

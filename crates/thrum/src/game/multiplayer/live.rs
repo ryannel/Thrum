@@ -2,6 +2,8 @@
 
 #[cfg(feature = "play")]
 use std::collections::VecDeque;
+#[cfg(target_os = "macos")]
+use std::io::Write as _;
 use std::{
     ops::{Deref, DerefMut},
     time::Duration,
@@ -212,7 +214,6 @@ impl Listen {
         {
             let mode = if self.windowed { "listen" } else { "serve" };
             let ticket = format!("{mode}/{ticket}");
-            use std::io::Write as _;
             writeln!(std::io::stdout().lock(), "Match ticket {ticket}")
                 .map_err(drive::link_error)?;
             self.session.world_mut().game.lobby_ticket(ticket);
@@ -228,7 +229,7 @@ impl Listen {
             }
         }
         for _ in 0..Settings::default().catch_up {
-            if !self.session.next_tick_at().is_some_and(|due| now >= due) {
+            if self.session.next_tick_at().is_none_or(|due| now < due) {
                 break;
             }
             let target = self.session.world().tick() + 1;
@@ -315,14 +316,13 @@ impl Game {
         let package = self
             .description
             .rules_module
-            .expect("checked module")
+            .ok_or_else(|| Error::invalid("match host", "the game has no checked rules module"))?
             .package();
         let options = ServeOptions::from_args(std::env::args_os().skip(1))?;
         self.description.save_setup.backend = native_saves(package, options.slots);
         let address = options.address;
         let game = self.start_live_match(false, true)?;
         let mut running = RunningGame::listen(game, identity, address, false)?;
-        use std::io::Write as _;
         let mut trace = options
             .trace
             .map(std::fs::File::create)
@@ -365,7 +365,7 @@ impl ServeOptions {
                 .ok_or_else(|| Error::invalid(flag.as_ref(), "expected a value"))?;
             match flag.as_ref() {
                 "--thrum-serve" => {
-                    options.address = value.to_string_lossy().parse().map_err(drive::link_error)?
+                    options.address = value.to_string_lossy().parse().map_err(drive::link_error)?;
                 }
                 "--thrum-slot-directory" => options.slots = Some(value.into()),
                 "--thrum-match-trace" => options.trace = Some(value.into()),

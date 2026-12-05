@@ -88,6 +88,14 @@ def read_browser(output):
     return wait_for(lambda: read_json(output / "chrome-match-trace.json"), "Chrome match trace", timeout=60)
 
 
+def wait_for_rows(folder, output, label, predicate, timeout):
+    try:
+        return wait_for(lambda: any(predicate(row) for row in state_rows(folder).values()), label, timeout=timeout)
+    finally:
+        rows = state_rows(folder)
+        (output / (folder.name + "-witness.json")).write_text(json.dumps(rows, indent=2) + "\n")
+
+
 def windowed(tool, game, work, env, output, url):
     run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_plays_alone"], game, env)
     with ExitStack() as stack:
@@ -102,13 +110,13 @@ def windowed(tool, game, work, env, output, url):
         assert "Start" in host_ready["world"]["ui_text"]
         key(host_folder, "down F")
         key(host_folder, "up F")
-        (host_folder / "capture.request").write_text("trace")
-        wait_for(lambda: any("Wave 2" in row["ui_text"] for row in state_rows(host_folder).values()),
-                 "the host to reach the next wave before joining", timeout=30)
+        (host_folder / "trace.request").write_text("trace")
+        wait_for_rows(host_folder, output, "the host to reach the next wave before joining",
+                      lambda row: "Wave 2" in row["ui_text"], timeout=30)
         peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder, "--join", ticket)
-        (peer_folder / "capture.request").write_text("trace")
-        wait_for(lambda: any(row["match"]["local_seat"] == 1 for row in state_rows(peer_folder).values()),
-                 "second Mac's late join", timeout=420)
+        (peer_folder / "trace.request").write_text("trace")
+        wait_for_rows(peer_folder, output, "second Mac's late join",
+                      lambda row: row["match"]["local_seat"] == 1, timeout=420)
         chrome = browser(stack, ready_browser(url, ticket), work, output)
         wait_for(lambda: (output / "chrome-in-play").is_file(), "Chrome's late join", timeout=60)
         key(host_folder, "down A")
@@ -189,9 +197,9 @@ def serve(tool, game, work, env, output, url):
             wait_for(lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat", timeout=60)
             peer_folder = root / "peer"
             native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
-            (peer_folder / "capture.request").write_text("trace")
-            wait_for(lambda: any(row["match"]["local_seat"] == 1 for row in state_rows(peer_folder).values()),
-                     "the Mac to join as seat one", timeout=420)
+            (peer_folder / "trace.request").write_text("trace")
+            wait_for_rows(peer_folder, proof, "the Mac to join as seat one",
+                          lambda row: row["match"]["local_seat"] == 1, timeout=420)
             (proof / "start-game").touch()
             rows = read_browser(proof)
             assert chrome.poll() in (None, 0)
@@ -218,9 +226,10 @@ def serve(tool, game, work, env, output, url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("template", "windowed", "serve", "all"))
+    parser.add_argument("mode", choices=("template", "windowed", "serve", "live", "all"))
     mode = parser.parse_args().mode
-    cases = ("template", "windowed", "serve") if mode == "all" else (mode,)
+    cases = {"live": ("windowed", "serve"), "all": ("template", "windowed", "serve")}.get(mode, (mode,))
+    failures = []
     for case in cases:
         output = EVIDENCE / case
         output.mkdir(parents=True, exist_ok=True)
@@ -244,8 +253,16 @@ def main():
             with process(web_log, [tool, "run", "--web"], game, web_env) as server:
                 url = announced(server, web_log, "THRUM_GAME_URL=")
                 for case in (case for case in cases if case != "template"):
-                    {"windowed": windowed, "serve": serve}[case](tool, game, work, env, EVIDENCE / case, url)
-                    passed(revision, case)
+                    try:
+                        {"windowed": windowed, "serve": serve}[case](tool, game, work, env, EVIDENCE / case, url)
+                        passed(revision, case)
+                    except (AssertionError, RuntimeError) as error:
+                        if mode not in ("all", "live"):
+                            raise
+                        failures.append(case)
+                        import traceback
+                        traceback.print_exception(error)
+    return int(bool(failures))
 
 
 def passed(revision, mode):

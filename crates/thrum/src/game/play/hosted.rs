@@ -886,10 +886,14 @@ pub(super) struct World {
 impl World {
     fn write_witness(&self, _tick: u64) {
         #[cfg(target_os = "macos")]
-        if let Some(folder) = &self.proof_input
-            && let Some(path) = super::scene_entry::witness_path(folder, _tick)
-        {
-            super::scene_entry::write(&path, &self.witness().to_string());
+        if let Some(folder) = &self.proof_input {
+            let mut witness = None;
+            for request in ["capture.request", "trace.request"] {
+                if let Some(path) = super::scene_entry::witness_path(folder, request, _tick) {
+                    let row = witness.get_or_insert_with(|| self.witness().to_string());
+                    super::scene_entry::write(&path, row);
+                }
+            }
         }
     }
 

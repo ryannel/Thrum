@@ -1420,6 +1420,78 @@ impl Program {
         Ok(())
     }
 
+    fn admit_tick_roster(
+        &self,
+        authority: &Authority,
+        call: &mut Call<'_, '_, '_>,
+        paused: bool,
+        landed: &[(usize, Vec<u8>)],
+    ) -> Result {
+        let state = &mut call.candidate.state;
+        state.resources.update_players(&state.roster, true);
+        if !paused {
+            call.candidate.carried_arrivals = state.entry_characters.len();
+            call.candidate
+                .events
+                .extend(state.entry_characters.drain(..));
+            if std::mem::take(&mut state.roster.announce_first) {
+                call.candidate
+                    .events
+                    .extend(std::iter::once(crate::PlayerJoined {
+                        player: crate::Player::FIRST,
+                    }));
+            }
+        }
+        if !authority.inputs.roster.is_empty() || !landed.is_empty() {
+            call.candidate.player_edits.extend(
+                authority
+                    .inputs
+                    .roster
+                    .iter()
+                    .copied()
+                    .map(crate::player::PlayerEdit::Roster),
+            );
+            call.candidate
+                .player_edits
+                .extend(landed.iter().map(|(seat, _)| {
+                    crate::player::PlayerEdit::Roster(crate::player::RosterChange::Join {
+                        seat: *seat,
+                        bot: false,
+                    })
+                }));
+            let entities = Arc::clone(&call.candidate.entities);
+            let mut scratch = call.slot.scratch.lock().expect("roster scratch");
+            scratch.reset();
+            let result = self.apply_player_edits(call, &entities, &mut scratch, "admit the roster");
+            scratch.release_directory();
+            if result.is_ok() {
+                scratch.submit(
+                    &call.world.read(),
+                    &call.slot.bindings,
+                    call.slot.permit.as_ref().expect("roster structure"),
+                    call.candidate,
+                    call.edits,
+                );
+            }
+            scratch.return_prefab_buffers();
+            result?;
+        }
+        #[cfg(feature = "multiplayer")]
+        for (seat, bytes) in landed {
+            let state = &mut call.candidate.state;
+            if let Some(player) = state.roster.occupant(*seat).map(|entry| entry.player) {
+                crate::game::save::profile::apply(
+                    &self.profiles,
+                    state,
+                    player,
+                    bytes,
+                    &self.content,
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         self.admit_restore(authority, call)?;
         #[cfg(feature = "multiplayer")]
@@ -1432,11 +1504,9 @@ impl Program {
             .map_or_else(Vec::new, |intake| {
                 intake.complete(&authority.inputs.profile, &self.profiles)
             });
-        #[cfg(feature = "multiplayer")]
-        let has_profile_joins = !landed.is_empty();
         #[cfg(not(feature = "multiplayer"))]
-        let has_profile_joins = false;
-        let has_roster_edits = !authority.inputs.roster.is_empty() || has_profile_joins;
+        let landed = [];
+        let has_roster_edits = !authority.inputs.roster.is_empty() || !landed.is_empty();
         #[cfg(feature = "multiplayer")]
         let continued = if authority.inputs.lobby_continue {
             let restored = crate::game::multiplayer::lobby::read_checkpoint(
@@ -1560,69 +1630,8 @@ impl Program {
                     );
             }
         }
+        self.admit_tick_roster(authority, call, paused, &landed)?;
         let state = &mut call.candidate.state;
-        state.resources.update_players(&state.roster, true);
-        if !paused {
-            call.candidate.carried_arrivals = state.entry_characters.len();
-            call.candidate
-                .events
-                .extend(state.entry_characters.drain(..));
-            if std::mem::take(&mut state.roster.announce_first) {
-                call.candidate
-                    .events
-                    .extend(std::iter::once(crate::PlayerJoined {
-                        player: crate::Player::FIRST,
-                    }));
-            }
-        }
-        if has_roster_edits {
-            call.candidate.player_edits.extend(
-                authority
-                    .inputs
-                    .roster
-                    .iter()
-                    .copied()
-                    .map(crate::player::PlayerEdit::Roster),
-            );
-            #[cfg(feature = "multiplayer")]
-            call.candidate
-                .player_edits
-                .extend(landed.iter().map(|(seat, _)| {
-                    crate::player::PlayerEdit::Roster(crate::player::RosterChange::Join {
-                        seat: *seat,
-                        bot: false,
-                    })
-                }));
-            let entities = Arc::clone(&call.candidate.entities);
-            let mut scratch = call.slot.scratch.lock().expect("roster scratch");
-            scratch.reset();
-            let result = self.apply_player_edits(call, &entities, &mut scratch, "admit the roster");
-            scratch.release_directory();
-            if result.is_ok() {
-                scratch.submit(
-                    &call.world.read(),
-                    &call.slot.bindings,
-                    call.slot.permit.as_ref().expect("roster structure"),
-                    call.candidate,
-                    call.edits,
-                );
-            }
-            scratch.return_prefab_buffers();
-            result?;
-        }
-        let state = &mut call.candidate.state;
-        #[cfg(feature = "multiplayer")]
-        for (seat, bytes) in landed {
-            if let Some(player) = state.roster.occupant(seat).map(|entry| entry.player) {
-                crate::game::save::profile::apply(
-                    &self.profiles,
-                    state,
-                    player,
-                    &bytes,
-                    &self.content,
-                );
-            }
-        }
         let number = TickNumber(state.tick_number(call.tick));
         state.offers.synchronize(
             crate::Players(&state.roster),

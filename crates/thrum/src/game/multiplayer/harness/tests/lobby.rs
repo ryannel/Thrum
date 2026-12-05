@@ -20,10 +20,6 @@ struct Checkpoint(u16);
 #[derive(Command)]
 struct Travel;
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "frame parameters are value loans"
-)]
 fn panel(ui: &mut Ui<'_>, draft: &mut Setup, choices: Content<'_, MapChoice>) {
     for (_, choice) in choices.iter() {
         if ui.button(format!("Map {}", choice.number)).clicked() {
@@ -39,6 +35,10 @@ mod rules {
         RegionB(checkpoint.0)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are value loans"
+    )]
     pub(super) fn travel(
         mut commands: Commands<'_, Travel>,
         setup: Res<'_, Setup>,
@@ -55,7 +55,10 @@ mod rules {
         }
     }
 
-    #[expect(clippy::needless_pass_by_value, reason = "rule parameters are value loans")]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are value loans"
+    )]
     pub(super) fn record(
         region: Res<'_, RegionB>,
         restored: Restored<'_, Checkpoint>,

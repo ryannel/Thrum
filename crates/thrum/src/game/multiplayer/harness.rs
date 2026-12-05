@@ -27,6 +27,7 @@ pub struct Peer(usize);
 /// let _link = thrum::Link::delayed(thrum::seconds(0.12));
 /// ```
 #[derive(Clone, Debug, Default)]
+#[must_use]
 pub struct Link {
     delay_ms: u64,
     profiles: Vec<std::result::Result<crate::save::SlotBytes, String>>,
@@ -427,6 +428,10 @@ impl TestMatch {
     /// #[derive(Resource)] struct Score(u32);
     /// fn change(table: &mut TestMatch) -> thrum::Result { table.set_resource(Score(4)) }
     /// ```
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the fixture is owned like TestGame::set_resource"
+    )]
     pub fn set_resource<T: Resource>(&mut self, value: T) -> Result {
         self.host().set_resource(value.clone())?;
         for guest in self.peers.iter_mut().filter(|guest| guest.connected) {

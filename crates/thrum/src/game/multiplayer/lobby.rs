@@ -209,17 +209,23 @@ impl NewGame {
 #[derive(Clone, Default)]
 pub(super) struct Panel {
     solo_start: Option<ValueRef>,
-    can_start: bool,
+    entry: Entry,
     refused: Option<Refusal>,
-    requested: bool,
+    enter: Option<Entry>,
     ticket: Option<String>,
     ready: Option<ReadyMarks>,
     local: Option<crate::Player>,
     ready_requested: Option<bool>,
-    can_continue: bool,
-    continue_requested: bool,
     can_configure: bool,
     setup_requested: Option<ValueRef>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Entry {
+    #[default]
+    Unavailable,
+    Fresh,
+    Checkpoint,
 }
 
 #[derive(crate::Resource, Default)]
@@ -283,13 +289,13 @@ fn picture(
     {
         panel.ready_requested = Some(!ready);
     }
-    if panel.can_continue
+    if panel.entry == Entry::Checkpoint
         && ui
             .button("Continue")
             .pressed_by(LobbyKeys::RESUME)
             .clicked()
     {
-        panel.continue_requested = true;
+        panel.enter = Some(Entry::Checkpoint);
     }
     if let Some(start) = &panel.solo_start {
         if ui
@@ -299,8 +305,10 @@ fn picture(
         {
             request.described_scene(Arc::clone(start));
         }
-    } else if panel.can_start && ui.button("Start").pressed_by(LobbyKeys::START).clicked() {
-        panel.requested = true;
+    } else if panel.entry != Entry::Unavailable
+        && ui.button("Start").pressed_by(LobbyKeys::START).clicked()
+    {
+        panel.enter.get_or_insert(Entry::Fresh);
     }
 }
 
@@ -368,18 +376,24 @@ impl TestGame {
             .my_player()
             .is_ok_and(|player| self.controls_lobby(player))
             || self.match_screen.is_none();
-        panel.can_start = self.has_start()
+        let can_start = self.has_start()
             && here >= required
             && self
                 .my_player()
                 .is_ok_and(|player| self.controls_lobby(player));
-        panel.can_continue = panel.can_start
-            && self
-                .authority
-                .state
-                .resources
-                .get::<LobbyCheckpoint>()
-                .is_some_and(LobbyCheckpoint::held);
+        panel.entry = if !can_start {
+            Entry::Unavailable
+        } else if self
+            .authority
+            .state
+            .resources
+            .get::<LobbyCheckpoint>()
+            .is_some_and(LobbyCheckpoint::held)
+        {
+            Entry::Checkpoint
+        } else {
+            Entry::Fresh
+        };
         self.screen.set_value(panel);
     }
 
@@ -403,11 +417,10 @@ impl TestGame {
         {
             orders.push(order);
         }
-        if std::mem::take(&mut panel.continue_requested) {
-            orders.push(Sample::lobby_continue());
-        }
-        if std::mem::take(&mut panel.requested) {
-            orders.push(Sample::lobby_start());
+        match panel.enter.take() {
+            Some(Entry::Checkpoint) => orders.push(Sample::lobby_continue()),
+            Some(Entry::Fresh) => orders.push(Sample::lobby_start()),
+            Some(Entry::Unavailable) | None => {}
         }
         if !orders.is_empty() {
             self.screen.set_value(panel);
