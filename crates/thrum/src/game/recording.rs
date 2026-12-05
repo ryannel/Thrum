@@ -402,7 +402,7 @@ impl TestGame {
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Command)] struct Buy(u16);
-    /// fn buy(game: &mut TestGame) { let _ = game.send(Buy(12)); }
+    /// fn buy(game: &mut thrum::TestGame) { let _ = game.send(Buy(12)); }
     /// ```
     pub fn send(&mut self, command: impl Command) -> Delivery {
         if self.pending_commands.len() == COMMAND_LIMIT {

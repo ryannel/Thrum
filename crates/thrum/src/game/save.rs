@@ -468,7 +468,7 @@ impl TestGame {
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Save)] struct Checkpoint(u32);
-    /// fn look(game: &TestGame) -> Loaded<Checkpoint> { game.slot(Slot::AUTO) }
+    /// fn look(game: &thrum::TestGame) -> Loaded<Checkpoint> { game.slot(Slot::AUTO) }
     /// ```
     pub fn slot<T: SaveType>(&self, slot: Slot) -> Loaded<T> {
         match self.storage.slot_bytes(slot) {
@@ -503,7 +503,7 @@ impl TestGame {
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Save)] struct Points(u32);
-    /// fn points(game: &TestGame) -> Result<&Points> { game.saved() }
+    /// fn points(game: &thrum::TestGame) -> Result<&Points> { game.saved() }
     /// ```
     /// # Errors
     /// The resource is not active.
@@ -520,7 +520,7 @@ impl TestGame {
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Save, Default)] struct Best(u32);
-    /// fn best(game: &TestGame) -> Result<&Best> { game.profile(Player::FIRST) }
+    /// fn best(game: &thrum::TestGame) -> Result<&Best> { game.profile(Player::FIRST) }
     /// ```
     /// # Errors
     /// The profile is not registered, or the stay is not present.
@@ -978,7 +978,7 @@ impl TestGame {
     /// use thrum::prelude::*;
     /// #[derive(Save)] struct Checkpoint(u32);
     /// #[derive(Scene, Default)] struct Arena;
-    /// fn resume(game: &mut TestGame) -> Result { game.restore(Arena, Checkpoint(9)) }
+    /// fn resume(game: &mut thrum::TestGame) -> Result { game.restore(Arena, Checkpoint(9)) }
     /// ```
     /// # Errors
     /// The save cannot be encoded or an ordinary rule refuses a tick.

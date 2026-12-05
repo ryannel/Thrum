@@ -2,7 +2,6 @@
 """Prove the installed SDK from an isolated game and a Git copy of the candidate."""
 import argparse
 from contextlib import contextmanager
-import errno
 import hashlib
 import json
 import os
@@ -82,34 +81,27 @@ def isolated_path(folder):
 
 def installed(folder, log):
     revision = run(log, ["git", "rev-parse", "HEAD"], ROOT).strip()
-    # Keep one Git source URL per candidate so all four outside-game checks
-    # can reuse Cargo's fetched sources. Each installs into an empty prefix.
-    identity = hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:10]
-    cache = Path("/private/tmp") / f"thrum-wp23-{os.getuid()}-{identity}"
-    cache.mkdir(mode=0o700, exist_ok=True)
-    mirror = cache / f"{revision}.git"
-    if not mirror.is_dir():
-        staged = cache / f"{revision}.{os.getpid()}.git"
-        run(log, ["git", "clone", "--bare", "--shared", ROOT, staged], folder)
-        try:
-            staged.rename(mirror)
-        except OSError as error:
-            if error.errno not in (errno.EEXIST, errno.ENOTEMPTY) or not mirror.is_dir():
-                raise
-            shutil.rmtree(staged)
+    mirror = folder / "engine.git"
+    run(log, ["git", "clone", "--bare", "--shared", ROOT, mirror], folder)
     source = mirror.as_uri()
     home = folder / "installed"
     home.mkdir()
     env = isolated_path(folder)
     env["THRUM_SOURCE_URL"] = source
-    # Cargo can reuse path dependencies from another Git checkout when an
-    # install shares a build directory across SDK revisions. Scope all build
-    # directories to the pinned source, then share only within that revision.
-    # Native dependencies can embed their build directory in diagnostics, so
-    # keep the install build directory outside the engine checkout as well.
-    tool_build = str(cache / "tool-build" / revision)
+    # Cargo keys Git sources by URL, so this run's unique mirror must not
+    # reach the shared Git cache. Only reuse the registry and its locks.
+    cargo_home = folder / "cargo-home"
+    cargo_home.mkdir()
+    shared = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).resolve()
+    if (shared / "registry").is_dir():
+        (cargo_home / "registry").symlink_to(shared / "registry", target_is_directory=True)
+        for lock in (".package-cache", ".package-cache-mutate"):
+            (cargo_home / lock).symlink_to(shared / lock)
+    # The disposable Cargo home has no usage history for the shared registry.
+    # Let the shared home's Cargo handle its own registry cache eviction.
+    env.update(CARGO_HOME=str(cargo_home), CARGO_CACHE_AUTO_CLEAN_FREQUENCY="never")
+    tool_build = str(folder / "tool-build")
     env.update(CARGO_TARGET_DIR=tool_build, CARGO_BUILD_BUILD_DIR=tool_build)
-    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
     # Remap diagnostic paths emitted by rustc and native dependencies, without
     # replacing the declared Git source in the manifest the tool writes.
     env["CARGO_ENCODED_RUSTFLAGS"] = "".join([
@@ -130,7 +122,7 @@ def installed(folder, log):
         sink.write(f"Python absent from PATH={env['PATH']}\n")
         sink.write(f"No engine checkout path in installed binary, SHA-256={hashlib.sha256(payload).hexdigest()}\n")
     env.pop("CARGO_ENCODED_RUSTFLAGS", None)
-    builds = ROOT / "target" / "sdk-outside-games" / revision
+    builds = folder / "game-builds"
     env["CARGO_TARGET_DIR"] = str(builds / log.stem)
     env["CARGO_BUILD_BUILD_DIR"] = str(builds / "intermediates")
     wasm_bindgen = shutil.which("wasm-bindgen")
@@ -788,7 +780,9 @@ def prove_review_commands(folder, log):
     (game / ".cargo").mkdir()
     (game / ".cargo/config.toml").write_text(f"[alias]\nplay = {json.dumps(route)}\n")
     alias = ["cargo", "play"]
-    alias_env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"))
+    alias_env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"),
+                     CARGO_HOME=env["CARGO_HOME"],
+                     CARGO_CACHE_AUTO_CLEAN_FREQUENCY=env["CARGO_CACHE_AUTO_CLEAN_FREQUENCY"])
     for command, command_env in [([tool, "check"], env), (alias + ["--check"], alias_env)]:
         for spelling in [["--message-format=json"], ["--message-format", "json"]]:
             output = run(log, command + spelling, game, command_env)
