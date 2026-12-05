@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "See an articulated animal walk in a lit clearing",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "COOKED-DRAW:WP1",
         "CONTENT-LOOP:WP9"
