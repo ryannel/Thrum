@@ -61,12 +61,12 @@ fn forest_skin_cooks_in_place_and_refuses_invalid_replacements() {
         (&["poses", "1", "0", "0", "2"], json!(-0.7), "route travel"),
         (
             &["poses", "1", "0", "1"],
-            json!([0.0, 0.035, 0.0, 0.9993873]),
+            json!([0.0, 0.035, 0.0, 0.999_387_3]),
             "heading",
         ),
         (
             &["poses", "1", "0", "1"],
-            json!([0.0, 0.0, 0.70710677, 0.70710677]),
+            json!([0.0, 0.0, 0.707_106_77, 0.707_106_77]),
             "heading",
         ),
         (

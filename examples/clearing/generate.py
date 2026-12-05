@@ -146,14 +146,14 @@ def animal():
     for i in range(96):
         p = i/96
         t = 2*math.pi*p
-        bob = .023 * math.cos(2*t) - .051
-        pitch = .035 * math.sin(t) + .014 * math.sin(2*t)
+        bob = .027 * math.cos(2*t) - .056
+        pitch = .045 * math.sin(t) + .018 * math.sin(2*t)
         rock = .024 * math.sin(2*t)
         c, s = math.cos(pitch), math.sin(pitch)
         pose = [j["rest"] for j in J]
         pose[1] = [[rock,.92+bob,0], quat(pitch), ONE]
-        pose[2] = [J[2]["rest"][0], quat(.052*math.cos(2*t) - .42*pitch), ONE]
-        pose[3] = [J[3]["rest"][0], quat(-.070*math.cos(2*t) - .38*pitch), ONE]
+        pose[2] = [J[2]["rest"][0], quat(.073*math.cos(2*t+.45) - .48*pitch), ONE]
+        pose[3] = [J[3]["rest"][0], quat(-.083*math.cos(2*t+.25) - .34*pitch), ONE]
         for upper, lower, hoof, L1, L2, phase, knee in feet:
             foot_phase = (p+phase) % 1
             stride, lift = gait(foot_phase)
@@ -171,7 +171,20 @@ def animal():
             toe = .25 * math.sin(math.tau*swing) * math.sin(math.pi*swing)**2
             pose[hoof] = [J[hoof]["rest"][0], quat(toe - pitch - a - b), ONE]
         poses.append(pose)
-    return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=1.2, poses=poses)
+    # Explicit closure at key 96 lets the game replay the 1.2 s walk range.
+    # Keys 100 through 188 form the second loop: a listening head and neck
+    # while the bearing feet stay in the rest pose. Its start at 1.25 s
+    # lands on the far sampler's 12 Hz grid, so it cannot replay a walk key.
+    poses.append(poses[0])
+    poses.extend([[j["rest"] for j in J]]*3)
+    for i in range(89):
+        t = math.tau*i/88
+        pose = [j["rest"] for j in J]
+        pose[2] = [J[2]["rest"][0], quat(.047*math.sin(t)), ONE]
+        pose[3] = [J[3]["rest"][0], quat(.028*math.sin(t+.62) + .022*math.sin(2*t)), ONE]
+        poses.append(pose)
+    poses.extend([poses[-1]]*3)
+    return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=2.4, poses=poses)
 
 
 def png(path, width, height, rgb):

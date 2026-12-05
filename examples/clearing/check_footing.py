@@ -35,7 +35,11 @@ def pose_at(poses, index, alpha):
 
 def main():
     clip = json.loads(SOURCE.read_bytes())
-    joints, poses = clip['joints'], clip['poses']
+    joints, samples = clip['joints'], clip['poses']
+    walk_keys = len(samples) // 2
+    duration = clip['duration'] / 2
+    poses = samples[:walk_keys]
+    assert samples[walk_keys] == poses[0], 'closed walk endpoint'
     rest = transforms(joints, [j['rest'] for j in joints])
     hooves = [(i, phase) for (i, j), phase in zip(
         [(i,j) for i,j in enumerate(joints) if j['name'].endswith('/hoof')], [.75, .25, .50, 0], strict=True)]
@@ -62,8 +66,8 @@ def main():
             if .011 <= phase <= .649:
                 guard['stance'].append(max(abs(low), abs(high)))
                 # Subtract planted ankle position, with world route advance.
-                expected = ox + .35*(.5-phase/.66) + SPEED*loop*clip['duration']
-                guard['slide'].append(abs(x + SPEED*loop*clip['duration'] - expected))
+                expected = ox + .35*(.5-phase/.66) + SPEED*loop*duration
+                guard['slide'].append(abs(x + SPEED*loop*duration - expected))
             if .80 <= phase <= .86:
                 guard['swing'].append(low)
         trace.writerow([round(loop, 6), *(round(y, 7) for y in row)])
@@ -73,6 +77,9 @@ def main():
         lift = min(guard['swing'])
         assert contact < .001 and slide < .001 and lift > .08, (contact, slide, lift)
         print(f"{joints[h]['name']}: {contact*1000:.3f} mm contact error, {slide*1000:.3f} mm slide, {lift*1000:.1f} mm swing clearance", file=sys.stderr)
+    for pose in samples[walk_keys+1:]:
+        world = transforms(joints, pose)
+        assert all(world[h] == rest[h] for h, _ in hooves), 'idle moved a bearing hoof'
 
 
 if __name__ == '__main__':

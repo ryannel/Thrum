@@ -21,6 +21,8 @@ mod inspection;
 
 const MIRROR_X: f32 = 12.0;
 const CYCLE: f32 = 1.2;
+const IDLE_START: f32 = 1.25;
+const IDLE_CYCLE: f32 = 1.1;
 const SPEED: f32 = 0.35 / (0.66 * CYCLE);
 
 #[cfg_attr(
@@ -182,7 +184,7 @@ fn camera(shot: Shot) -> Camera {
 fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
     if mirror {
         return AnimationSample {
-            clip_seconds: seconds,
+            clip_seconds: seconds.rem_euclid(CYCLE),
             blend: 1.0,
             translation: [MIRROR_X - 0.08, 3.0, -4.18],
             active: animal == 1,
@@ -191,7 +193,6 @@ fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
     }
     let elapsed = seconds.max(0.0);
     let walk = (elapsed - 0.72).clamp(0.0, 10.4);
-    let idle = elapsed.min(0.72) + (elapsed - 11.12).max(0.0);
     let start = (walk * 4.0).clamp(0.0, 1.0);
     let end = ((10.4 - walk) * 4.0).clamp(0.0, 1.0);
     let (initial_x, z, offset) = if animal == 0 {
@@ -199,9 +200,23 @@ fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
     } else {
         (-1.70, 0.80, 0.43)
     };
+    let walking = walk > 0.0 && walk < 10.4;
+    let idle = if walk == 0.0 {
+        (0.72 - elapsed) * 5.0
+    } else {
+        (elapsed - 11.12) * 5.0
+    };
     AnimationSample {
-        clip_seconds: offset + walk + 0.19 * idle,
-        blend: start * end,
+        clip_seconds: if walking {
+            (offset + walk).rem_euclid(CYCLE)
+        } else {
+            IDLE_START + (elapsed + offset).rem_euclid(IDLE_CYCLE)
+        },
+        blend: if walking {
+            start * end
+        } else {
+            idle.clamp(0.0, 1.0)
+        },
         translation: [initial_x + walk * SPEED, 0.0, z],
         ..AnimationSample::default()
     }
