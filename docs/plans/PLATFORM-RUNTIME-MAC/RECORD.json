@@ -2,10 +2,10 @@
   "module": "PLATFORM-RUNTIME-MAC",
   "adopted": true,
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
-    "commit": "a4b6bb68317682239cf93878bdc66ff6ef7cf750",
-    "hash": "a2d6e0f249b364dfed2c3b4e9dea285cd2c2eb3467a632b68be7543333c8c731",
+    "commit": "67331bd186f000eb7a9ba7c063b4d005e1ae5cc6",
+    "hash": "b02cc0b2a07444cab0d106876b11b0918fb0ff5198518932f270349a648e5731",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -17,12 +17,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 51559,
-      "cached": 366464,
-      "output": 2666,
+      "input": 60647,
+      "cached": 595072,
+      "output": 3884,
       "turns": 1
     },
-    "at": "2026-12-05T10:58:02Z"
+    "at": "2026-12-05T12:54:57Z"
   },
   "work_packages": {
     "WP0": {
@@ -654,6 +654,29 @@
         "turns": 1
       },
       "at": "2026-12-05T10:47:54Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-5.md",
+      "commit": "a4b6bb68317682239cf93878bdc66ff6ef7cf750",
+      "hash": "a2d6e0f249b364dfed2c3b4e9dea285cd2c2eb3467a632b68be7543333c8c731",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 51559,
+        "cached": 366464,
+        "output": 2666,
+        "turns": 1
+      },
+      "at": "2026-12-05T10:58:02Z"
     }
   ],
   "decisions": [
