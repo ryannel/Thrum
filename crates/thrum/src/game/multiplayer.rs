@@ -167,6 +167,7 @@ impl super::TestGame {
         frames: &[thrum_core::sim::InputFrame<crate::input::frame::session::Sample>;
              thrum_network::session::SLOTS],
         events: thrum_network::session::RosterEvents,
+        windowed_host: bool,
     ) -> Result {
         use crate::player::RosterChange;
         let mut input =
@@ -196,7 +197,61 @@ impl super::TestGame {
                 input.roster.push(RosterChange::Join { seat, bot: false });
             }
         }
-        self.step_admitted(&input)
+        if frames
+            .iter()
+            .flat_map(|frame| &frame.actions)
+            .any(crate::input::frame::session::Sample::is_ordered)
+        {
+            // Associate actions with the stay at this commit's barrier,
+            // including a person replacing a bot in the same commit.
+            let mut roster = self.authority.state.roster.clone();
+            for change in &input.roster {
+                change.preview(&mut roster);
+            }
+            let pausing = self
+                .multiplayer
+                .as_ref()
+                .map_or(Pausing::Nobody, |options| options.pausing);
+            for (seat, frame) in frames.iter().enumerate() {
+                let Some(entry) = roster.occupant(seat) else {
+                    continue;
+                };
+                if entry.status != crate::PlayerStatus::Here {
+                    continue;
+                }
+                for action in &frame.actions {
+                    if let Some(pause) = action.admitted_pause() {
+                        let may_pause = pausing == Pausing::Anyone
+                            || (pausing == Pausing::Host && windowed_host && seat == 0);
+                        if may_pause
+                            && pause != input.pause.unwrap_or_else(|| self.authority.state.paused())
+                        {
+                            input.pause = Some(pause);
+                            input.pause_by = Some(entry.player);
+                        }
+                    } else if let Some(command) = action.admitted_command(entry.player) {
+                        input.commands.push(command);
+                    }
+                }
+            }
+        }
+        let recording = self
+            .recording
+            .is_some()
+            .then(|| super::recording::Input::capture(&input))
+            .transpose()?;
+        self.step_admitted(&input)?;
+        if let Some(recording) = recording
+            && let Err(error) = self.record_commit(recording)
+        {
+            // A local file error cannot refuse a tick already committed by
+            // the world or leave the peers waiting for its set.
+            self.recording = None;
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            self.recorded_file.take();
+            self.restart_warning = Some(error.to_string());
+        }
+        Ok(())
     }
 }
 
@@ -206,9 +261,20 @@ mod tests {
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
     mod dev_reads;
     mod listen;
+    mod pause;
     mod saves;
     mod seats;
     use crate::prelude::*;
+
+    fn client(
+        world: super::world::MatchWorld,
+        link: thrum_transport::Link,
+        now: u64,
+    ) -> thrum_network::session::Client<super::world::MatchWorld, crate::input::frame::session::Wire>
+    {
+        let wire = world.wire();
+        thrum_network::session::Client::adaptive(world, wire, link, now)
+    }
 
     #[derive(Event)]
     struct Dust;

@@ -12,6 +12,10 @@ use crate::{input::frame::session::Wire, prelude::*};
 
 const IDENTITY: RuleSetIdentity = RuleSetIdentity([91; 32]);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
 fn offer_to_joiners(joined: Events<'_, PlayerJoined>, mut offers: Offers<'_, u8>) {
     for event in joined.read() {
         offers.open(Offer::to(event.player).choices([1, 2]));
@@ -73,11 +77,10 @@ impl Table {
     fn join(&mut self, token: Option<PlayerToken>) {
         let [peer, host] = self.memory.connect().unwrap();
         self.host.connect(host, self.now).unwrap();
-        let mut client = Client::adaptive(
+        let mut client = super::client(
             world(Role::Replica {
                 windowed_host: true,
             }),
-            Wire,
             peer.clone(),
             self.now,
         );
@@ -152,7 +155,7 @@ fn a_two_seat_sdk_host_refuses_new_players_until_its_guest_returns() {
     assert_eq!(table.clients[3].0.slot(), Some(1));
     assert!(table.clients[3].0.token() == Some(token));
     let game = &table.host.world().game;
-    assert!(game.players().status(guest) == PlayerStatus::Here);
+    assert_eq!(game.players().status(guest), PlayerStatus::Here);
     assert_eq!(game.character(guest).unwrap(), hero);
     assert_eq!(game.offer::<u8>(guest).unwrap().offer, offer.offer);
     assert_eq!(game.offer::<u8>(guest).unwrap().choices(), offer.choices());

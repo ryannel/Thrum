@@ -50,7 +50,7 @@ impl World for ListenWorld {
     }
 
     fn step(&mut self, frames: &[InputFrame<Sample>; SLOTS], events: RosterEvents) -> Result {
-        self.0.commit_session_input(frames, events)
+        self.0.commit_session_input(frames, events, true)
     }
 
     fn digest(&self) -> u64 {
@@ -85,7 +85,8 @@ fn the_listen_barrier_admits_one_press_then_holds_without_repeating_it() {
         held_expiry: 2,
         ..Settings::default()
     };
-    let mut host = Host::new(ListenWorld(game), Wire, settings, [1; 16], 0, true, 0).unwrap();
+    let wire = Wire::registered(&game.authority.program);
+    let mut host = Host::new(ListenWorld(game), wire, settings, [1; 16], 0, true, 0).unwrap();
     host.start(0);
     host.stage_local(1, initial.axes, initial.actions).unwrap();
     let tick_us = u64::from(settings.tick_us);

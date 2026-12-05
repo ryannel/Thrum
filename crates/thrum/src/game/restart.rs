@@ -83,18 +83,31 @@ pub(super) enum Entry {
     HeadlessMatch,
     Fresh,
     Resume(Restart),
-    Replay(Restart, bool),
+    Replay {
+        start: Restart,
+        restore_counts: bool,
+        headless: bool,
+    },
 }
 
 impl Entry {
+    pub(super) const fn starts_without_player(&self) -> bool {
+        match self {
+            #[cfg(feature = "multiplayer")]
+            Self::HeadlessMatch => true,
+            Self::Replay { headless, .. } => *headless,
+            _ => false,
+        }
+    }
+
     pub(super) fn select(
         &self,
         value: &mut ValueRef,
         scenes: &[(SceneNames, crate::scene::Definition)],
         content: &crate::content::Catalog,
     ) -> Result<Option<String>> {
-        if let Self::Replay(restart, _) = self {
-            *value = restart
+        if let Self::Replay { start, .. } = self {
+            *value = start
                 .resolve(scenes, content)
                 .map_err(|why| crate::Error::invalid("recording entry", why))?;
         }
@@ -108,12 +121,18 @@ impl Entry {
     }
 
     pub(super) fn restore_counts(&self, state: &mut State) {
+        if self.starts_without_player() {
+            state.roster = crate::player::Roster::empty();
+        }
         match self {
-            Self::Ordinary | Self::Replay(_, false) => (),
-            #[cfg(feature = "multiplayer")]
-            Self::HeadlessMatch => state.roster = crate::player::Roster::empty(),
             Self::Fresh => state.entry_counts = Some(EntryCounts::default()),
-            Self::Resume(restart) | Self::Replay(restart, true) => restart.counts.restore(state),
+            Self::Resume(restart)
+            | Self::Replay {
+                start: restart,
+                restore_counts: true,
+                ..
+            } => restart.counts.restore(state),
+            _ => (),
         }
     }
 }

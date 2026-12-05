@@ -10,10 +10,7 @@ use thrum_transport::{
 };
 
 use super::super::world::{MatchWorld, Role};
-use crate::{
-    input::frame::session::{Sample, Wire},
-    prelude::*,
-};
+use crate::{input::frame::session::Sample, prelude::*};
 
 const IDENTITY: RuleSetIdentity = RuleSetIdentity([19; 32]);
 const WALL: Layer = Layer::new("world");
@@ -223,14 +220,16 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
     memory.advance(16 * period / 1_000);
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 16 * period).unwrap();
+    let replica = world(Role::Replica {
+        windowed_host: true,
+    });
+    let wire = replica.wire();
     let mut client = Client::adaptive(
         FaultOnce {
-            inner: world(Role::Replica {
-                windowed_host: true,
-            }),
+            inner: replica,
             at: Some(50),
         },
-        Wire,
+        wire,
         peer,
         16 * period,
     );
@@ -284,7 +283,7 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
         windowed_host: true,
     });
     foreign.identity = RuleSetIdentity([20; 32]);
-    let mut client = Client::adaptive(foreign, Wire, peer, 0);
+    let mut client = super::client(foreign, peer, 0);
     host.start(0);
     for step in 1..=90 {
         let now = step * period;
@@ -302,6 +301,72 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
     assert_eq!(client.world().epoch, WorldEpoch(0));
     assert_eq!(client.world().tick(), 0);
     assert_eq!(host.world().game.players().count(), 1);
+}
+
+#[test]
+fn a_reliable_command_reaches_the_committed_world_once_over_a_conditioned_link() {
+    let settings = Settings::default();
+    let period = u64::from(settings.tick_us);
+    let mut host = world(Role::Listen).host(settings, [31; 16], 0).unwrap();
+    let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
+    let [peer, authority] = memory.connect().unwrap();
+    host.connect(authority, 0).unwrap();
+    let mut client = super::client(
+        world(Role::Replica {
+            windowed_host: true,
+        }),
+        peer,
+        0,
+    );
+    let mut command_id = None;
+    let mut committed = None;
+    let mut receipt = None;
+    let mut digests = std::collections::BTreeMap::new();
+    host.start(0);
+    for tick in 1..=140 {
+        let now = tick * period;
+        memory.advance(now / 1_000);
+        host.advance(now, tick);
+        let endpoint = host.world().tick();
+        let age = host.world().game.resource::<Age>().unwrap().0;
+        if age >= 300 {
+            let admitted = *committed.get_or_insert(endpoint);
+            assert_eq!(u64::from(age), 300 + endpoint - admitted);
+        }
+        digests.insert(endpoint, host.world().digest());
+        memory.advance(now / 1_000);
+        client.advance(now, |_| Controls::axes([0.0; 3])).unwrap();
+        if client.state() == &ClientState::Playing && command_id.is_none() {
+            let game = &client.world().game;
+            // Only the payload travels. The receiving world names the
+            // sender using the sending slot and its committed stay.
+            let message = crate::input::command::Message::new(Player::FIRST, SetAge(300)).unwrap();
+            let action = Sample::command(&message, &game.authority.program).unwrap();
+            command_id = Some(client.command(&action).unwrap());
+        }
+        while let Some(result) = client.result() {
+            use thrum_network::session::{Disposition, Input};
+            if let (Input::Command(sequence), Disposition::Committed(at)) =
+                (result.input, result.disposition)
+            {
+                assert_eq!(Some(sequence), command_id);
+                assert!(receipt.replace(at).is_none());
+            }
+        }
+    }
+    assert!(receipt.is_some());
+    assert_eq!(receipt, committed);
+    let guest = client.world();
+    let at = guest.tick();
+    assert_eq!(digests.get(&at), Some(&guest.digest()));
+    assert_eq!(
+        u64::from(guest.game.resource::<Age>().unwrap().0),
+        300 + at - receipt.unwrap()
+    );
+    println!(
+        "ordered command committed once at {receipt:?}, guest confirmed {at} with digest {:016x}",
+        guest.digest()
+    );
 }
 
 #[derive(Component)]
@@ -340,14 +405,13 @@ fn gameplay_bytes(enemies: u16) -> ([u64; 2], [u64; 2]) {
     .unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority.clone(), 0).unwrap();
-    let mut client = Client::adaptive(
+    let mut client = super::client(
         world(
             crowded().test().unwrap(),
             Role::Replica {
                 windowed_host: true,
             },
         ),
-        Wire,
         peer.clone(),
         0,
     );

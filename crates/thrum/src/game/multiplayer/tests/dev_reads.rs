@@ -5,17 +5,17 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use thrum_network::session::{Client, Controls, Settings, World};
+use thrum_network::session::{Controls, Settings, World};
 use thrum_transport::{
     Profile,
     memory::{Conditioner, Memory},
 };
 
 use super::{
-    super::world::{MatchWorld, Role},
+    super::world::Role,
     baseline::{Feel, Hero, world},
 };
-use crate::{TestGame, input::frame::session::Wire};
+use crate::TestGame;
 
 fn attach(game: &mut TestGame) -> BufReader<TcpStream> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -89,7 +89,7 @@ fn live_match_worlds_expose_committed_dev_reads_without_accepting_writes() {
     let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();
-    let mut client = Client::<MatchWorld, Wire>::adaptive(guest, Wire, peer, 0);
+    let mut client = super::client(guest, peer, 0);
 
     host.start(0);
     let mut digests = std::collections::BTreeMap::new();

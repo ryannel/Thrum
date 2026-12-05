@@ -2,6 +2,8 @@
 //! ordered actions. Only sampled maps use the first action. Commands use the
 //! remaining positions once the host admits them.
 
+use std::sync::Arc;
+
 use smallvec::SmallVec;
 use thrum_network::{
     input_batch::{ActionView, ActionWire, InputCodecError, MAX_ACTION_BYTES},
@@ -11,14 +13,50 @@ use thrum_network::{
 use super::{ACTION_BYTES, Frame, OfferedFrame};
 
 const SAMPLE: u32 = 1;
+const PAUSE: u32 = 2;
+const FIRST_COMMAND: u32 = 3;
 const RADIX: u64 = 65_535;
 const AXIS_MAX: i32 = 32_767;
 const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Sample(SmallVec<[u8; 32]>);
+#[derive(Clone)]
+pub(crate) struct Sample {
+    schema: u32,
+    bytes: SmallVec<[u8; 32]>,
+    value: Option<crate::runtime::ValueRef>,
+}
 
-pub(crate) struct Wire;
+impl PartialEq for Sample {
+    fn eq(&self, other: &Self) -> bool {
+        self.schema == other.schema && self.bytes == other.bytes
+    }
+}
+
+pub(crate) struct Wire {
+    commands: Vec<crate::runtime::DecodeValue>,
+    content: Arc<crate::content::Catalog>,
+}
+
+impl Wire {
+    pub(crate) fn registered(program: &crate::scene::Program) -> Self {
+        Self {
+            commands: program
+                .command_readers
+                .iter()
+                .map(|(_, decode)| *decode)
+                .collect(),
+            content: Arc::clone(&program.content),
+        }
+    }
+
+    #[cfg(test)]
+    fn sampled_only() -> Self {
+        Self {
+            commands: Vec::new(),
+            content: Arc::default(),
+        }
+    }
+}
 
 impl ActionWire<Sample> for Wire {
     fn encode(
@@ -26,21 +64,94 @@ impl ActionWire<Sample> for Wire {
         sample: &Sample,
         destination: &mut [u8],
     ) -> Result<(u32, usize), InputCodecError> {
-        if sample.0.len() > MAX_ACTION_BYTES {
+        if sample.bytes.len() > MAX_ACTION_BYTES {
             return Err(InputCodecError::ActionTooLarge);
         }
         let output = destination
-            .get_mut(..sample.0.len())
+            .get_mut(..sample.bytes.len())
             .ok_or(InputCodecError::DestinationTooSmall)?;
-        output.copy_from_slice(&sample.0);
-        Ok((SAMPLE, sample.0.len()))
+        output.copy_from_slice(&sample.bytes);
+        Ok((sample.schema, sample.bytes.len()))
     }
 
     fn decode(&self, view: ActionView<'_>) -> Result<Sample, InputCodecError> {
-        if view.schema_id != SAMPLE || view.payload.len() > ACTION_BYTES {
+        if view.payload.len() > ACTION_BYTES {
             return Err(InputCodecError::InvalidAction);
         }
-        Ok(Sample(SmallVec::from_slice(view.payload)))
+        let value = match view.schema_id {
+            SAMPLE if view.payload.last() != Some(&0) => None,
+            PAUSE if matches!(view.payload, [0 | 1]) => None,
+            schema if schema >= FIRST_COMMAND => {
+                let index = usize::try_from(schema - FIRST_COMMAND)
+                    .map_err(|_| InputCodecError::InvalidAction)?;
+                let decode = self
+                    .commands
+                    .get(index)
+                    .ok_or(InputCodecError::InvalidAction)?;
+                Some(
+                    decode(view.payload, &self.content)
+                        .map_err(|_| InputCodecError::InvalidAction)?,
+                )
+            }
+            _ => return Err(InputCodecError::InvalidAction),
+        };
+        Ok(Sample {
+            schema: view.schema_id,
+            bytes: SmallVec::from_slice(view.payload),
+            value,
+        })
+    }
+}
+
+impl Sample {
+    pub(crate) const fn is_ordered(&self) -> bool {
+        self.schema != SAMPLE
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pause(paused: bool) -> Self {
+        Self {
+            schema: PAUSE,
+            bytes: SmallVec::from_slice(&[u8::from(paused)]),
+            value: None,
+        }
+    }
+
+    pub(crate) fn admitted_pause(&self) -> Option<bool> {
+        (self.schema == PAUSE).then(|| self.bytes.as_slice() == [1])
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "used by the SESSION command rehearsal until the platform drivers are wired"
+        )
+    )]
+    pub(crate) fn command(
+        message: &crate::input::command::Message,
+        program: &crate::scene::Program,
+    ) -> Option<Self> {
+        let index = program
+            .command_readers
+            .iter()
+            .position(|(name, _)| *name == message.name())?;
+        let schema = u32::try_from(index).ok()?.checked_add(FIRST_COMMAND)?;
+        let mut bytes = thrum_core::profile::StateBytes::new(ACTION_BYTES);
+        bytes.record(|digest| message.value.encode_value(digest));
+        Some(Self {
+            schema,
+            bytes: SmallVec::from_vec(bytes.into_bytes()?),
+            value: Some(Arc::clone(&message.value)),
+        })
+    }
+
+    pub(crate) fn admitted_command(
+        &self,
+        player: crate::Player,
+    ) -> Option<crate::input::command::Message> {
+        let value = Arc::clone(self.value.as_ref()?);
+        Some(crate::input::command::Message { player, value })
     }
 }
 
@@ -71,9 +182,11 @@ pub(crate) fn controls(sample: &OfferedFrame) -> Controls<Sample> {
         f32::from(i16::try_from(signed).expect("a signed SESSION axis")) / 32_767.0
     });
     let mut controls = Controls::axes(axes);
-    controls
-        .actions
-        .push(Sample(SmallVec::from_slice(&frame.action[..end])));
+    controls.actions.push(Sample {
+        schema: SAMPLE,
+        bytes: SmallVec::from_slice(&frame.action[..end]),
+        value: None,
+    });
     controls
 }
 
@@ -81,7 +194,7 @@ pub(crate) fn admitted(axes: [f32; 3], samples: &[Sample]) -> OfferedFrame {
     let Some(packed) = unpack_axes(axes) else {
         return OfferedFrame::Neutral;
     };
-    let Some(sample) = samples.first() else {
+    let Some(sample) = samples.first().filter(|sample| sample.schema == SAMPLE) else {
         // SESSION retains axes on a held frame but removes its timed actions.
         // Leave the SDK's last press count and sent fields standing.
         return OfferedFrame::Repeat;
@@ -90,7 +203,7 @@ pub(crate) fn admitted(axes: [f32; 3], samples: &[Sample]) -> OfferedFrame {
         axes: ((packed - 1) << 1) | 1,
         ..Frame::default()
     };
-    frame.action[..sample.0.len()].copy_from_slice(&sample.0);
+    frame.action[..sample.bytes.len()].copy_from_slice(&sample.bytes);
     OfferedFrame::Sample(frame)
 }
 
@@ -116,6 +229,23 @@ mod tests {
     use thrum_network::input_batch::canonical_axes;
 
     use super::*;
+
+    #[test]
+    fn the_wire_refuses_unknown_and_noncanonical_actions() {
+        let wire = Wire::sampled_only();
+        for (schema_id, payload) in [
+            (0, &[][..]),
+            (SAMPLE, &[8, 0]),
+            (PAUSE, &[]),
+            (PAUSE, &[2]),
+            (FIRST_COMMAND, &[]),
+        ] {
+            assert!(matches!(
+                wire.decode(ActionView { schema_id, payload }),
+                Err(InputCodecError::InvalidAction)
+            ));
+        }
+    }
 
     #[test]
     fn sampled_bits_round_trip_through_session_quantization() {
@@ -144,8 +274,9 @@ mod tests {
             let controls = controls(&OfferedFrame::Sample(frame));
             let axes = canonical_axes(controls.axes).unwrap();
             let mut bytes = vec![0; ACTION_BYTES];
-            let (schema_id, len) = Wire.encode(&controls.actions[0], &mut bytes).unwrap();
-            let sample = Wire
+            let wire = Wire::sampled_only();
+            let (schema_id, len) = wire.encode(&controls.actions[0], &mut bytes).unwrap();
+            let sample = wire
                 .decode(ActionView {
                     schema_id,
                     payload: &bytes[..len],

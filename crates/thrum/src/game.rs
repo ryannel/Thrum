@@ -503,7 +503,12 @@ impl Game {
             initial_digest: None,
             rules_digest: rules_module.and_then(RulesModule::digest),
             initial_entry: rules_module.and_then(RulesModule::digest).and_then(|_| {
-                recording::Start::new(seed, &authority.state, storage.starting.clone())
+                recording::Start::new(
+                    seed,
+                    &authority.state,
+                    storage.starting.clone(),
+                    entry.starts_without_player(),
+                )
             }),
             storage,
             captures,

@@ -152,7 +152,7 @@ impl Role {
 impl MatchWorld {
     pub(super) fn host(
         self,
-        settings: Settings,
+        mut settings: Settings,
         id: [u8; 16],
         now: u64,
     ) -> Result<Host<Self, Wire>> {
@@ -170,9 +170,24 @@ impl MatchWorld {
             Error::invalid("match host", "declare Multiplayer::players before hosting")
         })?;
         let player_limit = *options.players.end();
+        let rate = self.game.authority.program.rate();
+        settings.tick_us = (1_000_000 + rate / 2) / rate;
+        // SESSION releases an away seat on a commit, with one tick the
+        // shortest possible reservation.
+        settings.grace = u16::try_from(options.grace.ticks(rate).max(1)).map_err(|_| {
+            Error::invalid(
+                "match grace period",
+                "the duration exceeds 65535 game ticks",
+            )
+        })?;
         let seed = self.game.authority.state.seed;
-        Host::with_player_limit(self, Wire, settings, id, seed, listen, now, player_limit)
+        let wire = self.wire();
+        Host::with_player_limit(self, wire, settings, id, seed, listen, now, player_limit)
             .map_err(|why| Error::invalid("match host", why.to_string()))
+    }
+
+    pub(super) fn wire(&self) -> Wire {
+        Wire::registered(&self.game.authority.program)
     }
 
     pub(super) fn headless(
@@ -232,7 +247,14 @@ impl World for MatchWorld {
     fn step(&mut self, frames: &[InputFrame<Sample>; SLOTS], events: RosterEvents) -> Result {
         #[cfg(feature = "dev")]
         self.game.__dev_pump();
-        self.game.commit_session_input(frames, events)?;
+        let windowed = matches!(
+            self.role,
+            Role::Listen
+                | Role::Replica {
+                    windowed_host: true
+                }
+        );
+        self.game.commit_session_input(frames, events, windowed)?;
         let saves = std::mem::take(&mut self.game.candidate.save_requests);
         if self.role.is_authority() {
             self.game.save_committed_requests(saves);
