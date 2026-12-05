@@ -499,6 +499,19 @@ impl<T: Data> FrameArgument for Res<'_, T> {
     }
 }
 
+impl<T: crate::ContentType> FrameArgument for crate::Content<'_, T> {
+    type Scratch = ();
+    type Item<'a> = crate::Content<'a, T>;
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        Ok(context.save_content.read())
+    }
+}
+
 impl FrameArgument for crate::Players<'_> {
     type Scratch = ();
     type Item<'a> = crate::Players<'a>;

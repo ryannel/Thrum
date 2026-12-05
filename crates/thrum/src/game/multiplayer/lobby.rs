@@ -11,7 +11,10 @@ pub(crate) use checkpoint::{LobbyCheckpoint, Selector, read_checkpoint};
 use thrum_network::session::Refusal;
 
 use super::{Game, MatchScreen, NewGame, Result};
-use crate::{Error, Players, Request, Scene, SceneType, Screen, TestGame, Ui, runtime::ValueRef};
+use crate::{
+    Error, Players, Request, Scene, SceneType, Screen, TestGame, Ui,
+    runtime::{Value, ValueRef},
+};
 
 /// The ordinary scene used by the SDK's standard lobby.
 ///

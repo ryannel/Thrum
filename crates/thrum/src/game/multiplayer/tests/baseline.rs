@@ -78,7 +78,7 @@ fn game() -> Game {
         .resource(Age::default())
         .settings::<Feel>()
         .scene(|scene: &mut Scene| {
-            scene.tiles(Tileset::new("cobble").solid('#', WALL));
+            scene.tiles(Tileset::new("cobble").solid('#', WALL).draws('#', "wall"));
             scene
                 .players()
                 .spawn(|joined: Joined| {
@@ -151,18 +151,29 @@ fn the_baseline_is_atomic_and_restores_the_wall_offer_roster_and_digest() {
     );
     assert_eq!(peer.game.level2d().solid_at(vec2(7.5, 1)), Some(WALL));
     assert_eq!(peer.game.level2d().solid_at(vec2(0.5, 0.5)), Some(WALL));
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    let hit = peer
+        .game
+        .level2d()
+        .sweep_circle(vec2(6, 1), vec2(9, 1), num(0.25));
+    assert!(hit.first_hit().is_some());
+    let tiles = peer.game.authority.program.level(0).0;
+    let mut submissions = Vec::new();
+    for (_, draw) in peer.game.authority.state.level.drawn_layers(tiles) {
+        draw.visit(
+            tiles,
+            &peer.game.authority.program.content,
+            |sheet, tile, at, _, _| {
+                submissions.push((sheet.to_owned(), tile.to_owned(), at));
+            },
+        );
+    }
     assert_eq!(
-        peer.game
-            .authority
-            .state
-            .level
-            .drawn_layers(peer.game.authority.program.level(0).0)
-            .next()
-            .unwrap()
-            .1
-            .sheet,
-        "snow"
+        submissions,
+        [("snow".into(), "wall".into(), vec2(0.5, 0.5))]
+    );
+    println!(
+        "Restored wall hit and snow/wall submission at confirmed tick {tick}, digest {:016x}",
+        peer.digest()
     );
     assert_eq!(peer.digest(), authority.digest());
     authority.game.unpause();
@@ -272,7 +283,21 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
         client.state(),
         client.world().inner.epoch().0
     );
-    assert_eq!(client.world().inner.game.players().count(), 2);
+    let world = &client.world().inner;
+    assert_eq!(world.game.players().count(), 2);
+    for player in world.game.players().iter() {
+        let entity = world.game.character(player).unwrap();
+        assert_eq!(world.game.get::<Hero>(entity).unwrap().health, 80);
+        assert_eq!(
+            world.game.get::<Transform2d>(entity).unwrap().position,
+            vec2(player.index(), 1)
+        );
+    }
+    println!(
+        "Late join installed two heroes and repaired divergence at confirmed tick {}, digest {:016x}",
+        world.tick(),
+        world.digest()
+    );
 }
 
 #[test]
@@ -305,6 +330,7 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
     assert_eq!(client.world().epoch(), WorldEpoch(0));
     assert_eq!(client.world().tick(), 0);
     assert_eq!(host.world().game.players().count(), 1);
+    println!("SESSION refused the different rule-set before play");
 }
 
 #[test]
@@ -461,4 +487,5 @@ fn post_baseline_traffic_does_not_scale_with_700_extra_enemies() {
         "the route must have carried gameplay"
     );
     assert_eq!(empty, crowded);
+    println!("Gameplay traffic for 0 and 700 enemies: {empty:?} on each run");
 }

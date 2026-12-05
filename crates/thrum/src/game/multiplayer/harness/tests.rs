@@ -31,6 +31,7 @@ fn host_and_guest_register_independent_frame_callbacks() {
     assert!(table.host().screen().has_text("Picture 3"));
     assert!(table.peer(peer).screen().has_text("Picture 2"));
     assert!(table.digests_agree());
+    println!("Host and peer frame callbacks retain independent captured state");
 }
 
 fn lobby_game() -> Game {
@@ -263,3 +264,5 @@ fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
         "Five presses before pause, five through the dropped frames, six after the next press"
     );
 }
+
+mod lobby;

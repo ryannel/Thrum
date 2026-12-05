@@ -42,7 +42,7 @@ where
     fn add_to(mut self, scene: &mut Scene<Lobby>) {
         scene.each_frame(
             move |mut ui: Ui<'_>, value: Res<'_, T>, mut panel: Screen<'_, Panel>| {
-                edit(&mut panel, &value, |value| self(&mut ui, value));
+                edit::<T>(&mut panel, &value, |value| self(&mut ui, value));
             },
         );
     }
@@ -60,7 +60,7 @@ where
                   value: Res<'_, T>,
                   content: Content<'_, C>,
                   mut panel: Screen<'_, Panel>| {
-                edit(&mut panel, &value, |value| self(&mut ui, value, content));
+                edit::<T>(&mut panel, &value, |value| self(&mut ui, value, content));
             },
         );
     }
@@ -120,7 +120,7 @@ impl SetupSelector {
                 value
                     .any()
                     .downcast_ref::<T>()
-                    .map(|value| Arc::new(choose(value)) as ValueRef)
+                    .map(|value| -> ValueRef { Arc::new(choose(value)) })
             }),
         }
     }

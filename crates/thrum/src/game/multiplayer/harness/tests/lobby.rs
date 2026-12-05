@@ -1,0 +1,175 @@
+use crate::prelude::*;
+
+#[derive(Content)]
+struct MapChoice {
+    number: u16,
+}
+
+#[derive(Resource, Default)]
+struct Setup(u16);
+
+#[derive(Scene, Default)]
+struct RegionA(u16);
+
+#[derive(Scene)]
+struct RegionB(u16);
+
+#[derive(Save)]
+struct Checkpoint(u16);
+
+#[derive(Command)]
+struct Travel;
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are value loans"
+)]
+fn panel(ui: &mut Ui<'_>, draft: &mut Setup, choices: Content<'_, MapChoice>) {
+    for (_, choice) in choices.iter() {
+        if ui.button(format!("Map {}", choice.number)).clicked() {
+            draft.0 = choice.number;
+        }
+    }
+}
+
+mod rules {
+    use super::*;
+
+    pub(super) fn saved(checkpoint: &Checkpoint) -> RegionB {
+        RegionB(checkpoint.0)
+    }
+
+    pub(super) fn travel(
+        mut commands: Commands<'_, Travel>,
+        setup: Res<'_, Setup>,
+        mut scenes: Scenes<'_>,
+    ) {
+        if commands.read().next().is_some() {
+            scenes.go_to(RegionB(setup.0));
+        }
+    }
+
+    pub(super) fn home(mut commands: Commands<'_, Travel>, mut scenes: Scenes<'_>) {
+        if commands.read().next().is_some() {
+            scenes.go_to(Lobby);
+        }
+    }
+
+    pub(super) fn record(restored: Restored<'_, Checkpoint>, mut visible: ResMut<'_, Readback>) {
+        visible.0 = restored.get().map(|save| save.0);
+    }
+}
+
+#[derive(Resource, Default)]
+struct Readback(Option<u16>);
+
+fn outside(checkpoint: &Checkpoint) -> RegionB {
+    RegionB(checkpoint.0)
+}
+
+fn describe(lobby: crate::StandardLobby) -> Game {
+    Game::new("Routes")
+        .add(crate::RulesModule::declared(
+            module_path!(),
+            "crate::game::multiplayer::harness::tests::lobby::rules",
+            None,
+            None,
+            (None, None, "thrum-engine", None),
+        ))
+        .multiplayer(Multiplayer::players(1..=4))
+        .lobby(lobby.ready_up().starts(RegionA(1)).host_panel(panel))
+        .resource(Readback::default())
+        .scene(|region: &mut Scene<RegionA>| {
+            region.accepts::<RegionB>();
+            region.rules(rules::travel);
+        })
+        .scene(|region: &mut Scene<RegionB>| {
+            region.accepts::<Lobby>();
+            region.on_enter(rules::record);
+            region.rules(rules::home);
+        })
+}
+
+fn routes() -> Game {
+    describe(Lobby::standard().continues_with(Slot::AUTO, rules::saved))
+}
+
+#[test]
+fn ready_and_setup_travel_with_the_match_and_everyone_returns() {
+    use super::super::{Link, TestMatch};
+
+    let mut table = TestMatch::setup(routes)
+        .with_content("cave", MapChoice { number: 8 })
+        .with_content("forest", MapChoice { number: 4 })
+        .with_save(Slot::AUTO, Checkpoint(24))
+        .start_match()
+        .unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    table.step_for(seconds(1)).unwrap();
+    table.host().screen().click("Ready").unwrap();
+    table.peer(peer).screen().click("Ready").unwrap();
+    table.host().screen().click("Map 8").unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(table.host().screen().has_text("Player 2 · Here · Ready"));
+    assert!(
+        table
+            .peer(peer)
+            .screen()
+            .has_text("Player 1 · Here · Ready")
+    );
+    assert_eq!(table.peer(peer).resource::<Setup>().unwrap().0, 8);
+
+    table.host().start().unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert_eq!(table.host().scene::<RegionA>().unwrap().0, 1);
+    assert_eq!(table.peer(peer).scene::<RegionA>().unwrap().0, 1);
+    assert_eq!(table.host().resource::<Setup>().unwrap().0, 8);
+    assert_eq!(table.peer(peer).resource::<Setup>().unwrap().0, 8);
+    table.host().send(Travel);
+    table.step_for(seconds(0.5)).unwrap();
+    let read = table.peer(peer).resource::<Readback>().unwrap();
+    assert_eq!(read.0, None);
+    assert_eq!(table.peer(peer).scene::<RegionB>().unwrap().0, 8);
+    assert_eq!(table.host().scene::<RegionB>().unwrap().0, 8);
+    table.host().send(Travel);
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(table.host().in_scene::<Lobby>() && table.peer(peer).in_scene::<Lobby>());
+    assert!(table.digests_agree());
+    println!(
+        "Both ready marks and Map 8 arrived, Start entered A, travel read 8 in B, and both returned"
+    );
+}
+
+#[test]
+fn continue_selects_the_saved_region_and_refuses_an_outside_selector() {
+    use super::super::{Link, TestMatch};
+
+    fn invalid() -> Game {
+        describe(Lobby::standard().continues_with(Slot::AUTO, outside))
+    }
+    let error = TestMatch::new(invalid).unwrap_err();
+    assert_eq!(error.code(), "T0208");
+    assert!(error.to_string().contains("outside"));
+
+    let mut table = TestMatch::setup(routes)
+        .with_save(Slot::AUTO, Checkpoint(24))
+        .start_match()
+        .unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    table.step_for(seconds(1)).unwrap();
+    table.host().continue_saved().unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    for world in [
+        table.host().resource::<Readback>(),
+        table.peer(peer).resource::<Readback>(),
+    ] {
+        let read = world.unwrap();
+        assert_eq!(read.0, Some(24));
+    }
+    assert!(table.digests_agree());
+    assert_eq!(table.host().scene::<RegionB>().unwrap().0, 24);
+    assert_eq!(table.peer(peer).scene::<RegionB>().unwrap().0, 24);
+    println!(
+        "Continue selected saved Region B on both worlds and rejected an outside selector at registration"
+    );
+}

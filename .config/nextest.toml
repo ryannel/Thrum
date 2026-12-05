@@ -45,7 +45,7 @@ setup = "sdk-dev-fixtures"
 command = ["python3", "tools/thrum-cli/tests/build_sdk_match_dev_fixture.py"]
 
 [[profile.default.scripts]]
-filter = 'package(thrum-cli) & test(/^match_(dev_reads|pause|roster)::/)'
+filter = 'package(thrum-cli) & test(/^match_(dev_reads|lobby|pause|roster|world)::/)'
 setup = "sdk-match-dev-fixture"
 
 [profile.merge-first]

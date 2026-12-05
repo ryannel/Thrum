@@ -211,7 +211,7 @@ impl Resources {
     }
 
     #[cfg(feature = "multiplayer")]
-    pub(crate) fn value(&self, kind: std::any::TypeId) -> Option<&dyn Value> {
+    pub(crate) fn value(&self, kind: TypeId) -> Option<&dyn Value> {
         self.active()
             .find(|slot| slot.value.id() == kind)
             .map(|slot| slot.value.as_ref())

@@ -30,6 +30,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn crowd_plays_alone() -> Result {
+        let mut game = game().test()?;
+        game.screen().click("Play alone")?;
+        game.step_for(seconds(6))?;
+        assert!(game.in_scene::<rules::Arena>());
+        assert_eq!(game.players().count(), 1);
+        assert!(game.my_character().is_ok());
+        assert_eq!(game.resource::<rules::Wave>()?.number, 2);
+        Ok(())
+    }
+
+    #[test]
     fn save_fixture_when_requested() -> Result {
         let Ok(path) = std::env::var("THRUM_MATCH_TEST_SAVE") else { return Ok(()); };
         let mut game = game().test()?;

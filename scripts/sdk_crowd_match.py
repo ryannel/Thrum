@@ -53,6 +53,8 @@ def native_window(stack, tool, log, game, env, trace, *action):
 
 
 def browser(stack, url, work, output):
+    for name in ('chrome-match-trace.json', 'chrome-in-lobby', 'chrome-in-play', 'start-game'):
+        (output / name).unlink(missing_ok=True)
     return stack.enter_context(process(output / "browser-driver.log", ["/usr/bin/caffeinate", "-di", "node",
         ROOT / "scripts/sdk_recording_browser.mjs", "match", url, output, work / "chrome"], ROOT, None))
 
@@ -85,6 +87,7 @@ def read_browser(output):
 
 
 def windowed(tool, game, work, env, output, url):
+    run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_plays_alone"], game, env)
     with ExitStack() as stack:
         host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
         host_log = output / "window-host.log"
@@ -114,6 +117,11 @@ def windowed(tool, game, work, env, output, url):
         match = confirmed(trace, state_rows(host_folder), state_rows(peer_folder))
         assert [row["local_seat"] for row in match] == [2, 0, 1]
         assert trace[0]["match"]["scene_type"].endswith("::Arena")
+        native_trace = state_rows(peer_folder)
+        for rows in (trace, (native_trace[tick] for tick in sorted(native_trace))):
+            first_play = next(row for row in rows if row["match"]["scene_type"].endswith("::Arena"))
+            wave = next(text for text in first_play["ui_text"] if text.startswith("Wave "))
+            assert int(wave.split()[1]) >= 2, first_play
         before = {hero["seat"]: hero["position"] for hero in trace[0]["match"]["roster"]}
         after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
         assert after[0][0] < before[0][0] and after[1][0] > before[1][0] and after[2][1] > before[2][1], (before, after)
