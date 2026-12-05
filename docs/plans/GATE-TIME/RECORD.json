@@ -2836,6 +2836,39 @@
             "turns": 1
           },
           "at": "2026-12-03T02:37:21Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "2ce7783c30296ef8ba82476759d3123b5456125d",
+          "review": ".orchestrate/evidence/GATE-TIME/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "The previous 15 GiB launcher evicts test units retained by the repaired cache",
+              "item": "WP25.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25 fails one cache-retention requirement. The repaired launcher kept every unselected package fresh in the qualification pair, but the immediately preceding launcher can still evict those test units when an older worktree runs a check. WP25.2 passes, including all three window replays and the historical activation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 94884,
+            "cached": 1799296,
+            "output": 11390,
+            "turns": 1
+          },
+          "at": "2026-12-05T02:47:56Z"
         }
       ],
       "authorised": {
