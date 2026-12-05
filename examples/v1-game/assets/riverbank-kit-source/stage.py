@@ -140,10 +140,21 @@ def floor_height(x, z):
     relief = 0.013 * math.sin(5.1*x + 4.7*z) * math.cos(8.7*z - 3.1*x)
     # A shallow bar of accumulated sediment bears the heavy end of the log.
     # It does not lift the placement point at (1.75, -.44).
-    bank_drift = .182 * math.exp(-((x-3.01)/.79)**2 - ((z+.36)/.39)**2)
+    bank_drift = .164 * math.exp(-((x-3.01)/.89)**2 - ((z+.38)/.46)**2)
     edge = min(max((x-2.00)/.58,0),1)
     bank_drift *= edge*edge*(3-2*edge)
-    return min(rim, 1) * (bed + shoulder + far_bank) + rough * (texture + relief) + bank_drift
+    # Eroded ribs carry the small-scale relief across the runnel margin. Hold
+    # each placement pivot, while allowing irregular relief around the footprint.
+    at_rock = math.hypot(x + 1.42, z + .7)
+    at_log = math.hypot(x - 1.75, z + .44)
+    ribs = math.sin(3.21*x + 2.92*z + 1.19*math.sin(1.7*z))
+    ribs *= math.sin(2.85*z - 1.38*x) * .049
+    ribs += math.cos(8.15*x - 3.75*z) * math.sin(5.1*z + 3.7*x) * .014
+    # Attenuate within an entire mesh cell of either pivot, so interpolation
+    # through the triangulated ground also places exactly at y=0.
+    around = min(max((min(at_rock, at_log)-.33)/.47, 0), 1)
+    return (min(rim, 1) * (bed + shoulder + far_bank)
+            + rough * (texture + relief) + bank_drift + around*around*ribs)
 
 
 def up_normal(x, z):
@@ -459,8 +470,11 @@ def author(paths, source, recipe):
             if role in ("floor", "rock"):
                 shutil.copyfile(original, source / f"{name}.jpg")
             else:
+                filtering = "scale=1024:1024:flags=area"
+                if (role, channel) == ("deadwood", "colour"):
+                    filtering += ",eq=gamma=1.28:contrast=1.10:saturation=0.87"
                 subprocess.run(["ffmpeg", "-v", "error", "-f", "image2", "-c:v", "mjpeg",
-                                "-i", original, "-vf", "scale=1024:1024:flags=area",
+                                "-i", original, "-vf", filtering,
                                 "-frames:v", "1", "-threads", "1", "-pix_fmt", "rgb24",
                                 source / f"{name}.png"], check=True)
     return stats

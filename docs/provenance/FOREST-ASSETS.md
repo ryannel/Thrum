@@ -49,7 +49,7 @@ not a public deployment or an edit to the external showcase manifest.
 | --- | --- | --- |
 | Forest floor | [Forest Ground 03](https://polyhaven.com/a/forrest_ground_03), Rob Tuytel | Exact 2K diffuse and GL normal in `factory/environments/forest-floor/source`. The audition's metres-based UVs preserve the scan's 2 m scale. |
 | Rock | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), Kless Gyzen | The library's selected `mossy-rock-a` LOD and two maps under `game/public/models/environments/ground-cover`, with its source scan under `factory/environments/ground-cover/source/rock_moss_set_01`. WP1 retains the selection's positions, normals and UVs, except for seating its pivot 0.07 m deeper. |
-| Deadwood | [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Jenelle van Heerden (photography) and Rico Cilliers (processing) | The retained original scan, buffer and 2K diffuse/GL normal under `factory/environments/clearing-deadwood/source/scan`. The library's support orientation comes from `clearing-deadwood/recipes/rest.json`. WP1 centres the horizontal footprint, keeps the full scan selected for the close view and bakes 0.15 m of soil seating into the contact plane, not the placement. Species is unspecified. |
+| Deadwood | [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Jenelle van Heerden (photography) and Rico Cilliers (processing) | The retained original scan, buffer and 2K diffuse/GL normal under `factory/environments/clearing-deadwood/source/scan`. The library's support orientation comes from `clearing-deadwood/recipes/rest.json`. WP1 centres the horizontal footprint, keeps the full scan selected for the close view and bakes 0.216 m of soil seating into the contact plane, not the placement. Species is unspecified. |
 | Moss in floor transitions | [Moss 001](https://ambientcg.com/a/Moss001), ambientCG | Original colour and GL normal under `factory/environments/forest-floor/source/moss_001`. The audition preserves the 0.45 m tile. |
 | Exposed gravel in the channel and bank pockets | [Brown Mud Rocks 01](https://polyhaven.com/a/brown_mud_rocks_01), Rob Tuytel | Original colour and GL normal under `factory/environments/forest-floor/source/brown_mud_rocks_01`. The audition preserves the 1.3 m tile. |
 | Settled leaf litter | [Forest Leaves 02](https://polyhaven.com/a/forest_leaves_02), Rob Tuytel | Original colour and GL normal under `factory/environments/forest-floor/source/forest_leaves_02`. The audition uses the original 3 m scale and grades the colour for damp litter. |
@@ -65,6 +65,7 @@ inputs or Broadsides code were used.
 
 The restore tool packages a glTF mesh and standalone colour/linear normal textures per surface for
 `thrum-cook`. The deadwood and contextual branch texture pairs are area-reduced to 1024 px with FFmpeg 9.0.2.
+The deadwood colour receives a restrained lift in the bark midtones.
 The rock retains the library's original 2K map pair.
 The recorded cook used Python 3.15.2 and the locked release cooker at recipe revision 3.
 The near floor bakes the four world-scaled scans into a 3072 × 3072 colour and

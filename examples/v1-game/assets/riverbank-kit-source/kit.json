@@ -5,7 +5,7 @@
   "contact_plane_local_y_m": 0,
   "floor_tile_m": 2.0,
   "rock_seating_m": 0.07,
-  "deadwood_seating_m": 0.15,
+  "deadwood_seating_m": 0.216,
   "inputs": {
     "floor_colour": {
       "path": "factory/environments/forest-floor/source/forrest_ground_03_diff_2k.jpg",

@@ -46,6 +46,10 @@ DUFF = (
     (-4.8,2.04,1.40,1.74,.65), (3.26,2.65,1.28,.86,.61),
     (2.70,2.47,1.57,1.15,.84), (4.28,1.59,1.18,1.77,.85),
     (-.14,2.96,2.14,.86,.78), (-3.82,-2.36,1.40,1.79,.81),
+    (-3.02,1.07,1.43,1.24,.94), (-1.84,.93,.92,.72,.92),
+    (-.56,1.57,1.34,.66,.92), (1.69,1.46,1.44,.95,.92),
+    (2.31,.91,1.57,.96,.96), (3.17,.54,1.36,.71,.99),
+    (3.38,-2.28,1.47,.76,.98), (1.19,-3.18,1.46,.98,.89),
     (-.70,-2.44,1.19,1.27,.79), (2.71,-2.80,1.62,1.34,.83),
     (4.67,-4.17,1.58,2.37,.93), (4.07,-8.34,2.03,1.96,.89),
 )
@@ -108,6 +112,7 @@ def bake(directory, source, floor_tile):
             z = rows[begin:begin+64]
             fade = extent_fade(x,z)
             moss = (fade * deposits(MOSS,x,z))[...,None]
+            moss *= .84
             gravel = (fade * deposits(GRAVEL,x,z))[...,None] * (1-moss)
             residual = 1-moss-gravel
             leaf = (fade * deposits(DUFF,x,z))[...,None] * residual
@@ -117,7 +122,7 @@ def bake(directory, source, floor_tile):
                         if k != "leaf")
                 # Grade scanned foliage as damp, settled litter rather than freshly fallen leaves.
                 c += leaf * linear[sample(maps["leaf"],x,z,size["leaf"])] * np.array(
-                    [.57,.61,.66],dtype=np.float32)
+                    [.48,.57,.60],dtype=np.float32)
                 c = np.where(c<.0031308,12.92*c,1.055*c**(1/2.4)-.055)
             else:
                 c = sum(w*(sample(maps[k],x,z,size[k]).astype(np.float32)/127.5-1)
