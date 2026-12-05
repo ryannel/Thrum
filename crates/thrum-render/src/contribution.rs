@@ -399,7 +399,8 @@ impl SceneSurface<'_> {
     }
 
     /// The scene's lent direct-Sun visibility at a surface point for a late draw.
-    /// The operation returns one when disabled or when the scene has no Sun shadows.
+    /// Provides a point sample and a filtered receiver footprint. Both return
+    /// one when disabled or when the scene has no Sun shadows.
     #[must_use]
     pub fn point_sun_visibility_shader(&self, enabled: bool) -> &'static str {
         if enabled && self.shadow.is_some() {

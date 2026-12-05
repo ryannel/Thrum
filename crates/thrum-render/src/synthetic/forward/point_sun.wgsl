@@ -38,6 +38,10 @@ fn point_sun_footprint(pixel: vec2<f32>, extent: vec2<f32>, layer: u32,
                        at_receiver: f32, gradient: vec2<f32>) -> f32 {
     let first = floor(pixel);
     let fraction = pixel - first;
+    // A shadow texel covers a range of depths on a horizontal receiver.
+    // Integrate that interval as well as the spatial taps: a rising sheet
+    // must not flip the whole comparison when it crosses one terrain texel.
+    let half_depth = max(1e-8, 0.75 * (abs(gradient.x) + abs(gradient.y)));
     var visible = 0.0;
     for (var y = -1; y <= 2; y++) {
         for (var x = -1; x <= 2; x++) {
@@ -46,7 +50,8 @@ fn point_sun_footprint(pixel: vec2<f32>, extent: vec2<f32>, layer: u32,
             let plane_depth = at_receiver + dot(gradient, texel - pixel);
             let caster = textureLoad(shadow_maps, vec2<i32>(texel), i32(layer), 0);
             let weight = max(vec2(0.0), 2.0 - abs(offset - fraction));
-            visible += weight.x * weight.y * select(0.0, 1.0, caster <= max(0.0, plane_depth));
+            let coverage = smoothstep(-half_depth, half_depth, plane_depth - caster);
+            visible += weight.x * weight.y * select(coverage, 1.0, caster == 0.0);
         }
     }
     return visible * (1.0 / 16.0);
