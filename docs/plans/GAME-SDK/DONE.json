@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "blocked",
+      "status": "not_started",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1588,17 +1588,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The orchestrate:builder skill reserves check-command and public-interface changes for the planner, who needs to point WP5.10\u2013WP5.12 at a tracked proof driver and settle how `TestMatch` creates independent peer worlds.",
-        "work": {
-          "commit": "152d30ef68ab82889e00f3f51e84cc5c7c98634b",
-          "branch": "build/game-sdk-4e173599",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/GAME-SDK/WP5-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

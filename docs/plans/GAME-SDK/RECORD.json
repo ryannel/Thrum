@@ -3912,12 +3912,12 @@
       }
     },
     "WP5": {
-      "definitions": "7d54079404703690c3d92df24fa93595d7c66648e02f3cfcfd234953fe3d38a5",
+      "definitions": "444735d3d22485467e65d154b0faddc71621192cd1a5a1bbcc3e04c65e6d0ffc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-12-05T07:17:46Z"
+        "task": "Unblock GAME-SDK WP5. The builder wrote: The orchestrate:builder skill reserves check-command and public-interface chang",
+        "at": "2026-12-05T09:33:30Z"
       }
     }
   },
@@ -4122,11 +4122,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-05T07:17:46Z"
+    },
+    {
+      "task": "Unblock GAME-SDK WP5. The builder wrote: The orchestrate:builder skill reserves check-command and public-interface changes for the planner, who needs to point WP5.10\u2013WP5.12 at a tracked proof driver and settle how `TestMatch` creates independent peer worlds. The builder's handoff, .orchestrate/evidence/GAME-SDK/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/game-sdk-4e173599 at 152d30ef68ab, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GAME-SDK WP5: builder: <where the plan provides it>`.",
+      "at": "2026-12-05T09:33:30Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T07:17:46Z"
+    "at": "2026-12-05T09:33:30Z"
   },
   "design_history": [
     {
