@@ -55,12 +55,17 @@ def cargo_test(log, game, env, run_file, trace, expected=None, dev=False, refuse
 
 def chrome(tool, log, work, env, game, output, *options):
     log = output / "web-tool.log"
+    begin = log.stat().st_size if log.exists() else 0
     with process(log, [tool, "run", "--web", *options], game, env) as server:
         def address():
             if server.poll() is not None:
                 raise RuntimeError(f"server exited with {server.returncode}: {log}")
-            return next((line.split("=", 1)[1] for line in log.read_text().splitlines()
-                         if line.startswith("THRUM_GAME_URL=http://127.0.0.1:")), None)
+            with log.open("rb") as source:
+                source.seek(begin)
+                for line in source:
+                    if line.startswith(b"THRUM_GAME_URL=http://127.0.0.1:") and line.endswith(b"\n"):
+                        return line.decode().strip().split("=", 1)[1]
+            return None
         url = wait_for(address, "tool's loopback URL", timeout=480)
         run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
         run(log, ["/usr/bin/caffeinate", "-di", "node", ROOT / "scripts/sdk_recording_browser.mjs",
