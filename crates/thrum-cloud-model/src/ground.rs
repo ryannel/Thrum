@@ -517,7 +517,7 @@ impl GroundState {
         if radiative && self.authored_mist {
             // The authored selection supplies low mist at sunset. Continuous
             // radiative cooling can deepen it, without turning a clear target into fog.
-            self.amounts.get(row).copied().unwrap_or(0.0) * (0.32 + 0.68 * self.cooling)
+            self.amounts.get(row).copied().unwrap_or(0.0) * (0.40 + 0.60 * self.cooling)
         } else if radiative && self.radiative_day {
             // Even saturated air needs finite cooling to condense. Warming
             // approaches zero asymptotically, so a zero threshold would leave

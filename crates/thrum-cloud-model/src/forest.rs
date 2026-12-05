@@ -196,14 +196,14 @@ impl ForestDay {
         if phase.mist != self.phase.mist {
             // Let the liquid-water pocket read independently of broad
             // clear-air haze, especially along the sunward valley.
-            let (amount, range) = if phase.mist {
-                (1.0, 150_000.0)
+            let (amount, moisture, range) = if phase.mist {
+                (0.8, 1.0, 150_000.0)
             } else {
-                (0.0, 244_000.0)
+                (0.0, 0.0, 244_000.0)
             };
             clouds
                 .ground_mut()
-                .set_targets(&[amount, 0.0], amount, range)?;
+                .set_targets(&[amount, 0.0], moisture, range)?;
             // Keep the radiative row's residual cooling when fading the target out.
             clouds.ground_mut().enable_authored_mist();
         }

@@ -171,7 +171,7 @@ pub(crate) fn for_content(
         vec![
             Fog {
                 liquid_water: match preset {
-                    _ if forest => 0.000_043,
+                    _ if forest => 0.000_064,
                     GroundWeather::DawnMist => 0.000_018,
                     GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
                     _ => 0.000_054,
@@ -194,8 +194,8 @@ pub(crate) fn for_content(
                 affinity: Affinity::Land,
                 centre: if forest { [-325.0, -235.0] } else { [0.0; 2] },
                 radius: if forest { [900.0, 620.0] } else { [1.0; 2] },
-                noise: if forest { 0.5 } else { 0.18 },
-                noise_scale: 85.0,
+                noise: if forest { 0.86 } else { 0.18 },
+                noise_scale: if forest { 54.0 } else { 85.0 },
                 radiative: true,
             },
             Fog {
@@ -217,6 +217,13 @@ pub(crate) fn for_content(
             },
         ],
     )?;
+    let fog = if forest {
+        // Resolve the elongated wisps in the near volume rather than
+        // substituting the mean density for every sample in the valley.
+        fog.with_noise_stretch([2.4, 0.46])?
+    } else {
+        fog
+    };
     let grid: &[u8] = if content == GameContent::Exit {
         include_bytes!("../../assets/exit/weather/surface-field.bin")
     } else {
