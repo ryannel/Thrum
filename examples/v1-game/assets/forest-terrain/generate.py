@@ -6,12 +6,17 @@ import hashlib
 import json
 import struct
 import zlib
-from math import ceil, sqrt
+from math import ceil, floor, sqrt
 from pathlib import Path
 
 from shape import COLS, NX, NZ, ROUTES, ROWS, STEP, TILE, X0, Z0, channel, elevation, noise, smooth
 
 STRIDES = (1, 2, 8)
+ROCK_SIZE = 128
+ROCK_PATH = Path(__file__).with_name("rock-face-detail.gray.zlib")
+ROCK = zlib.decompress(ROCK_PATH.read_bytes())
+if len(ROCK) != ROCK_SIZE * ROCK_SIZE:
+    raise ValueError("Rock face source disagrees with its raster dimensions")
 
 
 def write_json(path, value):
@@ -149,8 +154,45 @@ def pigment(x, y, z, rise):
         + a * gravel_margin + snow * white
         for e, g, q, r, a, white in zip(earth, grass, granite, scree, alluvium, (80, 84, 87))
     ]
-    return [c + rear * strength * (target + 10 * joint - c)
-            for c, target, strength in zip(near_colour, (128, 147, 168), (.83, .78, .78))]
+    # A darker band of exposed slate marks the middle wall. The farther
+    # sandstone and granite retain more of the sky-lit blue.
+    slate = smooth(645, 815, -z) * (1 - smooth(979, 1112, -z))
+    slate *= smooth(28, 95, y) * (1 - smooth(-126, 16, x))
+    return [c + rear * strength * (target + 10 * joint - c) - slate * dark
+            for c, target, strength, dark in zip(
+                near_colour, (129, 149, 176), (.83, .78, .78), (26, 22, 18))]
+
+
+def rock_texel(u, v):
+    u, v = u * ROCK_SIZE, v * ROCK_SIZE
+    x, y = floor(u), floor(v)
+    a, b = u - x, v - y
+    first, second = (y % ROCK_SIZE) * ROCK_SIZE, ((y + 1) % ROCK_SIZE) * ROCK_SIZE
+    i, j = x % ROCK_SIZE, (x + 1) % ROCK_SIZE
+    return ((1 - b) * ((1 - a) * ROCK[first + i] + a * ROCK[first + j])
+            + b * ((1 - a) * ROCK[second + i] + a * ROCK[second + j]) - 128)
+
+
+def rock_detail(x, y, z, dx, dz, rise):
+    # Bake two side projections using the same continuous world coordinates
+    # and interpolated slope on both sides of a tile. Longer macro fragments
+    # survive the distant texture footprint without repeating close strata.
+    strength = smooth(.27, 1.06, rise)
+    if strength == 0:
+        return 0
+    ax, az = abs(dx), abs(dz)
+    total = ax + az
+    if total == 0:
+        return 0
+    fold = (y + 0.08 * x + 0.17 * z) / 22
+    face_x = rock_texel((z + 0.13 * y) / 31 + .37, fold + .13)
+    face_z = rock_texel((x - 0.13 * y) / 31, fold)
+    face = (face_z * az + face_x * ax) / total
+    close = (1 - smooth(34, 112, abs(x - 30))) * (1 - smooth(36, 102, abs(z - 7)))
+    if close > 0:
+        near = rock_texel((x + z * .61) / 7.3, (y - x * .13) / 5.1)
+        face += close * (.46 * near - .32 * face)
+    return strength * face * 1.05
 
 
 def write_material(path, origin_x, origin_z, resolution, surface):
@@ -174,8 +216,9 @@ def write_material(path, origin_x, origin_z, resolution, surface):
                 fleck = noise(x + z * .23, z, .57)
                 detail += 48 * smooth(.14, .67, fleck) - 25 * smooth(.08, .68, -fleck)
             detail *= 1 - .68 * smooth(680, 1220, -z)
-            y, rise = surface.sample(x, z)
+            y, rise, dx, dz = surface.sample(x, z)
             color = pigment(x, y, z, rise)
+            detail += rock_detail(x, y, z, dx, dz, rise)
             rows.extend(min(255, max(0, round(c + detail))) for c in color)
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(
         b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
@@ -213,8 +256,11 @@ class Surface:
             weights = (1 - u, u - v, v)
         w0, w1, w2 = weights
         h, r = self.heights, self.rise
+        g = self.gradients
         return (w0 * h[a] + w1 * h[b] + w2 * h[c],
-                w0 * r[a] + w1 * r[b] + w2 * r[c])
+                w0 * r[a] + w1 * r[b] + w2 * r[c],
+                w0 * g[a][0] + w1 * g[b][0] + w2 * g[c][0],
+                w0 * g[a][1] + w1 * g[b][1] + w2 * g[c][1])
 
 
 def route_positions(surface):
@@ -244,6 +290,7 @@ def generate(root):
             Path(__file__).read_bytes() + Path(__file__).with_name("shape.py").read_bytes()
             + Path(__file__).with_name("survey-relief.u16.zlib").read_bytes()
             + Path(__file__).with_name("surface.wgsl").read_bytes()
+            + ROCK_PATH.read_bytes()
         ).hexdigest(),
         ground_sha256=hashlib.sha256(ground).hexdigest(),
         fine_ground="ground.bin", origin_m=[X0, 0, Z0], spacing_m=STEP,

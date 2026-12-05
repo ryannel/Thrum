@@ -1,12 +1,13 @@
 # Forest valley terrain source
 
 The bare terrain combines a survey-derived mountain backdrop with an authored riverbed, banks and shoulder.
-The saved approaches remain in authored world metres. There is no imported photo texture or model.
+The saved approaches remain in authored world metres. The terrain imports no model.
 The selected source files are [shape.py](../../examples/v1-game/assets/forest-terrain/shape.py),
 [generate.py](../../examples/v1-game/assets/forest-terrain/generate.py), the
 [compact survey relief](../../examples/v1-game/assets/forest-terrain/survey-relief.u16.zlib) and
-[world-scale surface material](../../examples/v1-game/assets/forest-terrain/surface.wgsl).
-The source manifest hashes all four and the separate fine-ground packet. All levels retain the full tile
+[world-scale surface material](../../examples/v1-game/assets/forest-terrain/surface.wgsl) with a
+[rock-face detail source](../../examples/v1-game/assets/forest-terrain/rock-face-detail.gray.zlib).
+The source manifest hashes all five and the separate fine-ground packet. All levels retain the full tile
 perimeter and fine channel and bank triangles. The aggregate manifest binds the scene, level products,
 textures, source material, fine ground and saved approaches to one cooked publication.
 
@@ -39,6 +40,17 @@ between ground composition and walking-scale surface detail in
 shows why a single projected texture stretches on cliffs and why one detail scale repeats in distant views.
 Here three-dimensional grain gives steep faces the same sampling density as flat ground without another
 texture fetch or a change to the fine triangles.
+
+The cook bakes a slope-weighted side projection of
+[Poly Haven Rock Face 03](https://polyhaven.com/a/rock_face_03), photographed by Dario Barresi and
+processed by Rico Cilliers under CC0, into the existing tile albedo. Its diffuse and ambient-occlusion
+1K JPGs have SHA-256 `ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d` and
+`be3536db0cf69c950fff97a196310f486cef8b23d16e6eb48743a58fadef0917`.
+FFmpeg area-resampled the inputs to 128 × 128 grayscale. The retained grayscale raster encodes the
+rounded and clamped sum of 128, 1.5 times the diffuse's deviation from its mean, and 0.4 times the
+occlusion's deviation from its mean. Its zlib file hash is
+`f8e03853716f765cc168a3a6f15be1ec783971150075efab5f6d56d231f1cc09`.
+This is a bare cliff detail source. It is not the dressed bank kit in WP2.
 
 From the repository root, create a new scratch delivery:
 
