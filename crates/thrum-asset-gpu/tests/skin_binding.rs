@@ -92,7 +92,12 @@ fn skin_binding_rejects_reordered_clip_and_out_of_range_skin_then_recovers_origi
     let mut candidate = pollster::block_on(inputs.prepare(&caps, &queue, Some(profile)))
         .expect("replacement preparation");
     host.publish_device(&mut candidate).expect("replace");
-    await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("restored last good");
+    wait::until("recovered first good draw", Duration::from_secs(3), || {
+        draw_endpoint(&mut host).expect("replacement draws");
+        let stats = stats.lock().expect("stats");
+        (stats.drawn_device_generation == Some(2) && stats.drawn == Some(good.generation))
+            .then_some(())
+    });
     let restored = host.capture_pixels().expect("restored distinct poses");
     assert_pose_pixels(&restored);
     assert_eq!(

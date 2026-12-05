@@ -255,26 +255,9 @@ impl EffectGraph {
                 )
             }))
     }
-    /// Refuse declarations whose runtime skips could violate the compiled graph.
-    /// # Errors
-    /// Returns a named preparation error for a cadence, producer or binding misuse.
-    pub fn validate(&self) -> Result<(), EffectGraphError> {
+    fn validate_after_opaque(&self) -> Result<(), EffectGraphError> {
         use EffectGraphError as Error;
 
-        self.validate_simulate_draws()?;
-        self.sun_path_read_indices()?;
-        self.medium_read()?;
-        self.ground_band_read_index()?;
-        let mut owners = BTreeSet::new();
-        for (_, scope) in &self.resources {
-            if let ResourceScope::Persistent { owner, .. } | ResourceScope::History { owner, .. } =
-                scope
-                && !owners.insert(*owner)
-            {
-                return Err(Error::DuplicateEffectOwner);
-            }
-        }
-        let mut names = BTreeSet::new();
         for (index, pass) in self.after_opaque.iter().enumerate() {
             match pass.images {
                 AfterOpaqueImages::Capture(formats)
@@ -350,6 +333,30 @@ impl EffectGraph {
                 return Err(Error::AfterOpaqueRequiresComputeAccess(pass.name.clone()));
             }
         }
+        Ok(())
+    }
+
+    /// Refuse declarations whose runtime skips could violate the compiled graph.
+    /// # Errors
+    /// Returns a named preparation error for a cadence, producer or binding misuse.
+    pub fn validate(&self) -> Result<(), EffectGraphError> {
+        use EffectGraphError as Error;
+
+        self.validate_simulate_draws()?;
+        self.sun_path_read_indices()?;
+        self.medium_read()?;
+        self.ground_band_read_index()?;
+        let mut owners = BTreeSet::new();
+        for (_, scope) in &self.resources {
+            if let ResourceScope::Persistent { owner, .. } | ResourceScope::History { owner, .. } =
+                scope
+                && !owners.insert(*owner)
+            {
+                return Err(Error::DuplicateEffectOwner);
+            }
+        }
+        let mut names = BTreeSet::new();
+        self.validate_after_opaque()?;
         let mut producers = vec![None; self.resources.len()];
         for (index, (name, cadence, async_eligible, accesses)) in self.declarations().enumerate() {
             if let Some(name) = name

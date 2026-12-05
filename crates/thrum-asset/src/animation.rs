@@ -340,7 +340,7 @@ impl Clip {
                 || orientation
                     .dot(Quat::from_array(root.rotation).normalize())
                     .abs()
-                    < 1.0 - 0.000001
+                    < 1.0 - 0.000_001
         }) {
             return Err(AssetError::Malformed(
                 "in-place clip carries route travel or heading",

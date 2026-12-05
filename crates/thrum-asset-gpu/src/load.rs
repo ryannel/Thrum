@@ -521,7 +521,7 @@ impl Loader {
         let seen = Instant::now();
         match self.prepare(Source::Remote(generation), &head, scale, confirmed) {
             Ok((mut set, upload, filler)) => {
-                if !set.row_base_colours.is_empty() {
+                if !set.row_base_colours.is_empty() || !set.skins.is_empty() {
                     set.remote_generation = Some(Arc::clone(generation));
                 }
                 report(&self.stats, stop, |stats| {

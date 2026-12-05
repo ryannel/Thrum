@@ -46,6 +46,15 @@ async fn loads_a_publication_then_long_polls_the_next_one() {
                 thrum_asset::FontProduct::open(bytes).expect("font");
             }
             ProductKind::Sound | ProductKind::Music => panic!("unexpected audio in demo"),
+            ProductKind::Skeleton => {
+                thrum_asset::animation::Skeleton::open(bytes).expect("skeleton");
+            }
+            ProductKind::Skin => {
+                thrum_asset::animation::Skin::open(bytes).expect("skin");
+            }
+            ProductKind::AnimationClip => {
+                thrum_asset::animation::Clip::open(bytes).expect("animation clip");
+            }
             ProductKind::SpriteSheet => {
                 thrum_asset::SheetProduct::open(bytes).expect("sprite sheet");
             }

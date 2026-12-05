@@ -837,9 +837,9 @@ pub struct CookedAssets {
     config: CookedConfig,
     stats: Arc<Mutex<CookedStats>>,
     live: Option<Live>,
-    // CPU source of the last submitted textured row publication, retained across
+    // CPU source of the last submitted textured row or skinned publication, retained across
     // device loss even if the feed or on-disk HEAD has already moved on.
-    row_restore: Option<(thrum_asset::Head, Option<Arc<RemoteGeneration>>)>,
+    drawn_restore: Option<(thrum_asset::Head, Option<Arc<RemoteGeneration>>)>,
     /// The accepted material hook and every reload request.
     material: MaterialReload,
     /// Scene surfaces rebuilt for; a material candidate is bound to one.
@@ -881,7 +881,7 @@ impl CookedAssets {
             live: None,
             material: MaterialReload::new(),
             epoch: 0,
-            row_restore: None,
+            drawn_restore: None,
         })
     }
 
@@ -1001,7 +1001,7 @@ impl CookedAssets {
             CookedSource::Store(_) => {
                 let stopping = Arc::clone(&stop);
                 let restore = self
-                    .row_restore
+                    .drawn_restore
                     .as_ref()
                     .map(|(head, _)| load::RestoreAttempt::new(*head));
                 let handle = std::thread::Builder::new()
@@ -1026,7 +1026,7 @@ impl CookedAssets {
                     seen: None,
                     confirmed,
                     filler: None,
-                    restore: self.row_restore.as_ref().and_then(|(head, source)| {
+                    restore: self.drawn_restore.as_ref().and_then(|(head, source)| {
                         Some((source.clone()?, load::RestoreAttempt::new(*head)))
                     }),
                     refused_restore: None,
@@ -1976,8 +1976,8 @@ impl SceneContribution for CookedAssets {
             {
                 shown.clone_from(&set.rows);
             }
-            if !set.row_base_colours.is_empty() {
-                self.row_restore = Some((set.head, set.remote_generation.clone()));
+            if !set.row_base_colours.is_empty() || !set.skins.is_empty() {
+                self.drawn_restore = Some((set.head, set.remote_generation.clone()));
             }
             live.current = Some((set, pending.bound));
         }
