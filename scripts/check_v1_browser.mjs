@@ -5,6 +5,7 @@ import { qualifyRainValley } from './check_rain_valley_browser.mjs';
 import { prepareLent } from './check_lent_browser.mjs';
 import { prepareMeshRows } from './check_mesh_rows_browser.mjs';
 import { checkContentEdits, loadContentEdits } from './check_content_edits_browser.mjs';
+import { qualifyTaau, taauCases } from './check_taau_browser.mjs';
 import { qualifyTemporal } from './check_temporal_browser.mjs';
 import { qualifySpriteCrisp, qualifySpriteField, qualifySprites } from './check_sprites_browser.mjs';
 import { qualifyInterfaceModal } from './check_interface_modal_browser.mjs';
@@ -33,6 +34,7 @@ cases.push('route-diagnostic', 'scale', 'governor', 'no-compile');
 cases.push('shipping-boundary', 'rain');
 cases.push('interface-stage', 'interface-stage-cost', 'interface-text', 'interface-text-visual', 'interface-status', 'interface-status-cost', 'interface-modal');
 cases.push('sprites-2d', 'sprites-2d-cost', 'sprites-field', 'sprites-field-cost', 'sprites-crisp', 'sprite-sheets');
+cases.push(...taauCases);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 let interrupted;
@@ -2651,7 +2653,7 @@ async function qualifyExtent(cdp, origin, output, timeout, wasm) {
 
 async function main() {
   const args = options(process.argv.slice(2));
-  if (!args) { console.log('node scripts/check_v1_browser.mjs [--case all|effect-state|effect-tick|effect-simulate-draw|shipping-boundary|normal|pause|resize|overload|input|controls|tabs|params|device-loss|late-device-loss|device-recovery|device-recovery-retry|device-recovery-acquire|sky-reflections|valley|valley-recovery|valley-late-attach|material|material-disabled|field|field-direct|field-occlusion|field-oracle|route|moving-route|moving-route-controls|g4-route|no-compile|clouds-first-frame|clouds-local-volumes|clouds-state|clouds-placed|clouds-controls|clouds-ground-controls|sprite-sheets] [--web-root target/v1-game-web] [--cook target/debug/thrum-cook] [--assets-source examples/v1-game/assets/showcase] [--chrome /path/to/Chrome] [--output tmp/new-run] [--timeout-ms 90000]\nRequires Node 24+, an already-built game, and this Mac\'s Apple M3 Max/Metal Chrome. Controls checks manual pause with ongoing RAF; tabs switches real Chrome tabs and checks authority, input release and manual pause; params applies, explains and reloads a parameter file; visibility checks use the explicit hook, not tab hiding. Recovery uses the real Restore button. The retry case throws once during canvas configure and checks that a second click admits a new candidate. The acquire case throws once after configure and checks recovery on the same candidate. Sky reflections saves nine paused phases and 24 camera/Sun samples; valley repeats them on the cooked valley served by thrum-cook; valley-recovery runs device recovery with that valley attached; valley-late-attach holds the valley requests until the device is lost, then proves the attach made no GPU call on the lost device and the valley draws on the replacement; material reloads a WGSL hook on that valley (valid, refused, and outstanding across a destroyed device) and records contended frame intervals around the valid reload; it needs the development page (web/build.sh --dev), so all leaves it out. material-disabled loads the default page with ?material and proves it starts no material work. Field qualifies the 100,513-instance flythrough with Frustum camera culling; field-direct and field-occlusion qualify it with Direct and Occlusion for a paired comparison; field-oracle pauses three fresh pages and compares Frustum and Occlusion captures with Direct byte for byte. Route launches one fresh page per checked-in examples/v1-game/params/showcase-*.params.json preset with the cooked valley, after requiring the web root to ship each byte for byte and no others; it proves the preset applied and the valley drew, brackets navigation to the first observed cooked draw on the page clock, and captures the paused canvas. Moving-route (not in all) loads route.html with the checked-in examples/v1-game/routes/moving-v1.json against the served cooked store it names, captures the presented canvas at each checkpoint hold and saves the page\'s per-tick record; moving-route-controls runs its negative controls, one fresh page each: hidden at start, hidden mid-route, a clamped timestamp, refused edits plus a performance-stamped frame, a canvas resize, an undeclared second cooked generation (each must end in its named refusal), and phase 0.1 for the comparator. The other cases make no timing claim.'); return; }
+  if (!args) { console.log('node scripts/check_v1_browser.mjs [--case all|effect-state|effect-tick|effect-simulate-draw|shipping-boundary|normal|pause|resize|overload|input|controls|tabs|params|device-loss|late-device-loss|device-recovery|device-recovery-retry|device-recovery-acquire|sky-reflections|valley|valley-recovery|valley-late-attach|material|material-disabled|field|field-direct|field-occlusion|field-oracle|route|moving-route|moving-route-controls|g4-route|no-compile|clouds-first-frame|clouds-local-volumes|clouds-state|clouds-placed|clouds-controls|clouds-ground-controls|sprite-sheets|taau-reveal|taau-light] [--web-root target/v1-game-web] [--cook target/debug/thrum-cook] [--assets-source examples/v1-game/assets/showcase] [--chrome /path/to/Chrome] [--output tmp/new-run] [--timeout-ms 90000]\nRequires Node 24+, an already-built game, and this Mac\'s Apple M3 Max/Metal Chrome. Controls checks manual pause with ongoing RAF; tabs switches real Chrome tabs and checks authority, input release and manual pause; params applies, explains and reloads a parameter file; visibility checks use the explicit hook, not tab hiding. Recovery uses the real Restore button. The retry case throws once during canvas configure and checks that a second click admits a new candidate. The acquire case throws once after configure and checks recovery on the same candidate. Sky reflections saves nine paused phases and 24 camera/Sun samples; valley repeats them on the cooked valley served by thrum-cook; valley-recovery runs device recovery with that valley attached; valley-late-attach holds the valley requests until the device is lost, then proves the attach made no GPU call on the lost device and the valley draws on the replacement; material reloads a WGSL hook on that valley (valid, refused, and outstanding across a destroyed device) and records contended frame intervals around the valid reload; it needs the development page (web/build.sh --dev), so all leaves it out. material-disabled loads the default page with ?material and proves it starts no material work. Field qualifies the 100,513-instance flythrough with Frustum camera culling; field-direct and field-occlusion qualify it with Direct and Occlusion for a paired comparison; field-oracle pauses three fresh pages and compares Frustum and Occlusion captures with Direct byte for byte. Route launches one fresh page per checked-in examples/v1-game/params/showcase-*.params.json preset with the cooked valley, after requiring the web root to ship each byte for byte and no others; it proves the preset applied and the valley drew, brackets navigation to the first observed cooked draw on the page clock, and captures the paused canvas. Moving-route (not in all) loads route.html with the checked-in examples/v1-game/routes/moving-v1.json against the served cooked store it names, captures the presented canvas at each checkpoint hold and saves the page\'s per-tick record; moving-route-controls runs its negative controls, one fresh page each: hidden at start, hidden mid-route, a clamped timestamp, refused edits plus a performance-stamped frame, a canvas resize, an undeclared second cooked generation (each must end in its named refusal), and phase 0.1 for the comparator. The other cases make no timing claim.'); return; }
   if (Number(process.versions.node.split('.')[0]) < 24 || typeof WebSocket !== 'function') throw new Error('Node 24+ with builtin WebSocket is required');
   if (args.case === 'sprite-sheets') {
     if (args.cook === 'target/debug/thrum-cook') {
@@ -2667,9 +2669,10 @@ async function main() {
   if (args.case === 'effect-after-opaque' || args.case === 'all') {
     execFileSync(process.execPath, ['--test', 'scripts/test_browser_capture_upload.mjs'], { cwd: repo, stdio: 'inherit' });
   }
+  const taauOnly = taauCases.includes(args.case);
   // Default checks must work in a clean verifier checkout and use the current sources.
   // Explicit web roots remain caller-owned (including the development page).
-  if (args['web-root'] === 'target/v1-game-web') {
+  if (!taauOnly && args['web-root'] === 'target/v1-game-web') {
     const proving = !['material-disabled', 'shipping-boundary'].includes(args.case);
     execFileSync('sh', ['examples/v1-game/web/build.sh', ...(proving ? ['--proving'] : [])],
       { cwd: repo, env: { ...process.env, CARGO_TARGET_DIR: 'target', RUSTC_WRAPPER: '' }, stdio: 'inherit' });
@@ -2682,8 +2685,11 @@ async function main() {
   if (args.case === 'content-edits' && args.cook === 'target/debug/thrum-cook') {
     execFileSync('cargo', ['build', '--locked', '--offline', '-p', 'thrum-cook'], { cwd: repo, stdio: 'inherit' });
   }
-  const directory = await fs.realpath(path.resolve(repo, args['web-root']));
-  const files = await assets(directory);
+  const directory = taauOnly ? null : await fs.realpath(path.resolve(repo, args['web-root']));
+  const fixturePage = Buffer.from('<!doctype html><title>TAAU fixture</title>');
+  const files = taauOnly
+    ? new Map([['/index.html', { bytes: fixturePage, type: 'text/html', sha256: sha(fixturePage) }]])
+    : await assets(directory);
   if (args.case === 'interface-modal') {
     const bytes = await fs.readFile(path.join(directory, 'interface-input.js'));
     files.set('/interface-input.js', { bytes, type: 'text/javascript', sha256: sha(bytes) });
@@ -2767,7 +2773,7 @@ async function main() {
     // `all` checks the default page; `material` needs the development page, so it runs on its own.
     const modes = [];
     // The moving route is its own run: it needs route.html and makes a separate evidence record.
-    for (const mode of args.case === 'all' ? cases.filter(mode => mode !== 'rain' && mode !== 'mesh-rows' && mode !== 'material' && mode !== 'shipping-boundary' && mode !== 'sprites-2d-cost' && mode !== 'sprites-crisp' && mode !== 'sprite-sheets' && mode !== 'route-diagnostic' && mode !== 'no-compile' && mode !== 'scale' && mode !== 'g4-route' && mode !== 'governor' && !mode.startsWith('interface-') && !mode.startsWith('sprites-field') && !mode.startsWith('moving-route') && !mode.startsWith('environment-') && !mode.startsWith('exit-')) : [args.case]) {
+    for (const mode of args.case === 'all' ? cases.filter(mode => mode !== 'rain' && mode !== 'mesh-rows' && mode !== 'material' && mode !== 'shipping-boundary' && mode !== 'sprites-2d-cost' && mode !== 'sprites-crisp' && mode !== 'sprite-sheets' && mode !== 'route-diagnostic' && mode !== 'no-compile' && mode !== 'scale' && mode !== 'g4-route' && mode !== 'governor' && !mode.startsWith('interface-') && !mode.startsWith('sprites-field') && !mode.startsWith('moving-route') && !mode.startsWith('environment-') && !mode.startsWith('exit-') && !taauCases.includes(mode)) : [args.case]) {
       modes.push(...(mode === 'moving-route-controls' ? Object.keys(movingControls).map(control => `moving-route-${control}`) : mode === 'field-oracle' ? ['field-oracle-direct', 'field-oracle-frustum', 'field-oracle-occlusion'] : mode === 'route' || mode === 'exit-stops' ? (await routeStops(files, directory)).map(stop => mode === 'exit-stops' ? stop.replace(/^route-/, 'exit-stop-') : stop) : [mode]));
     }
     if (modes.some(mode => mode === 'scale' || mode === 'g4-route' || mode === 'no-compile' || mode.startsWith('moving-route'))) {
@@ -2787,7 +2793,8 @@ async function main() {
       }, output));
     }
     for (const mode of modes) {
-      if (mode === 'governor') results.push(await qualifyGovernor(cdp, serving.origin, output, files.get('/v1_game_bg.wasm')));
+      if (taauCases.includes(mode)) results.push(await qualifyTaau({ cdp, origin: serving.origin, output, mode, repo, timeout: args['timeout-ms'], waitFor }));
+      else if (mode === 'governor') results.push(await qualifyGovernor(cdp, serving.origin, output, files.get('/v1_game_bg.wasm')));
       else if (mode === 'extent') results.push(await qualifyExtent(cdp, serving.origin, output, args['timeout-ms'], files.get('/v1_game_bg.wasm')));
       else if (mode === 'shipping-boundary') results.push(await checkShippingBoundary(cdp, serving.origin, args['timeout-ms'], files.get('/v1_game_bg.wasm')));
       else if (mode === 'sprites-field' || mode === 'sprites-field-cost') results.push(await qualifySpriteField({
@@ -2917,7 +2924,7 @@ async function main() {
       });
     }
     catch (error) { failure = failure ? new AggregateError([failure, error], 'Qualification and cleanup failed') : error; }
-    await fs.writeFile(path.join(output, 'run.json'), JSON.stringify({ chrome_shutdown: { exit_code: child?.exitCode, signal: child?.signalCode, ...shutdown }, passed: !failure, results, artifacts: Object.fromEntries([...files].map(([name, value]) => [name, value.sha256])), error: failure ? String(failure) : undefined, scope: 'Actual built game; headless Apple M3 Max/Metal WebGPU function only; no timing/cadence claim' }, null, 2));
+    await fs.writeFile(path.join(output, 'run.json'), JSON.stringify({ chrome_shutdown: { exit_code: child?.exitCode, signal: child?.signalCode, ...shutdown }, passed: !failure, results, artifacts: Object.fromEntries([...files].map(([name, value]) => [name, value.sha256])), error: failure ? String(failure) : undefined, scope: taauOnly ? 'Production TAAU compute shader on procedural inputs; hardware Chrome readback, not a game or timing capture' : 'Actual built game; headless Apple M3 Max/Metal WebGPU function only; no timing/cadence claim' }, null, 2));
   }
   if (failure) throw failure;
   console.log(`PASS ${results.length} case(s); artifacts: ${output}`);

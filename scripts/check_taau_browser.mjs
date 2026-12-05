@@ -1,0 +1,241 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+
+export const taauCases = ['taau-reveal', 'taau-light'];
+
+export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, waitFor }) {
+  // The same WGSL and record declarations included by the engine's shader registry.
+  const source = path.join(repo, 'crates/thrum-render/src');
+  const code = (await Promise.all(['records/reconstruction.wgsl', 'records/exposure.wgsl',
+    'synthetic/taau.wgsl'].map(file => fs.readFile(path.join(source, file), 'utf8')))).join('\n');
+  const { targetId } = await cdp.call('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp.call('Target.attachToTarget', { targetId, flatten: true });
+  try {
+    await cdp.call('Page.navigate', { url: origin }, sessionId);
+    await waitFor(async () => (await cdp.call('Runtime.evaluate', {
+      expression: 'document.title', returnByValue: true,
+    }, sessionId)).result.value === 'TAAU fixture', 10000, 'secure TAAU fixture page');
+    const reply = await cdp.call('Runtime.evaluate', {
+      expression: `(${runFixtures})(${JSON.stringify(code)},${mode === 'taau-reveal'})`,
+      awaitPromise: true, returnByValue: true,
+    }, sessionId, timeout);
+    if (reply.exceptionDetails) throw new Error(JSON.stringify(reply.exceptionDetails));
+    const record = {
+      case: mode, target: 'chrome-webgpu',
+      commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(),
+      shader: createHash('sha256').update(code).digest('hex'),
+      ...reply.result.value,
+    };
+    await fs.writeFile(path.join(output, `${mode}.json`), JSON.stringify(record, null, 2));
+    if (record.failures.length) throw new Error(`${record.failures.join('; ')} (see ${output})`);
+    return { case: mode, target: record.target, commit: record.commit, shader: record.shader, runs: record.runs.length };
+  } finally { await cdp.call('Target.closeTarget', { targetId }); }
+}
+
+// Runs in Chrome, with the production pass driving its own ping-pong colour
+// and depth. The only other pass is a procedural jittered opaque input.
+async function runFixtures(code, reveal) {
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter || adapter.info.isFallbackAdapter || adapter.info.vendor !== 'apple') {
+    throw new Error('Hardware Apple WebGPU adapter required');
+  }
+  const d = await adapter.requestDevice({ requiredFeatures: ['float32-filterable'] });
+  const T = GPUTextureUsage, B = GPUBufferUsage;
+  const draw = 32;
+  const halton = (i, b) => {
+    let v = 0, w = 1;
+    for (let n = i % 32 + 1; n > 0; n = Math.floor(n / b)) { w /= b; v += (n % b) * w; }
+    return v - .5;
+  };
+  const phases = Array.from({ length: 32 }, (_, i) => [halton(i, 2), halton(i, 3)]);
+  const cases = reveal ? [
+    ['broad', 'all(abs(p-vec2f(16.)) < vec2f(8.))'],
+    ['2x2', 'all(abs(p-vec2f(17.)) < vec2f(1.))'],
+    ['upright', 'abs(p.x-16.5) < .5 && abs(p.y-16.) < 10.'],
+    ['beam', 'abs(p.y-16.5) < .5 && abs(p.x-16.) < 10.'],
+    ['diagonal-forward', 'abs(p.x-p.y) < .5 && abs(p.y-16.) < 10.'],
+    ['diagonal-back', 'abs(p.x+p.y-33.) < .5 && abs(p.y-16.) < 10.'],
+    ['inclined-1:4', 'abs(p.x-(16.5+.25*(p.y-16.5))) < .5 && p.y>5. && p.y<27.'],
+    ['adjacent-post', 'abs(p.x-16.5) < .5 && abs(p.y-16.) < 10.'],
+  ].map(([name, shape]) => ({ name, shape })) : [
+    { name: 'flat', depth: '.30', tint: '.85,.055,.01' },
+    { name: 'incline', depth: '.30 + dot(p/32.-.5,vec2f(.26,-.16))', tint: '.85,.055,.01' },
+    { name: 'step', depth: 'select(.30,.45,p.x < 16.5)', tint: '.85,.055,.01' },
+    { name: 'warm-corner', depth: '.30+.025*abs(p.x-16.5)', tint: '.85,.055,.01' },
+    { name: 'cool-corner', depth: '.30+.025*abs(p.x-16.5)', tint: '.015,.15,.85' },
+  ];
+  const texture = (n, format, usage) => d.createTexture({ size: [n, n], format, usage });
+  const uniform = size => d.createBuffer({ size, usage: B.UNIFORM | B.COPY_DST });
+  const module = async src => {
+    const shader = d.createShaderModule({ code: src });
+    const errors = (await shader.getCompilationInfo()).messages.filter(m => m.type === 'error');
+    if (errors.length) throw new Error(errors.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('\n'));
+    return shader;
+  };
+  const pipelines = [];
+  for (const selection of [0, 1]) {
+    const shader = await module(`const MAX_FINITE_HALF=65504.0; const RECONSTRUCTION_WORKGROUP_EDGE=8u;
+const STATIONARY_COVERAGE=${selection}u;\n${code}`);
+    pipelines.push(await d.createComputePipelineAsync({
+      layout: 'auto', compute: { module: shader, entryPoint: 'reconstruct' },
+    }));
+  }
+  const runs = [], failures = [];
+  try {
+    for (const fixture of cases) {
+      const field = reveal ? `
+        let removed = frame.z != 0. && (${fixture.shape});
+        let post = ${fixture.name === 'adjacent-post'
+          ? 'abs(p.x-17.5) < .5 && abs(p.y-16.) < 12.' : 'false'};
+        return Surface(vec4f(select(vec3f(0,0,1),vec3f(1,0,0),removed),1.), select(.2,.8,removed || post));
+      ` : `
+        let lamp = vec2f(frame.z,16.5);
+        let light = 1.-smoothstep(4.,8.,distance(p,lamp));
+        return Surface(vec4f(vec3f(.15)+light*vec3f(${fixture.tint}),1.),${fixture.depth});
+      `;
+      const scene = await module(`
+        @group(0) @binding(0) var<uniform> frame: vec4f;
+        @vertex fn vertex(@builtin(vertex_index) n:u32)->@builtin(position) vec4f {
+          return vec4f(array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3))[n],.5,1.);
+        }
+        struct Surface { @location(0) rgb: vec4f, @builtin(frag_depth) depth: f32 }
+        @fragment fn fragment(@builtin(position) pos:vec4f)->Surface {
+          let p=pos.xy-frame.xy;
+          ${field}
+        }
+      `);
+      const raster = await d.createRenderPipelineAsync({
+        layout: 'auto', vertex: { module: scene, entryPoint: 'vertex' },
+        fragment: { module: scene, entryPoint: 'fragment', targets: [{ format: 'rgba16float' }] },
+        depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' },
+      });
+      for (const side of [32, 64]) for (const arm of ['spatial', 'stock', 'selected']) {
+        const selected = arm === 'selected';
+        const pipe = pipelines[Number(selected)];
+        const col = texture(draw, 'rgba16float', T.RENDER_ATTACHMENT | T.TEXTURE_BINDING);
+        const z = texture(draw, 'depth32float', T.RENDER_ATTACHMENT | T.TEXTURE_BINDING);
+        const motion = texture(draw, 'rg16float', T.TEXTURE_BINDING);
+        const reactive = texture(draw, 'r8unorm', T.TEXTURE_BINDING);
+        const out = texture(side, 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
+        const pair = (n, format) => [0, 1].map(() => texture(n, format, T.STORAGE_BINDING | T.TEXTURE_BINDING));
+        const H = pair(side, 'rgba16float'), Z = [0, 1].map(() =>
+          texture(draw, 'r32float', T.STORAGE_BINDING | T.TEXTURE_BINDING | T.COPY_SRC));
+        const postDepth = fixture.name === 'adjacent-post'
+          ? d.createBuffer({ size: 8, usage: B.COPY_DST | B.MAP_READ }) : null;
+        const params = uniform(240), exposure = uniform(32), frame = uniform(16);
+        const read = d.createBuffer({ size: side * side * 8, usage: B.COPY_DST | B.MAP_READ });
+        d.queue.writeBuffer(exposure, 0, new Float32Array([1, 1, 1, 1, 0, 0, 0, 0]));
+        const views = [col, z, motion, reactive, out, ...H, ...Z].map(t => t.createView());
+        const groups = [0, 1].map(i => {
+          const v = [...views.slice(0, 4), views[5 + i], views[7 + i], views[4], views[6 - i], views[8 - i]];
+          const entries = v.map((resource, binding) => ({ binding, resource }));
+          [params, exposure, exposure].forEach((buffer, k) => entries.push({ binding: k + 9, resource: { buffer } }));
+          return d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries });
+        });
+        const sceneGroup = d.createBindGroup({
+          layout: raster.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: frame } }],
+        });
+        const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+        const inverse = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0];
+        const reset = reveal ? 48 : 27;
+        const frames = [];
+        const everLit = new Uint8Array(side * side);
+        for (let i = 0; i <= reset; i++) {
+          const valid = i > 0 && i < reset && arm !== 'spatial';
+          const jitter = phases[i % 32], previous = phases[(i + 31) % 32];
+          const lamp = 16.5 + Math.max(0, i - 2) * 2;
+          d.queue.writeBuffer(frame, 0, new Float32Array([...jitter, reveal ? Number(i < 39) : lamp, 0]));
+          d.queue.writeBuffer(params, 0, new Float32Array([
+            ...inverse, ...I, ...I, Number(valid), 1, draw, draw, ...jitter, ...previous, draw, draw, 0, 0,
+          ]));
+          const enc = d.createCommandEncoder();
+          const scenePass = enc.beginRenderPass({
+            colorAttachments: [{ view: views[0], loadOp: 'clear', clearValue: [0, 0, 0, 1], storeOp: 'store' }],
+            depthStencilAttachment: { view: views[1], depthLoadOp: 'clear', depthClearValue: 0, depthStoreOp: 'store' },
+          });
+          scenePass.setPipeline(raster);
+          scenePass.setBindGroup(0, sceneGroup);
+          scenePass.draw(3);
+          scenePass.end();
+          const resolve = enc.beginComputePass();
+          resolve.setPipeline(pipe);
+          resolve.setBindGroup(0, groups[i % 2]);
+          resolve.dispatchWorkgroups(side / 8, side / 8);
+          resolve.end();
+          enc.copyTextureToBuffer({ texture: out }, { buffer: read, bytesPerRow: side * 8 }, [side, side, 1]);
+          if (postDepth) {
+            enc.copyTextureToBuffer({ texture: Z[1 - i % 2], origin: [16, 16] },
+              { buffer: postDepth }, [2, 1, 1]);
+          }
+          d.queue.submit([enc.finish()]);
+          await read.mapAsync(GPUMapMode.READ);
+          const pixels = new Float16Array(read.getMappedRange());
+          let lit = 0, assessed = 0, vacated = 0, wrong = 0, maxError = 0, peak = 0;
+          for (let k = 0; k < side * side; k++) {
+            const r = pixels[4 * k], g = pixels[4 * k + 1], b = pixels[4 * k + 2];
+            if (![r, g, b].every(Number.isFinite)) throw new Error('Non-finite TAAU readback');
+            const err = reveal ? Math.max(r, g, Math.abs(b - 1)) :
+              Math.max(Math.abs(r - .15), Math.abs(g - .15), Math.abs(b - .15));
+            if (reveal) {
+              if (i < 39 && r > .08) lit++;
+              if (i >= 39) assessed++;
+            } else {
+              const x = (k % side + .5) * draw / side, y = (Math.floor(k / side) + .5) * draw / side;
+              const distance = Math.hypot(x - lamp, y - 16.5);
+              // Union of each current shader tap's support, including its
+              // phase offset. Never require neutrality where a tap can see light.
+              const px = Math.floor(x), py = Math.floor(y);
+              let inSupport = false;
+              for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                const sx = Math.max(0, Math.min(31, px + dx)) + .5 - jitter[0];
+                const sy = Math.max(0, Math.min(31, py + dy)) + .5 - jitter[1];
+                inSupport ||= Math.hypot(sx - lamp, sy - 16.5) < 8;
+              }
+              if (distance < 3) { peak = Math.max(peak, err); if (err > .20) lit++; }
+              if (distance < 7) everLit[k] = 1;
+              if (!inSupport) { assessed++; vacated += everLit[k]; }
+              else continue;
+            }
+            if (!reveal || i >= 39) { maxError = Math.max(maxError, err); if (err > .001) wrong++; }
+          }
+          read.unmap();
+          let depth;
+          if (postDepth) {
+            await postDepth.mapAsync(GPUMapMode.READ);
+            depth = Array.from(new Float32Array(postDepth.getMappedRange()));
+            postDepth.unmap();
+          }
+          frames.push({ i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth });
+        }
+        const check = (condition, name) => { if (!condition) failures.push(`${fixture.name}/${side}/${arm}: ${name}`); };
+        check(frames.length === reset + 1 && !frames[reset].valid, 'missing sequence/reset');
+        if (reveal) {
+          check(new Set(frames.slice(0, 39).map(f => f.jitter.join(','))).size === 32
+            && frames.slice(0, 39).every(f => f.lit > 0), 'foreground or jitter warmup missing');
+          if (postDepth) {
+            // In this inverse projection linear depth is 1/raster depth.
+            // Verify the blue post actually remains at the removed red
+            // pole's original depth, rather than a second patch of wall.
+            const atDepth = (z, expected) => Math.abs(z - expected) < .001;
+            check(frames.slice(0, 39).every(f => f.depth.every(z => atDepth(z, 1.25)))
+              && frames.slice(39).every(f => atDepth(f.depth[0], 5) && atDepth(f.depth[1], 1.25)),
+            'adjacent post missing or at the wrong depth');
+          }
+          check(frames.slice(39, 48).every(f => f.assessed === side * side && f.wrong === 0),
+            'exposed wall contains stale colour on ' + frames.slice(39, 48).filter(f => f.wrong).map(f => `${f.i} (${f.wrong})`).join(','));
+        } else {
+          check(frames.slice(2, 9).every(f => f.lit > 0), 'current lit footprint missing');
+          check(frames.slice(5, 10).some(f => f.vacated > 0 && f.lit > 0), 'no vacated pixels while light is moving');
+          check(frames.slice(1, reset).every(f => f.assessed > 0 && f.wrong === 0),
+            'vacated receiver contains stale radiance on ' + frames.slice(1, reset).filter(f => f.wrong).map(f => `${f.i} (${f.wrong})`).join(','));
+        }
+        runs.push({ fixture: fixture.name, draw, output: side, arm, frames });
+        [col, z, motion, reactive, out, ...H, ...Z, params, exposure, frame, read].forEach(r => r.destroy());
+        postDepth?.destroy();
+      }
+    }
+    return { adapter: { vendor: adapter.info.vendor, architecture: adapter.info.architecture }, runs, failures };
+  } finally { d.destroy(); }
+}
