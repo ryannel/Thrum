@@ -95,6 +95,17 @@ fn cloud_weather(clouds: crate::CloudSelection) -> Result<thrum_cloud_model::Par
     Ok(parameters)
 }
 
+#[cfg(feature = "proving")]
+fn cloud_initial_time() -> Result<f64, String> {
+    match launch_value("THRUM_CLOUD_INITIAL_TIME") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| "THRUM_CLOUD_INITIAL_TIME must be signed weather seconds".to_owned()),
+        Err(std::env::VarError::NotPresent) => Ok(0.0),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 /// Apply optional launch quality settings through the prepared cloud controls.
 /// # Errors
 /// Refuses unsupported values or a scene without the requested cloud capability.
@@ -311,13 +322,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         #[cfg(feature = "proving")]
         cloud_sequence,
         #[cfg(feature = "proving")]
-        cloud_initial_time: match launch_value("THRUM_CLOUD_INITIAL_TIME") {
-            Ok(value) => value
-                .parse()
-                .map_err(|_| "THRUM_CLOUD_INITIAL_TIME must be signed weather seconds")?,
-            Err(std::env::VarError::NotPresent) => 0.0,
-            Err(error) => return Err(error.to_string()),
-        },
+        cloud_initial_time: cloud_initial_time()?,
         clouds,
         reconstruction: selected_reconstruction(launch_value("THRUM_RECONSTRUCTION").as_deref())?,
         #[cfg(feature = "proving")]
