@@ -1183,7 +1183,7 @@
     {
       "id": "WP25",
       "name": "A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP25.1",
