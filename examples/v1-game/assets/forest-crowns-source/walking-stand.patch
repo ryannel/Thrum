@@ -1,0 +1,67 @@
+diff --git a/examples/v1-game/src/vegetation.rs b/examples/v1-game/src/vegetation.rs
+index 091c26f6f..446d33325 100644
+--- a/examples/v1-game/src/vegetation.rs
++++ b/examples/v1-game/src/vegetation.rs
+@@ -36,9 +36,13 @@ pub(crate) fn prepare(
+         "geometry" => false,
+         _ => return Err("vegetation path must be cutout, geometry or off".into()),
+     };
+-    let plants: Plantings =
++    let mut plants: Plantings =
+         serde_json::from_str(include_str!("../assets/vegetation/plantings.json"))
+             .map_err(|error| error.to_string())?;
++    // Retain every planting transform from the walking stand. Only these two
++    // specimens use the restored walking crown delivery.
++    let shoulder = plants.trees.remove(3);
++    let spruce = plants.trees.remove(0);
+     let material = |base_colour, roughness| CookedMaterial {
+         base_colour,
+         roughness,
+@@ -56,6 +60,47 @@ pub(crate) fn prepare(
+             .material(material([1., 1., 1., 1.], 0.94))
+     }));
+     if mode != "off" {
++        for (crown, plant) in [("close-spruce", spruce), ("shoulder-fir", shoulder)] {
++            let crown_cells = cells(&[plant]);
++            let instances = crown_cells.into_values().next().expect("single planting");
++            for (part, colour, wind_mask, alpha) in [
++                (
++                    "wood",
++                    "crown-bark".to_string(),
++                    "crown-wood-wind".to_string(),
++                    false,
++                ),
++                if cutout {
++                    (
++                        "cutout",
++                        format!("{crown}-cutout"),
++                        format!("{crown}-cutout-wind"),
++                        true,
++                    )
++                } else {
++                    (
++                        "geometry",
++                        format!("{crown}-geometry"),
++                        format!("{crown}-geometry-wind"),
++                        false,
++                    )
++                },
++            ] {
++                draws.push(
++                    MeshPlacement::new(
++                        format!("meshes/{crown}-{part}"),
++                        format!("textures/{colour}"),
++                    )
++                    .material(material([1., 1., 1., 1.], 0.84))
++                    .foliage(FoliageBatch {
++                        wind_mask: format!("textures/{wind_mask}"),
++                        wind,
++                        cutout: alpha,
++                        instances: instances.clone(),
++                    }),
++                );
++            }
++        }
+         for (mesh, texture, mask, alpha, plants, colour) in [
+             (
+                 "conifer-wood",
