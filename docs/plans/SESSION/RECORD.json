@@ -1280,7 +1280,33 @@
         "task": "GAME-SDK WP5 needs something no plan provides yet. The builder wrote: SESSION needs a planner-approved seat limit at the",
         "at": "2026-12-05T07:08:06Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "5d9a41efcb084ba27e08658e46553e9a8c4abc14",
+        "checked": "5d9a41efcb084ba27e08658e46553e9a8c4abc14",
+        "at": "2026-12-05T08:44:23Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 171802,
+          "cached": 29540608,
+          "output": 30445,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 171802,
+          "cached": 29540608,
+          "output": 30445,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

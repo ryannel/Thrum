@@ -861,7 +861,7 @@
     {
       "id": "WP9",
       "name": "A host refuses a new player at the game\u2019s limit and keeps a returning player\u2019s slot",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Mechanism 9\u2019s existing negotiation and reconnect behavior, exercised through the host and client in virtual time.",
       "items": [
         {
