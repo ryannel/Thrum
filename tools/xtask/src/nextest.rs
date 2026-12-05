@@ -496,7 +496,7 @@ pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::{ffi::OsStr, path::Path};
+    use std::path::Path;
 
     use super::{nextest_command, serial_args};
 
@@ -519,11 +519,11 @@ mod tests {
             let command = nextest_command(store, profile, args, retry).unwrap();
             for name in ["CARGO_BUILD_BUILD_DIR", "CARGO_TARGET_DIR"] {
                 let expected =
-                    expected.then_some(Some(OsStr::new("workspace/target/nextest-cargo")));
+                    expected.then_some(Some(Path::new("workspace/target/nextest-cargo")));
                 assert_eq!(
                     command
                         .get_envs()
-                        .find_map(|(key, value)| (key == name).then_some(value)),
+                        .find_map(|(key, value)| (key == name).then_some(value.map(Path::new))),
                     expected,
                     "{profile} {name}"
                 );
