@@ -50,23 +50,12 @@ fn history_at(p: vec2<f32>) -> vec4<f32> {
     // YCoCg neighbourhood clipping bounds the cubic's negative-lobe overshoot.
     return centre+difference;
 }
-// The private R32 history can spare two mantissa bits for consecutive
-// coverage at this draw texel. Keep zero exactly zero (the sky sentinel).
-const DEPTH_AGE_MASK: u32 = 3u;
-const PERSISTENT_DEPTH_AGE: u32 = 2u; // Three accepted raster phases.
-fn unpack_depth(packed: f32) -> f32 {
-    if STATIONARY_COVERAGE == 0u { return packed; }
-    return bitcast<f32>(bitcast<u32>(packed) & ~DEPTH_AGE_MASK);
-}
-fn depth_age(packed: f32) -> u32 {
-    return bitcast<u32>(packed) & DEPTH_AGE_MASK;
-}
 fn depth_at(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
     let base = vec2<i32>(floor(p));
-    let a = unpack_depth(textureLoad(previous_depth,bounded(base,extent),0).r);
-    let b = unpack_depth(textureLoad(previous_depth,bounded(base+vec2(1,0),extent),0).r);
-    let c = unpack_depth(textureLoad(previous_depth,bounded(base+vec2(0,1),extent),0).r);
-    let d = unpack_depth(textureLoad(previous_depth,bounded(base+vec2(1,1),extent),0).r);
+    let a = textureLoad(previous_depth,bounded(base,extent),0).r;
+    let b = textureLoad(previous_depth,bounded(base+vec2(1,0),extent),0).r;
+    let c = textureLoad(previous_depth,bounded(base+vec2(0,1),extent),0).r;
+    let d = textureLoad(previous_depth,bounded(base+vec2(1,1),extent),0).r;
     let depths = vec4(a,b,c,d);
     let f = fract(p);
     let weights = vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
@@ -108,116 +97,60 @@ fn history_round(value: f32, seed: u32) -> f32 {
     let random = f32(hash >> 8u)*(1.0/16777216.0);
     return select(lower,upper,random < (bounded_value-lower)/(upper-lower));
 }
-fn median3(v: vec3<f32>) -> f32 {
-    return max(min(v.x,v.y),min(max(v.x,v.y),v.z));
-}
-fn median9(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> f32 {
-    let mins = vec3(min(a.x,min(a.y,a.z)),min(b.x,min(b.y,b.z)),min(c.x,min(c.y,c.z)));
-    let maxes = vec3(max(a.x,max(a.y,a.z)),max(b.x,max(b.y,b.z)),max(c.x,max(c.y,c.z)));
-    return median3(vec3(max(mins.x,max(mins.y,mins.z)),
-        median3(vec3(median3(a),median3(b),median3(c))),min(maxes.x,min(maxes.y,maxes.z))));
-}
 fn world_at(p: vec2<i32>, depth_value: f32) -> vec4<f32> {
     let uv = (vec2<f32>(p)+vec2(0.5)-params.jitter.xy)/params.state.zw;
     let world_h = params.inverse*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),depth_value,1.0);
     return world_h/max(abs(world_h.w),1e-20)*sign(world_h.w);
 }
 
-// Bits 1..3 of rows 1..3 are the reconstruction footprint. Its guard
-// ring lets an end cap see the rest of a thin occluder. Reject only a
-// connected three-tap pattern that touches the reconstruction footprint.
-fn coherent_loss(rows: array<u32,5>) -> bool {
-    for (var y = 1; y <= 3; y++) {
-        let a = rows[y-1];
-        let b = rows[y];
-        let c = rows[y+1];
-        let straight = ((b << 1u) & (b >> 1u)) | (a & c)
-            | ((a << 1u) & (c >> 1u)) | ((a >> 1u) & (c << 1u));
-        if (b & straight & 14u) != 0u { return true; }
-    }
-    for (var y = 0; y < 4; y++) {
-        let a = rows[y];
-        let b = rows[y+1];
-        let a_right = a >> 1u;
-        let b_right = b >> 1u;
-        let three = (a & a_right & (b | b_right)) | (b & b_right & (a | a_right));
-        let inner = (a & select(14u,0u,y == 0)) | (b & select(14u,0u,y == 3));
-        if (three & (inner | (inner >> 1u))) != 0u { return true; }
-    }
-    return false;
+// The selected pass uses the existing colour-history allocation in two modes.
+// Positive alpha tags homogeneous colour with the surface's logarithmic
+// depth (zero denotes sky). Negative alpha tags coverage, not colour: RG
+// then holds the two layer depths. Never interpolate between these modes.
+fn depth_tag(z: f32) -> f32 {
+    return select(0.0,log2(max(z,1e-9))+32.0,z > 0.0);
 }
-
-fn lost_depth(at: vec2<i32>, extent: vec2<u32>, new_front: f32) -> bool {
-    if any(at < vec2(0)) || any(at >= vec2<i32>(extent)) { return false; }
-    let packed = textureLoad(previous_depth,at,0).r;
-    return depth_age(packed) >= PERSISTENT_DEPTH_AGE && unpack_depth(packed) < new_front;
+fn matches_depth(tag: f32, expected: f32) -> bool {
+    if tag <= 0.0 || expected <= 0.0 { return tag == 0.0 && expected == 0.0; }
+    // Compare in view units, allowing error from the fp16 logarithmic tag.
+    return abs(exp2(tag-32.0)-expected) <= max(0.01,0.025*expected);
 }
-
-fn lost_line_end(p: vec2<i32>, extent: vec2<u32>, front: f32, rows: array<u32,5>) -> bool {
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            if (rows[y+2] & (1u << u32(x+2))) == 0u { continue; }
-            // The ring already checks lines with their centre in the
-            // footprint. Follow a connected pair out through each end cap.
-            for (var dy = -1; dy <= 1; dy++) {
-                for (var dx = -1; dx <= 1; dx++) {
-                    let middle = vec2(x+dx,y+dy);
-                    if max(abs(middle.x),abs(middle.y)) != 2 { continue; }
-                    if (rows[middle.y+2] & (1u << u32(middle.x+2))) != 0u
-                        && lost_depth(p+middle+vec2(dx,dy),extent,front) {
-                        return true;
-                    }
-                }
+fn history_position(p: vec2<f32>, extent: vec2<u32>) -> bool {
+    return all(p >= vec2(0.0)) && all(p <= vec2<f32>(extent)-1.0);
+}
+fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec2<f32> {
+    if !history_position(p,extent) { return vec2(0.0); }
+    let base = vec2<i32>(floor(p));
+    let f = fract(p);
+    var amount = vec2(0.0);
+    for (var y = 0; y <= 1; y++) {
+        for (var x = 0; x <= 1; x++) {
+            let at = base+vec2(x,y);
+            let tap = textureLoad(history,bounded(at,extent),0);
+            if tap.a < 0.0 && matches_depth(tap.r,expected.x) && matches_depth(tap.g,expected.y) {
+                let w = mix(1.0-f.x,f.x,f32(x))*mix(1.0-f.y,f.y,f32(y));
+                amount += w*vec2(clamp(-tap.a-1.0,0.0,1.0),1.0);
             }
         }
     }
-    return false;
+    return amount;
 }
-
-// A jittered centre can alternate between opaque layers of an unchanged
-// footprint. Match the back surface and look for loss of the old
-// foreground. A sparse hit can come and go with jitter. Losing coherent
-// foreground coverage rejects its history.
-fn same_opaque_footprint(p: vec2<i32>, extent: vec2<u32>, current: vec3<f32>) -> bool {
-    var taps: array<vec3<f32>,3>;
-    var lost: array<u32,5>;
-    let new_front = current.x-max(0.01,0.01*current.x);
-    var far = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let at = p+vec2(x,y);
-            let packed = textureLoad(previous_depth,bounded(at,extent),0).r;
-            let z = unpack_depth(packed);
-            if z == 0.0 { return false; }
-            taps[y+1][x+1] = z;
-            let inside = all(at >= vec2(0)) && all(at < vec2<i32>(extent));
-            // Adjacent jitter phases can both hit an under-resolved edge.
-            // Require broader phase support before declaring its loss.
-            let persistent = depth_age(packed) >= PERSISTENT_DEPTH_AGE;
-            lost[y+2] |= select(0u,1u << u32(x+2),inside && persistent && z < new_front);
-            far = max(far,z);
+fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
+    let base = vec2<i32>(floor(p));
+    let f = fract(p);
+    var sum = vec4(0.0);
+    // Filter only colour owned by the projected surface. Taps that hold
+    // mixed coverage are metadata, and never enter the colour interpolant.
+    for (var y = 0; y <= 1; y++) {
+        for (var x = 0; x <= 1; x++) {
+            let tap = textureLoad(history,bounded(base+vec2(x,y),extent),0);
+            if matches_depth(tap.a,expected) {
+                let w = mix(1.0-f.x,f.x,f32(x))*mix(1.0-f.y,f.y,f32(y));
+                sum += w*vec4(tap.rgb,1.0);
+            }
         }
     }
-    let median = median9(taps[0],taps[1],taps[2]);
-    let back_matches = abs(current.z-far) <= max(0.01,0.01*current.z);
-    let current_tolerance = max(0.01,0.01*current.y);
-    let previous_tolerance = max(0.01,0.01*median);
-    // A newly sampled foreground is not a disocclusion. It leaves the
-    // back surface and the old median in range, even if it now has a majority.
-    if !back_matches || current.y > far+current_tolerance
-        || median < current.x-previous_tolerance || median > current.z+previous_tolerance {
-        return false;
-    }
-    if (lost[1] | lost[2] | lost[3]) == 0u { return true; }
-    if coherent_loss(lost) { return false; }
-    for (var y = -2; y <= 2; y++) {
-        for (var x = -2; x <= 2; x++) {
-            if max(abs(x),abs(y)) != 2 { continue; }
-            // Do not turn a single edge texel into a line by repeating it.
-            lost[y+2] |= select(0u,1u << u32(x+2),lost_depth(p+vec2(x,y),extent,new_front));
-        }
-    }
-    return !coherent_loss(lost) && !lost_line_end(p,extent,new_front,lost);
+    return sum;
 }
 
 fn curved_depth(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, front: f32,
@@ -253,7 +186,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var lower_rgb = vec3(1e30);
     var upper_rgb = vec3(-1e30);
     var has_sky_tap = false;
-    var local_luma: array<vec3<f32>,3>;
+    var local_colour: array<vec3<f32>,9>;
+    var local_weights: array<f32,9>;
     var local_depth: array<vec3<f32>,3>;
     var source = vec3(0.0);
     var source_weight = 0.0;
@@ -276,7 +210,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let c = ycocg(sample);
             low = min(low,c); high = max(high,c);
             if STATIONARY_COVERAGE != 0u {
-                local_luma[y+1][x+1] = c.x;
+                let index = (y+1)*3+x+1;
+                local_colour[index] = sample;
+                local_weights[index] = max(0.0,filter_weight);
                 local_depth[y+1][x+1] = z;
             }
         }
@@ -313,91 +249,95 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let support = depth_confidence(old_depth,expected,sky);
     let nominal_history_weight = 0.97;
     let disocclusion = textureLoad(reactive,p,0).r;
-    var weight = nominal_history_weight*support*(1.0-disocclusion);
-    // Only depth edges need coverage accumulation. On a continuous receiver
-    // the usual colour bounds follow translating lights and shadows instead.
-    // An isolated edge may miss the raster this phase, so its existing
-    // coverage can survive if the two depth footprints still support it.
-    var anchor = 0.0;
-    var coverage_blend = 0.0;
-    var relit = vec3(0.0);
-    var rejected_coverage = false;
-    if STATIONARY_COVERAGE != 0u && params.state.y != 0.0 && !has_sky_tap && disocclusion == 0.0 {
-        let motion_bound = max(abs(velocity),abs(textureLoad(motion,p,0).xy))/render_per_output;
-        // Motion is over the accepted submission interval, not one tick.
-        // Keep subpixel coverage through cadence variation and gradually
-        // hand it back to reprojection before a contour moves a quarter pixel.
-        let stability = 1.0-smoothstep(1.0/8.0,1.0/4.0,max(motion_bound.x,motion_bound.y));
-        if stability > 0.0 {
-            let retained = textureLoad(history,vec2<i32>(id.xy),0);
-            let near = abs((params.previous_view*world_at(nearest,front)).z);
-            let far = abs((params.previous_view*world_at(furthest,back)).z);
-            var supported = false;
-            if params.state.x != 0.0 && retained.a < 0.0 {
-                let median_z = median9(local_depth[0],local_depth[1],local_depth[2]);
-                let median = abs((params.previous_view*world_at(p,median_z)).z);
-                supported = same_opaque_footprint(p,extent,vec3(near,median,far));
-                rejected_coverage = !supported;
-            }
-            if supported || (far-near > max(0.01,0.01*far)
-                && curved_depth(local_depth[0],local_depth[1],local_depth[2],front,p,extent)) {
-                anchor = max(median9(local_luma[0],local_luma[1],local_luma[2]),0.001*luminance_scale);
-            }
-            if supported {
-                coverage_blend = stability;
-                relit = retained.rgb*(anchor/-retained.a);
+    let history_valid = params.state.x != 0.0 && history_position(previous,output_extent);
+    var weight = select(0.0,nominal_history_weight*support*(1.0-disocclusion),history_valid);
+    var retained = vec4(0.0);
+    var resolved = bounded_spatial;
+
+    let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
+        && curved_depth(local_depth[0],local_depth[1],local_depth[2],front,p,extent);
+    if opaque_edge {
+        let near_world = world_at(nearest,front);
+        let far_world = world_at(furthest,back);
+        let depths = abs(vec2((params.view*near_world).z,(params.view*far_world).z));
+        // Split in reciprocal depth, which is linear on the draw grid.
+        // All radiance comes from current taps of the two supported layers.
+        var f = vec4(0.0);
+        var b = vec4(0.0);
+        let split = 0.5*(front+back);
+        for (var y = 0; y < 3; y++) {
+            for (var x = 0; x < 3; x++) {
+                let i = 3*y+x;
+                let w = local_weights[i];
+                let tap = w*vec4(local_colour[i],1.0);
+                if local_depth[y][x] > split { f += tap; } else { b += tap; }
             }
         }
-    }
-    if params.state.x == 0.0 || rejected_coverage
-        || any(previous < vec2(0.0)) || any(previous > vec2<f32>(output_extent)-vec2(1.0)) {
-        weight = 0.0;
-    }
-    // With usable history, retain the raw jittered sample for the temporal box
-    // estimate. Spatial reconstruction supplies pixels without that support;
-    // applying it again to converged history broadens the reference footprint.
-    let current = mix(bounded_spatial,centre,select(0.0,weight/nominal_history_weight,same_grid));
-    var resolved = current;
-    if coverage_blend < 1.0 && (STATIONARY_COVERAGE == 0u || weight > 0.0) {
-        let rescaled = history_at(previous).rgb*(exposure.values.x/max(previous_exposure.values.x,1e-20));
+        let current_fraction = f.a/max(f.a+b.a,1e-20);
+        var fraction = current_fraction;
+        if f.a > 0.0 && b.a > 0.0 {
+            let background_velocity = textureLoad(motion,furthest,0).xy/render_per_output;
+            let foreground_velocity = velocity/render_per_output;
+            let disagreement = abs(background_velocity-foreground_velocity);
+            // A single stored fraction is meaningful only if both layers
+            // reproject to the same footprint and share valid visibility.
+            let coherence = 1.0-smoothstep(0.125,0.5,max(disagreement.x,disagreement.y));
+            let invalid = max(disocclusion,max(textureLoad(reactive,nearest,0).r,textureLoad(reactive,furthest,0).r));
+            if history_valid && params.state.y != 0.0 && coherence > 0.0 && invalid < 1.0 {
+                let predecessor = abs(vec2((params.previous_view*near_world).z,
+                    (params.previous_view*far_world).z));
+                let old = layer_history(output_pixel+mix(background_velocity,foreground_velocity,current_fraction),
+                    predecessor,output_extent);
+                fraction = mix(current_fraction,old.x/max(old.y,1e-20),
+                    nominal_history_weight*old.y*coherence*(1.0-invalid));
+            }
+            resolved = mix(b.rgb/b.a,f.rgb/f.a,fraction);
+        }
+        retained = vec4(depth_tag(depths.x),depth_tag(depths.y),0.0,-1.0-fraction);
+    } else {
+        var rescaled = vec3(0.0);
+        let storage_ratio = exposure.values.x/max(previous_exposure.values.x,1e-20);
+        if STATIONARY_COVERAGE == 0u {
+            rescaled = history_at(previous).rgb*storage_ratio;
+        } else if weight > 0.0 {
+            let own_motion = textureLoad(motion,p,0).xy/render_per_output;
+            let delta = abs(own_motion-velocity/render_per_output);
+            let position = output_pixel+own_motion;
+            if history_position(position,output_extent) {
+                let old = surface_history(position,select(expected,0.0,sky),output_extent);
+                rescaled = old.rgb/max(old.a,1e-20)*storage_ratio;
+                weight *= old.a*(1.0-smoothstep(0.125,0.5,max(delta.x,delta.y)));
+            } else { weight = 0.0; }
+        }
+        // With usable history, retain the native raster sample for the
+        // temporal box estimate. Newly uncovered pixels use the spatial filter.
+        let current = mix(bounded_spatial,centre,select(0.0,weight/nominal_history_weight,same_grid));
         let retained_ycocg = ycocg(rescaled);
         let bounded_ycocg = clamp(retained_ycocg,low,high);
-        // Preserve the exact value when clipping is unnecessary. A YCoCg round trip
-        // and weighted sum can otherwise lose a half-precision ULP on every frame.
+        // Rectify luminance and chroma independently. Drop confidence on
+        // coherent colour changes outside the current neighbourhood.
+        if STATIONARY_COVERAGE != 0u {
+            let change = abs(retained_ycocg-bounded_ycocg);
+            let deviation = max(change.x,max(change.y,change.z));
+            weight *= 1.0-smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
+        }
         let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
         let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
         let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
         resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
-    }
-    if coverage_blend > 0.0 {
-        // A native-sized held view accumulates its jittered raster samples
-        // directly, just like the normal same-grid path with valid history.
-        let coverage_sample = select(bounded_spatial,centre,same_grid);
-        let covered = mix(coverage_sample,relit,nominal_history_weight);
-        resolved = max(vec3(0.0),mix(resolved,covered,coverage_blend));
+        let seed = id.x+id.y*output_extent.x+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
+        let rounded = vec3(history_round(resolved.r,seed),history_round(resolved.g,seed+374761393u),history_round(resolved.b,seed+668265263u));
+        retained = vec4(rounded,select(exposure.values.x,depth_tag(select(abs((params.view*world).z),0.0,sky)),
+            STATIONARY_COVERAGE != 0u));
     }
     textureStore(output,vec2<i32>(id.xy),vec4(resolved,1.0));
-    let seed = id.x+id.y*output_extent.x+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
-    let retained_colour = vec3(history_round(resolved.r,seed),history_round(resolved.g,seed+374761393u),history_round(resolved.b,seed+668265263u));
-    textureStore(next_colour,vec2<i32>(id.xy),vec4(retained_colour,select(exposure.values.x,-anchor,anchor > 0.0)));
+    textureStore(next_colour,vec2<i32>(id.xy),retained);
     // Each invocation owns one output pixel and, inside the input rectangle,
     // one depth texel. The rest of the retained depth allocation is unreadable.
     if all(id.xy < extent) {
         let raster = vec2<i32>(id.xy);
         let z = textureLoad(depth,raster,0);
         let linear_depth = abs((params.view*world_at(raster,z)).z);
-        var stored_depth = select(linear_depth,0.0,z == 0.0);
-        if STATIONARY_COVERAGE != 0u && z != 0.0 {
-            var age = 0u;
-            if params.state.x != 0.0 && params.state.y != 0.0 {
-                let old = textureLoad(previous_depth,raster,0).r;
-                let old_depth = unpack_depth(old);
-                if old_depth > 0.0 && abs(linear_depth-old_depth) <= max(0.01,0.01*linear_depth) {
-                    age = min(depth_age(old)+1u,DEPTH_AGE_MASK);
-                }
-            }
-            stored_depth = bitcast<f32>((bitcast<u32>(linear_depth) & ~DEPTH_AGE_MASK) | age);
-        }
-        textureStore(next_depth,raster,vec4(stored_depth));
+        textureStore(next_depth,raster,vec4(select(linear_depth,0.0,z == 0.0)));
     }
 }
