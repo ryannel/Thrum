@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/TERRAIN/design-review.md",
-    "commit": "ad3ae57735f2b61a7abe260b31a4fac58e4983dd",
-    "hash": "65a41c10f13d26f15b7abb7e1a208667822a84bef17dfd01278f4199c8af9aa5",
+    "commit": "9192f19ea7d826d3bac2e88a0495f92a9621d51d",
+    "hash": "c6c1bfdc1bece91aa9fd06dc9e09d4679d64b698c39c07dcbd1b74a6fe0be599",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 71991,
-      "cached": 740096,
-      "output": 4216,
+      "input": 56893,
+      "cached": 636160,
+      "output": 3144,
       "turns": 1
     },
-    "at": "2026-12-05T09:05:27Z"
+    "at": "2026-12-05T14:09:49Z"
   },
   "work_packages": {
     "WP1": {
@@ -85,6 +85,29 @@
         "turns": 1
       },
       "at": "2026-12-05T08:45:56Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/TERRAIN/design-review-2.md",
+      "commit": "ad3ae57735f2b61a7abe260b31a4fac58e4983dd",
+      "hash": "65a41c10f13d26f15b7abb7e1a208667822a84bef17dfd01278f4199c8af9aa5",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 71991,
+        "cached": 740096,
+        "output": 4216,
+        "turns": 1
+      },
+      "at": "2026-12-05T09:05:27Z"
     }
   ]
 }
