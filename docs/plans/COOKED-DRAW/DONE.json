@@ -159,13 +159,13 @@
       "depends_on": [
         "CONTENT-LOOP:WP11"
       ],
-      "quality_bar": "Far Cry 5's roadside cliffs in Ubisoft's Terrain Rendering in Far Cry 5, for the scale of broken rock surfaces on steep slopes and the continuity of detail as the player moves away.",
+      "quality_bar": "Far Cry 5's roadside cliffs in Ubisoft's Terrain Rendering in Far Cry 5, for the scale of broken rock surfaces on steep slopes (lit cliffs beside trees, PDF page 122) and the continuity of detail as the player moves away.",
       "items": [
         {
           "id": "WP2.1",
-          "statement": "On native Mac, a cooked rock face shows directional relief at walking distance and stable shading as the detail recedes.",
+          "statement": "On native Mac, authored metres per repeat and relief strength independently control ridge spacing and directional shading on the cooked rock face. The relief stays attached and stable as it recedes.",
           "target": "mac-metal",
-          "inspect": "At normal size walk past the authored rock face, across its slope transition and away from it. 1. Does it read as weathered rock at the scale of the roadside cliffs in Far Cry 5? 2. In matched fixed views under two grazing Sun directions, do the lit and shaded sides of identifiable ridges change with the light and does that local response disappear with detail disabled? Keep the mesh, albedo and surface factors fixed. 3. In reconstructed motion do features stay attached across the slope and tile join and diminish without streaks, crawling highlights or a visible band? Record the resolved product and recipe, material samples, resident and upload bytes and capture-off frame times with load for the enabled and neutral walks.",
+          "inspect": "Walk past the authored face at normal size, cross the slope and tile join, then move away. 1. Does it read as weathered rock at the scale of the roadside cliffs in Far Cry 5? 2. In matched near views under two grazing Sun directions, do the lit and shaded sides of identifiable ridges change with the light, and does that local response disappear with detail disabled? Keep the mesh, albedo and surface factors fixed. 3. Use one of those near views with detail enabled. Starting from the recorded placement binding each time, double only metres per repeat, then separately lower only relief strength to a second positive value. Using the known span of the face along a projection axis, do repeats of the same ridge land one authored repeat apart in world metres at both scales? Does the second weaken relief at the original ridge positions? Record the authored values with the three views. 4. In reconstructed motion do features stay attached across the slope and tile join and diminish without streaks, crawling highlights or a visible band? Record the resolved product and recipe, material samples, resident and upload bytes and capture-off frame times with load for the enabled and neutral walks.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -173,9 +173,9 @@
         },
         {
           "id": "WP2.2",
-          "statement": "On hardware Chrome, a cooked rock face shows directional relief at walking distance and stable shading as the detail recedes.",
+          "statement": "On hardware Chrome, authored metres per repeat and relief strength independently control ridge spacing and directional shading on the cooked rock face. The relief stays attached and stable as it recedes.",
           "target": "chrome-webgpu",
-          "inspect": "At normal size walk past the authored rock face, across its slope transition and away from it. 1. Does it read as weathered rock at the scale of the roadside cliffs in Far Cry 5? 2. In matched fixed views under two grazing Sun directions, do the lit and shaded sides of identifiable ridges change with the light and does that local response disappear with detail disabled? Keep the mesh, albedo and surface factors fixed. 3. In reconstructed motion do features stay attached across the slope and tile join and diminish without streaks, crawling highlights or a visible band? Record the resolved product and recipe, material samples, resident and upload bytes and capture-off frame times with load for the enabled and neutral walks.",
+          "inspect": "Walk past the authored face at normal size, cross the slope and tile join, then move away. 1. Does it read as weathered rock at the scale of the roadside cliffs in Far Cry 5? 2. In matched near views under two grazing Sun directions, do the lit and shaded sides of identifiable ridges change with the light, and does that local response disappear with detail disabled? Keep the mesh, albedo and surface factors fixed. 3. Use one of those near views with detail enabled. Starting from the recorded placement binding each time, double only metres per repeat, then separately lower only relief strength to a second positive value. Using the known span of the face along a projection axis, do repeats of the same ridge land one authored repeat apart in world metres at both scales? Does the second weaken relief at the original ridge positions? Record the authored values with the three views. 4. In reconstructed motion do features stay attached across the slope and tile join and diminish without streaks, crawling highlights or a visible band? Record the resolved product and recipe, material samples, resident and upload bytes and capture-off frame times with load for the enabled and neutral walks.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -183,9 +183,9 @@
         },
         {
           "id": "WP2.3",
-          "statement": "The cooked surface changes the normal used for lighting only. Neutral placements keep their previous rendering and cost.",
+          "statement": "Shared lighting uses the enabled placement's hooked base colour, hooked roughness and detail normal together. Geometric inputs and neutral placements retain their existing behaviour.",
           "target": "mac-metal",
-          "ask": "Follow the enabled placement's normal into the shared direct, local and environment lighting and follow its geometric inputs to the shadow receiver and caster, depth and motion. Do only the lighting inputs take the perturbation? Compare fixed submitted neutral views with their pre-change equivalents, for both an ordinary material and a legacy factor hook. Are the pixels identical on each target, and do the neutral draw and shader use the existing resources with no added detail samples? Check an unbound neighbour in the enabled scene too.",
+          "ask": "Trace the shader selected for the hooked rock with detail enabled. Do that placement's hook-adjusted base colour and roughness reach shared lighting together with its perturbed normal? Follow the normal through direct, local and environment lighting. Do the shadow caster, receiver and bias, depth, motion and coverage still use the original geometric inputs? On Mac and hardware Chrome compare fixed submitted views for an ordinary neutral material and a neutral legacy hook against their pre-change equivalents, and check the unbound neighbour in the enabled scene. Do all three retain their previous pixels and use the existing neutral resources with no added detail samples?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

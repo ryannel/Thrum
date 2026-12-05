@@ -59,3 +59,8 @@
   [evidence](../../../.orchestrate/evidence/COOKED-DRAW/console-witness-handoff.md). No item or scope changed.
 
 - 2026-12-05 Added WP2 for slope-aligned, footprint-filtered lighting detail on cooked placements and an authored cliff witness on both forest targets. TERRAIN WP1 consumes it on the saved valley walks.
+
+- 2026-12-05 Revised WP2 after its [design review](../../../.orchestrate/evidence/COOKED-DRAW/design-review.md).
+  - Must Fix 1. The design connects placement-authored metres per repeat to projection coordinates and strength to the normal perturbation. WP2.1 and WP2.2 compare the original binding with two single-value edits in one fixed near view. The known face span establishes ridge spacing in metres, and the weaker positive strength shows reduced relief at the original ridge positions.
+  - Must Fix 2. WP2.3 traces the selected shader for one hooked placement with detail enabled. Its base colour, roughness and perturbed normal must reach shared lighting together. The neutral hook and unbound neighbour remain compatibility controls.
+  - Took the reference suggestion. PDF page 122 shows lit rock faces against trees for judging scale. Page 96 illustrates cliff tiling.
