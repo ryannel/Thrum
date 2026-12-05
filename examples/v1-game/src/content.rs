@@ -190,6 +190,14 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
     selected_setup_with_route(None)
 }
 
+fn exit_candidate(key: &str) -> Result<bool, String> {
+    match launch_value(key).as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("off") => Ok(false),
+        Ok("on") => Ok(true),
+        _ => Err(format!("{key} must be off or on")),
+    }
+}
+
 #[cfg_attr(
     feature = "proving",
     expect(
@@ -312,16 +320,8 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             Ok("on") => thrum_render::synthetic::DisplayOverlay::TracedGeometry,
             _ => return Err("THRUM_TRACED_VIEW must be off or on".to_owned()),
         },
-        exit_night_depth: match launch_value("THRUM_EXIT_NIGHT_DEPTH").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("off") => false,
-            Ok("on") => true,
-            _ => return Err("THRUM_EXIT_NIGHT_DEPTH must be off or on".into()),
-        },
-        exit_low_sun_continuity: match launch_value("THRUM_EXIT_LOW_SUN_CONTINUITY").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("off") => false,
-            Ok("on") => true,
-            _ => return Err("THRUM_EXIT_LOW_SUN_CONTINUITY must be off or on".into()),
-        },
+        exit_night_depth: exit_candidate("THRUM_EXIT_NIGHT_DEPTH")?,
+        exit_low_sun_continuity: exit_candidate("THRUM_EXIT_LOW_SUN_CONTINUITY")?,
         sun_shadow_profile: None,
         #[cfg(feature = "proving")]
         sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
