@@ -484,3 +484,7 @@
 
 - 2026-12-05 The [owner’s forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) asks for “So a proper show case of what our engine can do?” Added WP15, WP16, WP17 for the running forest.
 - 2026-12-05 The owner asked for “Then being able to time lapse, etc.” WP16 now follows the same viewer edits from sunset through rain to dawn on both hosts, including the river, bank and animals across the hour jump.
+
+- 2026-12-05 Design review, Must Fix 1. WP15.1 and WP15.2 judge the sunset walk on Mac and Chrome, from the flowing riffle at the shaded bank to stable crowns and layers of ridge through mist. WP16 introduces the deer and birds and WP17 judges their motion in the finished forest.
+- 2026-12-05 Design review, Must Fix 2. WP15.3 traces both clean launches from the external selection through the public loader to the pinned forest manifest. Each running viewer must show that its loaded products match the content hashes declared for its target.
+- 2026-12-05 Took both handoff suggestions. WP8 identifies the threshold-comparison build so the retake can distinguish it from the historical result. WP17 checks Chrome frame attribution before booking the quiet sitting so a repeated canvas frame can be recognised during qualification.

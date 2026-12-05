@@ -79,7 +79,7 @@ Apple sunset differences that survive comparison to the prior checkpoint. Compar
 reviewed renderer change at matching stops. Once the full frames pass review and each moved grid has an
 explained cause, use the [WP7 refresh](DESIGN.md#the-route-check-sees-a-missing-prop) at matching identity
 and fixed thresholds. Require the cross-row comparison and separation controls to pass. Retain the
-per-row deltas and old/new hashes. An unexplained difference stays open.
+per-row deltas and old/new hashes with the build identity for each comparison. The linked comparison records commit `ccf6279a8b7a` and the cook, native executable and Wasm hashes used for those results. An unexplained difference stays open.
 [Integrated comparison](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/exit-comparison.json)
 
 For WP8.8, identify the integrated exit build and hash its exit layout and flythrough. For each row,
@@ -104,11 +104,15 @@ ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 
 
 ## WP15 Explore a forest river at sunset
 
+Retain the bank and overlook takes with each viewer's resolved manifest and loaded product hashes from the same walk. [Forest design](DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17)
+
 ## WP16 Watch weather and wildlife change through a day in the forest
 
 Use the bank viewpoint from WP15 for the [weather and time-lapse run](DESIGN.md#the-riverbank-weather-and-time-lapse-run). Supply the engine and game revisions, asset pins, camera and viewer edits with the native and browser launch instructions so the owner can repeat the transition.
 
 ## WP17 Run the finished forest at display refresh on Mac and Chrome
+
+Before booking the sitting, use the retained Chrome trace and runtime counters to try the link from a canvas submission to a compositor presentation. Check the link on a fresh submission and on an opportunity where the presented counter held. Use the surface and display trace IDs as starting points. If that trace cannot distinguish a fresh scene from a repeated canvas frame, establish the link on a short capture-off Chrome run first. WP17 measures the finished forest in the sitting. [WP8 Chrome trace and runtime](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/visible-chrome/README.md)
 
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
 
