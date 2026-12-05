@@ -81,3 +81,8 @@ position takes. `TRANSPORT`'s relay can cut a path for a time, and the sets lost
 the next datagram: that is how WP7.5's three cases are made. `RENDER-2D` left the
 crowd view in `examples/crowd-2d-view`, a program on `thrum-app`'s window and page; the windowed match is that
 view with a session attached, in a package of its own so the view still links no network crate.
+
+## WP9 A host refuses a new player at the game’s limit and keeps a returning player’s slot
+
+Extend the host’s [Hello handling](DESIGN.md#9-negotiation-and-leaving). Exercise it with the small
+in-memory negotiation fixture and virtual time. GAME-SDK WP5 supplies the game’s maximum at host construction.

@@ -857,6 +857,31 @@
       "diagnoses": 0,
       "status": "done",
       "quality_bar": "A networked game that draws as smoothly as it does alone wherever its link allows, as Factorio's multiplayer does: the client's world advances only when the match says, and the picture glides between confirmed ticks at the display's refresh. Late sets that land inside the playout buffer show nothing. When the buffer runs out the picture holds, then carries on from where it held, never more than a tenth fast. Only a client that fell behind jumps, and it says so. The engine side names no session: any game can drive a world."
+    },
+    {
+      "id": "WP9",
+      "name": "A host refuses a new player at the game’s limit and keeps a returning player’s slot",
+      "status": "not_started",
+      "quality_bar": "Mechanism 9’s existing negotiation and reconnect behavior, exercised through the host and client in virtual time.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "On a two-player listen host with one guest, a third player receives Refusal::Full with no slot or token both while the guest is present and while their slot is away within grace. Neither attempt produces a committed roster event. The guest then presents the original token and receives the same slot with a new epoch and a back event. Guard: a virtual-time negotiation test in the merge tier.",
+          "check": "cargo nextest run --locked --offline -p thrum-network --test it -E 'test(=negotiation::two_player_limit_preserves_the_returning_guest)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "On a host with no local player and a limit of two, two overlapping joins reserve the eligible slots. A third receives Refusal::Full while those joins are still synchronising, and the first two finish in slots zero and one. With default host construction four remote players join and a fifth receives Refusal::Full. Guard: a virtual-time negotiation test in the merge tier.",
+          "check": "cargo nextest run --locked --offline -p thrum-network --test it -E 'test(=negotiation::pending_joins_count_toward_the_host_limit)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Does host construction admit only limits from one to four, with existing callers defaulting to four? Trace Hello through slot selection and refusal. Does the limit apply only to the free-slot search, using the existing owner table, token and grace rules, link cap and four-slot wire format?"
+        }
+      ]
     }
   ]
 }

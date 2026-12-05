@@ -92,7 +92,10 @@ Run the existing release checks with WP34’s evidence folder.
 
 ## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed
 
-[Rehearsed and live match cases](DESIGN.md#wp5-proof-cases)
+Resume from `e322f7618ec7` on `build/game-sdk` after SESSION WP9 lands. Pass the upper end of
+`Multiplayer::players` to each SESSION host, including the host in `TestMatch`. Start with WP5.4’s
+present guest, away guest and token return cases. The [builder handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)
+records the checkpoint and remaining [rehearsed and live match cases](DESIGN.md#wp5-proof-cases).
 
 ## WP31 A game's tools work in a match, and set its network conditions
 

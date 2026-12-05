@@ -194,6 +194,8 @@
   kept gets no seat, is told full and leaves. `TestGame::join`, `test_match` and `TestMatch::join` return
   results, as example F writes them (mechanisms 6, 15 and 17). WP2.1, and WP5's proof. The open question on
   closing `SESSION`'s other slots is settled and removed.
+  Superseded on 5 December by SESSION WP9 after the [two-seat probe](../../../.orchestrate/evidence/GAME-SDK/WP5/session-seat-cap-probe.log)
+  showed a third player already playing before the SDK could refuse them.
 - 2026-11-26 Finding 6 (a boss nobody defined): every `prefabs!` block registers itself with the built
   program at link time, so the SDK knows every declared name before play with no line of the game rooting a
   block. No authored reference is first checked at use (mechanism 5, the mistakes table, risk 10). WP11.3

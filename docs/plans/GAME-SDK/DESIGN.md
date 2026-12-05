@@ -1100,9 +1100,10 @@ in [R3](#r3-what-a-rule-may-take); `Pause` and `Request` in [R4](#r4-what-a-fram
   uses. Which are taken, by a person or a bot, is world state, and `SESSION`'s slot numbers never reach a
   game. A person takes the lowest free seat and a bot the highest. **A person is never turned away for a
   bot**: where bots hold every free seat the person takes the lowest a bot holds, and in that tick the bot
-  leaves as any player does. When people hold every seat a newcomer is refused as full, by the SDK: it hands
-  `SESSION` no link while no seat is free or away, and gives no seat to a slot the world has no room for. An
-  away player's seat is theirs for the grace.
+  leaves as any player does. Bots occupy SDK seats without reserving SESSION slots. When constructing a
+  listen or windowless host, the SDK passes the upper end of `Multiplayer::players` to SESSION. SESSION
+  refuses a newcomer as full at Hello when all eligible slots are taken, including those kept through grace.
+  The returning guest’s token reclaims their slot and the SDK continues the same stay on the back event.
 
 **A controlled character** (D3, R1). One line of a scene gives every player a character and says how it moves.
 
@@ -2050,7 +2051,7 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Running | `go_to` a scene the game was not given; a `request.scene` the running scene does not accept; `possess` of an entity that lacks a component the control function takes | The scene, or the entity and the component, and what to add |
 | Running | A rule returns an error, or panics | The rule, the tick and the error, [as each target allows](#3-rules-and-the-tick) |
 | Running, on screen | An entity with a look in a scene with no camera, or a 3D look under a 2D camera; a named asset that matches nothing | Once: the scene and the look, or the name and the nearest names |
-| Running, on screen | A session is refused or closed, or the match has no seat for this player | `SESSION`'s reason, or that the match is full, in words a player can read |
+| Running, on screen | A session is refused or closed | `SESSION`'s reason, including a full match, in words a player can read |
 | Running, on screen | In a match, a save or a restore asked for by a screen that is not the host's own, a host with no window's lowest seat included | Once: that the match's saves are on the host's machine; for a guest, that the host asks; for a host with no window, the lobby's `continues` line and a rule's `Saving` |
 
 ### 13. Tests without a window, recordings and pictures
@@ -2681,8 +2682,8 @@ thrum::Result<T>, thrum::Error:  one error enum, each variant with a stable code
 | `get`, `resource`, `scene`, `phase` | `thrum::Result` of a copy | An error when the entity is gone or has no `T`, nothing provides the resource, or another scene is running |
 | `spawn`, `despawn`, `set`, `set_resource`, `go_to`, `go_to_phase`, `run` | `thrum::Result` | They act between ticks. `go_to` enters the scene at once, as `start` does |
 | `step()` and the other time calls | `thrum::Result<()>` | The error of a refused tick, after which the game can be stepped again. A step while paused is a paused tick |
-| `TestMatch::join(link)` | `thrum::Result<Peer>` | The error is that the match is full. A link the host lets through returns its peer, seated or not |
-| `peer(p).my_character()` | `thrum::Result<Entity>` | `character`'s errors and two more: the peer is still loading the world; the peer was given no seat and has left |
+| `TestMatch::join(link)` | `thrum::Result<Peer>` | A full refusal from SESSION at Hello returns the match-full error. An admitted join returns its peer |
+| `peer(p).my_character()` | `thrum::Result<Entity>` | `character`'s errors, or the peer is still loading the world |
 | `peer(p).my_player()` | `thrum::Result<Player>` | Who that machine's screen is, with or without a character. The same two errors |
 
 `TestMatch` has `host()` and `peer(p)`, each with a `TestGame`'s calls and `shown::<Pose2d>(e)` or
@@ -5622,7 +5623,7 @@ that give the core its shape, and what would change each:
 | The interface tree, events, fonts | `GAME-UI` | `Ui` keeps the tree |
 | The device, recovery, the game contract | `HOST` | Implements the game contract once, for every game |
 | The match, the roster, prediction | `SESSION`, over `TRANSPORT` | Implements the session's world once, and gives a control function to the predicted controller as its step |
-| Which scene and phase run, the tick each was entered at and the transition asked for; the seats, with who is a bot, each button's last count and any slot given no seat; whether the game is paused, by whom, and the game's tick; open offers, and commands and answers waiting for a pause to end; the turn kept for each player's heading; the level's recipe, with each tile map's identity, origin and the sheet its load named, and the pieces that stand; each phase's clock; the lobby's setup; each player's profile; the pieces of a save being brought in, and the save a host with no window read before the first tick, until its lobby is left; which prefab each entity was spawned from; what a leaver's seat held, until the tick they left in ends; an offer's choices once they are drawn; how many times a function has run inside a tick at the game's tick, which no run outside a tick changes | The world, as resources and components the SDK registers | Keeps them as world state, so they are digested, rewound and sent to a late joiner |
+| Which scene and phase run, the tick each was entered at and the transition asked for; the seats, with who is a bot and each button's last count; whether the game is paused, by whom, and the game's tick; open offers, and commands and answers waiting for a pause to end; the turn kept for each player's heading; the level's recipe, with each tile map's identity, origin and the sheet its load named, and the pieces that stand; each phase's clock; the lobby's setup; each player's profile; the pieces of a save being brought in, and the save a host with no window read before the first tick, until its lobby is left; which prefab each entity was spawned from; what a leaver's seat held, until the tick they left in ends; an offer's choices once they are drawn; how many times a function has run inside a tick at the game's tick, which no run outside a tick changes | The world, as resources and components the SDK registers | Keeps them as world state, so they are digested, rewound and sent to a late joiner |
 | Events for the frame, effects under way, `Screen<T>` with the input context, `Shown<L>`, bindings with a pad's, the music and the sounds under way, the built collision of each recent level recipe, the path a followed move gave an entity until its tick ends | The SDK, as this screen's or this machine's state. It is not world state and is in no digest | The ring of recent ticks' events, each cursor, the count of this player's predicted emissions shown for each recent tick, the bursts still playing; on each machine, whether its screen shows the pause, which decides what its sampler counts, which `Player` the machine is and what its profile's slot last held |
 | Saves and recordings | The SDK, in each target's storage | Runs the capture on the world as last committed, writes away from the tick, brings a save in as input, and keeps a profile's slot equal to what the world confirms for its own player, after a tick and after a baseline. It records each pass of the rules check against the rule sources' digest, in the game's build folder |
 | Which matches are running, and each one's invite code | [`MATCH-HOSTING`](../MATCH-HOSTING/DESIGN.md)'s match service | Asks it for a match and for a code's ticket. Keeps this machine's ticket and the token of its stay in the target's storage |
@@ -5662,16 +5663,15 @@ order and C13's authority are what the core stands on.
    storage for saves on each target; a driver that need not step a paused tick that admits nothing; the game
    commands in `./dev`; and, for O8, a pad's sticks, buttons and triggers and its rumble on the Mac and in
    the browser, and a game hosted with no window.
-4. **The interface and the match** (`GAME-UI`, `SESSION`): used as built. A press count and a sampled bit on
+4. **The interface and the match** (`GAME-UI`, `SESSION`). WP5 supplies the game’s maximum to the host admission interface from `SESSION:WP9`. A press count and a sampled bit on
    the input frame's axes; the predicted controller's whole state carrying what the step reads, compared as
    `SESSION` compares it; seats, with bots, that the SDK keeps in world state over `SESSION`'s slots; a lobby
    that runs on `SESSION`'s ticks from the moment of hosting; a pause kept as world state while the host goes
    on committing; a save brought in as pieces budgeted against the host's whole 920-byte frame, with a
-   failed restore retried inside the world's one step; a match of fewer than four seats kept to its number
-   by the SDK, which is what hands `SESSION` each link and what seats each joined slot; a note of a step's
+   failed restore retried inside the world's one step; a note of a step's
    emissions held in the `Rules` value the SDK gives the predicted controller; a player's name sent as
    their first command; a `Heading` carried as a latest-value action; and a 3D world's image, digest and
-   control function all fit what `SESSION` has, and none asks it to change.
+   control function all use the existing SESSION interfaces.
 5. **The repository guard** (`REPO-RULES`, `GAME-SPLIT`): `thrum` registered, and
    [the rule](#1-a-game-one-crate-one-package-one-value) that every package of a game names no engine crate but `thrum`.
 6. **The 3D scene's entity rows** (`thrum-render`, and `CONTENT-LOOP`'s cooked mesh rows): the turn and the
@@ -5823,7 +5823,7 @@ each capture by its own two ticks and fraction.
 | WP24 | [One crate, with versions and features](#one-crate-with-versions-and-features): the published set of crates, packaged and built from their packaged files; the tool installed from a registry on this Mac and a game it makes built from that registry, with no patch and with no path and no git source among what it depends on, on the Mac and in Chrome, each as the template wrote it and with the one engine line alone; the pinned backend as an opt-in the running game's capability selection shows; ranges for outside dependencies; one version and the changelog; and the reference as docs.rs builds it | Its own WP23 |
 | WP34 | The default workspace build keeps qualification capture compression on Mac. SHA-2 assembly is optional and may be enabled only for Apple targets. Linux and Windows type-check the workspace and its tests, and the packaged SDK retains WP24’s archive, pinned and portable game, and docs.rs paths | Its own WP24 |
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick, a dev edit and a shared setting set over [the dev link](#the-dev-link) among them | Its own WP6, WP28 for the dev edit, and WP32 for the session with no window its proof records |
-| WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7` |
+| WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, a 3D match rehearsed with no window, and [the dev link](#the-dev-link) held to reading in a match until WP31 | `SESSION:WP7`, `SESSION:WP9` |
 | WP31 | [The dev link](#the-dev-link) in a match: the authority of the screen a link is attached to, each setting with its owner across machines, network conditions with the link's figures, `thrum mcp`'s network tool and [the tools page](#the-tools-page)'s network part | Its own WP5, for the match, WP13, for the match's recording, WP29 and WP32. [Ruling 13](../ARCHITECTURE.md#seam-rulings-for-track-8) for the conditioner |
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
@@ -6093,7 +6093,7 @@ first work package that has everything it uses, so no item waits on a later one.
   first is never read and the second is read once; a person joining a table bots have filled, with the same
   seats, characters and digest on the host, the joiner and a replay, and a shot the bot had fired naming
   nobody afterwards; in a match of two seats with a host and a guest, a third person turned away as full
-  with no event and no character, the same third person given no seat when they arrive while the guest is
+  with no event and no character, the same third person refused as full at Hello when they arrive while the guest is
   away, and the guest returning within the grace to their seat and character; a ready mark and a host's
   panel choice, made in the lobby from a panel that lists content, carried into the scene it starts and
   read as `Res<Setup>` by a rule of the scene after that, and a rule that returns everyone to the lobby; a pause ended from a peer, with no burst of ticks after, and a command a peer sent during it

@@ -381,7 +381,7 @@ may try again. A client steps a 10,000-body tick in about 5 ms, so while it catc
 ticks in the time the host steps one.
 
 **A slot is reserved at the welcome and joins at a tick.** A reserved slot counts as taken: a hello that arrives
-when every slot is held or reserved is refused as full, and a join that misses its deadline gives its slot back.
+when every eligible slot is held or reserved is refused as full, and a join that misses its deadline gives its slot back.
 Several joins can be under way at once, each from an image written at its own barrier. A joiner is **in step**
 when its progress report shows it back on the datagram lane with a backlog at or under the behind threshold
 ([mechanism 10](#10-slow-silent-and-hostile-peers)). The host then puts the roster event in the next set, and from
@@ -449,7 +449,17 @@ exists to stop.
 
 **Who may join.** Anyone who can reach the host with its
 [join ticket](../TRANSPORT/DESIGN.md#3-the-hosts-identity-and-the-join-ticket) and a matching build takes a free
-slot. The game may refuse a hello through a hook. There are no passwords and no accounts.
+eligible slot. The game may refuse a hello through a hook. There are no passwords and no accounts.
+
+**Player limit (WP9).** At construction a host accepts a maximum of one to four players, defaulting to four.
+Only the first that many slots are eligible. A listen host occupies slot zero within the limit. A host without
+a local player can admit that many remote players. The limit belongs to the host for the life of the match.
+The wire still carries four slots and the transport link cap continues to bound links independently.
+
+At Hello the host checks the protocol and rule-set identity, then honours a valid returning token. For a new
+player it searches the eligible slots in order. A slot reserved for a pending join, held by a present player
+or kept through grace counts as occupied. If the search finds none, the peer receives `Refusal::Full` before
+a slot, token or baseline is issued. This refusal produces no committed roster event.
 
 **The token** is a random value the host gives each player. A client that returns with it within the match's
 grace period gets its slot back, on a new link, with a new epoch and a new baseline; nothing sent under the old
@@ -628,7 +638,7 @@ Provided to other modules, as [the module list](../ARCHITECTURE.md#interfaces-tr
 
 | Interface | To | What it is |
 |---|---|---|
-| **Session** | `GAME-SDK` | A host and a client driven by time: join and leave, roster events, the admitted set for each tick, how many ticks to commit now and the playout interpolation, with each stall and skip, the predicted controller's two states and its corrections, commands with their results, and the match settings |
+| **Session** | `GAME-SDK` | A host and a client driven by time: join and leave, roster events, the admitted set for each tick, how many ticks to commit now and the playout interpolation, with each stall and skip, the predicted controller's two states and its corrections, commands with their results, the match settings, and a host-side player limit at construction (WP9) |
 | **Connection state** | `GAME-SDK`, `GAME-UI` | Mechanism 9's states and reasons for this peer and for each slot, with the lead, the confirmed delay and the counters |
 | **Match proof** | Match tests | The scripted-player harness and the command that runs a match on the in-memory link and across the three targets through `TRANSPORT`'s relay |
 
