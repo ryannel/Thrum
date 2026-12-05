@@ -2911,7 +2911,7 @@ async function main() {
   finally {
     cook?.kill();
     // These cases may leave Chrome draining WebGPU resources after tab close.
-    const drainGpuResources = statusCost || args.case === 'environment' || ['clouds-controls', 'clouds-ground-controls'].includes(args.case) || args.case === 'sprites-crisp' || args.case.startsWith('sprites-field');
+    const drainGpuResources = taauOnly || statusCost || args.case === 'environment' || ['clouds-controls', 'clouds-ground-controls'].includes(args.case) || args.case === 'sprites-crisp' || args.case.startsWith('sprites-field');
     const shutdown = {};
     try {
       await cleanup(child, () => ended, cdp, server, profile, {
