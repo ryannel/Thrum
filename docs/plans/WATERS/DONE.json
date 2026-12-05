@@ -2522,7 +2522,7 @@
     {
       "id": "WP30",
       "name": "In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Sea of Thieves sets the deck-to-masthead read, Assassin's Creed IV: Black Flag the tall faces and narrow peaks, and Atlas the broken whitecaps, crest spray and streaks that reveal the wind. At deck distance the lighting follows the larger face through the fine chop.",
       "items": [
         {
@@ -2532,8 +2532,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP30/research.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md"
         },
         {
           "id": "WP30.2",
@@ -2542,28 +2542,28 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP30/resume/prototype-verdict.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md"
         },
         {
           "id": "WP30.3",
           "statement": "On portable Metal, startup Gale and the settled live selection from Trade show the same narrow breaking crests, coherent faces and irregular whitecaps. Spray and ageing foam follow the live wind turn. The distant sea and glitter stay stable during the low-Sun pan under portable TAAU.",
           "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked 2560\u00d71440 startup Gale views at 1, 10 and 40 m at noon, low Sun and twilight. Verify the 1 m clearances and compare 40 m Trade and Gale outside the glitter. In the matched noon 10 m startup and live Trade-to-Gale views, do narrow peaks rise above legible near faces, with broad, irregular caps growing at breaking lips across the near and middle distance? From settled live Gale follow the fixed-camera, fixed-swell 1\u00d7 turn from 0\u00b0 to 90\u00b0. Does fresh spray detach toward the new heading, and does foam from that break thin into a streak along it? During the finished route\u2019s realtime low-Sun Gale pan at 2560\u00d71440 output, does the far sea stay free of shimmer and the glitter free of smear across consecutive submissions with valid water history?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-metal.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md"
         },
         {
           "id": "WP30.4",
           "statement": "On hardware Chrome under portable TAAU, both startup Gale and the settled live selection from Trade meet the crest, face and whitewater criteria. Spray and ageing foam follow the live wind turn, and the low-Sun pan keeps the far sea and glitter stable.",
           "inspect": "Does the complete exposed gale read as the same sea as on Metal? Inspect the unmarked 2560\u00d71440 noon Gale views at 1, 10 and 40 m, the twilight 1 m view and the matched 40 m Trade view. Verify the low-eye clearances. Compare settled live Trade-to-Gale with startup Gale at noon from 10 m using WP30.3\u2019s peak, face and breaking-cap criteria. From that live endpoint, follow the same fixed-camera, fixed-swell 1\u00d7 turn from 0\u00b0 to 90\u00b0. Does fresh spray detach along the new heading and does its break leave a thinning streak in that direction? In the realtime low-Sun Gale pan at 2560\u00d71440 output, is the far sea free of shimmer and the glitter free of smear on consecutive submissions with valid water history?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-chrome.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md"
         },
         {
           "id": "WP30.5",
@@ -2574,8 +2574,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-body.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md"
         },
         {
           "id": "WP30.6",
@@ -2586,12 +2586,38 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-cost.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Metal wind turn replaces broken caps with rectangular highlights",
+          "item": "WP30.3",
+          "repeat": false
+        },
+        {
+          "name": "Chrome wind turn replaces broken caps with rectangular highlights",
+          "item": "WP30.4",
+          "repeat": false
+        },
+        {
+          "name": "Metal near crest becomes a smooth white cone",
+          "item": "WP30.3",
+          "repeat": false
+        },
+        {
+          "name": "Chrome near crest becomes a smooth white cone",
+          "item": "WP30.4",
+          "repeat": false
+        },
+        {
+          "name": "River flow bands disable offshore Gale spray across the map",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP32",

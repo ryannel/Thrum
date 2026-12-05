@@ -4709,7 +4709,64 @@
     },
     "WP30": {
       "definitions": "7cb2e5e48af2aea3327535f88a3e2c4e151d73d331cadd071f4f2dc16e6c2ae3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a311b202e38423e57c4d84236e80d95da00b7170",
+          "review": ".orchestrate/evidence/WATERS/WP30-review.md",
+          "items": {
+            "WP30.1": "pass",
+            "WP30.2": "pass",
+            "WP30.3": "fail",
+            "WP30.4": "fail",
+            "WP30.5": "pass",
+            "WP30.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Metal wind turn replaces broken caps with rectangular highlights",
+              "item": "WP30.3",
+              "repeat": false
+            },
+            {
+              "name": "Chrome wind turn replaces broken caps with rectangular highlights",
+              "item": "WP30.4",
+              "repeat": false
+            },
+            {
+              "name": "Metal near crest becomes a smooth white cone",
+              "item": "WP30.3",
+              "repeat": false
+            },
+            {
+              "name": "Chrome near crest becomes a smooth white cone",
+              "item": "WP30.4",
+              "repeat": false
+            },
+            {
+              "name": "River flow bands disable offshore Gale spray across the map",
+              "repeat": false
+            }
+          ],
+          "summary": "WP30 fails the live Gale inspection on both portable Metal and hardware Chrome. The matched noon stills show a narrower crown and a coherent face, but turning the wind briefly flattens several caps and covers the faces with rectangular highlights. A separate near break fills the deck view with a smooth white cone, and enabling river flow bands removes the offshore spray pass across the map.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 291314,
+            "cached": 15732992,
+            "output": 35127,
+            "turns": 1
+          },
+          "at": "2026-12-05T18:21:36Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 4 Must Fix find",
