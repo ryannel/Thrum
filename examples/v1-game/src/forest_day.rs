@@ -26,7 +26,7 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
     use DayChange::{Hold, Jump, LowMist, Rate, Sky};
     let changes: &[DayChange] = match tick {
         50 => &[LowMist(true), Sky(sky(0.18))],
-        111 => &[Rate(DayRate::Fastest)],
+        111 | 288 => &[Rate(DayRate::Fastest)],
         119 => &[Hold(true)],
         210 => &[
             Hold(false),
@@ -37,7 +37,6 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
             }),
         ],
         260 => &[Sky(sky(0.14))],
-        288 => &[Rate(DayRate::Fastest)],
         320 => &[Sky(sky(0.0))],
         380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],
