@@ -87,13 +87,15 @@ def headwall(x, z, survey):
     base = floor + (relief - floor) * local_range
     middle = ridge(x, distance, centre=-196, depth=696, width=262,
                    foot=264, crown=129, tilt=.31)
-    back = ridge(x, distance, centre=-269, depth=1192, width=337,
-                 foot=304, crown=230, tilt=-.28)
-    skyline = ridge(x, distance, centre=-65, depth=1814, width=523,
-                    foot=449, crown=428, tilt=.36)
-    east_peak = ridge(x, distance, centre=220, depth=1910, width=321,
-                      foot=375, crown=440, tilt=-.30)
-    return base + middle + back + max(skyline, east_peak) + 0.28 * min(skyline, east_peak)
+    back = ridge(x, distance, centre=-290, depth=1192, width=300,
+                 foot=304, crown=198, tilt=-.28)
+    skyline = ridge(x, distance, centre=-102, depth=1780, width=504,
+                    foot=410, crown=465, tilt=.32)
+    east_peak = ridge(x, distance, centre=177, depth=1930, width=282,
+                      foot=390, crown=325, tilt=-.35)
+    head = ridge(x, distance, centre=-13, depth=1810, width=152,
+                 foot=233, crown=208, tilt=.59)
+    return base + middle + back + max(skyline, east_peak) + .27 * min(skyline, east_peak) + head
 
 
 def elevation(x, z):
@@ -108,6 +110,15 @@ def elevation(x, z):
     shoulder += 3.8 * exp(-((x - shoulder_x + 3) / 11) ** 2 - ((z + 29) / 8) ** 2)
     crease = z + 15 - (x - shoulder_x) * .54
     shoulder -= 3.4 * exp(-(crease / 3.8) ** 2 - ((x - shoulder_x) / 15) ** 2)
+    # Exposed ribs interrupt the long, convex shoulder face. Toward the
+    # bank the ribs taper into the talus instead of turning into stripes.
+    shoulder_spread = exp(-((x - shoulder_x + 4) / 16) ** 2 - ((z + 21) / 23) ** 2)
+    bedding = z + .68 * (x - shoulder_x) + 2.2 * noise(x, z, 17)
+    shoulder += shoulder_spread * (
+        3.9 * exp(-((bedding + 12) / 3.3) ** 2)
+        - 2.5 * exp(-((bedding + 4) / 2.8) ** 2)
+        + 2.1 * exp(-((bedding - 1) / 5.2) ** 2)
+    )
     spur = 18 * exp(-((x - 154) / 67) ** 2 - ((z + 48) / 71) ** 2)
     talus = smooth(8, 19, banks + walls + shoulder)
     detail = talus * (

@@ -144,7 +144,8 @@ def pigment(x, y, z, rise):
     scree = (151 + 44 * joint, 144 + 40 * joint, 131 + 32 * joint)
     granite = (123 + 35 * joint, 128 + 36 * joint, 132 + 38 * joint)
     alluvium = (149 + 42 * grain, 140 + 38 * grain, 122 + 35 * grain)
-    snow = smooth(338, 435, y + 48 * fold) * (1 - smooth(0.68, 1.35, rise))
+    snow_line = y + 68 * fold - 34 * joint
+    snow = smooth(310, 402, snow_line) * (1 - smooth(0.87, 1.77, rise))
     near_colour = [
         ((e + (g - e) * cover * (1 - alpine) + (r - e) * alpine * (1 - stone))
          * (1 - stone) + q * stone) * (1 - gravel_margin)
@@ -160,7 +161,7 @@ def pigment(x, y, z, rise):
     skyline = smooth(1440, 1700, -z)
     result = []
     for c, middle, back, far, frost in zip(
-        near_colour, (79, 81, 93), (111, 126, 147), (139, 158, 179), (219, 224, 230)
+        near_colour, (72, 72, 82), (83, 91, 112), (116, 145, 177), (215, 224, 232)
     ):
         c += .9 * slate * (middle + 19 * joint - c)
         c += .88 * granite_range * (back + 11 * joint - c)
@@ -202,7 +203,21 @@ def rock_detail(x, y, z, dx, dz, rise):
         close_z = rock_texel((x - 0.17 * y) / 6.7, (y - .21 * x) / 5.4)
         near = (close_z * az + close_x * ax) / total
         face += close * (.70 * near - .48 * face)
-    return strength * face * (1.05 - .85 * smooth(700, 1600, -z))
+    # Compacted fines fill the crevices; a weathered rind on exposed plates
+    # retains their contrast. Low amplitudes in the source stay in the flats.
+    face += 16 * (smooth(12, 49, face) - smooth(-12, -48, face))
+    return strength * face * (1.24 - 1.01 * smooth(700, 1600, -z))
+
+
+def ground_detail(x, y, z, rise):
+    """Dry outwash and exposed scree share the same world-space stone source."""
+    rock = rock_texel((x + .14 * z) / 2.6, (z - .17 * x) / 2.6)
+    aggregate = noise(x + .22 * z, z, 3.9)
+    fines = smooth(-.29, .41, aggregate + .014 * rock)
+    bed = 1 - smooth(5, 17, abs(x - channel(z)))
+    scree = smooth(.23, .95, rise) * (1 - smooth(54, 100, y))
+    coverage = (.24 + .76 * max(bed, scree)) * (1 - smooth(58, 103, y))
+    return coverage * (rock * (.2 + .75 * fines) - 16 * (1 - fines))
 
 
 def write_material(path, origin_x, origin_z, resolution, surface):
@@ -218,17 +233,15 @@ def write_material(path, origin_x, origin_z, resolution, surface):
             x = origin_x + (i + .5) * cell
             m = ((int(x * 16) * 19349663) ^ (int(z * 16) * 73856093)) & 0xFFFFFFFF
             m = ((m ^ (m >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
-            detail = ((m & 255) / 255 - .5) * 20
-            detail += 12 * noise(x + z * .61, z, 2.6)
-            if resolution > 256:
-                # The walked banks expose fine stone chips and darker joints,
-                # not just the low-frequency albedo of the distant pages.
-                fleck = noise(x + z * .23, z, .57)
-                detail += 48 * smooth(.14, .67, fleck) - 25 * smooth(.08, .68, -fleck)
-            detail *= 1 - .91 * smooth(640, 1540, -z)
             y, rise, dx, dz = surface.sample(x, z)
             color = pigment(x, y, z, rise)
-            detail += rock_detail(x, y, z, dx, dz, rise)
+            detail = ((m & 255) / 255 - .5) * 7
+            detail += 6 * noise(x + z * .61, z, 2.6)
+            if resolution >= 192:
+                # Limit photographed gravel to texel footprints that can
+                # represent it. Distant texture pages hold macroscopic rock.
+                detail += ground_detail(x, y, z, rise) * (1 - smooth(200, 470, -z))
+            detail = detail * (1 - .94 * smooth(640, 1540, -z)) + rock_detail(x, y, z, dx, dz, rise)
             rows.extend(min(255, max(0, round(c + detail))) for c in color)
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(
         b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
@@ -313,7 +326,8 @@ def write_tile(products, row, col, surface):
 
     origin_x, origin_z = X0 + STEP * col * TILE, Z0 + STEP * row * TILE
     on_walk = row >= ROWS - 2 and col in (3, 4)
-    resolution = 768 if on_walk else 128 if row >= ROWS - 2 and 2 <= col <= 5 else 64
+    visible_flank = row >= ROWS - 4 and 1 <= col <= 6
+    resolution = 768 if on_walk else 256 if visible_flank else 96
     texture = f"stone-{col:02}-{row:02}"
     write_material(products / f"{texture}.png", origin_x, origin_z, resolution, surface)
 
