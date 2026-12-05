@@ -2154,7 +2154,7 @@
     {
       "id": "WP37",
       "name": "A fair bank grows over the ridge without bobbing",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Plausible fair-weather cumulus at shipped-game quality in the unmarked player view. The selected anchored-front noon stills show the intended billow overlap and shaded base. The owner\u2019s 5 December crop locates the former patch artifacts. Judge the running sky in words. WP40 owns the central bank\u2019s blunt right face, level lower outline and merged sunlit lobes.",
       "items": [
         {
@@ -2162,8 +2162,8 @@
           "statement": "On Mac Metal the fair noon sky reads as overlapping billows above the ridge, free of blocky patches, dithering, dark blotches and flat strips. The bank grows and drifts without bobbing.",
           "inspect": "At player size, does the whole unmarked noon sky read as plausible fair-weather cumulus in a shipped game? Record yes or no and the first visible giveaway on a no. Independently launch the selected checkpoint in the cooked valley at 40 m, yaw \u2212180\u00b0, pitch 3\u00b0, seed 39, noon, tick zero, zero wind, procedural fair weather and normal reconstruction. (1) Can you see overlapping sunlit billows, a shaded body and soft fringe above the ridge, free of blocky or dithered patches, dark blotches and banks that read as flat strips? (2) In the 1\u00d7 hold and accelerated zero-wind lapse, do lower features stay anchored against the ridge while individual tops grow and margins dissolve, without whole-bank bobbing? (3) From this target\u2019s recorded mature tick, does wind carry the same live shoulder continuously past the ridge? (4) With weather frozen across the full refresh pattern, does the contour stay still without checker crawl? Use the archived unmarked T2 takes, submission times, original-size detail, loaded artifact hashes and launch settings for this checkpoint.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP37/closeout/WP37.1.md",
           "verdict": "",
           "review": ""
         },
@@ -2172,8 +2172,8 @@
           "statement": "On portable Chrome WebGPU the fair noon sky reads as overlapping billows above the ridge, free of blocky patches, dithering, dark blotches and flat strips. The bank grows and drifts without bobbing.",
           "inspect": "At player size, does the whole unmarked noon sky read as plausible fair-weather cumulus in a shipped game? Record yes or no and the first visible giveaway on a no. Independently launch the selected checkpoint in the cooked valley at 40 m, yaw \u2212180\u00b0, pitch 3\u00b0, seed 39, noon, tick zero, zero wind, procedural fair weather and normal reconstruction. (1) Can you see overlapping sunlit billows, a shaded body and soft fringe above the ridge, free of blocky or dithered patches, dark blotches and banks that read as flat strips? (2) In the 1\u00d7 hold and accelerated zero-wind lapse, do lower features stay anchored against the ridge while individual tops grow and margins dissolve, without whole-bank bobbing? (3) From this target\u2019s recorded mature tick, does wind carry the same live shoulder continuously past the ridge? (4) With weather frozen across the full refresh pattern, does the contour stay still without checker crawl? Use the archived unmarked T2 takes, submission times, original-size detail, loaded artifact hashes and launch settings for this checkpoint.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP37/closeout/WP37.2.md",
           "verdict": "",
           "review": ""
         },
@@ -2181,8 +2181,8 @@
           "id": "WP37.3",
           "statement": "The seeded field and its view and shadow readers share the anchored life on a published weather key.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP37/closeout/WP37.3.md",
           "verdict": "",
           "review": "",
           "ask": "At site (0,2) follow the same generation through growth, maturity and decay with wind zero. Does an automated regression distinguish a fixed base and locally changing density from translating the whole profile by its life envelope? Does the submitted view use those keys, does the shade come from the same material, and do committed headless samples stay identical when the camera or history alone changes? Inspect the before/after aligned to the ridge, labelled source altitude and view settings, including a dense fresh trace as the control for apparent motion."
