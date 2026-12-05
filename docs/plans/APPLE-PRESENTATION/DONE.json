@@ -1526,7 +1526,7 @@
     {
       "id": "WP25",
       "name": "Distant scatter stays steady in the held Chrome view",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP22"
       ],

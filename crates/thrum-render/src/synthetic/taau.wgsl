@@ -366,8 +366,14 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     (params.previous_view*far_world).z));
                 old = layer_history(output_pixel+mix(background_velocity,foreground_velocity,current_fraction),
                     predecessor,output_extent);
-                fraction = mix(current_fraction,old.x/max(old.y,1e-20),
+                let temporal = mix(current_fraction,old.x/max(old.y,1e-20),
                     nominal_history_weight*old.y*coherence*(1.0-invalid));
+                // A weak filter tail supplies only weak current coverage.
+                // Bound both sides so a mostly uncovered receiver cannot
+                // inherit a formerly large contribution from one sample.
+                let lo = max(0.5*current_fraction,2.0*current_fraction-1.0);
+                let hi = min(2.0*current_fraction,0.5+0.5*current_fraction);
+                fraction = clamp(temporal,lo,hi);
             }
             let f_rgb = f.rgb/f.a;
             let b_rgb = b.rgb/b.a;
@@ -376,8 +382,13 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             // Coherent illumination changes follow this frame's anchor.
             // Each validated surface clamps its own luminance independently,
             // and chroma comes only from that surface's current taps.
-            let prior_y = clamp(anchor*old.zw/max(old.y,1e-20),bounds.xz,bounds.yw);
-            let y = mix(current_y,prior_y,0.95*old.y*coherence*(1.0-invalid));
+            let bounded_y = clamp(anchor*old.zw/max(old.y,1e-20),bounds.xz,bounds.yw);
+            // Min/max alone admits the full colour of a single luminous
+            // tap in the filter tail. Bound the adjustment by the current
+            // layer's weighted contrast against the neighbourhood anchor.
+            let evidence = abs(current_y-vec2(anchor));
+            let correction = clamp(bounded_y-current_y,-evidence,evidence);
+            let y = current_y+correction*(0.95*old.y*coherence*(1.0-invalid));
             ratio = y/anchor;
             resolved = mix(max(vec3(0.0),b_rgb+vec3(y.y-current_y.y)),
                 max(vec3(0.0),f_rgb+vec3(y.x-current_y.x)),fraction);
