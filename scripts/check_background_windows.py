@@ -228,7 +228,7 @@ def match(output, observer, screen):
                 assert rc != 0 and not summary.exists(), path
                 record = next(json.loads(row) for row in path.read_text().splitlines()
                               if row.startswith('{"result": "deferred"'))
-                assert record["peer"] == "client" and not record["host_started"], record
+                assert not record["host_started"], record
                 assert record["window"]["display"] == screen["id"] and not record["window"]["visible"]
                 scratch = Path(record["records"])
                 pids = record["pids"]
@@ -236,9 +236,11 @@ def match(output, observer, screen):
                 receipts = []
                 for name, old in (("host", scratch / "host.window.jsonl"),
                                   ("client", scratch / "player-0/peer.window.jsonl")):
-                    saved = dest / f"{name}.window.jsonl"
-                    shutil.copyfile(old, saved)
-                    receipts.extend(check_game(sockets.Log(saved), pids[name], draw=(name == "host")))
+                    if name in pids:
+                        saved = dest / f"{name}.window.jsonl"
+                        shutil.copyfile(old, saved)
+                        receipts.extend(check_game(sockets.Log(saved), pids[name],
+                                                   draw=(name == "host" and record["peer"] == "client")))
                 (dest / "deferral.json").write_text(json.dumps(record, indent=2))
                 check_no_activation(log, list(pids.values()))
                 check_stack(log, receipts)
@@ -257,6 +259,9 @@ def match(output, observer, screen):
             exited = record["children"] if arm == "covered" else pids.values()
             for pid in exited:
                 assert subprocess.run(["/bin/kill", "-0", str(pid)], capture_output=True).returncode, pid
+            if arm == "covered" and record["peer"] != "client":
+                raise RuntimeError("The owner's desk already covers the host. A match deferred and cleaned up "
+                                   "correctly, but the client-only fixture needs the host partly visible.")
     return {"deferral": "covered/deferral.json", "match": "exposed/match.json"}
 
 
