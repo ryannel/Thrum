@@ -951,6 +951,35 @@
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 M",
         "at": "2026-12-05T14:06:21Z"
+      },
+      "ready_for_review": {
+        "commit": "75c1c37973127f654f83f16f95bbb032884fa783",
+        "checked": "f309019d5b38f22862f0aae07c12d3a59691060f",
+        "at": "2026-12-05T18:37:32Z",
+        "reused": [
+          "WP11.1"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1229167,
+          "cached": 54793344,
+          "output": 60047,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 1229167,
+          "cached": 54793344,
+          "output": 60047,
+          "turns": 4
+        }
       }
     }
   },

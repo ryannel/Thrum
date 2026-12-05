@@ -587,7 +587,7 @@
     {
       "id": "WP11",
       "name": "A cooked placement can bind a shared rock detail normal map",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A game can identify the exact linear detail product prepared for a placement on each texture profile. The placement follows the existing C05 switch and refusal rules.",
       "items": [
         {
