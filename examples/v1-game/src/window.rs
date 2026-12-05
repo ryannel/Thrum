@@ -356,6 +356,8 @@ pub fn run_window(
             #[cfg(feature = "proving")]
             exit_content: None,
             #[cfg(feature = "proving")]
+            vegetation_content: None,
+            #[cfg(feature = "proving")]
             exit_content_output: governor.exit_content_report,
             #[cfg(feature = "proving")]
             output_record: output_record
@@ -432,6 +434,8 @@ struct WindowGame {
     scene: Option<SceneCapture>,
     #[cfg(feature = "proving")]
     exit_content: Option<ExitContentReport>,
+    #[cfg(feature = "proving")]
+    vegetation_content: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
     #[cfg(feature = "proving")]
     exit_content_output: Option<std::path::PathBuf>,
     #[cfg(feature = "proving")]
@@ -565,6 +569,7 @@ fn capture_game_with_route_limit(
         menu: None,
         scene: None,
         exit_content: None,
+        vegetation_content: None,
         exit_content_output: None,
         output_record: None,
         cloud_capture,
@@ -844,6 +849,10 @@ impl RuntimeSetup for WindowGame {
                 output,
                 last_publication: std::cell::Cell::new(None),
             });
+        }
+        #[cfg(feature = "proving")]
+        if crate::content::launch_value("THRUM_SCENE").as_deref() == Ok("vegetation") {
+            self.vegetation_content.clone_from(&content);
         }
         host.finish_preparation();
         #[cfg(feature = "proving")]

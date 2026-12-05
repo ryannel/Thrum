@@ -777,6 +777,13 @@ fn prepare_parameters(
         .as_ref()
         .is_ok_and(|name| name.starts_with("library-"));
     let cloud_take = cloud_take::Take::requested(scenario)?;
+    if matches!(&cloud_take, Some(cloud_take::Take::VegetationOrbit)) {
+        let (eye, pitch, yaw) = crate::vegetation::orbit(0.0);
+        let host = driver.host_mut();
+        crate::host::set_haze_eye(host, eye, true)?;
+        host.set_camera_pitch(pitch)?;
+        host.set_camera_yaw(yaw)?;
+    }
     let day_take = matches!(&cloud_take, Some(cloud_take::Take::Day));
     let settle_ground =
         crate::content::launch_value("THRUM_CAPTURE_SETTLE_GROUND").as_deref() == Ok("1");
@@ -1545,6 +1552,15 @@ fn write_runtime_report(
         result["cloud_layer_extent"] = json!(layer.active_extent);
         result["cloud_trace_stride"] = json!(layer.trace_stride);
         result["cloud_refresh_stride"] = json!(layer.refresh_stride);
+    }
+    if let Some(stats) = &driver.game().0.vegetation_content
+        && let Ok(stats) = stats.lock()
+    {
+        result["vegetation"] = crate::vegetation::report(
+            &stats,
+            driver.host().scene_camera().map(crate::SceneCamera::eye),
+            driver.host().camera_orientation(),
+        );
     }
     if setup.clouds != crate::CloudSelection::Off {
         result["cloud_selection"] = json!({

@@ -19,3 +19,18 @@ Took the close-range reference suggestion. The evening walk towards Mount Shann 
 ## 2026-12-05 pool mirror review
 
 Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses a visible fixed-level basin in the vegetation proving ground. WP2.1 and WP2.2 identify the submitted slot at the basin’s level and compare the off-screen crown on the water with the same tree from the reflected eye. WP2.7 measures that camera on both targets, with the basin mirror submitted in both timing runs and foliage drawn into it in the enabled run.
+
+## 2026-12-05 WP1 walking-height proving ground
+
+The V1 game attaches a self-authored conifer and understory through cooked residency. Each cell's material batch has
+one static instance stream. Its placements use the fixture ground surface; winding, scale and wind phase stay tied
+to the planting rather than its draw order. The shared wind evaluator consumes the rendered tick and samples the
+linear paired mask at cooked UV0 and base mip. Colour and Sun depth use the same positions and half-alpha rule.
+The forward draw retains the submitted wind endpoint for motion; new or discontinuous placements do not claim a
+prior correspondence. The batch bounds include the admitted wind displacement.
+
+The WP1 fixture uses portable indexed instancing on both targets and compares explicit sprayed needles to cutouts
+baked from the same outlines. A separate GPU raster replay measures projected coverage without depth rejection.
+Capture-off measurements attribute the enabled/disabled difference in the shared forward and Sun depth passes.
+The proof is limited to the walking-height stand. Production family delivery, distant selection, reflection-only
+crowns, live weather integration and final display cadence are outside WP1.

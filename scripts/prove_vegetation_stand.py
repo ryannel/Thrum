@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Record the fixed and elapsed T2 stand and the matched, capture-off cost arms.
+
+Use prebuilt binaries and a fresh cooked store. Wrap only a target's 'run' in
+the orchestrate gpu or chrome lock, then pack the final effect-free record.
+"""
+import argparse
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from run_v1_showcase import store_root
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / 'examples/v1-game/assets/vegetation'
+VIEWPORT = [1280, 720]
+SOLAR_HOURS = 16.95
+ARMS = ('geometry', 'cutout', 'off')
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, separators=(',', ':'), allow_nan=False) + '\n')
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def validate_manifest(path):
+    manifest = read(path / 'manifest.json')
+    if not manifest['complete']:
+        raise ValueError(f'{path}: incomplete target run')
+    return manifest
+
+
+def run(args):
+    import os
+    target = args.output / args.target
+    target.mkdir(parents=True, exist_ok=True)
+    view = {'extent': VIEWPORT, 'duration_seconds': 8, 'params': {'sky.solar_time': SOLAR_HOURS}}
+    params = target / 'params.json'
+    write(params, {'world.paused': True, 'sky.solar_time': SOLAR_HOURS})
+    root = store_root(args.store)
+    route = read(ROOT / 'examples/v1-game/routes/moving-v1.json')
+    route['cooked_root'] = root
+    route_path = target / 'attach.json'
+    write(route_path, route)
+    takes = {
+        'fixed-still': ('cutout', 'still', 'fixed'),
+        'fixed-crosswind': ('cutout', 'crosswind', 'fixed'),
+        'walk-still': ('cutout', 'still', 'realtime'),
+        'walk-crosswind': ('cutout', 'crosswind', 'realtime'),
+        'cover-geometry': ('geometry-coverage', 'still', 'observer'),
+        'cover-cutout': ('cutout-coverage', 'still', 'observer'),
+        'cost-off': ('off', 'still', 'observer'),
+        'cost-geometry': ('geometry', 'still', 'observer'),
+        'cost-cutout': ('cutout', 'still', 'observer'),
+    }
+    names = args.take or list(takes)
+    for name in names:
+        arm, wind, mode = takes[name]
+        output = target / name
+        if output.exists():
+            manifest = read(output / 'manifest.json')
+            if manifest['complete'] or manifest.get('capture_complete'):
+                continue
+            raise ValueError(f'{output} exists but did not complete')
+        observer = mode == 'observer'
+        walk = name.startswith('walk-')
+        prefix = os.environ.copy()
+        if args.target == 'mac-metal':
+            take = target / 'take.json'
+            write(take, {'kind': 'vegetation_orbit' if walk else 'vegetation_hold'})
+            prefix.update(THRUM_VEGETATION_PATH=arm, THRUM_VEGETATION_WIND=wind,
+                          THRUM_CAPTURE_PASS_TIMINGS='on')
+            cmd = [
+                sys.executable, 'scripts/capture_v1_runtime.py',
+                '--binary', str(args.binary), '--store', str(args.store), '--scene', 'vegetation',
+                '--output', str(output), '--extent', *map(str, VIEWPORT),
+                '--recipe', 'portable', '--params', str(params), '--reconstruction', 'taau',
+                '--mode', 'realtime' if observer else mode,
+            ]
+            if mode != 'fixed':
+                cmd.extend(['--case', 'clouds-inspect', '--cloud-take', str(take), '--admission', 'wait'])
+            else:
+                cmd.extend(['--case', 'checkpoint'])
+            if observer:
+                cmd.append('--observer-only')
+            else:
+                cmd.append('--defer')
+        else:
+            view_path = target / 'view.json'
+            write(view_path, view | ({'motion': {'kind': 'vegetation_orbit'}, 'orbit_time': 0} if walk else {}))
+            cmd = [
+                'node', 'scripts/capture_v1_browser.mjs', '--scene', 'vegetation',
+                '--vegetation-store', str(args.store), '--web-root', str(args.web_root),
+                '--route-file', str(route_path), '--cloud-view', str(view_path),
+                '--mode', 'realtime' if observer else mode, '--reconstruction', 'taau',
+                '--foliage', arm, '--wind', wind, '--output', str(output),
+                '--control', 'off' if observer else 'ordinary', '--wasm-receipt', 'on',
+            ]
+        print(' '.join(cmd), flush=True)
+        subprocess.run(cmd, check=True, env=prefix)
+    if args.target == 'mac-metal':
+        product = args.binary
+    else:
+        product = args.web_root / 'v1_game_bg.wasm'
+    write(target / 'identity.json', {
+        'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+        'cooked_root': root, 'binary_sha256': sha(product),
+    })
+
+
+def to_png(raw, output):
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'rawvideo', '-pixel_format', 'rgba',
+                    '-video_size', 'x'.join(map(str, VIEWPORT)), '-i', 'pipe:0',
+                    '-frames:v', '1', '-threads', '1', str(output)], input=raw, check=True)
+
+
+def retain(args):
+    evidence = args.evidence
+    evidence.mkdir(parents=True, exist_ok=True)
+    for target in ('mac-metal', 'chrome-webgpu'):
+        folder = evidence / target
+        folder.mkdir(exist_ok=True)
+        for name in ('fixed-still', 'fixed-crosswind', 'walk-still', 'walk-crosswind'):
+            source = args.output / target / name
+            manifest = read(source / 'manifest.json')
+            if target == 'mac-metal':
+                if manifest.get('packaging_pending'):
+                    subprocess.run([sys.executable, 'scripts/capture_v1_runtime.py', '--output',
+                                    str(source), '--finalize'], check=True)
+                manifest = validate_manifest(source)
+                records = manifest['records']
+                if name.startswith('fixed'):
+                    shutil.copyfile(source / 'png' / f"{records[0]['submission_id']:06}.png",
+                                    folder / f'{name}.png')
+                else:
+                    shutil.copyfile(source / 'preview-1x.mp4', folder / f'{name}.mp4')
+                    for label, index in (('start', 0), ('backlight', len(records)*49//100), ('floor', len(records)*83//100)):
+                        frame = source / 'png' / f"{records[index]['submission_id']:06}.png"
+                        shutil.copyfile(frame, folder / f'{name}-{label}.png')
+            else:
+                manifest = validate_manifest(source)
+                records = manifest['records']
+                if name.startswith('fixed'):
+                    with gzip.open(source / records[0]['file']) as image:
+                        to_png(image.read(), folder / f'{name}.png')
+                else:
+                    web_movie(folder, name, source, records)
+            runtime = read(source / 'runtime.json')
+            write(folder / f'{name}-receipt.json', {
+                'source_revision': manifest['source_revision'], 'target': target,
+                'mode': manifest.get('mode', runtime.get('mode')),
+                'adapter': manifest.get('gpu', runtime.get('adapter')), 'records': records,
+                'complete': manifest['complete'], 'diagnostics': runtime.get('vegetation'),
+                'cooked': manifest.get('cooked', runtime.get('vegetation', {}).get('cooked_root')),
+                'timing': runtime.get('scheduling', runtime.get('presentation_lead_policy')),
+            })
+
+
+def web_movie(folder, name, source, records):
+    frames = source / 'movie-frames'
+    frames.mkdir(exist_ok=True)
+    concat = ['ffconcat version 1.0']
+    for i, record in enumerate(records):
+        png = frames / f'{i:05}.png'
+        if not png.exists():
+            with gzip.open(source / record['file']) as image:
+                to_png(image.read(), png)
+        concat.append(f"file 'movie-frames/{png.name}'")
+        seconds = (records[i + 1]['submit_ms'] - record['submit_ms']) / 1000 if i+1 < len(records) else 1/60
+        concat.append(f'duration {seconds:.9f}')
+        if i in (0, len(records)*49//100, len(records)*83//100):
+            label = {0: 'start', len(records)*49//100: 'backlight', len(records)*83//100: 'floor'}[i]
+            shutil.copyfile(png, folder / f'{name}-{label}.png')
+    concat.append(concat[-2])
+    (source / 'movie.ffconcat').write_text('\n'.join(concat) + '\n')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-i', 'movie.ffconcat',
+                    '-vf', 'fps=60', '-c:v', 'libx264', '-threads', '4', '-crf', '18', '-pix_fmt', 'yuv420p',
+                    str((folder / f'{name}.mp4').resolve())], cwd=source, check=True)
+
+
+def timing(path, target):
+    manifest, runtime = validate_manifest(path), read(path / 'runtime.json')
+    vegetation = runtime['vegetation']
+    if vegetation['drawn'] != 1 or vegetation['errors']:
+        raise ValueError(f'{path}: cooked stand never settled')
+    if target == 'mac-metal':
+        samples = [{'submission': s['submission_id'], 'frame_ns': s['timed_pass_span_ns'],
+                    'passes_ns': dict(s['gpu_pass_ns'])}
+                   for s in runtime['gpu'] if s['timed_pass_span_ns'] and s['gpu_pass_ns']]
+        load = manifest['system_load']
+        load_1m = [load[f'{key}_load_1_5_15'][0] for key in ('before', 'after')]
+        adapter = {'vendor': runtime['adapter'], 'backend': runtime['backend']}
+        extent = runtime['extent']
+    else:
+        samples = [{'submission': s['submission'], 'frame_ns': s['frame_gpu_ns'],
+                    'passes_ns': s['pass_gpu_ns']} for s in runtime['cost']['frames']
+                   if s['frame_gpu_ns']]
+        load_1m = [manifest[f'load_{key}'][0] for key in ('before', 'after')]
+        adapter = {'devices': manifest['gpu']['gpu']['devices'],
+                   'renderer': manifest['gpu']['gpu']['auxAttributes']['glRenderer']}
+        extent = runtime['cloud_view']['extent']
+    return {
+        'samples': samples[-120:], 'capture_enabled': not manifest['observer_only'],
+        'viewport': extent, 'cooked_root': vegetation['cooked_root'],
+        'adapter': adapter, 'load_1m': load_1m, 'draws': vegetation['draws'],
+        'coverage': vegetation['coverage'], 'camera': vegetation['camera'],
+    }
+
+
+def pack(args):
+    record = {
+        'wind': 'still', 'solar_hours': SOLAR_HOURS, 'viewport': VIEWPORT,
+        'plantings_sha256': sha(ASSETS / 'plantings.json'), 'targets': {},
+        'attribution': 'Matched enabled and disabled medians in the shared opaque and Sun map passes. '
+        'A separate raster replay counts pre-depth candidates, surviving alpha samples and unique affected pixels. '
+        'The ratio of sample counts to unique surviving pixels is a projected overdraw proxy, not a hardware invocation counter.',
+    }
+    for target in ('mac-metal', 'chrome-webgpu'):
+        folder = args.output / target
+        identity = read(folder / 'identity.json')
+        for key in ('revision', 'cooked_root'):
+            if record.setdefault(key, identity[key]) != identity[key]:
+                raise ValueError(f'{target} does not match the first {key} stamp')
+        arms = {name: timing(folder / f'cost-{name}', target) for name in ARMS}
+        for name in ARMS[:2]:
+            probe = timing(folder / f'cover-{name}', target)
+            if (probe['camera'] != arms[name]['camera'] or probe['viewport'] != arms[name]['viewport']
+                    or probe['cooked_root'] != arms[name]['cooked_root'] or probe['draws'] != arms[name]['draws']):
+                raise ValueError(f'{target}/{name} raster replay changed the workload')
+            arms[name]['coverage'] = probe['coverage']
+        camera = arms['cutout']['camera']
+        if any(arm['camera'] != camera for arm in arms.values()):
+            raise ValueError(f'{target} camera changed between arms')
+        if any(abs(a-b) > 1e-5 for key in camera
+               for a, b in zip(camera[key], record.setdefault('camera', camera)[key])):
+            raise ValueError('native and browser cameras differ')
+        record['targets'][target] = {
+            'selected': 'cutout', 'path': 'portable-indexed-instancing', 'arms': arms,
+            'adapter': arms['cutout']['adapter'], 'binary_sha256': identity['binary_sha256'],
+        }
+    args.evidence.mkdir(exist_ok=True, parents=True)
+    write(args.evidence / 'stand.json', record)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['run', 'retain', 'pack'])
+    parser.add_argument('--target', choices=['mac-metal', 'chrome-webgpu'])
+    parser.add_argument('--take', action='append')
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--store', type=Path)
+    parser.add_argument('--web-root', type=Path, default=Path('target/vegetation-web'))
+    parser.add_argument('--binary', type=Path, default=Path('target/debug/v1-game'))
+    parser.add_argument('--evidence', type=Path, default=Path('.orchestrate/evidence/VEGETATION/WP1'))
+    opts = parser.parse_args()
+    {'run': run, 'retain': retain, 'pack': pack}[opts.action](opts)

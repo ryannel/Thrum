@@ -51,6 +51,7 @@ mod showcase;
 pub mod simulation;
 #[cfg(feature = "proving")]
 mod sprite_card;
+mod vegetation;
 
 /// Authored RGBA8 bytes of the 256 by 128 sprite registration card.
 #[cfg(feature = "proving")]

@@ -60,6 +60,7 @@ pub struct MeshPlacement {
     pub rest_on_ground: bool,
     /// Whether this placement casts direct-light shadows.
     pub casts_shadows: bool,
+    pub(crate) foliage: Option<crate::FoliageBatch>,
     /// The first turn that named no rotation, kept for [`crate::CookedAssets::new`] to refuse by
     /// name; the transform is left as it was before that turn.
     refused_turn: Option<([f32; 3], f32)>,
@@ -76,6 +77,7 @@ impl MeshPlacement {
             material: CookedMaterial::default(),
             rest_on_ground: false,
             casts_shadows: true,
+            foliage: None,
             refused_turn: None,
         }
     }
@@ -152,6 +154,14 @@ impl MeshPlacement {
     #[must_use]
     pub fn material(mut self, material: CookedMaterial) -> Self {
         self.material = material;
+        self
+    }
+
+    /// Draw the mesh as a foliage batch. The roots supply the transforms instead of this
+    /// placement's transform. The paired mask is leased automatically by cooked residency.
+    #[must_use]
+    pub fn foliage(mut self, batch: crate::FoliageBatch) -> Self {
+        self.foliage = Some(batch);
         self
     }
 
@@ -247,6 +257,8 @@ pub enum PlacementFault {
     ScaleOutOfRange(f32),
     /// Move the placement inside the supported world extent.
     TooFar([f32; 3]),
+    /// Name a mask, at least one valid rooted plant, and a finite wind of at most 12 m/s.
+    InvalidFoliage,
     /// Supply an invertible rigid transform.
     NotInvertible,
 }
@@ -339,6 +351,9 @@ impl fmt::Display for PlacementError {
                      world origin on an axis, beyond the supported range; move the scene nearer \
                      the origin, where positions keep their precision"
                 );
+            }
+            PlacementFault::InvalidFoliage => {
+                f.write_str("needs a wind mask, valid roots and wind of at most 12 m/s")
             }
             PlacementFault::NotInvertible => {
                 f.write_str("has a transform with no representable inverse")

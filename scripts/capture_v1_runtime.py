@@ -619,7 +619,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--binary", type=Path, default=Path("target/debug/v1-game"))
     parser.add_argument("--store", type=Path)
-    parser.add_argument("--scene", choices=["valley", "exit", "interface"], help="cooked scene for a checkpoint or route")
+    parser.add_argument("--scene", choices=["valley", "exit", "vegetation", "interface"], help="cooked scene for a checkpoint or route")
     parser.add_argument("--params", type=Path, default=ROOT / "examples/v1-game/params/showcase-noon.params.json")
     parser.add_argument("--cloud-take", type=Path, help="elapsed cloud inspection edits")
     parser.add_argument("--route", type=Path, help="checked cooked route for --case route")

@@ -76,6 +76,8 @@ pub use material::{
     MaterialDiagnostic, MaterialHook, MaterialOutcome, MaterialReadError, MaterialReload,
     ReloadTiming,
 };
+mod foliage;
+pub use foliage::{FoliageBatch, FoliageCoverage, FoliageDraws, FoliageInstance};
 pub use placement::{MeshPlacement, PlacementError, PlacementFault};
 pub use staging::{COPY_UNIT, STAGING_CHUNKS};
 
@@ -274,6 +276,7 @@ pub struct CookedConfig {
     retired_loaders: Option<Sender<JoinHandle<()>>>,
     /// Additional sampled products, resident under the same publication and upload budget.
     pub leased: Vec<LeaseRequest>,
+    foliage_coverage: bool,
     sheet_leases: std::collections::BTreeSet<String>,
     font_leases: std::collections::BTreeSet<String>,
     font_scale: FontScale,
@@ -321,6 +324,7 @@ impl CookedConfig {
             #[cfg(feature = "fault-probe")]
             retired_loaders: None,
             leased: Vec::new(),
+            foliage_coverage: false,
             sheet_leases: std::collections::BTreeSet::new(),
             font_leases: std::collections::BTreeSet::new(),
             font_scale: FontScale::default(),
@@ -331,6 +335,12 @@ impl CookedConfig {
             poll_interval: Duration::from_millis(20),
             texture_preference: None,
         }
+    }
+
+    /// Enable one diagnostic replay to count projected candidates and cutout coverage.
+    /// Keep disabled when measuring steady rendering cost.
+    pub fn observe_foliage_coverage(&mut self) {
+        self.foliage_coverage = true;
     }
 
     /// Request the page array and frame table of one cooked sprite sheet.
@@ -494,6 +504,10 @@ pub struct CookedStats {
     pub indexed_indirect_draws: usize,
     /// Indexed direct draws in the latest submitted main forward pass.
     pub indexed_direct_draws: usize,
+    /// Latest foliage batch counts from a submitted frame, if this scene contains plants.
+    pub foliage_draws: Option<FoliageDraws>,
+    /// Optional raster witness from the current prepared foliage pipeline.
+    pub foliage_coverage: Option<FoliageCoverage>,
     /// Whether the submitted frame dispatched the cooked compute cull.
     pub meshlet_compute_cull: bool,
     /// Placed mesh products excluded by device limits, with the limit that excluded them.
@@ -830,9 +844,37 @@ impl CookedAssets {
     /// # Errors
     /// Refuses a mesh placement whose transform is not rigid with one uniform positive scale,
     /// naming the placement, the cause and the fix.
-    pub fn new(config: CookedConfig) -> Result<Self, PlacementError> {
+    pub fn new(mut config: CookedConfig) -> Result<Self, PlacementError> {
         for (index, placement) in config.meshes.iter().enumerate() {
             placement.check(index)?;
+            if let Some(batch) = &placement.foliage {
+                let [x, z] = batch.wind;
+                if batch.wind_mask.is_empty()
+                    || batch.instances.is_empty()
+                    || batch.instances.len() > 65_536
+                    || !x.hypot(z).is_finite()
+                    || x.hypot(z) > 12.0
+                    || batch
+                        .instances
+                        .iter()
+                        .any(|plant| plant.placement().check(index).is_err())
+                {
+                    return Err(PlacementError {
+                        index,
+                        mesh: placement.mesh.clone(),
+                        fault: PlacementFault::InvalidFoliage,
+                    });
+                }
+                if !config.leased.iter().any(|request| {
+                    request.name == batch.wind_mask
+                        && request.dimension == wgpu::TextureDimension::D2
+                }) {
+                    config.leased.push(LeaseRequest {
+                        name: batch.wind_mask.clone(),
+                        dimension: wgpu::TextureDimension::D2,
+                    });
+                }
+            }
         }
         Ok(Self {
             lease: ProductLease::default(),
@@ -1594,6 +1636,9 @@ impl SceneContribution for CookedAssets {
             }
         }
         live.tentative = Some(tentative);
+        if let Some(bound) = live.drawn() {
+            live.draw_pipelines().stage_foliage(bound, frame, encoder);
+        }
         let meshed = live.drawn().is_some_and(draw::Bound::has_meshes);
         let history = live
             .drawn()
@@ -1726,6 +1771,12 @@ impl SceneContribution for CookedAssets {
                 .map(draw::Bound::view_path)
         };
         let (stages, indirect, direct) = live.drawn().map_or((0, 0, 0), draw::Bound::draw_counts);
+        if history_advanced && let Some(bound) = live.drawn() {
+            bound.commit_foliage();
+        }
+        let foliage = live
+            .drawn()
+            .and_then(|bound| live.draw_pipelines().foliage_observation(bound));
         let compute = live.culls();
         let Some(tentative) = live.tentative.take() else {
             return;
@@ -1741,6 +1792,8 @@ impl SceneContribution for CookedAssets {
             stats.mesh_stage_draws = stages;
             stats.indexed_indirect_draws = indirect;
             stats.indexed_direct_draws = direct;
+            stats.foliage_draws = foliage.map(|(draws, _)| draws);
+            stats.foliage_coverage = foliage.and_then(|(_, coverage)| coverage);
             stats.meshlet_compute_cull = compute;
             #[cfg(feature = "draw-probe")]
             stats

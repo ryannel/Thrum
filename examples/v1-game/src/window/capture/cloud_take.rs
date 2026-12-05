@@ -20,6 +20,8 @@ pub(super) enum Take {
         seconds: f64,
     },
     Walk,
+    VegetationOrbit,
+    VegetationHold,
     Lapse,
     Day,
     Hold,
@@ -54,6 +56,7 @@ impl Take {
         match self {
             Self::Sweep { .. } => (22.5, 22.0, 22.0),
             Self::Day => (5.4, 5.2, 4.6),
+            Self::VegetationHold => (6.0, 5.3, 0.0),
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -77,7 +80,7 @@ impl Take {
             Ok::<_, String>(Some(value))
         };
         match self {
-            Self::Day | Self::Hold => Ok(None),
+            Self::Day | Self::Hold | Self::VegetationHold => Ok(None),
             Self::Sweep {
                 key,
                 from,
@@ -104,6 +107,13 @@ impl Take {
                 let yaw = (to - from).mul_add(phase(2.0, *seconds) as f32, *from);
                 driver.host_mut().set_camera_yaw(yaw.to_radians())?;
                 Ok(Some(json!({"camera.yaw": yaw})))
+            }
+            Self::VegetationOrbit => {
+                let (eye, pitch, yaw) = crate::vegetation::orbit(elapsed);
+                crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+                driver.host_mut().set_camera_pitch(pitch)?;
+                driver.host_mut().set_camera_yaw(yaw)?;
+                Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
             }
             Self::Walk => {
                 let next = [eye[0] + 40.0 * phase(1.0, 5.0) as f32, eye[1], eye[2]];

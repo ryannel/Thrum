@@ -15,6 +15,7 @@ const CULL_BYTES: usize = size_of::<crate::records::Cull>();
 const VOLUME_BYTES: usize = size_of::<crate::records::CookedVolume>();
 pub(crate) const DRAW_ARGS_BYTES: u64 = 20;
 
+mod foliage;
 mod secondary;
 use secondary::SecondaryCull;
 
@@ -25,6 +26,8 @@ pub(crate) struct Pipelines {
     device: wgpu::Device,
     queue: wgpu::Queue,
     mesh: MeshPipelines,
+    foliage: Option<foliage::Pipelines>,
+    foliage_leases: Vec<Option<usize>>,
     wetness: Option<thrum_render::wetness::PreparedWetness>,
     stage_layout: Option<crate::mesh_stages::Layout>,
     stage_cull: bool,
@@ -45,6 +48,7 @@ pub(crate) struct Pipelines {
 /// Per-set GPU bindings, rebuilt whenever the set or the surface changes.
 pub(crate) struct Bound {
     meshes: Vec<BoundMesh>,
+    foliage: Vec<foliage::Batch>,
     pub(crate) shadow_bounds: Option<ShadowBounds>,
     volume: Option<(wgpu::BindGroup, wgpu::Buffer)>,
     /// Meshlets the last cull kept (one `u32`), copied out for [`crate::CookedStats`] and
@@ -74,8 +78,12 @@ impl Bound {
         self.visible.is_some() || self.culls_views(views)
     }
 
-    pub(crate) fn has_meshes(&self) -> bool {
+    fn has_rigid_meshes(&self) -> bool {
         !self.meshes.is_empty()
+    }
+
+    pub(crate) fn has_meshes(&self) -> bool {
+        !self.meshes.is_empty() || !self.foliage.is_empty()
     }
 
     #[cfg(feature = "draw-probe")]
@@ -157,12 +165,23 @@ impl Bound {
     }
 
     /// Meshlets submitted to the main view's indexed compute cull.
+    pub(crate) fn commit_foliage(&self) {
+        for batch in &self.foliage {
+            batch.submitted();
+        }
+    }
+
     pub(crate) fn meshlets(&self) -> u32 {
         self.indirect_meshlets
     }
 
     pub(crate) fn draw_counts(&self) -> (usize, usize, usize) {
-        self.draw_counts
+        let (stages, indirect, direct) = self.draw_counts;
+        (
+            stages,
+            indirect,
+            direct + self.foliage.iter().filter(|batch| batch.visible()).count(),
+        )
     }
 }
 
@@ -409,12 +428,19 @@ impl Pipelines {
         } else {
             None
         };
+        let foliage_leases = foliage::lease_indices(config);
+        let foliage = foliage_leases
+            .iter()
+            .any(Option::is_some)
+            .then(|| foliage::Pipelines::new(surface, target, config.foliage_coverage));
         Self {
             #[cfg(feature = "draw-probe")]
             probe: None,
             device: wgpu::Device::clone(device),
             queue: surface.queue.clone(),
             mesh,
+            foliage,
+            foliage_leases,
             wetness: surface.wetness.cloned(),
             stage_layout: target.stages.clone(),
             stage_cull: config.mesh_stage_cull,
@@ -467,6 +493,61 @@ impl Pipelines {
         })
     }
 
+    fn material_resources(
+        &self,
+        texture: &crate::load::GpuTexture,
+        placement: &MeshPlacement,
+    ) -> (wgpu::Buffer, wgpu::TextureView) {
+        let base = texture.texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let material_buffer = self.buffer(
+            "cooked material",
+            thrum_render::abi::MATERIAL_BYTES as u64,
+            wgpu::BufferUsages::STORAGE,
+        );
+        self.queue.write_buffer(
+            &material_buffer,
+            0,
+            bytemuck::bytes_of(&material_record(&placement.material)),
+        );
+        (material_buffer, base)
+    }
+
+    fn material_entries<'a>(
+        &'a self,
+        material_buffer: &'a wgpu::Buffer,
+        base: &'a wgpu::TextureView,
+    ) -> [wgpu::BindGroupEntry<'a>; 6] {
+        [
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: material_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(base),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&self.defaults[0]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&self.defaults[1]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(&self.defaults[2]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+        ]
+    }
+
     /// Bind a resident set's resources for this surface.
     pub(crate) fn bind(
         &self,
@@ -478,10 +559,14 @@ impl Pipelines {
             .cull
             .as_ref()
             .filter(|_| {
-                set.meshes.iter().any(|(mesh, _)| {
-                    mesh.ranges.is_some()
-                        && (self.stage_layout.is_none() || mesh.mesh_stage_streams.is_none())
-                })
+                set.meshes
+                    .iter()
+                    .zip(placements)
+                    .any(|((mesh, _), placement)| {
+                        placement.foliage.is_none()
+                            && mesh.ranges.is_some()
+                            && (self.stage_layout.is_none() || mesh.mesh_stage_streams.is_none())
+                    })
             })
             .map(|_| {
                 self.buffer(
@@ -490,6 +575,7 @@ impl Pipelines {
                     wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
                 )
             });
+        let mut foliage = Vec::new();
         let mut shadow_bounds: Option<ShadowBounds> = None;
         let secondary_cull = self.secondary_cull.as_ref().filter(|cull| cull.admits(set));
         let mut draw_counts = (0, 0, 0);
@@ -499,52 +585,30 @@ impl Pipelines {
             .iter()
             .zip(placements)
             .enumerate()
-            .map(|(placement_index, ((mesh, texture), placement))| {
+            .filter_map(|(placement_index, ((mesh, texture), placement))| {
                 #[cfg(not(feature = "draw-probe"))]
                 let _ = placement_index;
-                let base = texture.texture.create_view(&wgpu::TextureViewDescriptor {
-                    dimension: Some(wgpu::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
-                let material_buffer = self.buffer(
-                    "cooked material",
-                    thrum_render::abi::MATERIAL_BYTES as u64,
-                    wgpu::BufferUsages::STORAGE,
-                );
-                self.queue.write_buffer(
-                    &material_buffer,
-                    0,
-                    bytemuck::bytes_of(&material_record(&placement.material)),
-                );
+                let (material_buffer, base) = self.material_resources(texture, placement);
+                let material = self.material_entries(&material_buffer, &base);
+                if let Some(lease) = self.foliage_leases[placement_index] {
+                    let mask = &set.leased[lease].3.view;
+                    let batch = self.foliage.as_ref().expect("foliage pipelines").bind(
+                        self,
+                        placement,
+                        mesh,
+                        &material,
+                        [mask, &texture.view],
+                    );
+                    if let Some(bounds) = batch.caster_bounds() {
+                        shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
+                    }
+                    foliage.push(batch);
+                    return None;
+                }
                 let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("cooked material"),
                     layout: &self.material_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: material_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&base),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(&self.defaults[0]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::TextureView(&self.defaults[1]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 4,
-                            resource: wgpu::BindingResource::TextureView(&self.defaults[2]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 5,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                    ],
+                    entries: &material,
                 });
                 let model = crate::placement::placed_model(placement, &mesh.rest_points);
                 let (scale, _, _) = model.to_scale_rotation_translation();
@@ -626,7 +690,7 @@ impl Pipelines {
                 } else {
                     None
                 };
-                BoundMesh {
+                Some(BoundMesh {
                     ray_mesh: mesh.ray_mesh.as_ref().map(|mesh| mesh.blas.clone()),
                     ray_mask: if placement.casts_shadows { 0b11 } else { 0b10 },
                     #[cfg(feature = "draw-probe")]
@@ -648,7 +712,7 @@ impl Pipelines {
                     vertex: [mesh.positions.clone(), mesh.attributes.clone()],
                     indices: mesh.indices.clone(),
                     caster_bounds,
-                }
+                })
             })
             .collect();
         let volume = set
@@ -658,6 +722,7 @@ impl Pipelines {
             .map(|(texture, placement)| self.bind_volume(texture, placement));
         Bound {
             meshes,
+            foliage,
             shadow_bounds,
             volume,
             visible,
@@ -775,6 +840,39 @@ impl Pipelines {
 
     /// History derives only from committed state, on both draw paths. Queue writes from a
     /// discarded recording are overwritten from that state by the next recording.
+    pub(crate) fn stage_foliage(
+        &self,
+        bound: &Bound,
+        frame: &ContributionFrame,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
+        for batch in &bound.foliage {
+            batch.stage(&self.queue, frame);
+        }
+        if let Some(pipelines) = &self.foliage {
+            pipelines.stage_coverage(
+                encoder,
+                frame.render_extent,
+                bound.foliage.iter().any(foliage::Batch::visible),
+            );
+        }
+    }
+
+    pub(crate) fn foliage_observation(
+        &self,
+        bound: &Bound,
+    ) -> Option<(crate::FoliageDraws, Option<crate::FoliageCoverage>)> {
+        let pipelines = self.foliage.as_ref()?;
+        let mut draws = crate::FoliageDraws {
+            sun: pipelines.sun_draws.get(),
+            ..Default::default()
+        };
+        for batch in &bound.foliage {
+            batch.count(&mut draws);
+        }
+        Some((draws, pipelines.coverage_observation()))
+    }
+
     pub(crate) fn history(&self, bound: &Bound, frame: &ContributionFrame) -> bool {
         let continued = bound.continued.get() && !frame.history_reset;
         for mesh in &bound.meshes {
@@ -872,13 +970,21 @@ impl Pipelines {
     }
 
     pub(crate) fn draw_shadow(&self, bound: &Bound, pass: &mut wgpu::RenderPass<'_>) -> usize {
-        Self::draw_casters(
+        let rigid = Self::draw_casters(
             bound,
             pass,
             self.shadow.as_ref(),
             self.stage_shadow.as_ref(),
             None,
-        )
+        );
+        rigid
+            + self.foliage.as_ref().map_or(0, |pipeline| {
+                bound
+                    .foliage
+                    .iter()
+                    .filter(|batch| pipeline.shadow(batch, pass))
+                    .count()
+            })
     }
 
     fn draw_casters(
@@ -936,6 +1042,14 @@ impl Pipelines {
             pass.set_pipeline(&self.volume);
             pass.set_bind_group(2, group, &[]);
             pass.draw(0..36, 0..1);
+        }
+        if let Some(pipeline) = &self.foliage {
+            for batch in &bound.foliage {
+                pipeline.draw(batch, pass);
+            }
+            for batch in &bound.foliage {
+                pipeline.draw_coverage(batch, pass);
+            }
         }
     }
 
