@@ -1,5 +1,6 @@
 //! T2 capture through the ordinary Metal presenter submission tap.
 use std::{
+    collections::BTreeMap,
     error::Error,
     fs::{self, File},
     io::{BufWriter, Write},
@@ -15,7 +16,7 @@ use thrum_app::{
     },
     sky::{SkyGame, headless_device},
 };
-use thrum_asset_gpu::CookedStats;
+use thrum_asset_gpu::{AnimationStats, CookedStats};
 use thrum_render::runtime::{CaptureLimits, SubmittedImage};
 
 pub(super) mod cost;
@@ -42,8 +43,8 @@ pub(super) fn run(output: &Path) -> Outcome {
     scene.enable_capture_with_limits(
         1,
         CaptureLimits {
-            staging_slots: 1,
-            cpu_buffers: 2,
+            staging_slots: 3,
+            cpu_buffers: 4,
             byte_allowance: 32 * 1024 * 1024,
         },
     )?;
@@ -60,7 +61,15 @@ pub(super) fn run(output: &Path) -> Outcome {
                 }
             }
             let image = submitted(&mut scene, &device)?;
-            save(&directory, &mut ledger, &image, frame, time, 0, &stats)?;
+            save(
+                &directory,
+                &mut ledger,
+                &image,
+                frame,
+                time,
+                0,
+                animation(&stats)?,
+            )?;
             scene.recycle(image);
         }
         realtime(
@@ -121,34 +130,71 @@ fn realtime(
     fs::create_dir(directory)?;
     let mut ledger = ledger(directory)?;
     let mut clock = OpportunityClock::new(Instant::now(), 30, Timebase::Elapsed)?;
+    let mut pending = BTreeMap::new();
     let mut count = 0;
     loop {
         let next = clock.next_opportunity();
         let elapsed = next.scenario_time.as_secs_f32();
-        let time = elapsed;
-        parameters(scene, shot, time)?;
-        if scene.step_for(&next)?.submitted {
-            let image = submitted(scene, device)?;
-            save(
-                directory,
-                &mut ledger,
-                &image,
-                next.index as usize,
-                time,
-                next.skipped_before,
-                stats,
-            )?;
-            count += 1;
-            scene.recycle(image);
+        drain(scene, directory, &mut ledger, &mut pending)?;
+        // Leave headroom in the tap. A busy readback costs a real opportunity.
+        if pending.len() < 3 {
+            parameters(scene, shot, elapsed)?;
+            if scene.step_for(&next)?.submitted {
+                let order = scene.last_submission().ok_or("missing submission number")?;
+                pending.insert(
+                    order,
+                    (
+                        next.index as usize,
+                        elapsed,
+                        next.skipped_before,
+                        animation(stats)?,
+                    ),
+                );
+                count += 1;
+            }
         }
-        if elapsed >= 2.8 {
+        if elapsed >= 4.1 {
             break;
+        }
+    }
+    wait(device)?;
+    let start = Instant::now();
+    while !pending.is_empty() {
+        drain(scene, directory, &mut ledger, &mut pending)?;
+        if start.elapsed() > Duration::from_secs(8) {
+            return Err("uncollected realtime submissions".into());
+        }
+        if !pending.is_empty() {
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
     if count < 18 {
         return Err(format!("only {count} realtime submissions").into());
     }
     Ok(())
+}
+
+type PendingImages = BTreeMap<u64, (usize, f32, u32, AnimationStats)>;
+
+fn drain(
+    scene: &mut Scene,
+    directory: &Path,
+    ledger: &mut BufWriter<File>,
+    pending: &mut PendingImages,
+) -> Outcome {
+    while scene.completed()?.is_some() {}
+    while let Some(image) = scene.image()? {
+        let (index, time, skipped, animation) = pending
+            .remove(&image.sample.submission_order)
+            .ok_or("untracked realtime submission")?;
+        save(directory, ledger, &image, index, time, skipped, animation)?;
+        scene.recycle(image);
+    }
+    Ok(())
+}
+
+fn animation(stats: &Mutex<CookedStats>) -> Result<AnimationStats, Box<dyn Error>> {
+    Ok(stats.lock().map_err(|_| "animation observation")?.animation)
 }
 
 fn parameters(scene: &mut Scene, shot: usize, time: f32) -> Outcome {
@@ -195,9 +241,8 @@ fn save(
     index: usize,
     time: f32,
     skipped: u32,
-    stats: &Mutex<CookedStats>,
+    animation: AnimationStats,
 ) -> Outcome {
-    let animation = stats.lock().map_err(|_| "animation observation")?.animation;
     let file = format!("{index:04}.rgba");
     fs::write(directory.join(&file), &image.rgba)?;
     writeln!(

@@ -37,6 +37,7 @@ pub struct Pool {
     asked: bool,
     quality: QualitySettings,
     cost_requests: Option<Arc<AtomicU32>>,
+    enabled: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
 }
 
 struct Prepared {
@@ -70,6 +71,7 @@ impl Pool {
             prepared: None,
             asked: false,
             cost_requests: None,
+            enabled: None,
             quality: QualitySettings::new(
                 [
                     ("view extent percent", 100, 25..=100, "Raster viewport as a percentage of each prepared side"),
@@ -98,6 +100,13 @@ impl Pool {
     #[must_use]
     pub fn with_cost_requests(mut self, requests: Arc<AtomicU32>) -> Self {
         self.cost_requests = Some(requests);
+        self
+    }
+
+    /// Keep the prepared slot idle when the scene's camera does not use this pool.
+    #[must_use]
+    pub fn shown_when(mut self, enabled: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.enabled = Some(Arc::new(enabled));
         self
     }
 
@@ -231,6 +240,10 @@ impl SceneContribution for Pool {
 
     fn encode_upload(&mut self, _encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         self.asked = false;
+        if self.enabled.as_ref().is_some_and(|enabled| !enabled()) {
+            return;
+        }
+
         let Some(prepared) = &self.prepared else {
             return;
         };

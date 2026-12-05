@@ -57,8 +57,8 @@ def shape(centre, radii, joint_index, colours, tilt=0, sides=14, rings=9):
 def leg(x, y, z, upper, lower, front):
     start, sides = len(V), 10
     for depth, rx, rz, bend in [
-        (-.11, .070, .075, 0), (-.045, .117 if front else .145, .082, 0),
-        (.065, .087 if front else .115, .063, 0), (.17, .059, .048, .05),
+        (-.24, .035, .032, 0), (-.13, .073, .051, 0), (-.045, .117 if front else .145, .082, 0),
+        (.065, .077 if front else .115, .063, 0), (.17, .059, .048, .05),
         (.27, .046, .039, .32), (.365, .042, .035, .68),
         (.42, .036, .029, .93), (.54, .026, .024, 1),
         (.64, .024, .023, 1), (.70, .041, .037, 1), (.738, .034, .032, 1),
@@ -105,6 +105,8 @@ def animal():
     joint("head", 2, [.24, .38, 0])
     shape((-.04, .98, 0), (.62, .225, .213), 1,
           lambda x,y,z: 0 if y>.50 else 4 if y<-.63 else 1 if x<.3 else 2, tilt=-.03)
+    shape((.37, .98, 0), (.23, .217, .192), 1,
+          lambda x,y,z: 0 if y>.57 else 4 if y<-.63 else 1, tilt=.12)
     shape((-.47, 1.035, 0), (.27, .21, .202), 1, lambda x,y,z: 4 if x<-.55 else 1, tilt=.23)
     shape((-.689, 1.025, 0), (.145, .052, .065), 1, lambda x,y,z: 4 if y<0 else 0, tilt=.66)
     shape((.53, 1.19, 0), (.34, .135, .133), 2,
@@ -157,17 +159,23 @@ def png(path, width, height, rgb):
                      + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def gltf(name, positions, indices):
+def gltf(name, positions, indices, uv_scale=None):
     stride = struct.pack("<" + "f"*3*len(positions), *(v for row in positions for v in row))
-    (ROOT/f"{name}.bin").write_bytes(stride + struct.pack("<"+"I"*len(indices), *indices))
+    index_data = struct.pack("<"+"I"*len(indices), *indices)
+    vertex_uv = b"" if uv_scale is None else b"".join(struct.pack("<ff", x*uv_scale, z*uv_scale) for x,_,z in positions)
+    (ROOT/f"{name}.bin").write_bytes(stride + index_data + vertex_uv)
     doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0)],
                meshes=[dict(primitives=[dict(attributes=dict(POSITION=0),indices=1)])],
-               buffers=[dict(uri=f"{name}.bin",byteLength=len(stride)+4*len(indices))],
+               buffers=[dict(uri=f"{name}.bin",byteLength=len(stride)+len(index_data)+len(vertex_uv))],
                bufferViews=[dict(buffer=0,byteLength=len(stride),target=34962),
-                            dict(buffer=0,byteOffset=len(stride),byteLength=4*len(indices),target=34963)],
+                            dict(buffer=0,byteOffset=len(stride),byteLength=len(index_data),target=34963)],
                accessors=[dict(bufferView=0,componentType=5126,count=len(positions),type="VEC3",
                                min=[min(c) for c in zip(*positions)],max=[max(c) for c in zip(*positions)]),
                           dict(bufferView=1,componentType=5125,count=len(indices),type="SCALAR")])
+    if uv_scale is not None:
+        doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"] = 2
+        doc["bufferViews"].append(dict(buffer=0,byteOffset=len(stride)+len(index_data),byteLength=len(vertex_uv),target=34962))
+        doc["accessors"].append(dict(bufferView=2,componentType=5126,count=len(positions),type="VEC2"))
     (ROOT/f"{name}.gltf").write_text(json.dumps(doc,separators=(",",":"))+"\n")
 
 
@@ -180,9 +188,9 @@ def landscape():
         indices.extend(start+i for i in (0,1,2,0,2,3))
     quad(-75, -75, 75, -3.1, 0.0)
     quad(-75, -.8, 75, 75, 0.0)
-    quad(-75, -3.1, -3.1, -.8, 0.0)
-    quad(3.1, -3.1, 75, -.8, 0.0)
-    gltf("floor",positions,indices)
+    quad(-75, -3.1, 8.9, -.8, 0.0)
+    quad(15.1, -3.1, 75, -.8, 0.0)
+    gltf("floor",positions,indices,.38)
     # A tessellated bank ledge with top at the reflected walk's contact height.
     gltf("bank", [(-4,0,-3.12),(4,0,-3.12),(-4,3,-3.42),(4,3,-3.42),
                   (-4,3,-6),(4,3,-6),(-4,0,-7),(4,0,-7)],
@@ -203,10 +211,30 @@ def landscape():
                 indices.extend([a-8,a,b-8,a,b,b-8])
     gltf("pine",positions,indices)
 
+    positions, indices = [], []
+    for i in range(13):
+        a = i * 2.39996323
+        c, s = math.cos(a), math.sin(a)
+        r = .14 + .12*math.sin(1.7*i)
+        h = .32 + .27*(.5+.5*math.sin(i*3.1))
+        start = len(positions)
+        positions.extend([(r*c-.025*s,0,r*s+.025*c), (r*c+.025*s,0,r*s-.025*c),
+                          (.34*c,h*.62,.34*s), (.53*c,h,.53*s)])
+        indices.extend([start+j for j in (0,1,2,1,0,2,0,2,3,2,0,3)])
+    gltf("tuft",positions,indices)
+
+
+def soil(x, y):
+    a,b = x*math.tau/128, y*math.tau/128
+    coarse = math.sin(2*a+3*b) + math.cos(5*a-b)*.5 + math.sin(a-3*b)*.6
+    grain = ((x*11521 ^ y*39563 ^ (x+1)*(y+1)*19373) % 31 - 15) * .44
+    return tuple(round(c+2.7*coarse+grain) for c in (114,111,71))
+
 
 if __name__ == "__main__":
     ROOT.mkdir(exist_ok=True)
     (ROOT/"roe.thanim").write_text(json.dumps(animal(), separators=(",", ":"), default=float)+"\n")
-    png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(7*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
+    png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(1.6*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
     png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
+    png(ROOT/"soil.png",128,128,soil)
     landscape()

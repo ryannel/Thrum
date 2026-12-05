@@ -152,8 +152,8 @@ try {
     return exporter.receive(request, response);
   });
   const runArm = async (name, initial, motion) => {
-    const plan = { name, initial, motion, upload: receiver.origin, ordinal: results.records.length };
-    return evaluate(`(async ({name, initial, motion, upload, ordinal}) => {
+    const plan = { name, initial, motion, duration: clearing ? 4100 : 2850, upload: receiver.origin, ordinal: results.records.length };
+    return evaluate(`(async ({name, initial, motion, duration, upload, ordinal}) => {
       mirrorManual = true;
       const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       await sleep(100);
@@ -212,7 +212,7 @@ try {
           const work = save(capture, time, opportunity);
           pending.add(work);
           work.then(() => pending.delete(work), error => { uploadError = error; pending.delete(work); });
-        } while (motion ? performance.now() - start < 2850 : count === 0);
+        } while (motion ? performance.now() - start < duration : count === 0);
         await Promise.all(pending);
         if (uploadError) throw uploadError;
         if (game.capture_omissions()) throw Error('submitted tap omitted frames');

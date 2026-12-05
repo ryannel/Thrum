@@ -19,6 +19,7 @@ use thrum_asset_gpu::CookedStats;
 #[cfg(target_os = "macos")]
 mod inspection;
 
+const MIRROR_X: f32 = 12.0;
 const CYCLE: f32 = 1.2;
 const SPEED: f32 = 0.35 / (0.66 * CYCLE);
 
@@ -55,6 +56,11 @@ fn main() {
 
 type Built = (SkyGame, Arc<Mutex<CookedStats>>);
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the shot slider admits only finite integers from 0 to 3"
+)]
 fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     let mut controls = Controls::new();
     let side = controls
@@ -72,13 +78,13 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
         .add()?;
     let state = Arc::new(ControlState::default());
     let control = Arc::clone(&state);
-    let game = SkyGame::new(controls, camera(0.0), move |c, sky| {
-        let shot = c.get(side).round();
+    let game = SkyGame::new(controls, camera(Shot::Side), move |c, sky| {
+        let shot = Shot::from_index(c.get(side).round() as u32);
         sky.camera = camera(shot);
-        sky.sun_elevation_degrees = if shot == 1.0 { 7.0 } else { 41.0 };
-        sky.sun_azimuth_degrees = if shot == 1.0 { 8.0 } else { 145.0 };
+        sky.sun_elevation_degrees = if shot == Shot::Silhouette { 7.0 } else { 41.0 };
+        sky.sun_azimuth_degrees = if shot == Shot::Silhouette { 8.0 } else { 145.0 };
         control.time.store(c.get(time).to_bits(), Ordering::Relaxed);
-        control.shot.store(shot.to_bits(), Ordering::Relaxed);
+        control.shot.store(shot.index(), Ordering::Relaxed);
     })
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;
@@ -96,23 +102,24 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
             });
             let state = Arc::clone(&state);
             SkinnedPlacement::new(geometry, "roe/skeleton", "roe/clip").driven_by(move |clock| {
-                let shot = f32::from_bits(state.shot.load(Ordering::Relaxed));
+                let shot = Shot::from_index(state.shot.load(Ordering::Relaxed));
                 let fixed = f32::from_bits(state.time.load(Ordering::Relaxed));
                 let seconds = if fixed >= 0.0 {
                     fixed
                 } else {
                     (clock.tick as f32 + clock.alpha) * clock.tick_duration.as_secs_f32()
                 };
-                gait(seconds, animal, shot == 2.0)
+                gait(seconds, animal, shot == Shot::Mirror)
             })
         })
         .collect();
     let (game, stats) = game.with_skinned_meshes(landscape(), skins, isolate_skin_draw)?;
     let pool = Pool::new(PoolPlane {
         level: 0.0,
-        min: [-3.1, -3.1],
-        max: [3.1, -0.8],
-    });
+        min: [MIRROR_X - 3.1, -3.1],
+        max: [MIRROR_X + 3.1, -0.8],
+    })
+    .shown_when(move || Shot::from_index(state.shot.load(Ordering::Relaxed)) == Shot::Mirror);
     Ok((
         game.with_contribution(Box::new(pool), || ContentStatus::Drawn(1)),
         stats,
@@ -133,15 +140,42 @@ impl Default for ControlState {
     }
 }
 
-fn camera(shot: f32) -> Camera {
-    if shot == 2.0 {
-        Camera::look_at([0.0, 4.0, 0.13], [0.15, -3.94, -4.18], 31.0)
-    } else if shot == 1.0 {
-        Camera::look_at([0.0, 0.42, 6.9], [0.0, 0.81, 0.9], 36.0)
-    } else if shot == 3.0 {
-        Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0)
-    } else {
-        Camera::look_at([-0.55, 1.67, 6.0], [0.1, 0.8, 0.25], 36.0)
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shot {
+    Side,
+    Silhouette,
+    Mirror,
+    Far,
+}
+
+impl Shot {
+    fn index(self) -> u32 {
+        match self {
+            Self::Side => 0,
+            Self::Silhouette => 1,
+            Self::Mirror => 2,
+            Self::Far => 3,
+        }
+    }
+
+    fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::Silhouette,
+            2 => Self::Mirror,
+            3 => Self::Far,
+            _ => Self::Side,
+        }
+    }
+}
+
+fn camera(shot: Shot) -> Camera {
+    match shot {
+        Shot::Mirror => {
+            Camera::look_at([MIRROR_X, 4.0, 0.13], [MIRROR_X + 0.15, -3.94, -4.18], 31.0)
+        }
+        Shot::Silhouette => Camera::look_at([-1.28, 0.42, 7.98], [-1.23, 0.81, 0.9], 41.0),
+        Shot::Far => Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0),
+        Shot::Side => Camera::look_at([-1.15, 1.52, 7.2], [-1.08, 0.79, 0.25], 39.0),
     }
 }
 
@@ -150,14 +184,14 @@ fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
         return AnimationSample {
             clip_seconds: seconds,
             blend: 1.0,
-            translation: [-0.08, 3.0, -4.18],
+            translation: [MIRROR_X - 0.08, 3.0, -4.18],
             active: animal == 1,
             casts_shadows: false,
         };
     }
-    let period = 11.6;
-    let elapsed = seconds.rem_euclid(period);
+    let elapsed = seconds.max(0.0);
     let walk = (elapsed - 0.72).clamp(0.0, 10.4);
+    let idle = elapsed.min(0.72) + (elapsed - 11.12).max(0.0);
     let start = (walk * 4.0).clamp(0.0, 1.0);
     let end = ((10.4 - walk) * 4.0).clamp(0.0, 1.0);
     let (initial_x, z, offset) = if animal == 0 {
@@ -166,11 +200,7 @@ fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
         (-2.45, 1.09, 0.43)
     };
     AnimationSample {
-        clip_seconds: if walk == 0.0 {
-            offset + 0.19 * seconds
-        } else {
-            walk + offset
-        },
+        clip_seconds: offset + walk + 0.19 * idle,
         blend: start * end + (1.0 - start * end) * 0.07,
         translation: [initial_x + walk * SPEED, 0.003, z],
         ..AnimationSample::default()
@@ -184,8 +214,10 @@ fn landscape() -> Vec<MeshPlacement> {
         metalness: 0.0,
     };
     let mut scene = vec![
-        MeshPlacement::new("floor", "white").material(matte([0.29, 0.30, 0.145, 1.0])),
-        MeshPlacement::new("bank", "white").material(matte([0.26, 0.22, 0.154, 1.0])),
+        MeshPlacement::new("floor", "soil").material(matte([0.76, 0.83, 0.72, 1.0])),
+        MeshPlacement::new("bank", "white")
+            .at([MIRROR_X, 0.0, 0.0])
+            .material(matte([0.26, 0.22, 0.154, 1.0])),
     ];
     for (i, (x, z, size)) in [
         (-7.0, -7.0, 1.5),
@@ -219,6 +251,35 @@ fn landscape() -> Vec<MeshPlacement> {
                 .yaw_degrees(i as f32 * 37.0)
                 .at([x, 0.0, z])
                 .material(matte(albedo)),
+        );
+    }
+    for (i, (x, z, size)) in [
+        (-4.2, 1.3, 0.32),
+        (-3.7, 2.4, 0.63),
+        (-2.9, 2.65, 0.54),
+        (-2.45, 2.35, 0.44),
+        (-1.9, 2.45, 0.23),
+        (0.25, 2.9, 0.44),
+        (1.9, 2.8, 0.51),
+        (2.31, 2.3, 0.42),
+        (2.65, 0.7, 0.42),
+        (-2.2, -0.85, 0.37),
+        (-2.74, -1.3, 0.83),
+        (1.4, -1.5, 0.52),
+        (2.75, -1.0, 0.6),
+        (0.2, -0.92, 0.4),
+        (-3.32, -0.6, 0.34),
+        (11.4, -1.1, 0.29),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        scene.push(
+            MeshPlacement::new("tuft", "white")
+                .scale(size)
+                .yaw_degrees(i as f32 * 71.0)
+                .at([x, 0.0, z])
+                .material(matte([0.13, 0.17, 0.048, 1.0])),
         );
     }
     scene
