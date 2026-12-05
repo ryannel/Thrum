@@ -61,12 +61,12 @@
       }
     },
     "WP5": {
-      "definitions": "318ed741b7b641c1f4e5a5a1db3bf4d0605062a687fefb9e86a32a924320f37d",
+      "definitions": "9ec0e6072b3818bdf83e11704e8f2f6cc98b6626d432f0b574a993530c703952",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SPLIT-SCREEN at .orchestrate/evidence/SPLIT-SCREEN/design-review.md asked for changes, with its 7 M",
-        "at": "2026-12-05T14:20:07Z"
+        "task": "The design review of SPLIT-SCREEN at .orchestrate/evidence/SPLIT-SCREEN/design-review.md asked for changes, with its 1 M",
+        "at": "2026-12-05T14:26:41Z"
       }
     },
     "WP6": {
@@ -96,11 +96,15 @@
     {
       "task": "The design review of SPLIT-SCREEN at .orchestrate/evidence/SPLIT-SCREEN/design-review.md asked for changes, with its 7 Must Fix findings. Revise SPLIT-SCREEN and AUDIO, CONTENT-LOOP, SHOWCASE, SIM-3D wherever those findings call for a plan change.",
       "at": "2026-12-05T14:20:07Z"
+    },
+    {
+      "task": "The design review of SPLIT-SCREEN at .orchestrate/evidence/SPLIT-SCREEN/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-05T14:26:41Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T14:20:07Z"
+    "at": "2026-12-05T14:26:41Z"
   },
   "design_history": [
     {
