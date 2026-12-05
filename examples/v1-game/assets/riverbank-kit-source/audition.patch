@@ -45,6 +45,20 @@ index d940b48f4..5cfa2971e 100644
          placement.transform = [
              [self.scale[0], 0.0, 0.0, 0.0],
              [0.0, self.scale[1], 0.0, 0.0],
+diff --git a/examples/v1-game/src/window/capture.rs b/examples/v1-game/src/window/capture.rs
+index 8978725d1..c3efc9372 100644
+--- a/examples/v1-game/src/window/capture.rs
++++ b/examples/v1-game/src/window/capture.rs
+@@ -1471,7 +1471,8 @@ fn is_motion_capture(scenario: &str) -> bool {
+     weather_motion(scenario)
+         || matches!(
+             scenario,
+-            "exit-route"
++            "route"
++                | "exit-route"
+                 | "rain-shower"
+                 | "sprites-status"
+                 | "sprites-menu"
 diff --git a/examples/v1-game/web/capture.mjs b/examples/v1-game/web/capture.mjs
 index 6e645e866..8237b07ee 100644
 --- a/examples/v1-game/web/capture.mjs

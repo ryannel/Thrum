@@ -233,8 +233,9 @@ def stones(source):
     for px,pz,rx,rz,count in (
         (-3.70,-7.2,1.10,2.4,120), (-2.51,-4.02,1.05,1.13,100),
         (-1.7,-2.95,.94,.52,48), (-.94,-.85,.54,.73,54),
-        (1.9,-.15,1.14,.42,93), (3.05,-.35,.72,.29,32),
-        (.22,1.66,.84,.50,40), (-2.65,.47,.70,.46,35),
+        (1.84,.22,1.12,.51,115), (3.05,.28,.80,.45,69),
+        (.38,.61,.66,.50,49), (-2.35,.54,.87,.64,94),
+        (-1.37,.66,.90,.64,83), (-.70,.99,.82,.46,63),
     ):
         for _ in range(count):
             angle = rng.uniform(0,math.tau)
@@ -242,9 +243,9 @@ def stones(source):
             x = px + rx*distance*math.cos(angle)
             z = pz + rz*distance*math.sin(angle)
             y = floor_height(x,z)
-            size = rng.uniform(.015,.102)**1.2
-            if rng.random() < .08:
-                size *= 2.1
+            size = rng.uniform(.011,.09)**1.24
+            if rng.random() < .05:
+                size *= 1.8
             r = size*rng.uniform(.65,1.8)
             h = size*rng.uniform(.45,.83)
             rotation = rng.uniform(0,math.tau)
@@ -268,6 +269,38 @@ def stones(source):
             for k in range(1,sides-1):
                 indices.extend((i,) for i in (top,top+k+1,top+k))
     return mesh(source, "bank-gravel-scatter", positions, normals, uv, indices)
+
+
+def litter(source):
+    """Weathered bark flakes and a few small broken shoots along the log apron."""
+    rng = random.Random(1601)
+    positions, normals, uv, indices = [], [], [], []
+    for _ in range(330):
+        x = rng.uniform(-.55,3.75)
+        z = rng.uniform(-1.12,1.10)
+        if z > .26 + .52*rng.random() and rng.random() < .72:
+            continue
+        if x < .20 or x > 3.40:
+            if rng.random() < .60:
+                continue
+        angle = rng.uniform(-.67,.67) if rng.random() < .75 else rng.uniform(0,math.tau)
+        dx,dz = math.cos(angle),math.sin(angle)
+        long = rng.uniform(.013,.083)
+        short = rng.uniform(.18,.63)*long
+        if rng.random() < .035:
+            long *= 2.9
+            short *= .8
+        u,v = rng.uniform(.2,.8),rng.uniform(.2,.8)
+        start = len(positions)
+        for a,b,off in ((-1,-.28,-.005),(.26,-1,.008),(1,-.38,-.005),
+                        (.8,.34,.006),(-.39,1,.004),(-.63,.69,-.005),(0,0,.014)):
+            px,pz=x+dx*a*long-dz*b*short,z+dz*a*long+dx*b*short
+            positions.append((px, floor_height(px,pz)+off,pz))
+            normals.append(up_normal(px,pz))
+            uv.append((u+long*a*.84,v+short*b*.57))
+        for k in range(6):
+            indices.extend((idx,) for idx in (start+k,start+6,start+(k+1)%6))
+    return mesh(source, "bank-litter-context", positions, normals, uv, indices)
 
 
 def ground_cover(source):
@@ -355,6 +388,7 @@ def author(paths, source, recipe):
         "audition_stand": stand_context(source),
         "audition_ground_cover": ground_cover(source),
         "audition_gravel": stones(source),
+        "audition_litter": litter(source),
         "rock": prop(source, "bank-rock", rock, blob[start+8:start+8+length],
                      ((1, 0, 0), (0, 1, 0), (0, 0, 1)), recipe["rock_seating_m"]),
         "deadwood": prop(source, "bank-deadwood", wood, paths["deadwood_buffer"].read_bytes(),

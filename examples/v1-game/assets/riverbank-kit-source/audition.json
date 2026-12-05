@@ -264,6 +264,31 @@
         "metallicFactor": 0,
         "roughnessFactor": 0.79
       }
+    },
+    {
+      "mesh": "bank-litter-context.gltf",
+      "texture": "deadwood-colour",
+      "detail_normal": "deadwood-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87
+      }
     }
   ]
 }
