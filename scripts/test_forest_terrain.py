@@ -17,6 +17,14 @@ finally:
 
 
 class TerrainLevels(unittest.TestCase):
+    def test_rock_face_wrap_and_slope(self):
+        self.assertAlmostEqual(terrain.rock_texel(-0.25, 0.125),
+                               terrain.rock_texel(0.75, 1.125))
+        self.assertEqual(terrain.rock_detail(30, 20, -14, 0, 0, 0), 0)
+        shallow = terrain.rock_detail(30, 20, -14, 1, 0, .32)
+        steep = terrain.rock_detail(30, 20, -14, 4, 0, 1.14)
+        self.assertGreater(abs(steep), abs(shallow))
+
     def test_shared_edges_and_pinned_banks(self):
         def bank(x, z, stride):
             return 0 <= x < terrain.TILE and 0 <= z < terrain.TILE and x < 13 < x + stride + 1
