@@ -18,7 +18,6 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 TILE = 256
 COLS = 4
-ROWS = 2
 PADDING = 8
 UP = (0., 1., 0.)
 
@@ -149,6 +148,11 @@ def needles(seed, hanging, variant, volume=None):
             groups.append((a, b, tuple(pieces[first:])))
 
     def rachis(t):
+        if volume is not None:
+            # Alternate the attitude of the terminal extensions so the
+            # same angle is not stamped around the leader at each height.
+            end = (-.106, .076, -.042, .16)[variant]
+            return t, (variant-1.5)*.084*t*t, -.07*t+end*t*t
         return t, (variant-1.5)*.043*t*t, -.12*t+.19*t*t
 
     if volume is not None:
@@ -157,10 +161,13 @@ def needles(seed, hanging, variant, volume=None):
         # Each cluster contains three separate curved shoots. Offset their
         # attachments, droop, and terminal points, not just their card roll.
         for i, (t, direction, spread, drop) in enumerate(volume):
+            t += .03*math.sin(3.2*i+1.6*variant)
             root = rachis(t)
             sign = direction * (1 if variant % 2 == 0 else -1)
             lead = .16 + .14 * (1-t)
-            centre = add(root, (lead, sign*spread, drop))
+            spread *= (.83+.22*math.sin(1.7*i+2.6*variant))
+            droop = drop + .102*math.sin(1.9*i+1.7*variant)
+            centre = add(root, (lead, sign*spread, droop))
             for fork in range(3):
                 a = rachis(t+.026*(fork-1))
                 b = add(centre, (.085*(fork-1), sign*.052*(1-fork), .114*(fork-1)))
@@ -379,15 +386,15 @@ def tube(mesh, path, radii, weights, sides, trunk_height=None):
                 mesh.tri(p, uv, n)
 
 
-def mini_packets(templates, palette, weights):
+def mini_packets(templates, palette, weights, close):
     """Derive two tightly cropped needle layers from each local 3D shoot group.
 
     Retaining the supporting shoot's axis, depth and roll avoids a whole
     bough flattening as an observer walks past. Each tile has its own padded
     projected bounds, which are also used to bake its axial wind weights.
     """
-    tile = 48
-    extent = 2048
+    tile = 48 if close else 64
+    extent = 2048 if close else 1024
     columns = extent//tile
     assert 2*sum(len(groups) for _, groups in templates) <= columns*columns
     atlas = np.zeros((extent, extent, 4), dtype=np.uint8)
@@ -409,7 +416,7 @@ def mini_packets(templates, palette, weights):
                             for leaf in pieces]
             signed_roll = (.15+.05*(j%5))*(-1 if j%2 else 1)
             for theta in (math.radians(42)+signed_roll, math.radians(-38)+signed_roll):
-                pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5, volume=True)
+                pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5, volume=close)
                 left, top = tile*(index%columns), tile*(index//columns)
                 index += 1
                 atlas[top:top+tile, left:left+tile] = pixels
@@ -446,11 +453,7 @@ def paint(folder, name, master):
     hanging = .96 if name == 'close-spruce' else .43
     volume = master.get('bough_clusters')
     templates = [needles(master['seed'], hanging, i, volume) for i in range(COLS)]
-    rgba = np.zeros((TILE*ROWS, TILE*COLS, 4), dtype=np.uint8)
-    wind = rgba.copy()
-    views = {}
     textures = folder/'textures'
-    angles = tuple(map(math.radians, (48., -53.) if name == 'close-spruce' else (57., -41.)))
 
     def weights(variant, s):
         # The same authored 16-step pair is stored by both representations. The
@@ -459,18 +462,7 @@ def paint(folder, name, master):
         return (round(15*(.36+.42*phase))/15,
                 round(15*(.42, .62, .76, .9)[variant]*(.24+.76*phase))/15)
 
-    for v, (pieces, _) in enumerate(templates):
-        for profile in range(ROWS) if name != 'close-spruce' else ():
-            pixels, lo, hi = bake_view(pieces, palette, angles[profile])
-            rgba[profile*TILE:(profile+1)*TILE, v*TILE:(v+1)*TILE] = pixels
-            for x in range(TILE):
-                s = lo[0]+(hi[0]-lo[0])*(x+.5)/TILE
-                wind[profile*TILE:(profile+1)*TILE, v*TILE+x] = (
-                    *(round(w*255) for w in weights(v, s)), 0, 255)
-            views[v, profile] = (pixels, lo, hi)
-    shoot_cards = None
-    if name == 'close-spruce':
-        rgba, wind, shoot_cards = mini_packets(templates, palette, weights)
+    rgba, wind, shoot_cards = mini_packets(templates, palette, weights, name == 'close-spruce')
     png(textures/f'{name}-cutout.cutout.png', rgba)
     png(textures/f'{name}-cutout-wind.linear.png', wind)
     rgb, weights_lut = lut(palette)
@@ -496,7 +488,7 @@ def paint(folder, name, master):
         tube(wood, [(.12*dx, .22, .12*dz), (.57*reach*dx, .065, .57*reach*dz),
                     (reach*dx, 0., reach*dz)], [.105, .062, .008], [(0., 0.)]*3, 6)
 
-    def emit_packet(branch, variant, steps):
+    def emit_packet(branch, variant):
         template, _ = templates[variant]
         for piece in template:
             points = [branch(*p) for p in piece.corners]
@@ -505,53 +497,12 @@ def paint(folder, name, master):
             full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
                               for p in piece.corners], [n]*3)
 
-        if shoot_cards is not None:
-            for card in shoot_cards[variant]:
-                for tri in ((0, 1, 2), (0, 2, 3)):
-                    p = [branch(*card[k][0]) for k in tri]
-                    uv = [card[k][1] for k in tri]
-                    n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
-                    cutout.tri(p, uv, [n]*3)
-            return
-
-        for profile in range(ROWS):
-            pixels, lo, hi = views[variant, profile]
-            # Split along the bough and tighten across it, adding enough support for filtered edges.
-            for i in range(steps):
-                x0, x1 = i*TILE//steps, (i+1)*TILE//steps
-                support = np.where(pixels[:, x0:x1, 3] > 0)
-                if not len(support[0]):
-                    continue
-                a = max(x0, x0+int(support[1].min())-4)
-                b = min(x1, x0+int(support[1].max())+5)
-                top = max(0, int(support[0].min())-5)
-                bottom = min(TILE, int(support[0].max())+6)
-                middle = (top+bottom)//2
-                bands = ((top, middle), (middle, bottom)) if middle > top else ((top, bottom),)
-                for low, high in bands:
-                    contours = ((a, high), (b, high), (b, low), (a, low))
-                    coords = []
-                    for x, y in contours:
-                        s = float((hi[0]-lo[0])*x/TILE+lo[0])
-                        q = float(hi[1]-(hi[1]-lo[1])*y/TILE)
-                        angle = angles[profile]
-                        sin, cos = math.sin(angle), math.cos(angle)
-                        t = y/TILE
-                        camber = float((hi[1]-lo[1])*.27*math.sin(math.pi*t)
-                                       *math.sin(math.pi*max(0., min(1., s))))
-                        folded = camber-.21*abs(q)+.025*math.sin(2.7*s)
-                        p = branch(s, q*sin+folded*cos, q*cos-folded*sin)
-                        # Keep vertex wind loads away from integer texel boundaries after cooking.
-                        uv = ((variant*TILE+x+.5)/(COLS*TILE),
-                              (profile*TILE+y+.5)/(ROWS*TILE))
-                        coords.append((p, uv))
-                    for tri in ((0, 1, 2), (0, 2, 3)):
-                        p, uv = zip(*(coords[k] for k in tri))
-                        # Match the geometric normal on both faces. The smaller
-                        # leaf orientation and occlusion are already in the bake.
-                        n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
-                        cutout.tri(p, uv, [n]*3)
-
+        for card in shoot_cards[variant]:
+            for tri in ((0, 1, 2), (0, 2, 3)):
+                p = [branch(*card[k][0]) for k in tri]
+                uv = [card[k][1] for k in tri]
+                n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
+                cutout.tri(p, uv, [n]*3)
 
     landmarks = {}
     for tier, (height_at_trunk, length, pitch, breadth, angles) in enumerate(master['tiers']):
@@ -570,7 +521,12 @@ def paint(folder, name, master):
             elbow = rng.uniform(-.14, .17)
 
             def branch(s, w, v):
-                y = reach*(pitch*.38*s-arch*math.sin(math.pi*s)*.56+v*breadth)
+                if name == 'close-spruce':
+                    # Throw older boughs out from the trunk, then let the
+                    # terminal tips and hanging shoots decide their outline.
+                    y = reach*(pitch*.54*s-arch*math.sin(math.pi*s)*.26+v*breadth)
+                else:
+                    y = reach*(pitch*.38*s-arch*math.sin(math.pi*s)*.56+v*breadth)
                 turn = reach*(w*breadth+elbow*s*s)
                 return add(add(add(root, heading, reach*s), side, turn), UP, y)
 
@@ -582,7 +538,7 @@ def paint(folder, name, master):
             variant = (tier+3*j)%COLS
             principal = branch
             first_cutout_vertex = len(cutout.rows)
-            emit_packet(principal, variant, 4)
+            emit_packet(principal, variant)
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:
