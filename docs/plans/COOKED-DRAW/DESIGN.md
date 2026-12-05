@@ -1,4 +1,4 @@
-# Cooked draw path: capability-selected direct fallback
+# Cooked draw paths and surface materials
 
 9 November 2026. **WP1 claimed; all twelve items pass, independent lead review owed.**
 The revised Mac oracle, Mac/Chrome BASE preservation, simulator function/lifecycle/rotation with attributed denied permission preflights and sampled
@@ -12,7 +12,7 @@ This is a child design of
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md). Brief: [brief](BRIEF.md).
 Plan: [plan](PLAN.md). Done when: [done-when file](DONE.json).
 
-## Purpose and scope
+## WP1 purpose and scope
 
 The cooked scene must draw on every adapter Thrum runs on. The commissioned gap was its requirement for indirect
 execution: the iOS simulator's Metal adapter lacks it, blocking T2-CAPTURE WP2
@@ -385,3 +385,13 @@ Moved from the module plan on 11 November 2026, when the plans took the orchestr
 Ask for these agreements before the builder starts. The builder may build against them as proposed. If an owner
 objects, the change returns here as a re-plan. The builder never redesigns another owner's interface inside this
 work package.
+
+## WP2 Shading normals on cooked rock
+
+TERRAIN's near shoulder has a continuous silhouette but reads as smooth, mottled ground. Its G6 hook already varies albedo and roughness. The denser-chart trial added 76,285,952 portable bytes over the same deeper geometry and still failed at walking distance. Ubisoft shows the loss of texel density on steep faces and blends side projections for its close cliffs. Use a shared detail map at a physical scale across placements, with slope-aligned projections and filtered mips. [Terrain trials](../../../.orchestrate/evidence/TERRAIN/WP1/visual-iterations.md) · [Ubisoft's cliff projection and near-cliff examples](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=96)
+
+CONTENT-LOOP WP11 supplies the optional linear texture in the cooked placement's normal slot. Give the author a scale in metres per repeat and a relief strength. Anchor projections to a common world origin so the pattern meets across tile boundaries and levels. Project on planes that retain height on a steep face. Orient each decoded tangent-space perturbation in the signed basis of its projection before blending by the unperturbed surface slope. A flat input must reproduce the undetailed normal even where projection weights tie. Filter using the projected pixel footprint in each chart and attenuate unresolved relief toward the mesh normal. Compute gradients before divergent lighting or slope branches. A degenerate perturbation falls back to the unperturbed normal.
+
+The cooked forward surface supplies one unit world-space shading normal to the existing C08 light step before its facing correction. Use it for direct, local and environment lighting. Preserve the geometric inputs for shadow caster and receiver positioning and bias, depth, velocity and coverage. The G6 factor hook still composes with the material. Select detail from the placement in the normal scene launch on both targets. Reuse the shared forward lighting and material layout for the cooked paths. Neutral scenes retain their existing shader path, submitted pixels and sample count. A neutral neighbour keeps its own binding in a mixed draw. No extra pass or per-frame upload is needed.
+
+Author a small bare rock witness with identifiable ledges or fractures, a sloping and a steep face meeting across a tile join. Use a redistributable authored or scan-derived normal source with documented scale and provenance. Hold geometry, factors, colour and camera fixed while switching the normal on and off under each of two grazing light directions. Then walk from near to receding rock at normal speed. Use the same witness on Mac and hardware Chrome. Pair its material sample counts and resource bytes with capture-off frame times, extent, recipe and concurrent load. A missing measurement or a performance collapse fails the tripwire. TERRAIN applies the proven material to its own pinned walk.

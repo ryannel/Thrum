@@ -585,6 +585,34 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP11",
+      "name": "A cooked placement can bind a shared rock detail normal map",
+      "status": "not_started",
+      "quality_bar": "A game can identify the exact linear detail product prepared for a placement on each texture profile. The placement follows the existing C05 switch and refusal rules.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "A placement with no detail accepts its original inputs. A placement requesting detail resolves the named linear 2D mip chain from its mesh publication on the Apple and portable profiles. Missing and sRGB detail products refuse the candidate. Guard: small cooked manifests with and without the optional detail input.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod placement_detail;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^placement_detail::/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "Two placements sharing one normal product expose the same resident texture. A detail edit switches with the mesh and base colour on submission.",
+          "target": "mac-metal",
+          "ask": "Trace two placements through initial preload and a replacement in the mapped and fetched loaders. Does the prepared normal slot reference the resolved hash, with one upload and one resident image for their shared detail? After a discarded switch or a refused replacement does the drawn publication keep its previous products, with the complete accepted set visible together on submission? Does absence use the existing default binding and require zero detail upload bytes?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "Two fast-moving players stream terrain and scenery within one residency budget",
       "status": "not_started",

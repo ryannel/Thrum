@@ -8,4 +8,6 @@ The [design](DESIGN.md) goes through independent design review before WP1. Each 
 
 ## WP1 Walk from the riverbed to a mountain overlook
 
+Resume the unmerged `build/terrain-d3d6d530` work at `9adc218736f9` from the [builder handoff](../../../.orchestrate/evidence/TERRAIN/WP1-handoff.md). Apply COOKED-DRAW WP2 to the wider rounded composition first, using its fine surface and standard charts. Inspect both saved walks in bare terrain at normal size and walking speed on both targets. Only the original talus-cut binding has the retained contact, LOD/history and cost receipts. For a selected replacement pin, regenerate WP1.1–WP1.5 together on that binding, including ground contacts at refinement and coarsening and both targets' capture-off costs. The checkpoint reports three forward material samples as a constant. Count the samples used by each selected shading path and reconcile shared detail textures and mip levels with measured resident and staging bytes on each target. Keep each diagnostic with its own pin.
+
 ## WP2 Follow a small running river through the dressed valley

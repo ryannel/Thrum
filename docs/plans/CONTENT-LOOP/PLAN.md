@@ -71,6 +71,10 @@ Deliver the [row base-colour binding](DESIGN.md#base-colour-on-a-cooked-mesh-row
 Use the renderer and residency interfaces named in the [ruling](../ARCHITECTURE.md#row-base-colour).
 Generic fixture content is sufficient to prove the binding before SHOWCASE resumes on its retained branch.
 
+## WP11 A cooked placement can bind a shared rock detail normal map
+
+Deliver the [placement binding](DESIGN.md#placement-detail-normals-wp11) to COOKED-DRAW WP2 before the forest walk. Racer streaming in WP10 follows the forest.
+
 ## WP10 Two fast-moving players stream terrain and scenery within one residency budget
 
 This racer package starts after delivery of the forest in SHOWCASE WP17.

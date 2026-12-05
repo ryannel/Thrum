@@ -7,7 +7,8 @@
       "status": "blocked",
       "depends_on": [
         "SIM-3D:WP3",
-        "CONTENT-LOOP:WP9"
+        "CONTENT-LOOP:WP9",
+        "COOKED-DRAW:WP2"
       ],
       "quality_bar": "Horizon Forbidden West's Sunwing panorama for depth between successive mountain silhouettes. At sunset the open bank shows that depth along the bend and the enclosed approach reveals it as the near shoulder clears.",
       "items": [

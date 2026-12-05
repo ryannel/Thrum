@@ -289,6 +289,12 @@ with fresh all-old and all-new draws and their drawn identities, including the r
 switch. A refused texture preserves the last committed pair. SHOWCASE supplies the production art and
 the three-target route proofs.
 
+### Placement detail normals (WP11)
+
+A game may associate a cooked mesh **placement** with a named detail normal texture. Resolve it alongside the mesh and base colour in the placement set's publication. The existing linear-image cooker produces mipmapped 2D textures for the device profile and portable fallback. The source encodes tangent-space directions in linear RGB, positive green along the chart's positive V and positive Z out of the surface. The builder can bake a licensed height or scan source to that representation at authoring time. Record the source, physical scale and resolved content hashes with the witness.
+
+Use the placement material's existing normal texture slot and expose whether detail was requested to COOKED-DRAW WP2. The slot on an unbound placement retains its existing default. Reuse resident textures by product hash across tiles and mesh levels. The mapped and fetched sources resolve, validate and stage detail under the placement set's existing budget. Refuse a requested product that is missing, has the wrong kind or transfer function, or lacks its mip chain. A valid detail-only edit follows the same submitted switch, retry on discard and resource lifetime as base colour. Count the distinct resident and staging bytes so the route can reconcile its cost. Entity rows and the racer's streaming policy have separate deliveries.
+
 ### One publication, one switch (WP1, WP2)
 
 A **publication** is one generation of the store as residency resolves it for the scene: every product that

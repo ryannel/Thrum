@@ -57,3 +57,5 @@
 - 2026-11-11 Plan reshaped for orchestrate 1.7.0: status lines and M1's finished work list removed (git keeps
   them), `Ownership and agreements` moved to the design, and the console witness handoff moved to
   [evidence](../../../.orchestrate/evidence/COOKED-DRAW/console-witness-handoff.md). No item or scope changed.
+
+- 2026-12-05 Added WP2 for slope-aligned, footprint-filtered lighting detail on cooked placements and an authored cliff witness on both forest targets. TERRAIN WP1 consumes it on the saved valley walks.
