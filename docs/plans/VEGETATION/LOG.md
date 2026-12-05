@@ -63,3 +63,8 @@ The repository guard caught shader source substitutions in the foliage pipeline.
 pipeline overrides for two-sided lighting and alpha rejection. Ordinary materials retain their default behavior.
 The foliage forward, Sun caster and coverage replay use the same Rust half-alpha threshold. The repository guard
 passed after the substitutions were removed. The target rebuild and next visual candidate are not yet qualified.
+
+The dynamic-scale check caught a thread-sharing regression from storing recording-only Sun volumes in the
+prepared cascade. They now travel with the graph execution and are derived from the exact per-layer upload,
+including each outline sample and the height map. No lock or per-frame allocation was added. The existing
+dynamic-scale threading witness compiles under targeted Clippy with creation counters enabled.

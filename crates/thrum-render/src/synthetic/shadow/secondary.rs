@@ -23,11 +23,7 @@ impl ShadowPrepared {
                         resource: buffer.as_entire_binding(),
                     }],
                 });
-                Cascade {
-                    buffer,
-                    view_group,
-                    recording_volume: std::cell::Cell::new(None),
-                }
+                Cascade { buffer, view_group }
             })
             .collect();
         Self {
