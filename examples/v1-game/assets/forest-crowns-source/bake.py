@@ -125,7 +125,7 @@ def needles(seed, hanging, variant):
             angle = phase+k*2.399963+rng.uniform(-.17, .17)
             radial = add(scale(across, math.cos(angle)), normal, math.sin(angle))
             end = add(add(at, radial, size*rng.uniform(.64, 1.18)), forward, size*.67)
-            width = size*rng.uniform(.06, .105)
+            width = size*rng.uniform(.10, .161)
             side = scale(unit(cross(radial, forward)), width)
             middle = add(at, sub(end, at), .42)
             art_normal = unit(add(radial, (0., 0., 1.), .32))
@@ -136,26 +136,26 @@ def needles(seed, hanging, variant):
     def rachis(t):
         return t, (variant-1.5)*.043*t*t, -.16*t+.24*t*t
 
-    for j in range(8):
-        t = .19+j*.095
+    for j in range(10):
+        t = .095+j*.088
         origin = rachis(t)
         for sign in (-1, 1):
             # Two outlying sprays are suppressed per template, opening uneven pockets of sky.
             if (j*3+variant*2+sign) % 13 < 2:
                 continue
-            length = (.14+.25*math.sin(math.pi*t))*rng.uniform(.72, 1.08)
+            length = (.165+.29*math.sin(math.pi*t))*rng.uniform(.72, 1.08)
             lead = rng.uniform(.12, .23)*(1-.35*t)
             droop = hanging*length*rng.uniform(.58, 1.15)
             end = add(origin, (lead, sign*length, -droop + .07*t))
             elbow = add(origin, sub(end, origin), .51)
-            branch(origin, elbow, 12, .096-.033*t, .4*j)
-            branch(elbow, end, 16, .099-.025*t, .8*j)
+            branch(origin, elbow, 18, .111-.031*t, .4*j)
+            branch(elbow, end, 23, .106-.022*t, .8*j)
             for k, s in enumerate((.39, .62)):
                 start = add(origin, sub(end, origin), s)
                 tip = add(start, (.129-.028*s, sign*.071, -droop*.37+.018*k))
-                branch(start, tip, 12, .083, t+k)
+                branch(start, tip, 17, .093, t+k)
     for k in range(6):
-        branch(rachis(.18+k*.127), rachis(.18+(k+1)*.127), 9, .083, .51*k)
+        branch(rachis(.09+k*.147), rachis(.09+(k+1)*.147), 16, .098, .51*k)
     return pieces
 
 
@@ -321,7 +321,7 @@ def paint(folder, name, master):
                 turn = reach*(w*breadth+elbow*s*s)
                 return add(add(add(root, heading, reach*s), side, turn), UP, y)
 
-            radius = .045+.048*reach
+            radius = .021+.028*reach
             ts = (0., .24, .56, .82, 1.)
             tube(wood, [branch(t, 0., 0.) for t in ts],
                  [radius*((1-t)**1.36+.037) for t in ts],
@@ -335,6 +335,7 @@ def paint(folder, name, master):
                 full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
                                   for p in piece.corners], [n]*3)
 
+            first_cutout_vertex = len(cutout.rows)
             for profile in range(ROWS):
                 pixels, lo, hi = views[variant, profile]
                 # Split along the bough and tighten across it, adding enough support for filtered edges.
@@ -357,9 +358,11 @@ def paint(folder, name, master):
                             p = branch(s, .12*abs(q), q)
                         else:
                             p = branch(s, q, -.23*abs(q))
-                        # Lift the volume normal, but leave the drooping edge less lit.
-                        n = unit(add(add(scale(UP, 1. if not profile else .78), side,
-                                         .55*q if not profile else .52), heading, .26+.28*s))
+                        # Keep the Y component shallow on both sides. The checkpoint
+                        # flips authored normals for backfaces, and a downward normal
+                        # otherwise samples black irradiance under the crossing sheet.
+                        n = unit(add(add(scale(UP, -.23 if not profile else .19), side,
+                                         .87 if profile else -.37+.54*q), heading, .56))
                         # Keep vertex wind loads away from integer texel boundaries after cooking.
                         uv = ((variant*TILE+x+.5)/(COLS*TILE),
                               (profile*TILE+y+.5)/(ROWS*TILE))
@@ -374,14 +377,14 @@ def paint(folder, name, master):
                 p = max((corner for item in template for corner in item.corners), key=lambda p: p[0])
                 tip_mesh_uv = slot(*weights(variant, p[0]), next(
                     item.shade+.17*item.normal[2] for item in template if p in item.corners))
-                cut_tip = max((row for row in cutout.rows if row[-2] < (variant+1)/COLS
-                               and row[-2] > variant/COLS), key=lambda row: row[-2])
+                point = branch(*p)
+                rg = [round(w*255) for w in weights(variant, p[0])]
+                terminal = [row for row in cutout.rows[first_cutout_vertex:]
+                            if wind[int(row[-1]*ROWS*TILE), int(row[-2]*COLS*TILE), :2].tolist() == rg]
+                cut_tip = min(terminal, key=lambda row: math.dist(point, row[:3]))
                 landmarks[name_of_tip] = {
-                    'geometry': {'point': branch(*p), 'uv': tip_mesh_uv,
-                                 'rg': [17*round(w*15) for w in weights(variant, p[0])]},
-                    'cutout': {'point': cut_tip[:3], 'uv': cut_tip[-2:],
-                               'rg': wind[min(ROWS*TILE-1, int(cut_tip[-1]*ROWS*TILE)),
-                                          int(cut_tip[-2]*COLS*TILE), :2].tolist()},
+                    'geometry': {'point': point, 'uv': tip_mesh_uv, 'rg': rg},
+                    'cutout': {'point': cut_tip[:3], 'uv': cut_tip[-2:], 'rg': rg},
                 }
 
     root_row = wood.rows[0]
