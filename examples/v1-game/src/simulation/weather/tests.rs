@@ -244,7 +244,7 @@ fn forest_edit_replays_through_a_refused_world_transaction() {
     let mut sim =
         Simulation::new_clouded(WorldEpoch(99), config).expect("valid forest replay fixture");
     let ground = crate::clouds::ground::for_content(
-        crate::GroundWeather::DawnMist,
+        crate::GroundWeather::ForestMist,
         crate::GameContent::Exit,
     )
     .expect("valid forest replay fixture");

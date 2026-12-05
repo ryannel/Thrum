@@ -164,7 +164,7 @@ pub enum CloudSelection {
 }
 
 impl CloudSelection {
-    pub(crate) const NAMES: &str = "off, shade, sky, world-light, world-light-local-volumes, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, sea-fog, ground-low-deck or ground-bank-<metres>";
+    pub(crate) const NAMES: &str = "off, shade, sky, world-light, world-light-local-volumes, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, forest-ground, sea-fog, ground-low-deck or ground-bank-<metres>";
 
     pub(crate) fn named(name: &str) -> Option<Self> {
         Some(match name {
@@ -182,6 +182,7 @@ impl CloudSelection {
             "ground-mist-bank" => Self::Ground(GroundWeather::MistAndBank),
             "ground-mist-far" => Self::Ground(GroundWeather::FarMist),
             "dawn-mist" => Self::Ground(GroundWeather::DawnMist),
+            "forest-ground" => Self::Ground(GroundWeather::ForestMist),
             "sea-fog" => Self::Ground(GroundWeather::SeaFog),
             "ground-low-deck" => Self::Ground(GroundWeather::LowDeck),
             "ground-bank-200" => Self::Ground(GroundWeather::HandoverBank(200)),
@@ -211,6 +212,14 @@ impl CloudSelection {
                 level.slices = slices;
             }
         }
+        if self == Self::Ground(GroundWeather::ForestMist) {
+            // The proving ground spans a valley, not the existing cloud
+            // stress scene's 410 km weather window. Rebuild a bounded
+            // local set of geometry bins while the day rate changes.
+            config.weather.size = 128;
+            config.weather.texels = vec![40.0, 120.0, 360.0, 900.0];
+            config.sun.size = 96;
+        }
         if self == Self::Ground(GroundWeather::LowDeck) {
             config.model.pitch = 250.0;
             config.model.puff_fade = 100.0;
@@ -230,7 +239,7 @@ impl CloudSelection {
 
     pub(crate) fn default_weather(self) -> Parameters {
         match self {
-            Self::Ground(GroundWeather::DawnMist) => Parameters {
+            Self::Ground(GroundWeather::DawnMist | GroundWeather::ForestMist) => Parameters {
                 wind: [0.0; 2],
                 ..WeatherPreset::Clear.parameters()
             },

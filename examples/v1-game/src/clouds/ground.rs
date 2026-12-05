@@ -43,6 +43,8 @@ pub enum GroundWeather {
     FarMist,
     /// Radiative mist driven by the game's solar day.
     DawnMist,
+    /// A finite radiative mist pocket in the forest proving ground.
+    ForestMist,
     /// An advected fog bank under moist air.
     SeaFog,
     /// Cloud below the valley's summits, with dawn mist beneath it.
@@ -56,7 +58,7 @@ impl GroundWeather {
         match self {
             Self::Clear => [0.0, 0.0],
             Self::HalfMist => [0.5, 0.0],
-            Self::Mist | Self::DawnMist => [1.0, 0.0],
+            Self::Mist | Self::DawnMist | Self::ForestMist => [1.0, 0.0],
             Self::Fog | Self::FogEdge | Self::FogOutside | Self::HandoverBank(_) => [0.0, 1.0],
             Self::MistAndBank => [1.0, 0.25],
             Self::SeaFog => [0.0, 0.75],
@@ -84,7 +86,7 @@ pub struct GroundTargets {
 impl GroundWeather {
     pub(crate) fn targets(self) -> GroundTargets {
         let (moisture, visual_range, radiative_day) = match self {
-            Self::DawnMist => (1.0, 60_000.0, true),
+            Self::DawnMist | Self::ForestMist => (1.0, 60_000.0, true),
             Self::SeaFog => (0.9, 35_000.0, false),
             _ => (0.0, 244_000.0, false),
         };
@@ -133,19 +135,7 @@ pub(crate) fn for_content(
     preset: GroundWeather,
     content: GameContent,
 ) -> Result<GroundConfig, Error> {
-    with_landscape(preset, content, false)
-}
-
-#[cfg(feature = "proving")]
-pub(crate) fn for_forest(content: GameContent) -> Result<GroundConfig, Error> {
-    with_landscape(GroundWeather::DawnMist, content, true)
-}
-
-fn with_landscape(
-    preset: GroundWeather,
-    content: GameContent,
-    forest: bool,
-) -> Result<GroundConfig, Error> {
+    let forest = preset == GroundWeather::ForestMist;
     let bank_centre_x = match preset {
         GroundWeather::FogEdge => 49.0,
         GroundWeather::FogOutside => 72.0,

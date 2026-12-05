@@ -468,7 +468,7 @@ def run(args):
         if scene == "interface":
             environment["THRUM_INTERFACE_BACKGROUND"] = "valley"
     if args.case == 'forest-day':
-        environment.update(THRUM_CLOUD_SEQUENCE='forest-day', THRUM_CLOUDS='dawn-mist')
+        environment.update(THRUM_CLOUD_SEQUENCE='forest-day', THRUM_CLOUDS='forest-ground')
     manifest["environment"] = {key: value for key, value in environment.items() if key.startswith("THRUM_")}
     records = []
     process = None
