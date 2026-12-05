@@ -1496,7 +1496,7 @@
         },
         {
           "id": "WP5.4",
-          "statement": "A human replaces a bot at a full table. Host, joiner and replay agree on seats and characters, and the bot\u2019s earlier shot names nobody. At a two-person table a third arrival gains neither event nor character while the guest is present or away within grace. The returning guest recovers their seat, character and open offer. A peer between wreck and relaunch retains my_player(), and setting a resource through TestMatch changes it on every machine.",
+          "statement": "In a game declaring Multiplayer::players(1..=2), a newcomer tries to join a listen host while its guest is present and again while that guest is away within grace. On each attempt SESSION answers Hello with Refusal::Full, TestMatch::join returns the match-full error, and the newcomer's standard lobby says the match is full. Neither attempt produces a join event or a character. The guest returns with their token within grace to the same seat, character and open offer. At a full table, a person replaces a bot. Host, joiner and replay agree on seats and characters, and the bot's earlier shot names nobody. Between wreck and relaunch, my_player() returns the seated player. Setting a resource through TestMatch changes it on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",

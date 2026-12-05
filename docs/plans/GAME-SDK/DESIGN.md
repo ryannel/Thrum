@@ -2684,7 +2684,7 @@ thrum::Result<T>, thrum::Error:  one error enum, each variant with a stable code
 | `step()` and the other time calls | `thrum::Result<()>` | The error of a refused tick, after which the game can be stepped again. A step while paused is a paused tick |
 | `TestMatch::join(link)` | `thrum::Result<Peer>` | A full refusal from SESSION at Hello returns the match-full error. An admitted join returns its peer |
 | `peer(p).my_character()` | `thrum::Result<Entity>` | `character`'s errors, or the peer is still loading the world |
-| `peer(p).my_player()` | `thrum::Result<Player>` | Who that machine's screen is, with or without a character. The same two errors |
+| `peer(p).my_player()` | `thrum::Result<Player>` | Returns an error while the peer is still loading the world. Once loaded, it returns that screen's player, even between wreck and relaunch |
 
 `TestMatch` has `host()` and `peer(p)`, each with a `TestGame`'s calls and `shown::<Pose2d>(e)` or
 `shown::<Pose3d>(e)`, the pose that machine's screen shows; `join(Link::delayed(millis(120)))`,
@@ -6092,16 +6092,20 @@ first work package that has everything it uses, so no item waits on a later one.
   after it shows the game running, each with that peer's frames lost through the pause's end, where the
   first is never read and the second is read once; a person joining a table bots have filled, with the same
   seats, characters and digest on the host, the joiner and a replay, and a shot the bot had fired naming
-  nobody afterwards; in a match of two seats with a host and a guest, a third person turned away as full
-  with no event and no character, the same third person refused as full at Hello when they arrive while the guest is
-  away, and the guest returning within the grace to their seat and character; a ready mark and a host's
+  nobody afterwards.
+  **Two-seat admission.** The game declares `Multiplayer::players(1..=2)`. A third person tries to join the listen
+  host while its guest is present and again while that guest is away within grace. On each attempt SESSION
+  answers Hello with `Refusal::Full`, `TestMatch::join` returns the match-full error, and the joining player's
+  standard lobby says the match is full. Neither attempt produces a join event or a character. The guest
+  returns with their token within grace and recovers their seat, character and open offer.
+  **Lobby and play.** A ready mark and a host's
   panel choice, made in the lobby from a panel that lists content, carried into the scene it starts and
   read as `Res<Setup>` by a rule of the scene after that, and a rule that returns everyone to the lobby; a pause ended from a peer, with no burst of ticks after, and a command a peer sent during it
   read once; a run with a pause in which a marked rule runs once, on a command, recorded alone, where the
   driver commits no paused tick that admits nothing, and replayed as a match, to the run's digest at every
   committed tick; the same script played live in a match, whose host commits a paused tick each tick, after
   which every component and resource reads back equal to the run alone, at a committed tick further on by
-  the paused ticks the host committed; an open offer shown again after a reconnect; a rectangle a rule added to the level, met by a
+  the paused ticks the host committed; a rectangle a rule added to the level, met by a
   peer who joined after it; a map a rule loaded `.drawn_with` one of two sheets, drawn with that sheet on
   the screen of a peer who joined after the load; a save within 1 KiB of its 64 KiB limit that the host restores while peers play
   and while the host sends a command in some of the same ticks, arriving over many ticks with no frame
