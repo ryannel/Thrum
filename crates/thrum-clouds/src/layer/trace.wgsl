@@ -89,6 +89,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
     let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
+    let daylight = select(0.0, cloud_daylight_weight(sun_alignment), sparse && cloud.light_samples == 0u);
     var occupied_until = 0.0;
     for(var i=0u;i<cloud.sample_cap && distance<end && total.transmittance*part.transmittance>transmission_floor;i++) {
         let in_cloud=distance>=cloud_interval.x && distance<cloud_interval.y;
@@ -163,7 +164,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                     let sunlit=any(solar>vec3(0.0));
                     var sun_depths=vec2(0.0);
                     var diffuse=vec3(0.0,0.0,1.0);
-                    if sunlit {
+                    if sunlit && daylight < 1.0 {
                         if sparse && cloud.light_samples == 0u {
                             let bank_sun = cloud_bank_sun(point, world, material_footprint, at);
                             sun_depths = vec2(bank_sun.beam_depth, bank_sun.bank_depths.y);
@@ -181,18 +182,23 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         }
                     }
                     let vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
-                    var source=cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
-                        vertical,light_angles,at,transmission);
-                    if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
-                        // A concave shoulder loses more of its hemispheric
-                        // fill at high Sun than an exposed crown. Keep this
-                        // on the same Sun path, not a second shadow product.
-                        let daylight = smoothstep(0.28, 0.65, mapping.path_border.y);
-                        let open = exp(-0.095 * sun_depths.x);
-                        source *= mix(1.0, mix(0.70, 0.86, open), daylight);
+                    var source = vec3(0.0);
+                    if daylight < 1.0 || !sunlit {
+                        source = cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
+                            vertical,light_angles,at,transmission);
+                        if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
+                            let high_sun = smoothstep(0.28, 0.65, mapping.path_border.y);
+                            let open = exp(-0.095 * sun_depths.x);
+                            source *= mix(1.0, mix(0.70, 0.86, open), high_sun);
+                        }
+                        if bank > 0.0 && placed.x == 0.0 && sunlit {
+                            source = cloud_bank_light(source,solar,point,upper_sigma,at,footprint,
+                                sun_depths.x,sun_alignment,bank);
+                        }
                     }
-                    if bank>0.0 && placed.x==0.0 && sunlit {
-                        source=cloud_bank_light(source,solar,point,upper_sigma,at,footprint,sun_depths.x,sun_alignment,bank);
+                    if daylight > 0.0 && sunlit {
+                        let depth = cloud_daylight_depth(point, world, material_footprint, at) + fog_depth;
+                        source = mix(source, cloud_daylight_source(solar, depth, column.yz), daylight);
                     }
                     radiance += detailed_sigma * source;
                 }

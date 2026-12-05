@@ -76,6 +76,48 @@ struct CloudBankSun {
     bank_depths: vec2<f32>,
 }
 
+// Resolve the lobe around this receiver before asking the shared Sun
+// product for the rest of the ray. Widen the intervals as they recede
+// from the receiver. The view and this segment read the same weather keys.
+fn cloud_daylight_path(point: vec3<f32>, direction: vec3<f32>, reach: f32,
+                       footprint: f32) -> vec2<f32> {
+    var distance = 0.0;
+    var depth = 0.0;
+    for (var i = 0u; i < 6u && distance < reach && depth < 42.0; i++) {
+        let width = min(reach - distance, 72.0 + 0.42 * distance);
+        let sample = point + direction * (distance + 0.5 * width);
+        depth += width * cloud_density(sample, max(footprint, 0.42 * width));
+        distance += width;
+    }
+    return vec2(distance, depth);
+}
+
+fn cloud_daylight_weight(sun_alignment: f32) -> f32 {
+    // Keep the grazing and forward-lit paths, where the narrow droplet
+    // phase and longer shadow intervals dominate the appearance.
+    return smoothstep(0.38, 0.65, mapping.path_border.y)
+        * (1.0 - smoothstep(0.62, 0.84, sun_alignment))
+        * (1.0 - smoothstep(0.0, 0.20, cloud.bank_noise.w));
+}
+
+fn cloud_daylight_source(solar: vec3<f32>, depth: f32, vertical: vec2<f32>) -> vec3<f32> {
+    // A compact approximation for daylight away from the narrow forward
+    // lobe. The fast term falls off at an exposed shoulder. The wide term
+    // gives a recessed billow softer light without flattening its shadow.
+    let response = 0.003 + 0.023 * exp(-0.085 * depth) + 0.052 * exp(-0.47 * depth);
+    return solar * response + 0.28 * cloud_ambient_light(vertical);
+}
+
+fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> f32 {
+    let direction = mapping.path_border.xyz;
+    let local = 1.0 - smoothstep(16000.0, 26000.0, distance);
+    let extent = max(0.0, cloud.heights.y - point.y) / direction.y;
+    let front = cloud_daylight_path(point, direction, local * extent, footprint);
+    // Both integrals meet at one endpoint on the same Sun ray.
+    let end = world + direction * front.x;
+    return front.y + cloud_sun_depths(end, end.y).x;
+}
+
 fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> CloudBankSun {
     let direction = mapping.path_border.xyz;
     let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
