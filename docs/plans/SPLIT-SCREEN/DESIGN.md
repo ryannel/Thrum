@@ -107,8 +107,10 @@ including off. Disabling blur removes its pass. Reusing the renderer's motion in
 pass. Use the existing reconstructor and compare costs with effects on and off on the same pair of views.
 Neither the shake nor the blur modifies steering or collision. Compare two runs of the same inputs through
 the bend at 1×. Both cameras move, but only the boosting player's camera requests blur in the first run.
-Passing landmarks in the other player's view should stay as sharp as in its effects-off control. Judge the
-boost as a whole by the sense of speed and the readability of the next turn in
+At peak boost, compare each camera with its own effects-off view at the same route position. In the boosting
+player's view, passing landmarks must show visible motion blur along their direction of travel across the
+screen. In the other moving view, landmarks and course edges must stay as sharp as in its control. Judge
+the boost as a whole by the sense of speed and the readability of the next turn in
 [WipEout Omega Collection](https://www.playstation.com/en-pl/games/wipeout-omega-collection/).
 
 ## Qualification (WP6)

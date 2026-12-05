@@ -198,9 +198,9 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "Both cameras move through the same cruise, boost, impact and cut in paired runs. In one run only the boosting player requests blur, and the struck player\u2019s rig shakes on impact. The control disables both effects with the same inputs. Record: T2 realtime takes and fixed frames, committed world digests and per-view GPU pass timings.",
+          "statement": "Both cameras move through the same cruise, boost, impact and cut in paired runs with identical inputs. At peak boost the SDK frame function produces visible motion blur on passing scenery in the boosting player\u2019s view alone. The struck player\u2019s rig shakes on impact. The control disables both effects. Compare T2 realtime takes and fixed frames, committed world digests and per-view GPU pass timings.",
           "target": "mac-metal",
-          "inspect": "Compare at player size and 1\u00d7. 1. Would the whole boost into the bend pass in a shipped high-end racer, with acceleration convincing and the next turn readable in time to steer? 2. At peak boost, do the course edges and passing landmarks in the other moving view stay as sharp as in its matched effects-off control? 3. Does impact shake decay on the struck side alone, with steady HUDs and a clean divider? 4. Does the cut clear stale blur, do the digests match, and is the blur pass absent where disabled?",
+          "inspect": "Compare at player size and 1\u00d7. 1. Would the whole boost into the bend pass in a shipped high-end racer, with acceleration convincing and the next turn readable in time to steer? 2. At the same peak-boost moment, do passing landmarks in the boosting player\u2019s view show visible streaking along their screen motion compared with those landmarks in that camera\u2019s effects-off control? 3. Do course edges and passing landmarks in the other moving view stay as sharp as in its own matched control? 4. Does impact shake decay on the struck side alone, with steady HUDs and a clean divider? 5. Does the cut clear stale blur, do the digests match, and is the blur pass absent where disabled?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -208,9 +208,9 @@
         },
         {
           "id": "WP5.2",
-          "statement": "Both cameras move through the same cruise, boost, impact and cut in paired runs. In one run only the boosting player requests blur, and the struck player\u2019s rig shakes on impact. The control disables both effects with the same inputs. Record: T2 realtime takes and fixed frames, committed world digests and per-view GPU pass timings.",
+          "statement": "Both cameras move through the same cruise, boost, impact and cut in paired runs with identical inputs. At peak boost the SDK frame function produces visible motion blur on passing scenery in the boosting player\u2019s view alone. The struck player\u2019s rig shakes on impact. The control disables both effects. Compare T2 realtime takes and fixed frames, committed world digests and per-view GPU pass timings.",
           "target": "chrome-webgpu",
-          "inspect": "Compare at player size and 1\u00d7. 1. Would the whole boost into the bend pass in a shipped high-end racer, with acceleration convincing and the next turn readable in time to steer? 2. At peak boost, do the course edges and passing landmarks in the other moving view stay as sharp as in its matched effects-off control? 3. Does impact shake decay on the struck side alone, with steady HUDs and a clean divider? 4. Does the cut clear stale blur, do the digests match, and is the blur pass absent where disabled?",
+          "inspect": "Compare at player size and 1\u00d7. 1. Would the whole boost into the bend pass in a shipped high-end racer, with acceleration convincing and the next turn readable in time to steer? 2. At the same peak-boost moment, do passing landmarks in the boosting player\u2019s view show visible streaking along their screen motion compared with those landmarks in that camera\u2019s effects-off control? 3. Do course edges and passing landmarks in the other moving view stay as sharp as in its own matched control? 4. Does impact shake decay on the struck side alone, with steady HUDs and a clean divider? 5. Does the cut clear stale blur, do the digests match, and is the blur pass absent where disabled?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
