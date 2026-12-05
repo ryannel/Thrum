@@ -675,6 +675,16 @@ mod match_tests {
     use super::{Error, Recording, Result};
 
     impl Recording {
+        #[cfg(feature = "multiplayer")]
+        pub(in crate::game) fn checkpoint_is_only_at_entry(&self, slot: crate::Slot) -> bool {
+            self.0.start.starting_values.contains_key(slot.name())
+                && self
+                    .0
+                    .ticks
+                    .iter()
+                    .all(|commit| commit.input.restore.is_none())
+        }
+
         pub(in crate::game) fn copied_for_replay(&self) -> Result<Self> {
             Self::from_bytes(
                 &serde_json::to_vec(&self.0)

@@ -231,6 +231,7 @@ fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
         let digest = table.host().digest();
         let tick = table.host().committed_tick();
         let recording = table.host().finish_recording().unwrap();
+        assert!(recording.checkpoint_is_only_at_entry(Slot::AUTO));
         let replay = journey()
             .test_setup()
             .with_save(Slot::AUTO, Checkpoint(999))

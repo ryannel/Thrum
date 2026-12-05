@@ -55,8 +55,16 @@ mod rules {
         }
     }
 
-    pub(super) fn record(restored: Restored<'_, Checkpoint>, mut visible: ResMut<'_, Readback>) {
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameters are value loans")]
+    pub(super) fn record(
+        region: Res<'_, RegionB>,
+        restored: Restored<'_, Checkpoint>,
+        mut visible: ResMut<'_, Readback>,
+    ) {
         visible.0 = restored.get().map(|save| save.0);
+        if let Some(value) = visible.0 {
+            assert_eq!(region.0, value);
+        }
     }
 }
 
@@ -125,13 +133,13 @@ fn ready_and_setup_travel_with_the_match_and_everyone_returns() {
     assert_eq!(table.peer(peer).scene::<RegionA>().unwrap().0, 1);
     assert_eq!(table.host().resource::<Setup>().unwrap().0, 8);
     assert_eq!(table.peer(peer).resource::<Setup>().unwrap().0, 8);
-    table.host().send(Travel);
+    assert_eq!(table.host().send(Travel), Delivery::Queued);
     table.step_for(seconds(0.5)).unwrap();
     let read = table.peer(peer).resource::<Readback>().unwrap();
     assert_eq!(read.0, None);
     assert_eq!(table.peer(peer).scene::<RegionB>().unwrap().0, 8);
     assert_eq!(table.host().scene::<RegionB>().unwrap().0, 8);
-    table.host().send(Travel);
+    assert_eq!(table.host().send(Travel), Delivery::Queued);
     table.step_for(seconds(0.5)).unwrap();
     assert!(table.host().in_scene::<Lobby>() && table.peer(peer).in_scene::<Lobby>());
     assert!(table.digests_agree());
