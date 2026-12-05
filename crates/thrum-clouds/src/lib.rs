@@ -38,6 +38,8 @@ pub fn form_digest() -> &'static str {
             include_str!("weather_volume/fill.wgsl"),
             weather_volume::READ_SHADER,
             include_str!("weather_volume/threshold.wgsl"),
+            include_str!("weather_volume/material.wgsl"),
+            include_str!("noise.rs"),
             include_str!("weather_volume/density.wgsl"),
             include_str!("weather_volume/far.rs"),
             include_str!("layer/trace.wgsl"),

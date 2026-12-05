@@ -546,7 +546,7 @@ impl SunPath {
                         model.puff_erosion as f32,
                         0.0,
                     ],
-                    puff_noise: crate::noise::puff_noise(origin),
+                    puff_noise: crate::noise::heaped_noise(origin, weather.volume.local_volumes()),
                 };
                 queue.write_buffer(&self.params[i], 0, bytemuck::bytes_of(&uniform));
             }

@@ -3,7 +3,11 @@ mod puff;
 
 pub use plume::{HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedPlume};
 
-pub use puff::{HeapedPuff, ProceduralColumn};
+pub use puff::{
+    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, HeapedPuff, PLUME_EDGE_FLOOR,
+    PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH,
+    PLUME_SHELTERED_RANGE, PUFF_FINE_STRETCH, ProceduralColumn, plume_edge_density,
+};
 
 use crate::library::{HASHED_SCALE_MIN, HASHED_SCALE_SPAN};
 use crate::{Directed, Error, Parameters, Shape, ShapeSource, State, smooth, unit};

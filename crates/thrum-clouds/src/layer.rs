@@ -503,7 +503,7 @@ impl Layer {
                 model.puff_erosion as f32,
                 0.0,
             ],
-            puff_noise: crate::noise::puff_noise(anchor),
+            puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));

@@ -39,23 +39,6 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
     return mix(mix(corners.x, corners.y, f.x), mix(corners.z, corners.w, f.x), f.y);
 }
 
-fn weather_firm(profile: f32, threshold: f32) -> f32 {
-    // Break the exposed transition into frays without cutting through
-    // dense saddles or perforating the whole body of a waning bank.
-    let edge = select(threshold,
-        threshold * (0.69 + 0.29 * smoothstep(0.21, 0.44, profile)
-            - 0.66 * smoothstep(0.30, 0.57, profile)),
-        WEATHER_SHARED_KEYS);
-    let surviving = clamp((profile - edge) / (1.0 - edge), 0.0, 1.0);
-    if WEATHER_SHARED_KEYS && threshold > 0.0 {
-        // Keep a dim, optically thin transition around the eroded shell.
-        // Fade it to zero with the profile rather than hardening it at
-        // the noise threshold. It can never exceed the uneroded bound.
-        return max(pow(surviving, 0.77), 0.027 * profile * profile);
-    }
-    return pow(surviving, 0.6);
-}
-
 // Returns the portion of heaped density held in the volume and its weight.
 // The caller joins the uncovered fraction with the mapped column form.
 fn weather_heaped(point: vec3<f32>, threshold: f32) -> vec2<f32> {

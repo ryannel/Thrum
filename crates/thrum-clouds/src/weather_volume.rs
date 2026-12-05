@@ -31,6 +31,9 @@ pub(crate) fn key_shader(mut source: String, local_volumes: bool) -> String {
         "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\nconst PLUME_SIDE: u32 = {side}u;"
     )
     .expect("write to a string");
+    source.push_str(&crate::noise::heaped_constants());
+    source.push('\n');
+    source.push_str(include_str!("weather_volume/material.wgsl"));
     source
 }
 

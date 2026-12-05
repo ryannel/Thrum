@@ -3,6 +3,27 @@ pub(super) mod column;
 #[cfg(test)]
 mod tests;
 
+/// Scale of the coarse erosion noise band, shared by puffs and plumes.
+pub const HEAPED_COARSE_SCALE: f64 = 1.45;
+/// Isotropic fine erosion stretch for the puff recipe.
+pub const PUFF_FINE_STRETCH: f64 = 4.3;
+/// Fine erosion stretch in air-frame XYZ for the plume recipe.
+pub const PLUME_FINE_STRETCH: [f64; 3] = [5.3, 3.6, 5.3];
+/// Air-frame offset of the fine erosion octave before wrapping, in metres.
+pub const HEAPED_FINE_OFFSET: [f64; 3] = [811.0, 243.0, 1601.0];
+/// Profile range over which plume exposure increases.
+pub const PLUME_EXPOSED_RANGE: [f64; 2] = [0.21, 0.44];
+/// Profile range over which the sheltered plume interior takes over.
+pub const PLUME_SHELTERED_RANGE: [f64; 2] = [0.30, 0.57];
+/// Base exposure, transition gain, and interior shelter in the plume response.
+pub const PLUME_EXPOSURE: [f64; 3] = [0.69, 0.29, 0.66];
+/// Power of the ordinary, uneroded heaped profile.
+pub const HEAPED_FIRM_POWER: f64 = 0.6;
+/// Power of the surviving plume material under nonzero erosion.
+pub const PLUME_EDGE_POWER: f64 = 0.77;
+/// Coefficient of the thin plume fringe retained under nonzero erosion.
+pub const PLUME_EDGE_FLOOR: f64 = 0.027;
+
 pub use column::ProceduralColumn;
 
 use crate::{Cell, Density, Field, HeapedForm, State, Type, smooth};
@@ -331,15 +352,9 @@ impl Field {
         let eroding = !matches!(fidelity, Density::Uneroded);
         let heaped = self.heaped_profile(point, state.time(), parameters, state.procedural_share());
         let heaped_density = if heaped > 0.0 && eroding && self.profile.puff_erosion > 0.0 {
-            let mut threshold = self.heaped_threshold(point, fidelity);
+            let threshold = self.heaped_threshold(point, fidelity);
             if self.heaped_form == HeapedForm::Plumes {
-                // Match the local-volume envelope. The exposure of the
-                // intermediate shell is greater than either the thin
-                // last condensate or the sheltered interior.
-                threshold *= 0.69 + 0.29 * smooth((heaped - 0.21) / 0.23)
-                    - 0.66 * smooth((heaped - 0.30) / 0.27);
-                let surviving = ((heaped - threshold) / (1.0 - threshold)).clamp(0.0, 1.0);
-                surviving.powf(0.84).max(0.045 * heaped * heaped)
+                plume_edge_density(heaped, threshold)
             } else {
                 firm((heaped - threshold) / (1.0 - threshold))
             }
@@ -416,11 +431,11 @@ impl Field {
     fn plume_threshold(&self, point: [f64; 3], fidelity: Density) -> f64 {
         // The CPU evaluates the same two bands at its declared fidelity
         // without the projected window footprint of a GPU ray.
-        let coarse = 1.0 - self.shape_noise(point.map(|axis| axis * 1.45));
+        let coarse = 1.0 - self.shape_noise(point.map(|axis| axis * HEAPED_COARSE_SCALE));
         let fine = if matches!(fidelity, Density::Full) {
-            let stretch = [5.3, 3.6, 5.3];
-            let offset = [811.0, 243.0, 1601.0];
-            let stretched = std::array::from_fn(|i| point[i] * 1.45 * stretch[i] + offset[i]);
+            let stretched = std::array::from_fn(|i| {
+                point[i] * HEAPED_COARSE_SCALE * PLUME_FINE_STRETCH[i] + HEAPED_FINE_OFFSET[i]
+            });
             1.0 - self.shape_noise(stretched)
         } else {
             self.profile.detail_mean
@@ -429,10 +444,11 @@ impl Field {
     }
 
     fn puff_threshold(&self, point: [f64; 3], fidelity: Density, erosion: f64) -> f64 {
-        let coarse = 1.0 - self.shape_noise(point.map(|axis| axis * 1.45));
+        let coarse = 1.0 - self.shape_noise(point.map(|axis| axis * HEAPED_COARSE_SCALE));
         let fine = if matches!(fidelity, Density::Full) {
-            let offset = [811.0, 243.0, 1601.0];
-            let fine_point = std::array::from_fn(|i| point[i] * 1.45 * 4.3 + offset[i]);
+            let fine_point = std::array::from_fn(|i| {
+                point[i] * HEAPED_COARSE_SCALE * PUFF_FINE_STRETCH + HEAPED_FINE_OFFSET[i]
+            });
             1.0 - self.shape_noise(fine_point)
         } else {
             self.profile.detail_mean
@@ -441,6 +457,23 @@ impl Field {
     }
 }
 
+/// Normalized density of a strength-weighted plume profile after an erosion threshold.
+/// Both inputs are in 0..=1, with the threshold strictly less than one.
+pub fn plume_edge_density(profile: f64, threshold: f64) -> f64 {
+    if threshold == 0.0 {
+        return firm(profile);
+    }
+    // The exposed transition erodes faster than the sheltered core or the thin fringe.
+    let [base, exposed, sheltered] = PLUME_EXPOSURE;
+    let ramp = |[lo, hi]: [f64; 2]| smooth((profile - lo) / (hi - lo));
+    let edge = threshold
+        * (base + exposed * ramp(PLUME_EXPOSED_RANGE) - sheltered * ramp(PLUME_SHELTERED_RANGE));
+    let surviving = ((profile - edge) / (1.0 - edge)).clamp(0.0, 1.0);
+    surviving
+        .powf(PLUME_EDGE_POWER)
+        .max(PLUME_EDGE_FLOOR * profile * profile)
+}
+
 pub(super) fn firm(profile: f64) -> f64 {
-    profile.clamp(0.0, 1.0).powf(0.6)
+    profile.clamp(0.0, 1.0).powf(HEAPED_FIRM_POWER)
 }

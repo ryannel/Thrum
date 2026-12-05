@@ -690,7 +690,7 @@ async fn submitted_depths(
         synthetic::SyntheticView,
     };
     let [x, z] = point.map(|axis| axis as f32);
-    let aimed_view = |altitude| {
+    let aimed_view = |x, altitude| {
         SyntheticView::perspective(
             [x, altitude, z],
             [x, altitude + 120.0, z],
@@ -702,7 +702,7 @@ async fn submitted_depths(
         )
         .expect("vertical trace")
     };
-    let view = aimed_view(40.0);
+    let view = aimed_view(x, 40.0);
     let extent = [66, 66];
     let format = wgpu::TextureFormat::Bgra8Unorm;
     let mut host = crate::scene_fixture::prepare_view(
@@ -841,7 +841,9 @@ async fn submitted_depths(
             if reset {
                 host.invalidate_history();
             } else {
-                host.continuous_source_mut().view = aimed_view(55.0);
+                // Move across a 200 m air-frame anchor boundary without a
+                // weather publication or an explicit history reset.
+                host.continuous_source_mut().view = aimed_view(x + 200.0, 40.0);
             }
             assert!(
                 host.drive(

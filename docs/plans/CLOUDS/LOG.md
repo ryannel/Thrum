@@ -1665,3 +1665,9 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-05 Design review, Must Fix 1. The WP40 design and WP40.3 keep each origin inside its generating site and the full profile within the existing search reach. Density can cross the site edge, as it does on the checkpoint’s foreground shoulder. [WP37 ray measurements](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/ray-paths.txt)
 - 2026-12-05 Design review, Must Fix 2. WP29’s design and WP29.2 now use the optimized release’s existing 40 m noon pan on Metal and portable Chrome to judge whether the recessed lower right shoulder still breaks the outline and separates the sunlit lobes.
 - 2026-12-05 WP37 builder closeout. Carried the selected anchored-front runtime forward unchanged and relaunched its checksummed Metal and Chrome builds. Both passed the revised noon inspection. The archived 1× holds, zero-wind lapses, mature-bank wind replays and frozen refresh controls verified anchored growth and sideways drift. The tagged CPU and Metal witnesses verified shared view, Sun and query keys. No frame-budget or physical-display cadence claim. [Playable, launch recipes, unmarked takes and builder proofs](../../../.orchestrate/evidence/CLOUDS/WP37/closeout/README.md)
+- 2026-12-05 WP37 review repair. View and Sun path now pack the plume's own fine-noise stretch at
+  their respective air-frame origins. Headless plume density uses the renderer's edge response
+  with one set of model-sourced coefficients. The Metal point witness observed zero origin delta
+  at equal footprints for both heaped recipes. Its core and surviving fringe matched the headless
+  response at equal inputs. The labelled anchored-life samples were unchanged.
+  [Material and keyed evidence](../../../.orchestrate/evidence/CLOUDS/WP37/review-fix/WP37.3.md)
