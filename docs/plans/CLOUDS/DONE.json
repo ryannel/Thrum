@@ -2154,7 +2154,7 @@
     {
       "id": "WP37",
       "name": "A fair bank grows over the ridge without bobbing",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2189,7 +2189,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "A new bank shape needs to retain the anchored overlap while breaking up the blunt lower silhouette and preserving sunward relief on both targets.",
+        "work": {
+          "commit": "7e08bcc805c71ffeb23f4498c934215f62bef810",
+          "branch": "build/clouds-2c1eedc9",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP37-handoff.md"
+      }
     },
     {
       "id": "WP38",
