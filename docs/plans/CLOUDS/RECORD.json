@@ -3679,6 +3679,32 @@
         "by": "plan",
         "task": "CLOUDS WP37 (\"A fair bank grows over the ridge without bobbing\") is Blocked after the design's repeat-attempt limit on o",
         "at": "2026-12-05T17:10:38Z"
+      },
+      "ready_for_review": {
+        "commit": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
+        "checked": "75c1c37973127f654f83f16f95bbb032884fa783",
+        "at": "2026-12-05T18:36:27Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 296387,
+          "cached": 44233216,
+          "output": 44845,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 296387,
+          "cached": 44233216,
+          "output": 44845,
+          "turns": 1
+        }
       }
     },
     "WP38": {
