@@ -53,3 +53,20 @@ Stop rules, for both work packages:
 - Record only runs of the commit being claimed, with the load on the machine.
 - Adding a dependency must not change the version of any crate already in the lockfile. Run the exact-baseline verifier before `land`, and again when `land` refuses a rebased commit for lack of a proof.
 - Leave `thrum-network` and `thrum-core` as they are. A change either needs is a proposal in the log and `BLOCKED needs_dependency`.
+
+## WP3 A readdressed join ticket still checks the host's identity when packets from the previous client arrive late
+
+The test forwarder in `crates/thrum-transport/tests/ticket_address.rs` has one upstream socket and sends
+every reply to the last downstream sender. `Link::close` returns while the client's QUIC endpoint can
+still send packets. The route-switch acknowledgement confirms the choice of host, but a late client
+packet can still take the next client's reply. The [loopback probe](../../../.orchestrate/evidence/TRANSPORT/WP3-ticket-forwarder.md) reproduced that order.
+
+Fix the test forwarder's return route so each reply reaches the client whose request produced it.
+One small option is a distinct upstream socket for each downstream client, with its host fixed for that
+flow. Exercise the late packet in a controlled order so the regression can be caught on a quiet Mac too.
+Keep the live native proof used by MATCH-HOSTING WP1.4 and its existing test selector. Both endpoints
+use the product profile by default (4,000 ms for startup and idle). If the repaired route still times out,
+identify the failing phase (original join, replacement join or stale pin) and compare direct and forwarded
+joins with the same profile. A demonstrated scheduling delay can use bounded test-only headroom on both
+ends and in the observation waits, within the existing runner limit. A native handshake that stalls with
+packets delivered inside its deadline needs a native fix and a regression for that stall.

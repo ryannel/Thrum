@@ -114,3 +114,6 @@
   decoder every adapter reads through, `TICKET_LIMIT` and a strict canonical ticket parser. Native links now time out
   on a resume after a freeze longer than the idle timeout. Verified at `2e3abfd4a`: M2.1 to M2.10 target proofs and
   `./dev check`. Not verified here: M2.11, which the main-branch check `exact-images` supplies.
+- 2026-12-05 Planner, WP3. A late packet from the previous client redirected the replacement host's reply.
+  WP3 fixes the test forwarder's return route and preserves the four-second product timeouts.
+  [Failure records and loopback probe](../../../.orchestrate/evidence/TRANSPORT/WP3-ticket-forwarder.md)
