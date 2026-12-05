@@ -5,7 +5,10 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 use thrum_render::{
     binding,
-    contribution::{ContributionFrame, EffectTime, SceneShadowSurface, SceneSurface, ShadowBounds},
+    contribution::{
+        ContributionFrame, EffectTime, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
+        ShadowBounds,
+    },
 };
 use wgpu::util::DeviceExt;
 
@@ -461,6 +464,11 @@ fn phase(id: u64) -> f32 {
 }
 
 impl Batch {
+    pub(super) fn in_caster_view(&self, view: Option<SecondaryShadowCascade>) -> bool {
+        view.zip(self.bounds)
+            .is_none_or(|(view, bounds)| view.overlaps(bounds))
+    }
+
     pub(super) fn caster_bounds(&self) -> Option<ShadowBounds> {
         self.bounds.filter(|_| self.casts_shadows)
     }

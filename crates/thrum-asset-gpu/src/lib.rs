@@ -1332,6 +1332,24 @@ fn offer_leases(
     lease.offer(set.generation, products, font_stamp(set));
 }
 
+impl CookedAssets {
+    fn draw_cooked_shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        volume: Option<SecondaryShadowCascade>,
+    ) {
+        if let Some(live) = &self.live
+            && let Some(bound) = live.drawn()
+        {
+            let draws = live.draw_pipelines().draw_shadow(bound, pass, volume);
+            #[cfg(not(feature = "draw-probe"))]
+            let _ = draws;
+            #[cfg(feature = "draw-probe")]
+            live.sun_caster_draws.borrow_mut().push(draws);
+        }
+    }
+}
+
 impl SceneContribution for CookedAssets {
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
@@ -1748,15 +1766,11 @@ impl SceneContribution for CookedAssets {
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(live) = &self.live
-            && let Some(bound) = live.drawn()
-        {
-            let draws = live.draw_pipelines().draw_shadow(bound, pass);
-            #[cfg(not(feature = "draw-probe"))]
-            let _ = draws;
-            #[cfg(feature = "draw-probe")]
-            live.sun_caster_draws.borrow_mut().push(draws);
-        }
+        self.draw_cooked_shadow(pass, None);
+    }
+
+    fn draw_shadow_cascade(&self, volume: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw_cooked_shadow(pass, Some(volume));
     }
 
     fn submitted(&mut self, history_advanced: bool) {

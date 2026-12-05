@@ -98,11 +98,11 @@ class Mesh:
         print(f'{name:17s} {len(self.indices)//3:7d} triangles')
 
 
-def uv(weight, detail, shade=0.5):
+def uv(weight, detail, shade=0.5, grain=0.5):
     """Opaque mask slots are uniform and padded. Vary shade within the slot."""
     x = round(min(max(weight, 0), 1)*7)
     y = round(min(max(detail, 0), 1)*7)
-    return (x + .19 + .62*shade)/8, (y + .5)/8
+    return (x + .19 + .62*shade)/8, (y + .18 + .64*grain)/8
 
 
 def tube(mesh, path, radii, weights, sides, ridged=False):
@@ -118,7 +118,7 @@ def tube(mesh, path, radii, weights, sides, ridged=False):
             ridge = 1 + .15*m.sin(a*7+.25*pt[1]) + .07*m.sin(a*11-.8*pt[1]) if ridged else 1
             r = radii[i]*ridge
             shade = (.5+.4*m.cos(a*7+pt[1]*.55)) if ridged else .53
-            ring.append((add(pt, n, r), n, uv(*weights[i], shade)))
+            ring.append((add(pt, n, r), n, uv(*weights[i], shade, .5+.5*m.sin(pt[1]*3.11+j*1.16))))
         rings.append(ring)
     for lower, upper in zip(rings, rings[1:]):
         for j in range(sides):
@@ -148,22 +148,22 @@ def spray():
     """A full whorled fir spray. Irregular tapered fans leave gaps between secondary tips."""
     shapes = []
     p = lambda v: (.49+.065*m.sin(v*4.4), v)
-    shapes += spear(p(.041), (.51, .983), .032, .37)
-    for j in range(9):
-        y = .095 + j*.092
+    shapes += spear(p(.041), (.51, .983), .022, .37)
+    for j in range(7):
+        y = .095 + j*.119
         for side in (-1, 1):
             t = y + (.035 if side == 1 else 0)
             a = p(t)
             width = (.245+.235*m.sin(t*m.pi))*(1-.8*t**2)
             width *= 1 + .085*m.sin(j*2.7+side)
             b = (max(.033,min(.967,a[0]+side*width)), min(.971,t+.188-.085*t))
-            shapes += spear(a, b, .036-.021*t, .57)
-            for k in range(4):
-                step = .27+k*.17
+            shapes += spear(a, b, .022-.012*t, .57)
+            for k in range(3):
+                step = .28+k*.23
                 c = add(a, sub(b, a), step)
                 d = (max(.024,min(.976, c[0]+side*(.107-.017*k))),
                      min(.981, c[1]+.112-.01*k))
-                shapes += spear(c, d, (.031-.003*k)*(1-.48*t), .39)
+                shapes += spear(c, d, (.020-.0017*k)*(1-.41*t), .39)
     return shapes
 
 SPRAY = spray()
@@ -202,7 +202,13 @@ def conifer():
         # Put sprays in alternating pitched planes, not facing the eye.
         tile_x = round(stem_weight(h)*7)
         tile_y = (flip+tile_x*3) % 8
-        to_world = lambda xy: add(add(origin, heading, length*xy[1]), side, width*(xy[0]-.5))
+        lift = unit(cross(side, heading))
+        if lift[1] < 0:
+            lift = tuple(-x for x in lift)
+        def to_world(xy):
+            x, y = xy
+            p = add(add(origin, heading, length*y), side, width*(x-.5))
+            return add(p, lift, length*(.17*m.sin(y*m.pi) - .10*abs(2*x-1)))
         def mask_address(xy):
             x, y = xy
             return ((tile_x+x)/8, (tile_y+y)/8)
@@ -210,7 +216,7 @@ def conifer():
         if normal[1] < 0:
             normal = tuple(-x for x in normal)
         for triangle in SPRAY:
-            tip_uv = [uv(tile_x/7, .27+.7*xy[1], .45+.45*xy[1]) for xy in triangle]
+            tip_uv = [uv(tile_x/7, .62+.34*xy[1], .45+.45*xy[1]) for xy in triangle]
             p = [to_world(xy) for xy in triangle]
             n = cross(sub(p[1], p[0]), sub(p[2], p[0]))
             sign = 1 if sum(a*b for a, b in zip(n, normal)) >= 0 else -1
@@ -218,8 +224,17 @@ def conifer():
                 p.reverse()
                 tip_uv.reverse()
             needles.tri(p, tip_uv, [normal]*3)
-        for triangle in (((.015,.01),(.985,.01),(.985,.99)), ((.015,.01),(.985,.99),(.015,.99))):
-            cards.tri([to_world(p) for p in triangle], [mask_address(p) for p in triangle], [normal]*3)
+        for x0,x1 in ((.015,.50),(.50,.985)):
+            for y0,y1 in ((.01,.50),(.50,.989)):
+                p,q,r,t = (x0,y0),(x1,y0),(x0,y1),(x1,y1)
+                for triangle in ((p,q,t),(p,t,r)):
+                    points = [to_world(p) for p in triangle]
+                    card_n = unit(cross(sub(points[1],points[0]), sub(points[2],points[0])))
+                    if sum(a*b for a,b in zip(card_n,normal)) < 0:
+                        points.reverse()
+                        triangle = triangle[::-1]
+                        card_n = tuple(-x for x in card_n)
+                    cards.tri(points, [mask_address(p) for p in triangle], [card_n]*3)
 
     for whorl in range(14):
         h = 2.0 + whorl * .53
@@ -240,20 +255,27 @@ def conifer():
             radius = .014+width*.016
             tube(trunk, [bow(t) for t in steps], [max(.005, radius*(1-t*.91)) for t in steps],
                  [(stem_weight(y), .65*t) for t in steps], 6)
-            for j, t in enumerate([.34, .54, .71, .91]):
+            for j, t in enumerate([.49, .66, .84, 1.0]):
                 for sign in (-1, 1):
                     origin = bow(t+rng.uniform(-.032, .032))
                     heading = unit(add(add(along, across, sign*rng.uniform(.53, 1.31)),
                                        (0, 1, 0), rng.uniform(-.28, .18)))
                     plane = unit(cross(heading, (0, 1, 0)))
                     plane = unit(add(plane, (0, 1, 0), rng.uniform(-.88, 1.14)))
-                    length = max(.26, width*(.77-.33*t))*rng.uniform(.80, 1.20)
-                    tip = add(origin, heading, length*.75)
+                    length = max(.27, width*(.49-.19*t))*rng.uniform(.80, 1.20)
+                    tip = add(origin, heading, length*.57)
                     tube(trunk, [origin, tip], [.009+width*.004, .003],
-                         [(stem_weight(y), .65*t), (stem_weight(y), .7)], 4)
-                    # Offset spray bottom along the twig so opaque wood stays visible.
-                    cluster(add(origin, heading, length*.11), heading, plane,
-                            length, length*1.07, y, j+branch)
+                         [(stem_weight(y), .65*t), (stem_weight(y), .74)], 4)
+                    # Keep exposed branch structure before the tuft. The three
+                    # smaller sprays around each twig tip describe one round volume.
+                    turn = .5*m.sin(j*1.7+branch*2.9+whorl)
+                    for plume, turn_sign in enumerate((-.59,.58)):
+                        axis = unit(add(add(heading, plane, turn_sign), (0,1,0), .13+.33*turn_sign))
+                        across_tuft = unit(cross(axis, (0, 1, 0)))
+                        across_tuft = unit(add(across_tuft, (0,1,0), turn+turn_sign))
+                        spread = length*(.63+.18*m.cos(whorl+branch*1.6+j*.4+plume))
+                        base = add(origin, heading, length*(.46+.035*plume))
+                        cluster(base, axis, across_tuft, spread, spread*(.78+.12*plume), y, j+branch+plume)
     for k in range(12):
         a = k*2.4
         cluster(stem(8.35+k*.103), unit((m.cos(a), .7, m.sin(a))),
@@ -326,7 +348,7 @@ def texture_set():
                 if name == 'wind.linear':
                     pixel = (round(255*(x//tile)/7), round(255*(y//tile)/7), 0, 255)
                 elif name == 'cutout-wind.linear':
-                    pixel = (round(255*(x//tile)/7), round(255*(.27+.7*v)), 0, 255)
+                    pixel = (round(255*(x//tile)/7), round(255*(.62+.34*v)), 0, 255)
                 elif name in ['needles', 'spray']:
                     brightness = .78+.32*(u if name == 'needles' else v) + .14*rng.random()
                     pixel = (*(int(c*brightness) for c in (77, 111, 58)),
@@ -336,15 +358,18 @@ def texture_set():
                     band = .64 + .30*u + furrow + .21*rng.random()
                     pixel = (*(int(c*band) for c in (96, 76, 62)), 255)
                 elif name == 'granite':
-                    n = .58+.25*m.sin(x*.16+y*.14)**2+.12*m.cos(x*.038-y*.052)**2+.23*rng.random()
-                    pixel = (*(int(c*n) for c in (124, 120, 110)), 255)
+                    q = rng.random()
+                    strata = m.sin(x*.035 + y*.071 + 2.4*m.sin(y*.046) + .56*m.cos(x*.058))
+                    lichen = max(0., m.sin(x*.055-y*.035)*m.sin(y*.073+x*.062))**2
+                    n = .68+.079*strata+.23*q+.09*lichen
+                    pixel = (*(int(c*n) for c in (124-8*lichen, 121, 112-18*lichen)),255)
                 else:
                     # Layered soil, pebbles, splinters and pale pine duff.
                     grain = rng.random()
                     moss = (.5+.5*m.sin(x*.058+m.sin(y*.018)*2.5))*(.5+.5*m.cos(y*.039+x*.023))
-                    streak = m.sin(x*.71 + y*1.12 + 3*m.sin(y*.19))
-                    duff = (18.0 if grain > .959 else 0.) if streak > -.21 else 0.
-                    dark = 0.77+.29*grain+.10*m.sin(x*.12+y*.16)+.09*m.cos(x*.033-y*.061)
+                    webs = m.sin(x*.128+m.sin(y*.14)*2.1)*m.sin(y*.113+m.sin(x*.084)*2.6)
+                    duff = 27.0 if grain > .963 else 0.
+                    dark = .71+.34*grain+.11*webs+.08*m.cos(x*.033-y*.061)
                     pixel = (*(int(c*dark+d*moss+duff) for c,d in ((111,-4),(90,13),(65,-17))),255)
                 row.extend(pixel)
             rows.append(row)

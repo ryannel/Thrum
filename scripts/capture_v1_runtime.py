@@ -358,9 +358,11 @@ def run(args):
         raise ValueError("output must be a new directory")
     observer_only = getattr(args, "observer_only", False) or args.case == "sprites-field-cost"
     governed = os.environ.get("THRUM_GOVERNOR") == "on"
+    vegetation_observer = args.case == "clouds-inspect" and args.scene == "vegetation"
     if observer_only and (args.case not in ("exit-route", "exit-drift", "content-edits", "sprites-field-cost", "rain-cost")
-                          and not (governed and args.case == "route") or args.mode != "realtime"):
-        raise ValueError("--observer-only requires realtime exit or content-edit motion")
+                          and not (governed and args.case == "route") and not vegetation_observer
+                          or args.mode != "realtime"):
+        raise ValueError("--observer-only requires a supported realtime timing take")
     output.parent.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(output.parent).free < ALLOWANCE:
         raise ValueError("less than declared 16 GiB free space")

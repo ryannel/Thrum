@@ -88,6 +88,7 @@ const CAST_WIDTH_TEXELS: f32 = 1.5;
 struct Cascade {
     buffer: wgpu::Buffer,
     view_group: wgpu::BindGroup,
+    recording_volume: std::cell::Cell<Option<SecondaryShadowCascade>>,
 }
 
 /// A caster's local bounding box: the unit cube for legacy scenes, or the
@@ -320,7 +321,11 @@ impl ShadowPrepared {
                         resource: buffer.as_entire_binding(),
                     }],
                 });
-                Cascade { buffer, view_group }
+                Cascade {
+                    buffer,
+                    view_group,
+                    recording_volume: std::cell::Cell::new(None),
+                }
             })
             .collect();
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -467,11 +472,14 @@ impl ShadowPrepared {
         };
         for index in drawing_layers(count, outlines).map(|layer| layer as usize) {
             let cascade = &self.cascades[index];
-            self.queue.write_buffer(
-                &cascade.buffer,
-                0,
-                bytemuck::bytes_of(&fitted.caster_view(index, MAPS)),
-            );
+            let view = fitted.caster_view(index, MAPS);
+            cascade
+                .recording_volume
+                .set(Some(SecondaryShadowCascade::new(Mat4::from_cols_array_2d(
+                    &view.light_view_proj,
+                ))));
+            self.queue
+                .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
@@ -563,7 +571,13 @@ impl ShadowPrepared {
             pass.draw_indexed(draw.indices.clone(), draw.base_vertex, 0..draw.instances);
         }
         match contribution {
-            Some(CasterContribution::Main(contribution)) => contribution.draw_shadow(&mut pass),
+            Some(CasterContribution::Main(contribution)) => {
+                if let Some(volume) = cascade.recording_volume.get() {
+                    contribution.draw_shadow_cascade(volume, &mut pass);
+                } else {
+                    contribution.draw_shadow(&mut pass);
+                }
+            }
             Some(CasterContribution::Secondary(contribution, index, cascade)) => {
                 contribution.draw_secondary_shadow(index, cascade, &mut pass);
             }

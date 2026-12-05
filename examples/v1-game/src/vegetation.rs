@@ -166,7 +166,7 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
     let t = ((seconds - 1.0) / 5.4).clamp(0.0, 1.0) as f32;
     let eased = t * t * (3.0 - 2.0 * t);
     let angle = (2.12_f32).mul_add(eased, 0.10);
-    let radius = 7.6 - 1.85 * eased;
+    let radius = 9.0 - 1.45 * eased;
     let (sin, cos) = angle.sin_cos();
     let eye = [
         radius * sin,
@@ -174,7 +174,7 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
         (-4.8_f32).mul_add(1.0, radius * cos),
     ];
     let yaw = (-eye[0]).atan2(eye[2] + 4.8);
-    let pitch = (2.18 - 2.05 * eased).atan2(radius);
+    let pitch = (1.81 - 1.85 * eased).atan2(radius);
     (eye, pitch, yaw)
 }
 

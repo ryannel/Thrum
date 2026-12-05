@@ -914,6 +914,16 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// Append the selected casters to a cascade pass with its view bound at group 0.
     fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 
+    /// Draw casters for the exact fitted main Sun map or fall back to the original draw hook.
+    /// The volume is independent of the camera frustum and includes its sub-texel offset.
+    fn draw_shadow_cascade(
+        &self,
+        _volume: SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        self.draw_shadow(pass);
+    }
+
     /// The encoder holding this frame's recording was submitted: commit it. `history_advanced`
     /// is false for a capture, which renders without making itself the scene's previous frame.
     /// This is where a contribution commits what [`Self::encode_upload`] staged; the default

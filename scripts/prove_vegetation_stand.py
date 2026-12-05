@@ -18,7 +18,7 @@ from run_v1_showcase import store_root
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'examples/v1-game/assets/vegetation'
 VIEWPORT = [1280, 720]
-SOLAR_HOURS = 16.95
+SOLAR_HOURS = 17.28
 ARMS = ('geometry', 'cutout', 'off')
 
 

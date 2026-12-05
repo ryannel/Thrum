@@ -969,7 +969,12 @@ impl Pipelines {
         sizes
     }
 
-    pub(crate) fn draw_shadow(&self, bound: &Bound, pass: &mut wgpu::RenderPass<'_>) -> usize {
+    pub(crate) fn draw_shadow(
+        &self,
+        bound: &Bound,
+        pass: &mut wgpu::RenderPass<'_>,
+        plant_view: Option<SecondaryShadowCascade>,
+    ) -> usize {
         let rigid = Self::draw_casters(
             bound,
             pass,
@@ -982,7 +987,9 @@ impl Pipelines {
                 bound
                     .foliage
                     .iter()
-                    .filter(|batch| pipeline.shadow(batch, pass))
+                    .filter(|batch| {
+                        batch.in_caster_view(plant_view) && pipeline.shadow(batch, pass)
+                    })
                     .count()
             })
     }
