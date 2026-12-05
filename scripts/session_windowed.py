@@ -212,7 +212,8 @@ def proof(target, scenario, output, motion):
     evidence.parent.mkdir(parents=True, exist_ok=True)
     records = retain_records(evidence, match, peer) if output else match.output
     summary = {**provenance, **background_launch.display_metadata(), **row, "target": target, "scenario": scenario or "steady", "result": "pass",
-               "release_artifact_sha256": hashes, "raw_records": os.path.relpath(records, ROOT)}
+               "release_artifact_sha256": hashes, "window_pids": match.launches,
+               "raw_records": os.path.relpath(records, ROOT)}
     evidence.write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"result": "pass", "record": str(evidence)}))
 

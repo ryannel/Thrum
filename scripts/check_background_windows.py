@@ -279,7 +279,9 @@ def match(output, observer):
                 replica = sockets.Log(raw / "client.jsonl")
                 assert [(r["tick"], r["digest"]) for r in authority.events("digest")] == [
                     (r["tick"], r["digest"]) for r in replica.events("digest")]
-                pids = {"host": authority.events("host")[0]["pid"], "client": replica.events("client")[0]["pid"]}
+                pids = record["window_pids"]
+                assert set(pids) == {"host", "client"} and pids["host"] != pids["client"]
+                assert pids["host"] == authority.events("host")[0]["pid"]
                 check_no_activation(log, list(pids.values()))
                 receipts = [row for name, pid in pids.items()
                             for row in check_game(sockets.Log(raw / f"{name}.window.jsonl"), pid)]
@@ -610,7 +612,7 @@ def main():
         if args.arm == "displays" and len(all_screens) > 1:
             screen = all_screens[1]
         program = stage / "match-proof"
-        if args.arm in {"native", "displays", "match", "lifetime"}:
+        if args.arm in {"native", "displays", "lifetime"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
         with awake(observer, output):
             if args.arm == "native":
