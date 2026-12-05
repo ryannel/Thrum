@@ -1537,8 +1537,8 @@
           "statement": "The selectable portable resolve corrects the undersampled ridge at reconstruction and follows the WP22 dawn and dusk inputs. Record: matched Chrome stages and a capture-off cost pair.",
           "target": "chrome-webgpu",
           "ask": "On identical scene input at the central and right ridge groups, do current and spatial-only samples show jitter variation, and do candidate-off/on reconstructions and submitted SDR locate the correction before display? Match extent, jitter, exposure and accepted predecessor at ticks 964 and 968 using the established shell records. Do consecutive dawn and dusk input/output pairs follow WP22 lighting? Does the paired record identify the candidate, pass and whole-frame cost under the recorded load?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/qualification/WP25.1.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
