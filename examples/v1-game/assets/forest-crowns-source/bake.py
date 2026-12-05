@@ -115,47 +115,51 @@ def needles(seed, hanging, variant):
     rng = random.Random(seed+variant*973)
     pieces = []
 
-    def branch(a, b, count, size, phase):
+    def shoot(a, b, pairs, size, phase, age):
         forward = unit(sub(b, a))
         across = unit(cross(forward, (0., 0., 1.)))
         normal = cross(forward, across)
-        for k in range(count):
-            frac = (k+.2)/count
+        for k in range(pairs):
+            frac = (k+.2)/pairs
             at = add(a, sub(b, a), frac)
             angle = phase+k*2.399963+rng.uniform(-.17, .17)
             radial = add(scale(across, math.cos(angle)), normal, math.sin(angle))
-            end = add(add(at, radial, size*rng.uniform(.64, 1.18)), forward, size*.67)
-            width = size*rng.uniform(.10, .161)
+            # Individual needles are short, thickest near the foot, and turn
+            # with their growing shoot. The spray outline comes from the
+            # smaller branchlets, not from making individual needles oversized.
+            reach = size*(.72+.28*math.sin(math.pi*frac))*rng.uniform(.68, 1.17)
+            end = add(add(at, radial, reach), forward, reach*.46)
+            width = reach*rng.uniform(.10, .145)
             side = scale(unit(cross(radial, forward)), width)
             middle = add(at, sub(end, at), .42)
             art_normal = unit(add(radial, (0., 0., 1.), .32))
-            shade = rng.uniform(.0, .34)+.34*frac + .14*int(math.sin(angle) > 0) + .09*variant
+            shade = rng.uniform(.0, .34)+.18*frac+.15*int(math.sin(angle) > 0) + .27*age
             pieces.append(Needle((at, add(middle, side), end), art_normal, shade))
             pieces.append(Needle((at, end, sub(middle, side)), art_normal, shade))
 
     def rachis(t):
-        return t, (variant-1.5)*.043*t*t, -.16*t+.24*t*t
+        return t, (variant-1.5)*.043*t*t, -.12*t+.19*t*t
 
-    for j in range(10):
-        t = .095+j*.088
+    for j in range(13):
+        t = .078+j*.069
         origin = rachis(t)
         for sign in (-1, 1):
-            # Two outlying sprays are suppressed per template, opening uneven pockets of sky.
-            if (j*3+variant*2+sign) % 13 < 2:
+            # Leave broad breaks between groups of short, crowded shoots.
+            if (j*3+variant*2+sign) % 17 < 3:
                 continue
-            length = (.165+.29*math.sin(math.pi*t))*rng.uniform(.72, 1.08)
-            lead = rng.uniform(.12, .23)*(1-.35*t)
-            droop = hanging*length*rng.uniform(.58, 1.15)
-            end = add(origin, (lead, sign*length, -droop + .07*t))
-            elbow = add(origin, sub(end, origin), .51)
-            branch(origin, elbow, 18, .111-.031*t, .4*j)
-            branch(elbow, end, 23, .106-.022*t, .8*j)
-            for k, s in enumerate((.39, .62)):
-                start = add(origin, sub(end, origin), s)
-                tip = add(start, (.129-.028*s, sign*.071, -droop*.37+.018*k))
-                branch(start, tip, 17, .093, t+k)
+            length = (.155+.255*math.sin(math.pi*t))*rng.uniform(.65, 1.21)
+            lead = rng.uniform(.088, .174)*(1-.29*t)
+            droop = hanging*length*rng.uniform(.46, 1.06)
+            tip = add(origin, (lead, sign*length, -droop + .047*t))
+            elbow = add(origin, sub(tip, origin), .48)
+            shoot(origin, elbow, 16, .076, .4*j, .42)
+            shoot(elbow, tip, 20, .068, .8*j, .84)
+            for k, s in enumerate((.27, .48, .65, .81)):
+                start = add(origin, sub(tip, origin), s)
+                tiplet = add(start, (.074-.032*s, sign*.044, -droop*.23+.012*k))
+                shoot(start, tiplet, 12, .056, t+k, .88-.39*s)
     for k in range(6):
-        branch(rachis(.09+k*.147), rachis(.09+(k+1)*.147), 16, .098, .51*k)
+        shoot(rachis(.075+k*.148), rachis(.075+(k+1)*.148), 16, .071, .51*k, .16*k)
     return pieces
 
 
@@ -292,7 +296,7 @@ def paint(folder, name, master):
     wind = rgba.copy()
     views = {}
     textures = folder/'textures'
-    angles = tuple(map(math.radians, (34., -39.) if name == 'close-spruce' else (57., -41.)))
+    angles = tuple(map(math.radians, (48., -53.) if name == 'close-spruce' else (57., -41.)))
 
     def weights(variant, s):
         # The same authored 16-step pair is stored by both representations. The
@@ -412,12 +416,12 @@ def paint(folder, name, master):
                 short = .42 if broken_shoulder else .51
 
                 def core(s, w, v):
-                    return branch(.035+.59*s+skew*w*.19, w*.68+skew*s*.51,
-                                  v*.82+sweep*math.sin(math.pi*s)-.12*s)
+                    return branch(.035+.59*s+skew*w*.19, w*.88+skew*s*.49,
+                                  v*.46+.61*sweep*math.sin(math.pi*s)-.10*s)
 
                 def outer(s, w, v):
-                    return branch(.44+short*s-skew*w*.24, w*.59-skew*s*.62,
-                                  v*.70-.12+sweep*s*s)
+                    return branch(.44+short*s-skew*w*.24, w*.74-skew*s*.57,
+                                  v*.47-.087+.64*sweep*s*s)
 
                 # Separate the airy terminal extension from the heavy inner
                 # mass. Turn the outer growth across the old, exposed shoot.
@@ -454,8 +458,8 @@ def paint(folder, name, master):
 
                 def side_packet(s, w, v):
                     return branch(start+.48*s-turn*w*.47,
-                                  turn*s*.71+w*.49,
-                                  v*.73+.05*s-rng_lift*s*s)
+                                  turn*s*.71+w*.68,
+                                  v*.43+.035*s-.75*rng_lift*s*s)
 
                 rng_lift = rng.uniform(.13, .27)
                 emit_packet(side_packet, (variant+1)%COLS, 3)
