@@ -72,7 +72,9 @@ def run(args):
         output = target / name
         if output.exists():
             manifest = read(output / 'manifest.json')
-            if manifest['complete'] or manifest.get('capture_complete'):
+            if (manifest['complete'] or manifest.get('capture_complete')
+                    or (mode == 'observer' and manifest.get('observer_only')
+                        and not manifest.get('failure') and read(output / 'runtime.json')['complete'])):
                 continue
             raise ValueError(f'{output} exists but did not complete')
         observer = mode == 'observer'
@@ -191,11 +193,17 @@ def web_movie(folder, name, source, records):
                     str((folder / f'{name}.mp4').resolve())], cwd=source, check=True)
 
 
-def timing(path, target):
-    manifest, runtime = validate_manifest(path), read(path / 'runtime.json')
+def timing(path, target, identity):
+    manifest, runtime = read(path / 'manifest.json'), read(path / 'runtime.json')
+    binary_key = 'binary_sha256' if target == 'mac-metal' else 'instantiated_wasm_sha256'
+    if (not manifest.get('observer_only') or manifest.get('failure') or not runtime['complete']
+            or manifest['records'] or manifest['source_revision'] != identity['revision']
+            or manifest[binary_key] != identity['binary_sha256']):
+        raise ValueError(f'{path}: incomplete or mismatched capture-off receipt')
     vegetation = runtime['vegetation']
-    if vegetation['drawn'] != 1 or vegetation['errors']:
-        raise ValueError(f'{path}: cooked stand never settled')
+    if (vegetation['drawn'] != 1 or vegetation['errors']
+            or vegetation['draw_path'] != 'Some(Direct)'):
+        raise ValueError(f'{path}: cooked stand did not settle on the portable direct path')
     if target == 'mac-metal':
         samples = [{'submission': s['submission_id'], 'frame_ns': s['timed_pass_span_ns'],
                     'passes_ns': dict(s['gpu_pass_ns'])}
@@ -234,9 +242,9 @@ def pack(args):
         for key in ('revision', 'cooked_root'):
             if record.setdefault(key, identity[key]) != identity[key]:
                 raise ValueError(f'{target} does not match the first {key} stamp')
-        arms = {name: timing(folder / f'cost-{name}', target) for name in ARMS}
+        arms = {name: timing(folder / f'cost-{name}', target, identity) for name in ARMS}
         for name in ARMS[:2]:
-            probe = timing(folder / f'cover-{name}', target)
+            probe = timing(folder / f'cover-{name}', target, identity)
             if (probe['camera'] != arms[name]['camera'] or probe['viewport'] != arms[name]['viewport']
                     or probe['cooked_root'] != arms[name]['cooked_root'] or probe['draws'] != arms[name]['draws']):
                 raise ValueError(f'{target}/{name} raster replay changed the workload')

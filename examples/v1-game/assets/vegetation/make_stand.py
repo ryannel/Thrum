@@ -148,7 +148,7 @@ def spray():
     """A full whorled fir spray. Irregular tapered fans leave gaps between secondary tips."""
     shapes = []
     p = lambda v: (.49+.065*m.sin(v*4.4), v)
-    shapes += spear(p(.041), (.51, .983), .022, .37)
+    shapes += spear(p(.041), (.51, .983), .029, .37)
     for j in range(7):
         y = .095 + j*.119
         for side in (-1, 1):
@@ -157,13 +157,13 @@ def spray():
             width = (.245+.235*m.sin(t*m.pi))*(1-.8*t**2)
             width *= 1 + .085*m.sin(j*2.7+side)
             b = (max(.033,min(.967,a[0]+side*width)), min(.971,t+.188-.085*t))
-            shapes += spear(a, b, .022-.012*t, .57)
+            shapes += spear(a, b, .038-.018*t, .57)
             for k in range(3):
                 step = .28+k*.23
                 c = add(a, sub(b, a), step)
                 d = (max(.024,min(.976, c[0]+side*(.107-.017*k))),
                      min(.981, c[1]+.112-.01*k))
-                shapes += spear(c, d, (.020-.0017*k)*(1-.41*t), .39)
+                shapes += spear(c, d, (.035-.0026*k)*(1-.41*t), .39)
     return shapes
 
 SPRAY = spray()
@@ -273,7 +273,7 @@ def conifer():
                         axis = unit(add(add(heading, plane, turn_sign), (0,1,0), .13+.33*turn_sign))
                         across_tuft = unit(cross(axis, (0, 1, 0)))
                         across_tuft = unit(add(across_tuft, (0,1,0), turn+turn_sign))
-                        spread = length*(.63+.18*m.cos(whorl+branch*1.6+j*.4+plume))
+                        spread = length*(.81+.22*m.cos(whorl+branch*1.6+j*.4+plume))
                         tuft_root = add(origin, heading, length*(.46+.035*plume))
                         cluster(tuft_root, axis, across_tuft, spread, spread*(.78+.12*plume), y, j+branch+plume)
     for k in range(12):
@@ -289,14 +289,14 @@ def understory(grass):
         angle = rng.uniform(0, TAU) if grass else i*2.4
         v = (m.cos(angle), 0, m.sin(angle))
         u = (-v[2], .0, v[0])
-        reach = rng.uniform(.10, .45) if grass else rng.uniform(.52, 1.10)
+        reach = rng.uniform(.15, .55) if grass else rng.uniform(.52, 1.10)
         height = rng.uniform(.20, .52) if grass else rng.uniform(.35, .68)
         root = add((0, 0, 0), v, rng.uniform(.008, .076))
         last = root
         for j in range(1, 7):
             t = j/6
             p = add(add(root, v, reach*t*t), (0, 1, 0), height*m.sin(t*1.95))
-            w = ((.018 if grass else .009)*(1.02-t))
+            w = ((.026 if grass else .012)*(1.02-t))
             raw = [(add(last, u, -w), (j-1)/6), (add(last, u, w), (j-1)/6), (p, t)]
             pts, tips = zip(*raw)
             mesh.tri(pts, [uv(wind*.09, wind*.60) for wind in tips])
@@ -304,8 +304,10 @@ def understory(grass):
                 for s in (-1, 1):
                     span = .15*m.sin(.16+2.9*t) + .022
                     tip = add(add(add(p, u, s*span), v, .12-.09*t), (0, 1, 0), span*.53)
-                    middle = add(add(p, sub(tip, p), .38), v, -.039*(1.1-t))
-                    mesh.tri((p, middle, tip), [uv(.11*t, .55*t + .13*k) for k in (0, 1, 2)])
+                    middle = add(p, sub(tip, p), .38)
+                    for fold in (-.039, .026):
+                        edge = add(middle, v, fold*(1.1-t))
+                        mesh.tri((p, edge, tip), [uv(.11*t, .55*t + .13*k) for k in (0, 1, 2)])
             last = p
     return mesh
 

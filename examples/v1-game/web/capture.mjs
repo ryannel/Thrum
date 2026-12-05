@@ -32,9 +32,9 @@ const cloudView = query.has('cloud-view');
 const cloudSpool = cloudView && control === 'ordinary' && (clouds === 'world-light-local-volumes' || scene === 'vegetation') && mode === 'realtime';
 const configuredExportSlots = Number(query.get('export-slots'));
 const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
-const exportSlots = (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
+const exportSlots = (governed || spriteField || scene === 'exit' || cloudSpool || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
 const useUploadWorker = mode === 'realtime' && control === 'ordinary' &&
-  (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off');
+  (governed || spriteField || scene === 'exit' || cloudSpool || heldSetup || clouds !== 'off');
 const useAnimationFrame = (governed || scene === 'exit' || atmosphereMotion || chartProof || clouds !== 'off') && mode === 'realtime' &&
   (control === 'ordinary' || control === 'off');
 if (!['day', 'night', 'noon', 'exit', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(scene)) throw new Error('Unknown route scene');
