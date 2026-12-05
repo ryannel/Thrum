@@ -151,7 +151,7 @@ def conifer():
             taper=1-(h-1.6)/8.6
             width=(2.76*taper**1.14+.09)*rng.uniform(.82,1.20)
             width*=.94+.23*m.cos(angle-.68)+.17*m.cos(whorl*1.72+branch*4.2)
-            live = (whorl > 2 and (whorl+3*branch)%11 not in (0,)
+            live = (whorl > 2 and (whorl+3*branch)%11 != 0
                     or whorl==2 and branch!=3
                     or whorl==1 and branch in (0,2,3)
                     or whorl==0 and branch in (1,3))
@@ -166,6 +166,16 @@ def conifer():
             if live:
                 tube(trunk, [bow(t) for t in steps], [max(.005, radius*(1-t*.91)) for t in steps],
                      [(stem_weight(y), .65*t) for t in steps], 6)
+            # Upper boughs carry a short upright feather near the leader
+            # as well as a few longer tips. Fill interior holes selectively
+            # by height and azimuth without rounding off the outline.
+            if live and whorl >= 9 and (whorl + branch) % 4 != 2:
+                for side in (-1, 1):
+                    reach = width*(.55 if side < 0 else .44)
+                    heading = unit(add(add(along, across, side*.77), (0, 1, 0), .32))
+                    roll = unit(add(across, (0, 1, 0), side*.62))
+                    cluster(bow(.26 if side < 0 else .47), heading, roll,
+                            reach, reach*.76, y, branch + side + whorl)
             for j, t in enumerate((.39, .66, .90) if whorl<7 else (.49, .72, .91)):
                 for sign in (-1, 1):
                     origin = bow(t+rng.uniform(-.032, .032))

@@ -10,7 +10,7 @@ The cutouts and the opaque tessellation share the master alpha and the same curl
 forest is a visual reference only, not a source for textures, meshes or code.
 
 The selected glTF streams, PNGs and composed planting list are retained cook inputs for the V1 game.
-The planting list has SHA-256 `06cc045a5a7434edcac5f8e6c2d8f578d890f0b89f90e95fbc291401212b4e5d`.
+The planting list has SHA-256 `ff212d5b36599f6abd2ad5ae0dee0319096ac519d02555d4ec50eed2b3c1bb89`.
 
 The texture name `spray.cutout.png` opts into coverage-preserving half-alpha mips. The separate `.linear.png` masks
 are sampled at the padded cooked UV0 address at mip zero. This proving ground pins the portable texture profile
