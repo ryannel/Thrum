@@ -21,6 +21,29 @@ struct Run {
 #[derive(Command)]
 struct Ready;
 
+#[derive(Command)]
+struct Adjust;
+
+#[derive(Resource, Default)]
+struct Adjustments(u32);
+
+fn adjust(
+    mut commands: Commands<'_, Adjust>,
+    mut count: ResMut<'_, Adjustments>,
+    mut transforms: Query<'_, &mut Transform2d>,
+) {
+    for _ in commands.read() {
+        count.0 += 1;
+        for at in &mut transforms {
+            at.position += vec2(3, 0);
+        }
+    }
+}
+
+fn spawn() -> impl Spawn {
+    (Transform2d::at(0, 0),)
+}
+
 fn play(mut run: ResMut<'_, Run>, mut ready: Commands<'_, Ready>) {
     run.ticks += 1;
     for (player, _) in ready.read() {
@@ -40,8 +63,11 @@ fn game() -> Game {
         ))
         .multiplayer(Multiplayer::players(1..=4).pause(Pausing::Anyone))
         .resource(Run::default())
+        .resource(Adjustments::default())
         .scene(|scene: &mut Scene| {
+            scene.players().spawn(spawn);
             scene.rules(play);
+            scene.rules(adjust.even_when_paused());
         })
 }
 
@@ -170,4 +196,81 @@ fn a_windowless_recording_replays_without_creating_a_solo_player() {
     assert_eq!(replay.committed_tick(), 2);
     assert_eq!(replay.players().count(), 0);
     assert_eq!(replay.digest(), host.world().digest());
+}
+
+#[test]
+fn a_marked_command_run_replays_solo_and_matches_live_play_after_empty_paused_ticks() {
+    let mut solo = world(Role::Listen);
+    solo.game.start_recording().unwrap();
+    let mut endpoints = vec![(solo.tick(), solo.digest())];
+    for tick in 1..=5 {
+        match tick {
+            2 => solo.game.pause(),
+            3 => assert_eq!(solo.game.send(Adjust), Delivery::Queued),
+            4 => solo.game.unpause(),
+            _ => {}
+        }
+        solo.game.step().unwrap();
+        endpoints.push((solo.tick(), solo.digest()));
+    }
+    let run = solo.game.recording.as_ref().unwrap();
+    assert_eq!(run.digests().collect::<Vec<_>>(), endpoints);
+    let mut replay = MatchWorld::new(
+        game()
+            .open_recording(run.copied_for_replay().unwrap())
+            .unwrap(),
+        solo.identity(),
+        solo.limit,
+        Role::Listen,
+    );
+    for (tick, digest) in endpoints {
+        assert_eq!((replay.tick(), replay.digest()), (tick, digest));
+        replay.game.replay_commit().unwrap();
+    }
+    assert!(replay.game.replay_finished);
+
+    let settings = Settings::default();
+    let period = u64::from(settings.tick_us);
+    let mut host = world(Role::Listen).host(settings, [31; 16], 0).unwrap();
+    let message = Message::new(Player::FIRST, Adjust).unwrap();
+    let adjust = Sample::command(&message, &host.world().game.authority.program).unwrap();
+    host.start(0);
+    for tick in 1..=8 {
+        let action = match tick {
+            2 => Some(Sample::pause(true)),
+            5 => Some(adjust.clone()),
+            7 => Some(Sample::pause(false)),
+            _ => None,
+        };
+        host.stage_local(tick, [0.0; 3], action).unwrap();
+        host.advance(tick * period, tick);
+        assert!(host.take_step_error().is_none());
+        assert_eq!(host.world().tick(), tick);
+        let game = &host.world().game;
+        assert_eq!(game.authority.state.paused(), (2..7).contains(&tick));
+        assert_eq!(
+            game.resource::<Adjustments>().unwrap().0,
+            u32::from(tick >= 5)
+        );
+    }
+    let live = host.world();
+    assert_eq!(live.tick(), solo.tick() + 3);
+    assert_eq!(
+        live.game.resource::<Run>().unwrap(),
+        solo.game.resource::<Run>().unwrap()
+    );
+    for world in [&solo, &replay, live] {
+        assert_eq!(world.game.resource::<Run>().unwrap().ticks, 3);
+        assert_eq!(world.game.resource::<Adjustments>().unwrap().0, 1);
+        let hero = world.game.character(Player::FIRST).unwrap();
+        assert_eq!(
+            world.game.get::<Transform2d>(hero).unwrap().position,
+            vec2(3, 0)
+        );
+    }
+    println!(
+        "solo and replay agree at all six endpoints; live matches the solo rule count and transform at tick {} instead of {}",
+        live.tick(),
+        solo.tick()
+    );
 }
