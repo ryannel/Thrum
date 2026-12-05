@@ -126,9 +126,12 @@ fn matches_depth(tag: f32, expected: f32) -> bool {
     // Compare in view units, allowing error from the fp16 logarithmic tag.
     return abs(exp2(tag-32.0)-expected) <= max(0.01,0.025*expected);
 }
-// Positive cubic B-spline. Use complete support at held opaque edges.
-fn coverage_filter(distance: f32) -> f32 {
+fn coverage_filter(distance: f32, wide: bool) -> f32 {
     let x = abs(distance);
+    // A held reduced draw grid needs a flatter response to phase as its
+    // samples travel across the footprint. Other edges keep the narrower
+    // positive cubic to retain sharp surface boundaries.
+    if wide { return 1.0-smoothstep(0.75,2.5,x); }
     if x < 1.0 { return (4.0-6.0*x*x+3.0*x*x*x)/6.0; }
     let tail = max(0.0,2.0-x);
     return tail*tail*tail/6.0;
@@ -191,6 +194,19 @@ fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> 
         }
     }
     return select(sum,vec4(centre.rgb+cubic,1.0),complete);
+}
+
+// Interior columns of flattened four- and five-wide footprints.
+const INNER_COLUMNS_4: u32 = 0x00006666u;
+const INNER_COLUMNS_5: u32 = 0x00e739ceu;
+fn bracketed(front: u32, back: u32, side: u32) -> bool {
+    let columns = select(INNER_COLUMNS_4,INNER_COLUMNS_5,side == 5u);
+    let horizontal = columns & (back << 1u) & (back >> 1u);
+    let vertical = (back << side) & (back >> side);
+    let down = side+1u;
+    let up = side-1u;
+    let diagonal = columns & (((back << down) & (back >> down)) | ((back << up) & (back >> up)));
+    return (front & (horizontal | vertical | diagonal)) != 0u;
 }
 
 fn curved_depth(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, front: f32,
@@ -295,31 +311,60 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var retained = vec4(0.0);
     var resolved = bounded_spatial;
 
+    let undersampled = params.state.y != 0.0 && !same_grid;
     let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
-        && curved_depth(local_depth[0],local_depth[1],local_depth[2],front,p,extent);
+        && curved_depth(local_depth[0],local_depth[1],local_depth[2],
+            front*select(1.0,0.10,undersampled),p,extent);
     if opaque_edge {
-        // A held undersampled edge needs all four samples in each axis of
-        // the positive filter. Reuse the neighbourhood already loaded for
-        // clipping, then complete the fractional-phase support. Carry no
-        // coverage across a newly exposed footprint with no matching layer.
+        // Complete the fractional-phase support, reusing current taps
+        // already loaded for clipping. Carry no coverage into a newly
+        // exposed footprint without both corresponding layers.
         let widen = params.state.y != 0.0;
         var edge_near = nearest;
         var edge_far = furthest;
         var edge_front = front;
         var edge_back = back;
-        var taps: array<vec4<f32>,16>;
-        var tap_weights: array<f32,16>;
+        var taps: array<vec4<f32>,25>;
+        var tap_weights: array<f32,25>;
         var anchor_samples: array<vec3<f32>,3>;
         let phase = params.jitter.xy+phase_offset;
-        let lo = select(vec2(-1),vec2<i32>(floor(phase))-1,widen);
+        let native_lo = select(vec2(-1),vec2<i32>(floor(phase))-1,widen);
+        let reduced_lo = vec2<i32>(floor(phase+0.5))-2;
+        var front_probe = 0u;
+        var back_probe = 0u;
+        var probe_depth: array<f32,25>;
+        if undersampled {
+            // Validate that the wider footprint supports an interruption
+            // of foreground, not one side of a broad receiving surface.
+            let mid = 0.5*(front+back);
+            for (var y = 0; y < 5; y++) {
+                for (var x = 0; x < 5; x++) {
+                    let r = vec2(x,y)+reduced_lo;
+                    let i = y*5+x;
+                    var z: f32;
+                    if all(r >= vec2(-1)) && all(r <= vec2(1)) {
+                        z = local_depth[r.y+1][r.x+1];
+                    } else {
+                        z = textureLoad(depth,bounded(p+r,extent),0);
+                    }
+                    probe_depth[i] = z;
+                    if z == 0.0 { continue; }
+                    let bit = 1u << u32(i);
+                    front_probe |= select(0u,bit,z > mid);
+                    back_probe |= select(0u,bit,z <= mid);
+                }
+            }
+        }
+        let wide_filter = undersampled && bracketed(front_probe,back_probe,5u);
+        let lo = select(native_lo,reduced_lo,wide_filter);
+        let side = select(select(3,4,widen),5,wide_filter);
         var edge_sky = false;
-        for (var y = 0; y < 4; y++) {
-            for (var x = 0; x < 4; x++) {
+        for (var y = 0; y < side; y++) {
+            for (var x = 0; x < side; x++) {
                 let r = vec2(x,y)+lo;
-                let i = y*4+x;
+                let i = y*side+x;
                 let distance = vec2<f32>(r)-phase;
-                if !widen && (x == 3 || y == 3) { continue; }
-                let w = select(0.0,coverage_filter(distance.x)*coverage_filter(distance.y),widen);
+                let w = select(0.0,coverage_filter(distance.x,wide_filter)*coverage_filter(distance.y,wide_filter),widen);
                 if all(r >= vec2(-1)) && all(r <= vec2(1)) {
                     let k = (r.y+1)*3+r.x+1;
                     taps[i] = vec4(local_colour[k],local_depth[r.y+1][r.x+1]);
@@ -327,7 +372,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     anchor_samples[r.y+1][r.x+1] = ycocg(local_colour[k]).x;
                 } else if w > 0.0 {
                     let at = bounded(p+r,extent);
-                    let z = textureLoad(depth,at,0);
+                    var z: f32;
+                    if wide_filter { z = probe_depth[i]; }
+                    else { z = textureLoad(depth,at,0); }
                     taps[i] = vec4(textureLoad(colour,at,0).rgb,z);
                     tap_weights[i] = w;
                     edge_sky = edge_sky || z == 0.0;
@@ -343,7 +390,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         var b = vec4(0.0);
         let split = 0.5*(edge_front+edge_back);
         var bounds = vec4(1e30,-1e30,1e30,-1e30);
-        for (var i = 0; i < 16; i++) {
+        var front_mask = 0u;
+        var back_mask = 0u;
+        for (var i = 0; i < side*side; i++) {
             let w = tap_weights[i];
             if w > 0.0 {
                 let sample = taps[i].rgb;
@@ -351,16 +400,22 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                 let tap = w*vec4(sample,1.0);
                 if taps[i].a > split {
                     f += tap;
+                    front_mask |= 1u << u32(i);
                     bounds.x = min(bounds.x,yy);
                     bounds.y = max(bounds.y,yy);
                 } else {
                     b += tap;
+                    back_mask |= 1u << u32(i);
                     bounds.z = min(bounds.z,yy);
                     bounds.w = max(bounds.w,yy);
                 }
             }
         }
         let current_fraction = f.a/max(f.a+b.a,1e-20);
+        // A thin foreground interruption is bracketed by background
+        // within one row or column of the weighted footprint.
+        // The horizontal mask removes row boundaries before testing neighbours.
+        let fine_edge = undersampled && bracketed(front_mask,back_mask,u32(side));
         var fraction = current_fraction;
         var ratio = vec2(1.0);
         if f.a > 0.0 && b.a > 0.0 && !edge_sky {
@@ -379,12 +434,12 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     predecessor,output_extent);
                 let temporal = mix(current_fraction,old.x/max(old.y,1e-20),
                     nominal_history_weight*old.y*coherence*(1.0-invalid));
-                // A weak filter tail supplies only weak current coverage.
-                // Bound both sides so a mostly uncovered receiver cannot
-                // inherit a formerly large contribution from one sample.
+                // A weak tail cannot give a broad receiver a former layer's
+                // coverage. A bracketed thin silhouette still has both
+                // layers present, so accumulate the jittered fraction.
                 let lo = max(0.5*current_fraction,2.0*current_fraction-1.0);
                 let hi = min(2.0*current_fraction,0.5+0.5*current_fraction);
-                fraction = clamp(temporal,lo,hi);
+                fraction = select(clamp(temporal,lo,hi),temporal,fine_edge);
             }
             let f_rgb = f.rgb/f.a;
             let b_rgb = b.rgb/b.a;
@@ -394,12 +449,19 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             // Each validated surface clamps its own luminance independently,
             // and chroma comes only from that surface's current taps.
             let bounded_y = clamp(anchor*old.zw/max(old.y,1e-20),bounds.xz,bounds.yw);
-            // Min/max alone admits the full colour of a single luminous
-            // tap in the filter tail. Bound the adjustment by the current
-            // layer's weighted contrast against the neighbourhood anchor.
-            let evidence = abs(current_y-vec2(anchor));
+            // Min/max alone admits a single luminous tap in the filter
+            // tail. Limit history by actual current layer contrast: zero
+            // contrast gives a neutral receiver back its current colour.
+            let evidence = abs(current_y-vec2(anchor))*select(1.0,3.0,fine_edge);
             let correction = clamp(bounded_y-current_y,-evidence,evidence);
-            let y = current_y+correction*(0.95*old.y*coherence*(1.0-invalid));
+            var y = current_y+correction*(0.95*old.y*coherence*(1.0-invalid));
+            if fine_edge {
+                // Tone down brief bright hits on subpixel silhouettes, not
+                // current chroma or the wider continuous receiving surfaces.
+                let excess = max(0.0,y.x-y.y);
+                let shoulder = max(anchor*0.55,0.001*luminance_scale);
+                y.x -= excess*excess/(excess+shoulder);
+            }
             ratio = y/anchor;
             resolved = mix(max(vec3(0.0),b_rgb+vec3(y.y-current_y.y)),
                 max(vec3(0.0),f_rgb+vec3(y.x-current_y.x)),fraction);
