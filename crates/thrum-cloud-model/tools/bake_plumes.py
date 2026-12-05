@@ -22,6 +22,10 @@ BANKS = (
         ((.08, .42, -.37), (.32, .27, .34)),
         ((-.20, .34, .43), (.34, .27, .33)),
         ((.57, .26, -.19), (.32, .22, .31)),
+        ((-.57, .58, .08), (.21, .22, .25)),
+        ((.12, .62, -.08), (.24, .26, .25)),
+        ((.42, .61, .10), (.23, .24, .22)),
+        ((-.11, .38, .56), (.26, .19, .23)),
     ),
     (
         ((.05, .28, -.10), (.79, .29, .63)),
@@ -48,23 +52,46 @@ def voxel(profile, x, y, z):
     # Warp in 3D before taking the union. The varying displacement breaks
     # ellipsoidal arcs without cutting the entire crown at one height.
     point = (
-        x + .057 * sin(13 * y + 7 * z) + .029 * cos(14 * x - 9 * z),
-        y + .036 * sin(11 * x + 9 * z) + .029 * cos(19 * z - 8 * y),
-        z + .063 * sin(8 * x - 11 * y) + .021 * cos(17 * z + 6 * x),
+        x + .070 * sin(13 * y + 7 * z) + .041 * cos(14 * x - 9 * z),
+        y + .049 * sin(11 * x + 9 * z) + .032 * cos(19 * z - 8 * y),
+        z + .071 * sin(8 * x - 11 * y) + .032 * cos(17 * z + 6 * x),
     )
     depth = max(inside(point, centre, radius) for centre, radius in profile)
     border = min(1.0 - abs(x), 1.0 - abs(z), 2.0 * (1.0 - y))
     return round(255 * min(1.0, max(0.0, min(depth, border) / .34)))
 
 
+def connected_body(volume):
+    # A warped sliver can drop out between lattice knots. Discard its
+    # isolated samples so a coarse mip never turns it into a floating blob.
+    origin = volume.index(max(volume))
+    pending = [origin]
+    body = bytearray(len(volume))
+    while pending:
+        index = pending.pop()
+        if body[index] or not volume[index]:
+            continue
+        body[index] = volume[index]
+        for stride in (1, SIDE, SIDE * SIDE):
+            coordinate = index // stride % SIDE
+            if coordinate > 0:
+                pending.append(index - stride)
+            if coordinate + 1 < SIDE:
+                pending.append(index + stride)
+    return body
+
+
 def bake():
-    return bytearray(
-        voxel(profile, 2 * i / (SIDE - 1) - 1, j / (SIDE - 1), 2 * k / (SIDE - 1) - 1)
-        for profile in BANKS
-        for j in range(SIDE)
-        for k in range(SIDE)
-        for i in range(SIDE)
-    )
+    atlas = bytearray()
+    for profile in BANKS:
+        volume = bytearray(
+            voxel(profile, 2 * i / (SIDE - 1) - 1, j / (SIDE - 1), 2 * k / (SIDE - 1) - 1)
+            for j in range(SIDE)
+            for k in range(SIDE)
+            for i in range(SIDE)
+        )
+        atlas.extend(connected_body(volume))
+    return atlas
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ fn weather_firm(profile: f32, threshold: f32) -> f32 {
     // The local profile already supplies the broad body. Sculpt the
     // exposed margins without applying a second cut through dense saddles.
     let edge = select(threshold,
-        threshold * (0.68 - 0.40 * smoothstep(0.12, 0.57, profile)),
+        threshold * (0.80 - 0.42 * smoothstep(0.12, 0.57, profile)),
         WEATHER_SHARED_KEYS);
     return pow(clamp((profile - edge) / (1.0 - edge), 0.0, 1.0), 0.6);
 }

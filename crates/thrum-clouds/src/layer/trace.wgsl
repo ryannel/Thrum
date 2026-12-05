@@ -144,7 +144,8 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         }
         if in_cloud && detail > 0.0 {
             let placed=cloud_placed(point,footprint);
-            var column=cloud_full_column(point, footprint);
+            let material_footprint = select(footprint, max(footprint, 0.5 * step), WEATHER_SHARED_KEYS);
+            var column=cloud_full_column(point, material_footprint);
             if column.x+placed.x>0.0 {
                 let upper_sigma=column.x+placed.x;
                 let detailed_sigma = upper_sigma * (far * detail);
@@ -182,6 +183,14 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                     let vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
                     var source=cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
                         vertical,light_angles,at,transmission);
+                    if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
+                        // A concave shoulder loses more of its hemispheric
+                        // fill at high Sun than an exposed crown. Keep this
+                        // on the same Sun path, not a second shadow product.
+                        let daylight = smoothstep(0.28, 0.65, mapping.path_border.y);
+                        let open = exp(-0.15 * sun_depths.x);
+                        source *= mix(1.0, mix(0.55, 0.89, open), daylight);
+                    }
                     if bank>0.0 && placed.x==0.0 && sunlit {
                         source=cloud_bank_light(source,solar,point,upper_sigma,at,footprint,sun_depths.x,sun_alignment,bank);
                     }
