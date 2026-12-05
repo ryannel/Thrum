@@ -229,6 +229,7 @@ impl CloudSelection {
             config.model.period = 80.0;
             for ty in &mut config.types {
                 ty.base = 1200.0;
+                ty.liquid_water *= 0.54;
             }
         }
         if self == Self::Ground(GroundWeather::LowDeck) {

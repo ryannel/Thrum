@@ -160,65 +160,76 @@ pub(crate) fn for_content(
         ),
         _ => ([bank_centre_x, 8.0], [60.0, 47.0], 32.0, 11.0, 0.08),
     };
-    let fog = Ground::new(
-        GroundProfile {
-            shore_margin: 40.0,
-            calm: [2.0, 8.0],
-            twilight: [-6.0, 10.0],
-            cooling_seconds: 10_800.0,
-            // This hollow is shallow. Morning insolation unravels its mist
-            // while colder pockets persist in the shade.
-            warming_seconds: if forest { 420.0 } else { 3600.0 },
+    let profile = GroundProfile {
+        shore_margin: 40.0,
+        calm: [2.0, 8.0],
+        twilight: [-6.0, 10.0],
+        cooling_seconds: 10_800.0,
+        // Morning insolation thins the shallow forest pockets as the
+        // ordinary solar day advances.
+        warming_seconds: if forest { 420.0 } else { 3600.0 },
+    };
+    let mut rows = vec![
+        Fog {
+            liquid_water: match preset {
+                _ if forest => 0.000_090,
+                GroundWeather::DawnMist => 0.000_018,
+                GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
+                _ => 0.000_054,
+            },
+            droplet_radius: 10e-6,
+            depth: match preset {
+                _ if forest => 38.0,
+                GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => 37.0,
+                _ => 36.0,
+            },
+            depression: 12.0,
+            softness: if forest { 16.0 } else { 18.0 },
+            // The forest route looks diagonally along local hollows.
+            // A finite drifting pocket lets the ridge emerge through
+            // the veil instead of filling the skyline at one height.
+            pooling: if forest { 0.48 } else { 1.0 },
+            drifting: forest,
+            affinity: Affinity::Land,
+            centre: if forest { [-290.0, -210.0] } else { [0.0; 2] },
+            radius: if forest { [510.0, 300.0] } else { [1.0; 2] },
+            noise: if forest { 0.98 } else { 0.18 },
+            noise_scale: if forest { 64.0 } else { 85.0 },
+            radiative: true,
         },
-        vec![
-            Fog {
-                liquid_water: match preset {
-                    _ if forest => 0.000_090,
-                    GroundWeather::DawnMist => 0.000_018,
-                    GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
-                    _ => 0.000_054,
-                },
-                droplet_radius: 10e-6,
-                depth: match preset {
-                    _ if forest => 38.0,
-                    GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => {
-                        37.0
-                    }
-                    _ => 36.0,
-                },
-                depression: 12.0,
-                softness: if forest { 16.0 } else { 18.0 },
-                // The forest route looks diagonally along local hollows.
-                // A finite drifting pocket lets the ridge emerge through
-                // the veil instead of filling the skyline at one height.
-                pooling: if forest { 0.48 } else { 1.0 },
-                drifting: forest,
-                affinity: Affinity::Land,
-                centre: if forest { [-290.0, -210.0] } else { [0.0; 2] },
-                radius: if forest { [510.0, 300.0] } else { [1.0; 2] },
-                noise: if forest { 0.98 } else { 0.18 },
-                noise_scale: if forest { 64.0 } else { 85.0 },
-                radiative: true,
-            },
-            Fog {
-                liquid_water: (3.912 / 50.0 - 3.912 / 100_000.0) * (2.0 * 1000.0 * 10e-6 / 3.0),
-                droplet_radius: 10e-6,
-                depth: bank_depth,
-                depression: 0.0,
-                softness: bank_softness,
-                pooling: 0.0,
-                drifting: true,
-                affinity: Affinity::Land,
-                // The lookout bank thickens across the level shelf, giving
-                // the scene a shallow edge before the polished receiver.
-                centre: bank_centre,
-                radius: bank_radius,
-                noise: bank_noise,
-                noise_scale: 30.0,
-                radiative: false,
-            },
-        ],
-    )?;
+        Fog {
+            liquid_water: (3.912 / 50.0 - 3.912 / 100_000.0) * (2.0 * 1000.0 * 10e-6 / 3.0),
+            droplet_radius: 10e-6,
+            depth: bank_depth,
+            depression: 0.0,
+            softness: bank_softness,
+            pooling: 0.0,
+            drifting: true,
+            affinity: Affinity::Land,
+            // The lookout bank thickens across the level shelf, giving
+            // the scene a shallow edge before the polished receiver.
+            centre: bank_centre,
+            radius: bank_radius,
+            noise: bank_noise,
+            noise_scale: 30.0,
+            radiative: false,
+        },
+    ];
+    if forest {
+        // A second pocket in the next hollow leaves the shoulder between
+        // them clear. Both pockets use the same cooling, wind and light.
+        rows.push(Fog {
+            liquid_water: 0.000_052,
+            centre: [-420.0, -580.0],
+            radius: [235.0, 178.0],
+            depth: 27.0,
+            pooling: 0.33,
+            depression: 9.0,
+            noise_scale: 43.0,
+            ..rows[0]
+        });
+    }
+    let fog = Ground::new(profile, rows)?;
     let fog = if forest {
         // Resolve the elongated wisps in the near volume rather than
         // substituting the mean density for every sample in the valley.

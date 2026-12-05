@@ -1,6 +1,6 @@
 //! Shared proving-ground inputs, independent of presentation and host cadence.
 use std::sync::Arc;
-use thrum_cloud_model::{DayChange, DayEdit, DayRate, Ground, Parameters, State};
+use thrum_cloud_model::{DayChange, DayEdit, DayRate, Ground, GroundState, Parameters, State};
 
 use crate::simulation::{Command, Weather};
 
@@ -9,7 +9,11 @@ const WIND: [f64; 2] = [2.0, 0.0];
 
 pub(crate) fn weather(ground: &Arc<Ground>) -> Result<Weather, thrum_cloud_model::Error> {
     let mut state = State::new(sky(0.0), 12.0, 0)?;
-    state.set_ground(crate::GroundWeather::Clear.targets().state()?);
+    state.set_ground(GroundState::new(
+        vec![0.0; ground.rows().len()],
+        0.0,
+        244_000.0,
+    )?);
     Weather::forest(state, Arc::clone(ground), START)
 }
 
@@ -22,21 +26,35 @@ fn sky(coverage: f64) -> Parameters {
     }
 }
 
+fn dusk_sky(coverage: f64) -> Parameters {
+    Parameters {
+        kind: 0.26,
+        ..sky(coverage)
+    }
+}
+
+fn span(tick: u64, first: u64, last: u64, from: f64, to: f64) -> f64 {
+    let tick_count = |n| f64::from(u16::try_from(n).expect("dusk spans fit in u16"));
+    let fraction = tick_count(tick - first) / tick_count(last - first);
+    fraction.mul_add(to - from, from)
+}
+
 pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
     use DayChange::{Hold, Jump, LowMist, Rate, Sky};
     let changes: &[DayChange] = match tick {
         50 => &[LowMist(true), Sky(sky(0.18))],
-        111 | 288 => &[Rate(DayRate::Fastest)],
+        111 => &[Rate(DayRate::Fastest)],
         119 => &[Hold(true)],
-        210 => &[
-            Hold(false),
-            Rate(DayRate::TimeLapse),
-            Sky(Parameters {
-                kind: 0.26,
-                ..sky(0.62)
-            }),
+        210 => &[Hold(false), Rate(DayRate::TimeLapse), Sky(dusk_sky(0.56))],
+        // Move slowly where the broken layer becomes optically visible. A
+        // full-range ramp made the entire bank appear in one submitted frame.
+        234..=258 => &[Sky(dusk_sky(span(tick, 233, 258, 0.56, 0.628)))],
+        266..=287 | 289 => &[Sky(dusk_sky(span(tick, 265, 289, 0.628, 0.546)))],
+        288 => &[
+            Rate(DayRate::Fastest),
+            Sky(dusk_sky(span(tick, 265, 289, 0.628, 0.546))),
         ],
-        260 => &[Sky(sky(0.14))],
+        290 => &[Sky(sky(0.14))],
         320 => &[Sky(sky(0.0))],
         380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],

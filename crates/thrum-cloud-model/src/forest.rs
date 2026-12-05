@@ -115,6 +115,7 @@ impl ForestDay {
             return Err(Error::Invalid);
         }
         clouds.enable_world_transport();
+        clouds.ground_mut().enable_authored_mist();
         Ok(Self {
             clouds: Arc::new(clouds),
             phase: DayPhase {
@@ -201,11 +202,13 @@ impl ForestDay {
             } else {
                 (0.0, 0.0, 244_000.0)
             };
-            clouds
-                .ground_mut()
-                .set_targets(&[amount, 0.0], moisture, range)?;
-            // Keep the radiative row's residual cooling when fading the target out.
-            clouds.ground_mut().enable_authored_mist();
+            let amounts: Vec<f64> = ground
+                .ok_or(Error::Invalid)?
+                .rows()
+                .iter()
+                .map(|row| if row.radiative { amount } else { 0.0 })
+                .collect();
+            clouds.ground_mut().set_targets(&amounts, moisture, range)?;
         }
         clouds.step_forest(tick, dt, scale)?;
         if let Some(ground) = ground.filter(|_| clouds.ground().radiative_day()) {
