@@ -316,6 +316,44 @@ pub(crate) fn run_first_batch(
     ))
 }
 
+fn nextest_command(
+    store: &Path,
+    profile: &str,
+    args: &[&str],
+    admitted_retry: bool,
+) -> Result<Command, io::Error> {
+    let reuse = args.contains(&"--binaries-metadata");
+    let mut full = vec!["nextest", "run"];
+    if !reuse {
+        full.extend(["--locked", "--offline"]);
+    }
+    full.extend(["--profile", profile, "--retries", "0", "--no-fail-fast"]);
+    full.extend_from_slice(args);
+    let mut command = Command::new(env!("CARGO"));
+    command.args(&full);
+    if reuse {
+        // These runs execute Cargo's existing inventory but can still start
+        // Cargo in a setup script or test. Give those children their own build
+        // and default output directory, including on an exact-case retry.
+        // Keep it beside the Nextest store so the merge cache accounts for it.
+        let nested_cargo = store.with_file_name("nextest-cargo");
+        command
+            .env("CARGO_BUILD_BUILD_DIR", &nested_cargo)
+            .env("CARGO_TARGET_DIR", &nested_cargo);
+    }
+    if profile == "merge-first" {
+        command.env("THRUM_MERGE_FIRST_EXECUTABLE", std::env::current_exe()?);
+    }
+    command.env_remove("THRUM_MERGE_RETRY_GATE");
+    if profile == "merge-rerun" {
+        command.env("THRUM_MERGE_RETRY_EXECUTABLE", std::env::current_exe()?);
+    }
+    if profile == "merge-rerun" || admitted_retry {
+        command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
+    }
+    Ok(command)
+}
+
 type CountedResult = Result<(TaskResult, String, Option<usize>), Box<dyn Error>>;
 
 fn run_with_plan_count(
@@ -331,24 +369,8 @@ fn run_with_plan_count(
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
         _ => {}
     }
-    let mut full = vec!["nextest", "run"];
-    if !args.contains(&"--binaries-metadata") {
-        full.extend(["--locked", "--offline"]);
-    }
-    full.extend(["--profile", profile, "--retries", "0", "--no-fail-fast"]);
-    full.extend_from_slice(args);
-    let mut command = Command::new(env!("CARGO"));
-    command.args(&full);
-    if profile == "merge-first" {
-        command.env("THRUM_MERGE_FIRST_EXECUTABLE", std::env::current_exe()?);
-    }
-    command.env_remove("THRUM_MERGE_RETRY_GATE");
-    if profile == "merge-rerun" {
-        command.env("THRUM_MERGE_RETRY_EXECUTABLE", std::env::current_exe()?);
-    }
-    if profile == "merge-rerun" || admitted_retry {
-        command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
-    }
+
+    let mut command = nextest_command(store, profile, args, admitted_retry)?;
     let mut planned = None;
     let status = if count {
         let mut child = command
@@ -385,7 +407,11 @@ fn run_with_plan_count(
     let ran = if status.success() {
         Ok(())
     } else {
-        let error = format!("cargo {} failed ({status})", full.join(" "));
+        let args = command
+            .get_args()
+            .collect::<Vec<_>>()
+            .join(std::ffi::OsStr::new(" "));
+        let error = format!("cargo {} failed ({status})", args.to_string_lossy());
         if status.code() != Some(100) {
             return Err(error.into());
         }
@@ -408,6 +434,44 @@ pub(crate) fn announced_cases(line: &str) -> Option<usize> {
         count.parse().ok()
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{ffi::OsStr, path::Path};
+
+    use super::{nextest_command, serial_args};
+
+    #[test]
+    fn merge_build_overlap_isolates_cargo_in_batches_and_exact_retries() {
+        let store = Path::new("workspace/target/nextest");
+        let inventory = [
+            "--cargo-metadata",
+            "cargo.json",
+            "--binaries-metadata",
+            "binaries.json",
+        ];
+        let exact = serial_args(&inventory, "test(=exact_case)");
+        for (profile, args, retry, expected) in [
+            ("merge-first", inventory.as_slice(), false, true),
+            ("merge-rerun", exact.as_slice(), true, true),
+            ("merge-first", &["--workspace"], false, false),
+            ("merge-rerun", &["--workspace"], true, false),
+        ] {
+            let command = nextest_command(store, profile, args, retry).unwrap();
+            for name in ["CARGO_BUILD_BUILD_DIR", "CARGO_TARGET_DIR"] {
+                let expected =
+                    expected.then_some(Some(OsStr::new("workspace/target/nextest-cargo")));
+                assert_eq!(
+                    command
+                        .get_envs()
+                        .find_map(|(key, value)| (key == name).then_some(value)),
+                    expected,
+                    "{profile} {name}"
+                );
+            }
+        }
     }
 }
 
