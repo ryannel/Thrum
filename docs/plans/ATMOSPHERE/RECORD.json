@@ -2155,7 +2155,7 @@
         {
           "verdict": "fail",
           "commit": "cdbb2a8d28b83832dd40b76b3fdf34c8b2f09443",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP21-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP21-review-1.md",
           "items": {
             "WP21.1": "fail",
             "WP21.2": "fail"
@@ -2189,6 +2189,32 @@
             "turns": 1
           },
           "at": "2026-12-05T00:57:39Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "312699179f85b5fea086ba9228f1f12c61c2ebed",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "pass"
+          },
+          "summary": "WP21 passes on Apple Metal at H=2, Portable Metal SDR and hardware Chrome SDR. At player size the textured foreground, middle slope and far ridge read as layers of moonless open country beneath the stars. The corrected APPLE-TILE handoff resolves both earlier Must Fix findings with release-built frames that I reproduced on all three targets.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 90729,
+            "cached": 2973568,
+            "output": 9187,
+            "turns": 1
+          },
+          "at": "2026-12-05T01:59:27Z"
         }
       ],
       "authorised": {
@@ -2221,6 +2247,13 @@
           "output": 101066,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "312699179f85b5fea086ba9228f1f12c61c2ebed",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP21-review.md",
+        "checked": "1ef4dfcd9933a2d60ef3df24d158559ddc1d989a",
+        "at": "2026-12-05T01:59:27Z"
       }
     },
     "WP22": {
