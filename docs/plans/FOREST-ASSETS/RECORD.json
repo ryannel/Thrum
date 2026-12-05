@@ -51,6 +51,15 @@
         "at": "2026-12-05T08:06:27Z"
       },
       "ends_stretch": true
+    },
+    "WP4": {
+      "definitions": "97e145e3cbfc50375728bccce300dc3bf15995edceae66b89a4372f48411ba82",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: Have FOREST-ASSETS supply a production-quality c",
+        "at": "2026-12-05T13:32:33Z"
+      }
     }
   },
   "tasks": [
@@ -69,10 +78,14 @@
     {
       "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 7 Must Fix findings.\n\nA planner limited to VEGETATION stopped. The end of its report:\n**Finding 2 requires a joint revision with FOREST-ASSETS.** Its plan assigns it the crown bake. The two designs still need one format that preserves authored branch weights through vertex welding and reordering and tells VEGETATION how to interpret atlas directions, depth and normals. WP2 now includes a consumer test using a cooked crown with distinguishable branches and views.\n\nThe unmerged VEGETATION revision addresses findings 1 and 3\u20137 with proofs for reflected-view selection, committed wind and Sun changes, wind-expanded camera and shadow bounds, retained-image motion, planting masks and terrain heights, and canopy cost on Mac and Chrome. I also took the close-range reference suggestion. The Mount Shann walk in *Red Dead Redemption 2* gives WP1 a walking-distance comparison for branches, trunks and shadows. [Revision log](/Users/ryannel/Workspace/thrum/.git/orchestrate/verify/_PLANNER.VEGETATION/docs/plans/VEGETATION/LOG.md)\n\n`./dev check-docs` and `git diff --check` passed. Both item-check runs failed because the unbuilt work packages have yet to supply the canopy cost checker. Independent design approval remains pending.\n\nBLOCKED: needs FOREST-ASSETS's files What it wrote is kept in the latest stash, 'planner: The design review of VEGETATION at .orchestrate/evidence/VEG'; reuse what holds up.",
       "at": "2026-12-05T09:07:37Z"
+    },
+    {
+      "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: Have FOREST-ASSETS supply a production-quality close spruce crown and a distinct mid-distance crown, then qualify the new stand on both targets in a reserved timing window. The builder's handoff, .orchestrate/evidence/VEGETATION/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/vegetation at d8f9af0579a8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP VEGETATION WP1: builder: <where the plan provides it>`.",
+      "at": "2026-12-05T13:32:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T09:07:37Z"
+    "at": "2026-12-05T13:32:33Z"
   }
 }

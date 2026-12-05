@@ -25,12 +25,12 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "36b863c1a5195f9b0b69f1b2d7306d47ffca02e436dd06207b6125689c8e6646",
+      "definitions": "42a336beb40bc098c03336fb7091312c9148f43073d1e2e1b49f82dda45586dc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 7 Must ",
-        "at": "2026-12-05T09:07:37Z"
+        "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: Have FOREST-ASSETS supply a production-quality c",
+        "at": "2026-12-05T13:32:33Z"
       }
     },
     "WP2": {
@@ -56,11 +56,15 @@
     {
       "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-05T09:33:20Z"
+    },
+    {
+      "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: Have FOREST-ASSETS supply a production-quality close spruce crown and a distinct mid-distance crown, then qualify the new stand on both targets in a reserved timing window. The builder's handoff, .orchestrate/evidence/VEGETATION/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/vegetation at d8f9af0579a8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP VEGETATION WP1: builder: <where the plan provides it>`.",
+      "at": "2026-12-05T13:32:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T09:33:20Z"
+    "at": "2026-12-05T13:32:33Z"
   },
   "design_history": [
     {
