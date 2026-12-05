@@ -1,7 +1,13 @@
 //! Reading cargo-nextest's JUnit report for `./dev check`, and running once more, alone, each test
 //! the limit on one test stopped side by side (GATE-TIME mechanism 13).
 
-use std::{error::Error, path::Path, process::Command, time::Duration};
+use std::{
+    error::Error,
+    io::{self, BufRead, BufReader, Write},
+    path::Path,
+    process::{Command, Stdio},
+    time::Duration,
+};
 
 use crate::{
     NEXTEST_STORE, TaskResult,
@@ -291,10 +297,38 @@ pub(crate) fn run_nextest(
     args: &[&str],
     admitted_retry: bool,
 ) -> NextestResult {
+    let (result, xml, _) = run_with_plan_count(store, profile, args, admitted_retry, false)?;
+    Ok((result, xml))
+}
+
+/// Applies the same Nextest runner and checks its announced case count without
+/// invoking a second discovery pass on newly linked Mac executables.
+pub(crate) fn run_first_batch(
+    store: &Path,
+    profile: &str,
+    args: &[&str],
+) -> Result<(TaskResult, String, usize), Box<dyn Error>> {
+    let (result, xml, planned) = run_with_plan_count(store, profile, args, false, true)?;
+    Ok((
+        result,
+        xml,
+        planned.ok_or("Nextest did not announce its planned case count")?,
+    ))
+}
+
+type CountedResult = Result<(TaskResult, String, Option<usize>), Box<dyn Error>>;
+
+fn run_with_plan_count(
+    store: &Path,
+    profile: &str,
+    args: &[&str],
+    admitted_retry: bool,
+    count: bool,
+) -> CountedResult {
     let junit = store.join(profile).join("junit.xml");
     // A report left by an earlier run must not be read as this one's.
     match std::fs::remove_file(&junit) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
         _ => {}
     }
     let mut full = vec!["nextest", "run"];
@@ -315,7 +349,39 @@ pub(crate) fn run_nextest(
     if profile == "merge-rerun" || admitted_retry {
         command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
     }
-    let status = command.status()?;
+    let mut planned = None;
+    let status = if count {
+        let mut child = command
+            .env("CARGO_TERM_COLOR", "never")
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or("missing Nextest diagnostics pipe")?;
+        let mut reader = BufReader::new(stderr);
+        let mut line = Vec::new();
+        let drained = (|| -> io::Result<()> {
+            loop {
+                let n = reader.read_until(b'\n', &mut line)?;
+                if n == 0 {
+                    break;
+                }
+                drop(io::stderr().lock().write_all(&line));
+                if let Some(value) = announced_cases(&String::from_utf8_lossy(&line)) {
+                    planned.get_or_insert(value);
+                }
+                line.clear();
+            }
+            Ok(())
+        })();
+        drop(reader);
+        let status = child.wait()?;
+        drained?;
+        status
+    } else {
+        command.status()?
+    };
     let ran = if status.success() {
         Ok(())
     } else {
@@ -332,7 +398,17 @@ pub(crate) fn run_nextest(
             junit.display()
         )
     })?;
-    Ok((ran, xml))
+    Ok((ran, xml, planned))
+}
+
+pub(crate) fn announced_cases(line: &str) -> Option<usize> {
+    let line = line.trim_start().strip_prefix("Starting ")?;
+    let (count, rest) = line.split_once(' ')?;
+    if rest.starts_with("test across ") || rest.starts_with("tests across ") {
+        count.parse().ok()
+    } else {
+        None
+    }
 }
 
 /// The closing lines on the tests the limit stopped side by side: each with its time there and its

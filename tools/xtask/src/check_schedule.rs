@@ -63,18 +63,15 @@ const RUST: &[Step] = &[
     Step::DocTests,
 ];
 
-const OVERLAP_WORKSPACE: &[Step] = &[
-    Step::WorkspaceTests,
+// These commands write Clippy metadata, explicit cross-target check products
+// or SDK guard documents, not the native test executables. They retain their
+// existing cache paths and wait for Cargo's native test build to release the target.
+const AFTER_TEST_BUILD: &[Step] = &[
+    Step::Profile2d,
+    Step::SdkSurface,
+    Step::ClippyWasm,
     Step::ClippyWorkspace,
     Step::ClippyFeatureTests,
-    Step::DocTests,
-];
-
-const OVERLAP_CONTROLS: &[Step] = &[
-    Step::Format,
-    Step::Profile2d,
-    Step::ClippyWasm,
-    Step::SdkSurface,
 ];
 
 pub(crate) fn run(
@@ -103,12 +100,40 @@ pub(crate) fn run(
         };
         let guards = background("check-guards-and-suites", INDEPENDENT)?;
         let rules = background("check-external-game-rules", GAME_RULES)?;
-        let controls = if overlap {
-            Some(background("check-isolated-controls", OVERLAP_CONTROLS)?)
+        let after_build = if overlap {
+            let (release, ready) = std::sync::mpsc::channel();
+            record.test_build_release = Some(release);
+            Some(
+                thread::Builder::new()
+                    .name("check-after-test-build".into())
+                    .spawn_scoped(scope, move || {
+                        let mut record = CheckRecord::default();
+                        let result = lane(&mut record, &[Step::Format]).and_then(|()| {
+                            if ready.recv().is_ok() {
+                                lane(&mut record, AFTER_TEST_BUILD)
+                            } else {
+                                Ok(())
+                            }
+                        });
+                        (record.steps, result)
+                    })?,
+            )
         } else {
             None
         };
-        let rust = lane(record, if overlap { OVERLAP_WORKSPACE } else { RUST }).and_then(|()| {
+        let rust = if let Some(worker) = after_build {
+            let tests = lane(record, &[Step::WorkspaceTests]);
+            // A failed build never signals readiness. Unblock the waiting lane even then.
+            drop(record.test_build_release.take());
+            let (steps, controls) = worker.join().map_err(|_| "post-build checks panicked")?;
+            record.steps.extend(steps);
+            tests
+                .and(controls)
+                .and_then(|()| lane(record, &[Step::DocTests]))
+        } else {
+            lane(record, RUST)
+        };
+        let rust = rust.and_then(|()| {
             if draw_probe {
                 lane(record, &[Step::DrawProbe])
             } else {
@@ -120,12 +145,7 @@ pub(crate) fn run(
             }
         });
         let mut errors: Vec<_> = rust.err().into_iter().collect();
-        for (worker, name) in [
-            (Some(guards), "guard and suite"),
-            (Some(rules), "external game rules"),
-            (controls, "isolated control"),
-        ] {
-            let Some(worker) = worker else { continue };
+        for (worker, name) in [(guards, "guard and suite"), (rules, "external game rules")] {
             match worker.join() {
                 Ok((steps, result)) => {
                     record.steps.extend(steps);

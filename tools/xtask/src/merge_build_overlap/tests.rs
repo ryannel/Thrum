@@ -128,3 +128,58 @@ fn merge_build_overlap_rejects_duplicate_inventory() {
     );
     assert!(verdict.unwrap_err().to_string().contains("duplicate case"));
 }
+
+#[test]
+fn merge_build_overlap_reads_planned_counts_from_nextest() {
+    assert_eq!(
+        nextest::announced_cases("    Starting 2206 tests across 276 binaries\n"),
+        Some(2206)
+    );
+    assert_eq!(
+        nextest::announced_cases("    Starting 1 test across 1 binary\n"),
+        Some(1)
+    );
+    assert_eq!(
+        nextest::announced_cases("    Starting 0 tests across 0 binaries\n"),
+        Some(0)
+    );
+    assert_eq!(nextest::announced_cases("Starting a setup script\n"), None);
+}
+
+#[test]
+fn merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs() {
+    use crate::check_schedule::{Step, run};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Mutex, mpsc};
+    let released = AtomicBool::new(false);
+    let post_build_complete = AtomicBool::new(false);
+    let (done, controls) = mpsc::channel();
+    let controls = Mutex::new(controls);
+    let mut record = CheckRecord::default();
+    run(&mut record, true, true, |step, record| {
+        match step {
+            Step::WorkspaceTests => {
+                assert!(!post_build_complete.load(Ordering::Acquire));
+                released.store(true, Ordering::Release);
+                record.test_build_release.take().unwrap().send(())?;
+                controls
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(1))?;
+            }
+            Step::ClippyFeatureTests => {
+                post_build_complete.store(true, Ordering::Release);
+                done.send(())?;
+            }
+            Step::DocTests | Step::DrawProbe => {
+                assert!(post_build_complete.load(Ordering::Acquire));
+            }
+            Step::Profile2d | Step::SdkSurface | Step::ClippyWasm | Step::ClippyWorkspace => {
+                assert!(released.load(Ordering::Acquire));
+            }
+            _ => {}
+        }
+        Ok(())
+    })
+    .unwrap();
+}

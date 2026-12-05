@@ -159,28 +159,7 @@ fn announce_suite(name: &str) -> TaskResult {
     Ok(())
 }
 
-fn checked_step_command(
-    program: &str,
-    args: &[&str],
-    isolated_target: Option<&Path>,
-) -> TaskResult {
-    let Some(target) = isolated_target else {
-        return run(program, args);
-    };
-    let status = Command::new(program)
-        .args(args)
-        .env("CARGO_TARGET_DIR", target)
-        .env("CARGO_BUILD_JOBS", "2")
-        .status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("{program} {} failed ({status})", args.join(" ")).into())
-    }
-}
-
-fn check_web(isolated_target: Option<&Path>) -> TaskResult {
-    let cargo = |args: &[&str]| checked_step_command(env!("CARGO"), args, isolated_target);
+fn check_web() -> TaskResult {
     cargo(&[
         "clippy",
         "--locked",
@@ -585,6 +564,7 @@ struct CheckRecord {
     reruns: Vec<Rerun>,
     rerun_limit: RerunLimit,
     admit_first_pass: bool,
+    test_build_release: Option<std::sync::mpsc::Sender<()>>,
     /// When the check started, before the cargo-nextest version check.
     started: Option<std::time::Instant>,
 }
@@ -929,23 +909,13 @@ fn run_check_step(
 ) -> TaskResult {
     use check_schedule::Step;
 
-    let isolated =
-        merge_build_overlap::enabled().then(|| store.with_file_name("merge-check-controls"));
     match step {
         Step::Profile2d => {
-            checked_step_command(
-                &python_executable(),
-                &["scripts/sim2d_profile.py", "check"],
-                isolated.as_deref(),
-            )?;
+            python(&["scripts/sim2d_profile.py", "check"])?;
             python(&["scripts/sim2d_profile.py", "controls"])
         }
         Step::SdkSurface => {
-            checked_step_command(
-                &python_executable(),
-                &["scripts/sdk_surface.py", "check"],
-                isolated.as_deref(),
-            )?;
+            python(&["scripts/sdk_surface.py", "check"])?;
             python(&["scripts/sdk_surface.py", "controls"])
         }
         Step::ExactBaseline => python(&["scripts/exact_baselines.py", "guard"]),
@@ -967,7 +937,7 @@ fn run_check_step(
             "-D",
             "warnings",
         ]),
-        Step::ClippyWasm => check_web(isolated.as_deref()),
+        Step::ClippyWasm => check_web(),
         // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
         Step::ClippyFeatureTests => lint_feature_tests(),
         // Build once with workspace features; the selection only decides which tests run.
@@ -1156,7 +1126,7 @@ fn main() -> TaskResult {
                 );
             }
         },
-        "check-web" => check_web(None)?,
+        "check-web" => check_web()?,
         "check-mobile-core" => {
             for target in [
                 "aarch64-apple-ios",

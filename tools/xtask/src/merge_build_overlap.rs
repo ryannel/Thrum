@@ -154,7 +154,7 @@ fn metadata_command(cargo_metadata: &Path, messages: &Path, replay: bool) -> Tas
         command.env(REPLAY, "1");
     } else {
         // Leave CPU headroom for the read-only test batch and isolated check lane.
-        command.args(["--build-jobs", "8"]);
+        command.args(["--build-jobs", "10"]);
     }
     Ok(command)
 }
@@ -256,52 +256,6 @@ fn joined_first_pass(
     retry(status, tests)
 }
 
-/// Discover the exact selected cases from the same frozen binaries before execution.
-/// This also catches a runner that exits successfully after silently dropping a case.
-fn expected_cases(
-    reused: &[&str],
-    profile: &str,
-    filter: Option<&str>,
-) -> Result<BTreeSet<String>, Box<dyn std::error::Error>> {
-    let mut list = Command::new(env!("CARGO"));
-    list.args([
-        "nextest",
-        "list",
-        "--profile",
-        profile,
-        "--message-format",
-        "json",
-    ])
-    .args(reused);
-    if let Some(filter) = filter {
-        list.args(["-E", filter]);
-    }
-    let output = list.stderr(Stdio::inherit()).output()?;
-    if !output.status.success() {
-        return Err(format!("Nextest test discovery failed ({})", output.status).into());
-    }
-    let document: Value = serde_json::from_slice(&output.stdout)?;
-    let suites = document["rust-suites"]
-        .as_object()
-        .ok_or("missing Nextest suites")?;
-    let mut expected = BTreeSet::new();
-    for (binary, suite) in suites {
-        let cases = suite["testcases"]
-            .as_object()
-            .ok_or("missing Nextest test cases")?;
-        for (name, case) in cases {
-            match case["filter-match"]["status"].as_str() {
-                Some("matches") => {
-                    expected.insert(format!("{binary} {name}"));
-                }
-                Some("mismatch") => {}
-                _ => return Err(format!("invalid selection for {binary} {name}").into()),
-            }
-        }
-    }
-    Ok(expected)
-}
-
 fn pass(
     record: &CheckRecord,
     store: &Path,
@@ -313,7 +267,6 @@ fn pass(
 ) -> Result<BatchResult, Box<dyn std::error::Error>> {
     let begin = now();
     let reused = reuse_args(metadata, binaries)?;
-    let expected = expected_cases(&reused, record.first_profile(), filter)?;
     let mut args = reused.to_vec();
     args.push("--no-tests=pass");
     if let Some(filter) = filter {
@@ -322,7 +275,7 @@ fn pass(
     if let Some(threads) = threads {
         args.extend(["--test-threads", threads]);
     }
-    let (status, xml) = nextest::run_nextest(store, record.first_profile(), &args, false)?;
+    let (status, xml, expected) = nextest::run_first_batch(store, record.first_profile(), &args)?;
     let end = now();
     interval(phase, begin, end)?;
     if let Some(started) = nextest::first_execution_start(&xml) {
@@ -332,19 +285,10 @@ fn pass(
         )?;
     }
     let times = nextest::first_pass_times(&xml, true)?;
-    let actual: BTreeSet<&str> = times.iter().map(|test| test.name.as_str()).collect();
-    if actual.len() != expected.len()
-        || times.len() != expected.len()
-        || !expected.iter().all(|case| actual.contains(case.as_str()))
-    {
-        let missing: Vec<_> = expected
-            .iter()
-            .filter(|name| !actual.contains(name.as_str()))
-            .collect();
+    if times.len() != expected {
         return Err(format!(
-            "{phase}: Nextest reported {} cases for {} selected; missing {missing:?}",
-            times.len(),
-            expected.len()
+            "{phase}: Nextest reported {} cases for {expected} scheduled",
+            times.len()
         )
         .into());
     }
@@ -498,7 +442,7 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
                     "first-early",
                     &metadata,
                     &path.join("early.json"),
-                    Some("6"),
+                    Some("4"),
                 )
                 .map(Some)
                 .map_err(|error| error.to_string())
@@ -508,7 +452,13 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
     let record = std::cell::RefCell::new(record);
     joined_first_pass(
         || result.map_err(Box::<dyn std::error::Error>::from),
-        || build.finish(),
+        || {
+            build.finish()?;
+            if let Some(release) = record.borrow_mut().test_build_release.take() {
+                let _ = release.send(());
+            }
+            Ok(())
+        },
         || {
             let mut document = read_json(&full)?;
             let binaries = test_binaries(&mut document)?;

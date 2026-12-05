@@ -185,16 +185,3 @@ run-extra-args = ["--thrum-merge-weight=8"]
 [[profile.merge-first.overrides]]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 run-extra-args = ["--thrum-merge-weight=4"]
-
-# The post-WP25 Mac replay at 3b83061f7 timed out multiple water-scene and
-# game Metal cases that passed under the serial retry limit. Charge these
-# tests a larger share of both Nextest and the host queue in the merge tier.
-[[profile.merge-first.overrides]]
-filter = 'package(water-scene) & (binary(/_gpu$/) | (binary(=it) & test(/_gpu::/)))'
-threads-required = 6
-run-extra-args = ["--thrum-merge-weight=6"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(v1-game) & (binary(/_gpu$/) | (binary(=it) & test(/_gpu::/)))'
-threads-required = 6
-run-extra-args = ["--thrum-merge-weight=6"]

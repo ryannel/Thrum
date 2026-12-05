@@ -169,11 +169,8 @@ fi
             for rule in profiles["default"]["overrides"] if "threads-required" in rule
         ]
         merge_weights = [(rule["filter"], rule["run-extra-args"])
-                         for rule in profiles["merge-first"]["overrides"] if "threads-required" not in rule]
+                         for rule in profiles["merge-first"]["overrides"]]
         self.assertEqual(merge_weights, default_weights)
-        for rule in profiles["merge-first"]["overrides"]:
-            if "threads-required" in rule:
-                self.assertEqual(rule["run-extra-args"], [f"--thrum-merge-weight={rule['threads-required']}"])
 
     def test_candidate_verdict_and_isolated_outputs(self):
         self.assert_check(self.run_check(), 0, "cold", f"base={self.base}", f"check cwd={self.checkout}")
