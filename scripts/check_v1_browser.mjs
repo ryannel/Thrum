@@ -2478,10 +2478,17 @@ async function cleanup(child, exited, cdp, server, profile, {
       try {
         ownedShutdown.receipt.watchdog = child.exitCode === 2 && child.signalCode === null &&
           /^Teardown watchdog expired; recording dump and terminating\.$/m.test(await fs.readFile(ownedShutdown.log, 'utf8'));
-        // On the admitted watchdog path, let remaining helpers drain under
-        // load as well. A watchdog receipt never substitutes for group exit.
-        const groupGrace = allowTeardownWatchdog && ownedShutdown.receipt.watchdog ? graceMs : 5000;
-        await waitFor(() => chromeGroupExited(child.pid), groupGrace, 'owned Chrome process group exit');
+        try { await waitFor(() => chromeGroupExited(child.pid), 5000, 'owned Chrome process group exit'); }
+        catch (error) {
+          if (!ownedShutdown.retireHelpers || !closeRequested || !exitedDuringGrace ||
+              !ownedShutdown.receipt.watchdog || !allowTeardownWatchdog) throw error;
+          // The validated fixture's detached browser has exited. Retire
+          // helpers in that owned group and still require the group to exit.
+          try { process.kill(-child.pid, 'SIGTERM'); }
+          catch (signalError) { if (signalError.code !== 'ESRCH') throw signalError; }
+          ownedShutdown.receipt.helper_signal = 'SIGTERM';
+          await waitFor(() => chromeGroupExited(child.pid), graceMs, 'owned Chrome helper drain');
+        }
         ownedShutdown.receipt.owned_processes_gone = true;
       } catch (error) { failures.push(error.message); }
     }
@@ -2922,7 +2929,7 @@ async function main() {
       await cleanup(child, () => ended, cdp, server, profile, {
         graceMs: drainGpuResources ? 45000 : args.verifyOwnedShutdown ? 20000 : undefined,
         completedCost: args.case === 'sprites-field-cost' && results.length === 1,
-        ownedShutdown: verifyOwnedShutdown ? { log: chromeLogPath, receipt: shutdown } : undefined,
+        ownedShutdown: verifyOwnedShutdown ? { log: chromeLogPath, receipt: shutdown, retireHelpers: taauOnly } : undefined,
         // A fully sampled take has already retired its WebGPU device and
         // unloaded the page before requesting Chrome's own shutdown.
         allowTeardownWatchdog: (statusCost || taauOnly) && results.length === 1,
