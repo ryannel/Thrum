@@ -36,12 +36,14 @@ def restore(args):
     store = folder/'store'
     subprocess.run([args.cooker.resolve(), 'cook', source, store], check=True)
     receipt = audit(store, generated, args.target)
+    serialized = json.dumps(receipt, indent=2)+'\n'
     pins = HERE/'walking-crown-pins.json'
     if not args.candidate:
         reference = json.loads(pins.read_text())
-        require(receipt == {'target': args.target, **reference['targets'][args.target],
-                            **reference['portable_delivery']}, 'clean restore differs from selected pin')
-    (folder/'restore.json').write_text(json.dumps(receipt, indent=2)+'\n')
+        require(json.loads(serialized) == {'target': args.target, **reference['targets'][args.target],
+                                           **reference['portable_delivery']},
+                'clean restore differs from selected pin')
+    (folder/'restore.json').write_text(serialized)
     print(f'PASS {args.target}: {receipt["audition_generation_1"]}')
 
 

@@ -195,6 +195,7 @@ def bake_view(pieces, palette, angle, tile=TILE, padding=PADDING):
     pixels = np.zeros((tile, tile, 4), dtype=np.uint8)
     pixels[:, :, :3] = shade_rgb(palette, .46)
     depth = np.full((tile, tile), -np.inf)
+    thickness = np.zeros((tile, tile), dtype=np.uint16)
     for points, z, piece in zip(raster, positions[:, :, 2], pieces):
         (xa, ya), (xb, yb), (xc, yc) = points
         x0, y0 = np.floor(points.min(axis=0)).astype(int)
@@ -208,10 +209,22 @@ def bake_view(pieces, palette, angle, tile=TILE, padding=PADDING):
         c = 1-a-b
         front = a*z[0]+b*z[1]+c*z[2]
         window = depth[y0:y1, x0:x1]
-        keep = (a >= 0) & (b >= 0) & (c >= 0) & (front > window)
+        hits = (a >= 0) & (b >= 0) & (c >= 0)
+        thickness[y0:y1, x0:x1] += hits
+        keep = hits & (front > window)
         window[keep] = front[keep]
-        value = piece.shade + (.16 if angle > 0 else -.03) + .20*piece.normal[2]
+        value = piece.shade + (.16 if angle > 0 else -.015) + .20*piece.normal[2]
         pixels[y0:y1, x0:x1][keep] = (*shade_rgb(palette, value), 255)
+    # Hold a cooler interior and warmer exposed needles on the same shoot.
+    # This low-frequency occlusion survives filtering after individual needles
+    # become subpixel. The renderer still supplies directional light.
+    covered = pixels[:, :, 3] != 0
+    accumulation = thickness.astype(np.float32)
+    for dx, dy in ((2,0),(-2,0),(0,2),(0,-2),(3,3),(-3,-3)):
+        accumulation += np.roll(thickness, (dy,dx), axis=(0,1))
+    normalized = np.clip(accumulation/19, 0, 1)
+    tint = np.stack((1.08-.23*normalized, 1.06-.18*normalized, 1.01-.10*normalized), axis=2)
+    pixels[covered, :3] = np.rint(pixels[covered, :3]*tint[covered]).astype(np.uint8)
     # When subpixel needles in a cluster lie half a texel apart, a binary
     # cutout can break the shoot into beads. Raster a conservative one-texel
     # support from its nearest 3D blade. Preserve the larger authored openings.
@@ -507,8 +520,8 @@ def paint(folder, name, master):
                 short = .42 if broken_shoulder else .51
 
                 def core(s, w, v):
-                    return branch(.035+.59*s+skew*w*.19, w*.88+skew*s*.49,
-                                  v*.46+.61*sweep*math.sin(math.pi*s)-.10*s)
+                    return branch(.035+.59*s+skew*w*.19, w*1.03+skew*s*.46,
+                                  v*.54+.73*sweep*math.sin(math.pi*s)-.079*s)
 
                 def outer(s, w, v):
                     return branch(.44+short*s-skew*w*.24, w*.74-skew*s*.57,
@@ -549,9 +562,9 @@ def paint(folder, name, master):
                 start = .24+.12*rng.random()
 
                 def side_packet(s, w, v):
-                    return branch(start+.48*s-turn*w*.47,
-                                  turn*s*.71+w*.68,
-                                  v*.43+.035*s-.75*rng_lift*s*s)
+                    return branch(start+.37*s-turn*w*.39,
+                                  turn*s*.62+w*.66,
+                                  v*.42+.032*s-.43*rng_lift*s*s)
 
                 rng_lift = rng.uniform(.13, .27)
                 emit_packet(side_packet, (variant+1)%COLS, 3)
