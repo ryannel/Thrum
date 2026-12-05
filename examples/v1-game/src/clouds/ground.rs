@@ -166,36 +166,38 @@ pub(crate) fn for_content(
             calm: [2.0, 8.0],
             twilight: [-6.0, 10.0],
             cooling_seconds: 10_800.0,
-            warming_seconds: 3600.0,
+            // This hollow is shallow. Morning insolation unravels its mist
+            // while colder pockets persist in the shade.
+            warming_seconds: if forest { 420.0 } else { 3600.0 },
         },
         vec![
             Fog {
                 liquid_water: match preset {
-                    _ if forest => 0.000_105,
+                    _ if forest => 0.000_090,
                     GroundWeather::DawnMist => 0.000_018,
                     GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
                     _ => 0.000_054,
                 },
                 droplet_radius: 10e-6,
                 depth: match preset {
-                    _ if forest => 43.0,
+                    _ if forest => 38.0,
                     GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => {
                         37.0
                     }
                     _ => 36.0,
                 },
                 depression: 12.0,
-                softness: if forest { 10.0 } else { 18.0 },
+                softness: if forest { 16.0 } else { 18.0 },
                 // The forest route looks diagonally along local hollows.
                 // A finite drifting pocket lets the ridge emerge through
                 // the veil instead of filling the skyline at one height.
-                pooling: if forest { 0.88 } else { 1.0 },
+                pooling: if forest { 0.48 } else { 1.0 },
                 drifting: forest,
                 affinity: Affinity::Land,
-                centre: if forest { [-270.0, -235.0] } else { [0.0; 2] },
-                radius: if forest { [640.0, 435.0] } else { [1.0; 2] },
+                centre: if forest { [-290.0, -210.0] } else { [0.0; 2] },
+                radius: if forest { [510.0, 300.0] } else { [1.0; 2] },
                 noise: if forest { 0.98 } else { 0.18 },
-                noise_scale: if forest { 46.0 } else { 85.0 },
+                noise_scale: if forest { 64.0 } else { 85.0 },
                 radiative: true,
             },
             Fog {
@@ -222,7 +224,7 @@ pub(crate) fn for_content(
         // substituting the mean density for every sample in the valley.
         // The small filaments evolve on the weather clock. The footprint
         // still travels with the world wind and cools with the solar clock.
-        fog.with_noise_stretch([5.0, 1.1])?.with_noise_rate(32.0)?
+        fog.with_noise_stretch([2.4, 1.35])?.with_noise_rate(32.0)?
     } else {
         fog
     };
