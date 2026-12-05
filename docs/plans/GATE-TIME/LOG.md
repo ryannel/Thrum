@@ -505,3 +505,12 @@
   reproduced its fourth-window audit, and the frozen post-WP25 record kept
   19 counted rows, 11 above 300 s and the unresolved slot at `63330b8bc`.
   [Window proof](../../../.orchestrate/evidence/GATE-TIME/WP26/window-proof.md)
+
+- 2026-12-05 WP26 review repair. Reused Nextest batches and their exact retries
+  give nested Cargo commands their own cached build and default target
+  directory. The Mac probe reproduced the shared lock on the enabling commit,
+  then showed the real SDK setup and another Cargo setup build concurrently
+  with workspace Clippy and deliver their fixtures. Setup and guard failures
+  independently failed the probe. The cache keeps these optional outputs within
+  its existing cap and evicts them ahead of native test links.
+  [Repair proof](../../../.orchestrate/evidence/GATE-TIME/WP26/review-repair/runner-proof.md)
