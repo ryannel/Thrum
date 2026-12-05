@@ -81,7 +81,9 @@ pub(super) fn launch(mut game: Game) -> Result {
         .rules_module
         .expect("checked digest")
         .package();
-    game.description.save_setup.backend = crate::save::Backend::native(package);
+    game.description.save_setup.backend = std::env::home_dir()
+        .map(|home| home.join("Library/Application Support/Thrum").join(package))
+        .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     let mut game = if let Some(replay) = options.replay {
         game.open_recording(crate::Recording::read(replay)?)?
     } else if output.is_some() {

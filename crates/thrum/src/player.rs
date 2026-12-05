@@ -5,12 +5,19 @@ use crate::{Component, Data, Entity, Event, Resource, TickNumber};
 pub(crate) const SEAT_COUNT: usize = 4;
 
 /// One player's stay in a seat. A later occupant receives a new identity.
-#[derive(Data, Copy, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Data, Copy, Eq, Hash)]
 ///
 /// ```
 /// assert_eq!(thrum::Player::FIRST.index(), 0);
 /// ```
 pub struct Player {
+    seat: u8,
+    stay: u32,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Player")]
+pub(crate) struct RecordingPlayer {
     seat: u8,
     stay: u32,
 }
@@ -764,9 +771,9 @@ impl<T: Data> IndexMut<Player> for PerPlayer<T> {
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) enum RosterChange {
     Join { seat: usize, bot: bool },
-    Leave(Player),
-    Away(Player),
-    Back(Player),
+    Leave(#[serde(with = "RecordingPlayer")] Player),
+    Away(#[serde(with = "RecordingPlayer")] Player),
+    Back(#[serde(with = "RecordingPlayer")] Player),
 }
 
 impl RosterChange {

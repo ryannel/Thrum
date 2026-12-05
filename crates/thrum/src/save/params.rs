@@ -76,6 +76,12 @@ unsafe impl Param for Saving<'_> {
 
 #[doc(hidden)]
 #[derive(Default)]
+/// Scratch for a rule’s committed save requests.
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Save)] struct Checkpoint;
+/// fn request(mut saves: Saving<'_>) { saves.request::<Checkpoint>(Slot::AUTO); }
+/// ```
 pub struct SaveRequests(pub(crate) Vec<SaveRequest>);
 
 /// The typed save admitted for the current scene entry, if any.

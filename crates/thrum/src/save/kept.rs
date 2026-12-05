@@ -46,6 +46,12 @@ members!((A,B,C,D,E); A 0,B 1,C 2,D 3,E 4);
 members!((A,B,C,D,E,F); A 0,B 1,C 2,D 3,E 4,F 5);
 
 #[doc(hidden)]
+/// Relates a prefab’s required components to the kept field’s components.
+/// ```
+/// use thrum::prelude::*;
+/// prefabs! { const COIN: Prefab = "coin"; }
+/// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
+/// ```
 pub trait KeptRequirements<N, I> {}
 impl<N> KeptRequirements<N, ()> for () {}
 impl<T: crate::Component, N: Contains<T, I>, I> KeptRequirements<N, AtIndex<I>> for T {}
@@ -67,8 +73,19 @@ requirements!(A Ia, B Ib, C Ic, D Id, E Ie, F If);
 
 /// A prefab or tuple of prefabs accepted by a kept field.
 #[doc(hidden)]
+/// ```
+/// use thrum::prelude::*;
+/// prefabs! { const COIN: Prefab = "coin"; }
+/// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
+/// ```
 pub trait KeptPrefabs<N, I> {
     #[doc(hidden)]
+    /// Resolve the portable names of the prefabs selected by a capture.
+    /// ```
+    /// use thrum::prelude::*;
+    /// prefabs! { const COIN: Prefab = "coin"; }
+    /// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
+    /// ```
     fn names(self, add: &mut impl FnMut(&'static str, u128));
 }
 
@@ -179,9 +196,19 @@ impl<N> Kept<N> {
 #[expect(private_bounds, reason = "only SDK component bundles can be kept")]
 impl<N: Data + Fields> Kept<N> {
     #[doc(hidden)]
+    /// The wire layout of a kept field.
+    /// ```
+    /// assert_ne!(thrum::Kept::<thrum::Transform2d>::__LAYOUT, 0);
+    /// ```
     pub const __LAYOUT: u128 = crate::__derive::schema_id("thrum::Kept v1", &[N::SCHEMA_ID]);
 
     #[doc(hidden)]
+    /// Collect the component columns read during capture.
+    /// ```
+    /// let mut columns = Vec::new();
+    /// thrum::Kept::<thrum::Transform2d>::__columns(&mut columns);
+    /// assert_eq!(columns.len(), 1);
+    /// ```
     pub fn __columns(columns: &mut Vec<Column>) {
         N::field_columns(&mut |column| {
             if !columns.iter().any(|known| known.key == column.key) {
@@ -191,6 +218,12 @@ impl<N: Data + Fields> Kept<N> {
     }
 
     #[doc(hidden)]
+    /// Write an encoded kept field.
+    /// ```
+    /// fn write(out: &mut thrum::__derive::DataWriter<'_, '_>) -> thrum::Result {
+    ///     thrum::Kept::<thrum::Transform2d>::none().__write("coins", out)
+    /// }
+    /// ```
     pub fn __write(&self, field: &str, writer: &mut DataWriter<'_, '_>) -> Result {
         if let Some(error) = &self.error {
             return Err(Error::invalid(field, error));
@@ -215,6 +248,12 @@ impl<N: Data + Fields> Kept<N> {
     }
 
     #[doc(hidden)]
+    /// Decode a kept field and report problems under its name.
+    /// ```
+    /// fn read(input: &mut thrum::__derive::DataReader<'_, '_>) -> thrum::Result<thrum::Kept<thrum::Transform2d>> {
+    ///     thrum::Kept::<thrum::Transform2d>::__read("coins", input)
+    /// }
+    /// ```
     pub fn __read(field: &'static str, reader: &mut DataReader<'_, '_>) -> Result<Self> {
         let invalid = |why| Error::invalid(field, why);
         let count = super::read_save_data::<u32>(reader, field)? as usize;
@@ -270,6 +309,12 @@ impl<N: Data + Fields> Kept<N> {
     }
 
     #[doc(hidden)]
+    /// Check the names and components against the current game.
+    /// ```
+    /// fn check(catalogs: &thrum::__derive::SaveCheck<'_>) -> thrum::Result {
+    ///     thrum::Kept::<thrum::Transform2d>::none().__check("coins", catalogs)
+    /// }
+    /// ```
     pub fn __check(&self, field: &str, check: &SaveCheck<'_>) -> Result {
         if let Some(error) = &self.error {
             return Err(Error::invalid(field, error));
@@ -308,6 +353,11 @@ impl<N: Data + Fields> Kept<N> {
     }
 
     #[doc(hidden)]
+    /// Stage this field’s entities for scene entry.
+    /// ```
+    /// let mut next = thrum::__derive::Respawn::default();
+    /// thrum::Kept::<thrum::Transform2d>::none().__prepare("coins", &mut next).unwrap();
+    /// ```
     pub fn __prepare(&self, field: &str, out: &mut Respawn) -> Result {
         if let Some(error) = &self.error {
             return Err(Error::invalid(field, error));
@@ -442,6 +492,12 @@ components!(A, B, C, D, E, F);
 
 #[doc(hidden)]
 #[derive(Default)]
+/// Scratch for reading a world through a capture’s `Keep` parameter.
+/// ```
+/// use thrum::prelude::*;
+/// prefabs! { const COIN: Prefab = "coin"; }
+/// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
+/// ```
 pub struct KeepState {
     rows: Vec<CaptureRow>,
 }
@@ -554,6 +610,10 @@ pub(crate) fn component<T: Data + Copy>(
 
 #[doc(hidden)]
 #[derive(Default)]
+/// Prepared kept-entity data for one restore.
+/// ```
+/// let _restore = thrum::__derive::Respawn::default();
+/// ```
 pub struct Respawn {
     names: BTreeSet<String>,
     rows: Vec<SpawnRow>,

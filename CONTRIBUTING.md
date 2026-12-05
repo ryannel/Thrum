@@ -269,6 +269,11 @@ and hash verification.
 
 For unattended submitted-output images and elapsed-time motion on Mac, use the [capture runbook](docs/CAPTURE.md).
 
+For GAME-SDK solo save and replay, run the target cases in
+[sdk_recording.py](scripts/sdk_recording.py) with the locks named by WP13.
+It installs the candidate tool outside the checkout and uses
+[sdk_recording_browser.mjs](scripts/sdk_recording_browser.mjs) for the two Chrome cases.
+
 Explain the result, rationale, tests actually run and remaining limits. Update the owning specification
 and maturity entry when behavior or evidence changes. Visible output is captured and checked as in the
 [Thrum engineering rules](.agents/skills/thrum-engineering/references/building.md#verify). The lead runs

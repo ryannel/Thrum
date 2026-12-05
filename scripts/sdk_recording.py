@@ -239,7 +239,6 @@ def main():
         env["CARGO_TARGET_DIR"] = str(case_build / "target")
         env["CARGO_BUILD_BUILD_DIR"] = str(case_build / "intermediates")
         (output / "revision.txt").write_text(revision + "\n")
-        env["THRUM_SAVE_DIR"] = str(work / "native-slots")
         if wasm:
             (work / "path/wasm-bindgen").symlink_to(wasm)
         if case == "mac-to-chrome":

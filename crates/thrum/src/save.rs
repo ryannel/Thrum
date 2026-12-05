@@ -70,29 +70,83 @@ impl Slot {
 /// ```
 pub trait SaveType: Clone + std::fmt::Debug + PartialEq + Send + Sync + 'static {
     #[doc(hidden)]
+    /// The layout identity written in a slot header.
+    /// ```
+    /// fn layout<T: thrum::SaveType>() -> u128 { T::LAYOUT }
+    /// ```
     const LAYOUT: u128;
     #[doc(hidden)]
+    /// Encode this version’s payload.
+    /// ```
+    /// fn encode<T: thrum::SaveType>(value: &T, out: &mut thrum::__derive::DataWriter<'_, '_>) -> thrum::Result {
+    ///     value.__write(out)
+    /// }
+    /// ```
     fn __write(&self, writer: &mut DataWriter<'_, '_>) -> Result;
     #[doc(hidden)]
+    /// Check the decoded value against the receiving game.
+    /// ```
+    /// fn check<T: thrum::SaveType>(value: &T, game: &thrum::__derive::SaveCheck<'_>) -> thrum::Result {
+    ///     value.__check(game)
+    /// }
+    /// ```
     fn __check(&self, check: &SaveCheck<'_>) -> Result;
     #[doc(hidden)]
+    /// Prepare the kept entities in this slot value.
+    /// ```
+    /// fn gather<T: thrum::SaveType>(value: &T) -> thrum::Result {
+    ///     value.__kept(&mut thrum::__derive::Respawn::default())
+    /// }
+    /// ```
     fn __kept(&self, _: &mut kept::Respawn) -> Result {
         Ok(())
     }
     #[doc(hidden)]
+    /// Declare the component columns read by this capture.
+    /// ```
+    /// fn columns<T: thrum::SaveType>() -> usize {
+    ///     let mut columns = Vec::new();
+    ///     T::__kept_columns(&mut columns);
+    ///     columns.len()
+    /// }
+    /// ```
     fn __kept_columns(_: &mut Vec<crate::__derive::Column>) {}
 
     #[doc(hidden)]
+    /// The version that writes this value.
+    /// ```
+    /// #[derive(thrum::Save)] struct Checkpoint(u32);
+    /// assert_eq!(<Checkpoint as thrum::SaveType>::VERSION, 1);
+    /// ```
     const VERSION: u32;
     #[doc(hidden)]
+    /// The largest permitted payload, excluding the slot header.
+    /// ```
+    /// #[derive(thrum::Save)] #[save(max_kib = 2)] struct Checkpoint(u32);
+    /// assert_eq!(<Checkpoint as thrum::SaveType>::MAX_BYTES, 2048);
+    /// ```
     const MAX_BYTES: usize;
     #[doc(hidden)]
+    /// Run the authored value validator.
+    /// ```
+    /// fn validate<T: thrum::SaveType>(value: &T) -> thrum::Result { value.__validate() }
+    /// ```
     fn __validate(&self) -> Result;
     #[doc(hidden)]
+    /// Decode the payload from its stored version.
+    /// ```
+    /// fn decode<T: thrum::SaveType>(header: thrum::__derive::SaveHeader, bytes: &[u8], reader: &mut thrum::__derive::DataReader<'_, '_>) -> thrum::Result<T> {
+    ///     T::__decode(header, bytes, reader)
+    /// }
+    /// ```
     fn __decode(header: SaveHeader, bytes: &[u8], reader: &mut DataReader<'_, '_>) -> Result<Self>;
 }
 
 #[doc(hidden)]
+/// The receiving game’s catalogs for slot validation.
+/// ```
+/// fn check(_: &thrum::__derive::SaveCheck<'_>) {}
+/// ```
 pub struct SaveCheck<'a> {
     pub(crate) content: &'a crate::content::Catalog,
     pub(crate) prefabs: Option<&'a crate::prefab::Catalog>,
@@ -100,6 +154,10 @@ pub struct SaveCheck<'a> {
 
 impl SaveCheck<'_> {
     #[doc(hidden)]
+    /// Check a decoded field against the game’s catalogs.
+    /// ```
+    /// fn validate(check: &thrum::__derive::SaveCheck<'_>) -> thrum::Result { check.data("score", &3_u32) }
+    /// ```
     pub fn data(&self, field: &str, value: &impl crate::Data) -> Result {
         crate::runtime::check_value(value)?;
         self.content.check_value(value, || field.to_owned())
@@ -108,7 +166,15 @@ impl SaveCheck<'_> {
 
 #[doc(hidden)]
 #[derive(Clone, Copy)]
+/// The identity carried by a slot header.
+/// ```
+/// fn version(header: thrum::__derive::SaveHeader) -> u32 { header.version }
+/// ```
 pub struct SaveHeader {
+    /// The stored version, before any conversion.
+    /// ```
+    /// fn version(header: thrum::__derive::SaveHeader) -> u32 { header.version }
+    /// ```
     pub version: u32,
     schema: u128,
 }
@@ -205,6 +271,12 @@ fn payload_for<T: SaveType>(value: &T, tick: crate::Tick) -> Result<Vec<u8>> {
 }
 
 #[doc(hidden)]
+/// Read a payload with the exact selected layout.
+/// ```
+/// fn read<T: thrum::SaveType>(header: thrum::__derive::SaveHeader, bytes: &[u8], reader: &mut thrum::__derive::DataReader<'_, '_>) -> thrum::Result<T> {
+///     thrum::__derive::read_saved(header, bytes, reader, |_| Err(thrum::Error::invalid("slot", "example")))
+/// }
+/// ```
 pub fn read_saved<T: SaveType>(
     header: SaveHeader,
     bytes: &[u8],
@@ -223,6 +295,12 @@ pub fn read_saved<T: SaveType>(
 }
 
 #[doc(hidden)]
+/// Read a field and name it in a decode error.
+/// ```
+/// fn read(reader: &mut thrum::__derive::DataReader<'_, '_>) -> thrum::Result<u32> {
+///     thrum::__derive::read_save_data(reader, "score")
+/// }
+/// ```
 pub fn read_save_data<T: crate::Data>(
     reader: &mut DataReader<'_, '_>,
     field: &'static str,
@@ -241,18 +319,53 @@ pub fn read_save_data<T: crate::Data>(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Loaded<T> {
     /// Reading has not finished.
+    /// ```
+    /// assert_eq!(thrum::Loaded::<u32>::Loading, thrum::Loaded::Loading);
+    /// ```
     Loading,
     /// The slot is empty.
+    /// ```
+    /// let empty: thrum::Loaded<u32> = thrum::Loaded::Missing;
+    /// assert_ne!(empty, thrum::Loaded::Loading);
+    /// ```
     Missing,
     /// The value is available.
-    Ready(T),
+    /// ```
+    /// assert_eq!(thrum::Loaded::Ready(7_u32), thrum::Loaded::Ready(7));
+    /// ```
+    Ready(
+        /// The decoded value.
+        /// ```
+        /// assert!(matches!(thrum::Loaded::Ready(7), thrum::Loaded::Ready(7)));
+        /// ```
+        T,
+    ),
     /// A later version wrote the slot.
+    /// ```
+    /// let saved: thrum::Loaded<u32> = thrum::Loaded::Newer { version: 3 };
+    /// assert!(matches!(saved, thrum::Loaded::Newer { version: 3 }));
+    /// ```
     Newer {
         /// The stored version.
+        /// ```
+        /// let saved = thrum::Loaded::<u32>::Newer { version: 3 };
+        /// assert!(matches!(saved, thrum::Loaded::Newer { version: 3 }));
+        /// ```
         version: u32,
     },
     /// The slot could not be read.
-    Failed(String),
+    /// ```
+    /// let failed: thrum::Loaded<u32> = thrum::Loaded::Failed("damaged slot".into());
+    /// assert!(matches!(failed, thrum::Loaded::Failed(_)));
+    /// ```
+    Failed(
+        /// Why the slot could not be read.
+        /// ```
+        /// let failed = thrum::Loaded::<u32>::Failed("damaged slot".into());
+        /// assert!(matches!(failed, thrum::Loaded::Failed(reason) if reason == "damaged slot"));
+        /// ```
+        String,
+    ),
 }
 
 /// The last write requested for this slot.
@@ -264,17 +377,39 @@ pub enum Loaded<T> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SaveStatus {
     /// No write has been requested.
+    /// ```
+    /// assert_eq!(thrum::SaveStatus::default(), thrum::SaveStatus::Idle);
+    /// ```
     #[default]
     Idle,
     /// A write is waiting for storage.
+    /// ```
+    /// assert_ne!(thrum::SaveStatus::Writing, thrum::SaveStatus::Idle);
+    /// ```
     Writing,
     /// The write finished.
+    /// ```
+    /// assert!(matches!(thrum::SaveStatus::Written { at: 2 }, thrum::SaveStatus::Written { .. }));
+    /// ```
     Written {
         /// The committed tick that supplied the value.
+        /// ```
+        /// assert!(matches!(thrum::SaveStatus::Written { at: 2 }, thrum::SaveStatus::Written { at: 2 }));
+        /// ```
         at: u64,
     },
     /// The last write failed.
-    Failed(String),
+    /// ```
+    /// assert!(matches!(thrum::SaveStatus::Failed("disk full".into()), thrum::SaveStatus::Failed(_)));
+    /// ```
+    Failed(
+        /// Why storage refused the write.
+        /// ```
+        /// let status = thrum::SaveStatus::Failed("disk full".into());
+        /// assert!(matches!(status, thrum::SaveStatus::Failed(reason) if reason == "disk full"));
+        /// ```
+        String,
+    ),
 }
 
 #[derive(Default)]
@@ -360,19 +495,5 @@ impl Backend {
             return true;
         }
         false
-    }
-
-    #[cfg(all(feature = "play", target_os = "macos"))]
-    pub(crate) fn native(package: &str) -> Self {
-        std::env::var_os("THRUM_SAVE_DIR")
-            .map(Into::into)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|home| {
-                    std::path::PathBuf::from(home)
-                        .join("Library/Application Support/Thrum")
-                        .join(package)
-                })
-            })
-            .map_or(Self::Memory, Self::Native)
     }
 }

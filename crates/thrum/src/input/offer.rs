@@ -22,8 +22,15 @@ use crate::{
 /// ```
 /// fn hold(_: thrum::OfferId) {}
 /// ```
-#[derive(crate::Data, Copy, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
+#[derive(crate::Data, Copy, Eq, Hash, Default)]
 pub struct OfferId {
+    entry: u64,
+    ordinal: u64,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(remote = "OfferId")]
+pub(crate) struct RecordingOffer {
     entry: u64,
     ordinal: u64,
 }

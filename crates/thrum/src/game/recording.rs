@@ -68,19 +68,27 @@ impl Start {
 
 /// A portable record of one solo game's admitted input, with its committed tick digests.
 ///
-/// ```no_run
-/// let run = thrum::Recording::read("tests/runs/roof.run")?;
-/// let last = run.digests().last();
-/// # Ok::<(), thrum::Error>(())
 /// ```
+/// fn last(run: &thrum::Recording) -> Option<(u64, u64)> {
+///     run.digests().last()
+/// }
+/// ```
+pub struct Recording(RecordedRun);
+
 #[derive(Serialize, Deserialize)]
-pub struct Recording {
+struct RecordedRun {
     format: u32,
     rules: String,
     start: Start,
     initial_digest: u64,
     ticks: Vec<Committed>,
 }
+
+#[derive(Serialize, Deserialize)]
+struct RecordedPlayer(#[serde(with = "crate::player::RecordingPlayer")] Player);
+
+#[derive(Serialize, Deserialize)]
+struct RecordedOffer(#[serde(with = "crate::input::offer::RecordingOffer")] crate::OfferId);
 
 #[derive(Serialize, Deserialize)]
 struct Committed {
@@ -143,9 +151,9 @@ pub(super) struct Input {
     restore: Option<super::save::Piece>,
     cancel_restore: bool,
     scene: Option<Portable>,
-    commands: Vec<(Player, Portable)>,
+    commands: Vec<(RecordedPlayer, Portable)>,
     settings: Vec<Portable>,
-    replies: Vec<(Player, crate::OfferId, Portable)>,
+    replies: Vec<(RecordedPlayer, RecordedOffer, Portable)>,
     edit: Option<DevEdit>,
     // Always decode this flag, including in builds that do not link the dev link.
     time_step: bool,
@@ -163,7 +171,12 @@ impl Input {
             commands: input
                 .commands
                 .iter()
-                .map(|message| Ok((message.player, Portable::new(message.value.as_ref())?)))
+                .map(|message| {
+                    Ok((
+                        RecordedPlayer(message.player),
+                        Portable::new(message.value.as_ref())?,
+                    ))
+                })
                 .collect::<Result<_>>()?,
             settings: input
                 .settings
@@ -175,7 +188,11 @@ impl Input {
                 .iter()
                 .map(|reply| {
                     let (player, id) = reply.key();
-                    Ok((player, id, Portable::new(reply.choice())?))
+                    Ok((
+                        RecordedPlayer(player),
+                        RecordedOffer(id),
+                        Portable::new(reply.choice())?,
+                    ))
                 })
                 .collect::<Result<_>>()?,
             #[cfg(feature = "dev")]
@@ -200,7 +217,7 @@ impl Input {
             || self
                 .commands
                 .iter()
-                .any(|(player, _)| player.seat() >= SEAT_COUNT)
+                .any(|(player, _)| player.0.seat() >= SEAT_COUNT)
             || self.roster.iter().any(|edit| !edit.valid_seat())
         {
             return Err(Error::invalid(
@@ -212,7 +229,7 @@ impl Input {
         let commands = self
             .commands
             .into_iter()
-            .map(|(player, portable)| {
+            .map(|(RecordedPlayer(player), portable)| {
                 let (_, decode) = program
                     .command_readers
                     .iter()
@@ -251,7 +268,7 @@ impl Input {
         let replies = self
             .replies
             .into_iter()
-            .map(|(player, id, choice)| {
+            .map(|(RecordedPlayer(player), RecordedOffer(id), choice)| {
                 game.authority
                     .state
                     .offers
@@ -291,9 +308,8 @@ impl Input {
 impl Recording {
     /// Read a recording from a native file.
     ///
-    /// ```no_run
-    /// let run = thrum::Recording::read("roof.run")?;
-    /// # Ok::<(), thrum::Error>(())
+    /// ```
+    /// fn open() -> thrum::Result<thrum::Recording> { thrum::Recording::read("roof.run") }
     /// ```
     /// # Errors
     /// The file could not be read, or its format or length is invalid.
@@ -323,7 +339,7 @@ impl Recording {
                 Error::invalid("recording", "recording ends in an incomplete commit")
             })?;
             let mut lines = lines.split(|&byte| byte == b'\n');
-            let mut run: Self =
+            let mut run: RecordedRun =
                 serde_json::from_slice(lines.next().unwrap_or_default()).map_err(decode_error)?;
             if !run.ticks.is_empty() {
                 return Err(Error::invalid("recording", "stream header contains ticks"));
@@ -339,20 +355,20 @@ impl Recording {
         if run.format != FORMAT {
             return Err(Error::invalid("recording", "unrecognized recording format"));
         }
-        Ok(run)
+        Ok(Self(run))
     }
 
     /// Write a recorded run to a native file.
     ///
-    /// ```no_run
+    /// ```
     /// fn retain(run: &thrum::Recording) -> thrum::Result { run.write("roof.run") }
     /// ```
     /// # Errors
     /// The file could not be written, or the recording exceeds the file limit.
     pub fn write(&self, file: impl AsRef<Path>) -> Result {
         let path = file.as_ref();
-        let bytes =
-            serde_json::to_vec(self).map_err(|why| Error::invalid("recording", why.to_string()))?;
+        let bytes = serde_json::to_vec(&self.0)
+            .map_err(|why| Error::invalid("recording", why.to_string()))?;
         if bytes.len() as u64 > FILE_LIMIT {
             return Err(Error::invalid(
                 "recording",
@@ -369,13 +385,14 @@ impl Recording {
     /// fn ticks(run: &thrum::Recording) -> usize { run.digests().count() }
     /// ```
     pub fn digests(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
-        std::iter::once((0, self.initial_digest))
-            .chain(self.ticks.iter().map(|entry| (entry.tick, entry.digest)))
+        std::iter::once((0, self.0.initial_digest))
+            .chain(self.0.ticks.iter().map(|entry| (entry.tick, entry.digest)))
     }
 
     pub(super) fn truncate(&mut self, tick: u64) {
-        self.ticks
-            .truncate(self.ticks.partition_point(|entry| entry.tick <= tick));
+        self.0
+            .ticks
+            .truncate(self.0.ticks.partition_point(|entry| entry.tick <= tick));
     }
 }
 
@@ -418,13 +435,13 @@ impl TestGame {
                 "start recording before changing the game",
             ));
         }
-        self.recording = Some(Recording {
+        self.recording = Some(Recording(RecordedRun {
             format: FORMAT,
             rules: rules.into(),
             start,
             initial_digest: digest,
             ticks: Vec::new(),
-        });
+        }));
         Ok(())
     }
 
@@ -451,7 +468,7 @@ impl TestGame {
             file,
             bytes: STREAM.len() as u64,
         };
-        stream.append(self.recording.as_ref().expect("started recording"))?;
+        stream.append(&self.recording.as_ref().expect("started recording").0)?;
         self.recorded_file = Some(stream);
         Ok(())
     }
@@ -467,7 +484,7 @@ impl TestGame {
             return stream.append(&entry);
         }
         if let Some(recording) = &mut self.recording {
-            recording.ticks.push(entry);
+            recording.0.ticks.push(entry);
         }
         Ok(())
     }
@@ -476,7 +493,7 @@ impl TestGame {
 impl Game {
     /// Replay a file under the current rules and return the game at its ending committed tick.
     ///
-    /// ```no_run
+    /// ```
     /// fn replay(game: thrum::Game) -> thrum::Result<thrum::TestGame> {
     ///     game.play_recording("roof.run")
     /// }
@@ -505,7 +522,7 @@ impl Game {
         Ok(game)
     }
 
-    pub(super) fn open_recording(mut self, run: Recording) -> Result<TestGame> {
+    pub(super) fn open_recording(mut self, Recording(run): Recording) -> Result<TestGame> {
         let rules = self.__rules_digest().ok_or_else(unchecked)?;
         let compare = rules == run.rules;
         self.description.save_setup = super::save::Setup::replay(run.start.starting_values);
@@ -600,7 +617,7 @@ fn unchecked() -> Error {
 impl super::TestSetup {
     /// Replay from the recording's entry, ignoring the test's local slot fixtures.
     ///
-    /// ```no_run
+    /// ```
     /// fn replay(setup: thrum::TestSetup) -> thrum::Result<thrum::TestGame> {
     ///     setup.play_recording("run.thrum")
     /// }
