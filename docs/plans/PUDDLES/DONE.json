@@ -817,8 +817,8 @@
           "statement": "With `WATERS`' mirror views, the puddles and the film mirror the post, the wall, the roof and the tree on the lake's bank where their tops are off the screen, each joined to its foot at the waterline, the post in its pothole below the paving included, sharp on still water and softened by the rain. Water in no band with a view shows what is on the screen, and nothing switches or swims as the camera pans.",
           "inspect": "`fixed` stills of the yard from 0.3 m, 0.5 m and 1.7 m looking down at puddles and at wet paving so that the reflected things' tops are out of frame, two of them framed on the post in its pothole with the paving's film beside it, with no rain, at 10 mm/h and just after it; a `realtime` pan across the yard at 1.7 m that takes the pothole and the paving in and out of view.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp72-offscreen-reflections",
           "verdict": "",
           "review": ""
         },
@@ -851,8 +851,8 @@
           "statement": "Under reconstruction the rain's water holds up in motion: no shimmer in the rings near or far, no crawl along a waterline as a puddle grows, no ghost behind the marker or its rings, no swim in the film's reflections as the camera pans, and a clean reset on a cut.",
           "inspect": "`realtime` sequences under TAAU on the Mac and in Chrome: a walk across the yard at 1.7 m in rain at 10 mm/h, a still camera on a filling puddle, a pan over wet paving at a grazing view, and a cut between two of them.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp74-reconstructed-motion",
           "verdict": "",
           "review": ""
         },
