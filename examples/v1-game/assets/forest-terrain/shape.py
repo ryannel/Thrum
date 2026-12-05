@@ -100,6 +100,13 @@ def elevation(x, z):
     if flank > 0 and slope > 0:
         ledges = elevation_from_survey(x - 228, z - 220)
         survey += flank * slope * max(0, 1.10 * ledges - 12)
+    # Step the west wall down toward the bend. Looking along its rim can
+    # then pick out a darker near buttress, the blue middle ridge behind it
+    # and the lower survey skyline to the left of the far crest.
+    west_wall = 1 - smooth(-206, -101, x)
+    forward = smooth(152, 306, -z) * (1 - smooth(390, 623, -z))
+    inner = smooth(-490, -388, x)
+    survey -= max(0, survey - 22) * 0.53 * west_wall * inner * forward
     blend = max(smooth(98, 335, -z), smooth(115, 295, abs(x)))
     return local + (survey - local) * blend
 
