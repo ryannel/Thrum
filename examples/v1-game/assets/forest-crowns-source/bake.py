@@ -141,7 +141,7 @@ def needles(seed, hanging, variant, volume=None):
                 # The age and exposure of a whole offshoot are much more
                 # visible at walking distance than noise on single needles.
                 exposed = min(1., max(0., .54+2.7*at[2]))
-                shade = .10*random_tone+.13*frac+.10*math.sin(angle)+.48*age+.23*exposed
+                shade = .075*random_tone+.18*frac+.085*math.sin(angle)+.50*age+.29*exposed
             pieces.append(Needle((at, add(middle, side), end), art_normal, shade))
             pieces.append(Needle((at, end, sub(middle, side)), art_normal, shade))
         if retain_cutout:
@@ -204,7 +204,7 @@ def needles(seed, hanging, variant, volume=None):
             footprint = 1-(x*x+side*side)/.17**2
             sky = np.clip(footprint, 0, 1)*np.clip(up/.06, 0, 1)*np.clip(1-up/.39, 0, 1)
             density = sky[index != i].sum(axis=(0, 1)).mean()
-            shade = .086-.32*(1-math.exp(-.32*density))
+            shade = .115-.25*(1-math.exp(-.27*density))
             updated.append((origin, tip, tuple(Needle(n.corners, n.normal, n.shade + shade)
                                               for n in brush)))
         return [leaf for _, _, brush in updated for leaf in brush], updated
