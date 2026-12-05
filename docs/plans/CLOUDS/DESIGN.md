@@ -1365,7 +1365,9 @@ checkpoint. The held sunsets at that same digest supply the starting comparison 
   decay. The same seed, tick and weather produce the same coarse field for CPU columns, view, shade and
   overlay. Adjacent committed states interpolate continuously. Wind and camera movement do not reset age. Test
   this first on the reported bank in the actual game with ordinary lighting and the light detail needed to
-  read the shape.
+  read the shape. Record a mature tick in the zero-wind lapse when a lower shoulder is visible above the
+  ridge. Restart that generation at the recorded tick for the wind replay and follow the shoulder's
+  horizontal drift while it is still visible.
 - **Shape and sampling (WP37–38).** Regional coverage selects connected banks and clear corridors. Offset
   crowns of different widths overlap across neighbouring sites. Use a graded macro profile with a protected
   dense interior. Displace its billows in 3D, then erode chiefly where optical thickness is falling, with
@@ -1552,8 +1554,13 @@ window settings before timing. A diagnostic shader, an occluded arm, missing Wor
 updates or a mismatched extent makes a bracket unusable. The archived failing measurements
 must still give a miss under the same accounting.
 Compare production arms after each slice and retain the counts, memory and before/after costs
-that explain the saving. WP29 screens the 2 m window against both limits under recorded load,
-replays the WP37–39 motion, noon and low-Sun inspections on both targets.
+that explain the saving. WP29 screens the 2 m window against both limits under recorded load.
+On the optimized release, replay the WP37 hold, lapse and live-bank wind segment, the two WP38 noon pans
+and the WP39 held low Sun on Metal and portable Chrome. To judge invalid history, replay WP38’s
+translating turn past the ridge and cut to the opposite bearing on each target. Retain the last frame
+before the cut and the first displayed frames after it in submission order, with the release identity
+and effective settings. The ridge should stay single through the turn. The new bearing should appear
+on the first frame after the cut, with its own cloud edges and no remnant of the previous bank.
 A clear performance miss returns to the builder. The decisive 2 m window receipt comes from
 WP30 on the prebuilt repair and also counts toward WP17.7. WP31 takes the 40 m receipts.
 
@@ -1832,7 +1839,16 @@ the Sun. Run `sunset` and `showcase-sunset-sun` at their saved views with fair w
 repeat the latter with overcast. Keep the fair showcase camera for the twilight sequence. Match
 time, weather, exposure policy and camera on Metal and portable Chrome, with WP26’s TAAU,
 WorldLight and cloud shadows. Also run the fair pans at 2 m and 40 m on both targets
-to check the daylight crowns, connected shoulders, banks and openings.
+to judge daylight form. Unequal sunlit crowns should join shaded shoulders, thin irregular margins
+should frame clear openings, and the bank and ridge edges should stay distinct throughout the pan.
+
+For each target, trace the trial’s motion verdict to WP29.2’s takes on the release qualified by WP17.
+For WP37’s hold, growth and decay, and live-bank drift, compare the active field, weather evolution
+and reconstruction paths and their effective settings. For WP38’s translating turn and cut, compare
+the active sampling, history rejection and display reconstruction paths and settings. Credit the
+qualified take for each behaviour whose paths and settings match. Where either changes or the match
+is unproven, judge the affected segment using the existing WP37 or WP38 replay on the trial.
+Identify the source checkpoint and digest for credited takes alongside the trial’s own verdicts.
 
 On the sunset candidate, replay WP17.3’s fair 10° views toward, across and away from the Sun
 on Metal and portable Chrome, matched as in WP17.2. Use the same placed share and overlap.
