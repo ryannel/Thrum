@@ -14,8 +14,9 @@ keys, or `python3 examples/clearing/generate.py` to regenerate the complete asse
 
 The cooker produces `roe/skeleton`, `roe/skin` and `roe/clip` from `roe.thanim`. Joint records
 are parent-first and have stable names. Local transforms contain translation, XYZW unit
-quaternion and positive scale. Each uniformly spaced pose lists a full palette, and the final one
-interpolates to the first. The root convention is `in_place`: root local +X declares forward and
+quaternion and positive scale. Each uniformly spaced pose lists a full palette. The clearing
+driver repeats the authored walk and listening-idle ranges at their own closing keys. The root
+convention is `in_place`: root local +X declares forward and
 its heading is measured in the Y-up XZ plane relative to rest. X/Z travel and heading changes are
 rejected, but the root may rise or tilt while keeping that heading. The skin holds four palette indices and nonnegative normalized
 weights per vertex. A nonzero weight requires an in-range index at cook and at draw admission.

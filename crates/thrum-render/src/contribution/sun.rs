@@ -78,15 +78,15 @@ impl SunCasterVolume {
 
 #[cfg(test)]
 mod tests {
-    use glam::{Mat4, Vec3};
+    use glam::Vec3;
 
     use super::*;
 
     #[test]
     fn sun_extrusion_keeps_oblique_behind_camera_casters_and_rejects_misses() {
         let camera = Vec3::new(0.0, 0.0, 4.0);
-        let view = Mat4::perspective_rh(0.7, 1.0, 0.1, 25.0)
-            * Mat4::look_at_rh(camera, Vec3::ZERO, Vec3::Y);
+        let view = glam::camera::rh::proj::directx::perspective(0.7, 1.0, 0.1, 25.0)
+            * glam::camera::rh::view::look_at_mat4(camera, Vec3::ZERO, Vec3::Y);
         let bounds = |centre: Vec3| {
             ShadowBounds::new(
                 (centre - Vec3::splat(0.1)).into(),
