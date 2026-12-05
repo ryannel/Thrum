@@ -1605,3 +1605,7 @@
   joined it by ticket in Wave 22, and each moved its own hero. At confirmed tick 15340 all three reported the
   same positions and digest `c067a2c667167cfb`. The fixed Mac capture replayed that exact endpoint and Chrome's
   fixed submission was checked against its own witness. [Three traces and captures](../../../.orchestrate/evidence/GAME-SDK/WP5/warm-windowed/proof.md)
+- WP5.11 target proof. `thrum serve` ran the same crowd without the renderer, window or GPU crates in its
+  runtime graph. A fresh Chrome profile at seat zero continued the host's checkpoint into Wave 3. Empty and
+  newer-version slots produced distinct host messages, exposed only Start, and entered Wave 1. In each match
+  the two players and host agreed at common confirmed endpoints. [Three cases](../../../.orchestrate/evidence/GAME-SDK/WP5/warm-serve/proof.md)
