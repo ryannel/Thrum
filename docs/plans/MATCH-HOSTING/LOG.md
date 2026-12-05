@@ -40,3 +40,9 @@
 - 2026-12-05 Design review 3, Must Fix 2. Mechanism 6 and WP2.3 require the guide to show the operator's proxy configuration. WP2.3 retains the table and link check and adds a reviewer question answered from the guide about admission, browser refusals and player outcomes on shutdown. Both findings fit the agreed scope. Independent design approval is due and the owner's build hold continues.
 - 2026-12-05 Planned WP0 first for main-branch health. The lead cleared 139 stale run folders after PID reuse caused launcher and service tests to panic in fixture setup. Only the test-fixture repair can proceed after design review. WP1 through WP5 stay held by the owner.
 - 2026-12-05 WP0 now claims each run folder with `create_dir`, skipping occupied candidates without changing their files and reporting other errors. On the Mac, the new regression reproduced the old panic and then verified isolated cleanup and an intact prior-run marker. The three affected launcher and service tests passed unchanged. [WP0 verification](../../../.orchestrate/evidence/MATCH-HOSTING/WP0/verification.md).
+- 2026-12-05 WP1 proves shared proxy admission on the Mac: two local busy responses stay pending while a friend's
+  resolve gets the live ticket. The service also refuses a third client at its total before reading the head.
+  Host logging now preserves recoverable bursts, gives the sink the remaining stop window, and filters actual
+  tickets without hiding format help. The drain never blocks on a log sink: an oversized row or a full 4 MiB
+  queue drops whole rows with a count when the sink recovers. Record that overload behavior in the WP2 operator guide. All seven item checks were refreshed on the
+  Mac and Chrome. [Target evidence and bounds review](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/wp1-current.md).
