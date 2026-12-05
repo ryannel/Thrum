@@ -25,21 +25,21 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "8033df7033195c031aa4c94fba199a02eff219d5b14afe006180e1e7c9562221",
+      "definitions": "d1f1f79959733827d64d0ba2e1d375e80758467e9dff071987a51d5ace30d4e1",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
-        "at": "2026-12-05T08:18:29Z"
+        "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Mus",
+        "at": "2026-12-05T08:51:16Z"
       }
     },
     "WP2": {
-      "definitions": "2c80e19085395e91e1992eb4bf11af679cc18e8876ef97d298b4551152c0be80",
+      "definitions": "d5ac6672d369da1279e9f4eab7e11429f2321e7935b543e7afc7fabe996dcaae",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
-        "at": "2026-12-05T08:18:29Z"
+        "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Mus",
+        "at": "2026-12-05T08:51:16Z"
       },
       "ends_stretch": true
     }
@@ -52,10 +52,14 @@
     {
       "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix findings. Revise CREATOR and ENVIRONMENT, SHOWCASE, T2-CAPTURE wherever those findings call for a plan change.",
       "at": "2026-12-05T08:18:29Z"
+    },
+    {
+      "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Must Fix findings.",
+      "at": "2026-12-05T08:51:16Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T08:18:29Z"
+    "at": "2026-12-05T08:51:16Z"
   }
 }
