@@ -135,7 +135,14 @@ def needles(seed, hanging, variant, volume=None):
             side = scale(unit(cross(radial, forward)), width)
             middle = add(at, sub(end, at), .42)
             art_normal = unit(add(radial, (0., 0., 1.), .32))
-            shade = rng.uniform(.0, .34)+.18*frac+.15*int(math.sin(angle) > 0) + .27*age
+            random_tone = rng.random()
+            if volume is None:
+                shade = .34*random_tone+.18*frac+.15*int(math.sin(angle) > 0)+.27*age
+            else:
+                # The age and exposure of a whole offshoot are much more
+                # visible at walking distance than noise on single needles.
+                exposed = min(1., max(0., .54+2.7*at[2]))
+                shade = .10*random_tone+.13*frac+.10*math.sin(angle)+.48*age+.23*exposed
             pieces.append(Needle((at, add(middle, side), end), art_normal, shade))
             pieces.append(Needle((at, end, sub(middle, side)), art_normal, shade))
         if retain_cutout:
@@ -311,15 +318,29 @@ def bark_atlas():
     """Give the trunk continuous bark UVs and reserve the right half for small branches."""
     rgb, weights = lut(((0, 0, 0), (0, 0, 0)), bark=True)
     y, x = np.indices((256, 256), dtype=np.float64)
-    u = x*math.tau/255
     v = y/255
-    grain = np.random.default_rng(42).random((256, 256))-.5
-    warp = .71*np.sin(v*14+np.sin(5*u))+.31*np.sin(v*54+7*u)
-    plates = (.5+.5*np.cos(37*u+warp))**.45
-    fissures = .2*(.5+.5*np.sin(71*u-warp*1.1))**6
-    rib = .73+.15*np.sin(13*u+v*45)+.06*np.cos(115*u-2.1*warp)+.11*grain
-    grey = np.clip(rib + .24*plates - fissures, .31, 1.18)
-    rgb[:, :, :3] = np.asarray([120, 103, 87])*grey[:, :, None]
+    phase = x*math.tau/255
+    u = x*19/255+.28*np.sin(3*phase+41*v)+.14*np.sin(7*phase-89*v)
+    z = v*31+.16*np.sin(5*phase+103*v)
+    rng = np.random.default_rng(42)
+    centres = rng.uniform(.17, .83, (34, 19, 3))
+    bx, bz = np.floor(u).astype(int), np.floor(z).astype(int)
+    first = np.full(u.shape, np.inf)
+    second = first.copy()
+    pigment = np.zeros(u.shape)
+    for dz in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            cx, cz = bx+dx, bz+dz
+            ox, oz, stain = centres[cz % 34, cx % 19].transpose(2, 0, 1)
+            distance = (u-cx-ox)**2+1.23*(z-cz-oz)**2
+            closer = distance < first
+            second = np.where(closer, first, np.minimum(distance, second))
+            first = np.minimum(distance, first)
+            pigment = np.where(closer, stain, pigment)
+    crack = np.clip(8*(second-first), 0., 1.)
+    grain = .18 * (rng.random(u.shape)-.5)
+    grey = .40+.38*crack+.29*pigment+.08*np.sin(13*phase+v*39)+grain
+    rgb[:, :, :3] = np.asarray([133, 110, 93])*grey[:, :, None]
     weights[:, :, 0] = np.rint(15*.88*np.clip((v-.035)/.93, 0., 1.)**1.3).astype(np.uint8)*17
     weights[:, :, 1] = 0
     branch_rgb, branch_weights = lut(((0, 0, 0), (0, 0, 0)), bark=True)
