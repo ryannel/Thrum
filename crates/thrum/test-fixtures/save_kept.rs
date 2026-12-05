@@ -7,14 +7,112 @@ struct Room;
 #[derive(Component)]
 struct Age(Timer);
 
-#[derive(Component)]
-struct Carried;
-
 #[derive(Save)]
 struct Record {
     relics: Kept<(Transform2d, Age)>,
     bats: Kept<(Transform2d, Health, Age)>,
     shots: Kept<(Shot, Transform2d)>,
+}
+
+#[derive(Save)]
+struct OldRelics {
+    relics: Kept<Transform2d>,
+}
+
+#[derive(Save)]
+#[save(version = 2, from = OldRelics)]
+struct Relics {
+    relics: Kept<Transform2d>,
+}
+
+impl From<OldRelics> for Relics {
+    fn from(old: OldRelics) -> Self {
+        Self {
+            relics: old.relics.renamed("old gem", GEM),
+        }
+    }
+}
+
+fn simple_relics(keep: Keep<'_>) -> OldRelics {
+    OldRelics {
+        relics: keep.all(GEM),
+    }
+}
+
+fn resume_relics(mut entities: Entities<'_>, restored: Restored<'_, Relics>) {
+    if let Some(value) = restored.get() {
+        entities.respawn(value);
+    }
+}
+
+fn incompatible_prefab_names() -> Result {
+    use thrum::__derive::Declaration;
+
+    // Historical declarations are not linked to the current game. This also
+    // models an older cell that did not require a spawn component.
+    static OLD_GEM: Declaration = Declaration::new(
+        "old gem",
+        module_path!(),
+        "OLD_GEM",
+        Prefab::<()>::__requirement(),
+    );
+    static OLD_CELL: Declaration = Declaration::new(
+        "cell",
+        module_path!(),
+        "OLD_CELL",
+        Prefab::<()>::__requirement(),
+    );
+
+    let setup = || {
+        prefabs(
+            Game::new("Relics")
+                .save(simple_relics)
+                .scene(|scene: &mut Scene<Room>| {
+                    scene.accepts::<Room>();
+                    scene.on_enter(resume_relics);
+                }),
+        )
+        .test_setup()
+    };
+    let mut source = setup().start()?;
+    source.spawn(GEM.at(4, 7))?;
+    let captured = source.save::<OldRelics>()?;
+    let mut renamed = setup()
+        .with_save(
+            Slot::AUTO,
+            OldRelics {
+                relics: captured
+                    .relics
+                    .clone()
+                    .renamed("gem", Prefab::<()>::__declared(&OLD_GEM)),
+            },
+        )
+        .start()?;
+    assert!(
+        matches!(renamed.slot::<OldRelics>(Slot::AUTO), Loaded::Failed(why) if why.contains("relics") && why.contains("old gem") && why.contains("no prefab"))
+    );
+    let Loaded::Ready(converted) = renamed.slot::<Relics>(Slot::AUTO) else {
+        panic!("the conversion must rename the old gem");
+    };
+    renamed.restore(Room, converted)?;
+    let positions = renamed
+        .run(|gems: Query<'_, &Transform2d, With<Gem>>| gems.iter().copied().collect::<Vec<_>>())?;
+    assert_eq!(positions, [Transform2d::at(4, 7)]);
+
+    let missing = setup()
+        .with_save(
+            Slot::AUTO,
+            OldRelics {
+                relics: captured
+                    .relics
+                    .renamed("gem", Prefab::<()>::__declared(&OLD_CELL)),
+            },
+        )
+        .start()?;
+    assert!(
+        matches!(missing.slot::<OldRelics>(Slot::AUTO), Loaded::Failed(why) if why.contains("relics") && why.contains("cell") && why.contains("missing required component") && why.contains("Shot"))
+    );
+    Ok(())
 }
 
 fn capture(keep: Keep<'_>) -> Record {
@@ -64,7 +162,6 @@ fn run() -> Result {
         game.run(move |mut entities: Entities<'_>, tick: Tick| {
             let age = Age(Timer::after(tick, seconds(5)));
             let relic = entities.spawn(GEM.at(4, 0).under(hero).with(age));
-            entities.insert(relic, Carried);
             let parent = entities.spawn(BAT.at(7, 8).with(age).child(GEM.at_local(2, 1).with(age)));
             let elite = entities.spawn(ELITE_BAT.at(12, 4).with(age).with(Health(18)).disabled());
             entities.spawn(CELL.with(Shot(11)).at(1, 0));
@@ -144,6 +241,7 @@ fn inspect(
 
 pub(super) fn prove() -> Result {
     run()?;
+    incompatible_prefab_names()?;
     let mut scale = game().start()?;
     scale.run(|mut entities: Entities<'_>| {
         for n in 0..1000 {

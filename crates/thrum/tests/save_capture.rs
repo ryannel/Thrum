@@ -109,6 +109,7 @@ fn menu_save_and_its_condition_cannot_change_the_committed_world() -> Result {
         game.step()?;
     }
     let before = game.digest();
+    let tick = game.committed_tick();
     let captured = game.save::<rules::Run>()?;
     assert!(game.screen().has_text("Can save"));
     game.screen().click("Save")?;
@@ -119,6 +120,7 @@ fn menu_save_and_its_condition_cannot_change_the_committed_world() -> Result {
         Loaded::Ready(captured.clone())
     );
     assert_eq!(game.digest(), before);
+    assert_eq!(game.committed_tick(), tick);
     for game in [&mut game, &mut control] {
         game.unpause();
         game.step()?;

@@ -66,10 +66,12 @@ fn replay_preserves_which_commands_arrived_together_and_empty_paused_ticks() -> 
         let file = location.path().join("run.json");
         run.write(&file)?;
         let replay = description::<1>("original").play_recording(&file)?;
+        assert_eq!(replay.committed_tick(), game.committed_tick());
         assert_eq!(replay.resource::<Count>()?.0, if together { 1 } else { 2 });
         assert_eq!(replay.digest(), game.digest());
         if together {
             let successor = description::<2>("successor").play_recording(&file)?;
+            assert_eq!(successor.committed_tick(), game.committed_tick());
             assert_eq!(successor.resource::<Count>()?.0, 2);
             assert_ne!(successor.digest(), game.digest());
         }
@@ -82,7 +84,13 @@ fn a_sketch_is_refused_with_the_step_to_check_its_rules() -> Result {
     let mut game = description::<1>("original").test()?;
     game.start_recording()?;
     let run = game.finish_recording().unwrap();
-    let Err(error) = Game::new("Sketch").scene(|_: &mut Scene| {}).play_run(run) else {
+    let location = thrum_test_support::Scratch::new("recorded-sketch");
+    let file = location.join("run.json");
+    run.write(&file)?;
+    let Err(error) = Game::new("Sketch")
+        .scene(|_: &mut Scene| {})
+        .play_recording(file)
+    else {
         panic!("sketch played a recording");
     };
     assert!(error.to_string().contains("thrum check"));

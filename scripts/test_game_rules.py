@@ -158,6 +158,20 @@ fn length() -> Seconds { seconds(1) }
         self.root.write_text(header + "".join(checks) + "}\n")
         self.step()
 
+    def test_save_conversion_must_be_in_the_rules_module(self):
+        conversion = 'impl From<Old> for New { fn from(old: Old) -> Self { Self(old.0) } }'
+        portable = SCORE + '''
+#[derive(thrum::Save)] pub struct Old(pub u32);
+#[derive(thrum::Save)] #[save(version = 2, from = Old)] pub struct New(pub u32);
+'''
+        self.rules.write_text(portable + conversion)
+        self.check_source()
+
+        self.rules.write_text(portable)
+        with self.root.open('a') as source:
+            source.write('\nuse rules::{Old, New};\n' + conversion)
+        self.check_source('expected `New`, found `Old`', 'from = Old')
+
     def test_external_rules_and_refusals(self):
         self.assertEqual(shape_rules.external_boundary(self.game, ROOT), [])
         self.check_source()
