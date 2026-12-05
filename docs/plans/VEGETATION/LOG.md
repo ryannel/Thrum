@@ -19,3 +19,5 @@ Took the close-range reference suggestion. The evening walk towards Mount Shann 
 ## 2026-12-05 pool mirror review
 
 Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses a visible fixed-level basin in the vegetation proving ground. WP2.1 and WP2.2 identify the submitted slot at the basin’s level and compare the off-screen crown on the water with the same tree from the reflected eye. WP2.7 measures that camera on both targets, with the basin mirror submitted in both timing runs and foliage drawn into it in the enabled run.
+
+- 2026-12-05 Design review at `5d4b603d8d4c`, Must Fix 1. Geometry and cutouts share the same build and plantings. The design and WP1.3 now require each accepted fixed and realtime take to identify the crown representation its prepared scene rendered. The checker rejects a missing receipt, a missing representation or a difference from that target’s selected timing arm.

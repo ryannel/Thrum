@@ -35,7 +35,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "The reserved capture-off comparison on Mac Metal and hardware Chrome measures the same FOREST-ASSETS WP4 stand accepted in the visual takes. Each target identifies the selected path and compares vegetation off, cutouts and geometry at the same placements, viewport and light, with matched crown coverage between the two enabled arms. Record: the checker binds both target records to the inspected delivery, build and plantings, reports draws, coverage, overdraw, foliage, shadow and whole-frame costs and host load, and rejects missing measurements or collapse under the existing stand tripwire.",
+          "statement": "On each target, the selected timing arm uses the crown representation that rendered every accepted fixed and realtime take (WP1.1 on Mac Metal, WP1.2 on hardware Chrome). Record: the stand checker matches the reserved capture-off geometry, cutout and off runs to the inspected WP4 delivery, build and plantings. It rejects a missing take receipt or a missing or mismatched runtime crown representation. It reports draws, coverage, overdraw, foliage, shadow and whole-frame costs and host load for the matched comparison, and fails on missing measurements or a breach of the stand’s coverage or selected-arm timing limits.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
