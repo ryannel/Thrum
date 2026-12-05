@@ -592,7 +592,7 @@
       "items": [
         {
           "id": "WP11.1",
-          "statement": "A placement accepts its original inputs when detail is absent and resolves a requested linear 2D texture with a complete mip chain from its mesh publication on the Apple and portable profiles. A missing or sRGB detail product causes refusal. When a replacement changes base colour and requests an otherwise valid linear 8×8 detail product containing only its base level, the loader refuses the replacement and continues drawing the previous publication with its original base colour.",
+          "statement": "A placement accepts its original inputs when detail is absent and resolves a requested linear 2D texture with a complete mip chain from its mesh publication on the Apple and portable profiles. A missing or sRGB detail product causes refusal. When a replacement changes base colour and requests an otherwise valid linear 8\u00d78 detail product containing only its base level, the loader refuses the replacement and continues drawing the previous publication with its original base colour.",
           "target": "mac-metal",
           "check": "rg -q 'mod placement_detail;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^placement_detail::/)' --no-tests=fail",
           "builder_result": "open",
