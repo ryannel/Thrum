@@ -20,6 +20,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The realtime card records contain submission timing and the resulting award. These are interaction observations, not a performance budget or device comparison.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP6/index.md"
   },
+  "game_sdk_solo_saves_and_recordings": {
+    "scope": "GAME-SDK WP13 solo run saves, saved resources, player profiles and admitted-input replay. No match or iPhone qualification.",
+    "implementation": "Committed captures write typed slots. Scene entry restores versioned clocks and kept entities. Progress is seeded before the first tick, and a recording carries that seed and each admitted input without writing live slots during replay.",
+    "correctness": "Mac windowless tests cover capture and restore, refusal and rollback, compatibility, level glyphs, profile isolation, and paused tick grouping. Rockfall reaches the same tick, position and digest on Mac, in Chrome, and in its own replay test. A fresh Chrome page reads its personal best before the first tick and restores its checkpoint from a separate slot.",
+    "visuals": "A submitted offscreen Metal picture accompanies the paused dev edit. Its scene art, display cadence and device performance are not judged.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The dev-link proof reads the committed position, marked rule count and setting before replay and checks the refusal in a build without dev.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP13/index.md"
+  },
   "game_sdk_windowless_actions_and_held_answers": {
     "scope": "GAME-SDK WP33 named TestScreen presses and offer answers held through a pause",
     "implementation": "Named presses resolve in the complete observed interface before they are delivered by identity. An admitted answer holds only its player's hand through the due tick. Paused readers can take only answers admitted that tick, and waiting and loss notices reflect what readers actually took.",

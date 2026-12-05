@@ -1354,7 +1354,7 @@
     {
       "id": "WP13",
       "name": "A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Example A supplies the portable game. Restore is judged by the phase, entities and player values a game reads. Replay on the original rules matches the recorded run at each committed tick. A compatible rule edit is judged by the gameplay value it produces from the same input.",
       "items": [
         {
@@ -1362,8 +1362,8 @@
           "statement": "Two registered save types reach their own captures. With save_if true, can_save reports true, a rule\u2019s Saving writes its committed value and a pause-menu save during a jump reaches Written with the menu open. Neither tick count nor the digest moves during the menu save. Restore finds the hero in the air and the saved random draw matches TestGame::save. With save_if false and a different value ready to capture, can_save reports false and both the menu request and the rule request leave the earlier slot value recoverable after each attempt. Two can_save calls using a random condition in one picture agree. Later rule draws and committed digests match controls that skipped the save or queries. Startup refuses a capture outside rules and the rules check refuses an out-of-module version conversion.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_capture::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/save-capture-proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1372,8 +1372,8 @@
           "statement": "A successor build loads the previous save type through its conversion. Restoring the ten-second phase four seconds in leaves six seconds despite its setting now reading twenty. Phase entry and lasts are skipped. A completed then_run stays spent, while a clock saved at zero before its first tick fires once on resume and stays spent for ten ticks. Two timers with two seconds left retain fractions of one half and three quarters. The restored cooldown retains its time left, fraction and ring at the committed picture. A failed scene entry, damaged file, newer version and oversized save each leave the previous scene and its values intact, the step succeeds and play continues.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_restore::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/native-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1382,8 +1382,8 @@
           "statement": "Two captures of one committed world produce equal Kept fields. Across two fields, two prefabs and a variant, respawn restores each entity\u2019s prefab, components, timer, disabled state and attachment under its kept parent at its local position. The prefab\u2019s own child appears once. A relic attached to a player\u2019s character away from the origin returns parentless at its pre-save world position, distinct from its attachment offset. The kept entities exclude the character. Two spawns of a Prefab<N> retain distinct N values. A capture missing a listed component identifies the prefab, entity and component and leaves the slot intact. Omitting a required spawn component from the Kept type fails to compile. Unknown kept names and missing required spawn values in a file report the field and offending names. A version conversion can rename the prefab. Record the encoded size of 1,000 kept entities beside the save limit.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_kept::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/native-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1392,8 +1392,8 @@
           "statement": "A level\u2019s two coin glyphs and one moth are restored after collecting one coin. Loading the level then respawning leaves one coin in the surviving cell, one moth and the floor blocking a move. This holds in one enter function and in successive enter functions. Collecting both coins leaves none after restore. A converted Kept::none() leaves the map\u2019s spawns in place.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_level::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/native-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1402,8 +1402,8 @@
           "statement": "A saved resource and a solo player\u2019s profile read their slot values before the first tick. Committed changes update the right slot. A rewound test step leaves the profile slot alone. An older profile converts through its chain and one refused by validate uses the default. A recording carries both starting values and an admitted restore. Replaying against different on-disk values reproduces those resources and the recorded digest and leaves both slots intact.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^save_profile::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/native-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1412,8 +1412,8 @@
           "statement": "A marked rule counts one run for two commands admitted in one paused tick and two runs for the same commands in successive paused ticks. Each recording reproduces its own counts and digest at each committed tick, including a run ending in ten empty committed paused ticks. In a build with a different rules digest from changing only the marked rule\u2019s increment from one to two, play_recording finishes the original recording of the two commands admitted together at the recorded ending tick with a count of two. A sketch passed to play_recording is refused with the step for making its rules checkable.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^recorded_ticks::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/native-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1423,8 +1423,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP13/recording.py mac-to-chrome",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1434,8 +1434,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP13/recording.py dev-link",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/dev-link-proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1445,8 +1445,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP13/recording.py chrome-storage",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP13/browser-storage-proof.md",
           "verdict": "",
           "review": ""
         }

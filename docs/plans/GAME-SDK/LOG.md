@@ -1539,3 +1539,9 @@
 
 - Decoupled qualification spool compression from SHA-2 assembly. Default Mac builds retain multithreaded zstd, and the assembly request stays on the iOS dependency only.
 - Verified all workspace targets with the scheduled Linux and Windows type-check. The SDK rebuilt from Cargo archives, its packaged reference and doctests passed, and the outside ship steered on Mac and Chrome in the pinned and portable configurations. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP34/proof.md)
+
+### WP13 solo saves and recordings
+
+- Added typed run saves, saved resources, personal profiles, and replay of admitted input at its committed tick. A refused restore leaves the previous scene running, and replay uses the recorded starting values without touching live slots.
+- The 13 windowless regression cases passed on Mac. The kept-entity fixture encoded 1,000 entities in 31,095 bytes, including the header, against a 65,536-byte payload limit.
+- The installed tool's Rockfall recording reached the same tick, position and digest on Mac Metal, Chrome WebGPU and in its own test. The offscreen dev-link recording replayed its paused edit and setting and was refused without dev. A fresh Chrome page read its best before the first tick and continued its checkpoint. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP13/index.md)
