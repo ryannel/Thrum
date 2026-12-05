@@ -1186,6 +1186,10 @@ impl BrowserGame {
     /// reported in [`Self::cooked_status`] errors. A later attach replaces a held one.
     /// # Errors
     /// Returns an invalid embedded recipe or the scene's refusal of the contribution.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "wasm-bindgen receives optional strings as owned JS ABI values"
+    )]
     pub fn attach_cooked_valley(
         &mut self,
         valley: &CookedValley,
