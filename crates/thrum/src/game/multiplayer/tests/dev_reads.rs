@@ -5,7 +5,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use thrum_network::session::{Client, Controls, Host, Settings, World};
+use thrum_network::session::{Client, Controls, Settings, World};
 use thrum_transport::{
     Profile,
     memory::{Conditioner, Memory},
@@ -85,7 +85,7 @@ fn live_match_worlds_expose_committed_dev_reads_without_accepting_writes() {
     });
     let mut home_tools = attach(&mut home.game);
     let mut guest_tools = attach(&mut guest.game);
-    let mut host = Host::new(home, Wire, settings, [2; 16], 0, true, 0).unwrap();
+    let mut host = home.host(settings, [2; 16], 0).unwrap();
     let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();

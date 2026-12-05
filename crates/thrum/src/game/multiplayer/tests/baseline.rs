@@ -3,9 +3,7 @@ use thrum_core::{
     profile::StateBytes,
     sim::{InputFrame, RuleSetIdentity},
 };
-use thrum_network::session::{
-    Client, ClientState, Controls, Host, RosterEvents, SLOTS, Settings, World,
-};
+use thrum_network::session::{Client, ClientState, Controls, RosterEvents, SLOTS, Settings, World};
 use thrum_transport::{
     Profile,
     memory::{Conditioner, Memory},
@@ -78,6 +76,7 @@ fn tick(
 
 fn game() -> Game {
     let mut game = Game::new("Match baseline")
+        .multiplayer(Multiplayer::players(1..=4))
         .component::<Hero>()
         .resource(Age::default())
         .settings::<Feel>()
@@ -215,7 +214,7 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
         ..Settings::default()
     };
     let period = u64::from(settings.tick_us);
-    let mut host = Host::new(world(Role::Listen), Wire, settings, [1; 16], 0, true, 0).unwrap();
+    let mut host = world(Role::Listen).host(settings, [1; 16], 0).unwrap();
     host.start(0);
     for now in 1..=16 {
         host.advance(now * period, now);
@@ -277,7 +276,7 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
 fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
     let settings = Settings::default();
     let period = u64::from(settings.tick_us);
-    let mut host = Host::new(world(Role::Listen), Wire, settings, [3; 16], 0, true, 0).unwrap();
+    let mut host = world(Role::Listen).host(settings, [3; 16], 0).unwrap();
     let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();
@@ -326,16 +325,9 @@ fn gameplay_bytes(enemies: u16) -> ([u64; 2], [u64; 2]) {
     let world =
         |game, role| MatchWorld::new(game, crowded, IDENTITY, settings.image_limit as usize, role);
 
-    let mut host = Host::new(
-        world(authority, Role::Listen),
-        Wire,
-        settings,
-        [5; 16],
-        0,
-        true,
-        0,
-    )
-    .unwrap();
+    let mut host = world(authority, Role::Listen)
+        .host(settings, [5; 16], 0)
+        .unwrap();
     let mut memory = Memory::new(
         Profile::default(),
         Conditioner {

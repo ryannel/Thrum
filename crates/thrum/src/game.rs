@@ -300,7 +300,7 @@ impl Game {
             captures,
             save_setup,
             #[cfg(feature = "multiplayer")]
-                multiplayer: _,
+            multiplayer,
             content,
             fixtures,
             settings,
@@ -528,6 +528,8 @@ impl Game {
             local_settings,
             shared_settings,
             settings_storage: crate::settings::Storage::default(),
+            #[cfg(feature = "multiplayer")]
+            multiplayer,
             #[cfg(feature = "dev")]
             dev_link: None,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
@@ -782,6 +784,8 @@ pub struct TestGame {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     settings_storage: crate::settings::Storage,
+    #[cfg(feature = "multiplayer")]
+    multiplayer: Option<Multiplayer>,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]

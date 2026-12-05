@@ -3,11 +3,13 @@ use thrum_core::{
     profile::{StateBytes, StateDecodeError},
     sim::{GameRuntime, InputFrame, RuleSetIdentity},
 };
-use thrum_network::session::{RosterEvents, SLOTS, World};
+use thrum_network::session::{Host, RosterEvents, SLOTS, Settings, World};
 
 use super::{Game, Result};
 use crate::{
-    Error, TestGame, input::frame::session::Sample, runtime::Authority,
+    Error, TestGame,
+    input::frame::session::{Sample, Wire},
+    runtime::Authority,
     save::params::ScreenSaveRole,
 };
 
@@ -148,6 +150,31 @@ impl Role {
     )
 )]
 impl MatchWorld {
+    pub(super) fn host(
+        self,
+        settings: Settings,
+        id: [u8; 16],
+        now: u64,
+    ) -> Result<Host<Self, Wire>> {
+        let listen = match self.role {
+            Role::Listen => true,
+            Role::Headless => false,
+            Role::Replica { .. } => {
+                return Err(Error::invalid(
+                    "match host",
+                    "a replica cannot host a match",
+                ));
+            }
+        };
+        let options = self.game.multiplayer.as_ref().ok_or_else(|| {
+            Error::invalid("match host", "declare Multiplayer::players before hosting")
+        })?;
+        let player_limit = *options.players.end();
+        let seed = self.game.authority.state.seed;
+        Host::with_player_limit(self, Wire, settings, id, seed, listen, now, player_limit)
+            .map_err(|why| Error::invalid("match host", why.to_string()))
+    }
+
     pub(super) fn headless(
         game: Game,
         factory: fn() -> Game,
