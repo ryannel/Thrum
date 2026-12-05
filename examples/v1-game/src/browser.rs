@@ -247,6 +247,7 @@ pub async fn create_browser_game(
     exit: Option<bool>,
     clouds: Option<String>,
     rain: Option<String>,
+    forest: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     let rain = crate::RainSelection::named(rain.as_deref().unwrap_or("off")).map_err(js_error)?;
@@ -267,6 +268,7 @@ pub async fn create_browser_game(
         canvas,
         crate::GameSetup {
             content,
+            forest_air: forest.unwrap_or(false),
             exit_night_depth: exit_candidate(content, "exit-night-depth"),
             exit_low_sun_continuity: exit_candidate(content, "exit-low-sun-continuity"),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
@@ -756,6 +758,7 @@ pub async fn create_route_game(
     clouds: Option<String>,
     haze: Option<String>,
     capture_weather: Option<String>,
+    forest: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     #[cfg(not(feature = "proving"))]
@@ -807,6 +810,7 @@ pub async fn create_route_game(
         canvas,
         crate::GameSetup {
             content,
+            forest_air: forest.unwrap_or(false),
             exit_night_depth: exit_candidate(content, "exit-night-depth"),
             exit_low_sun_continuity: exit_candidate(content, "exit-low-sun-continuity"),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(

@@ -94,7 +94,7 @@ fn atmosphere_lighting(
     sun: crate::environment::SunSample,
     camera_altitude_m: f32,
     haze: Option<thrum_render::atmosphere::Aerosol>,
-    forest_air: bool,
+    scene_aerosol: Option<thrum_render::atmosphere::Aerosol>,
     medium: Option<MediumSource>,
     cloud_air_shadow: bool,
     exit_night: Option<ExitNight>,
@@ -112,11 +112,8 @@ fn atmosphere_lighting(
     .expect("the sampled game clock is finite");
     let frame = if let Some(weather) = haze {
         frame.with_aerosol(weather).with_view_volume()
-    } else if forest_air {
-        // The bare valley is only about a kilometre deep. Author hazier air
-        // here so the mid-wall and back crest don't share one value range.
-        // Use the same medium for the sky, sunlight and drawn ground.
-        frame.with_aerosol(aerosol(9_300.0, 1.15))
+    } else if let Some(scene_aerosol) = scene_aerosol {
+        frame.with_aerosol(scene_aerosol)
     } else if exit_night.is_some() {
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct
@@ -469,6 +466,7 @@ enum MediumSource {
 /// the engine's frame host samples for each frame.
 pub struct GameScene {
     pub(crate) forest: Option<crate::forest_terrain::LoadedForest>,
+    scene_aerosol: Option<thrum_render::atmosphere::Aerosol>,
     pub(super) rain: Option<std::cell::RefCell<crate::rain::RainSurface>>,
     #[cfg(feature = "proving")]
     interface: Option<crate::interface_card::Card>,
@@ -839,6 +837,9 @@ impl GameScene {
             sheet_stats: None,
             rain: None,
             forest: None,
+            // Select the forest's air when preparing the renderer, before
+            // the cooked valley attaches. Sky, sun and ground share it.
+            scene_aerosol: setup.forest_air.then(|| aerosol(9_300.0, 1.15)),
             cloud_input: None,
             weather_edits: None,
             cloud_sky: None,
@@ -1316,7 +1317,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 sun,
                 camera_altitude_m,
                 haze,
-                self.forest.is_some(),
+                self.scene_aerosol,
                 self.medium,
                 crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
                 exit_night,
@@ -1645,6 +1646,7 @@ mod tests {
             sheet_stats: None,
             rain: None,
             forest: None,
+            scene_aerosol: None,
             cloud_input: None,
             weather_edits: None,
             cloud_sky: None,

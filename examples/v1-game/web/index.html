@@ -181,7 +181,7 @@
             : await create_sprite_game(canvas, scale, spriteRows, probe.get("culling") ?? undefined, probe.get("reconstruction") ?? undefined)
           : probe.has("field")
           ? await create_field_game(canvas, probe.get("culling") ?? "default", probe.has("field-meshes"))
-          : await create_browser_game(canvas, cooked && probe.get("stars") !== "off", probe.has("diagnostic-clouds"), false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined);
+          : await create_browser_game(canvas, cooked && probe.get("stars") !== "off", probe.has("diagnostic-clouds"), false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined, forest);
         // Arm the scene-linear checkpoint before the first animation frame.
         // Switching tap sources on a continuously driven game needs retirement.
         if (spriteSweep) {
@@ -197,7 +197,7 @@
         }
         // @shipping
         const spriteStore = null;
-        const game = await create_browser_game(canvas, cooked && probe.get("stars") !== "off", false, false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined);
+        const game = await create_browser_game(canvas, cooked && probe.get("stars") !== "off", false, false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined, forest);
         // @end
         // ?assets follows the cooker's publications for the selected scene.
         if (cooked) {
