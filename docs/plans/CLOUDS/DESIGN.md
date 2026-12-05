@@ -1,5 +1,7 @@
 # Clouds: the weather, from the cloud tops to the mist on the ground, that shades and lights the world
 
+The [5 December running-scene diagnosis and forest valley design](#the-forest-valley-cloudscape) governs the next CLOUDS milestones.
+
 13 November 2026, revised 14 November, judged again from first principles the same day, and revised after
 [its second review](../../../.orchestrate/evidence/CLOUDS/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [brief](BRIEF.md) ·
 [module list](../ARCHITECTURE.md). C02, C04, C06, C07, C08, C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
@@ -228,6 +230,28 @@ direct-Sun receiver, fed today by a CPU-made diagnostic field in `examples/v1-ga
 the procedural one at a median 289 ms a frame for its fair preset, and the baked one paused on its atlas reader
 ([brief](BRIEF.md#where-it-is-finished)). Their maths, kernels and content are a resource; the way their frame is
 assembled is not.
+
+### Gameplay and inspection scope
+
+The following assumptions define the module’s working scope. The V1 game and water example opt into clouds independently. The agreed V1 exit scene stays available.
+The model covers a horizon of about 200 km and weather time from 1× to 60×. A camera 2–40 m above
+terrain can enter low cloud or stand above a layered deck on a summit. The example scope excludes
+Broadsides’ ten genera, squalls, warm fronts, rain, simulation-written or wind-locked clouds, and lamps glowing in fog.
+
+Cloud, mist and fog share a droplet field. Mist develops after dusk, burns off after sunrise and takes the
+day’s light. Droplets set first-order scattering. The multiple-scattering flux solution admits visual tuning.
+Scenes select shade, visible sky, world light, shapes and ground condensate independently and pay for the
+features they select. Up to 16 shapes can be placed. Shade from cooked shapes needs the loaded volumes
+(27 MiB for the R8 library). Headless visibility through a placed cloud is a marked estimate unless the game
+supplies its voxels. Gameplay queries use committed weather, and the governor preserves the weather-volume fill cadence.
+
+With Ground selected, its full-refresh trace is charged even at zero fog, where the view must match Ground off.
+The far-mist toggle is the inspection from inside upper cloud. WP22 covers shafts in mist below broken cloud.
+Fair weather carries the display-refresh requirement and a 1.00 ms cloud allocation in an 8.33 ms GPU frame
+with fitting clouds-absent brackets. WP12 investigates broken and overcast cost and finished-sky cadence after
+the governor and MetalFX packages. Further tuning belongs to the performance phase. Baseline refresh losses
+belong to PLATFORM-RUNTIME-MAC and that phase. WP25 scores WP36’s quiet wind series in the release game’s
+1920×1080 Apple TAAU window. [Cadence rule](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
 
 ## Cues
 
@@ -612,30 +636,12 @@ with no GPU:
   ([WP23's review](../../../.orchestrate/evidence/CLOUDS/WP23-review.md)): under a type 1,600 m deep a
   column's top stood 1,702.75 m over its base, and a cell of 1,380.62 m radius had cloud 1,669.86 m from
   its centre. WP23.4 holds both.
-- **A cell's life moves its cluster up and down, and never sideways.** The envelope sets how far the cluster
-  has risen through the condensation level. At 0 all of it lies below the base, where nothing condenses, and
-  the column is clear. At 1 it stands whole. So a cell grows as a thermal does, its tallest stack breaking
-  through first, and each stage is a smaller cloud of the same kind. What shows first and last is the top
-  of the tallest stacks, and at any moment about half the live cells are under half risen, so the bounds
-  on a puff's size are what make a young cloud, a dying one and a part-selected one tufts on the base and
-  not lenses. Nothing moves sideways and no puff changes size, because a heap's edge that swept over a
-  point would step the column's top there. A type's share of cells scales the envelope, and through it the
-  rise and the strength below.
-- **A cell's strength scales its profile, before anything erodes it.** The envelope also gives the cell
-  its **strength**, a number from 0 to 1 that is continuous in weather time and in every parameter, and
-  zero where the envelope is zero. The **heaped profile** at a point is the greatest, over the cells whose clusters hold
-  the point, of the cell's strength times its profile. It is one number from 0 to 1, and it is all that
-  heaped cells give a point: [the density](#one-density-in-m¹) is made from it and the noise at the point,
-  and from nothing that is one cell's own. So a weak cell is no faint copy of a strong one. The noise's
-  threshold stands where it was and removes more of a lower profile, and a cell whose strength falls frays
-  from its surface inward and thins while it subsides. Late-life fraying is the strength's, and no erosion
-  reads a cell's age. A density that eroded each cell's profile and then scaled it by the strength would
-  need both numbers at every point, and more where cells overlap, which
-  [a volume of one number a voxel](#the-weather-volume) cannot hold
-  ([part XXIV](#check-that-it-can-work)). How the strength follows the envelope and the cell's age is a
-  profile constant, the builder's to tune inside those two conditions. Part XXIV drew two: the envelope
-  itself, under which a young and a dying cloud are frayed tufts, and one that is whole from 0.15 of the
-  rise, under which the sky is the one part XXIII's record found the same to the eye as its revision.
+- **A cell develops at its condensation height.** WP37 replaces whole-profile life translation in the valley with local growth and erosion within anchored support. The [forest valley design](#the-forest-valley-cloudscape) gives the density and key rules. Earlier puff and plume receipts describe the previous model.
+- **A cell's strength and profile evolve together.** Strength is continuous in the controls and weather
+  time and reaches zero at the end of the generation. Local crown and margin weights shape the profile
+  before the committed key is published. Combine overlapping profiles by maximum. Sample bounded edge
+  erosion from that common profile. The uneroded profile encloses the displaced detail and supplies the
+  committed column integral. Preserve the query's units, clear limit and declared fidelity.
 - **The deck.** Layered cloud is a sheet whose thickness follows a smooth evolving noise against a threshold set
   by coverage and type: gaps at a broken deck, none at overcast.
 - **Types** are game data: a table along the type axis giving base height, depth range, liquid water content,
@@ -682,8 +688,8 @@ that fell to zero as a cell cleared would step by the height of the base, where 
 nothing smoothly.
 
 **What steps and what does not.** Under the deck thickness follows the sheet to zero. Under a heaped cell a
-column's top rises from the base as the cluster rises through it and returns to the base as the cluster
-subsides. So at a fixed point of the air frame the top, the thickness, the coverage and the optical depth
+column's top follows the upper extent of the locally developing crowns and returns to the condensation
+height as they dissipate. So at a fixed point of the air frame the top, the thickness, the coverage and the optical depth
 never step in time, and the base moves only as the type does. In space the coverage and the optical depth
 never step either, because a profile is zero at its surface. The top and the thickness do, at a heap's edge:
 a puff that overhangs has a height where it ends. A placed
@@ -1036,7 +1042,7 @@ in the air frame, so wind costs nothing.
   spatial filter, density-after-filter, column-bound and shade-only controls.
 - **How far a cloud moves between keys.** At 60× the old 30-tick spacing could separate the two
   surfaces of a rising cloud by 465 m against a 300 m fade length. The shared pair halves the regular
-  spacing. WP17.8 inspects the rendered edges as the cloud rises and subsides.
+  spacing. WP17.8 inspects the rendered edges as crowns develop and the margins dissipate.
 - **Who reads it.** The one density function, and so every consumer: the view march and its local light
   samples, the Sun's path, the sky overlay and the medium coefficients. Inside the volume a heaped cell's
   profile is the volume's, read through its filter at every point of its reach, whatever the map's column
@@ -1228,7 +1234,7 @@ The same features are visible from both backends. Compare the submitted views at
 
 - **Distribution.** In the trial’s `Field::cell` and `visit_heaped_generations`, fair coverage
   selects generations against independent thresholds at jittered sites on a 4.6 km lattice.
-  Age controls how much of each body rises above the common base. Neighbours have no shared
+  In this earlier trial, age translated each body through the common base. WP37 replaces that motion. Neighbours have no shared
   region of strong growth or clearing. Increasing the global coverage admits more of the same
   objects all around the viewer.
 - **Shape and connection.** The four 17³ profiles in `bake_plumes.py` each taper one rising spine
@@ -1320,7 +1326,7 @@ existing local-volume renderer. [Nubis Evolved, regional influence](https://adva
   source profile at the base texel centres of the selected local mip footprint, with its transform and
   strength at `K` and zero padding. Average the base values for each mip texel and interpolate with the
   sampler's spatial and mip weights. Take the greatest contributing profile, then apply the model's
-  firm edge, erosion threshold and type extinction in m⁻¹ at the ray sample. Call the result `F_K`.
+  current edge-density rule and type extinction in m⁻¹ at the ray sample. WP37–38 evaluate the anchored growth and bounded displacement at that key, with the same footprint and mip weights in the independent reconstruction. Call the result `F_K`.
   The view uses full erosion and the Sun path uses coarse erosion, each with its own footprint.
   For `N_K`, apply the same density function to the spatially filtered near profiles at that key.
   With far weight `h` and newer-key weight `w`, expected heaped extinction is
@@ -1335,10 +1341,88 @@ on 30 November in WP26.2 is the decision the builder uses to close that item and
 checkpoint. The held sunsets at that same digest supply the starting comparison for WP27.
 [Replacement clips and replay](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md) · [Owner feedback](RECORD.json).
 
+#### The forest valley cloudscape
+
+**The 5 December failure.** The owner’s 1028×384 crop shows a recognisable bank with holes punched through its middle, dark rounded islands on the right, a regular fine pattern on the lighter belly and a soft, nearly uniform perimeter. The matching landmark is in the seed-39 fair valley, looking away at yaw −180°, pitch 3°. In the 1920×1080 Metal pan it sits above the middle of the ridge. Correlation after rescaling the crop gives 0.918 against the packed WP29 40 m submission 698. The bank also appears at 2 m and in portable Chrome. The screenshot identifies the subject well but carries neither a submission ID nor elapsed motion. The contemporaneous 40 m window receipt records a fixed eye, zero wind, 1× weather, 67% draw, TAAU and stride four. [Owner’s frame](../../../.orchestrate/evidence/CLOUDS/owner-2026-12-05-clouds.png) · [Running controls, replay and limitations](../../../.orchestrate/evidence/CLOUDS/diagnosis-2026-12-05/README.md)
+
+| Symptom | First cause supported by the replay |
+|---|---|
+| A bank breaks into floating lumps | Five player rays first enter eroded source material about 8.8–10.0 km out. The bank at site (0,2) uses a 17³ 8-bit profile of joined, warped ellipsoids spanning about 4.95 × 1.51 × 4.58 km. That leaves only 16 intervals, about 309 × 94 × 286 m each, before the near 50/100 m weather resampling or far profile mips. In a dense, unlit projection of this formation alone, turning on its production erosion removes about half the samples above half opacity and recreates the central clefts and isolated tufts. The threshold is applied to an already weakened whole profile. The remaining lobes inherit a common baked silhouette. Increasing the window resolution cannot provide structure missing from that field. |
+| Soft edges overlaid by small square marks | The heaped branch has erosion. It thresholds with two frequencies of the 128³ shape texture at explicit mip zero. The separate 64³ detail sample used for deck/placed erosion does not shape the pure heaped return. Erosion removes weak material throughout the body while sharp variations survive at frequencies the view undersamples. The local view uses roughly 42 m occupied steps here, then a 643×362 layer for 1920×1080 output on Metal. At stride four one in sixteen layer texels is fresh, about 12 output pixels between fresh samples on either axis. Sparse reconstruction and a second scene upscale can leave a grid or smear a marginal wisp. Trace uses segment midpoints. A cloud-specific resolve already runs, carries old transport and depth, and reconstructs from neighbouring lattice samples. At tick zero, dense refresh at 67% retains the broad, soft fragments. With full draw resolution and a 960×540 cloud layer, the same holes gain sharper, mottled margins. Enabling scene TAAU at this same extent smooths those margins again. Neither control restores the bank. Both sampling and the underlying field matter. The image alone cannot identify which pass produced each visible square. |
+| Flat grey light | There is a true Sun, phase response, cached optical depth, a diffuse solution, ambient hemispheres and aerial composition. The local-volume gameplay profile selects zero extra local Sun samples. At noon its depths come from horizontally coarse 100/300/1200 m Sun windows. Thin lit shoulders and sheltered interiors can therefore share light, while fill and aerial in-scatter further compress their separation. Increasing the local light knob on the held bank redistributes patches of light but barely changes its tonal range. A silver lining belongs in the backlit view. The owner’s away-facing view should show sunward relief even without a lining. Test pre-air, composed linear and displayed light separately. Earlier WP17 backlit controls located contrast loss in fill and aerial in-scatter on a different checkpoint. |
+| A recognisable cloud rises and falls | In `Field::visit_heaped_plumes`, the entire rigid profile has bottom altitude `base + (sin²(π age) − 1) × height`. Its strength is multiplied by the same life envelope. The fixed condensation plane clips the moving object. In a fresh zero-wind, fixed-eye dense trace the bank’s contour rises over eight ordinary seconds. At 60×, banks visibly rise, lose material and descend against the stationary ridge. The source probe for (0,2) moves **every** baked feature up 15 m in the first eight weather seconds. Its bottom goes from 1444 m to 1596 m at 180 s and back to 999 m at 480 s. An identical ridge and horizontal wind alone cannot produce that displacement. The authored valley camera bypasses the sinusoidal diagnostic-camera branch. Cache origins and wind translate in XZ. Reprojection subtracts horizontal drift at the estimated cloud depth. It cannot track a vertically translating lobe and may carry an old edge between refreshes. In the packed build, 38 fixed-eye submissions at tick zero span all 32 scene jitter phases. The bank mask’s top and bottom stay on the same display rows and its vertical centroid spans 0.065 pixel. The life displacement exists even with dense fresh rays. A large rapid oscillation at 1× was not reproduced in the eight-second hold. Keep the two timescales separate in verification. |
+
+**Why the old gate passed the wrong thing.** WP26 recorded the owner’s decision on particular pans. WP29 then required preservation of those pans and a cost-qualified release. A crown, a lower shoulder and a clearing can all survive an optimization while an away-facing bank still looks like the crop. Most earlier wind-zero pans span only seconds of a 720–1800 weather-second life. A ridge-edge disocclusion test also says little about a cloud’s own vertical motion. The packed candidate was never qualified. In the clean 2 m development bracket the lean sky cost 9.087 ms of direct cloud GPU work per frame on average before shared increments, with a 17.592 ms whole-frame median against 5.760 and 6.085 ms off. WP29’s timing work remains necessary. The forest showcase needs a different visible sky first. [WP29 handoff and measurements](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+
+**Technique decision.** Use a weather-driven volumetric layer with persistent regional coverage and local, base-anchored 3D formations. Keep full depth through the ridge and through the near/ground handover. Use a reusable, filterable 3D profile for the broad mass, local crown growth, and separate bands of air-frame displacement and edge erosion for details smaller than a profile cell. The 17³ ellipsoid bakes can serve as coarse support during the first slice. Replace the bytes, scale or layout wherever their silhouette survives the upsampling. A denser uniform sky grid would spend memory and update work on empty kilometres and still need fine erosion. A single projected cloud map with depth moments, as used for parallax and mountain occlusion in *Ghost of Yōtei*, suits a distant sky but cannot supply Thrum’s inside-cloud, ordered fog and headless queries by itself. Retain the sparse local-volume approach for this ground-to-summit scope. The larger flight-scale simulation and resident voxel world of *Burning Shores* would require a separately measured need. [Guerrilla on regional weather in *Horizon Zero Dawn*](https://www.guerrilla-games.com/read/nubis-authoring-real-time-volumetric-cloudscapes-with-the-decima-engine) · [Guerrilla on voxel upsampling, traversal and light in *Burning Shores*](https://www.guerrilla-games.com/read/nubis-cubed) · [Sucker Punch on mountain occlusion](https://blog.playstation.com/2025/10/23/ghost-of-yotei-tech-deep-dive/)
+
+- **Life and placement (WP37).** Keep each site, horizontal wind integral, stable horizontal transform and
+  condensation height in world metres. Birth adds density close to the base. Several overlapping updraft
+  regions admit density progressively higher at different ages. At maturity a connected lower body feeds
+  unequal crowns. During dissipation local density falls and erosion opens margins and shoulders while
+  surviving features keep their altitude. Use bounded, smooth density weights through zero at both life ends.
+  Evolve the interior of a fixed support, with no rigid translation of its origin or wholesale shrinking on
+  decay. The same seed, tick and weather produce the same coarse field for CPU columns, view, shade and
+  overlay. Adjacent committed states interpolate continuously. Wind and camera movement do not reset age. Test
+  this first on the reported bank in the actual game with ordinary lighting and the light detail needed to
+  read the shape.
+- **Shape and sampling (WP37–38).** Regional coverage selects connected banks and clear corridors. Offset
+  crowns of different widths overlap across neighbouring sites. Use a graded macro profile with a protected
+  dense interior. Displace its billows in 3D, then erode chiefly where optical thickness is falling, with
+  fine, locally stretched detail for frays. Limit the displacement to the conservative support used by the CPU
+  and GPU. Choose the visible bands from the projected pixel footprint **and** march interval, filter their
+  mips through distance, and integrate residual subpixel extinction without turning the horizon to noise.
+  Preserve the existing shared near/far weather keys, overlapping supports, clear-column semantics and
+  optional cooked shapes. At bake time build a conservative occupancy or distance hierarchy per reusable
+  profile, including warp and filter bounds. Trace cheaply through empty intervals, refine entry and thin
+  boundaries, and terminate thick interiors early. Compare the rendered result to a dense-current frame of the
+  same volume before lowering the sampling rate.
+- **Temporal reconstruction (WP38).** Start with a current sample at each cloud-layer texel. Budget sparse
+  work where history remains reliable. Integrate scattered radiance and transmission with representative cloud
+  depth. Reproject using previous/current camera transforms, the advected material position and submitted
+  times. Reject history on changed material, depth discontinuity, cut, resize, reset or disocclusion. Give
+  newly uncovered and thin uncertain edges current samples. Bound older interiors by their age and current
+  compatible neighbourhood. If jitter is used along a ray, distribute it across submissions only with a tested
+  accumulation of those samples. Render motion/reactivity for ordinary TAAU/MetalFX. During motion compare
+  dense current, cloud-resolved and final display to locate the first stage that moves an edge.
+- **Light (WP39).** Evaluate view-dependent droplet phase per ray. Resolve local sunward optical depth around an exposed billow and a neighbouring recess, hand off at the sampled endpoint to the shared longer Sun path, and cache/amortise the local light where occupancy warrants it. Use path thickness for approximate multiple scattering and sky fill, with brighter transmitting edges and sheltered cores. Tune against ordinary exposure at noon, 10° and twilight. Apply the lent air once in ordered segments. Keep the ground, shadows, fog and reflections on the same Sun. Separate density, optical depth, pre-air radiance and displayed colour in matched diagnostic views before changing phase, fill or exposure. [Hillaire on cloud light and temporal integration in Frostbite](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf)
+- **Targets and cost.** Use portable WebGPU filterable textures or equivalent filtered reads with bounded
+  resident profile/mip data. Reuse prepared work across rays and dirty keys. Keep the published weather-volume
+  and Sun products available to the committed consumers. On Metal compare registry-selected native filtering,
+  compact occupied work and tile-local composition with the portable recipe. Promote a specialization only on
+  an equal-look measured win. Record active extents, schedule, bytes, upload/update peaks and time of trace,
+  resolve, compose, weather, lighting and shared consumers at each visible milestone. WP29 screens the
+  integrated release and WP30–31 retain their two-height 120 Hz qualification protocol. Neither a
+  reduced-resolution diagnostic nor a slow workstation capture establishes displayed cadence.
+
+The paused trial counted 1.33 million interval queries over sixteen sampled phases, including 410,630
+revisits to the same bin. The clean lean window bracket measured 2.047 ms for non-view cloud work alone. WP29 therefore needs a
+saving on both sides. Reuse an occupied-span list across successive steps instead of walking the candidate
+formations anew. For clear or fully occluded blocks use identity transport, retaining separate current
+surface stops only on mixed blocks. Cache near light-column work across adjacent published key pairs where
+the quadrature remains valid. Profile the far schedule separately because endpoint reuse increased its
+predicted work. Charge list construction, invalidation, shared draws and the complete update cycle. Keep the
+cheaper layout only if the moving valley and both GPU cost groups support it. [Measured work and rejected
+trials](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+
+**Visual delivery.** Each of WP37–39 ends with a playable launch and an unmarked T2 realtime take on both
+targets. The builder and independent reviewer each give the whole-view verdict first at normal player size,
+then use the specific yes/no list in DONE.json and original-pixel crops to name failures. The lead can run the
+same checkpoint and send the owner the clips asynchronously. The current cooked valley supplies the ridge, Sun
+and weather from the first package. SHOWCASE uses the qualified sky in the forest sightline through the
+existing WP27 dependency. Judge against shipped-game quality in words. The owner’s crop and recorded controls
+locate regressions.
+
+**Interfaces and decisions.** CLOUDS owns the change to how a seeded generation fills its support. Keep the
+C07 frame, unjittered motion and reset rules, C08 single application of optical depth and ordered transport,
+and C09 world-position/time, scale, fidelity and validity of queries. Preserve feature-off and shadow-only
+composition under C04. The visible erosion can be finer than a query at its declared scale. Represent support
+conservatively and keep visible and Sun material consistent at resolved footprints. All proposed work fits
+these interfaces. WP27 retains the existing owner decision on the finished sunset.
+
 #### Fair-weather renderer repair (WP28 and WP29)
 
-Keep the seed-39 field and the player's view of it. The four accepted pans at `628b0d2d3`
-are the appearance reference. The merged source at `b7da1313a` has review fixes for placed
+Keep seed 39, the replay cameras and the published field semantics. Apply the written forest-valley inspection to the current sky. The four November pans record an earlier decision. The merged source at `b7da1313a` has review fixes for placed
 clouds, their shadows and the column recipe. Its runtime digest starts with `a41ec2ed`, while
 the accepted digest starts with `a0ba7187`. Build on the merged source. The two Metal pans
 from the failed screen identify its starting appearance. The retained failure is on `build/clouds-wp26@b98fc4cac` and
@@ -1427,7 +1511,7 @@ density or lighting. Inside occupied tiles use a distance lower bound or max-den
 hierarchy built once per local profile, conservative under the formation transform, both
 keys, erosion and filtering. Select integration steps by footprint in occupied intervals,
 refine at the first silhouette and stop at opacity or the surface. Keep deck, placed bodies
-and near/far extinction in the same ordered transport. Start with the accepted interleave.
+and near/far extinction in the same ordered transport. Start the cost comparison with the WP38 dense-current control and its selected interleave.
 If dense tracing still dominates, a rotating 4×4 pattern in stable sky interiors budgets
 about 14,550 fresh rays per phase across that layer. Keep a denser pattern on uncovered
 edges and invalid history. Count the resulting rays and inspect the pan for phase shimmer
@@ -1440,7 +1524,7 @@ Move repeated secondary light marches into occupied light-space tiles where the 
 a gain. Retain the local forward optical depth, the depth through the bank that controls
 diffuse fill, and the distant Sun depth at the forward segment's endpoint. Each segment
 contributes once. Interpolate these quantities at lobe scale before applying the true Sun's
-RGB and view-dependent phase. At noon a valid coarse lookup can suffice. At grazing angles a
+RGB and view-dependent phase. At noon a coarse lookup is eligible only where the local exposed and sheltered lobes stay distinct. At grazing angles a
 thin illuminated shoulder and its sheltered neighbour at the same altitude must remain
 distinct as the Sun moves. Include refreshes of these tiles in the cloud account. WP27 can
 then change direct, higher-order and sky fill independently on the qualified density.
@@ -1469,11 +1553,11 @@ updates or a mismatched extent makes a bracket unusable. The archived failing me
 must still give a miss under the same accounting.
 Compare production arms after each slice and retain the counts, memory and before/after costs
 that explain the saving. WP29 screens the 2 m window against both limits under recorded load,
-replays the accepted noon pans on both targets and checks the held low Sun for loss of relief.
+replays the WP37–39 motion, noon and low-Sun inspections on both targets.
 A clear performance miss returns to the builder. The decisive 2 m window receipt comes from
 WP30 on the prebuilt repair and also counts toward WP17.7. WP31 takes the 40 m receipts.
 
-**Qualification (WP17).** Judge the repaired checkpoint against the owner-accepted seed-39
+**Qualification (WP17).** Judge the repaired checkpoint against the written forest-valley inspection in the seed-39
 player pans at both heights on Metal and portable Chrome, in real time at 1×. Give the
 whole-look verdict before examining crops. Then inspect the fixed gameplay views toward,
 across and away from the Sun at both heights. Record the repair's own digest and effective
@@ -1723,7 +1807,7 @@ changes the stripe and predict what the player will see after the correction.
 #### Sunset inspection (WP27)
 
 1. **Would you stop in the valley to watch this sunset?** The lead watches the unmarked held view
-   at player size and 1× on Metal and Chrome, beside the Burning Shores coastal sunset. Record
+   at player size and 1× on Metal and Chrome in the ordinary valley scene. Record
    yes or no and what first draws the eye. A lead who still sees a flat mauve mass or a horizontal
    stripe returns the candidate even if individual crops look good.
 2. Facing the Sun, do thin, irregular lips transmit the bright sky and catch a directional
@@ -1747,7 +1831,7 @@ yaw −90°, pitch 0° and solar hour 17.9. Retain the held take for comparison,
 the Sun. Run `sunset` and `showcase-sunset-sun` at their saved views with fair weather and
 repeat the latter with overcast. Keep the fair showcase camera for the twilight sequence. Match
 time, weather, exposure policy and camera on Metal and portable Chrome, with WP26’s TAAU,
-WorldLight and cloud shadows. Also replay the accepted fair pans at 2 m and 40 m on both targets
+WorldLight and cloud shadows. Also run the fair pans at 2 m and 40 m on both targets
 to check the daylight crowns, connected shoulders, banks and openings.
 
 On the sunset candidate, replay WP17.3’s fair 10° views toward, across and away from the Sun
@@ -3219,7 +3303,7 @@ and its form inputs, local-volume and occupancy construction, lighting and tempo
 code, and their production profile defaults. Thus a change to crown placement, lighting code or
 the default sampling schedule changes the digest even at identical resource sizes.
 
-For WP17.7 replay the accepted WP26 pans with their camera path and timing, seed, weather,
+For WP17.7 replay the valley pans with the WP26 camera path and timing, seed, weather,
 wind, Sun, target-specific scale and active effects (TAAU, WorldLight and cloud shadows).
 At each timed Metal extent, match the cloud recipe and effective sampling policy to the
 repaired player view there. Record the refresh pattern for stable interiors, uncovered edges
@@ -3711,12 +3795,12 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
 | Does the summed Sun-path product carry low-Sun relief with three local samples? | WP5 |
 | Does the Sun term give clouds their brightness and relief with nothing tuned, and if not, which constant moves? | WP3's stills, then WP5's at a low Sun; the builder records any constant it changed |
 | Does a far side at a low Sun stay dark enough under a plane held for the whole cloud? | WP5's stills at a 10° and a 4° Sun |
-| Does a cluster that rises through its base read as a cloud growing, and does a dying one fray before it subsides? | WP23's life strip from the model, then WP17.4's time-lapse |
+| Do connected crowns grow from the condensation base and dissipate locally, with stable surviving features? | WP23's life strip from the model, then WP17.4's time-lapse |
 | Do puffs hold up from the ground in the engine's own density and noise, as part XX's toy has them? | WP23's stills, before any GPU work ([risk 2](#risks)) |
 | Does a cluster read from 50 m and 100 m voxels keep its heaps, and does the edge of the weather volume show? | WP17.1's crops and WP17.3's horizon |
 | Do the parts of the weather volume, or the faces between them, show through a preset change at 60×? | WP17.6's sequence with the [published pair](#the-weather-volume) |
 | What does filling the weather volume cost a tick, and does the sky still hold the display's refresh with it? | WP24.5 records the pass and its largest fill in one frame at 1×, 8× and 60×; WP25's wind series decides |
-| Does heaped cloud keep a single edge as it rises and subsides between published keys at 60×? | WP17.8's motion sequences |
+| Does heaped cloud keep a single edge as its density evolves between published keys at 60×? | WP17.8's motion sequences |
 | What brings out the creases of a broad lobe under a high Sun, when a finer Sun march, a broader diffuse column and density probes do not? | [The noon-relief follow-up](#the-noon-relief-follow-up), after WP12, finds the cause by a control before any look |
 | Why does a beam below broken cloud stop reading as a shaft where it meets the mist, when the mist's depth, a local bank, the opening's width, the ground band's spacing and the diffuse solar term do not explain it? | [WP22](#the-broken-cloud-shaft-follow-up-wp22) finds the cause by a control before any look ([risk 15](#risks)) |
 | Does a far cloud read as cumulus on the map level that samples heaps it cannot resolve, and does its crossing into that level show? | WP3.2's crops for turrets; WP17.3's for puffs |

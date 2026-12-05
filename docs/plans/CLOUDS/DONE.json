@@ -2152,16 +2152,130 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP37",
+      "name": "A fair bank grows over the ridge without bobbing",
+      "status": "not_started",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
+      "items": [
+        {
+          "id": "WP37.1",
+          "statement": "The noon bank in the reported valley sightline has connected, sunlit billows and a steady condensation base on Mac",
+          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. Use the 40 m away view, seed 39, noon, 3\u00b0 pitch, zero wind, procedural fair weather and normal reconstruction. Hold at 1\u00d7, accelerate through the tagged bank\u2019s growth and decay, then turn the wind back on. (1) Is the bank readable as overlapping cloud with a shaded base, soft thin fringe and coherent sunward relief? (2) Do lower features stay at their world altitude while individual tops build and the margins dissolve? (3) Does horizontal drift carry that mass continuously past the ridge? (4) In a paused hold spanning the entire refresh pattern, does the contour stay still with no checker crawl? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP37.2",
+          "statement": "The noon bank in the reported valley sightline has connected, sunlit billows and a steady condensation base on portable Chrome WebGPU",
+          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. Use the 40 m away view, seed 39, noon, 3\u00b0 pitch, zero wind, procedural fair weather and normal reconstruction. Hold at 1\u00d7, accelerate through the tagged bank\u2019s growth and decay, then turn the wind back on. (1) Is the bank readable as overlapping cloud with a shaded base, soft thin fringe and coherent sunward relief? (2) Do lower features stay at their world altitude while individual tops build and the margins dissolve? (3) Does horizontal drift carry that mass continuously past the ridge? (4) In a paused hold spanning the entire refresh pattern, does the contour stay still with no checker crawl? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP37.3",
+          "statement": "The seeded field and its view and shadow readers share the anchored life on a published weather key.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "ask": "At site (0,2) follow the same generation through growth, maturity and decay with wind zero. Does an automated regression distinguish a fixed base and locally changing density from translating the whole profile by its life envelope? Does the submitted view use those keys, does the shade come from the same material, and do committed headless samples stay identical when the camera or history alone changes? Inspect the before/after aligned to the ridge, labelled source altitude and view settings, including a dense fresh trace as the control for apparent motion."
+        }
+      ]
+    },
+    {
+      "id": "WP38",
+      "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
+      "status": "not_started",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
+      "items": [
+        {
+          "id": "WP38.1",
+          "statement": "The fair and broken cloudscapes have distinct near, middle and distant structure and stand up to camera motion on Mac",
+          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. Run the 2 m and 40 m valley pans at gameplay scale, followed by a translating turn past a ridge and a cut to the opposite bearing. See the same route under broken weather, then settle back on the owner\u2019s bank. (1) Are several unequal sunward lobes and thin, translucent frays joined to a bank, with irregular blue openings and more distant ranks beyond? (2) Are edges quieter and smaller with distance, free of square cells, soft rectangular faces, stipple or regular spacing? (3) During the turn and the first frames after the cut, do edges remain attached at world depth, without a sampled grid sweeping the sky, doubled ridge, blur wake or pop at a level boundary? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP38.2",
+          "statement": "The fair and broken cloudscapes have distinct near, middle and distant structure and stand up to camera motion on portable Chrome WebGPU",
+          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. Run the 2 m and 40 m valley pans at gameplay scale, followed by a translating turn past a ridge and a cut to the opposite bearing. See the same route under broken weather, then settle back on the owner\u2019s bank. (1) Are several unequal sunward lobes and thin, translucent frays joined to a bank, with irregular blue openings and more distant ranks beyond? (2) Are edges quieter and smaller with distance, free of square cells, soft rectangular faces, stipple or regular spacing? (3) During the turn and the first frames after the cut, do edges remain attached at world depth, without a sampled grid sweeping the sky, doubled ridge, blur wake or pop at a level boundary? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP38.3",
+          "statement": "The chosen field and reconstruction fit the two devices and retain where the game finds cloud.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "ask": "On the seeded near, overlap and far rays and an adjacent opening, do the committed query, fresh view and Sun integration use compatible support, keys and metre-scale extinction? Show traces across recentering and a weather edit. Compare dense-current transport to production on the same rays and explain the first source of lost detail. Do conservative skips include both keys and the greatest displacement/filter reach, and does zero coverage still leave the sky clear? Review upload, residency, fresh rays, history rejections and named GPU times on each target."
+        }
+      ]
+    },
+    {
+      "id": "WP39",
+      "name": "Sunlight picks out crowns, rims and sheltered cores over the valley",
+      "status": "not_started",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
+      "items": [
+        {
+          "id": "WP39.1",
+          "statement": "The same sky has dimensional light at noon and low Sun, and darkens with the valley at sunset on Mac",
+          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. At ordinary exposure look toward, across and away from the Sun. Run noon, hold at 10\u00b0, then descend through sunset in fair and broken weather with the ridge and ground in frame. (1) Can you follow light from a warm exposed shoulder into a cooler recess, with the brightest thin rim on the side facing the low Sun? (2) Do thin edges transmit light while thick bodies retain depth, even at the same altitude? (3) Do the sky gaps, terrain shade, mist where present and cloud colour respond to the same Sun through the turn and descent? (4) Do highlights and edges hold in motion without bands, popping or a uniform halo? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP39.2",
+          "statement": "The same sky has dimensional light at noon and low Sun, and darkens with the valley at sunset on portable Chrome WebGPU",
+          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. At ordinary exposure look toward, across and away from the Sun. Run noon, hold at 10\u00b0, then descend through sunset in fair and broken weather with the ridge and ground in frame. (1) Can you follow light from a warm exposed shoulder into a cooler recess, with the brightest thin rim on the side facing the low Sun? (2) Do thin edges transmit light while thick bodies retain depth, even at the same altitude? (3) Do the sky gaps, terrain shade, mist where present and cloud colour respond to the same Sun through the turn and descent? (4) Do highlights and edges hold in motion without bands, popping or a uniform halo? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP39.3",
+          "statement": "Lighting and aerial perspective preserve the one shared optical path.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "ask": "On one exposed shoulder and its neighbouring recess, compare fixed-exposure current cloud light, cloud after aerial composition, and final display. Does the difference follow the Sun and path through the same density? Inspect the shadow-only receiver and the view/ground handover for single attenuation and ordered transport. Record the direct-light lookup and update cost alongside the whole view on both targets."
+        }
+      ]
+    },
+    {
       "id": "WP29",
-      "name": "The repaired fair sky keeps its crowns and clearings at gameplay cost",
+      "name": "The stable, detailed valley sky runs at gameplay cost",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "The four owner-accepted WP26 noon pans at 628b0d2d3 set the look. The held WP26 sunset is the low-Sun regression reference. The 1.00 ms all-cloud mean and 8.33 ms frame median apply to the release game.",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Apply the existing fair-weather 1.00 ms cloud and 8.33 ms frame budgets.",
       "items": [
         {
           "id": "WP29.1",
-          "statement": "The integrated release checkpoint is ready for fair-weather qualification. Its 2 m development screen accounts for view, compose and update work with the production settings.",
-          "inspect": "Compare the capture-off off/on/off arms at 67% in the 1920\u00d71080 Metal window with WorldLight, ordinary TAAU and cloud shadows. Do complete-cycle means, whole-frame medians and the recorded load show where the checkpoint stands against 1.00 ms and 8.33 ms? Charge shared scene work, resolve, dirty light tiles and update peaks under WP17.7. Compare fresh rays, occupied steps, coverage and bytes with the matched controls. Does the handoff identify the binary, content, form digest, ready runner and verified launch settings for both heights and extents? A marginal or load-contaminated screen goes to WP30 for the deciding 2 m bracket.",
+          "statement": "The release drawing the repaired field is ready for fair-weather qualification at both heights and extents.",
+          "inspect": "Would the cost-screen candidate still pass the running-scene inspection? Inspect the same release and effective settings used for the off/on/off capture-off 2 m development screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU and shadows. Charge the complete-cycle view, compose, updates and shared increments under WP17.7. Include load, peak updates, visited spans and bytes. Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights and extents? Carry a fitting screen forward. A marginal or load-contaminated screen goes to the quiet WP30 bracket. A confirmed clear miss still needs a repair.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2170,8 +2284,8 @@
         },
         {
           "id": "WP29.2",
-          "statement": "The repaired Metal and portable Chrome pans preserve the accepted fair sky, and the held low Sun retains directional light within a bank.",
-          "inspect": "Would the whole valley sky still pass for the one the owner accepted? Watch the four matched unmarked T2 realtime pans beside their WP26 counterparts at 1\u00d7. Do the main crown and its shaded base, the adjoining lower shoulder, and the uneven distant banks and sky gaps survive the turn at both heights? At the ridge, do disocclusion and translation keep a single edge with no history trail or halo? Replay the held 2 m sunset at matching exposure on both targets. Is the illuminated shoulder still distinct from the sheltered core and opening? Use the WP26 sunset as the regression floor. WP27 owns the sunset art direction.",
+          "statement": "The optimized renderer retains the repaired motion, bank structure and low-Sun depth on both targets.",
+          "inspect": "Would you take the unmarked moving valley sky for a shipped high-end game? Run the WP37 hold and lapse, both WP38 pans and the WP39 held low Sun on Metal and portable Chrome. Does the base hold while tufts develop, with connected shaded bodies, fine irregular edges and clear gaps? Do light direction and depth survive the turn, ridge reveal and sunset? Inspect original-size edges after the whole view. Supply the owner with a replay on this release.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2234,7 +2348,7 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [],
-      "quality_bar": "The four owner-accepted WP26 fair pans at 628b0d2d3 set the reference for crown relief, connected shoulders and clearings on both targets. Use Burning Shores for depth and Red Dead Redemption 2 for directional relief at a 10\u00b0 Sun. Apply the corresponding rows of DESIGN.md\u2019s Cloudscape inspection.",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Use the Cloudscape inspection at both eye heights through time-lapse and low Sun.",
       "items": [
         {
           "id": "WP17.10",
@@ -2248,8 +2362,8 @@
         },
         {
           "id": "WP17.7",
-          "statement": "The repaired fair sky preserves the accepted WP26 pans and the seeded field. Its fresh 67% Metal qualification passes the combined 1.00 ms cloud mean and 8.33 ms frame median at 2 m and 40 m in the comparison window and at full screen, with WorldLight and cloud shadows active. The full-screen runs hold 120 Hz by the presented-time rule.",
-          "inspect": "Would this whole sky pass in a shipped game beside the four accepted WP26 pans at 1\u00d7? Compare both heights on both targets at WP26\u2019s replay inputs, scale and active effects. Identify the accepted visual reference, the failed landed digest and the repaired production checkpoint. At each height, do the seeded far shoulder and opening appear where the model predicts? Inspect the backlit core, horizon, terrain edges and handover in motion. Compare the near heap, partly transmitting far shoulder, handover shoulder supplied by the neighbouring site, and clear neighbour with the independent view and Sun optical-depth reconstruction in DESIGN.md. Do the key, footprint, partial-transmission and allowance controls pass, including the doubled occupied amount? At each Metal height and extent, do the timed on arm and repaired player view share the repair digest, recipe, effective refresh patterns for interiors, uncovered edges and invalid history, and local light sample count? Verify mode, scale and effects in the quiet off/on/off receipts, with both game request and panel at 120 Hz for full screen. Do both off flanks fit? Do the three charged groups over complete cycles give a combined mean \u22641.00 ms and whole-frame median \u22648.33 ms with overlap counted once where known and serial charging elsewhere? For both full-screen heights and each triggered window bracket, export WP30\u201331\u2019s native traces and join OS drawable times to game submissions. Do the joins cover the marked interval in every arm, and do both cadence off flanks fit? Is the on arm\u2019s lost-refresh count at most the higher off count plus one, and its longest stall at most the longer off stall plus one refresh? Only then record the qualified digest for WP17.5.",
+          "statement": "The repaired fair sky passes the forest-showcase cloud inspection and preserves agreement with the seeded field. Its fresh 67% Metal qualification passes the combined 1.00 ms cloud mean and 8.33 ms frame median at 2 m and 40 m in the comparison window and at full screen, with WorldLight and cloud shadows active. The full-screen runs hold 120 Hz by the presented-time rule.",
+          "inspect": "Would this whole sky pass in a shipped game in ordinary valley play at 1\u00d7? Compare both heights on both targets at WP26\u2019s replay inputs, scale and active effects. Identify the production checkpoint, form digest and launch settings. At each height, do the seeded far shoulder and opening appear where the model predicts? Inspect the backlit core, horizon, terrain edges and handover in motion. Compare the near heap, partly transmitting far shoulder, handover shoulder supplied by the neighbouring site, and clear neighbour with the independent view and Sun optical-depth reconstruction in DESIGN.md. Do the key, footprint, partial-transmission and allowance controls pass, including the doubled occupied amount? At each Metal height and extent, do the timed on arm and repaired player view share the repair digest, recipe, effective refresh patterns for interiors, uncovered edges and invalid history, and local light sample count? Verify mode, scale and effects in the quiet off/on/off receipts, with both game request and panel at 120 Hz for full screen. Do both off flanks fit? Do the three charged groups over complete cycles give a combined mean \u22641.00 ms and whole-frame median \u22648.33 ms with overlap counted once where known and serial charging elsewhere? For both full-screen heights and each triggered window bracket, export WP30\u201331\u2019s native traces and join OS drawable times to game submissions. Do the joins cover the marked interval in every arm, and do both cadence off flanks fit? Is the on arm\u2019s lost-refresh count at most the higher off count plus one, and its longest stall at most the longer off stall plus one refresh? Only then record the qualified digest for WP17.5.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2269,7 +2383,7 @@
         {
           "id": "WP17.2",
           "statement": "The procedural noon and fair 10\u00b0 sky in Chrome retain Metal\u2019s form and directional light, with stable edges in ordinary motion.",
-          "inspect": "Would this fair-weather sky pass in a shipped high-end game from the valley floor? Watch the unmarked Chrome WebGPU 1\u00d7 pan and drift beside the accepted WP26 fair views. Compare WP17.1\u2019s six procedural noon views and WP17.3\u2019s three 10\u00b0 views across targets at matched weather, camera, time and placed share. Do the corresponding cloudscape rows pass at player size and in native crops? Do the paired clouds have the same heaps, directional relief and stable edges?",
+          "inspect": "Would this fair-weather sky pass in a shipped high-end game from the valley floor? Watch the unmarked Chrome WebGPU 1\u00d7 pan and drift at both valley heights. Compare WP17.1\u2019s six procedural noon views and WP17.3\u2019s three 10\u00b0 views across targets at matched weather, camera, time and placed share. Do the corresponding cloudscape rows pass at player size and in native crops? Do the paired clouds have the same heaps, directional relief and stable edges?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2334,12 +2448,12 @@
       "name": "A sunset candidate passes the valley inspections on Metal and Chrome",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "The coastal sunset in Horizon Forbidden West: Burning Shores (Nubis\u00b3 slide 188, upper left) sets the bar for a luminous opening, depth between banks and glowing edges against cool shadow. The Red Dead Redemption 2 riders scene sets the bar for modelling within a single cloud and light shared with the land. The owner judges whether the sunset is gorgeous after the lead judges the whole view. The four accepted WP26 pans set the fair noon reference. WP17\u2019s Low Sun inspection sets the fair 10\u00b0 reference on both targets.",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. At sunset the same Sun lights the airborne banks and the valley floor. A warm, luminous opening, deep cloud and a single ridge edge remain readable during the descent. WP27 retains the owner\u2019s sunset decision.",
       "items": [
         {
           "id": "WP32.1",
-          "statement": "The lead judges the held sunset gorgeous on Metal and Chrome. The same candidate passes the sunset inspection through twilight, preserves the accepted noon pans and WP17\u2019s fair 10\u00b0 relief, and retains field agreement wherever the stripe repair changes density or its reconstruction.",
-          "inspect": "Would you stop to watch this sunset from the valley floor? Record the lead\u2019s whole-look yes or no on both unmarked 1\u00d7 player clips. Compare the held 2 m view with WP26 at matched framing and exposure and with the shipped coastal scene. Apply DESIGN.md\u2019s Sunset inspection on both targets to the held view and turn, both fair sunset presets, showcase-sunset-sun in overcast, and its fair +3\u00b0 to \u22126\u00b0 descent with the cloud-off control. Do the luminous rims, warm flanks, cool recesses and separate low banks hold through the turn and descent? Compare the 2 m and 40 m noon pans with the approved clips. At fair 10\u00b0 on Metal and Chrome, do WP17\u2019s toward, across and away views pass the Low Sun row, including light direction across the procedural and placed overlap? If the stripe repair changes density or its reconstruction, do the predicted shoulder and opening and the affected WP17.7 view and Sun optical-depth comparisons pass at both heights? Match the candidate evidence to one checkpoint and digest.",
+          "statement": "The lead judges the held sunset gorgeous on Metal and Chrome. The same candidate passes the sunset inspection through twilight, passes the running noon inspection and WP17\u2019s fair 10\u00b0 relief, and retains field agreement wherever the stripe repair changes density or its reconstruction.",
+          "inspect": "Would you stop to watch this sunset from the valley floor? Record the lead\u2019s whole-look yes or no on both unmarked 1\u00d7 player clips. Hold the 2 m view at ordinary framing and exposure. Apply DESIGN.md\u2019s Sunset inspection on both targets to the held view and turn, both fair sunset presets, showcase-sunset-sun in overcast, and its fair +3\u00b0 to \u22126\u00b0 descent with the cloud-off control. Do the luminous rims, warm flanks, cool recesses and separate low banks hold through the turn and descent? Apply the WP37\u201338 inspection to both noon pans. At fair 10\u00b0 on Metal and Chrome, do WP17\u2019s toward, across and away views pass the Low Sun row, including light direction across the procedural and placed overlap? If the stripe repair changes density or its reconstruction, do the predicted shoulder and opening and the affected WP17.7 view and Sun optical-depth comparisons pass at both heights? Match the candidate evidence to one checkpoint and digest.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2431,7 +2545,7 @@
       "name": "The owner accepts a gorgeous sunset over the valley clouds",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "The coastal sunset in Horizon Forbidden West: Burning Shores (Nubis\u00b3 slide 188, upper left) sets the bar for a luminous opening, depth between banks and glowing edges against cool shadow. The Red Dead Redemption 2 riders scene sets the bar for modelling within a single cloud and light shared with the land. The owner judges whether the sunset is gorgeous after the lead judges the whole view. The four accepted WP26 pans set the fair noon reference. WP17\u2019s Low Sun inspection sets the fair 10\u00b0 reference on both targets.",
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. At sunset the same Sun lights the airborne banks and the valley floor. A warm, luminous opening, deep cloud and a single ridge edge remain readable during the descent. WP27 retains the owner\u2019s sunset decision.",
       "items": [
         {
           "id": "WP27.1",
