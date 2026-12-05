@@ -92,10 +92,16 @@ Run the existing release checks with WP34’s evidence folder.
 
 ## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed
 
-Resume from `e322f7618ec7` on `build/game-sdk` after SESSION WP9 lands. Pass the upper end of
-`Multiplayer::players` to each SESSION host, including the host in `TestMatch`. Start with WP5.4’s
-present guest, away guest and token return cases. The [builder handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)
-records the checkpoint and remaining [rehearsed and live match cases](DESIGN.md#wp5-proof-cases).
+Resume from `152d30ef68ab` on `build/game-sdk-4e173599`. Start with the two-seat rehearsal and drive
+WP5.4's present guest, away guest and token return through the public match harness and standard lobby.
+Use the game factory specified in [R6](DESIGN.md#r6-tests-and-errors). In the WP5.1 match-world tests,
+exercise host and peer frame callbacks with a counter captured at registration. Drawing an extra host
+picture must leave the peer's counter at its own count.
+
+For WP5.10–WP5.12 implement and track `scripts/sdk_crowd_match.py` with the installed tool's
+`windowed`, `serve` and `template` proof runs. Write run records and captures to
+`.orchestrate/evidence/GAME-SDK/WP5/`. The [builder handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)
+records the checkpoint results and remaining [rehearsed and live match cases](DESIGN.md#wp5-proof-cases).
 
 ## WP31 A game's tools work in a match, and set its network conditions
 

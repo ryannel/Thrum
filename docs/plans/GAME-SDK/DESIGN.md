@@ -2062,7 +2062,7 @@ panel, the Chrome page and parameter files work as they do today, and the profil
   installs the fixtures; checks the content; runs every startup check; gives each saved resource its fixture
   or its `Default`, since a test reads and writes no real storage; and enters the first scene. The first
   failure is the error it returns. No tick has been stepped when it returns. A match takes the same
-  fixtures: `test_setup()` ends in `start()` or in `start_match()`.
+  fixture calls through `TestMatch::setup(game)` ([R6](#r6-tests-and-errors)).
 - **A test can tell "not there" from "not yet".** Lookups return a `thrum::Result` whose error says which: a
   join still waiting for its tick, a player with no character, an entity that is gone.
 - **What a test changes, it changes between ticks**, and it has landed when the call returns. `game.run(rule)`
@@ -2120,9 +2120,12 @@ panel, the Chrome page and parameter files work as they do today, and the profil
     no key.
   - Hover, hit boxes, a press that slides off its control, touch and the focused style need a layout. They
     are `GAME-UI`'s, and are proved through the window on each target.
-- **`game().test_match()`** is a host and its peers in one process, each with a world of its own, stepped in
-  simulated time over `SESSION`'s rehearsal. It proves a late join, a slow peer, a choice made twice and a
-  dropped link, in 2D and in 3D.
+- **`TestMatch::new(game)`** takes the game's ordinary `fn() -> Game`. The harness calls it once to build
+  the host and again for each new peer world created by `join(link)`. Each call registers fresh rule and
+  frame callbacks, so the mutable state a callback captures when registered belongs to that world.
+  The worlds step in simulated time over SESSION's rehearsal. A late join installs the host's confirmed
+  baseline in the new peer. Baseline repair on an existing machine uses its compiled program and preserves
+  its local screen and slots.
 - **A recording** is the input a run admitted, with the game's seed, the scene it started in and the value
   each saved resource started with. A profile read before the first tick, which is a lone player's and a
   host's, is such a value and is held the same way, so a run replays alike on a device with another unlock
@@ -2221,7 +2224,7 @@ does not guess one (K10). [The core](#the-core) says what each means and what al
 `Rot3` R2 · `Save` R1 · `Saves` R4 · `SaveStatus` R4 · `Saving` R3 · `Scene` R1 · `Scenes` R3 · `Screen` R4 ·
 `Seconds` R2 · `Session` R4 · `Settings` R1 · `Shape2d` R5 · `Shown` R4 · `Side` R2 · `Single` R3 · `Sky` R5 ·
 `Slot` R1 · `Space2d` R3 · `Spawn` R3 · `Sprite` R5 · `Stick` R2 · `SunAngle` R5 · `Swept` R3 · `Tally` R3 · `TestGame` R6 · `TestMatch` R6 ·
-`TestScreen` R6 · `TestSetup` R6 · `Text` R2 · `Tick` R3 · `TickNumber` R2 · `Tile` R3 · `Tilemap` R3 ·
+`TestMatchSetup` R6 · `TestScreen` R6 · `TestSetup` R6 · `Text` R2 · `Tick` R3 · `TickNumber` R2 · `Tile` R3 · `Tilemap` R3 ·
 `Tileset` R1 · `Timer` R2 · `Touch` R1 · `Transform2d` R2 · `Transform3d` R2 · `Ui` R5 · `Vec2` R2 · `Vec3` R2 · `With` R3 ·
 `WithDisabled` R3 · `Without` R3
 
@@ -2239,7 +2242,7 @@ Game::new("Skylark")
     .multiplayer(Multiplayer::players(1..=4))  .lobby(Lobby::standard().starts(Arena))
     .max_entities(n)  .tick_rate(hz)
     .run() -> thrum::Result
-    .test() | .test_in(scene) | .test_setup() | .test_match()      // R6
+    .test() | .test_in(scene) | .test_setup()      // R6
 
 // A scene function: fn level(scene: &mut Scene<Level>). Each line is a place in the written order.
 scene.resource(value)  .on_enter(f)  .on_exit(f)  .rules((..))  .add(part)
@@ -2650,10 +2653,13 @@ pub mod meshes  { pub const ROCK: MeshAsset = MeshAsset::new("meshes/rock"); }
 ### R6. Tests, and errors
 
 ```rust
-game().test() | .test_in(scene) -> thrum::Result<TestGame>          .test_match() -> thrum::Result<TestMatch>
+game().test() | .test_in(scene) -> thrum::Result<TestGame>
 game().test_setup() .in_scene(s) .with_content(name, record) .with_saved(value) .with_save(slot, save)
-      .with_profile(value) .seed(n) .start() | .start_match() | .start_match_with_no_window()
-      // a match takes the same fixtures, and `with_save` is what its host's slot holds
+      .with_profile(value) .seed(n) .start() -> thrum::Result<TestGame>
+TestMatch::new(game: fn() -> Game) -> thrum::Result<TestMatch>      // TestMatch::setup(game).start_match()
+TestMatch::setup(game: fn() -> Game) -> TestMatchSetup
+      // same fixture calls as test_setup(), then start_match() or start_match_with_no_window()
+      // either start returns thrum::Result<TestMatch>
 test_id::<T>("yard"):  the Id of a record a test adds with `with_content`, for a test and nowhere else;
       starting fails where no fixture and no file has that name.  `with_save` and `with_profile` take any
       type of the save's chain, so a test restores an old version
@@ -2685,6 +2691,11 @@ thrum::Result<T>, thrum::Error:  one error enum, each variant with a stable code
 | `TestMatch::join(link)` | `thrum::Result<Peer>` | A full refusal from SESSION at Hello returns the match-full error. An admitted join returns its peer |
 | `peer(p).my_character()` | `thrum::Result<Entity>` | `character`'s errors, or the peer is still loading the world |
 | `peer(p).my_player()` | `thrum::Result<Player>` | Returns an error while the peer is still loading the world. Once loaded, it returns that screen's player, even between wreck and relaunch |
+
+Both starts give the `TestMatch` the factory to use for later joins. Content fixtures are
+available to every world. The host starts with the configured scene, seed and saved resources. Its
+`with_save` and `with_profile` fixtures belong to its own slots. A guest brings its own profile on its
+link and receives shared world state through SESSION's baseline.
 
 `TestMatch` has `host()` and `peer(p)`, each with a `TestGame`'s calls and `shown::<Pose2d>(e)` or
 `shown::<Pose3d>(e)`, the pose that machine's screen shows; `join(Link::delayed(millis(120)))`,
@@ -5374,9 +5385,11 @@ so the host, the friend's machine and a replay agree ([seats](#5-players-actions
 A match is proved in one process, in simulated time, with a slow link:
 
 ```rust
+use thrum::TestMatch;
+
 #[test]
 fn a_late_joiner_gets_a_hero_that_answers_at_once() -> thrum::Result {
-    let mut table = game().test_match()?; // a host and its peers, each with a world of its own
+    let mut table = TestMatch::new(game)?;
     table.host().start()?; // presses *Start*, so the lobby enters the scene it `starts`
     table.step_for(seconds(5))?;
 
@@ -6128,7 +6141,7 @@ first work package that has everything it uses, so no item waits on a later one.
   to find it in their slot though they stepped no tick that changed it; a guest who returns after the grace
   and joins as a new stay with what their slot held; a value that fails `validate`, landing as the default
   on every machine; no slot written for another seat's player or for a bot; and the digests equal
-  throughout. **`continues`:** a host's lobby given a save by `test_setup()..start_match()`, where
+  throughout. **`continues`:** a host's lobby given a save by `TestMatch::setup(game).with_save(slot, save).start_match()`, where
   *Continue* enters the scene with the save restored on the host and on a guest who joined the lobby, and
   *Start* from the same lobby enters it afresh; with `continues_with`, a save made in region B continued
   from a lobby whose `starts` names region A, which enters region B on every machine and passes a scene's

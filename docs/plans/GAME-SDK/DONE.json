@@ -1557,7 +1557,7 @@
         {
           "id": "WP5.10",
           "statement": "An outside game runs the same crowd rules solo and in a ticketed match. A Mac player hosts through the standard lobby and Chrome and a second Mac process join. Each player\u2019s input moves their own hero, a late join sees the current wave, and all three agree on roster, hero positions and digest at a common confirmed tick. Record the ticketed join, the three traces and fixed T2 submissions of play on Mac and Chrome.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py windowed",
+          "check": "python3 scripts/sdk_crowd_match.py windowed",
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
@@ -1568,7 +1568,7 @@
         {
           "id": "WP5.11",
           "statement": "The same game runs under thrum serve on the Mac with the renderer, window and GPU crates absent from the host\u2019s runtime graph. Chrome and a second Mac process join its ticket. With a valid host save and empty Chrome storage the lowest seat can Continue and all three processes reach the saved state. With an empty slot or newer-version file, the host explains which it found, the lobby offers Start alone, and the lowest seat starts fresh play. Compare the three confirmed digests.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py serve",
+          "check": "python3 scripts/sdk_crowd_match.py serve",
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "open",
@@ -1579,7 +1579,7 @@
         {
           "id": "WP5.12",
           "statement": "An installed tool generates the multiplayer template outside the checkout. The generated game checks, builds and tests as written. The book\u2019s multiplayer chapter teaches starting alone, hosting and joining by ticket with the same rules, explains what is predicted locally, and its commands and code compile against the public SDK.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP5/crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
+          "check": "python3 scripts/sdk_crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
