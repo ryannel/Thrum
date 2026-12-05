@@ -108,10 +108,19 @@ exposure through quantization. Keep WP24 and WP25 independently selectable for A
 
 ## WP25 Distant scatter stays steady in the held Chrome view
 
-Use the [consecutive Chrome crops](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
-and ATMOSPHERE WP22's corrected full-rate lighting. Trace the first differing stage with the shell's records,
-resolve the flecks and hand the matched Chrome and Portable controls to APPLE-TILE WP18.
-[Temporal comparison](DESIGN.md#temporal-stability-of-distant-scatter-in-chrome-wp25)
+Start from the [latest failed review](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md) of
+`build/apple-presentation-4677b76c`. Both older items passed on that shader. Keep its selector,
+stage taps and target recipes. Replace the held-RGB path in the portable resolve.
+
+1. Reproduce the inclined pole, adjacent post and light at the depth step at both draw scales.
+   Add the two item cases to the browser checker. First show they fail on the reviewed shader for
+   the same exposed and vacated pixels with valid history.
+2. Get WP25.3 green with reprojection and per-surface depth rejection, then WP25.4 with independent
+   shading rejection. Run both while rebuilding thin-feature coverage. Use the matched central and
+   right ridge crops as the positive control throughout.
+3. On the same build, close WP25.1 with the stage and cost pair and WP25.2 with the authored-rate
+   held days and flythroughs. Hand the selectable candidate to APPLE-TILE WP18 ahead of SHOWCASE WP8.
+   [Resolve and proof cases](DESIGN.md#temporal-stability-of-distant-scatter-in-chrome-wp25)
 
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 

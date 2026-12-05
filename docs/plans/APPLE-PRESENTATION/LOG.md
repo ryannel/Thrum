@@ -964,3 +964,15 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Eleven hardware fixtures cleared all exposed pixels at first reveal, and four translating
   light controls matched stock at both scales. The capture-off cost pair was under shared load.
   [Retake evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/second-repair/README.md)
+
+- 2026-12-05 WP25 diagnosis. The held ridge passed review, but stale history left a pole outline and
+  a moving light’s colour on the wall. Keep one package and prove visibility and shading rejection
+  before accumulating thin-feature coverage. [Review history and GPU readbacks](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/diagnosis.md)
+- WP25.1 previously asked where the flecks arose. Carry its accepted scene/shell and WP22 findings
+  forward and compare the replacement resolve at both ridge groups with its capture-off cost.
+- WP25.2 previously named two ticks. Keep the whole-view look and flythrough, and judge the central
+  and right groups over the multi-submission reversals in two authored-rate takes.
+- WP25.3 adds the missing first-reveal proof, from the broad square through the inclined pole and
+  the same-depth adjacent post. WP25.4 adds D3.3c’s moving-light behaviour on continuous receivers
+  and at a depth step. Run both small hardware cases before tuning the ridge and retain them for
+  the final candidate. [Revised proof order](DESIGN.md#temporal-stability-of-distant-scatter-in-chrome-wp25)

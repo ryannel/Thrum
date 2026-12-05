@@ -1534,9 +1534,9 @@
       "items": [
         {
           "id": "WP25.1",
-          "statement": "Matched Chrome controls locate the first stage that produces or removes the recurring bright flecks. Record: consecutive current-input, reconstructed and submitted frames with the shell and accepted-history identities.",
+          "statement": "The selectable portable resolve corrects the undersampled ridge at reconstruction and follows the WP22 dawn and dusk inputs. Record: matched Chrome stages and a capture-off cost pair.",
           "target": "chrome-webgpu",
-          "ask": "At the patches near ticks 964 and 968, do paired arms at the same scale, jitter and history distinguish scene lighting, reconstruction and a skipped or mismatched shell submission? Does the evidence establish which correction clears the flecks? For each low-Sun jump WP22 traced to presentation, do the repaired output and consecutive input pair now show the same continuous transition on the affected rows?",
+          "ask": "On identical scene input at the central and right ridge groups, do current and spatial-only samples show jitter variation, and do candidate-off/on reconstructions and submitted SDR locate the correction before display? Match extent, jitter, exposure and accepted predecessor at ticks 964 and 968 using the established shell records. Do consecutive dawn and dusk input/output pairs follow WP22 lighting? Does the paired record identify the candidate, pass and whole-frame cost under the recorded load?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "pass",
@@ -1544,13 +1544,31 @@
         },
         {
           "id": "WP25.2",
-          "statement": "The corrected Chrome held day resolves the distant scatter without recurring square flashes. Record: hardware Chrome T2 realtime at the authored rate and matching Portable Metal controls.",
+          "statement": "Distant scatter keeps its silhouette across the held Chrome ridge as the authored light moves. Record: two hardware Chrome T2 realtime held days, Portable Metal controls and the moving-camera excerpt on both targets.",
           "target": "chrome-webgpu",
-          "inspect": "1. At player size and 1\u00d7, does the landscape remain steady as low light crosses the scatter? 2. In consecutive native crops around ticks 964 and 968, do the dark objects keep their silhouettes as the light moves? 3. Do the same objects remain visible on both portable rows and do moving balloon edges stay sharp without a trail in the flythrough excerpt?",
+          "inspect": "1. At player size and recorded 1\u00d7 speed, would the whole held-day landscape pass for the stable distant detail in Red Dead Redemption 2? 2. In both takes, do the central and far-right groups stay distinct from the hillside without a square flaring, fading away and returning across consecutive submissions at ticks 954\u2013981, including 964 and 968? Inspect native crops at half and native draw scales, using the matched controls. 3. On Portable Metal do the same groups dim with the terrain, and in both flythroughs at ticks 1109\u20131120 do the balloons keep a single contour and attached basket?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
+        },
+        {
+          "id": "WP25.3",
+          "statement": "A newly uncovered stationary wall shows its current colour on first reveal and the next eight submissions with valid history, for the broad, 2 \u00d7 2, upright, beam, diagonal, 1:4 inclined and adjacent-post occluders. Record: hardware Chrome production resolve at half and native draw scales over the full jitter cycle, with the old foreground visible before removal and every exposed pixel checked.",
+          "target": "chrome-webgpu",
+          "check": "node scripts/check_v1_browser.mjs --case taau-reveal",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP25.4",
+          "statement": "The translating light illuminates its current footprint and leaves neutral receivers at their current colour on the flat, incline, depth step and corner, including while the light is still moving. Record: hardware Chrome production resolve at half and native draw scales, with exposure fixed and all vacated pixels outside current filter support checked before reset.",
+          "target": "chrome-webgpu",
+          "check": "node scripts/check_v1_browser.mjs --case taau-light",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 3,

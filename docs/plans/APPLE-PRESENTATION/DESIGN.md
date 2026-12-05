@@ -698,23 +698,104 @@ Deliver the internal selection and the revised operator specification for APPLE-
 
 ### Temporal stability of distant scatter in Chrome (WP25)
 
-Use the ordinary hardware Chrome held day around ticks 964 and 968. Compare identical receiver patches in
-successive submitted frames at native resolution. Reconcile the checkpoint's mixed sky/geometry TAAU
-filter first. Match extent, render scale, jitter, exposure, current and accepted history identities in
-each diagnostic arm. Compare scene colour before reconstruction, reconstructed colour and submitted SDR
-on the same Chrome row. Use a spatial-only or history-disabled arm and the same view on Portable Metal to
-distinguish undersampled scene detail, a temporal filter error and an invalid history handoff. Check the
-shell's acquisition, skip and submission records against the history the renderer used. Match by route
-time on different targets and by submission within each target.
+In the held day the player should see the small groups below the ridge dim with the terrain. When a
+prop disappears the exposed wall should show immediately. Light moving over that wall should travel
+with its source, including where two surfaces meet. These cues exercise one portable TAAU resolve.
 
-Use the reviewed lighting and SDR selections for the final comparison. If they already clear the flecks,
-deliver the isolating pair. Otherwise correct the first failing stage with its owner. APPLE-PRESENTATION
-owns sample support, rejection and reconstruction. PLATFORM-RUNTIME-WEB owns shell input and submission
-identity. If the controls show a shell fault, WP25 may correct the handoff within the existing
-[WebShell contract](../PLATFORM-RUNTIME-WEB/DESIGN.md#shell-design) and record the fix in both logs.
-Also resolve any dawn or dusk jump WP22 isolates to presentation using its matched input/output pair.
-Retain resolved fine scatter and a moving balloon's clean silhouette. Record any added pass cost under load.
-[Consecutive release crops and clocks](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
+**What the paired frames establish.** At half draw scale the bright samples at ticks 964 and 968
+already occur in jittered scene colour and in the spatial-only arm. The shell presented both, using
+the correct submitted predecessors. WP22 traced the broad dawn and dusk steps to scene lighting.
+On the reviewed branch the held view passes, including the farther right group at native draw scale.
+Its stationary path can nevertheless bypass ordinary depth rejection, load last frame's RGB at the
+same output pixel and retain 97% after rescaling by median neighbourhood luminance. Three successive
+depth hits and a connected line search miss an inclined pole. A surviving post can supply the same
+nearest depth. Multiplying RGB by one number preserves the hue of a light that has gone. A held
+camera establishes neither surface correspondence nor constant shading. [Matched stages and counterexamples](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
+
+**Portable resolve.** Use jittered temporal supersampling with separate tests for visibility and
+shading, and a bounded estimate of thin-feature coverage. AMD's portable upscaler separates depth
+clip, shading change and accumulation. Epic's TSR estimates partial coverage to stabilize thin detail.
+The following adaptation uses Thrum's C07 inputs and provider-private history in the existing pass.
+[AMD FSR 3.1 upscaler](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/)
+· [Epic TSR thin geometry detection](https://dev.epicgames.com/documentation/en-us/unreal-engine/thin-geometry-detection-with-temporal-super-resolution)
+
+1. **Establish correspondence before filtering history.** Start from the ordinary TAAU path. Use the
+   accepted sample's jitter, extents, transforms and storage scale. Motion maps current to previous in
+   current draw pixels over the actual accepted interval. Convert it separately for output colour
+   and jittered draw-depth grids. At an edge, associate each contributing colour sample with its own
+   surface's motion and expected previous-view linear depth. Use nearest-surface velocity dilation
+   to detect foreground motion or disagreement. Test the reprojected taps before interpolation can
+   mix a rejected foreground into an accepted background. On a continuous slope compare projected
+   plane depth. At a break, weight only corresponding taps and account for their share of the
+   footprint. Mixed colour history without separable depth support is unsafe. Reset/reject, outside-view
+   coordinates, reactive invalidity and newly uncovered surfaces use current spatial reconstruction
+   for the unsupported contribution. A held view goes through the same tests.
+2. **Reject lighting change independently at each validated surface.** Bring the accepted colour
+   into current storage units. Compare it with the current depth-compatible neighbourhood in
+   luminance *and* chroma (for example YCoCg). Use the neighbourhood's low-frequency colour change
+   to reduce history confidence and rectify surviving colour to its current range. A neutral patch
+   constrains chroma to neutral even beside a depth step and with zero velocity and reactive mask.
+   A coherent dimming can retain sample support while its radiance follows the current light.
+3. **Accumulate coverage only where the current footprint supports fine detail.** Estimate front
+   and back coverage from the jittered samples' spatial weights and compatible depths. Reproject a
+   bounded coverage fraction or confidence and update it from each accepted phase. A centre tap can
+   miss while adjoining taps support the same thin feature. In that case the fraction can stabilize
+   the edge, using current compatible colours for the two contributions. For example, with current
+   front and back colours F and B and validated foreground fraction c, resolve cF + (1−c)B.
+   If a whole footprint reveals the blue wall, only B has support and the result is B on first
+   reveal. If both surfaces return to neutral, any c yields neutral. Keep the two validity tests
+   effective at every blend weight, including on pixels with zero object motion. A one-sample raster
+   cannot distinguish a wholly unsampled feature from a removed one. Use the jitter-aware spatial
+   estimate there. Accumulation cannot override a visibility veto or restore discarded chroma. Keep
+   the existing mixed sky/geometry bound. Tune footprint and confidence with both rejection probes
+   active and the whole ridge visible.
+
+Use the current draw neighbourhood and prepared GPU history first. At 1280 × 720 output the resolve
+runs 921,600 times per submission even at half draw scale. Reuse its depth, motion and colour taps.
+Each extra four-byte output history channel would cost about 7 MiB for two sides plus a read and a
+write per output pixel. Measure any extra gathers, storage or passes with capture off against the
+candidate-off arm at the same extent and load. Keep the candidate independently selectable for
+APPLE-TILE WP18. The pass reads the existing C07 contract and advances private history with the
+accepted submission. WP18 owns shipping selection and exact-reference updates.
+[Retake and baseline ownership](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+
+**Proof order.** Use the same candidate in the small GPU cases and the game. First reproduce the two
+failures on the reviewed shader. Promote the review's procedural inputs to the checkout for the two
+item checks. Run the production resolve on hardware Chrome, with its normal private history and
+selector, at 32 × 32 draw into 32 × 32 and 64 × 64 output. The small raster is sufficient to expose
+WebGPU jitter, depth sampling and fp16 colour history. Keep stock and current-only comparison arms.
+A final forced reset explains residue. All acceptance readings precede that reset. Check the
+candidate's selector and shader identity against the game build, and make each check fail for a
+missing case, fallback adapter, missing sample or wrong output. A clean stock arm alone would pass
+both synthetic scenes and still flash in the game.
+
+- Remove the opaque red occluder from the blue wall after warming through the 32-phase jitter cycle.
+  Cover the broad square, 2 × 2, upright, beam, diagonals, one-pixel 1:4 incline and the upright beside
+  a surviving post at the same depth. Establish visible foreground before removal. On the first
+  reveal and through the following eight submissions, score the whole exposed region against the
+  current wall colour, including ends and pixels adjacent to the surviving post. Verify the post in
+  depth while its colour matches the wall. The retained case removes the incline at frame 39. [Pole inputs](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review/current/pole.mjs)
+  · [Broad and thin controls](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review/current/reveal.mjs)
+- Translate the soft coloured light over neutral flat and inclined receivers and across the stationary
+  depth step. Include the warm and cool corner controls. Check the lit footprint moves as authored and
+  the vacated region returns to the current neutral RGB as soon as the light and its spatial filter
+  leave it. Read the vacated region on consecutive submissions while the light is still on screen and
+  after it exits. Score the neutral region, allowing storage rounding. Comparing whole-image hashes
+  to stock would also penalize valid reconstruction inside the moving light.
+  [Light inputs and per-frame readings](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review/current/fixture-readings.json)
+  · [Runnable light scenes](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review/current/lit-edge.mjs)
+
+Then use the fixed, matched Chrome stage capture as the fast positive control for scatter. Check
+current input, spatial-only, candidate-off/on reconstruction and submitted SDR at the central and
+right groups. Match route time, jitter, extent, exposure and predecessor across arms. The existing
+shell and WP22 isolation records establish attribution. Reopen them only if those identities or
+input stages differ. For the visual decision, use two ordinary governed hardware Chrome T2 realtime
+held days at the authored solar rate. Inspect the entire ridge in submission order, including ticks
+954–981, at player size and 1×. Record extent, jitter phase and accepted intervals in each take.
+Use native and half-scale controls if the governor does not visit both in that window. Compare the
+Portable Metal held view at matched route time, the balloon flythrough on both targets and the
+WP22 dawn/dusk transitions. The ordinary output decides whether the thin detail remains legible.
+[Retake recipes and stage captures](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/second-repair/README.md)
 
 ### The governor's knobs and state (WP7)
 
