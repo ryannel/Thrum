@@ -4714,6 +4714,32 @@
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 4 Must Fix find",
         "at": "2026-11-30T06:21:36Z"
+      },
+      "ready_for_review": {
+        "commit": "52df1be04412bc588a8ea09b32896088f16e694c",
+        "checked": "a544796e1bf8bd5ca79a0c211178b38247a82997",
+        "at": "2026-12-05T18:00:12Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 778175,
+          "cached": 40808704,
+          "output": 55886,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 778175,
+          "cached": 40808704,
+          "output": 55886,
+          "turns": 3
+        }
       }
     },
     "WP31": {
