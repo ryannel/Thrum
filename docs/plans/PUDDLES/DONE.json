@@ -807,8 +807,8 @@
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_controls_gpu && node scripts/check_water_browser.mjs --case rain-controls",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp71-live-control-witnesses",
           "verdict": "",
           "review": ""
         },
