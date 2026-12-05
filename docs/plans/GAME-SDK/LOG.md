@@ -1601,3 +1601,7 @@
   but the shape guard rejects a new entry without a planned item that names it. A planner can approve that
   admission or recognize the existing named checks. The combined Mac log at `d66cab5db` shows 23 passes
   in the existing rehearsal suite. [Result](../../../.orchestrate/evidence/GAME-SDK/WP5/post-profile-mac-items.log)
+- WP5.10 target proof. The outside crowd played solo and was hosted in the Mac lobby. A second Mac and Chrome
+  joined it by ticket in Wave 22, and each moved its own hero. At confirmed tick 15340 all three reported the
+  same positions and digest `c067a2c667167cfb`. The fixed Mac capture replayed that exact endpoint and Chrome's
+  fixed submission was checked against its own witness. [Three traces and captures](../../../.orchestrate/evidence/GAME-SDK/WP5/warm-windowed/proof.md)
