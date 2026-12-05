@@ -36,8 +36,8 @@
           "statement": "The fine ground remains queryable across a tile level change, and the changed tile supplies invalid correspondence to reconstruction.",
           "target": "mac-metal",
           "ask": "Compare ground and SIM-3D contacts at the riverbed, both banks and the shared tile edge before and after the level change. Do they stay on the pinned fine triangles, does the drawn bank retain its contour, and do both queries miss just outside the valley? For the tile that actually refines and coarsens, does each changed submission deliver invalid history to reconstruction, with rigid history available again on the next submitted view of the same surface?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/survey-rock/WP1.3.md",
           "verdict": "",
           "review": ""
         },
