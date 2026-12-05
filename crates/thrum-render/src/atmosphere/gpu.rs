@@ -69,6 +69,45 @@ impl Clone for OverlayWrite {
     }
 }
 
+/// Bound the angular error of the resident aerial transport near the horizon.
+/// A regular five-minute day moves 0.08 degrees over four 60 Hz submissions,
+/// below the bound. Fast authored light can exceed it in a single submission.
+/// The test spans both endpoints so it also catches a leap across the band.
+fn aerial_sun_stale(resident: [f32; 3], live: [f32; 3]) -> bool {
+    const LOWER: f32 = -0.173_648_18; // -10 degrees, the chart's tight twilight band.
+    const UPPER: f32 = 0.104_528_464; // +6 degrees.
+    const MAX_TANGENT: f32 = 0.001_745_331; // 0.1 degree.
+    let a = glam::Vec3::from_array(resident);
+    let b = glam::Vec3::from_array(live);
+    if a.y.min(b.y) > UPPER || a.y.max(b.y) < LOWER {
+        return false;
+    }
+    let dot = a.dot(b);
+    dot <= 0.0 || a.cross(b).length_squared() > (dot * MAX_TANGENT).powi(2)
+}
+
+#[cfg(test)]
+mod sun_freshness {
+    use super::aerial_sun_stale;
+
+    #[test]
+    fn held_aerial_transport_rebuilds_at_the_fast_low_sun_rate() {
+        let direction = |degrees: f32| {
+            let (y, x) = degrees.to_radians().sin_cos();
+            [x, y, 0.0]
+        };
+        let resident = direction(3.0);
+        assert!(!aerial_sun_stale(resident, resident));
+        assert!(!aerial_sun_stale(resident, direction(3.08)));
+        assert!(aerial_sun_stale(resident, direction(3.21)));
+        assert!(aerial_sun_stale(resident, direction(2.79)));
+        assert!(aerial_sun_stale(direction(5.95), direction(6.16)));
+        assert!(aerial_sun_stale(direction(-10.11), direction(-9.9)));
+        assert!(!aerial_sun_stale(direction(13.0), direction(13.21)));
+        assert!(!aerial_sun_stale(direction(-16.0), direction(-16.21)));
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct AtmospherePrepared {
     frame: AtmosphereFrame,
@@ -115,6 +154,7 @@ pub(crate) struct AtmospherePrepared {
     sky_dependencies: [u32; 4],
     diffuse_dependencies: [u32; 4],
     aerial_dependencies: [[u32; 4]; 5],
+    resident_aerial_sun: [f32; 3],
     pending_aerial_dependencies: [[u32; 4]; 5],
     aerial_sky_dirty: bool,
     aerial_quality: crate::contribution::QualitySettings,
@@ -437,6 +477,7 @@ impl AtmospherePrepared {
             sky_dependencies: [0; 4],
             diffuse_dependencies: [0; 4],
             aerial_dependencies: [[0; 4]; 5],
+            resident_aerial_sun: frame.toward_sun,
             pending_aerial_dependencies: [[0; 4]; 5],
             aerial_sky_dirty: false,
             aerial_quality: crate::contribution::QualitySettings::new(vec![
@@ -611,7 +652,10 @@ impl AtmospherePrepared {
             self.aerial_sky_dirty || self.pending_aerial_dependencies != self.aerial_dependencies;
         let age = self.aerial_age.saturating_add(1);
         let cadence = self.aerial_quality.knobs()[0].value;
-        if self.validity & AERIAL_VALID == 0 || (dirty && (age >= cadence || view.history_reset()))
+        let solar_stale = view.low_sun_continuity()
+            && aerial_sun_stale(self.resident_aerial_sun, frame.toward_sun);
+        if self.validity & AERIAL_VALID == 0
+            || (dirty && (age >= cadence || view.history_reset() || solar_stale))
         {
             self.validity &= !AERIAL_VALID;
             self.pending_aerial_age = 0;
@@ -676,6 +720,7 @@ impl AtmospherePrepared {
         self.pending_charts = [self.plan_charts(false), self.plan_charts(true)];
         if self.validity & AERIAL_VALID == 0 {
             self.aerial_dependencies = self.pending_aerial_dependencies;
+            self.resident_aerial_sun = self.frame.toward_sun;
             self.aerial_sky_dirty = false;
         }
         self.aerial_age = self.pending_aerial_age;

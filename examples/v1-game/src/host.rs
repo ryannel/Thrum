@@ -123,8 +123,8 @@ pub struct GameSetup {
     pub display_overlay: DisplayOverlay,
     /// Opt in to the exit’s deeper night exposure and stronger aerial perspective.
     pub exit_night_depth: bool,
-    /// Opt in to the exit’s continuous low-Sun terrain shadow filter.
-    pub exit_terrain_aperture: bool,
+    /// Opt in to the exit’s low-Sun terrain and aerial continuity.
+    pub exit_low_sun_continuity: bool,
     /// Main view's Sun shadow method.
     pub sun_shadow_method: SunShadowMethod,
     /// Optional Sun cascade count and coarsest radius in metres.
@@ -208,7 +208,7 @@ impl Default for GameSetup {
             #[cfg(feature = "proving")]
             display_overlay: DisplayOverlay::Off,
             exit_night_depth: false,
-            exit_terrain_aperture: false,
+            exit_low_sun_continuity: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_shadow_profile: None,
             sun_penumbra: false,

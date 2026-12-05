@@ -268,7 +268,7 @@ pub async fn create_browser_game(
         crate::GameSetup {
             content,
             exit_night_depth: exit_candidate(content, "exit-night-depth"),
-            exit_terrain_aperture: exit_candidate(content, "exit-terrain-aperture"),
+            exit_low_sun_continuity: exit_candidate(content, "exit-low-sun-continuity"),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
                 content,
                 cooked_valley.unwrap_or(false),
@@ -808,7 +808,7 @@ pub async fn create_route_game(
         crate::GameSetup {
             content,
             exit_night_depth: exit_candidate(content, "exit-night-depth"),
-            exit_terrain_aperture: exit_candidate(content, "exit-terrain-aperture"),
+            exit_low_sun_continuity: exit_candidate(content, "exit-low-sun-continuity"),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
                 content,
                 !exit,

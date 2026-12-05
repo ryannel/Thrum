@@ -747,7 +747,7 @@ impl PreparedSynthetic {
                 shadow_selection,
                 scene_source::MappedSunFilter::for_main_view(
                     capabilities.adapter().backend,
-                    shadow.is_some() && scene.view.terrain_shadow_aperture(),
+                    shadow.is_some() && scene.view.low_sun_continuity(),
                 ),
                 (soft_sun.is_some(), ambient_selection.method),
                 fail_traced_pipeline,
