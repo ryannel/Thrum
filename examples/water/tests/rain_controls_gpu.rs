@@ -5,6 +5,7 @@ mod support;
 thrum_test_support::macos_gpu_test! {
 fn rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history() {
     use water_scene::island::{Wind, build_rain_all};
+    use std::time::Duration;
     let name = "rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
@@ -19,13 +20,19 @@ fn rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history() {
         let resources = yard.report.lock().expect("report").resources.clone();
         let mut clock = 2.0;
         let mut advance = |yard: &mut support::Fixture, mut ticks: u32| {
-            // Stay below the runtime's four-tick catch-up cap. The test
-            // needs committed history, so a presentation every tick is extra work.
+            // Commit the intermediate history on the real world timeline.
+            // Only the endpoint needs Metal to verify the submitted drop counts.
             while ticks > 0 {
                 let step = ticks.min(3);
                 clock += f64::from(step) / 60.0;
-                yard.frame_without_timings(clock);
                 ticks -= step;
+                if ticks == 0 {
+                    yard.frame_without_timings(clock);
+                } else {
+                    yard.host
+                        .advance_without_rendering(Duration::from_secs_f64(clock))
+                        .expect("commit rain history without an intermediate view");
+                }
             }
         };
         let rates = || {
