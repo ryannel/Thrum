@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "See an articulated animal walk in a lit clearing",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "COOKED-DRAW:WP1",
         "CONTENT-LOOP:WP9"
@@ -16,20 +16,20 @@
           "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "mac-metal",
           "inspect": "Run the clearing on Mac. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FAUNA/WP1/metal-inspect.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         },
         {
           "id": "WP1.2",
           "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "chrome-webgpu",
           "inspect": "Run the clearing on hardware Chrome. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FAUNA/WP1/chrome-inspect.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -38,8 +38,8 @@
           "ask": "Trace the skin_binding tests from a valid resident draw through two separate cooked replacements. Does runtime admission check both bindings and refuse a clip whose only difference is the order of the same joints? With matching bindings for a 12-joint skeleton, does it refuse a skin whose vertex has a nonzero influence at index 12 before that skin becomes drawable? Does each refusal keep the previous generation drawing? On the valid path, do the two instances share the rig and clip, recover distinct rest and flex poses after device replacement, and leave the neighbouring static mesh free of palette work?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FAUNA/WP1/metal-guards.md",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
           "check": "rg -q 'mod skin_binding;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skin_binding::/)' --no-tests=fail"
         },
         {
@@ -47,10 +47,10 @@
           "statement": "Cooking admits the valid in-place walk and refuses a cyclic hierarchy, an out-of-range influence, invalid weights and a walk carrying route travel on its root. Guard: cooked animal inputs.",
           "check": "rg -q 'mod forest_skin;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^forest_skin::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FAUNA/WP1/wp1.4-cooker.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -60,8 +60,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FAUNA/WP1/metal-guards.md",
           "lock": "gpu",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         },
         {
           "id": "WP1.6",
@@ -70,12 +70,42 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FAUNA/WP1/wp1.6-cost.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Walking forehooves stay above the clearing floor on Metal",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "Walking forehooves stay above the clearing floor on Chrome",
+          "item": "WP1.2",
+          "repeat": false
+        },
+        {
+          "name": "In-place root pitch is refused as route heading",
+          "item": "WP1.4",
+          "repeat": false
+        },
+        {
+          "name": "Skinned placements silently ignore requested detail normals",
+          "repeat": false
+        },
+        {
+          "name": "Unneeded shadow casters still sample and upload a pose",
+          "repeat": false
+        },
+        {
+          "name": "The Metal inspection packager fails on a 101-frame take",
+          "item": "WP1.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
