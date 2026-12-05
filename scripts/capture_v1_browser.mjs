@@ -563,7 +563,7 @@ try {
       if (spriteField) {
         const file = await fs.open(spoolPath, 'r+');
         try { await file.sync(); } finally { await file.close(); }
-      } else if (retainRaw) await rawSpool.sync();
+      } else if (retainRaw && rawSpool) await rawSpool.sync();
       else for (const row of manifest.records) {
         const file = await fs.open(path.join(output, row.file), 'r+');
         try { await file.sync(); } finally { await file.close(); }
