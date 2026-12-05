@@ -22,6 +22,8 @@ in run.json there. The route's values live only in examples/v1-game/params/showc
   frames --target TARGET           record capture-off flythrough and day cycle timing
 """
 
+import background_launch
+
 import argparse
 import base64
 import hashlib
@@ -265,7 +267,7 @@ def mac_exit_controls(run, store, row, stops, *, edit_source=None):
     result = {}
     log_path = run / 'game.log'
     with awake_display(), log_path.open('w') as log:
-        process = subprocess.Popen([str(GAME)], env=env, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen([str(GAME)], env=background_launch.environment(env), cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
         try:
             def saved_generation(expected):
                 def read():
@@ -899,7 +901,7 @@ def chrome(args):
         record['url'] = url
         write_json(run / 'run.json', record)
         print(f'chrome: {url}\nRun: {run}; Ctrl-C stops both servers.', flush=True)
-        if not args.no_open:
+        if not (args.no_open or background_launch.requested()):
             webbrowser.get('open -a "Google Chrome" %s').open(url)
         while watcher.poll() is None:
             time.sleep(0.5)

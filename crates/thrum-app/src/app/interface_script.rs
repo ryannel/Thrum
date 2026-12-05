@@ -121,7 +121,7 @@ impl<G: WindowGame + 'static> App<G> {
                     ModifiersState::SUPER,
                     step["command"].as_bool().unwrap_or(false),
                 );
-                self.interface_key(code, state, step["repeat"].as_bool().unwrap_or(false), true)?;
+                self.window_key(code, state, step["repeat"].as_bool().unwrap_or(false), true)?;
             }
             "cursor" => {
                 let point = scripted_point(step, witness)?;

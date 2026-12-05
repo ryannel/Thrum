@@ -145,7 +145,7 @@ fn initial(
 ) -> Result<(Option<tools_page::Server>, Server, GamePage)> {
     let origin = watch.origin();
     let tools = dev
-        .then(|| tools_page::Server::start(cargo.directory, true, None))
+        .then(|| tools_page::Server::start(cargo.directory, true, &tools_page::Browser::default()))
         .transpose()?;
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;

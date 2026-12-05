@@ -25,6 +25,40 @@ The explicit `--worktree .` also works around this installed lock script's parsi
 Do not run compilers, cookers or other disk-heavy jobs concurrently with qualification/cost runs; the GPU lock
 does not serialize disk traffic.
 
+## Unattended AppKit windows
+
+Engine captures that already run offscreen stay offscreen. When a check needs the actual Mac
+window and surface, run it without taking over the desktop:
+
+```sh
+THRUM_BACKGROUND=1 THRUM_DISPLAY='Thrum Capture' thrum run
+THRUM_BACKGROUND=1 THRUM_DISPLAY=2 cargo run --locked -p v1-game
+```
+
+With no selector, the background window uses the primary display. Display numbering is 1-based
+in AppKit order. To list the numbers, exact names and IDs, run
+`THRUM_BACKGROUND=1 THRUM_DISPLAY=0 thrum run` from a game. It refuses to open a window and prints the choices.
+A run reports `THRUM_WINDOW_DISPLAY` from its AppKit window. For an existing extended BetterDisplay
+screen, choose its exact name or number. No additional display is needed. A fully covered proof window can
+stop receiving drawables. The unattended Mac windowed match defers without a passing record if either required
+window is fully covered. Retry when the windows have some visible area or select an existing extended display.
+
+Background windows have no Dock icon, do not become key, and open behind ordinary windows. They do
+not grab the system cursor, float above your work, or switch Spaces. Unattended Chrome tests run in an
+owned headless profile. Automated tools-page opens without an explicit browser driver report
+`THRUM_TOOLS_URL`; an explicit driver should use an owned headless browser. Ordinary `thrum run`,
+manual playtests and the G5 manual browser opening keep their interactive defaults.
+
+For the attended built-in ProMotion cadence, fullscreen/Spaces or 1× panel smoothness sitting, use
+`env -u THRUM_DISPLAY THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …` with the named qualification command.
+The native shell places the attended window on the built-in panel and verifies its actual display before
+qualifying it. Prefer the corresponding dedicated proof script, which sets these options itself. The
+built-in panel must be awake and active. A virtual display can prove placement, rendering and capture
+function, but its simulated cadence is not a measurement of the built-in panel. The separate native
+Skylark cursor-lock proof also requires an attended foreground window and refuses to start as an
+unattended run.
+
+
 ## Modes and controls
 
 Use `--mode still` for one settled submitted image, `--mode fixed` for synthetic camera samples and

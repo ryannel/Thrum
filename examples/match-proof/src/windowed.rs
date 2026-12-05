@@ -5,7 +5,7 @@ mod browser;
 #[cfg(target_os = "macos")]
 mod native;
 #[cfg(target_os = "macos")]
-pub use native::{client, host};
+pub use native::{client, host, host_at};
 
 use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
@@ -74,6 +74,11 @@ impl Game for WindowMatch {
         .await?;
         host.set_timing_requested(false);
         Ok(Prepared::inline(host))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn wants_window_focus(&self) -> bool {
+        true
     }
 
     fn controls(&self) -> &Controls {

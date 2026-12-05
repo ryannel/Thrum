@@ -1,6 +1,7 @@
 //! The platform owns the surface and event loop; the game's runtime host owns world
 //! ticks, GPU scene packets and the prepared presentation pass.
 
+mod background;
 mod device;
 mod display;
 mod display_link;
@@ -20,6 +21,7 @@ mod qualification_signpost;
 mod recovery;
 mod refresh_account;
 mod render_actor;
+mod window_input;
 mod window_mode;
 
 pub use display::{DisplayOverride, DisplayOverrideError, WindowDisplayOptions};
@@ -58,7 +60,7 @@ use winit::{
     event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::PhysicalKey,
-    platform::macos::WindowExtMacOS,
+    platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS, WindowExtMacOS},
     window::{CursorGrabMode, Window, WindowId},
 };
 
@@ -118,6 +120,7 @@ enum WindowVisibility {
 }
 
 struct App<G: Game> {
+    placement: background::Placement,
     extent_capture: Option<WindowExtentCapture>,
     transition_proof: Option<WindowTransitionProof>,
     config: Config,
@@ -467,6 +470,7 @@ impl<G: WindowGame + 'static> App<G> {
         let retain_limit = target_frames.is_none().then_some(RETAINED_PROFILES);
         let reserved = target_frames.unwrap_or(RETAINED_PROFILES / 8);
         Self {
+            placement: background::Placement::default(),
             extent_capture: None,
             transition_proof: None,
             config,
@@ -521,7 +525,7 @@ impl<G: WindowGame + 'static> App<G> {
             game,
             panel: None,
             edits: EditFlow::default(),
-            params_path: std::env::var_os("THRUM_PARAMS").map(std::path::PathBuf::from),
+            params_path: None,
             watch: None,
             origin: Instant::now(),
             last_call: Duration::ZERO,
@@ -855,19 +859,11 @@ impl<G: WindowGame + 'static> App<G> {
         Ok(())
     }
 
-    fn prepare(
+    fn open_window(
         &mut self,
         event_loop: &ActiveEventLoop,
-        wake: &EventLoopProxy<UserEvent>,
-    ) -> Result<(), String> {
-        #[cfg(feature = "interface")]
-        if self.game.wants_interface_input() {
-            self.interface_script = self
-                .game
-                .interface_script()
-                .map(interface_script::Script::new)
-                .transpose()?;
-        }
+        governor_proof: bool,
+    ) -> Result<Arc<Window>, String> {
         let attributes = self.extent_capture.as_ref().map_or_else(
             || {
                 let attributes =
@@ -884,11 +880,10 @@ impl<G: WindowGame + 'static> App<G> {
             },
             WindowExtentCapture::attributes,
         );
-        let governor_proof = self
-            .transition_proof
-            .as_ref()
-            .is_some_and(|proof| proof.governor.is_some());
-        let attributes = if governor_proof || self.config.window_always_on_top {
+        let size = attributes.inner_size;
+        let attributes = if self.placement.unattended().is_some() {
+            attributes.with_visible(false).with_active(false)
+        } else if governor_proof || self.config.window_always_on_top {
             attributes.with_window_level(winit::window::WindowLevel::AlwaysOnTop)
         } else {
             attributes
@@ -898,13 +893,52 @@ impl<G: WindowGame + 'static> App<G> {
                 .create_window(attributes.with_title(self.config.window_title))
                 .map_err(|error| format!("window: {error}"))?,
         );
-        if self.game.wants_window_focus() {
+        let wants_focus = self.game.wants_window_focus();
+        if self.placement.unattended().is_none() && wants_focus {
             window.focus_window();
+        }
+        let physical = matches!(self.placement, background::Placement::PhysicalPanel);
+        if physical {
+            background::place_on_built_in(&window)?;
         }
         if let Some(capture) = &self.extent_capture {
             capture.prepare_window(&window)?;
         }
+        if let Some(background) = self.placement.unattended() {
+            background.show(
+                &window,
+                size,
+                self.config.window_position,
+                self.extent_capture.is_none(),
+                wants_focus,
+                governor_proof || self.config.window_always_on_top,
+            )?;
+        }
         self.prepare_transition_window(&window)?;
+        if physical {
+            background::verify_built_in(&window)?;
+        }
+        Ok(window)
+    }
+
+    fn prepare(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        wake: &EventLoopProxy<UserEvent>,
+    ) -> Result<(), String> {
+        #[cfg(feature = "interface")]
+        if self.game.wants_interface_input() {
+            self.interface_script = self
+                .game
+                .interface_script()
+                .map(interface_script::Script::new)
+                .transpose()?;
+        }
+        let governor_proof = self
+            .transition_proof
+            .as_ref()
+            .is_some_and(|proof| proof.governor.is_some());
+        let window = self.open_window(event_loop, governor_proof)?;
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = wgpu::Backends::METAL;
         let instance = wgpu::Instance::new(descriptor);
@@ -999,7 +1033,11 @@ impl<G: WindowGame + 'static> App<G> {
             })),
         )
         .map_err(|error| error.to_string())?;
-        if !governor_proof && !self.config.window_always_on_top {
+        if let Some(background) = self.placement.unattended() {
+            if background.show_controls {
+                background.record_panel(panel.show_behind(background.panel_bounds()))?;
+            }
+        } else if !governor_proof && !self.config.window_always_on_top {
             panel.show(None);
         }
         self.panel = Some(panel);
@@ -1039,6 +1077,7 @@ impl<G: WindowGame + 'static> App<G> {
                 .qualification
                 .as_ref()
                 .is_some_and(|observer| observer.options.refresh_measurement.is_some()))
+            && self.placement.unattended().is_none()
             && let Some(window) = &self.window
         {
             window.focus_window();
@@ -1189,6 +1228,7 @@ impl<G: WindowGame + 'static> App<G> {
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
+                self.report_background_submission()?;
                 if self.transition_proof.as_ref().is_some_and(|proof| {
                     proof
                         .finish_after_tick
@@ -1771,35 +1811,6 @@ fn closed_without_frames(
     }
 }
 
-impl<G: WindowGame + 'static> App<G> {
-    fn apply_pointer_capture(&mut self) {
-        let Some(capture) = self.game.pointer_capture() else {
-            return;
-        };
-        self.set_pointer_capture(capture);
-    }
-
-    fn set_pointer_capture(&mut self, capture: bool) {
-        let mode = if capture {
-            CursorGrabMode::Locked
-        } else {
-            CursorGrabMode::None
-        };
-        if self.pointer_grab == mode {
-            return;
-        }
-        let Some(window) = &self.window else { return };
-        if capture && !window.has_focus() {
-            return;
-        }
-        if window.set_cursor_grab(mode).is_ok() {
-            window.set_cursor_visible(!capture);
-            self.pointer_grab = mode;
-            self.game.pointer_event(PointerEvent::Captured(capture));
-        }
-    }
-}
-
 impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -2068,52 +2079,12 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 if let PhysicalKey::Code(code) = event.physical_key
                     && let Some(code) = KeyCode::from_winit(code)
                 {
-                    if code == KeyCode::KeyR && !self.recovery.ready() {
-                        if self.recovery.failed()
-                            && event.state == ElementState::Pressed
-                            && !event.repeat
-                        {
-                            self.recovery.retry().and_then(|()| {
-                                self.refresh_title();
-                                if let Some(window) = &self.window {
-                                    window.request_redraw();
-                                }
-                                self.admit_recovery()
-                            })
-                        } else {
-                            Ok(())
-                        }
-                    } else if code == KeyCode::KeyR && self.surface_configuration_error.is_some() {
-                        if event.state == ElementState::Pressed && !event.repeat {
-                            self.invalidate_surface()
-                        } else {
-                            Ok(())
-                        }
-                    } else if self.game.shortcut_key(
+                    self.window_key(
                         code,
-                        event.state == ElementState::Pressed,
+                        event.state,
                         event.repeat,
-                    ) {
-                        self.input_changed();
-                        Ok(())
-                    } else if self.window_interface_input() {
-                        #[cfg(feature = "interface")]
-                        let result = self.interface_key(code, event.state, event.repeat, false);
-                        #[cfg(not(feature = "interface"))]
-                        let result = Ok(());
-                        result
-                    } else if code == KeyCode::KeyP && self.game.world().is_some() {
-                        if event.state == ElementState::Pressed && !event.repeat {
-                            self.pause.request(!self.pause.desired());
-                            self.game.observe_paused(self.pause.desired());
-                            self.sync_panel();
-                            self.reconcile_pause()
-                        } else {
-                            Ok(())
-                        }
-                    } else {
-                        self.set_key(code, event.state == ElementState::Pressed)
-                    }
+                        self.placement.unattended().is_some(),
+                    )
                 } else {
                     Ok(())
                 }
@@ -2224,10 +2195,23 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             self.error = Some(error);
             event_loop.exit();
         }
+        let mut placement = None;
+        if let (Some(background), Some(window)) = (self.placement.unattended(), &self.window) {
+            match background.settled(window) {
+                Ok(deadline) => {
+                    placement = deadline.map(|at| at.saturating_duration_since(self.origin));
+                }
+                Err(error) => {
+                    self.error = Some(error);
+                    event_loop.exit();
+                }
+            }
+        }
         let refresh = (self.profile.is_enabled() || self.profile_recording.is_some())
             .then_some(now + Duration::from_millis(250))
             .into_iter()
             .chain(self.output_mode.deadline())
+            .chain(placement)
             .min();
         event_loop.set_control_flow(refresh.map_or(ControlFlow::Wait, |at| {
             ControlFlow::WaitUntil(self.origin + at)
@@ -2391,9 +2375,12 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     display_options: Option<WindowDisplayOptions>,
     game: impl FnOnce() -> Result<G, E>,
 ) {
+    // This is the native shell process boundary. Read settings once before
+    // starting AppKit, rather than reading the environment in the event/render paths.
+    let options = background::LaunchOptions::from_vars(config.frames_variable, std::env::vars_os());
     let target_frames = match frame_limit(
         config.frames_variable,
-        std::env::var(config.frames_variable).ok().as_deref(),
+        options.frames.as_deref(),
         !matches!(mode, RunMode::Bounded),
     ) {
         Ok(frames) => frames,
@@ -2402,9 +2389,44 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
             std::process::exit(2);
         }
     };
-    let event_loop = EventLoop::<UserEvent>::with_user_event()
-        .build()
-        .expect("macOS event loop");
+    let unattended = options.unattended;
+    if unattended
+        && (extent_capture
+            .as_ref()
+            .is_some_and(|capture| matches!(capture.window, ExtentWindow::Fullscreen))
+            || transition_proof.as_ref().is_some_and(|proof| {
+                matches!(
+                    proof.arm,
+                    TransitionArm::Fullscreen
+                        | TransitionArm::OutputScaleFullscreen
+                        | TransitionArm::OutputScaleMode
+                )
+            })
+            || qualification
+                .as_ref()
+                .is_some_and(|proof| proof.refresh_measurement.is_some()))
+    {
+        eprintln!(
+            "{}: fullscreen and physical-panel qualification require an attended launch (THRUM_BACKGROUND=0)",
+            config.name
+        );
+        std::process::exit(2);
+    }
+    let mut builder = EventLoop::<UserEvent>::with_user_event();
+    if unattended {
+        builder
+            .with_activation_policy(ActivationPolicy::Accessory)
+            .with_activate_ignoring_other_apps(false)
+            .with_default_menu(false);
+    }
+    let event_loop = builder.build().expect("macOS event loop");
+    let placement = match background::Placement::resolve(&options) {
+        Ok(placement) => placement,
+        Err(error) => {
+            eprintln!("{}: {error}", config.name);
+            std::process::exit(2);
+        }
+    };
     let mut app = match game() {
         Ok(game) => App::new(config, event_loop.create_proxy(), target_frames, game),
         Err(error) => {
@@ -2412,11 +2434,13 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
             std::process::exit(2);
         }
     };
+    app.placement = placement;
     app.extent_capture = extent_capture;
     app.transition_proof = transition_proof;
     app.qualification = qualification.map(qualification::Pan::new);
     app.display_options = display_options;
-    let requested_report = std::env::var(REPORT_VARIABLE).ok();
+    app.params_path = options.params;
+    let requested_report = options.report;
     app.timing_policy = if requested_report.as_deref() == Some("1") {
         TimingPolicy::Report
     } else {

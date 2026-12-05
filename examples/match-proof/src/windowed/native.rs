@@ -197,6 +197,14 @@ fn config(name: &'static str, x: i32) -> Config {
 /// # Errors
 /// A socket, control or record could not be opened.
 pub fn host(output: &Path, control: PathBuf, ticks: u64) -> Result<(), GameError> {
+    host_at(output, control, ticks, 32)
+}
+
+/// Open an ordinary authority window with a specified horizontal position.
+///
+/// # Errors
+/// A socket, control or record could not be opened.
+pub fn host_at(output: &Path, control: PathBuf, ticks: u64, x: i32) -> Result<(), GameError> {
     let transport = native::Host::start(
         SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
         Profile::default(),
@@ -222,7 +230,7 @@ pub fn host(output: &Path, control: PathBuf, ticks: u64) -> Result<(), GameError
         offered: false,
     }));
     run(
-        config("Crowd Match Host", 32),
+        config("Crowd Match Host", x),
         peer,
         Output::new(output, None).map_err(rejected)?,
     );

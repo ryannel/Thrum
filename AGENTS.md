@@ -20,6 +20,11 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   [visual review and human steering](docs/design/AI-DEVELOPMENT.md#visual-review-and-human-steering). Owner digests
   are asynchronous: never wait for a reply to a progress report. Stop to ask only for direction changes, spending,
   publishing or irreversible actions, and continue with unblocked work meanwhile.
+- For unattended Mac windows use `THRUM_BACKGROUND=1 THRUM_DISPLAY=2 thrum run` or
+  `THRUM_BACKGROUND=1 cargo run --locked -p v1-game`. Omit the selector for the primary display
+  or use its exact macOS name. Orchestrate's build and review roles default to background, including
+  direct binaries. Only attended panel and system-input qualification should use foreground windows.
+  See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).
 - The Mac's display sleeps when idle, and screen capture, window recording and Computer Use stall while it is
   asleep. Before work that needs the screen, wake it and hold it awake for that work only, for example by running
   the command under `caffeinate -d -i`. You don't need to ask; let it sleep again afterwards. The Mac never locks:

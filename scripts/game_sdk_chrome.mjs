@@ -1,17 +1,17 @@
 // Drive the actual SDK browser page through Chrome and retain only its submitted frames.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
-const [url, output, game, profile, sheet, edited, activate] = process.argv.slice(2);
+const [url, output, game, profile, sheet, edited] = process.argv.slice(2);
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = await fs.open(path.join(output, 'chrome.log'), 'a');
 const child = spawn(chrome, [
-  `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+  `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--headless=new',
   '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
   '--window-size=640,425', 'about:blank',
 ], { stdio: ['ignore', log.fd, log.fd] });
@@ -162,13 +162,11 @@ try {
     error: document.querySelector('#error').textContent
   })`);
   const acquirePointer = async (step) => {
-    // DOM focus is not enough on macOS: Chrome's native view must be frontmost.
-    execFileSync(activate, [String(child.pid), '--wait-active']);
     await run('Page.bringToFront');
     const state = await waitFor(async () => {
       const current = await pointerState();
       return current.focused && current.visible && current;
-    }, `foreground Chrome game for the gesture at step ${step}`, 5000);
+    }, `owned Chrome page focused for the gesture at step ${step}`, 5000);
     assert.ok(state.wanted && !state.locked && !state.error, JSON.stringify(state));
     await click();
   };

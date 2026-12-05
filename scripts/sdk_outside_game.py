@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Prove the installed SDK from an isolated game and a Git copy of the candidate."""
+import background_launch
+
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -297,7 +299,7 @@ def build_fingerprint(paths):
     return [(Path(path).read_bytes(), Path(path).stat().st_mtime_ns) for path in paths]
 
 
-def mac_live_repin(log, captures, window, activator, pid, fixture, ship, original):
+def mac_live_repin(log, captures, window, pid, fixture, ship, original):
     unchanged = build_fingerprint(fixture["fingerprint"])
     store = Path(fixture["store"])
     before_store = snapshot(store)
@@ -332,7 +334,7 @@ def mac_live_repin(log, captures, window, activator, pid, fixture, ship, origina
     edit(rules, FORBIDDEN_FLOAT, "")
     edit(rules, "SHIP_START_Y: i32 = -2", "SHIP_START_Y: i32 = -4")
     save_pin(fixture, "original")
-    game_pid = ready_window(log, captures, window, activator, previous=pid)
+    game_pid = ready_window(log, captures, window, previous=pid)
     restored = capture_matching(captures, window, "live-repin-restored",
                                 lambda frame: frame["rgba_cyan"] > 10 and frame["rgba_magenta"] == 0)
     assert restored["world"]["pose"][1] == -4
@@ -398,10 +400,11 @@ def current_pid(witness):
 def mac_window(log, tool, env, game, folder, *args):
     witness = folder / "pid.txt"
     return process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
-                         "--proof-window", folder, "--window-witness", witness], game, env)
+                         "--proof-window", folder, "--window-witness", witness],
+                   game, background_launch.environment(env))
 
 
-def ready_window(log, folder, player, activator, previous=None):
+def ready_window(log, folder, player, previous=None):
     pid_file = folder / "pid.txt"
     def ready():
         if player.poll() is not None:
@@ -409,13 +412,9 @@ def ready_window(log, folder, player, activator, previous=None):
         pid = current_pid(pid_file)
         return pid if pid is not None and pid != previous else None
     pid = wait_for(ready, "native process", timeout=420)
-    # A cold build may finish long after the first wake. Cocoa also reports the
-    # window PID before it accepts an activation request for its first frame.
+    # A cold build may finish long after the first wake. Input is delivered by
+    # the proof window's command file, so don't activate the new process.
     wake_display(log)
-    for _ in range(3):
-        if "activation=true" in run(log, [activator, str(pid)], ROOT):
-            break
-        time.sleep(0.25)
     return pid
 
 
@@ -460,19 +459,12 @@ def wake_display(log):
         run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
 
 
-def wake(log, folder):
-    wake_display(log)
-    tool = folder / "activate"
-    run(log, ["/usr/bin/swiftc", ROOT / "scripts" / "game_sdk_window.swift", "-o", tool], ROOT)
-    return tool
-
-
 def prove_mac(folder, log):
     tool, revision, env, _ = installed(folder, log)
     make_default(folder, tool, log, env)
     for name in ("first", "second"):
         run(log, [tool, "check"], folder / name, env)
-    activator = wake(log, folder)
+    wake_display(log)
     game = folder / "first"
     native = EVIDENCE / "native"
     native.mkdir(exist_ok=True)
@@ -492,7 +484,7 @@ def prove_mac(folder, log):
         for previous in captures.iterdir():
             previous.unlink()
         with mac_window(log, tool, env, game, captures, *args) as window:
-            pid = ready_window(log, captures, window, activator)
+            pid = ready_window(log, captures, window)
             before, after = steering(captures, window, name, lambda frame: frame["rgba_cyan"] > 10)
             assert after["tick"] > before["tick"] and before["rgba_magenta"] == 0
             if name == "default":
@@ -504,7 +496,7 @@ def prove_mac(folder, log):
                 assert current_pid(captures / "pid.txt") == pid and hot["tick"] > after["tick"]
                 assert fixed_native(log, game, env, pid, fixed / "after-sheet", "after sheet / before rule", hot, "D")["edited_pixels"] > 10
                 edit(rules, "SHIP_START_Y: i32 = -6", "SHIP_START_Y: i32 = -3")
-                pid = ready_window(log, captures, window, activator, previous=pid)
+                pid = ready_window(log, captures, window, previous=pid)
                 after_rule = capture_matching(captures, window, "after-rule-edit",
                                               lambda frame: frame["rgba_magenta"] > 10)
                 assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
@@ -517,7 +509,7 @@ def prove_mac(folder, log):
                 assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
                 assert "ship-rules/src/lib.rs:" in log.read_text()
                 fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
-                mac_live_repin(log, captures, window, activator, pid, repin, ship, original_ship)
+                mac_live_repin(log, captures, window, pid, repin, ship, original_ship)
             else:
                 # The existing watcher publishes the new sheet, but only a
                 # source rebuild needs to generate its Rust constant.
@@ -536,7 +528,7 @@ def prove_mac(folder, log):
                 original_rules, original_art = rules.read_bytes(), art.read_bytes()
                 try:
                     edit(rules, "art::ship::SHIP", "art::wing::WING")
-                    pid = ready_window(log, captures, window, activator, previous=pid)
+                    pid = ready_window(log, captures, window, previous=pid)
                     wing_frame = capture_matching(captures, window, "new-wing-after-rule-save",
                                                   lambda frame: frame["rgba_magenta"] > 10)
                     assert "pub const WING: ::thrum::SpriteAsset" in art.read_text()
@@ -563,9 +555,9 @@ def prove_mac(folder, log):
     for previous in level.iterdir():
         previous.unlink()
     with mac_window(log, tool, env, folder / "second", level, "--scene", 'Level(def: "foundry")') as window:
-        ready_window(log, level, window, activator)
+        ready_window(log, level, window)
         assert capture(level, "foundry", window)["world"]["scene_references"] == ["foundry"]
-    prove_first_sheet(folder, log, tool, env, activator)
+    prove_first_sheet(folder, log, tool, env)
 
 
 def sheetless_game(folder, log, tool, env):
@@ -581,14 +573,14 @@ def sheetless_game(folder, log, tool, env):
     return game, rules, original, sheet
 
 
-def prove_first_sheet(folder, log, tool, env, activator):
+def prove_first_sheet(folder, log, tool, env):
     game, rules, original, sheet = sheetless_game(folder, log, tool, env)
     captures = EVIDENCE / "native" / "first-sheet"
     captures.mkdir(exist_ok=True)
     for previous in captures.iterdir():
         previous.unlink()
     with mac_window(log, tool, env, game, captures) as window:
-        pid = ready_window(log, captures, window, activator)
+        pid = ready_window(log, captures, window)
         before, _ = steering(captures, window, "sheetless")
         executable = Path(subprocess.check_output(
             ["ps", "-o", "comm=", "-p", str(pid)], text=True).strip())
@@ -600,7 +592,7 @@ def prove_first_sheet(folder, log, tool, env, activator):
         (game / "assets").mkdir(exist_ok=True)
         (sheet / "ship").rename(game / "assets/ship")
         atomic_write(rules, original)
-        rebuilt = ready_window(log, captures, window, activator, previous=pid)
+        rebuilt = ready_window(log, captures, window, previous=pid)
         after, walked = steering(captures, window, "first-sheet",
                                  lambda frame: frame["rgba_cyan"] > 10, capture_timeout=90)
         published_head = head.read_bytes()
@@ -655,7 +647,7 @@ def prove_restart(folder, log):
     game = folder / "second"
     add_reward(game)
     run(log, [tool, "check"], game, env)
-    activator = wake(log, folder)
+    wake_display(log)
     captures = EVIDENCE / "restart"
     captures.mkdir(exist_ok=True)
     for previous in captures.iterdir():
@@ -663,7 +655,7 @@ def prove_restart(folder, log):
     rules = game / "src/rules.rs"
     with mac_window(log, tool, env, game, captures) as window:
         fixed = EVIDENCE / "fixed-native" / "restart"
-        pid = ready_window(log, captures, window, activator)
+        pid = ready_window(log, captures, window)
         initial = capture(captures, "launch-default", window)
         assert initial["world"]["scene_references"] == ["rooftops", "foundry"]
         fixed_native(log, game, env, pid, fixed / "launch", "original launch", initial)
@@ -671,7 +663,7 @@ def prove_restart(folder, log):
         before = capture(captures, "before-constant", window)
         fixed_native(log, game, env, pid, fixed / "before-constant", "original Reward entry", before)
         edit(rules, "RESTART_SPEED: i32 = 6", "RESTART_SPEED: i32 = 9")
-        pid = ready_window(log, captures, window, activator, previous=pid)
+        pid = ready_window(log, captures, window, previous=pid)
         after = capture(captures, "after-constant", window)
         proof_fields(before, after)
         fixed_native(log, game, env, pid, fixed / "after-constant", "restored Reward entry", after)
@@ -692,7 +684,7 @@ def prove_restart(folder, log):
             fixed_native(log, game, env, pid, fixed / ("before-" + change), "before " + change, before)
             old_log = len(log.read_bytes())
             save()
-            pid = ready_window(log, captures, window, activator, previous=pid)
+            pid = ready_window(log, captures, window, previous=pid)
             returned, _ = steering(captures, window, "after-" + change)
             assert returned["world"]["scene_type"].endswith("::rules::Level")
             assert returned["world"]["scene_references"] == [first, "foundry"], returned

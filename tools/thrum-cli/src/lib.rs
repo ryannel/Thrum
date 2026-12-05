@@ -27,7 +27,7 @@ pub struct ProcessEnvironment {
     path: Option<std::ffi::OsString>,
     fixture: Option<std::ffi::OsString>,
     registry: Option<std::ffi::OsString>,
-    browser: Option<std::ffi::OsString>,
+    browser: tools_page::Browser,
 }
 
 impl ProcessEnvironment {
@@ -36,16 +36,23 @@ impl ProcessEnvironment {
         vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
     ) -> Self {
         let mut selected = Self::default();
+        let mut background = None;
+        let mut automation = false;
         for (key, value) in vars {
             match key.to_str() {
                 Some("RUSTC") => selected.rustc = Some(value),
                 Some("PATH") => selected.path = Some(value),
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
-                Some("THRUM_BROWSER") => selected.browser = Some(value),
+                Some("THRUM_BROWSER") => selected.browser.program = Some(value),
+                Some("THRUM_BACKGROUND") => background = Some(value == "1"),
+                Some("ORCHESTRATE_ROLE") => {
+                    automation = matches!(value.to_str(), Some("build" | "review"));
+                }
                 _ => (),
             }
         }
+        selected.browser.unattended = background.unwrap_or(automation);
         selected
     }
 }
@@ -81,9 +88,7 @@ pub fn entry(
         .map_err(Into::into),
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| {
-                tools_page::open_running(&directory, environment.browser.as_deref())
-            }),
+            .and_then(|directory| tools_page::open_running(&directory, &environment.browser)),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&directory, environment)),
@@ -132,13 +137,7 @@ fn dispatch(
                 }
                 Ok(())
             } else {
-                launch::run(
-                    cargo,
-                    command,
-                    output,
-                    digest,
-                    environment.browser.as_deref(),
-                )
+                launch::run(cargo, command, output, digest, &environment.browser)
             }
         },
     )

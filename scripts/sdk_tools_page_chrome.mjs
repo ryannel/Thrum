@@ -7,12 +7,13 @@ import {crc32, deflateSync} from "node:zlib";
 
 const [target, url, output, profile, ...args] = process.argv.slice(2);
 const web = target === "chrome-webgpu";
+const smoke = args.includes("--smoke");
 let chrome;
 if (web) {
     const chromeLog = await fs.open(path.join(output, "chrome.log"), "w");
     chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
         `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run",
-        "--no-default-browser-check", "--disable-backgrounding-occluded-windows",
+        "--no-default-browser-check", "--headless=new", "--disable-backgrounding-occluded-windows",
         "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
         "--window-size=760,720", "about:blank",
     ], {stdio: ["ignore", chromeLog.fd, chromeLog.fd]});
@@ -29,6 +30,7 @@ async function wait(read, label, timeout = 20_000) {
     throw new Error(`Timed out waiting for ${label}`);
 }
 const json = (name, value) => fs.writeFile(path.join(output, name), JSON.stringify(value, null, 2));
+if (chrome) await json("browser-launch.json", {pid: chrome.pid, arguments: chrome.spawnargs});
 async function readFile(file) {
     return fs.readFile(file).catch(error => {
         if (error.code === "ENOENT") return null;
@@ -271,6 +273,20 @@ try {
     assert.deepEqual(values, Array.from({length: 2000}, (_, index) => index === 1817 ? 1000 : 51 + index % 50));
     const planted = data.result[1817].entity;
     const tuningStarted = performance.now();
+    if (smoke) {
+        const button = await inspect(`(() => {
+            const item = document.querySelector('[data-view="settings"]');
+            const rect = item.getBoundingClientRect();
+            return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+        })()`);
+        for (const type of ["mousePressed", "mouseReleased"]) {
+            await tools.command("Input.dispatchMouseEvent", {...button, type, button: "left", clickCount: 1});
+        }
+        await find(`document.querySelector('[aria-label="Crowd speed"]')?.getBoundingClientRect().width > 0`);
+        const settings = await latest("message.result?.controls");
+        assert(settings.result.controls.some(control => control.label === "Crowd speed"));
+        await json("background-input.json", {f1Opened: url, click: button, settings});
+    } else {
     await inspect(`const component = document.querySelector('#filter');
         component.value = [...component.options].find(option => option.value.endsWith('::Player')).value;
         component.dispatchEvent(new Event('change'));`);
@@ -547,6 +563,7 @@ try {
     const closed = await capture("profile-closed");
     assert.equal(closed.record.timing_requested, false);
     await json("profile-closed.json", {closedA, closedB, frame: closed.record});
+    }
 } finally {
     clearInterval(watchTimer);
     ws?.close();

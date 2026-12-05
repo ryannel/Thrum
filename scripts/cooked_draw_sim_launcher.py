@@ -1,4 +1,6 @@
 """Attributed, read-only permission proof around the actual simulator harness."""
+import background_launch
+
 import hashlib
 import json
 import os
@@ -128,9 +130,9 @@ def launch(arguments, output, driver=None, *, requested=None):
             turn.run(['/usr/bin/swiftc', '-module-cache-path', support / 'swift-cache',
                       source, '-o', executable])
             turn.run(['/usr/bin/codesign', '--force', '--sign', '-', bundle])
-            command = ['/usr/bin/open', '-n', '-W', str(bundle), '--args', str(support), sys.executable,
+            command = background_launch.open_background(str(bundle), str(support), sys.executable,
                        str(ROOT), os.environ['PATH'], turn.udid,
-                       str(driver or ROOT / 'scripts/cooked_draw_ios_sim.py'), *arguments]
+                       str(driver or ROOT / 'scripts/cooked_draw_ios_sim.py'), *arguments)
             result = run_attributed(turn, command, support, executable)
         if (output / 'report.json').exists():
             report.update(json.loads((output / 'report.json').read_text()))

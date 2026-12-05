@@ -7,7 +7,7 @@ const [mode, url, output, profile] = process.argv.slice(2);
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const log = await fs.open(path.join(output, 'chrome.log'), 'a');
 const child = spawn(chrome, [
-  `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run',
+  `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--headless=new', '--no-first-run',
   '--no-default-browser-check', '--disable-background-networking',
   '--window-size=640,425', 'about:blank',
 ], { stdio: ['ignore', log.fd, log.fd] });

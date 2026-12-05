@@ -3,7 +3,7 @@
 mod broker;
 
 use std::{
-    ffi::OsStr,
+    ffi::OsString,
     fs,
     io::{self, BufRead as _, BufReader, Read as _, Write as _},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
@@ -31,6 +31,14 @@ const STYLE: &str = include_str!("../support/tools.css");
 const TICK: Duration = Duration::from_millis(12);
 const MARKER: &str = "target/.thrum-tools";
 const HEALTH: &str = "Thrum tools ready";
+
+/// The owner's opener is interactive. An unattended run has a URL-only route
+/// unless its caller explicitly provides an owned browser driver.
+#[derive(Clone, Default)]
+pub(super) struct Browser {
+    pub(super) program: Option<OsString>,
+    pub(super) unattended: bool,
+}
 
 #[derive(Clone, Default)]
 pub(super) struct Bridge(Arc<Mutex<Broker>>);
@@ -73,7 +81,7 @@ pub(super) struct Server {
 }
 
 impl Server {
-    pub(super) fn start(game: &Path, web: bool, browser: Option<&OsStr>) -> Result<Self> {
+    pub(super) fn start(game: &Path, web: bool, browser: &Browser) -> Result<Self> {
         let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let socket = http.local_addr()?;
         let address = format!("http://{socket}");
@@ -99,8 +107,8 @@ impl Server {
                         let bridge = server.bridge.clone();
                         let stop = Arc::clone(&server.stop);
                         let address = server.address.clone();
-                        let browser = browser.map(OsStr::to_owned);
-                        move || native(&link, &bridge, &address, &stop, browser.as_deref())
+                        let browser = browser.clone();
+                        move || native(&link, &bridge, &address, &stop, &browser)
                     })?,
             );
             server.link = Some(link);
@@ -137,7 +145,7 @@ impl Drop for Server {
     }
 }
 
-pub(super) fn open_running(game: &Path, browser: Option<&OsStr>) -> Result<()> {
+pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<()> {
     let absent = || "no game running here; start one with thrum run";
     let address = fs::read_to_string(game.join(MARKER)).map_err(|_| absent())?;
     let socket = address
@@ -163,8 +171,12 @@ pub(super) fn open_running(game: &Path, browser: Option<&OsStr>) -> Result<()> {
     open(&format!("{address}/"), browser)
 }
 
-fn open(address: &str, browser: Option<&OsStr>) -> Result<()> {
-    let mut command = if let Some(program) = browser {
+fn open(address: &str, browser: &Browser) -> Result<()> {
+    if browser.unattended && browser.program.is_none() {
+        writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={address}")?;
+        return Ok(());
+    }
+    let mut command = if let Some(program) = &browser.program {
         Command::new(program)
     } else if cfg!(target_os = "macos") {
         Command::new("open")
@@ -188,7 +200,7 @@ fn native(
     bridge: &Bridge,
     address: &str,
     stop: &AtomicBool,
-    browser: Option<&OsStr>,
+    browser: &Browser,
 ) -> io::Result<()> {
     while !stop.load(Ordering::Relaxed) {
         let Some(mut client) = listener.try_accept()? else {
@@ -208,7 +220,7 @@ fn native_session(
     bridge: &Bridge,
     address: &str,
     stop: &AtomicBool,
-    browser: Option<&OsStr>,
+    browser: &Browser,
 ) -> io::Result<()> {
     client.set_timeouts(TICK)?;
     let mut line = Vec::new();

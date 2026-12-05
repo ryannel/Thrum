@@ -7,6 +7,8 @@ No Screen Recording grant is requested. Never retries a failed recording.
 """
 from __future__ import annotations
 
+import background_launch
+
 import argparse
 import ctypes
 import hashlib
@@ -169,7 +171,8 @@ def collect(args, output, name, tap, replace=False, grid=False, traced=False, in
             raise RuntimeError('BLOCKED: unchanged failed recording configuration; change it before another attempt')
     arm = output / name
     arm.mkdir()
-    env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}
+    env = background_launch.attended(
+        {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}, built_in=True)
     env.update(THRUM_MAC_QUALIFY=str(arm), THRUM_MAC_TAP=tap, THRUM_MAC_EDR='sdr', THRUM_V1_FRAMES='10000',
                THRUM_PARAMS=str(ROOT / 'examples/v1-game/params/showcase-noon.params.json'))
     if not grid:
