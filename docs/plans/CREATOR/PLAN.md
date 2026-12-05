@@ -61,3 +61,5 @@ These are the cases from the passing `747909d1c` workspace check, with seconds f
 Move the device proof into WP4's one-rock fixture in `cooked_view_gpu::material_reload`. Retire the
 original full-scene burst when the compact case covers both draw paths. Record the selected names,
 their first-attempt times and the overlapping builder activity from one focused run under normal load.
+
+## WP6 Control forest weather, hour and time-lapse from either viewer

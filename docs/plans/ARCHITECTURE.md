@@ -7,18 +7,18 @@
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24 and WP25 and ATMOSPHERE WP21 and WP22 for WP18 |
-| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
+| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
-| 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and SIM-3D WP3 for route streaming in WP10 |
-| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake |
+| 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and WP17 and SIM-3D WP3 for route streaming in WP10 |
+| 13 | SHOWCASE | The V1 exit and then the forest valley showcase on Mac and in Chrome | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake; after the exit GAME-SPLIT WP4, TERRAIN WP2 and VEGETATION WP2 for WP15, FAUNA WP2, CREATOR WP6 and CLOUDS WP27 for WP16, APPLE-PRESENTATION WP17 for WP17 |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 |
-| 17 | CLOUDS | The weather: a sky from clear to overcast with placed cloud volumes, and mist, fog and low cloud on the ground, which shade and light the world | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
+| 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | |
@@ -38,14 +38,19 @@
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 and WP9 for a game played online with its declared player limit; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK |
-| 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 for guided movement in WP6 |
+| 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine |
-| 42 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
+| 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain |
+| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3 and CONTENT-LOOP WP9, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3 and CONTENT-LOOP WP9, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 |
+| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the first bank kit, FAUNA WP1 for the animal audition |
+| 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Row 42 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -3531,6 +3536,40 @@ for the containers this Mac runs.
 WP5, a launcher for a provider's machines near the players, follows that choice. `GAME-SDK`'s planner gives
 WP13 its items next, while WP23 and WP24 are built, so the module does not wait for planning after WP6.
 
+## The forest valley showcase
+
+On 5 December the owner put a misty mountain forest at sunset ahead of the racer. The viewer controls weather, hour and time-lapse beside a small river with moving animals. The test is the whole scene in the running engine at display refresh on native Mac and hardware Chrome. The V1 exit still closes on its own route in SHOWCASE WP8. [Owner’s words and asset inventory](../design/NEXT-GOAL-FOREST-SHOWCASE.md).
+
+### What is already available
+
+| Owner | Forest contribution |
+|---|---|
+| ATMOSPHERE | Complete through WP22. Supplies the single Sun, light, haze, aerial perspective, local medium integration, night and stars. |
+| CLOUDS | WP9, WP14–WP16 already supply controllable sky, ground mist and cooling. WP27 qualifies the sunset cloud form. WP22 separately investigates shafts under broken cloud. Use its field and the existing joint air integration for the forest. |
+| SEA, WATERS and SCENE-VIEWS | SEA supplies wave forcing. WATERS WP8, WP9 and WP14 supply water optics, sloping channel surface and reflected scenery. SCENE-VIEWS supplies the reflected view. |
+| RIVERS and PUDDLES | RIVERS WP4–WP5 supply a solved stream with pools and riffles. PUDDLES WP4–WP6 provide exposed rain rings, material wetness and puddles in the valley. The new scene uses these delivered slices. The waterfall and ocean qualification keep their own queues. |
+| CREATOR, SHOWCASE and GAME-SPLIT | CREATOR WP6 binds the viewer’s controls. SHOWCASE owns the scene, composition, whole-look verdict and cadence qualification. After GAME-SPLIT WP4 the forest joins the external showcase through public APIs. Engine milestones use selections in the proving ground. |
+| CONTENT-LOOP, COOKED-DRAW, CULLING and SIM-3D | Existing cook, residency, visibility and ground query paths support the fixed valley. FAUNA extends the cook and draw for skins. VEGETATION extends instancing and level selection. TERRAIN supplies one land surface. |
+| EFFECT-GRAPH, APPLE-PRESENTATION, HOST and T2-CAPTURE | Existing graph, target recipes, reconstruction, controls host and engine capture are the basis for both targets. The full-screen native foundation is APPLE-PRESENTATION WP17. |
+
+### New responsibilities and handoffs
+
+| Owner | Produces | Consumers |
+|---|---|---|
+| [ENVIRONMENT](ENVIRONMENT/DESIGN.md) | One authored weather and day state in the world, advanced from F1 once per tick. Contains the existing cloud-model state, phase and rain input. Edits have an effective tick. | CREATOR submits edits and reads back the result. ATMOSPHERE and lighting take the solar phase and haze, CLOUDS reads weather and produces shadow and mist, WATERS and VEGETATION take wind, PUDDLES takes interval rain and resolves its exposure, FAUNA takes activity cues. Each provider owns its response. |
+| [TERRAIN](TERRAIN/DESIGN.md) | Pinned heights, bed, material classes, planting masks, tiled mesh, rock, litter and soil cover | SIM-3D ground contact, CLOUDS surface support, RIVERS survey, PUDDLES drainage, VEGETATION instance placement, FAUNA footing |
+| [VEGETATION](VEGETATION/DESIGN.md) | Stable planted instances, living ground cover, view-selected tree geometry and impostors, wind deformation and matching shadows | Main and reflected scene views, terrain composition and SHOWCASE |
+| [FAUNA](FAUNA/DESIGN.md) | Cooked skins and clips, bounded pose evaluation, and simple tick-driven wildlife activities | Game-authored deer and bird in SHOWCASE |
+| [FOREST-ASSETS](FOREST-ASSETS/DESIGN.md) | Reviewed, licensed family deliveries from the existing library, Tripo v3 and headless Blender, pinned by content. The library holds editable masters and bulk assets. | Runtime packages staged through CONTENT-LOOP for TERRAIN, VEGETATION, FAUNA and the external showcase |
+
+C02 already admits versioned deterministic day and weather phases, C05 governs publication, C07 view histories, C08 source light, C09 the wind, rain and surface exchange and C12 the device proof. The plan selects these seams. A provider needing a different invariant returns the proposed change, affected producers and consumers and recommendation to the lead for a **decides: human** ruling before dependent work.
+
+### Build order and what the owner can see
+
+1. **Start in parallel after each independent design review.** ENVIRONMENT WP1 runs a controllable day. TERRAIN WP1 runs a walk from the bank to the ridge. VEGETATION WP1 runs a wind-swept stand. FAUNA WP1 draws two independent moving poses. Each uses a small fixture on an existing public/proving-ground path. Share only the named seams. Each builder owns its selection and family-specific cook/draw work. FOREST-ASSETS WP1 is the first standing fill-in commission whenever a builder has no eligible engine work. Its trigger is available capacity, independent of the V1 exit or a Tripo key.
+2. **Bring the pieces together while V1 closes.** After the bank kit, TERRAIN WP2 shows the dressed river. ENVIRONMENT WP2 brings rain and CREATOR WP6 exposes the controls. FOREST-ASSETS WP2 supplies replacement crowns, then WP3 delivers a deer and bird using FAUNA WP1. VEGETATION WP2 shows the full canopy along the moving route. FAUNA WP2 shows life at the bank and in the sky. Each package includes a running inspection on both targets and an asynchronous owner digest. Work batches and asset pins are in [the asset plan](FOREST-ASSETS/DESIGN.md).
+3. **Deliver locally after V1.** SHOWCASE WP15 integrates the river and forest in the external showcase. WP16 integrates wildlife, the accepted sunset and viewer controls. WP17 closes on whole-look review and the named full-screen display-refresh sitting on both targets. The reviewer can reject a scene that passes every component inspection. Only WP17 releases the racer-specific packages. The [showcase design](SHOWCASE/DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17) defines the route and proof.
+
 ## Track 9: the engine for the racer
 
 On 4 December 2026 the owner chose an original high-speed anti-gravity racer as Thrum's next showcase. The
@@ -3538,7 +3577,7 @@ On 4 December 2026 the owner chose an original high-speed anti-gravity racer as 
 repository against public `thrum`. That team reviews the game design before building, playtests for fun and
 owns craft, parts, boosts, abilities, rivals, stages, rewards, damage tuning, courses and art. Its
 `ENGINE-FEEDBACK.md` returns gaps to Thrum. Two Xbox controllers share one machine, with solo play against
-AI also supported. Each new engine package below has **SHOWCASE:WP8** in its own done-when record. No V1
+AI also supported. Each racer-specific engine package below now has **SHOWCASE:WP8** and **SHOWCASE:WP17** in its own done-when record. No V1
 exit package waits on any of them.
 
 | Work after the exit | Verified starting point | What the outside game gains |
@@ -3551,12 +3590,12 @@ exit package waits on any of them.
 | SPLIT-SCREEN WP4–WP5 | GAME-SDK WP4, WP16 and WP17 plan 3D models, space and camera rigs. The renderer already supplies motion and depth to reconstruction, and the SDK design includes shake. | One public SDK example connects both players to moving craft, streamed ground and damage. Optional per-view blur and rig shake make speed and impacts readable. |
 | SPLIT-SCREEN WP6 | APPLE-PRESENTATION WP17 owns the post-exit full-screen Mac presentation rate. T2 distinguishes submitted pictures from display timing. | One full-screen outside-SDK fixture qualifies the combined cost and lifecycle on Mac and hardware Chrome. The owner judges smoothness with the two pads. |
 
-WP1, CONTENT-LOOP WP10 and SIM-3D WP6 can start independently after the exit. In SPLIT-SCREEN the remaining
+WP1, CONTENT-LOOP WP10 and SIM-3D WP6 can start independently after forest delivery. In SPLIT-SCREEN the remaining
 packages run in order. Public input and audio depend on the existing SDK providers. The 3D client waits for
 the SDK's parked WP4 and its 3D space and camera work. WP4 retains its recorded prerequisites and reopening
 condition. The post-exit SDK order puts those foundations ahead of the held invite-service and export work. WP15 and WP18
 retain their earlier single-player commissions. The two-player additions start only in SPLIT-SCREEN. The export's sound proof travels with the export in WP27. The racer has no network or hosting requirement. At SPLIT-SCREEN WP4 the outside team can playtest steering,
-boost and damage on a dry course before it commits to handling or calls for a held visual module.
+boost and damage on a dry course before it commits to handling or adds a track-specific visual feature.
 
 **Ownership.** C02 and C03 govern one authoritative tick and its contacts. C05 separates cooked residency from
 world activation. C06 and C07 already distinguish view-local resources and histories from shared world products.
@@ -3566,24 +3605,13 @@ reflection texture to a presented view. CONTENT-LOOP and SIM-3D own the reusable
 public authoring language. SPLIT-SCREEN delivers its local-play additions with that design. C12 governs device
 and display evidence. The [design](SPLIT-SCREEN/DESIGN.md) records the handoffs and cost comparisons.
 
-**Track-dependent visual releases.** Establish the dry course under Thrum's sky, atmosphere and sunsets first.
-After V1 the owner chooses releases in the order the external tracks need them. CLOUDS supplies cloud cover,
-shade and low mist for a sky or fog stage. WATERS supplies lakes, shores and reflections for a waterside stage,
-with SEA's wave field where needed. RIVERS adds crossings and waterfalls, and PUDDLES supplies wet pavement
-and standing water on a rainy course. Qualify each released feature on the actual two-camera route. The
-visual-last holds and the MATCH-HOSTING hold stay in force. All defaults in the goal document carry forward.
+**Visual releases.** The owner released CLOUDS, WATERS, RIVERS and PUDDLES on 5 December for the forest. The racer can reuse them after forest delivery and qualifies the ones its tracks use on its two-camera route. MATCH-HOSTING stays held.
 
 ## Owner decisions
 
 Nothing below is decided by this plan.
 
-1. **Port timing.** [The water decision](../design/decisions/E1-GPU-WATER.md) says implementation follows G7, and the
-   port decision says the owner schedules it. The readiness conditions are met before G7, so the owner can start
-   `SEA` and `CLOUDS` builders at their CPU work packages now, at their GPU work packages at step 5–6, or after G7.
-   On 13 November the owner said planning can start and "you can bring that across when it makes sense".
-   `SEA` and `WATERS` are planned on the reading that their plans decide when; that reading is
-   [an assumption](WATERS/PLAN.md#open-for-the-human) the owner can overturn. `CLOUDS` is planned on the same
-   reading, under [the same assumption](CLOUDS/PLAN.md#open-for-the-human).
+1. **Port timing.** The owner released CLOUDS, WATERS, RIVERS and PUDDLES for the forest on 5 December. Their outstanding package dependencies and individual review findings govern which work can start.
 2. **Licence.** Broadsides code is marked `UNLICENSED` and its cloud library carries an owner-only licence.
    Thrum's demos are meant to have public source. On 14 November the owner said Broadsides may be copied and
    reused as is. `SEA` and `WATERS` read that as the licence for what Broadsides' authors wrote, with third-party material
@@ -4399,3 +4427,5 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-03 ATMOSPHERE design review, Must Fix 1: the horizon march does not shade the blocked ground at `sunset-clear-sun`, so WP18 corrects whichever stage an isolating frame finds and changes the march only on that evidence. No interface and no other module's work package changed. [What WP18 lands](#ruling-on-the-exit-light)
 
 - 2026-12-04 Added [track 9](#track-9-the-engine-for-the-racer) for the next outside game. Each racer package waits for SHOWCASE WP8. The 3D SDK prerequisites and the two-pad sitting are visible in the new module.
+
+- 2026-12-05 Added the forest valley showcase before track 9 and gated the racer packages on SHOWCASE WP17. The four visual modules are released for this goal.

@@ -102,6 +102,12 @@ ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 
 [Window pair](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/WINDOW-120.md) ·
 [Full screen and startup](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/FULLSCREEN.md)
 
+## WP15 Explore a forest river at sunset
+
+## WP16 Watch weather and wildlife change through a day in the forest
+
+## WP17 Run the finished forest at display refresh on Mac and Chrome
+
 ## WP12 From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk
 
 Parked until the lead takes up the hard visual work. Read [the west view's rock](DESIGN.md#the-west-views-rock-wp12-and-wp13)

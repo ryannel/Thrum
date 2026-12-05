@@ -947,6 +947,8 @@ a missing measurement or a missing `SIM-2D` figure:
 
 ## A guided move at speed (WP6)
 
+This racer work follows the forest delivery in SHOWCASE WP17.
+
 Provide a deterministic move along an authored 3D course with continuous lateral line choice and a permitted
 hover-height range. Cook connected segments with cumulative distance, a continuous local frame and corridor
 limits. Store segment identity, progress and offsets with the mover. Advance along connected segments, including

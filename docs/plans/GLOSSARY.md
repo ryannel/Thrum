@@ -579,3 +579,15 @@ shown, and says the committed tick it was read at. It runs in no tick and change
 - **Source** — coined for the game SDK; a save's capture reads the world the same way.
 
 Proposed: the planner chose the name.
+
+### Octahedral impostor
+
+A distant object's representation baked from directions on an octahedral map. The renderer selects or blends nearby views as the camera moves. Forest crowns use the term in VEGETATION. [Epic's impostor baker](https://dev.epicgames.com/documentation/en-us/unreal-engine/impostor-baker-plugin-in-unreal-engine).
+
+Proposed: the planner chose the established rendering term.
+
+### Skinning
+
+Deforming a mesh's vertices with weighted joint transforms from a skeleton pose. The animal's movement through the world and its choice of activity are separate from skinning. [Blender glTF exporter](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html).
+
+Proposed: the planner chose the animation term.

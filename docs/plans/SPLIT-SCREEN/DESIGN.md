@@ -3,7 +3,7 @@
 The [racer goal](../../design/NEXT-GOAL-RACER-GAME.md) commissions local play at full screen on native Mac and
 hardware Chrome. The engine provides two independent players, cameras and sets of actions in one game. An
 outside game chooses its controls, camera poses, craft, rules and art. Its own design review precedes its build
-and its playtests decide whether racing is fun. Every work package here waits for the recorded V1 exit.
+and its playtests decide whether racing is fun. Every work package here waits for the recorded V1 exit and delivery of the forest valley in SHOWCASE WP17.
 
 For repeatable engineering comparisons, the fixture cruises at 100 m/s and boosts to 200 m/s at 60 ticks/s. At
 boost it covers 3.33 m per tick. The thin hazard is 0.25 m thick. The streaming route spans more cells than the
@@ -99,5 +99,4 @@ judges smoothness with both Xbox controllers connected. The external game's play
 reward choices. A finding goes back to the owner of the failing capability. An engine fixture alone cannot
 certify the finished game.
 
-The [module list](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) identifies the visual releases by track
-need. The foundation fixture uses the V1 sky, atmosphere and terrain and can run while those releases are held.
+The [module list](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) records the forest delivery gate. Qualify the racer's dry course first and reuse the released visual capabilities where its tracks need them.

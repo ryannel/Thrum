@@ -1,0 +1,98 @@
+{
+  "module": "FAUNA",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "See an articulated animal walk in a lit clearing",
+      "status": "not_started",
+      "depends_on": [
+        "COOKED-DRAW:WP1",
+        "CONTENT-LOOP:WP9"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer and birds, with readable weight, footing and species-specific motion.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "Watch two instances of a small authored rig through idle and a walking loop from the side and in silhouette.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does each animal's movement read as a weighted, jointed body? 2. Do knees and shoulders bend continuously through the loop? 3. Do the two poses differ, cast matching shadows and stay visible near the view edge?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Watch two instances of a small authored rig through idle and a walking loop from the side and in silhouette.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does each animal's movement read as a weighted, jointed body? 2. Do knees and shoulders bend continuously through the loop? 3. Do the two poses differ, cast matching shadows and stay visible near the view edge?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "One validated cooked skeleton and clip can serve two independent poses and recover after device replacement.",
+          "target": "mac-metal",
+          "ask": "Inspect the rest pose, one known joint bend, malformed weights or joint indices and device replacement. Are bad products refused, valid poses restored and the static mesh path free of palette work?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "The cooker admits a valid skinned clip and rejects a cyclic skeleton, a joint outside the palette and invalid weights.",
+          "check": "rg -q 'mod forest_skin;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^forest_skin::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Watch deer visit the river and birds take flight",
+      "status": "not_started",
+      "depends_on": [
+        "FOREST-ASSETS:WP3",
+        "ENVIRONMENT:WP2",
+        "TERRAIN:WP2"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer and birds, with readable weight, footing and species-specific motion.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Watch the bank in ordinary time and time-lapse as deer approach, drink and leave and a bird takes off, beats its wings and glides.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Do the animals appear to live in this place when seen at the viewer's normal distance? 2. Do feet plant and the muzzle meet the surface through transitions? 3. Does the bird carry through from flap to glide and does changing the hour change activity without teleporting or frantic loops?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Watch the bank in ordinary time and time-lapse as deer approach, drink and leave and a bird takes off, beats its wings and glides.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Do the animals appear to live in this place when seen at the viewer's normal distance? 2. Do feet plant and the muzzle meet the surface through transitions? 3. Does the bird carry through from flap to glide and does changing the hour change activity without teleporting or frantic loops?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "The world owns wildlife motion and the visible pose follows it across pause, jump and replay.",
+          "target": "mac-metal",
+          "ask": "Trace the same seeded visit on a fresh and replayed world. Do behaviour, ground and water contacts and root transforms match while pose work and uploads remain bounded for distant animals?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

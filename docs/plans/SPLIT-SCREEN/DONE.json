@@ -6,7 +6,8 @@
       "name": "Two cameras show independent views of the same world in one frame",
       "status": "not_started",
       "depends_on": [
-        "SHOWCASE:WP8"
+        "SHOWCASE:WP8",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "Each half should read as the V1 scene from its own camera. Its one-camera rendering at the same extent is the lighting, framing and motion reference.",
       "items": [
@@ -50,7 +51,8 @@
       "status": "not_started",
       "depends_on": [
         "SHOWCASE:WP8",
-        "GAME-SDK:WP15"
+        "GAME-SDK:WP15",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "The single-pad bindings of GAME-SDK WP15 apply independently to the two local players, on Mac and in Chrome.",
       "items": [
@@ -95,7 +97,8 @@
       "depends_on": [
         "SHOWCASE:WP8",
         "GAME-SDK:WP18",
-        "AUDIO:WP4"
+        "AUDIO:WP4",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "A sustained pitched loop and an isolated impact in AUDIO\u2019s device output tap are the controls for what the combined output receives.",
       "items": [
@@ -144,7 +147,8 @@
         "GAME-SDK:WP16",
         "GAME-SDK:WP17",
         "CONTENT-LOOP:WP10",
-        "SIM-3D:WP6"
+        "SIM-3D:WP6",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "The existing GAME-SDK 3D starter is the authoring reference. The same public rules must serve a solo player with a bot and two people.",
       "items": [
@@ -187,7 +191,8 @@
       "name": "Boost and impact effects stay within the camera that requested them",
       "status": "not_started",
       "depends_on": [
-        "SHOWCASE:WP8"
+        "SHOWCASE:WP8",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "Use the same two-camera route with effects off, at cruise, under boost and on impact. Speed should read more strongly while the next turn and HUD stay legible.",
       "items": [
@@ -221,7 +226,8 @@
       "status": "not_started",
       "depends_on": [
         "SHOWCASE:WP8",
-        "APPLE-PRESENTATION:WP17"
+        "APPLE-PRESENTATION:WP17",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "The 4 December goal sets the bar: full screen at the display\u2019s refresh, with smoothness judged by the owner. The V1 sunset sets the sky and terrain reference.",
       "items": [

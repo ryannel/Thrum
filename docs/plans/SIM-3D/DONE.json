@@ -944,7 +944,8 @@
       "name": "A mover follows a banked course and reports high-speed impacts to game rules",
       "status": "not_started",
       "depends_on": [
-        "SHOWCASE:WP8"
+        "SHOWCASE:WP8",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "Clear bends permit line choice without wall contacts. A swept contact with a thin hazard or a crossing rival gives a game one reproducible cause for damage.",
       "items": [

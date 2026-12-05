@@ -72,3 +72,5 @@ Use the renderer and residency interfaces named in the [ruling](../ARCHITECTURE.
 Generic fixture content is sufficient to prove the binding before SHOWCASE resumes on its retained branch.
 
 ## WP10 Two fast-moving players stream terrain and scenery within one residency budget
+
+This racer package starts after delivery of the forest in SHOWCASE WP17.

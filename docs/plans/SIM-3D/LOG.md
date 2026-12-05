@@ -183,3 +183,5 @@
   current legs are closing along its normal. WP6.1 continues the overtake from the committed impact poses.
   At 50 and 100 m/s the craft must finish their legs and gain 5/6 m of separation without another impact
   or damage. WP6.2 checks that outcome in both the Mac and Chrome traces.
+
+- 2026-12-05 The [forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) puts the racer after forest delivery. Added the SHOWCASE WP17 dependency.

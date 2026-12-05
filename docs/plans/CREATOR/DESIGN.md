@@ -378,3 +378,7 @@ The test's elapsed-time guard bounds a hang.
 The compact proof replaces `cooked_material_gpu::a_burst_during_a_compile_compiles_only_the_outstanding_and_the_newest_request`
 in the default workspace suite. Verify from the diff and test registration that `v1-game::it` no longer
 runs the full-scene burst.
+
+## Forest viewer controls (WP6)
+
+Bind the same typed hour, rate and weather edits to the existing native and browser control surfaces. Show the accepted hour, weather and speed from ENVIRONMENT's committed page. Presets cover clear, overcast, low mist, fog and rain, with ordinary, held and accelerated time and direct hour selection. Coalesce slider edits at the tick boundary. Keep camera controls usable when the panel closes and after resize or focus loss. Exercise the public bindings first on the ENVIRONMENT proving-ground scene and reuse them in SHOWCASE WP16. [Weather and day state](../ENVIRONMENT/DESIGN.md).

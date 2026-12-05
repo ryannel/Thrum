@@ -51,6 +51,7 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   the next game after the swarm game proved the engine. Building starts after SHOWCASE WP8. The racer is the
   showcase centrepiece, with two Xbox controllers in local split screen and playtests for fun. Its repository
   owns the game and consumes Thrum through the public SDK.
+- **5 December 2026.** The owner put the [forest valley showcase](../design/NEXT-GOAL-FOREST-SHOWCASE.md) ahead of the racer and released CLOUDS, WATERS, RIVERS and PUDDLES for it.
 
 ## Why
 
@@ -97,9 +98,7 @@ Each is carried from the build plan unless it names another source.
 6. **Sea and clouds are finished as Thrum modules and are not part of the V1 exit.** The module list's decision,
    10 November 2026, from the owner's request that both be finished and consolidated. Adding them to the exit is
    the owner's call.
-7. **After V1 comes the high-speed anti-gravity racer** in its own repository. The owner's
-   [4 December decision](../design/NEXT-GOAL-RACER-GAME.md) supersedes the 10 November choice of the swarm
-   game. [Track 9](ARCHITECTURE.md#track-9-the-engine-for-the-racer) plans the engine capabilities.
+7. **After V1 comes the forest valley showcase, followed by the high-speed anti-gravity racer.** The racer is built in its own repository under the owner’s [4 December decision](../design/NEXT-GOAL-RACER-GAME.md). [Track 9](ARCHITECTURE.md#track-9-the-engine-for-the-racer) plans the engine capabilities.
 8. **Working constraints.** Choose layouts, ownership, scheduling and hardware seams by best practice; reuse hot
    storage and one publication spine and job graph, with scalar references. Preserve admission validation,
    checked IDs, pipeline closure and history. Measure wins; keep function, visual and device evidence separate,
@@ -163,6 +162,8 @@ before the build began. For the others, [the status page](STATUS.md) reports pro
   Native and web share scene and controls. Close with the visual digest, functional and platform status and the
   device runs owed. Module: `SHOWCASE`.
 
+- **Forest valley showcase** (`milestone/forest-valley-showcase`, after V1). A misty mountain forest at sunset, a small flowing river and moving animals, built from high-end assets. The viewer controls weather, time of day and time-lapse. The whole running scene meets the shipped-game bar at display refresh on native Mac and Chrome. [Owner’s goal](../design/NEXT-GOAL-FOREST-SHOWCASE.md).
+
 Engine capture for all of them is `T2-CAPTURE`.
 
 ## Not part of this
@@ -215,9 +216,6 @@ work meanwhile.
 
 ## Still open
 
-- **When sea and cloud builders start.** Not decided yet. Until the owner says, `SEA` and `CLOUDS` are planned no
-  further than their module briefs.
 - **The licence for code and data lifted from Broadsides.** Not decided yet; nothing is lifted until it is.
 - **The purpose line still says "3D engine"**, and the 10 November goal adds 2D. Rewording it is the owner's.
-- **Which held visual capability a track needs first.** The owner releases them after the V1 exit as the tracks are designed.
 - The rest of the owner's open decisions are listed in [the module list](ARCHITECTURE.md#owner-decisions).

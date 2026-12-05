@@ -590,7 +590,8 @@
       "status": "not_started",
       "depends_on": [
         "SHOWCASE:WP8",
-        "SIM-3D:WP3"
+        "SIM-3D:WP3",
+        "SHOWCASE:WP17"
       ],
       "quality_bar": "The V1 valley sets the ground and scenery quality. Successive bends remain continuous at the fixture\u2019s authored maximum speed on both targets.",
       "items": [

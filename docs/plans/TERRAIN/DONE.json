@@ -1,0 +1,90 @@
+{
+  "module": "TERRAIN",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Walk from the riverbed to a mountain overlook",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-3D:WP3",
+        "CONTENT-LOOP:WP9"
+      ],
+      "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "Walk both candidate sunset approaches, across a terrain tile boundary and back down to the bank.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does each route read as a mountain valley with a legible opening at the river bend? 2. Does the ridge silhouette stay continuous from bank height to overlook? 3. Do adjacent levels meet throughout the approach and retreat?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Walk both candidate sunset approaches, across a terrain tile boundary and back down to the bank.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does each route read as a mountain valley with a legible opening at the river bend? 2. Does the ridge silhouette stay continuous from bank height to overlook? 3. Do adjacent levels meet throughout the approach and retreat?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "Ground and collision queries agree at the riverbed, both banks and the shared tile edge.",
+          "target": "mac-metal",
+          "ask": "Compare the authoritative samples with rendered and SIM-3D positions at those sites across a camera LOD change. Is there one pinned surface and an explicit result for a point outside it?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Follow a small running river through the dressed valley",
+      "status": "not_started",
+      "depends_on": [
+        "RIVERS:WP5",
+        "WATERS:WP9",
+        "FOREST-ASSETS:WP1"
+      ],
+      "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Follow the small river from its stony riffle to a pool and turn towards the wooded slope's planting area.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Do the watercourse, exposed rock, soil and ground cover materials read as one valley at walking scale? 2. Are the banks joined to the water through the whole bend? 3. Do riffles move downstream in a calm and give way to a quieter pool?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Follow the small river from its stony riffle to a pool and turn towards the wooded slope's planting area.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Do the watercourse, exposed rock, soil and ground cover materials read as one valley at walking scale? 2. Are the banks joined to the water through the whole bend? 3. Do riffles move downstream in a calm and give way to a quieter pool?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "The river and mist can query the exact terrain revision the route draws.",
+          "target": "mac-metal",
+          "ask": "Trace the bed, ground classes, water chart and mist surface mapping at the bend. Do all resolve to this valley and do its preloaded cells stay within the measured residency footprint?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

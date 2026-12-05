@@ -1,0 +1,97 @@
+{
+  "module": "ENVIRONMENT",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Hold a sunset, change the weather and watch midnight pass",
+      "status": "not_started",
+      "depends_on": [
+        "CLOUDS:WP16",
+        "ATMOSPHERE:WP22"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "From the same moving viewpoint, change clear to misty, hold sunset, accelerate through midnight, jump to dawn and resume.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the lighting and moving mist read as one changing sky and valley? 2. Do the Sun, shadow direction and fog cooling follow the selected hour? 3. Do controls still work at a held hour and do motion and shadows resume continuously across midnight?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "From the same moving viewpoint, change clear to misty, hold sunset, accelerate through midnight, jump to dawn and resume.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the lighting and moving mist read as one changing sky and valley? 2. Do the Sun, shadow direction and fog cooling follow the selected hour? 3. Do controls still work at a held hour and do motion and shadows resume continuously across midnight?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "One world-tick source drives the day, cloud state and published lighting inputs.",
+          "target": "mac-metal",
+          "ask": "Trace a recorded sequence of edits through two clients, a fixed replay, a skipped draw and resume. Do the committed phases and weather match tick for tick, with one writer and bounded work at the fastest rate?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "Rate changes at midnight, held hours, time jumps and pause/resume replay to the same committed phase and cloud travel at the same tick.",
+          "check": "rg -q 'mod forest_phase;' crates/thrum-cloud-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-cloud-model --test it -E 'test(/^forest_phase::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Watch rain cross the ground and leave it wet",
+      "status": "not_started",
+      "depends_on": [
+        "PUDDLES:WP6",
+        "WATERS:WP9"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Switch from overcast to rain and back while viewing exposed and sheltered ground, then accelerate the day.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the shower read as rain in the landscape? 2. Are falling drops visible against both ground and trees or upright shelter, with rings and darkening where exposed? 3. Do drops stop before the last pools and sheen dry away?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Switch from overcast to rain and back while viewing exposed and sheltered ground, then accelerate the day.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the shower read as rain in the landscape? 2. Are falling drops visible against both ground and trees or upright shelter, with rings and darkening where exposed? 3. Do drops stop before the last pools and sheen dry away?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "One committed precipitation source feeds presentation and the exposed physical receivers.",
+          "target": "mac-metal",
+          "ask": "Follow the input interval through exposure, wetness and rings in dry, raining and source-off runs. Do duplicate and failed intervals conserve the existing stores, and does an hour jump preserve them?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

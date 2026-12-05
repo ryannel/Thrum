@@ -56,3 +56,5 @@ its record is evidence, not test data. The simulator's run of every vector famil
 this work package.
 
 ## WP6 A mover follows a banked course and reports high-speed impacts to game rules
+
+This racer package starts after delivery of the forest in SHOWCASE WP17.

@@ -761,6 +761,144 @@
       "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12. WP14 judges the stony ground grading into open sand on the lower slope during ordinary departure. WP8 records both as known defects and judges its other stills, lighting, motion and cadence on the retained scene."
     },
     {
+      "id": "WP15",
+      "name": "Explore a forest river at sunset",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SPLIT:WP4",
+        "VEGETATION:WP2",
+        "TERRAIN:WP2"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "items": [
+        {
+          "id": "WP15.1",
+          "statement": "Launch the external forest selection, walk from the tree-lined bank past the riffle and climb to the overlook as mist catches the setting Sun.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the whole scene read as a mountain forest at sunset on the first approach? 2. Do the river bend, canopy opening and distant ridge frame a coherent view from both chosen viewpoints? 3. Are nearby assets grounded and far crowns stable as the camera passes them?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.2",
+          "statement": "Launch the external forest selection, walk from the tree-lined bank past the riffle and climb to the overlook as mist catches the setting Sun.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the whole scene read as a mountain forest at sunset on the first approach? 2. Do the river bend, canopy opening and distant ridge frame a coherent view from both chosen viewpoints? 3. Are nearby assets grounded and far crowns stable as the camera passes them?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.3",
+          "statement": "The same forest scene and asset closure run in both viewers through public engine APIs.",
+          "target": "mac-metal",
+          "ask": "Can a clean local native and web package launch against the recorded engine and game revisions without access to the authoring library, a private URL or a paid service?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP16",
+      "name": "Watch weather and wildlife change through a day in the forest",
+      "status": "not_started",
+      "depends_on": [
+        "FAUNA:WP2",
+        "CREATOR:WP6",
+        "CLOUDS:WP27"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "Travel from the deer at water level to birds above the canopy. Enter fog, make it rain, clear it and time-lapse from daylight through night to dawn.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the moving scene as a whole meet the shipped-game bar at the bank, in the trees and from the ridge? 2. Do drifting cloud shade, sun shafts, wind, reflections, rain and lingering wetness agree as weather changes? 3. Can the viewer follow the animals and river at normal speed and see light, mist and life change under time-lapse?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.2",
+          "statement": "Travel from the deer at water level to birds above the canopy. Enter fog, make it rain, clear it and time-lapse from daylight through night to dawn.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the moving scene as a whole meet the shipped-game bar at the bank, in the trees and from the ridge? 2. Do drifting cloud shade, sun shafts, wind, reflections, rain and lingering wetness agree as weather changes? 3. Can the viewer follow the animals and river at normal speed and see light, mist and life change under time-lapse?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.3",
+          "statement": "All scene components read the same committed weather and day inputs.",
+          "target": "mac-metal",
+          "ask": "At sunset, rain-off and midnight, trace consumer samples to the tick and the same content pins. Does changing camera, pausing or skipping a frame preserve the physical stores and behaviour?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP17",
+      "name": "Run the finished forest at display refresh on Mac and Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP17"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "Run the integrated forest at full screen and watch it at ordinary playback speed through the bank, under-canopy pan and ridge, through sunset, rain and accelerated time.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Would this uninterrupted journey pass as a shipped high-end game, including its motion? 2. Do the animals remain expressive, the water flow steadily and the forest retain its depth in clear, fog, rain and night? 3. Do camera, foliage, shafts and moving shadow edges hold together throughout the route at gameplay settings?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.2",
+          "statement": "Run the integrated forest at full screen and watch it at ordinary playback speed through the bank, under-canopy pan and ridge, through sunset, rain and accelerated time.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Would this uninterrupted journey pass as a shipped high-end game, including its motion? 2. Do the animals remain expressive, the water flow steadily and the forest retain its depth in clear, fog, rain and night? 3. Do camera, foliage, shafts and moving shadow edges hold together throughout the route at gameplay settings?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.3",
+          "statement": "The complete scene sustains the active display refresh on native Mac and hardware Chrome.",
+          "target": "mac-metal",
+          "ask": "In the named quiet sitting, compare capture-off per-refresh display/compositor presentation and unique submitted-frame records with the actual display mode and route. Do both targets deliver a fresh scene at each refresh during steady travel and weather and time changes? Report missed or repeated intervals, extent, scale, recipe, governor, load and paired capture-on observer cost. A lower requested rate, reconstructed duplicate or average FPS cannot establish this result.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.4",
+          "statement": "Hardware Chrome presents the complete forest at the measured active display refresh.",
+          "target": "chrome-webgpu",
+          "ask": "In the named quiet sitting, compare capture-off per-refresh display/compositor presentation and unique submitted-frame records with the actual display mode and route. Do both targets deliver a fresh scene at each refresh during steady travel and weather and time changes? Report missed or repeated intervals, extent, scale, recipe, governor, load and paired capture-on observer cost. A lower requested rate, reconstructed duplicate or average FPS cannot establish this result.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "closes": "forest-valley-showcase"
+    },
+    {
       "id": "WP12",
       "name": "From the lookout the cliff and banks to the west read as weathered desert rock, by day and at dusk",
       "status": "parked",

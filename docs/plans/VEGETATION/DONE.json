@@ -1,0 +1,90 @@
+{
+  "module": "VEGETATION",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Walk around a wind-bent conifer and through its understory",
+      "status": "not_started",
+      "depends_on": [
+        "CULLING:WP3",
+        "CONTENT-LOOP:WP9"
+      ],
+      "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the stand have the grounded weight and layered silhouette of live plants? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the stand have the grounded weight and layered silhouette of live plants? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "The selected wind and foliage paths have bounded cost at canopy density.",
+          "target": "mac-metal",
+          "ask": "Compare geometry and cutout coverage at matched density in the test stand. Do draw counts, shaded coverage, shadow and whole-frame times explain the selection on both targets?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Travel from the forest floor to an unbroken distant canopy",
+      "status": "not_started",
+      "depends_on": [
+        "FOREST-ASSETS:WP2",
+        "TERRAIN:WP2",
+        "ENVIRONMENT:WP1"
+      ],
+      "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Move from the bank through varied mature and young conifers and understory, cross the detail boundaries in both directions and look down from the ridge.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the forest read as a varied, wind-exposed stand at all three distances? 2. Do crowns keep volume, gaps, lighting and ground contact across geometry and impostor handoffs? 3. Does distant cover hold steady against the sunset without swivelling cards, pulsing density or excessive shimmer?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Move from the bank through varied mature and young conifers and understory, cross the detail boundaries in both directions and look down from the ridge.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the forest read as a varied, wind-exposed stand at all three distances? 2. Do crowns keep volume, gaps, lighting and ground contact across geometry and impostor handoffs? 3. Does distant cover hold steady against the sunset without swivelling cards, pulsing density or excessive shimmer?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "Stable placements and conservative wind bounds survive view, shadow and distance selection.",
+          "target": "mac-metal",
+          "ask": "Trace one tree on a cell edge and one at the impostor crossover. Do their identities and wind phases persist and do the near and far measurements include masked overdraw, overlap and resident atlas bytes?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

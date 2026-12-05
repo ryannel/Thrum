@@ -297,3 +297,5 @@
 - 2026-12-04 WP10 design review, Must Fix 2. WP10.1 now rewinds across a delayed fetch with collision
   already cached. The replay must match the live opening tick and the mover's committed state on each
   held tick through the crossing.
+
+- 2026-12-05 The [forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) puts the racer after forest delivery. Added the SHOWCASE WP17 dependency.

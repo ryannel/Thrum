@@ -1,6 +1,6 @@
 # Split-screen plan
 
-Every package depends on SHOWCASE WP8. The game is developed separately against the public SDK.
+Every package depends on SHOWCASE WP8 and the forest delivery in SHOWCASE WP17. The game is developed separately against the public SDK.
 
 ## Open for the user
 

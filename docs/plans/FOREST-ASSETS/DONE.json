@@ -1,0 +1,126 @@
+{
+  "module": "FOREST-ASSETS",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "Restore and view a licensed riverbank asset kit",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP9"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "Stage a CC0 forest-floor material, rock and deadwood from exact pins and inspect them in a lit proving-ground scene.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the kit read as part of one forest bank at walking distance? 2. Do contact, roughness and texture scale survive morning and grazing light? 3. Does the cleanly restored native and browser kit match the accepted selection?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Stage a CC0 forest-floor material, rock and deadwood from exact pins and inspect them in a lit proving-ground scene.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the kit read as part of one forest bank at walking distance? 2. Do contact, roughness and texture scale survive morning and grazing light? 3. Does the cleanly restored native and browser kit match the accepted selection?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "A clean staged package verifies its full rights and hash closure before replacement.",
+          "target": "mac-metal",
+          "ask": "Restore the selected inputs and products by identity. Remove one dependency, substitute bytes, then mark one source redistribution-limited. Is each bad delivery refused before displacing the last accepted pin, including the web bundle?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "See replacement conifer crowns in the forest light",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Compare distinct replacement crown structures and the rejected library form from below, alongside and at skyline distance in the engine.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Would the selected spruce and fir belong in a shipped forest? 2. Do tips, branching gaps and silhouettes distinguish species and avoid the rejected crown shape? 3. Do the lighter geometry and baked far views retain each chosen form when exchanged at the same projected size?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Compare distinct replacement crown structures and the rejected library form from below, alongside and at skyline distance in the engine.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Would the selected spruce and fir belong in a shipped forest? 2. Do tips, branching gaps and silhouettes distinguish species and avoid the rejected crown shape? 3. Do the lighter geometry and baked far views retain each chosen form when exchanged at the same projected size?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "The chosen crowns, wind weights, LODs, impostor views and understory sources are pinned and recoverable.",
+          "target": "mac-metal",
+          "ask": "Follow the selected assets from package IDs and source hashes through their scripted Blender bake. Are the old and new pins available and are source recovery and licence recorded for each?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP3",
+      "name": "See a deer and bird move under the valley light",
+      "status": "not_started",
+      "depends_on": [
+        "FAUNA:WP1"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer and birds, with readable weight, footing and species-specific motion.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "Inspect a rigged forest deer and bird at normal camera distance, backlit and from the side in the lit animation scene.",
+          "target": "mac-metal",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "Inspect a rigged forest deer and bird at normal camera distance, backlit and from the side in the lit animation scene.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "Editable animals, retopology, weights and named clips are staged with exact pins and distribution rights.",
+          "target": "mac-metal",
+          "ask": "Follow each animal from its permitted input or Tripo task to its retained master, Blender fixes, cook and bundle manifest. Can each selected asset restore locally without a service credential, and are any rights-limited candidates excluded from both deliverable closures?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

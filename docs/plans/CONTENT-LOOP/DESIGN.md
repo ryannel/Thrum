@@ -725,6 +725,8 @@ owns cleanup on that exit for the same four roots. It builds on these conversion
 
 ## Terrain and scenery along a fast route (WP10)
 
+This racer work follows the forest delivery in SHOWCASE WP17.
+
 The exit's layout is a fixed set of placements. The staged upload ring in `thrum-asset-gpu/src/staging.rs`
 already caps copy bytes per frame and retires submitted work. Racing needs spatial selection and eviction above
 it. Cook a route's terrain and placements in regions indexed along travel, with a coarse visible fallback,

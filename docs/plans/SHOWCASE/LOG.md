@@ -481,3 +481,5 @@
   [WP8 handoff in the plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)
 
 - 2026-12-04 WP8 resumes from the integrated checkpoint at `ccf6279a8b7a`. Its five open still and motion items wait for the lighting, presentation and exact-reference landings. The eight builder passes retain their release attribution. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+
+- 2026-12-05 The [owner’s forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) asks for “So a proper show case of what our engine can do?” Added WP15, WP16, WP17 for the running forest.
