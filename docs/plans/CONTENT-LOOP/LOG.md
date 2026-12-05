@@ -302,3 +302,7 @@
 - 2026-12-05 FAUNA design review 2, Must Fix 1. The whole-publication refusal rule now names the invalid cooked skin replacement exercised by FAUNA WP1.3.
 
 - 2026-12-05 Added WP11 ahead of racer streaming. It binds a shared linear detail texture to the cooked placement publication for COOKED-DRAW WP2 and the forest walk.
+
+- 2026-12-05 WP11 design review, Must Fix 1. Placement detail requires the mip chain through 1×1.
+  WP11.1 pairs a valid base-colour edit with a linear 8×8 detail texture containing only its base level.
+  WP11.2 traces both loaders to verify that refusal keeps the previous publication and base colour drawn.
