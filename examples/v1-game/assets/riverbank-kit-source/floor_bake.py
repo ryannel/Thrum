@@ -34,8 +34,7 @@ GRAVEL = (
     (1.60,.70,.96,.49,.59), (2.43,.57,.89,.56,.61), (3.00,.38,.80,.62,.55),
 )
 
-# Warped, damp duff lies in the prop aprons and along the transition to the channel.
-# This grades the forest ground scan itself, without adding another source.
+# Duff and trapped leaf litter follow the prop aprons and the inside runnel rim.
 DUFF = (
     (-2.23,.43,.98,.69,.97), (-1.30,.65,1.02,.58,1.0), (-.55,.18,.98,.58,.91),
     (.63,.50,1.11,.61,.84), (1.59,.48,.96,.58,1.0), (2.65,.42,.99,.67,.95),
@@ -45,6 +44,10 @@ DUFF = (
     (-3.37,1.79,1.38,.67,.77), (3.53,1.34,1.12,.66,.77),
     (-1.80,1.72,.80,.62,.67), (-.32,2.50,1.41,.63,.69),
     (-4.8,2.04,1.40,1.74,.65), (3.26,2.65,1.28,.86,.61),
+    (2.70,2.47,1.57,1.15,.84), (4.28,1.59,1.18,1.77,.85),
+    (-.14,2.96,2.14,.86,.78), (-3.82,-2.36,1.40,1.79,.81),
+    (-.70,-2.44,1.19,1.27,.79), (2.71,-2.80,1.62,1.34,.83),
+    (4.67,-4.17,1.58,2.37,.93), (4.07,-8.34,2.03,1.96,.89),
 )
 
 
@@ -92,8 +95,8 @@ def png(path, pixels):
 
 
 def bake(directory, source, floor_tile):
-    n = { "floor": 768, "moss": 192, "gravel": 512 }
-    size = {"floor": floor_tile, "moss": .45, "gravel": 1.3}
+    n = {"floor": 768, "moss": 192, "gravel": 512, "leaf": 1024}
+    size = {"floor": floor_tile, "moss": .45, "gravel": 1.3, "leaf": 3.0}
     x = (X0 + (np.arange(WIDTH,dtype=np.float32)+.5)*(X1-X0)/WIDTH)[None,:]
     rows = (Z1 - (np.arange(HEIGHT,dtype=np.float32)+.5)*(Z1-Z0)/HEIGHT)[:,None]
     srgb = np.arange(256,dtype=np.float32) / 255
@@ -106,14 +109,15 @@ def bake(directory, source, floor_tile):
             fade = extent_fade(x,z)
             moss = (fade * deposits(MOSS,x,z))[...,None]
             gravel = (fade * deposits(GRAVEL,x,z))[...,None] * (1-moss)
-            duff = 1-moss-gravel
-            weights = {"floor": duff, "moss": moss, "gravel": gravel}
+            residual = 1-moss-gravel
+            leaf = (fade * deposits(DUFF,x,z))[...,None] * residual
+            weights = {"floor": residual-leaf, "moss": moss, "gravel": gravel, "leaf": leaf}
             if channel == "colour":
-                damp = (fade * deposits(DUFF,x,z))[...,None]
-                base = linear[sample(maps["floor"],x,z,size["floor"])]
-                c = duff * base * (1-damp*np.array([.59,.65,.66],dtype=np.float32))
-                c += moss * linear[sample(maps["moss"],x,z,size["moss"])]
-                c += gravel * linear[sample(maps["gravel"],x,z,size["gravel"])]
+                c = sum(w*linear[sample(maps[k],x,z,size[k])] for k,w in weights.items()
+                        if k != "leaf")
+                # Grade scanned foliage as damp, settled litter rather than freshly fallen leaves.
+                c += leaf * linear[sample(maps["leaf"],x,z,size["leaf"])] * np.array(
+                    [.57,.61,.66],dtype=np.float32)
                 c = np.where(c<.0031308,12.92*c,1.055*c**(1/2.4)-.055)
             else:
                 c = sum(w*(sample(maps[k],x,z,size[k]).astype(np.float32)/127.5-1)

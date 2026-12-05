@@ -168,6 +168,24 @@
         "bytes": 1097127,
         "sha256": "5a0c984477b43fddc6ac215230bc9d31972f0a08f16bb6396e76770a3f7dbc74"
       }
+    },
+    "leaf_colour": {
+      "path": "factory/environments/forest-floor/source/forest_leaves_02/forest_leaves_02_diffuse_1k.jpg",
+      "asset": "forest_leaves_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 437891,
+        "sha256": "2bac85cdc76927fa7dc311037bbbc4dfa2633ea56eb0a24c9cabe163a68c9aa5"
+      }
+    },
+    "leaf_normal": {
+      "path": "factory/environments/forest-floor/source/forest_leaves_02/forest_leaves_02_nor_gl_1k.jpg",
+      "asset": "forest_leaves_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 577163,
+        "sha256": "cf6a40ab24f44d3e891a92a1c252416ed1192af54ac92a5704bdfbda0805e290"
+      }
     }
   }
 }

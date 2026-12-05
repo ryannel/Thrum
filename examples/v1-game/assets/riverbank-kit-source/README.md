@@ -3,7 +3,8 @@
 This is FOREST-ASSETS WP1's recipe and exact delivery for the forest floor, a mossy rock and deadwood.
 The consumer contract is metres, +Y up, and the intended ground plane at local `y = 0`. Place both props
 at unit scale at the bank surface; do not use automatic lowest-vertex placement. Footprint geometry below
-the plane is intentional. The retained floor scans cover 2 × 2 m for duff, 0.45 × 0.45 m for moss, and 1.3 × 1.3 m for gravel.
+the plane is intentional. The retained floor scans cover 2 × 2 m for needles, 0.45 × 0.45 m for moss,
+1.3 × 1.3 m for gravel and 3 × 3 m for settled leaf litter.
 Each prop carries its own scan UVs.
 
 [Provenance and recovery inputs](../../../../docs/provenance/FOREST-ASSETS.md#riverbank-kit) ·

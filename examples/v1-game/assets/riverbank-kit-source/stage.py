@@ -140,9 +140,9 @@ def floor_height(x, z):
     relief = 0.013 * math.sin(5.1*x + 4.7*z) * math.cos(8.7*z - 3.1*x)
     # A shallow bar of accumulated sediment bears the heavy end of the log.
     # It does not lift the placement point at (1.75, -.44).
-    bank_drift = .103 * math.exp(-((x-3.10)/.51)**2 - ((z+.23)/.33)**2)
-    if x < 2.65:
-        bank_drift *= min(max((x-2.22)/.43,0),1)
+    bank_drift = .182 * math.exp(-((x-3.01)/.79)**2 - ((z+.36)/.39)**2)
+    edge = min(max((x-2.00)/.58,0),1)
+    bank_drift *= edge*edge*(3-2*edge)
     return min(rim, 1) * (bed + shoulder + far_bank) + rough * (texture + relief) + bank_drift
 
 
