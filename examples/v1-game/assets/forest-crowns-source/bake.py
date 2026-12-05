@@ -421,11 +421,28 @@ def mini_packets(templates, palette, weights, close):
     tile = 44 if close else 64
     extent = 2048 if close else 1024
     columns = extent//tile
-    assert 2*sum(len(groups) for _, groups in templates) <= columns*columns
+    assert 2*sum(len(groups) + int(close) for _, groups in templates) <= columns*columns
     atlas = np.zeros((extent, extent, 4), dtype=np.uint8)
     mask = atlas.copy()
     cards = [[] for _ in templates]
+    mantles = [[] for _ in templates]
     index = 0
+
+    def store(pixels, surface, variant):
+        nonlocal index
+        left, top = tile*(index%columns), tile*(index//columns)
+        index += 1
+        atlas[top:top+tile, left:left+tile] = pixels
+        for y in range(tile):
+            for x in range(tile):
+                axial = surface(x+.5, y+.5)[0]
+                mask[top+y,left+x] = (*(round(v*255) for v in weights(variant, axial)), 0, 255)
+        return left, top
+
+    def quad(surface, left, top, corners):
+        return tuple((surface(x,y), ((left+x+.5)/extent, (top+y+.5)/extent))
+                     for x,y in corners)
+
     for variant, (_, groups) in enumerate(templates):
         for j, (origin, tip, pieces) in enumerate(groups):
             u = unit(sub(tip, origin))
@@ -442,9 +459,6 @@ def mini_packets(templates, palette, weights, close):
             signed_roll = (.15+.05*(j%5))*(-1 if j%2 else 1)
             for theta in (math.radians(42)+signed_roll, math.radians(-38)+signed_roll):
                 pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5, volume=close)
-                left, top = tile*(index%columns), tile*(index//columns)
-                index += 1
-                atlas[top:top+tile, left:left+tile] = pixels
                 sine, cosine = math.sin(theta), math.cos(theta)
                 forward = add(scale(v, sine), w, cosine)
                 depth = add(scale(v, cosine), w, -sine)
@@ -458,18 +472,44 @@ def mini_packets(templates, palette, weights, close):
                     offset = sway-.25*abs(q)
                     return add(add(add(p_origin, p_axis, length), p_up, q), p_depth, offset)
 
-                for y in range(tile):
-                    for x in range(tile):
-                        axial = surface(x+.5, y+.5)[0]
-                        mask[top+y,left+x] = (*(round(v*255) for v in weights(variant, axial)), 0, 255)
+                left, top = store(pixels, surface, variant)
                 yy, xx = np.where(pixels[:, :, 3] != 0)
                 a, b = max(0, int(xx.min())-3), min(tile-1, int(xx.max())+3)
                 low, high = max(0, int(yy.min())-3), min(tile-1, int(yy.max())+3)
                 corners = [(a,high), (b,high), (b,low), (a,low)]
-                cards[variant].append(tuple((surface(x,y),
-                                             ((left+x+.5)/extent, (top+y+.5)/extent))
-                                            for x,y in corners))
-    return atlas, mask, cards
+                cards[variant].append(quad(surface, left, top, corners))
+
+        if close:
+            # The old part of a heavy bough has a coherent rounded belly.
+            # Give its dense interior a curved cutout surface in addition to
+            # the fine spray. Source it from the very same needles, clipping
+            # to the inner shoots so this cannot flatten the airy perimeter.
+            inside = [Needle(n.corners, n.normal, n.shade) for a, b, group in groups
+                      if .21 < b[0] < .73 and b[2] < .015
+                      for n in group]
+            for theta, lower in ((math.pi/2, True), (-math.pi/2, False)):
+                tone = -.18 if lower else .06
+                surface_pieces = [Needle(n.corners, n.normal, n.shade+tone) for n in inside]
+                pixels, lo, hi = bake_view(surface_pieces, palette, theta, tile, 5, volume=True)
+                axial_min = min(p[0] for n in inside for p in n.corners)
+                axial_max = max(p[0] for n in inside for p in n.corners)
+
+                def surface(x, y):
+                    axial = float(lo[0]+(hi[0]-lo[0])*x/tile)
+                    across = float(hi[1]-(hi[1]-lo[1])*y/tile)
+                    t = (axial-axial_min)/(axial_max-axial_min)
+                    dome = math.sqrt(max(0., 1.-(2*t-1.)**2-(across/.31)**2))
+                    rim = -.052
+                    return axial, across if lower else -across, rim+(-.17 if lower else .061)*dome
+
+                left, top = store(pixels, surface, variant)
+                cuts = tuple(round((tile-1)*i/6) for i in range(7))
+                for y0, y1 in zip(cuts, cuts[1:]):
+                    for x0, x1 in zip(cuts, cuts[1:]):
+                        if pixels[y0:y1+1,x0:x1+1,3].any():
+                            corners = [(x0,y1), (x1,y1), (x1,y0), (x0,y0)]
+                            mantles[variant].append(quad(surface, left, top, corners))
+    return atlas, mask, cards, mantles
 
 
 def paint(folder, name, master):
@@ -487,7 +527,7 @@ def paint(folder, name, master):
         return (round(15*(.36+.42*phase))/15,
                 round(15*(.42, .62, .76, .9)[variant]*(.24+.76*phase))/15)
 
-    rgba, wind, shoot_cards = mini_packets(templates, palette, weights, name == 'close-spruce')
+    rgba, wind, shoot_cards, mantles = mini_packets(templates, palette, weights, name == 'close-spruce')
     png(textures/f'{name}-cutout.cutout.png', rgba)
     png(textures/f'{name}-cutout-wind.linear.png', wind)
     rgb, weights_lut = lut(palette)
@@ -514,7 +554,7 @@ def paint(folder, name, master):
         tube(wood, [(.12*dx, .22, .12*dz), (.57*reach*dx, .065, .57*reach*dz),
                     (reach*dx, 0., reach*dz)], [.105, .062, .008], [(0., 0.)]*3, 6)
 
-    def emit_packet(branch, variant):
+    def emit_packet(branch, variant, prominent):
         template, _ = templates[variant]
         for piece in template:
             points = [branch(*p) for p in piece.corners]
@@ -523,7 +563,7 @@ def paint(folder, name, master):
             full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
                               for p in piece.corners], [n]*3)
 
-        for card in shoot_cards[variant]:
+        for card in shoot_cards[variant]+(mantles[variant] if prominent else []):
             for tri in ((0, 1, 2), (0, 2, 3)):
                 p = [branch(*card[k][0]) for k in tri]
                 uv = [card[k][1] for k in tri]
@@ -571,7 +611,7 @@ def paint(folder, name, master):
             variant = (tier+3*j)%COLS
             principal = branch
             first_cutout_vertex = len(cutout.rows)
-            emit_packet(principal, variant)
+            emit_packet(principal, variant, prominent)
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:
