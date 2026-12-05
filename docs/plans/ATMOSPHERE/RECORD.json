@@ -2258,7 +2258,35 @@
     },
     "WP22": {
       "definitions": "dd644b02050deabfcf4a93b571cb9e0e310b4a915bf4a1d34a1eeb81c93a8052",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "427ea4adb118df5fc711f384f114737cc1603f4d",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP22-review.md",
+          "items": {
+            "WP22.1": "pass",
+            "WP22.2": "pass",
+            "WP22.3": "pass"
+          },
+          "summary": "WP22 passes on Apple Tile MetalFX, Portable Metal TAAU and hardware Chrome WebGPU. On the authored held day, a warm edge travels across the dawn ridge and the dusk foreground loses light over several submissions while the long cast shadows remain attached. The matched controls locate the changes in terrain shadowing and aerial perspective before reconstruction.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 124877,
+            "cached": 5690624,
+            "output": 20927,
+            "turns": 1
+          },
+          "at": "2026-12-05T03:40:49Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
@@ -2290,6 +2318,13 @@
           "output": 130753,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "427ea4adb118df5fc711f384f114737cc1603f4d",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP22-review.md",
+        "checked": "e18688fb5ba5c08c40342231d47e40e26bdc2d95",
+        "at": "2026-12-05T03:40:49Z"
       }
     }
   },
