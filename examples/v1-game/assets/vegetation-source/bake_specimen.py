@@ -58,7 +58,7 @@ def photographed_bough(master):
 
 def coverage_mesh():
     """Opaque proxy of the same coverage, in local UV space, split along the card bend."""
-    rate=40
+    rate=28
     segments=[]
     for row in range(rate):
         v=(row+.5)/rate
@@ -76,6 +76,22 @@ def coverage_mesh():
                 segments.extend([(p,q,rim),(p,rim,r)])
                 begin=None
     return segments
+
+
+def cutout_patches():
+    """Tighten each curled patch to its alpha plus a mip-sampling guard band."""
+    pad = 12
+    patches = []
+    for low, high in ((.015, .27), (.27, .64), (.64, .982)):
+        for left, right in ((.015, .48), (.48, .985)):
+            x_begin, x_end = int(left * TILE), m.ceil(right * TILE)
+            y_begin, y_end = max(0, int(low * TILE)-pad), min(TILE, m.ceil(high * TILE)+pad)
+            support = [x for x in range(x_begin, x_end)
+                       if any(BOUGH[y][x][3] > 4 for y in range(y_begin, y_end))]
+            if support:
+                patches.append((max(left, (min(support)-pad)/TILE),
+                                min(right, (max(support)+1+pad)/TILE), low, high))
+    return patches
 
 
 def conifer():
@@ -117,13 +133,13 @@ def conifer():
             for tri in PROXY:
                 pts=[world(1-x if mirror else x,y) for x,y in tri]
                 needles.tri(pts,[uv(tile_x/7,.62+.33*y,.35+.60*y) for _, y in tri],[normal]*3)
-            for low, high in ((.015,.40),(.40,.73),(.73,.982)):
-                for left,right in ((.015,.48),(.48,.985)):
-                    p,q,r,t = (left,low),(right,low),(left,high),(right,high)
-                    for tri in ((p,q,t),(p,t,r)):
-                        pts=[world(x,y) for x,y in tri]
-                        cards.tri(pts,[((tile_x+(1-x if mirror else x))/8,(tile_y+y)/8)
-                                       for x,y in tri],[normal]*3)
+            for lo, hi, low, high in PATCHES:
+                left, right = (1-hi, 1-lo) if mirror else (lo, hi)
+                p,q,r,t = (left,low),(right,low),(left,high),(right,high)
+                for tri in ((p,q,t),(p,t,r)):
+                    pts=[world(x,y) for x,y in tri]
+                    cards.tri(pts,[((tile_x+(1-x if mirror else x))/8,(tile_y+y)/8)
+                                   for x,y in tri],[normal]*3)
     # Put the live boughs in offset groups by age rather than evenly spaced
     # radial tiers. Pockets remain clear below and between the overlapping groups.
     tiers=(2.05,2.77,3.34,4.08,4.27,4.49,5.47,5.61,5.94,6.76,6.98,7.39,8.11,8.70)
@@ -197,6 +213,7 @@ if __name__ == '__main__':
     tube, uv, stem, stem_weight = base.tube, base.uv, base.stem, base.stem_weight
     BOUGH = photographed_bough(opts.master)
     PROXY = coverage_mesh()
+    PATCHES = cutout_patches()
     for mesh, name in zip(conifer(), ('conifer-wood', 'conifer-needles', 'conifer-sprays')):
         if any(m.hypot(x, z) > 5.2 for x, _, z, *_ in mesh.rows):
             raise ValueError(f'{name} escaped the specimen crown')
