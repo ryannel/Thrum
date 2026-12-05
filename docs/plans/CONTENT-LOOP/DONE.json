@@ -587,7 +587,7 @@
     {
       "id": "WP11",
       "name": "A cooked placement can bind a shared rock detail normal map",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A game can identify the exact linear detail product prepared for a placement on each texture profile. The placement follows the existing C05 switch and refusal rules.",
       "items": [
         {
@@ -595,8 +595,8 @@
           "statement": "A placement accepts its original inputs when detail is absent and resolves a requested linear 2D texture with a complete mip chain from its mesh publication on the Apple and portable profiles. A missing or sRGB detail product causes refusal. When a replacement changes base colour and requests an otherwise valid linear 8\u00d78 detail product containing only its base level, the loader refuses the replacement and continues drawing the previous publication with its original base colour.",
           "target": "mac-metal",
           "check": "rg -q 'mod placement_detail;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^placement_detail::/)' --no-tests=fail",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP11/metal.log",
           "verdict": "",
           "review": ""
         },
@@ -605,8 +605,8 @@
           "statement": "Two placements sharing one normal product expose the same resident texture. A detail edit switches with the mesh and base colour on submission.",
           "target": "mac-metal",
           "ask": "Trace two placements through initial preload and replacement in the mapped and fetched loaders. Does the prepared normal slot reference the resolved hash with one upload and one resident image for their shared detail? For WP11.1's base-level-only replacement, does each loader keep the previous publication and base colour drawn? For a valid edit, does discarding the switch keep the previous products drawn until submission switches the complete set together? Does absence use the existing default binding and require zero detail upload bytes?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP11/README.md",
           "verdict": "",
           "review": ""
         }

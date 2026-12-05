@@ -306,3 +306,9 @@
 - 2026-12-05 WP11 design review, Must Fix 1. Placement detail requires the mip chain through 1×1.
   WP11.1 pairs a valid base-colour edit with a linear 8×8 detail texture containing only its base level.
   WP11.2 traces both loaders to verify that refusal keeps the previous publication and base colour drawn.
+
+- 2026-12-05 Built WP11. The placement's optional detail normal resolves with its mesh and base colour
+  and shares one resident image by hash. On Metal, Apple ASTC and portable each staged one complete mip
+  chain for two placements. Both sources kept the old pixels after missing, sRGB and incomplete
+  detail. After a discarded switch they submitted the mesh, base colour and detail together.
+  COOKED-DRAW WP2 owns the authored visual witness. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP11/README.md)
