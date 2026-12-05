@@ -370,7 +370,10 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
     }
     if coverage_blend > 0.0 {
-        let covered = mix(current,relit,nominal_history_weight);
+        // A native-sized held view accumulates its jittered raster samples
+        // directly, just like the normal same-grid path with valid history.
+        let coverage_sample = select(bounded_spatial,centre,same_grid);
+        let covered = mix(coverage_sample,relit,nominal_history_weight);
         resolved = max(vec3(0.0),mix(resolved,covered,coverage_blend));
     }
     textureStore(output,vec2<i32>(id.xy),vec4(resolved,1.0));

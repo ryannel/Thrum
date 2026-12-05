@@ -405,7 +405,6 @@ impl TaauTarget {
         // A held projection excludes raster jitter. A scale transition must
         // still use the ordinary previous-depth grid and rejection.
         let stationary = cfg!(feature = "stationary-coverage")
-            && extent != output
             && extent == [previous_width, previous_height]
             && view.view_proj_columns() == previous.view_proj_columns();
         let record = crate::records::ReconstructionParams {
