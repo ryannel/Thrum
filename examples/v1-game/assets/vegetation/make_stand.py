@@ -189,7 +189,7 @@ def conifer():
     trunk, needles, cards = Mesh(), Mesh(), Mesh()
     levels = [-.07, .02, .13, .33, .65] + [i*.37 for i in range(2, 26)] + [9.56]
     tube(trunk, [stem(y) for y in levels],
-         [(.205*(1-min(.996, max(0, y/9.63)))**.78) + .13*m.exp(-9*abs(y)) for y in levels],
+         [(.268*(1-min(.996, max(0, y/9.63)))**.97) + .15*m.exp(-6*abs(y)) for y in levels],
          [(stem_weight(y), 0) for y in levels], 18, True)
     for k in range(7):
         a = k*TAU/7 + rng.uniform(-.24, .24)
@@ -237,24 +237,28 @@ def conifer():
                     cards.tri(points, [mask_address(p) for p in triangle], [card_n]*3)
 
     for whorl in range(14):
-        h = 2.0 + whorl * .53
+        h = 2.0 + whorl * .53 + .22*m.sin(whorl*2.7)
         count = 6 if whorl < 9 else 5
         for branch in range(count):
-            angle = whorl*2.24 + branch*TAU/count + rng.uniform(-.25, .25)
+            angle = whorl*2.24 + branch*TAU/count + rng.uniform(-.36, .36)
             y = h + rng.uniform(-.17, .17)
-            width = (2.75*(1-(h-1.6)/8.6)**.71+.09)*rng.uniform(.66, 1.26)
-            if whorl < 2 and branch % 2:
-                width *= .55
+            width = (2.9*(1-(h-1.6)/8.6)**.62+.09)*rng.uniform(.60, 1.24)
+            width = min(3.2, width*(.84+.23*m.cos(angle-.80)+.17*m.cos(whorl*1.89+branch*4.2)))
+            # Old lower limbs are sparse. Up the crown, irregular empty bays
+            # between the boughs let neighbouring crowns read in the gaps.
+            live = (whorl >= 4 and m.cos(branch*3.1+whorl*1.91) > -.86
+                    or whorl in (0, 2, 3) and branch in (whorl % count, (whorl+3) % count))
             along = (m.cos(angle), 0, m.sin(angle))
             across = (-along[2], 0, along[0])
             branch_root = stem(y)
             def bow(t):
                 return add(add(add(branch_root, along, width*t), across, .19*t*t), (0, 1, 0),
-                           width*(-.18*m.sin(t*2.9)+.13*t*t))
+                           width*(-.23*m.sin(t*2.9)+(.15+.19*m.sin(angle+whorl))*t*t))
             steps = [0, .18, .38, .62, .83, 1.04]
             radius = .014+width*.016
-            tube(trunk, [bow(t) for t in steps], [max(.005, radius*(1-t*.91)) for t in steps],
-                 [(stem_weight(y), .65*t) for t in steps], 6)
+            if live:
+                tube(trunk, [bow(t) for t in steps], [max(.005, radius*(1-t*.91)) for t in steps],
+                     [(stem_weight(y), .65*t) for t in steps], 6)
             for j, t in enumerate([.49, .66, .84, 1.0]):
                 for sign in (-1, 1):
                     origin = bow(t+rng.uniform(-.032, .032))
@@ -263,6 +267,8 @@ def conifer():
                     plane = unit(cross(heading, (0, 1, 0)))
                     plane = unit(add(plane, (0, 1, 0), rng.uniform(-.88, 1.14)))
                     length = max(.27, width*(.49-.19*t))*rng.uniform(.80, 1.20)
+                    if not live:
+                        continue
                     tip = add(origin, heading, length*.57)
                     tube(trunk, [origin, tip], [.009+width*.004, .003],
                          [(stem_weight(y), .65*t), (stem_weight(y), .74)], 4)
@@ -273,7 +279,7 @@ def conifer():
                         axis = unit(add(add(heading, plane, turn_sign), (0,1,0), .13+.33*turn_sign))
                         across_tuft = unit(cross(axis, (0, 1, 0)))
                         across_tuft = unit(add(across_tuft, (0,1,0), turn+turn_sign))
-                        spread = length*(.81+.22*m.cos(whorl+branch*1.6+j*.4+plume))
+                        spread = min(1.34, length*(1.12+.39*m.cos(whorl+branch*1.6+j*.4+plume)))
                         tuft_root = add(origin, heading, length*(.46+.035*plume))
                         cluster(tuft_root, axis, across_tuft, spread, spread*(.78+.12*plume), y, j+branch+plume)
     for k in range(12):
@@ -317,14 +323,18 @@ def height(x, z):
     near = .26*m.sin(.19*x+.12*z) + .32*m.sin(.22*z-.11*x) + .15*m.cos(.36*x+.28*z)
     hill = 7*m.exp(-((x+44)/19)**2-((z+23)/40)**2)
     ridge = 15*m.exp(-((z+77+6*m.sin(x*.066))/20)**2-((x-3)/46)**2)
-    return 1.55 + near + hill + ridge
+    # Close the view behind the orbit with distant rolling soil instead of
+    # exposing the proving-ground edge. Its toe starts beyond all plantings.
+    foot = min(1., max(0., (z-9.)/15.))
+    shoulder = 12*foot**2*m.exp(-((z-39+4*m.sin(x*.095))/18)**2-((x+19)/46)**2)
+    return 1.55 + near + hill + ridge + shoulder
 
 
 def ground():
     mesh = Mesh()
     def vertex(x, z):
         return (x, height(x, z), z)
-    for iz in range(-134, 22):
+    for iz in range(-134, 117):
         for ix in range(-92, 92):
             x, z = ix*.75, iz*.75
             a, b, c, d = vertex(x,z), vertex(x+.75,z), vertex(x,z+.75), vertex(x+.75,z+.75)
@@ -356,9 +366,10 @@ def texture_set():
                     pixel = (*(int(c*brightness) for c in (77, 111, 58)),
                              255 if name == 'needles' else spray_alpha[y%tile][x%tile])
                 elif name == 'bark':
-                    furrow = .37*abs(m.sin(u*21+.55*m.sin(v*TAU)))
-                    band = .64 + .30*u + furrow + .21*rng.random()
-                    pixel = (*(int(c*band) for c in (96, 76, 62)), 255)
+                    crack = m.sin(u*37+1.5*m.sin(v*TAU)+.53*m.cos(u*72+v*15))
+                    plate = m.sin(u*17+2.6*m.sin(v*11)+.53*m.sin(u*57))**2
+                    band = .63 + .23*plate + .22*abs(crack) + .15*rng.random()
+                    pixel = (*(int(c*band) for c in (108, 87, 67)), 255)
                 elif name == 'granite':
                     q = rng.random()
                     strata = m.sin(x*.035 + y*.071 + 2.4*m.sin(y*.046) + .56*m.cos(x*.058))

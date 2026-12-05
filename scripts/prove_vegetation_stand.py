@@ -129,6 +129,15 @@ def to_png(raw, output):
                     '-frames:v', '1', '-threads', '1', str(output)], input=raw, check=True)
 
 
+def landmarks(records, key, units_per_second):
+    """Choose matching elapsed samples even when the targets submit at different rates."""
+    origin = records[0][key]
+    return {
+        label: min(range(len(records)), key=lambda i: abs(records[i][key] - origin - t * units_per_second))
+        for label, t in (('start', 0), ('backlight', 3.9), ('floor', 6.7), ('held', 7.6))
+    }
+
+
 def retain(args):
     evidence = args.evidence
     evidence.mkdir(parents=True, exist_ok=True)
@@ -149,7 +158,7 @@ def retain(args):
                                     folder / f'{name}.png')
                 else:
                     shutil.copyfile(source / 'preview-1x.mp4', folder / f'{name}.mp4')
-                    for label, index in (('start', 0), ('backlight', len(records)*49//100), ('floor', len(records)*83//100)):
+                    for label, index in landmarks(records, 'submit_ns', 1e9).items():
                         frame = source / 'png' / f"{records[index]['submission_id']:06}.png"
                         shutil.copyfile(frame, folder / f'{name}-{label}.png')
             else:
@@ -174,18 +183,24 @@ def retain(args):
 def web_movie(folder, name, source, records):
     frames = source / 'movie-frames'
     frames.mkdir(exist_ok=True)
+    if not all((frames / f'{i:05}.png').exists() for i in range(len(records))):
+        # Decode the verified original stream without starting a process for each frame.
+        with subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pixel_format', 'rgba',
+                               '-video_size', 'x'.join(map(str, VIEWPORT)), '-i', 'pipe:0', '-threads', '2',
+                               '-start_number', '0', str(frames / '%05d.png')], stdin=subprocess.PIPE) as encoder:
+            for record in records:
+                with gzip.open(source / record['file']) as image:
+                    shutil.copyfileobj(image, encoder.stdin)
+            encoder.stdin.close()
+            if encoder.wait():
+                raise ValueError(f'{source}: could not decode the original frames')
     concat = ['ffconcat version 1.0']
     for i, record in enumerate(records):
-        png = frames / f'{i:05}.png'
-        if not png.exists():
-            with gzip.open(source / record['file']) as image:
-                to_png(image.read(), png)
-        concat.append(f"file 'movie-frames/{png.name}'")
+        concat.append(f"file 'movie-frames/{i:05}.png'")
         seconds = (records[i + 1]['submit_ms'] - record['submit_ms']) / 1000 if i+1 < len(records) else 1/60
         concat.append(f'duration {seconds:.9f}')
-        if i in (0, len(records)*49//100, len(records)*83//100):
-            label = {0: 'start', len(records)*49//100: 'backlight', len(records)*83//100: 'floor'}[i]
-            shutil.copyfile(png, folder / f'{name}-{label}.png')
+    for label, index in landmarks(records, 'submit_ms', 1e3).items():
+        shutil.copyfile(frames / f'{index:05}.png', folder / f'{name}-{label}.png')
     concat.append(concat[-2])
     (source / 'movie.ffconcat').write_text('\n'.join(concat) + '\n')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-i', 'movie.ffconcat',
