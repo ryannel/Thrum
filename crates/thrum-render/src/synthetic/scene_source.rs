@@ -31,14 +31,17 @@ pub(crate) enum MappedSunFilter {
     LocalScalar,
     WideGather,
     WideScalar,
+    TerrainGather,
+    TerrainScalar,
 }
 
 impl MappedSunFilter {
-    pub(super) fn for_main_view(backend: wgpu::Backend) -> Self {
-        if backend == wgpu::Backend::BrowserWebGpu {
-            Self::WideScalar
-        } else {
-            Self::WideGather
+    pub(super) fn for_main_view(backend: wgpu::Backend, terrain_aperture: bool) -> Self {
+        match (backend == wgpu::Backend::BrowserWebGpu, terrain_aperture) {
+            (false, false) => Self::WideGather,
+            (true, false) => Self::WideScalar,
+            (false, true) => Self::TerrainGather,
+            (true, true) => Self::TerrainScalar,
         }
     }
 
@@ -352,7 +355,7 @@ pub(super) fn secondary_with_lighting(
 pub(super) fn select_mapped_sun(mut source: String, filter: MappedSunFilter) -> String {
     let scalar = matches!(
         filter,
-        MappedSunFilter::LocalScalar | MappedSunFilter::WideScalar
+        MappedSunFilter::LocalScalar | MappedSunFilter::WideScalar | MappedSunFilter::TerrainScalar
     );
     if scalar {
         let start = source.find("fn receiver_gap(").expect("mapped Sun filter");
@@ -367,7 +370,10 @@ pub(super) fn select_mapped_sun(mut source: String, filter: MappedSunFilter) -> 
     }
     if matches!(
         filter,
-        MappedSunFilter::WideGather | MappedSunFilter::WideScalar
+        MappedSunFilter::WideGather
+            | MappedSunFilter::WideScalar
+            | MappedSunFilter::TerrainGather
+            | MappedSunFilter::TerrainScalar
     ) {
         let search = source
             .find("fn nearest_blocker(")
@@ -397,6 +403,41 @@ pub(super) fn select_mapped_sun(mut source: String, filter: MappedSunFilter) -> 
         let end = start + source[start..].find("\n}").expect("mapped Sun cascade end");
         source.replace_range(start..end, tail.trim_end());
         source.insert_str(cascade, helpers);
+    }
+    if matches!(
+        filter,
+        MappedSunFilter::TerrainGather | MappedSunFilter::TerrainScalar
+    ) {
+        source = terrain_aperture(source);
+    }
+    source
+}
+
+/// Leave the ordinary shader text and its contact path intact. Only the
+/// selected distant path and terrain horizon get the wider support, on both
+/// depth lookup recipes. The depth bands still partition physical distances.
+fn terrain_aperture(mut source: String) -> String {
+    source.push_str(wgsl!(@bytes "synthetic/forward/terrain_aperture.wgsl"));
+    for (stock, candidate) in [
+        (
+            "let solar_radius = atan(SUN_TAN_RADIUS);",
+            "let solar_radius = atan(SUN_TAN_RADIUS * terrain_shadow_aperture());",
+        ),
+        (
+            "SUN_SEARCH_TEXELS, MAX_WIDE_PENUMBRA_TEXELS);",
+            "SUN_SEARCH_TEXELS, MAX_WIDE_PENUMBRA_TEXELS * terrain_shadow_aperture());",
+        ),
+        (
+            "min(radius, support)",
+            "min(distant_terrain_footprint(radius), support)",
+        ),
+        (
+            "gap_bound * SUN_TAN_RADIUS / remote.texel_metres);",
+            "distant_terrain_footprint(gap_bound * SUN_TAN_RADIUS / remote.texel_metres));",
+        ),
+    ] {
+        let start = source.find(stock).expect("mapped terrain filter hook");
+        source.replace_range(start..start + stock.len(), candidate);
     }
     source
 }
@@ -482,6 +523,36 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
 mod tests {
     use super::{SunShadows, apply_providers, compose};
     use crate::contribution::{HookPointError, material_hook_point};
+
+    #[test]
+    fn terrain_aperture_is_a_prepared_distant_filter_on_both_recipes() {
+        use super::{MappedSunFilter, select_mapped_sun};
+        use wgpu::naga;
+
+        for backend in [wgpu::Backend::Metal, wgpu::Backend::BrowserWebGpu] {
+            let source = compose(true, true, false);
+            let stock = select_mapped_sun(
+                source.clone(),
+                MappedSunFilter::for_main_view(backend, false),
+            );
+            assert!(!stock.contains("fn terrain_shadow_aperture("));
+            let selected = select_mapped_sun(source, MappedSunFilter::for_main_view(backend, true));
+            assert!(selected.contains("atan(SUN_TAN_RADIUS * terrain_shadow_aperture())"));
+            assert!(selected.contains("min(distant_terrain_footprint(radius), support)"));
+            assert!(
+                selected
+                    .contains("return contact_filter(layer, receiver, size, lower, upper, phase);")
+            );
+            let module = naga::front::wgsl::parse_str(&selected)
+                .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&selected)));
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .expect("prepared mapped terrain shader");
+        }
+    }
 
     #[test]
     fn traced_forward_sources_validate() {

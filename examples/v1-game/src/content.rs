@@ -317,6 +317,11 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             Ok("on") => true,
             _ => return Err("THRUM_EXIT_NIGHT_DEPTH must be off or on".into()),
         },
+        exit_terrain_aperture: match launch_value("THRUM_EXIT_TERRAIN_APERTURE").as_deref() {
+            Err(std::env::VarError::NotPresent) | Ok("off") => false,
+            Ok("on") => true,
+            _ => return Err("THRUM_EXIT_TERRAIN_APERTURE must be off or on".into()),
+        },
         sun_shadow_profile: None,
         #[cfg(feature = "proving")]
         sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {

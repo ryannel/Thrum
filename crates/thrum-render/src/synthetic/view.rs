@@ -77,6 +77,7 @@ pub struct SyntheticView {
     output_extent: Option<[u32; 2]>,
     render_scale: super::RenderScale,
     sun_shadow_profile: Option<(u32, f32)>,
+    terrain_shadow_aperture: bool,
 }
 
 impl Default for SyntheticView {
@@ -112,6 +113,7 @@ impl Default for SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            terrain_shadow_aperture: false,
         }
     }
 }
@@ -255,6 +257,7 @@ impl SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            terrain_shadow_aperture: false,
         })
     }
 
@@ -275,6 +278,18 @@ impl SyntheticView {
 
     pub(super) fn sun_shadow_profile(&self) -> Option<(u32, f32)> {
         self.sun_shadow_profile
+    }
+
+    /// Select the candidate distant terrain shadow filter at scene preparation.
+    /// The emitter, nearby mapped contact shadows and ordinary default remain unchanged.
+    #[must_use]
+    pub fn with_terrain_shadow_aperture(mut self, enabled: bool) -> Self {
+        self.terrain_shadow_aperture = enabled;
+        self
+    }
+
+    pub(super) fn terrain_shadow_aperture(&self) -> bool {
+        self.terrain_shadow_aperture
     }
 
     /// Select one checked scene-to-display exposure for this view. The

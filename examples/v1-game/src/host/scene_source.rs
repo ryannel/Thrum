@@ -511,6 +511,7 @@ pub struct GameScene {
     pub(super) forced_storage_scale: Option<f32>,
     reconstruction: GameReconstruction,
     sun_shadow_profile: Option<(u32, f32)>,
+    terrain_shadow_aperture: bool,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
@@ -884,6 +885,8 @@ impl GameScene {
             native_witness: native_witness_selection(),
             reconstruction: setup.reconstruction,
             sun_shadow_profile: setup.sun_shadow_profile,
+            terrain_shadow_aperture: setup.content == GameContent::Exit
+                && setup.exit_terrain_aperture,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
@@ -923,6 +926,9 @@ impl GameScene {
             GameContent::Field => field_scene(extent, setup.field_meshes)?,
             GameContent::Exit => {
                 let mut scene = crate::exit_scene::scene()?;
+                scene.view = scene
+                    .view
+                    .with_terrain_shadow_aperture(setup.exit_terrain_aperture);
                 if setup.valley_stars {
                     scene.star_catalogue = Some(&star_catalogue::HARVARD);
                 }
@@ -1219,6 +1225,7 @@ impl SceneSource<PublishedPage> for GameScene {
             )?,
         }
         .with_native_witness(self.native_witness)
+        .with_terrain_shadow_aperture(self.terrain_shadow_aperture)
         .with_display_overlay(self.display_overlay)
         .with_jitter_sequence(0, [640, 360])
         .with_reconstruction(self.reconstruction != GameReconstruction::Off);
@@ -1644,6 +1651,7 @@ mod tests {
             temporal_inputs: false,
             reconstruction: GameReconstruction::Off,
             sun_shadow_profile: None,
+            terrain_shadow_aperture: false,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
