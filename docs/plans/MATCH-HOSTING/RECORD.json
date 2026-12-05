@@ -138,6 +138,38 @@
         "by": "plan",
         "task": "Main-branch `workspace-tests` fails intermittently in thrum-matches (launcher::launcher_counts_bound_ports_and_reuses_an",
         "at": "2026-12-05T16:49:11Z"
+      },
+      "ready_for_review": {
+        "commit": "ab6d25e4754b4e85bd4e072ac215a2f6696aa4cf",
+        "checked": "ab6d25e4754b4e85bd4e072ac215a2f6696aa4cf",
+        "at": "2026-12-05T21:07:52Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 144475,
+          "cached": 3331840,
+          "output": 7745,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 144475,
+          "cached": 3331840,
+          "output": 7745,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "ab6d25e4754b4e85bd4e072ac215a2f6696aa4cf",
+        "checked": "ab6d25e4754b4e85bd4e072ac215a2f6696aa4cf",
+        "at": "2026-12-05T21:07:52Z"
       }
     }
   },

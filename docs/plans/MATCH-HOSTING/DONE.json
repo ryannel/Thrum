@@ -4,7 +4,7 @@
     {
       "id": "WP0",
       "name": "Match tests get a fresh run folder after an interrupted run",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "An occupied run folder is harmless to the next test. Each fixture owns and cleans up its own files.",
       "items": [
         {
