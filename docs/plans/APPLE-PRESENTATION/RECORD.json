@@ -2961,7 +2961,7 @@
         {
           "verdict": "fail",
           "commit": "ad0e7f5250a0ec6c9c35d290b6685cab2a4d3142",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review-4.md",
           "items": {
             "WP25.1": "fail",
             "WP25.2": "fail",
@@ -3001,6 +3001,48 @@
             "turns": 1
           },
           "at": "2026-12-05T18:25:01Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d876f59dfe48ee8b818541f212d50f7cc5b818e9",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "fail",
+            "WP25.3": "pass",
+            "WP25.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Pale ridge groups lose their silhouettes at governed half draw",
+              "item": "WP25.2",
+              "different": "The earlier square flashed across successive submissions. The pale groups now stay faint against the hillside, and their outlines change when the camera starts or stops.",
+              "repeat": false
+            },
+            {
+              "name": "Held reconstruction suppresses continuously supported bright detail",
+              "item": "WP25.1",
+              "different": "The earlier matched control had a recurring pulse. The repaired resolve dims even an upright with constant foreground and background colour and coverage on every jitter phase.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP25 fails. The repair removes the earlier flashes, but it also dims and blurs pale scatter until the central and far-right groups lose their silhouettes against the hillside at half draw. Both hardware checks for newly exposed walls and moving light pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 170953,
+            "cached": 19526912,
+            "output": 35932,
+            "turns": 1
+          },
+          "at": "2026-12-05T22:06:05Z"
         }
       ],
       "authorised": {
