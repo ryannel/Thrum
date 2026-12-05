@@ -8,13 +8,13 @@
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
-      "quality_bar": "Red Dead Redemption 2’s evening approach to Mount Shann on foot. Backlit boughs can share a shadow. Openings around the leader, irregular outer boughs and their changing overlap convey the weight of the close crown in front of the next rank.",
+      "quality_bar": "Red Dead Redemption 2\u2019s evening approach to Mount Shann on foot. Backlit boughs can share a shadow. Openings around the leader, irregular outer boughs and their changing overlap convey the weight of the close crown in front of the next rank.",
       "items": [
         {
           "id": "WP4.1",
           "statement": "At walking height the close spruce has volume through the late overlap, and the shoulder fir reads as a separate crown in the held backlight.",
           "target": "mac-metal",
-          "inspect": "On Mac Metal, load the target’s restored cutout pins on checkpoint d8f9af0579a8’s alpha-tested path with the original camera, plantings, low Sun and still wind. Inspect the T2 fixed view and the T2 realtime walk at 1× and normal size. 1. Do the two crowns give the backlit stand the weight and depth of the Mount Shann walk? 2. Do gaps open around the spruce leader early in the walk? On the 4.7–5.6 s approach, do the spruce tips pass across the trunk or farther foliage so you can see which bough groups project forward? In the 6.7–7.6 s hold, do the overlapping middle boughs still give the crown volume? Adjoining boughs can share a patch of shade. 3. In the held view, can you trace the shoulder fir’s stepped outline beside the spruce? Is the rear tree’s edge visible through the marked transparent patch and hidden by the adjacent painted bough?",
+          "inspect": "On Mac Metal, load the target\u2019s restored cutout pins on checkpoint d8f9af0579a8\u2019s alpha-tested path with the original camera, plantings, low Sun and still wind. Inspect the T2 fixed view and the T2 realtime walk at 1\u00d7 and normal size. 1. Do the two crowns give the backlit stand the weight and depth of the Mount Shann walk? 2. Do gaps open around the spruce leader early in the walk? On the 4.7\u20135.6 s approach, do the spruce tips pass across the trunk or farther foliage so you can see which bough groups project forward? In the 6.7\u20137.6 s hold, do the overlapping middle boughs still give the crown volume? Adjoining boughs can share a patch of shade. 3. In the held view, can you trace the shoulder fir\u2019s stepped outline beside the spruce? Is the rear tree\u2019s edge visible through the marked transparent patch and hidden by the adjacent painted bough?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md",
           "verdict": "pass",
@@ -24,7 +24,7 @@
           "id": "WP4.2",
           "statement": "At walking height the close spruce has volume through the late overlap, and the shoulder fir reads as a separate crown in the held backlight.",
           "target": "chrome-webgpu",
-          "inspect": "On hardware Chrome, load the target’s restored cutout pins on checkpoint d8f9af0579a8’s alpha-tested path with the original camera, plantings, low Sun and still wind. Inspect the T2 fixed view and the T2 realtime walk at 1× and normal size. 1. Do the two crowns give the backlit stand the weight and depth of the Mount Shann walk? 2. Do gaps open around the spruce leader early in the walk? On the 4.7–5.6 s approach, do the spruce tips pass across the trunk or farther foliage so you can see which bough groups project forward? In the 6.7–7.6 s hold, do the overlapping middle boughs still give the crown volume? Adjoining boughs can share a patch of shade. 3. In the held view, can you trace the shoulder fir’s stepped outline beside the spruce? Is the rear tree’s edge visible through the marked transparent patch and hidden by the adjacent painted bough?",
+          "inspect": "On hardware Chrome, load the target\u2019s restored cutout pins on checkpoint d8f9af0579a8\u2019s alpha-tested path with the original camera, plantings, low Sun and still wind. Inspect the T2 fixed view and the T2 realtime walk at 1\u00d7 and normal size. 1. Do the two crowns give the backlit stand the weight and depth of the Mount Shann walk? 2. Do gaps open around the spruce leader early in the walk? On the 4.7\u20135.6 s approach, do the spruce tips pass across the trunk or farther foliage so you can see which bough groups project forward? In the 6.7\u20137.6 s hold, do the overlapping middle boughs still give the crown volume? Adjoining boughs can share a patch of shade. 3. In the held view, can you trace the shoulder fir\u2019s stepped outline beside the spruce? Is the rear tree\u2019s edge visible through the marked transparent patch and hidden by the adjacent painted bough?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md",
           "verdict": "pass",
@@ -34,7 +34,7 @@
           "id": "WP4.3",
           "statement": "The two cleared crown masters restore to the pinned geometry and cutout deliveries used by the walking stand on both targets.",
           "target": "mac-metal",
-          "ask": "From clean staging, trace each target’s two crown pins to the cutout products drawn in that target’s WP4 inspection and their opaque geometry counterparts, editable masters, bake recipe and redistribution record. For each crown, do the geometry and cutout versions share its scale, root and principal boughs? On each cooked deforming mesh, do the paired linear UV0 mask samples at the root and two marked tips recover the authored zero root and distinct tip weights?",
+          "ask": "From clean staging, trace each target\u2019s two crown pins to the cutout products drawn in that target\u2019s WP4 inspection and their opaque geometry counterparts, editable masters, bake recipe and redistribution record. For each crown, do the geometry and cutout versions share its scale, root and principal boughs? On each cooked deforming mesh, do the paired linear UV0 mask samples at the root and two marked tips recover the authored zero root and distinct tip weights?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP4/resume/restore.md",
           "verdict": "pass",
@@ -68,8 +68,8 @@
           "statement": "In the restored CC0 bank kit, the rock and deadwood sit naturally on the forest-floor material when placed using the kit's scale and contact plane.",
           "target": "chrome-webgpu",
           "inspect": "Run the cleanly staged kit on hardware Chrome at walking distance. Place the rock and deadwood at unit scale with local y = 0 on the bank surface, using only the kit convention. Inspect T2 fixed and realtime views in morning and grazing light. 1. Do the floor, rock and deadwood read as one forest bank? 2. Do both props sit naturally against the soil at that placement? 3. Do the restored forms, roughness and texture scale match the accepted kit?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP1/chrome-webgpu/inspection.md",
           "verdict": "",
           "review": ""
         },
