@@ -114,6 +114,7 @@ def needles(seed, hanging, variant):
     """
     rng = random.Random(seed+variant*973)
     pieces = []
+    groups = []
 
     def shoot(a, b, pairs, size, phase, age):
         forward = unit(sub(b, a))
@@ -150,6 +151,7 @@ def needles(seed, hanging, variant):
             length = (.155+.255*math.sin(math.pi*t))*rng.uniform(.65, 1.21)
             lead = rng.uniform(.088, .174)*(1-.29*t)
             droop = hanging*length*rng.uniform(.46, 1.06)
+            start_index = len(pieces)
             tip = add(origin, (lead, sign*length, -droop + .047*t))
             elbow = add(origin, sub(tip, origin), .48)
             shoot(origin, elbow, 16, .076, .4*j, .42)
@@ -158,9 +160,12 @@ def needles(seed, hanging, variant):
                 start = add(origin, sub(tip, origin), s)
                 tiplet = add(start, (.074-.032*s, sign*.044, -droop*.23+.012*k))
                 shoot(start, tiplet, 12, .056, t+k, .88-.39*s)
+            groups.append((origin, tip, tuple(pieces[start_index:])))
+    start_index = len(pieces)
     for k in range(6):
         shoot(rachis(.075+k*.148), rachis(.075+(k+1)*.148), 16, .071, .51*k, .16*k)
-    return pieces
+    groups.append((rachis(.075), rachis(.97), tuple(pieces[start_index:])))
+    return pieces, groups
 
 
 def shade_rgb(palette, shade):
@@ -168,7 +173,7 @@ def shade_rgb(palette, shade):
     return np.array([round(a+(b-a)*t) for a, b in zip(*palette)], dtype=np.uint8)
 
 
-def bake_view(pieces, palette, angle):
+def bake_view(pieces, palette, angle, tile=TILE, padding=PADDING):
     """Project the 3D component to one tile, z-testing unlit colour and occlusion.
 
     The two tilted projections carry different sides of each 3D curtain.
@@ -182,14 +187,14 @@ def bake_view(pieces, palette, angle):
     positions = np.stack((s, side*sin+up*cos, side*cos-up*sin), axis=2)
     lo = positions[:, :, :2].min(axis=(0, 1))
     hi = positions[:, :, :2].max(axis=(0, 1))
-    ext = (hi-lo)*TILE/(TILE-2*PADDING)
-    lo -= ext*PADDING/TILE
+    ext = (hi-lo)*tile/(tile-2*padding)
+    lo -= ext*padding/tile
     hi = lo+ext
     # Negative local up maps downward in a top-left texture.
-    raster = (positions[:, :, :2]-[lo[0], hi[1]]) * [TILE/ext[0], -TILE/ext[1]]
-    pixels = np.zeros((TILE, TILE, 4), dtype=np.uint8)
+    raster = (positions[:, :, :2]-[lo[0], hi[1]]) * [tile/ext[0], -tile/ext[1]]
+    pixels = np.zeros((tile, tile, 4), dtype=np.uint8)
     pixels[:, :, :3] = shade_rgb(palette, .46)
-    depth = np.full((TILE, TILE), -np.inf)
+    depth = np.full((tile, tile), -np.inf)
     for points, z, piece in zip(raster, positions[:, :, 2], pieces):
         (xa, ya), (xb, yb), (xc, yc) = points
         x0, y0 = np.floor(points.min(axis=0)).astype(int)
@@ -298,6 +303,64 @@ def tube(mesh, path, radii, weights, sides, trunk_height=None):
                 mesh.tri(p, uv, n)
 
 
+def mini_packets(templates, palette, weights):
+    """Derive two tightly cropped needle layers from each local 3D shoot group.
+
+    Retaining the supporting shoot's axis, depth and roll avoids a whole
+    bough flattening as an observer walks past. Each tile has its own padded
+    projected bounds, which are also used to bake its axial wind weights.
+    """
+    tile = 64
+    atlas = np.zeros((1024, 1024, 4), dtype=np.uint8)
+    mask = atlas.copy()
+    cards = [[] for _ in templates]
+    index = 0
+    for variant, (_, groups) in enumerate(templates):
+        for j, (origin, tip, pieces) in enumerate(groups):
+            u = unit(sub(tip, origin))
+            v = unit(cross((0., 0., 1.), u))
+            w = unit(cross(u, v))
+
+            def local(p):
+                relative = sub(p, origin)
+                return (dot(relative, u), dot(relative, v), dot(relative, w))
+
+            local_pieces = [Needle(tuple(local(p) for p in leaf.corners),
+                                   tuple(dot(leaf.normal, axis) for axis in (u, v, w)), leaf.shade)
+                            for leaf in pieces]
+            signed_roll = (.15+.05*(j%5))*(-1 if j%2 else 1)
+            for theta in (math.radians(42)+signed_roll, math.radians(-38)+signed_roll):
+                pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5)
+                left, top = tile*(index%16), tile*(index//16)
+                index += 1
+                atlas[top:top+tile, left:left+tile] = pixels
+                sine, cosine = math.sin(theta), math.cos(theta)
+                forward = add(scale(v, sine), w, cosine)
+                depth = add(scale(v, cosine), w, -sine)
+                # The shoot axis is the baseline. Slightly offset the second
+                # layer along its perpendicular for depth between the fans.
+                sway = .028*math.sin(1.71*j+variant)
+
+                def surface(x, y, p_origin=origin, p_axis=u, p_up=forward, p_depth=depth):
+                    length = float(lo[0]+(hi[0]-lo[0])*x/tile)
+                    q = float(hi[1]-(hi[1]-lo[1])*y/tile)
+                    offset = sway-.16*abs(q)
+                    return add(add(add(p_origin, p_axis, length), p_up, q), p_depth, offset)
+
+                for y in range(tile):
+                    for x in range(tile):
+                        axial = surface(x+.5, y+.5)[0]
+                        mask[top+y,left+x] = (*(round(v*255) for v in weights(variant, axial)), 0, 255)
+                yy, xx = np.where(pixels[:, :, 3] != 0)
+                a, b = max(0, int(xx.min())-3), min(tile-1, int(xx.max())+3)
+                low, high = max(0, int(yy.min())-3), min(tile-1, int(yy.max())+3)
+                corners = [(a,high), (b,high), (b,low), (a,low)]
+                cards[variant].append(tuple((surface(x,y),
+                                             ((left+x+.5)/1024, (top+y+.5)/1024))
+                                            for x,y in corners))
+    return atlas, mask, cards
+
+
 def paint(folder, name, master):
     wood, full, cutout = Mesh(), Mesh(), Mesh()
     palette = master['palette']
@@ -316,8 +379,8 @@ def paint(folder, name, master):
         return (round(15*(.36+.42*phase))/15,
                 round(15*(.42, .62, .76, .9)[variant]*(.24+.76*phase))/15)
 
-    for v, pieces in enumerate(templates):
-        for profile in range(ROWS):
+    for v, (pieces, _) in enumerate(templates):
+        for profile in range(ROWS) if name != 'close-spruce' else ():
             pixels, lo, hi = bake_view(pieces, palette, angles[profile])
             rgba[profile*TILE:(profile+1)*TILE, v*TILE:(v+1)*TILE] = pixels
             for x in range(TILE):
@@ -325,6 +388,9 @@ def paint(folder, name, master):
                 wind[profile*TILE:(profile+1)*TILE, v*TILE+x] = (
                     *(round(w*255) for w in weights(v, s)), 0, 255)
             views[v, profile] = (pixels, lo, hi)
+    shoot_cards = None
+    if name == 'close-spruce':
+        rgba, wind, shoot_cards = mini_packets(templates, palette, weights)
     png(textures/f'{name}-cutout.cutout.png', rgba)
     png(textures/f'{name}-cutout-wind.linear.png', wind)
     rgb, weights_lut = lut(palette)
@@ -351,13 +417,22 @@ def paint(folder, name, master):
                     (reach*dx, 0., reach*dz)], [.105, .062, .008], [(0., 0.)]*3, 6)
 
     def emit_packet(branch, variant, steps):
-        template = templates[variant]
+        template, _ = templates[variant]
         for piece in template:
             points = [branch(*p) for p in piece.corners]
             nx, nw, ny = piece.normal
             n = unit(add(add(scale(heading, nx), side, nw), UP, ny))
             full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
                               for p in piece.corners], [n]*3)
+
+        if shoot_cards is not None:
+            for card in shoot_cards[variant]:
+                for tri in ((0, 1, 2), (0, 2, 3)):
+                    p = [branch(*card[k][0]) for k in tri]
+                    uv = [card[k][1] for k in tri]
+                    n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
+                    cutout.tri(p, uv, [n]*3)
+            return
 
         for profile in range(ROWS):
             pixels, lo, hi = views[variant, profile]
@@ -450,15 +525,16 @@ def paint(folder, name, master):
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:
-                template = templates[variant]
+                template, _ = templates[variant]
                 name_of_tip = ('lower-bough-tip', 'side-bough-tip')[j]
                 p = max((corner for item in template for corner in item.corners), key=lambda p: p[0])
                 tip_mesh_uv = slot(*weights(variant, p[0]), next(
                     item.shade+.17*item.normal[2] for item in template if p in item.corners))
                 point = principal(*p)
                 rg = [round(w*255) for w in weights(variant, p[0])]
+                rows, cols, _ = wind.shape
                 terminal = [row for row in cutout.rows[first_cutout_vertex:]
-                            if wind[int(row[-1]*ROWS*TILE), int(row[-2]*COLS*TILE), :2].tolist() == rg]
+                            if wind[int(row[-1]*rows), int(row[-2]*cols), :2].tolist() == rg]
                 cut_tip = min(terminal, key=lambda row: math.dist(point, row[:3]))
                 landmarks[name_of_tip] = {
                     'geometry': {'point': point, 'uv': tip_mesh_uv, 'rg': rg},

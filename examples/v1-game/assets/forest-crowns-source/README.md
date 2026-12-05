@@ -6,14 +6,15 @@ breadth and the individual bough azimuths. Each tree has its own tier schedule, 
 seed. Neither tree is a resized copy of the other.
 
 The [Blender background recipe](bake.py) expands four variations of the 3D shoot, secondary forks
-and needles into each tree. It projects depth-tested colour and coverage from two angles, rather
-than painting flat fans. Lower shoots make hanging curtains on the close spruce. Short,
-turned packets cover the inner bough, while an offset outer packet carries the airy extension.
-The shoulder fir's shorter curtains and separately spaced, upturned tiers leave larger breaks
-in its outline. Each angled projection is clipped to occupied texels with a filter margin.
-Both representations use the same woody geometry and the same branch transforms.
-The cutout uses two projections per packet, emitting no more than 40 triangles per close
-bough and 16 per fir bough.
+and needles into each tree. It projects depth-tested colour
+and coverage from the 3D needle and shoot geometry, rather than painting branch fans.
+The close spruce keeps each lateral shoot's relative depth and orientation. Two tightly
+clipped layers per shoot retain parallax and build the overhanging bough from within.
+Short, turned packets cover the inner bough, while an offset outer packet carries the airy
+extension. The shoulder fir keeps one paired projection per complete bough and broader
+gaps between the upturned tiers. It uses fewer than one sixth of the close spruce's
+cutout triangles. Both representations of each tree retain the same woody geometry
+and branch transforms.
 For this two-tree audition the remaining trees, controls, shadow paths and environment are unchanged.
 
 Each cutout texture uses the cooker's `.cutout.png` mip path. The default RGB is filled even outside
