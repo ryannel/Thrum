@@ -48,7 +48,9 @@
           "check": "rg -q 'mod forest_skin;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^forest_skin::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.5",
@@ -57,7 +59,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.6",
@@ -65,7 +69,9 @@
           "check": "python3 .orchestrate/evidence/FAUNA/animation_cost.py check WP1",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
