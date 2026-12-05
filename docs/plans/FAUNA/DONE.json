@@ -13,9 +13,9 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "Watch two instances of a small authored rig through idle and a walking loop from the side and in silhouette.",
+          "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does each animal's movement read as a weighted, jointed body? 2. Do knees and shoulders bend continuously through the loop? 3. Do the two poses differ, cast matching shadows and stay visible near the view edge?",
+          "inspect": "Run the clearing on Mac. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -23,9 +23,9 @@
         },
         {
           "id": "WP1.2",
-          "statement": "Watch two instances of a small authored rig through idle and a walking loop from the side and in silhouette.",
+          "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does each animal's movement read as a weighted, jointed body? 2. Do knees and shoulders bend continuously through the loop? 3. Do the two poses differ, cast matching shadows and stay visible near the view edge?",
+          "inspect": "Run the clearing on hardware Chrome. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -33,18 +33,36 @@
         },
         {
           "id": "WP1.3",
-          "statement": "One validated cooked skeleton and clip can serve two independent poses and recover after device replacement.",
+          "statement": "A matching skin, clip and skeleton supply two independent poses. A clip bound to the same joints in a different order fails draw admission. Guard: matching and reordered bindings at assembly.",
           "target": "mac-metal",
-          "ask": "Inspect the rest pose, one known joint bend, malformed weights or joint indices and device replacement. Are bad products refused, valid poses restored and the static mesh path free of palette work?",
+          "ask": "Trace the matching triple and one with only the clip exchanged. Does assembly check the clip and skin against the selected skeleton before drawing, even when both joint counts match and all indices are in range? On the valid path, do the two instances share the rig and clip, recover distinct rest and flex poses after device replacement, and leave the neighbouring static mesh free of palette work?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "check": "rg -q 'mod skin_binding;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skin_binding::/)' --no-tests=fail"
         },
         {
           "id": "WP1.4",
-          "statement": "The cooker admits a valid skinned clip and rejects a cyclic skeleton, a joint outside the palette and invalid weights.",
+          "statement": "Cooking admits the valid in-place walk and refuses a cyclic hierarchy, an out-of-range influence, invalid weights and a walk carrying route travel on its root. Guard: cooked animal inputs.",
           "check": "rg -q 'mod forest_skin;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^forest_skin::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "With camera and root fixed, the motion and validity inputs to reconstruction at a bent limb match the projected displacement of the same skinned point from current to history, while a stationary body point has valid zero motion. On return without a corresponding history pose, the limb reports invalid motion. Guard: a small cooked draw reads the GPU outputs consumed by reconstruction.",
+          "check": "rg -q 'mod skinned_motion;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skinned_motion::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP1.6",
+          "statement": "Paired near and far runs of the two walking fixtures in the clearing at the same action interval record build, device/backend, viewport, concurrent load, instance and joint counts, sampled joints, animation CPU time, uploaded palette bytes and skinned draw GPU time. A missing measurement or a performance collapse fails. Record: shared-machine animation cost on Mac.",
+          "check": "python3 .orchestrate/evidence/FAUNA/animation_cost.py check WP1",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
@@ -66,9 +84,9 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "Watch the bank in ordinary time and time-lapse as deer approach, drink and leave and a bird takes off, beats its wings and glides.",
+          "statement": "The selected deer approaches, drinks and leaves the bank, and the bird takes off, flaps and glides in ordinary and accelerated daylight. At the same held daylight hour, rain turns an approaching deer towards cover.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Do the animals appear to live in this place when seen at the viewer's normal distance? 2. Do feet plant and the muzzle meet the surface through transitions? 3. Does the bird carry through from flap to glide and does changing the hour change activity without teleporting or frantic loops?",
+          "inspect": "Run the bank scene on Mac. Inspect T2 fixed and realtime sequences at normal viewing size. 1. At gameplay distance, do the deer and bird appear to live in the scene as in the wildlife reference? 2. Do hooves stay planted through stance and the muzzle meet the water before the head rises? 3. Does the bird carry through from flap to glide, with legible wingbeats and deer strides during time-lapse? 4. From the same seeded approach at a held daylight hour, does the clear run continue to the bank while the rain run turns back towards cover with continuous footing?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -76,9 +94,9 @@
         },
         {
           "id": "WP2.2",
-          "statement": "Watch the bank in ordinary time and time-lapse as deer approach, drink and leave and a bird takes off, beats its wings and glides.",
+          "statement": "The selected deer approaches, drinks and leaves the bank, and the bird takes off, flaps and glides in ordinary and accelerated daylight. At the same held daylight hour, rain turns an approaching deer towards cover.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Do the animals appear to live in this place when seen at the viewer's normal distance? 2. Do feet plant and the muzzle meet the surface through transitions? 3. Does the bird carry through from flap to glide and does changing the hour change activity without teleporting or frantic loops?",
+          "inspect": "Run the bank scene on hardware Chrome. Inspect T2 fixed and realtime sequences at normal viewing size. 1. At gameplay distance, do the deer and bird appear to live in the scene as in the wildlife reference? 2. Do hooves stay planted through stance and the muzzle meet the water before the head rises? 3. Does the bird carry through from flap to glide, with legible wingbeats and deer strides during time-lapse? 4. From the same seeded approach at a held daylight hour, does the clear run continue to the bank while the rain run turns back towards cover with continuous footing?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -86,11 +104,22 @@
         },
         {
           "id": "WP2.3",
-          "statement": "The world owns wildlife motion and the visible pose follows it across pause, jump and replay.",
+          "statement": "On a seeded visit, activity, root, contacts and the displayed skeletal pose follow the committed game through a solar hold, rain onset, game pause, resume, hour jump and replay.",
           "target": "mac-metal",
-          "ask": "Trace the same seeded visit on a fresh and replayed world. Do behaviour, ground and water contacts and root transforms match while pose work and uploads remain bounded for distant animals?",
+          "ask": "From one seeded daylight approach, compare the clear run with rain edited at the held hour. Does rain select cover on its effective tick? In the clear run, does gait follow achieved ground distance and stance contact through a shortened step? Observe the submitted hoof and wingtip poses as game ticks advance at the held hour, then pause mid-wingbeat. Do repeated draws hold that pose, and does resume continue its phase? Jump from the clear approach to night. Does the deer select cover at the edit with its position and pose continuous into the blend? Replay the edits at a different draw cadence. At matching ticks and presentation fractions, do activity, contacts, root and the submitted joint poses match the first run?",
           "builder_result": "open",
           "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "Paired near and far runs of the selected deer and bird at the river at the same action interval record build, device/backend, viewport, concurrent load, instance and joint counts, sampled joints, animation CPU time, uploaded palette bytes and skinned draw GPU time. A missing measurement or a performance collapse fails. Record: shared-machine animation cost on Mac.",
+          "check": "python3 .orchestrate/evidence/FAUNA/animation_cost.py check WP2",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "At the selected far distance, do the sampled-joint and uploaded-byte totals over the same walking and flight interval show reduced pose updates, with the animals still visible as in the near run?",
           "verdict": "",
           "review": ""
         }
