@@ -390,7 +390,8 @@ def launchers(stage, output, observer, physical):
     for label, script, args, summary in entries:
         path = output / label
         stdout = output / f"{label}.log"
-        settings = {"THRUM_MAC_PATTERN": "1"} if label == "window-capture" else {}
+        settings = ({"THRUM_MAC_PATTERN": "1"} if label == "window-capture" else
+                    {"CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_INCREMENTAL": "0"})
         command = [sys.executable, ROOT / "scripts" / script, *args, "--output", path]
         with process(command, stdout, env=clean_env(**settings)) as run:
             assert run.wait(timeout=900) == 0, stdout
@@ -521,7 +522,7 @@ def lifetime(output, observer, program, physical):
     return {"before": baseline_screens, "after": list(after.values()), "runs": records}
 
 
-def unavailable(output, observer, program, physical):
+def unavailable(output, observer, physical):
     baseline = background_launch.online_displays()
     log = sockets.Log(output / "workspace.jsonl")
     records = {}
@@ -533,7 +534,9 @@ def unavailable(output, observer, program, physical):
             env = clean_env(THRUM_VIRTUAL_DISPLAY_FAULT=fault, THRUM_WINDOW_REPORT=str(dest / "window.jsonl"))
             before = time.monotonic()
             groups = []
-            with process(wrapper(program, dest), dest / "launcher.log", env=env) as run:
+            direct = [sys.executable, ROOT / "scripts/background_launch.py", "--record", dest / "lease.json", "--",
+                      sys.executable, ROOT / "scripts/session_match.py", "windowed", "--output", dest / "match.json"]
+            with process(direct, dest / "launcher.log", env=env) as run:
                 groups.append(run.pid)
                 assert run.wait(timeout=30) == 75
             after = time.monotonic()
@@ -607,7 +610,7 @@ def main():
         if args.arm == "displays" and len(all_screens) > 1:
             screen = all_screens[1]
         program = stage / "match-proof"
-        if args.arm != "launchers":
+        if args.arm in {"native", "displays", "match", "lifetime"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
         with awake(observer, output):
             if args.arm == "native":
@@ -628,7 +631,7 @@ def main():
             elif args.arm == "lifetime":
                 result = lifetime(output, observer, program, next(row for row in all_screens if row["builtin"]))
             elif args.arm == "unavailable":
-                result = unavailable(output, observer, program, next(row for row in all_screens if row["builtin"]))
+                result = unavailable(output, observer, next(row for row in all_screens if row["builtin"]))
             else:
                 result = launchers(stage, output, observer, next(row for row in all_screens if row["builtin"]))
     summary = {**metadata, **result, "result": "pass", "arm": args.arm}
