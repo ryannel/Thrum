@@ -13,6 +13,7 @@ CAPSULE = Path("tools/thrum-cli/support/sdk-package.txt")
 PROJECTIONS = (
     "Cargo.lock",
     ".config/architecture.toml",
+    ".config/long-tests.txt",
     ".config/nextest.toml",
     "crates/thrum/README.md",
     "docs/sdk/manifest.md",

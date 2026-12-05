@@ -84,6 +84,13 @@ impl Baseline<'_> {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+    )
+)]
 pub(super) struct MatchWorld {
     pub(super) game: TestGame,
     pub(super) factory: fn() -> Game,
@@ -94,12 +101,26 @@ pub(super) struct MatchWorld {
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+    )
+)]
 pub(super) enum Role {
     Listen,
     Headless,
     Replica { windowed_host: bool },
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+    )
+)]
 impl Role {
     const fn screen_saves(self) -> ScreenSaveRole {
         match self {
@@ -119,6 +140,13 @@ impl Role {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+    )
+)]
 impl MatchWorld {
     pub(super) fn headless(
         game: Game,

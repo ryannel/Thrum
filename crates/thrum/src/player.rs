@@ -24,6 +24,10 @@ pub(crate) struct RecordingPlayer {
 }
 
 impl Player {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the Data derive lends the value to its alternate codec"
+    )]
     fn write_fields(&self, writer: &mut crate::data::DataWriter<'_, '_>) {
         self.seat.write(writer);
         self.stay.write(writer);

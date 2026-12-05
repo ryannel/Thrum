@@ -155,6 +155,13 @@ impl Game {
 impl super::TestGame {
     // Listen hosts and replicas admit the same sampled frame types that a
     // solo world receives. In particular a held frame is not a new sample.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+        )
+    )]
     fn commit_session_input(
         &mut self,
         frames: &[thrum_core::sim::InputFrame<crate::input::frame::session::Sample>;

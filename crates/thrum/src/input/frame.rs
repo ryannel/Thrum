@@ -14,6 +14,13 @@ use crate::{
 };
 
 #[cfg(feature = "multiplayer")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+    )
+)]
 pub(crate) mod session;
 
 const AXIS_BITS: usize = 3 * 16;
@@ -462,6 +469,13 @@ impl Maps {
     }
 
     #[cfg(feature = "multiplayer")]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+        )
+    )]
     pub(crate) fn write_image(&self, digest: &mut Digest<'_>) {
         self.players
             .write(&mut crate::data::DataWriter::new(digest));

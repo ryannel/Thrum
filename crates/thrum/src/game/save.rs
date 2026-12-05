@@ -293,6 +293,13 @@ impl Storage {
     }
 
     #[cfg(feature = "multiplayer")]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+        )
+    )]
     pub(super) fn confirmed_match_host(&mut self, state: &State, tick: u64, oldest: u64) {
         // A windowless host does not own the profile of the player who first occupies seat zero.
         self.confirmed_for(state, tick, oldest, |owner| owner == Owner::Game);
