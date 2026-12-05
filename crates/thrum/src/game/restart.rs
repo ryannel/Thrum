@@ -33,6 +33,13 @@ impl EntryCounts {
     }
 
     #[cfg(feature = "multiplayer")]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+        )
+    )]
     pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>) {
         self.entity.write(writer);
         self.piece.write(writer);
@@ -66,6 +73,13 @@ impl EntryCounts {
 pub(super) enum Entry {
     Ordinary,
     #[cfg(feature = "multiplayer")]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the match rehearsal instantiates it until the platform drivers are wired"
+        )
+    )]
     HeadlessMatch,
     Fresh,
     Resume(Restart),
