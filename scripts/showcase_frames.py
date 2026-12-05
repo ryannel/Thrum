@@ -124,6 +124,15 @@ def read_flushed_rows(path):
 
 
 def mac_window(output, binary, env, route, *, day, detect_offscreen=False):
+    import background_launch
+
+    with background_launch.virtual_display(env) as (launch, _):
+        record = capture_mac_window(output, binary, launch, route, day=day,
+                                    detect_offscreen=detect_offscreen)
+        return {**record, **background_launch.display_metadata(launch)}
+
+
+def capture_mac_window(output, binary, env, route, *, day, detect_offscreen):
     output.mkdir()
     display = output / 'display'
     display.mkdir()

@@ -401,7 +401,8 @@ def mac_window(log, tool, env, game, folder, *args):
     witness = folder / "pid.txt"
     return process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
                          "--proof-window", folder, "--window-witness", witness],
-                   game, background_launch.environment(env))
+                   game, background_launch.environment(env),
+                   own_session=not background_launch.display_metadata(env))
 
 
 def ready_window(log, folder, player, previous=None):
@@ -834,7 +835,8 @@ def main():
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     log = EVIDENCE / f"{args.proof}.log"
     log.write_text(f"WP23 {args.proof}, {time.strftime('%Y-%m-%d %H:%M:%S %z')}\n")
-    with tempfile.TemporaryDirectory(prefix="thrum-wp23-") as directory:
+    with background_launch.native_entry(existing=args.proof not in {"mac-metal", "restart"}), \
+            tempfile.TemporaryDirectory(prefix="thrum-wp23-") as directory:
         folder = Path(directory).resolve()
         if args.proof == "new":
             prove_new(folder, log)

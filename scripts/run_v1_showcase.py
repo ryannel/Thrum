@@ -220,6 +220,8 @@ def native_exit_environment(store, row):
     variables = {'recipe': 'THRUM_RECIPE', 'reconstruction': 'THRUM_RECONSTRUCTION',
                  'display': 'THRUM_MAC_EDR', 'governor': 'THRUM_GOVERNOR', 'culling': 'THRUM_CULLING'}
     env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}
+    env.update({key: os.environ[key] for key in ('THRUM_BACKGROUND', 'THRUM_DISPLAY', background_launch.VIRTUAL_ID)
+                if key in os.environ})
     env.update(THRUM_ASSET_STORE=str(store), THRUM_SCENE='exit')
     env.update({variables[key]: value for key, value in row['select'].items()})
     return env
@@ -266,8 +268,8 @@ def mac_exit_controls(run, store, row, stops, *, edit_source=None):
                    THRUM_MAC_TRANSITION=str(run), THRUM_MAC_TRANSITION_ARM='route')
     result = {}
     log_path = run / 'game.log'
-    with awake_display(), log_path.open('w') as log:
-        process = subprocess.Popen([str(GAME)], env=background_launch.environment(env), cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
+    with awake_display(), background_launch.virtual_display(env) as (launch, _), log_path.open('w') as log:
+        process = subprocess.Popen([str(GAME)], env=launch, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
         try:
             def saved_generation(expected):
                 def read():
