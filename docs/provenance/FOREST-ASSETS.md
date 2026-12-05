@@ -64,7 +64,11 @@ inputs or Broadsides code were used.
 The restore tool packages a glTF mesh and standalone colour/linear normal textures per surface for
 `thrum-cook`. The two prop texture pairs are area-reduced to 1024 px with FFmpeg 9.0.2.
 The recorded cook used Python 3.15.2 and the locked release cooker at recipe revision 3.
+The near floor bakes the three world-scaled scans into a 3072 × 3072 colour and
+linear-normal pair in Blender 5.2.3 LTS and its NumPy 2.3.4. The mix feathers back to the
+2 m duff at the adjoining floor's vertices. The geometry is one surface at that join.
 The runtime binds the existing cooked detail-normal path. The audition uses the source
-recipes' measured mean roughness factors, not per-texel roughness maps. The floor repeats in physical scale.
+recipes' measured mean roughness factors, not per-texel roughness maps. The area-weighted roughness factors stay explicit. The baked ground places dry litter,
+moss around the prop margins and damp exposed stone along the runnel.
 Both props are authored at unit size in metres with +Y up and the intended ground plane at local Y = 0.
 [Restore, product pins and target replay](../../examples/v1-game/assets/riverbank-kit-source/README.md).

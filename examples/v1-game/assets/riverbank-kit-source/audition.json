@@ -191,56 +191,6 @@
       }
     },
     {
-      "mesh": "bank-moss.gltf",
-      "texture": "moss-colour",
-      "detail_normal": "moss-normal",
-      "translation_m": [
-        0,
-        240,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "baseColorFactor": [
-          0.62,
-          0.65,
-          0.59,
-          1
-        ],
-        "metallicFactor": 0,
-        "roughnessFactor": 0.95
-      }
-    },
-    {
-      "mesh": "bank-gravel.gltf",
-      "texture": "gravel-colour",
-      "detail_normal": "gravel-normal",
-      "translation_m": [
-        0,
-        240,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "baseColorFactor": [
-          0.5,
-          0.54,
-          0.56,
-          1
-        ],
-        "metallicFactor": 0,
-        "roughnessFactor": 0.68
-      }
-    },
-    {
       "mesh": "bank-ground-cover.gltf",
       "texture": "ground-cover-colour",
       "detail_normal": null,
@@ -263,6 +213,56 @@
         ],
         "metallicFactor": 0,
         "roughnessFactor": 0.91
+      }
+    },
+    {
+      "mesh": "bank-floor-close.gltf",
+      "texture": "floor-close-colour",
+      "detail_normal": "floor-close-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.86,
+          0.81,
+          0.74,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8849
+      }
+    },
+    {
+      "mesh": "bank-gravel-scatter.gltf",
+      "texture": "rock-colour",
+      "detail_normal": "rock-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.76,
+          0.75,
+          0.73,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.79
       }
     }
   ]

@@ -31,7 +31,7 @@ def main():
         key(174, [0.56, base + 1.66, 2.98], [0.98, base + 0.20, -0.14]),
         key(216, [0.56, base + 1.66, 2.98], [0.98, base + 0.20, -0.14]),
     ]
-    for name, hour in (("morning", 9.0), ("grazing", 17.65)):
+    for name, hour in (("morning", 9.65), ("grazing", 16.90)):
         route = dict(format="thrum-v1-moving-route", version=1,
                      cooked_root=kit["cooked"]["root"], cooked_generation=1, tick_hz=60,
                      phase=[1, 2], origin_tick=180, start={"solar_hours": hour},
@@ -41,7 +41,9 @@ def main():
                      overlay="off")
         params = {"world.paused": True, "sky.solar_time": hour, "camera.yaw": keys[0]["yaw_degrees"],
                   "camera.pitch": keys[0]["pitch_degrees"]}
-        for extension, value in (("route", route), ("params", params)):
+        held = dict(route, keys=[keys[0], dict(keys[0], tick=6)],
+                    checkpoints=[dict(tick=5, name="bank")])
+        for extension, value in (("route", route), ("fixed", held), ("params", params)):
             (args.output / f"{name}.{extension}.json").write_text(json.dumps(value, indent=2) + "\n")
 
 

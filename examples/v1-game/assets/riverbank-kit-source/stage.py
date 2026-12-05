@@ -137,7 +137,7 @@ def floor_height(x, z):
     far_bank = 4.2 * math.exp(-((z + 32) / 12) ** 2)
     texture = 0.14 * math.sin(x * 1.1 + z * 0.6) + 0.1 * math.cos(z * 1.8 - x * 0.7)
     rough = min(max(abs(x) - 3.8, -z - 1.8, z - 1.5, 0), 1)
-    relief = 0.035 * math.sin(5.1*x + 4.7*z) * math.cos(8.7*z - 3.1*x)
+    relief = 0.013 * math.sin(5.1*x + 4.7*z) * math.cos(8.7*z - 3.1*x)
     return min(rim, 1) * (bed + shoulder + far_bank) + rough * (texture + relief)
 
 
@@ -149,21 +149,36 @@ def up_normal(x, z):
 
 
 def floor(source, tile_m):
-    # Y-up winding and +V towards -Z. The scan repeats at its authored metres.
+    # One near sheet and surrounding soil share exact boundary positions.
     x0, z0, step, nx, nz = -28, -44, 0.25, 225, 209
-    positions, normals, uv, indices = [], [], [], []
-    for j in range(nz):
-        z = z0 + j * step
-        for i in range(nx):
-            x = x0 + i * step
-            h = floor_height(x, z)
-            positions.append((x, h, z))
-            normals.append(up_normal(x, z))
-            uv.append((x/tile_m, -z/tile_m))
-            a = j * nx + i
-            if i + 1 < nx and j + 1 < nz:
-                indices.extend((v,) for v in (a, a+nx, a+1, a+1, a+nx, a+nx+1))
-    return mesh(source, "bank-floor", positions, normals, uv, indices)
+    result = {}
+    uvs = {
+        "bank-floor": lambda x,z: (x/tile_m, -z/tile_m),
+        "bank-floor-close": lambda x,z: ((x+7)/14, (4-z)/17),
+    }
+    for name, uv_at in uvs.items():
+        positions, normals, uv, indices = [], [], [], []
+        vertices = {}
+        def vertex(i,j):
+            idx = vertices.get((i,j))
+            if idx is None:
+                x, z = x0+i*step, z0+j*step
+                idx = vertices[i,j] = len(positions)
+                positions.append((x, floor_height(x,z), z))
+                normals.append(up_normal(x,z))
+                uv.append(uv_at(x,z))
+            return idx
+        for j in range(nz-1):
+            z = z0+j*step
+            for i in range(nx-1):
+                x = x0+i*step
+                close = -7 <= x < 7 and -13 <= z < 4
+                if close != (name == "bank-floor-close"):
+                    continue
+                a,b,c,d = vertex(i,j),vertex(i,j+1),vertex(i+1,j),vertex(i+1,j+1)
+                indices.extend((v,) for v in (a,b,c,c,b,d))
+        result[name] = mesh(source,name,positions,normals,uv,indices)
+    return result
 
 
 def stand_context(source):
@@ -171,7 +186,7 @@ def stand_context(source):
     rng = random.Random(12)
     positions, normals, uv, indices = [], [], [], []
     locations = [
-        (-4.2,-2.8,.43,10.5), (4.8,-2.9,.45,10), (-5.9,-6.1,.34,12),
+        (-4.65,-2.82,.38,10.5), (5.6,-4.0,.39,10), (-5.9,-6.1,.34,12),
         (4.15,-7.4,.28,10), (6.2,-9.6,.47,15), (-3.5,-11,.38,16),
         (-6.6,-14,.59,17), (1.45,-11.5,.51,12), (1.1,-15,.37,11),
         (-1.6,-18,.32,10), (8,-16,.53,14), (-9,-17,.45,15),
@@ -211,31 +226,48 @@ def stand_context(source):
     return mesh(source, "bank-stand-context", positions, normals, uv, indices)
 
 
-def ground_patch(source, name, scale, patches, phase):
-    """Irregular tapering deposits of moss or exposed gravel above the same bed."""
+def stones(source):
+    """Partly buried gravel accents, clustered by the wet channel and prop contacts."""
+    rng = random.Random(3351)
     positions, normals, uv, indices = [], [], [], []
-    sides, rings = 28, 8
-    for px, pz, rx, rz, rise in patches:
-        origin = len(positions)
-        for ring in range(rings+1):
-            t = max(ring, .02) / rings
-            for side in range(sides):
-                a = math.tau * side / sides
-                contour = 1 + .16*math.cos(3*a+phase) + .11*math.sin(5*a+2*phase)
-                x = px + t*rx*contour*math.cos(a)
-                z = pz + t*rz*contour*math.sin(a)
-                # Rim sinks into the soil rather than sitting on top of it.
-                y = floor_height(x,z) + rise * (1-t*t) - .035 * t**4
-                positions.append((x,y,z))
-                normals.append(up_normal(x,z))
-                uv.append((x/scale, -z/scale))
-        for ring in range(rings):
-            for side in range(sides):
-                a = origin + ring*sides + side
-                b = origin + ring*sides + (side+1) % sides
-                indices.extend((v,) for v in (a, b, a+sides, b, b+sides, a+sides))
-        phase += 1.7
-    return mesh(source, name, positions, normals, uv, indices)
+    for px,pz,rx,rz,count in (
+        (-3.70,-7.2,1.10,2.4,120), (-2.51,-4.02,1.05,1.13,100),
+        (-1.7,-2.95,.94,.52,48), (-.94,-.85,.54,.73,54),
+        (1.9,-.15,1.14,.42,93), (3.05,-.35,.72,.29,32),
+        (.22,1.66,.84,.50,40), (-2.65,.47,.70,.46,35),
+    ):
+        for _ in range(count):
+            angle = rng.uniform(0,math.tau)
+            distance = rng.random()**.5
+            x = px + rx*distance*math.cos(angle)
+            z = pz + rz*distance*math.sin(angle)
+            y = floor_height(x,z)
+            size = rng.uniform(.015,.102)**1.2
+            if rng.random() < .08:
+                size *= 2.1
+            r = size*rng.uniform(.65,1.8)
+            h = size*rng.uniform(.45,.83)
+            rotation = rng.uniform(0,math.tau)
+            u,v = rng.random(),rng.random()
+            origin = len(positions)
+            sides = 6
+            for level, taper in ((-.62,1),(.1,1.09),(.67,.75),(1.0,.13)):
+                for side in range(sides):
+                    a = rotation+math.tau*side/sides
+                    nx,nz = math.cos(a),math.sin(a)
+                    distortion = 1+.17*math.sin(3*a+rotation)
+                    positions.append((x+nx*r*taper*distortion,y+h*level,z+nz*size*taper*distortion))
+                    normals.append((nx*.6,.8,nz*.6) if level < 1 else (0,1,0))
+                    uv.append((u + nx*size*.14,v + nz*size*.14))
+            for ring in range(3):
+                for side in range(sides):
+                    a = origin+ring*sides+side
+                    b = origin+ring*sides+(side+1)%sides
+                    indices.extend((i,) for i in (a,a+sides,b,b,a+sides,b+sides))
+            top = origin+3*sides
+            for k in range(1,sides-1):
+                indices.extend((i,) for i in (top,top+k+1,top+k))
+    return mesh(source, "bank-gravel-scatter", positions, normals, uv, indices)
 
 
 def ground_cover(source):
@@ -322,32 +354,16 @@ def author(paths, source, recipe):
         "floor": floor(source, recipe["floor_tile_m"]),
         "audition_stand": stand_context(source),
         "audition_ground_cover": ground_cover(source),
-        "moss": ground_patch(source, "bank-moss", .45, [
-            (-3.27,-1.76,.74,.72,.07), (-2.47,-2.01,.70,.41,.05),
-            (-2.30,-1.55,.65,.35,.04), (-.50,-2.82,.81,.65,.06),
-            (.45,-1.24,.62,.48,.052), (2.70,-1.42,.97,.72,.08),
-            (3.7,-.47,.69,.76,.062), (3.4,.44,.55,.37,.056),
-            (1.39,-.31,.43,.28,.041), (2.15,-.52,.62,.35,.047),
-            (-3.84,.90,.77,.48,.074), (-4.2,-3.3,1.2,.88,.12),
-            (4.4,-3.47,1.52,1.04,.105), (-2.65,-6.14,1.27,.85,.132),
-            (3.66,-7.2,1.87,1.33,.16), (.47,-11.6,1.05,.74,.12),
-        ], .13),
-        "gravel": ground_patch(source, "bank-gravel", 1.3, [
-            (-3.30,-5.7,1.97,1.77,.066), (-3.73,-7.7,1.47,2.01,.068),
-            (-4.15,-10.0,1.67,2.55,.106), (-4.31,-13.7,1.27,2.92,.17),
-            (-4.05,-17.4,1.46,2.94,.18), (-3.37,-20.4,1.58,2.67,.16),
-            (-2.63,-23.1,1.27,2.71,.15), (-1.84,-25.5,1.00,2.67,.15),
-            (-3.23,-4.08,1.27,1.12,.071), (-2.58,-3.30,.93,.91,.048),
-            (-1.70,-2.6,.69,.46,.042), (-.64,1.36,.63,.36,.065),
-            (.08,1.52,.69,.41,.067), (.63,1.3,.48,.24,.051),
-            (1.74,-.45,.82,.39,.062),
-        ], .44),
+        "audition_gravel": stones(source),
         "rock": prop(source, "bank-rock", rock, blob[start+8:start+8+length],
                      ((1, 0, 0), (0, 1, 0), (0, 0, 1)), recipe["rock_seating_m"]),
         "deadwood": prop(source, "bank-deadwood", wood, paths["deadwood_buffer"].read_bytes(),
                          matrix, recipe["deadwood_seating_m"]),
     }
-    for role in ("floor", "rock", "deadwood", "moss", "gravel"):
+    subprocess.run(["/opt/homebrew/bin/blender", "--background", "--python-exit-code", "1",
+                    "--python", HERE / "floor_bake.py", "--", paths["floor_colour"].parent,
+                    source, str(recipe["floor_tile_m"])], check=True, stdout=subprocess.DEVNULL)
+    for role in ("floor", "rock", "deadwood"):
         for channel in ("colour", "normal"):
             suffix = ".linear" if channel == "normal" else ""
             original = paths[f"{role}_{channel}"]

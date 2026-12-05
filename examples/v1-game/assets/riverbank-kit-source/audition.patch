@@ -1,3 +1,16 @@
+diff --git a/examples/v1-game/src/scene.rs b/examples/v1-game/src/scene.rs
+index e47a0aae8..453e359f9 100644
+--- a/examples/v1-game/src/scene.rs
++++ b/examples/v1-game/src/scene.rs
+@@ -189,7 +189,7 @@ pub(crate) fn weather_simulation(
+ ) -> Result<Simulation, String> {
+     let overlay = route_overlay != RouteOverlay::Off;
+     match (content, overlay) {
+-        (GameContent::Grid, _) => grid_simulation(ENTITY_COUNT, route_overlay, clouds),
++        (GameContent::Grid, _) => grid_simulation(32, route_overlay, clouds),
+         #[cfg(feature = "proving")]
+         (GameContent::Field, false) => field_simulation(clouds),
+         (GameContent::Exit, false) => exit_simulation(
 diff --git a/examples/v1-game/src/showcase.rs b/examples/v1-game/src/showcase.rs
 index d940b48f4..5cfa2971e 100644
 --- a/examples/v1-game/src/showcase.rs
