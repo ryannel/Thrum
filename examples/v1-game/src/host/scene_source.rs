@@ -88,6 +88,16 @@ impl ExitNight {
             (compensation + 1.8 * self.weight, -5.1 - 3.4 * self.weight)
         }
     }
+
+    fn forest_incident_policy(self, toward_sun_y: f32) -> (f32, f32) {
+        let (compensation, minimum_ev) = self.incident_policy(toward_sun_y);
+        // Unlike the exit's fixed night composition, this route watches the
+        // whole transition. Do not lift the dark sky as the stars appear.
+        (
+            1.6f32.mul_add(-self.weight, compensation),
+            2.5f32.mul_add(self.weight, minimum_ev),
+        )
+    }
 }
 
 fn atmosphere_lighting(
@@ -1347,7 +1357,11 @@ impl SceneSource<PublishedPage> for GameScene {
                 // camera in daylight, and cap its gain under moonless airglow.
                 // All views still meter the incident light from their own scene.
                 let (compensation, min_ev) = if let Some(night) = exit_night {
-                    night.incident_policy(sun.toward_sun[1])
+                    if self.forest_phase.get().is_some() {
+                        night.forest_incident_policy(sun.toward_sun[1])
+                    } else {
+                        night.incident_policy(sun.toward_sun[1])
+                    }
                 } else {
                     (0.0, -12.0)
                 };

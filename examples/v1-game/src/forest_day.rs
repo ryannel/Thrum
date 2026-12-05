@@ -48,14 +48,15 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
         210 => &[Hold(false), Rate(DayRate::TimeLapse), Sky(dusk_sky(0.56))],
         // Move slowly where the broken layer becomes optically visible. A
         // full-range ramp made the entire bank appear in one submitted frame.
-        234..=258 => &[Sky(dusk_sky(span(tick, 233, 258, 0.56, 0.628)))],
-        266..=287 | 289 => &[Sky(dusk_sky(span(tick, 265, 289, 0.628, 0.546)))],
+        234..=270 => &[Sky(dusk_sky(span(tick, 233, 270, 0.56, 0.628)))],
+        // After the sunset peak the bank remains visible through blue hour.
+        // Open a clear sky before midnight without wiping the whole layer.
+        275..=287 | 289..=326 => &[Sky(dusk_sky(span(tick, 274, 326, 0.628, 0.572)))],
         288 => &[
             Rate(DayRate::Fastest),
-            Sky(dusk_sky(span(tick, 265, 289, 0.628, 0.546))),
+            Sky(dusk_sky(span(tick, 274, 326, 0.628, 0.572))),
         ],
-        290 => &[Sky(sky(0.14))],
-        320 => &[Sky(sky(0.0))],
+        327 => &[Sky(sky(0.0))],
         380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],
     };
