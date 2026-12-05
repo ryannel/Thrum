@@ -320,14 +320,6 @@ impl Input {
 }
 
 impl Recording {
-    #[cfg(all(test, feature = "multiplayer"))]
-    pub(super) fn copied_for_replay(&self) -> Result<Self> {
-        Self::from_bytes(
-            &serde_json::to_vec(&self.0)
-                .map_err(|why| Error::invalid("recording", why.to_string()))?,
-        )
-    }
-
     /// Read a recording from a native file.
     ///
     /// ```
@@ -642,5 +634,19 @@ impl super::TestSetup {
     /// The file could not be read, or replay refused it.
     pub fn play_recording(self, file: impl AsRef<Path>) -> Result<TestGame> {
         self.game.play_recording(file)
+    }
+}
+
+#[cfg(all(test, feature = "multiplayer"))]
+mod match_tests {
+    use super::{Error, Recording, Result};
+
+    impl Recording {
+        pub(in crate::game) fn copied_for_replay(&self) -> Result<Self> {
+            Self::from_bytes(
+                &serde_json::to_vec(&self.0)
+                    .map_err(|why| Error::invalid("recording", why.to_string()))?,
+            )
+        }
     }
 }

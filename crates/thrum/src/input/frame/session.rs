@@ -48,14 +48,6 @@ impl Wire {
             content: Arc::clone(&program.content),
         }
     }
-
-    #[cfg(test)]
-    fn sampled_only() -> Self {
-        Self {
-            commands: Vec::new(),
-            content: Arc::default(),
-        }
-    }
 }
 
 impl ActionWire<Sample> for Wire {
@@ -108,7 +100,13 @@ impl Sample {
         self.schema != SAMPLE
     }
 
-    #[cfg(test)]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the pause rehearsal authors requests until the screen is wired"
+        )
+    )]
     pub(crate) fn pause(paused: bool) -> Self {
         Self {
             schema: PAUSE,
@@ -230,9 +228,16 @@ mod tests {
 
     use super::*;
 
+    fn sampled_only() -> Wire {
+        Wire {
+            commands: Vec::new(),
+            content: Arc::default(),
+        }
+    }
+
     #[test]
     fn the_wire_refuses_unknown_and_noncanonical_actions() {
-        let wire = Wire::sampled_only();
+        let wire = sampled_only();
         for (schema_id, payload) in [
             (0, &[][..]),
             (SAMPLE, &[8, 0]),
@@ -274,7 +279,7 @@ mod tests {
             let controls = controls(&OfferedFrame::Sample(frame));
             let axes = canonical_axes(controls.axes).unwrap();
             let mut bytes = vec![0; ACTION_BYTES];
-            let wire = Wire::sampled_only();
+            let wire = sampled_only();
             let (schema_id, len) = wire.encode(&controls.actions[0], &mut bytes).unwrap();
             let sample = wire
                 .decode(ActionView {

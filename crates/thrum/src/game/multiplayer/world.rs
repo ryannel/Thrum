@@ -141,7 +141,6 @@ impl Role {
     )
 )]
 impl MatchWorld {
-    #[cfg(test)]
     pub(super) fn epoch(&self) -> WorldEpoch {
         self.game.runtime.epoch()
     }
@@ -320,14 +319,13 @@ impl MatchWorld {
         )
     )]
     fn restore_baseline(&mut self, tick: u64, image: &[u8]) -> Result {
-        let game = &mut self.game;
         let epoch = WorldEpoch(
-            game.runtime
-                .epoch()
+            self.epoch()
                 .0
                 .checked_add(1)
                 .ok_or_else(|| Error::invalid("match baseline", "world epochs exhausted"))?,
         );
+        let game = &mut self.game;
         let capacity = game.runtime.read().capacity();
         let (mut registry, systems) = game.authority.program.match_runtime_parts()?;
         if game.authority.state.presentation {
