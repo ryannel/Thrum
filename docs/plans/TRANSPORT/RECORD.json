@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/TRANSPORT/design-review.md",
-    "commit": "5495de2c26c898f65b0c6a4963651bb803163d83",
-    "hash": "fc9879ff1410528d0c48c5495b5bece5b8ac02aecb1fc4a4abe0faa6bd8ddeee",
+    "commit": "a5905a26ced8526b5c8e26f3b6caf372dc67dd3e",
+    "hash": "70e99a37605bb05c51e318d6f32b6cbfb49a56b59c949a0d295f2691ffc6577a",
     "by": "review",
     "host": "codex",
-    "model": "gpt-6-astra",
+    "model": "gpt-6.2-astra",
     "effort": "high",
     "observed": {
-      "model": "gpt-6-astra",
+      "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.169.0-alpha.11.1",
+    "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 65400,
-      "cached": 965632,
-      "output": 6614,
+      "input": 69161,
+      "cached": 812288,
+      "output": 4538,
       "turns": 1
     },
-    "at": "2026-11-15T07:38:44Z",
-    "items_owed": [
-      "WP3"
-    ]
+    "at": "2026-12-05T13:49:16Z"
   },
   "work_packages": {
     "WP1": {
@@ -381,6 +378,32 @@
         "turns": 1
       },
       "at": "2026-11-15T00:31:52Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/TRANSPORT/design-review.md",
+      "commit": "5495de2c26c898f65b0c6a4963651bb803163d83",
+      "hash": "fc9879ff1410528d0c48c5495b5bece5b8ac02aecb1fc4a4abe0faa6bd8ddeee",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.169.0-alpha.11.1",
+      "path": "headless",
+      "usage": {
+        "input": 65400,
+        "cached": 965632,
+        "output": 6614,
+        "turns": 1
+      },
+      "at": "2026-11-15T07:38:44Z",
+      "items_owed": [
+        "WP3"
+      ]
     }
   ]
 }
