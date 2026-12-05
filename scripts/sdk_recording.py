@@ -39,11 +39,14 @@ def endpoint(run_file):
     return json.loads(header), [json.loads(tick) for tick in ticks]
 
 
-def cargo_test(log, game, env, run_file, trace, dev=False, refuse=False):
+def cargo_test(log, game, env, run_file, trace, expected=None, dev=False, refuse=False):
     flags = ["--features", "thrum/dev"] if dev else []
+    expected = expected or {}
+    x, y = expected.get("pose", (0, 0))
     run(log, ["cargo", "test", "--locked", "--bin", game.name, *flags, "replay_the_retained_run",
               "--", "--nocapture"], game,
         dict(env, THRUM_PROOF_RUN=str(run_file), THRUM_PROOF_TRACE=str(trace),
+             THRUM_PROOF_X=str(x), THRUM_PROOF_Y=str(y), THRUM_PROOF_SPEED=str(expected.get("speed", 0)),
              THRUM_EXPECT_DEV_REFUSAL="yes" if refuse else "no"))
 
 
@@ -70,9 +73,12 @@ fn replay_the_retained_run() -> Result {
     use std::{env, fs};
     let game = game().play_recording(env::var("THRUM_PROOF_RUN").unwrap())?;
     let at = game.get::<Transform2d>(game.character(Player::FIRST)?)?.position;
+    let coordinate = |key| env::var(key).unwrap().parse::<f32>().unwrap();
+    let (x, y) = (coordinate("THRUM_PROOF_X"), coordinate("THRUM_PROOF_Y"));
+    assert_eq!(at, vec2(x, y));
     fs::write(env::var("THRUM_PROOF_TRACE").unwrap(), format!(
         "{{\"commit_tick\":{},\"pose\":[{},{}],\"digest\":\"{:016x}\"}}",
-        game.committed_tick(), at.x.float(), at.y.float(), game.digest(),
+        game.committed_tick(), f64::from(x), f64::from(y), game.digest(),
     )).unwrap();
     Ok(())
 }
@@ -99,7 +105,7 @@ fn replay_the_retained_run() -> Result {
     assert (last["commit_tick"], last["digest"]) == (ticks[-1]["tick"], f'{ticks[-1]["digest"]:016x}')
     write(output / "mac-end.json", last)
     write(output / "mac-trace.json", {"device": native["device"], "world": trace})
-    cargo_test(log, game, env, run_file, output / "test-trace.json")
+    cargo_test(log, game, env, run_file, output / "test-trace.json", expected=last)
     tested = json.loads((output / "test-trace.json").read_text())
     for name in ("commit_tick", "pose", "digest"):
         assert tested[name] == last[name], (tested, last)
@@ -134,9 +140,14 @@ fn replay_the_retained_run() -> thrum::Result {
         use thrum::prelude::*;
         let at = game.get::<Transform2d>(game.character(Player::FIRST)?)?.position;
         let (marked, speed) = wp13_dev::__recording_readback(&game)?;
+        let expected = |key| env::var(key).unwrap().parse::<f32>().unwrap();
+        let (x, y) = (expected("THRUM_PROOF_X"), expected("THRUM_PROOF_Y"));
+        let wanted_speed = expected("THRUM_PROOF_SPEED");
+        assert_eq!(at, vec2(x, y));
+        assert_eq!(speed, num(wanted_speed));
         fs::write(trace, format!(
             "{{\"commit_tick\":{},\"pose\":[{},{}],\"digest\":\"{:016x}\",\"marked\":{},\"speed\":{}}}",
-            game.committed_tick(), at.x.float(), at.y.float(), game.digest(), marked, speed.float(),
+            game.committed_tick(), f64::from(x), f64::from(y), game.digest(), marked, f64::from(wanted_speed),
         )).unwrap();
     }
     Ok(())
@@ -197,7 +208,7 @@ pub fn __recording_readback(game: &thrum::TestGame) -> thrum::Result<(u32, Num)>
     assert len(ticks[setting["tick"] - 1]["input"]["settings"]) == 1
     assert ticks[-1]["tick"] == expected["commit_tick"]
     write(output / "mcp-end.json", expected)
-    cargo_test(log, game, env, run_file, output / "mcp-test.json", dev=True)
+    cargo_test(log, game, env, run_file, output / "mcp-test.json", expected=expected, dev=True)
     actual = json.loads((output / "mcp-test.json").read_text())
     assert actual == expected, (actual, expected)
     cargo_test(log, game, env, run_file, output / "plain-refusal.txt", refuse=True)
