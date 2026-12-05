@@ -1,7 +1,13 @@
     var light=paths.reflected;
     // Deep-water in-scatter, driven only by the shared hemispherical irradiance.
     let l=environment_sun_direction();
-    let sunlight=water_sun(input.world) * point_sun_visibility(input.world);
+    var sun_visibility: f32;
+    if hollow_surface {
+        sun_visibility = point_sun_visibility_footprint(input.world);
+    } else {
+        sun_visibility = point_sun_visibility(input.world);
+    }
+    let sunlight=water_sun(input.world) * sun_visibility;
     let incident=environment_diffuse(vec3(0.0,1.0,0.0))+sunlight*max(l.y,0.0);
     let low_sun = 1.0 - smoothstep(0.14, 0.46, l.y);
     if OPTICS_ENABLED {

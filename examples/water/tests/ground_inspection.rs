@@ -27,10 +27,14 @@ fn advance(f: &mut Fixture, time: &mut f64, requested_ticks: u32) {
 
 fn checkpoint(f: &mut Fixture, time: &mut f64, name: &str, directory: &Path) -> Value {
     *time += 1.0 / 60.0;
+    checkpoint_at(f, *time, name, directory)
+}
+
+fn checkpoint_at(f: &mut Fixture, time: f64, name: &str, directory: &Path) -> Value {
     f.host
         .enable_submitted_capture_with_limits(2, limits())
         .expect("T2 fixed checkpoint");
-    let sample = f.frame(*time);
+    let sample = f.frame(time);
     let image = take_image(f);
     assert_eq!(sample.submission_order, image.sample.submission_order);
     let file = format!("{name}.rgba");
@@ -137,6 +141,9 @@ pub(super) fn fixed(gpu: &thrum_test_support::Gpu, directory: &Path, shore: Opti
 }
 
 pub(super) fn rain_mirrors(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
+    if std::env::var_os("THRUM_WATER_RAIN_STANDING_ONLY").is_some() {
+        return standing_mirror_pair(gpu, directory);
+    }
     let roof_only = std::env::var_os("THRUM_WATER_RAIN_ROOF_ONLY").is_some();
     let (game, report, map, _) = build_rain_all(Wind::Calm, true).expect("rain yard mirrors");
     let mut f = Fixture::from_game(gpu, EXTENT, game, report);
@@ -226,6 +233,58 @@ pub(super) fn rain_mirrors(gpu: &thrum_test_support::Gpu, directory: &Path) -> V
     let levels = super::rain_cost::levels(&map.lock().expect("yard map"));
     json!({"target":"mac-metal","mode":"fixed","extent":EXTENT,"rain_rate_mm_h":RATE,
         "commit":std::env::var("THRUM_WATER_COMMIT").expect("revision"),"levels":levels,"images":images})
+}
+
+fn standing_mirror_pair(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
+    let (game, report, map, _) = build_rain_all(Wind::Calm, true).expect("rain yard mirrors");
+    let mut f = Fixture::from_game(gpu, EXTENT, game, report);
+    weather(&mut f, 0, 0, 1);
+    f.warm_cooked();
+    let name = f
+        .host
+        .quality_knobs()
+        .into_iter()
+        .find(|knob| knob.name.ends_with("water.mirror_view_count"))
+        .expect("mirror count")
+        .name;
+    let mut time = 2.0;
+    weather(&mut f, RATE, 0, SCALE);
+    advance(&mut f, &mut time, 124);
+    weather(&mut f, 0, 0, 1);
+    advance(&mut f, &mut time, 65);
+    let mut images = Vec::new();
+    for (state, rate, ticks) in [("still", 0, 0), ("rain", RATE, 63), ("after", 0, 5)] {
+        weather(&mut f, rate, 0, 1);
+        advance(&mut f, &mut time, ticks);
+        for azimuth in [105, 277] {
+            f.parameters(&format!(
+                r#"{{"camera.island":20,"camera.tilt":-25,"sun.elevation":24,"sun.azimuth":{azimuth}}}"#,
+            ));
+            for count in [2, 0] {
+                f.host.set_quality_knob(&name, count).expect("mirror count");
+                f.frame_without_timings(time);
+                let mut image = checkpoint_at(
+                    &mut f,
+                    time,
+                    &format!("{state}-{azimuth}-{count}"),
+                    directory,
+                );
+                image["mirrors"] = json!(
+                    f.report
+                        .lock()
+                        .expect("water report")
+                        .submitted_mirrors
+                        .map(|planes| planes.map(|plane| plane.map(|plane| plane.level)))
+                );
+                image["yard_levels"] =
+                    json!(super::rain_cost::levels(&map.lock().expect("yard map")));
+                image["time"] = json!(time);
+                images.push(image);
+            }
+        }
+    }
+    json!({"target":"mac-metal","mode":"fixed","extent":EXTENT,"rain_rate_mm_h":RATE,
+        "commit":std::env::var("THRUM_WATER_COMMIT").expect("revision"),"images":images})
 }
 
 pub(super) fn basin_film(gpu: &thrum_test_support::Gpu, directory: &Path, pond: bool) -> Value {
@@ -336,18 +395,34 @@ fn lake_inner_film(ordinary: &[u8], opaque: &[u8], wet: &[u8], wet_opaque: &[u8]
     json!({"box":[445,269,80,8],"reference":reference,"retained":retained})
 }
 
+fn disturbance_stamp(report: &thrum_water::WaterReport) -> Value {
+    let interaction = report.interaction.expect("yard interaction");
+    let fine = interaction.fine.expect("yard fine level");
+    json!({
+        "tick": interaction.endpoints.expect("submitted endpoint")[1],
+        "regions": fine.regions, "steps": fine.steps, "solves": fine.solves,
+        "dropped_ticks": fine.dropped_ticks,
+    })
+}
+
 pub(super) fn cost(gpu: &thrum_test_support::Gpu, mirrors: bool) -> Value {
     let extent = [2560, 1440];
     let arms: Vec<_> = [false, true]
         .into_iter()
         .map(|provider| {
-            let (game, report, map, _) = if mirrors && provider {
+            let (game, report, map, _) = if mirrors {
                 build_rain_all(Wind::Calm, true)
             } else {
                 build_rain_ground(Wind::Calm, true, mirrors || provider)
             }
             .expect("cost pair");
             let mut f = Fixture::from_game(gpu, extent, game, report);
+            if mirrors && !provider {
+                let knob = f.host.quality_knobs().into_iter()
+                    .find(|knob| knob.name.ends_with("water.mirror_view_count"))
+                    .expect("full yard declares a mirror count");
+                f.host.set_quality_knob(&knob.name, 0).expect("matched screen arm");
+            }
             f.parameters(
                 r#"{"camera.island":14,"sun.elevation":55,"rain.rate":0,"rain.drying":0}"#,
             );
@@ -357,11 +432,21 @@ pub(super) fn cost(gpu: &thrum_test_support::Gpu, mirrors: bool) -> Value {
             advance(&mut f, &mut time, 149);
             let levels = super::rain_cost::levels(&map.lock().expect("yard map"));
             weather(&mut f, RATE, 0, 1);
+            let disturbance = r#"{"rain.walk":1,"rain.stone_right":1}"#;
+            let before_disturbance =
+                mirrors.then(|| disturbance_stamp(&f.report.lock().expect("water report")));
+            if mirrors {
+                f.parameters(disturbance);
+            }
             let frames: Vec<_> = (1..=20)
                 .map(|i| {
                     let sample = f.frame(time + f64::from(i) / 120.0);
                     let mut record = sample_json(&sample);
                     record["completion_upper_ms"] = json!(f.last_elapsed.as_secs_f64() * 1000.0);
+                    if mirrors {
+                        record["disturbance"] =
+                            disturbance_stamp(&f.report.lock().expect("water report"));
+                    }
                     record
                 })
                 .collect();
@@ -374,6 +459,8 @@ pub(super) fn cost(gpu: &thrum_test_support::Gpu, mirrors: bool) -> Value {
             json!({
                 "provider":mirrors || provider, "mirrors":mirrors && provider,
                 "levels":levels, "frames":frames,
+                "before_disturbance":before_disturbance,
+                "disturbance_edit":mirrors.then(|| serde_json::from_str::<Value>(disturbance).expect("disturbance controls")),
                 "forward_sampled_textures":counts,
                 "surface_sampled_textures":report.surface_sampled_textures,
                 "sampled_texture_limit":f.caps.limits().max_sampled_textures_per_shader_stage,

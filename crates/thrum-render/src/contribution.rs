@@ -411,7 +411,8 @@ impl SceneSurface<'_> {
                 crate::shaders::wgsl!("synthetic/forward/point_sun.wgsl"),
             )
         } else {
-            "fn point_sun_visibility(_point: vec3<f32>) -> f32 { return 1.0; }"
+            "fn point_sun_visibility(_point: vec3<f32>) -> f32 { return 1.0; }\n\
+             fn point_sun_visibility_footprint(_point: vec3<f32>) -> f32 { return 1.0; }"
         }
     }
 

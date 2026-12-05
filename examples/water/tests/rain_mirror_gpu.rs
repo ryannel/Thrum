@@ -157,7 +157,10 @@ mod oracle {
     }
 
     #[test]
-    #[expect(clippy::cast_possible_truncation, reason = "axis-aligned fixture levels in GPU metres")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "axis-aligned fixture levels in GPU metres"
+    )]
     fn sheltered_dry_paving_cannot_take_a_submitted_puddle_slot() {
         let Some(gpu) =
             thrum_test_support::gpu("rain yard shelter ranking", Some(wgpu::Backend::Metal))

@@ -1744,16 +1744,26 @@ def rain_all_cost():
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
          '--test', 'proof_gpu'], env=env)
     take = json.loads((output / 'rain-all-cost.json').read_text())
-    dry, all_rain = take['arms']
+    screen, all_rain = take['arms']
     assert take['target'] == 'mac-metal' and take['extent'] == [2560, 1440]
     assert take['capture'] is False and take['rain_rate_mm_h'] == 10
-    assert dry['levels'] == all_rain['levels'] and all(all_rain['levels'])
-    assert dry['provider'] and all_rain['provider'] and not dry['mirrors'] and all_rain['mirrors']
+    assert screen['levels'] == all_rain['levels'] and all(all_rain['levels'])
+    assert screen['provider'] and all_rain['provider'] and not screen['mirrors'] and all_rain['mirrors']
+    assert screen['disturbance_edit'] == all_rain['disturbance_edit'] == {'rain.walk': 1, 'rain.stone_right': 1}
+    assert screen['before_disturbance'] == all_rain['before_disturbance']
+    assert [frame['disturbance'] for frame in screen['frames']] == [
+        frame['disturbance'] for frame in all_rain['frames']], 'matched submitted disturbance'
     for arm in take['arms']:
+        assert {frame['disturbance']['dropped_ticks'] for frame in arm['frames']} == {
+            arm['before_disturbance']['dropped_ticks']}, (
+            'no missed fine interaction ticks during the timed window')
         arm['summary'] = []
         for tick in (False, True):
             rows = [frame for frame in arm['frames'] if frame['tick_frame'] == tick]
             assert len(rows) >= 5 and all(frame['gpu_ms'] > 0 for frame in rows)
+            assert any(row['disturbance']['regions'] > 0 for row in rows), 'visible live disturbance'
+            if tick:
+                assert any(row['disturbance']['solves'] > 0 for row in rows), 'a submitted fine solve'
             passes = {}
             for key in set().union(*(row['passes_ms'] for row in rows)):
                 passes[key.split(': ')[-1]] = statistics.median(
@@ -1761,17 +1771,22 @@ def rain_all_cost():
             assert {'shore film', 'water surface', 'rain bands'} <= set(passes)
             assert ('water mirror filter' in passes) == arm['mirrors']
             arm['summary'].append({'tick_frame': tick, 'passes_ms': passes,
+                                   'whole_timed_gpu_ms': statistics.median(row['whole_timed_gpu_ms'] for row in rows),
                                    'gpu_ms': statistics.median(row['gpu_ms'] for row in rows),
                                    'completion_upper_ms': statistics.median(row['completion_upper_ms'] for row in rows)})
     take['investigations'] = []
-    for before, after in zip(dry['summary'], all_rain['summary'], strict=True):
+    for before, after in zip(screen['summary'], all_rain['summary'], strict=True):
         for arm, row in [('screen', before), ('mirrors', after)]:
-            if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
+            if max(row['whole_timed_gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
                 highest = sorted(row['passes_ms'].items(), key=lambda entry: -entry[1])[:4]
                 take['investigations'].append({'tick': row['tick_frame'], 'arm': arm,
-                    'gpu_ms': row['gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
+                    'whole_timed_gpu_ms': row['whole_timed_gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
                     'largest_passes_ms': highest,
                     'finding': 'The timed passes account for the major work. Completion also includes shared queue wait and polling.'})
+        if after['whole_timed_gpu_ms'] > before['whole_timed_gpu_ms'] * 1.25:
+            take['investigations'].append({'tick': after['tick_frame'], 'whole_span': True,
+                'screen_ms': before['whole_timed_gpu_ms'], 'mirrors_ms': after['whole_timed_gpu_ms'],
+                'finding': 'Compare the secondary view, mirror filter, water and film passes below. Overlapping GPU intervals and host waits are not additive.'})
         for name, old in before['passes_ms'].items():
             new = after['passes_ms'].get(name, 0)
             if new > old * 1.25:
@@ -1784,8 +1799,8 @@ def rain_all_cost():
     take['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
     prior = RECORDS['rain-ground']
     take['wp5_recipe_repeat'] = {
-        'scope': 'WP5 wet arm repeated at the same camera, fill, rate and extent',
-        'summary': dry['summary'],
+        'scope': 'Screen baseline at the WP5 camera, fill, rate and extent, with the same live disturbance as the mirror arm',
+        'summary': screen['summary'],
     }
     if prior.exists():
         wp5 = json.loads(prior.read_text())

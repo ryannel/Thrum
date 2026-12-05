@@ -497,12 +497,21 @@ mod tests {
         use thrum_water_model::{Body, NO_HOLLOW, Profile, Stage};
 
         let bed = Bed::new([0.0; 2], 40.0, [2; 2], vec![-1.0; 4]).expect("outer bed");
-        let mut cell_heights = vec![0.0; 800 * 800];
+        let mut cell_heights: Vec<_> = (0..800 * 800)
+            .map(|index| f64::from(index % 800) * 0.00005)
+            .collect();
         let mut labels = vec![NO_HOLLOW; cell_heights.len()];
         cell_heights[400 * 800 + 400] = -0.3;
         labels[400 * 800 + 400] = 0;
-        let hollow = Hollows::new([0.0; 2], 0.05, [800; 2], cell_heights, labels, vec![-0.15])
-            .expect("one standing cell in a 40 metre yard");
+        let hollow = Hollows::new(
+            [0.0; 2],
+            0.05,
+            [800; 2],
+            cell_heights.clone(),
+            labels,
+            vec![-0.15],
+        )
+        .expect("one standing cell in a 40 metre yard");
         let map = Map::prepare(
             bed,
             vec![Body {
@@ -524,6 +533,13 @@ mod tests {
         )
         .expect("prepared map");
         let (mut rows, mut field) = crate::wet_ground::design_size_test_field();
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "packed wetness uses GPU metres"
+        )]
+        for (row, bed) in field.iter_mut().zip(cell_heights) {
+            row[0] = bed as f32;
+        }
         field[400 * 800 + 400] = [-0.3, 0.0, 0.0, -0.3];
         let display = [[(-0.15_f32).to_bits(); 2]];
         let hollows = hollow_receivers(&map, &display);

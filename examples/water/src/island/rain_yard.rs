@@ -92,7 +92,11 @@ pub(super) fn placements(wet_ground: bool) -> [MeshPlacement; 5] {
         (
             "meshes/rain-yard-posts",
             "textures/white",
-            [0.21, 0.107, 0.048],
+            if wet_ground {
+                [0.63, 0.42, 0.22]
+            } else {
+                [0.21, 0.107, 0.048]
+            },
             0.92,
         ),
         (
@@ -636,6 +640,27 @@ impl Yard {
             }
         };
         let mut optics = vec![Some(paving); self.levels.len()];
+        if natural_paving {
+            // The old repair collects fine sediment. Attenuate the longer
+            // paths through the depression, but keep the clear shallow
+            // water and its grout where the puddle meets the paving.
+            let patch = &self.patches[PAVING];
+            let count = u32::try_from(patch.tree.hollow_count()).expect("validated hollows");
+            let pothole = (0..count)
+                .min_by(|&a, &b| {
+                    patch
+                        .tree
+                        .node(a)
+                        .lower
+                        .total_cmp(&patch.tree.node(b).lower)
+                })
+                .expect("paving has an authored pothole");
+            optics[track_hollows + pothole as usize] = Some(HollowOptics {
+                extinction: 55.0,
+                scatter: [0.018, 0.024, 0.032],
+                bed_tint: [0.55, 0.59, 0.62],
+            });
+        }
         optics[..track_hollows].fill(Some(HollowOptics {
             extinction: 90.0,
             scatter: [0.17, 0.092, 0.045],

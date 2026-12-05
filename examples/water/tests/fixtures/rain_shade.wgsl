@@ -15,8 +15,10 @@ struct Output {
 }
 
 @fragment fn fragment(input: VertexOutput) -> Output {
-    let x = select(-1.0, 1.0, input.uv.x >= 0.5);
+    let x = mix(-1.5, 1.5, input.uv.x);
     let surface = select(-0.15, 0.0, input.uv.y >= 0.5);
-    let direct = point_sun_visibility(vec3(x, surface, 0.0)) * 0.6;
-    return Output(vec4(vec3(direct), 1.0), vec2(0.0), 0.0);
+    let point = vec3(x, surface, 0.0);
+    let direct = point_sun_visibility(point) * 0.6;
+    let resolved = point_sun_visibility_footprint(point) * 0.6;
+    return Output(vec4(direct, resolved, 0.0, 1.0), vec2(0.0), 0.0);
 }

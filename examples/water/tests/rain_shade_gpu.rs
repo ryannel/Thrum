@@ -123,14 +123,29 @@ fn a_wall_shadows_the_direct_sun_at_both_water_heights() {
         );
         rig.host.set_scene_contribution(Box::<witness::Probe>::default()).expect("prepare lent Sun witness");
         let (_, image) = rig.scene_colour();
-        [20, 70].map(|y| [40, 120].map(|x| image[(y * extent[0] + x) as usize][0]))
+        [20, 70].map(|y| {
+            let start = y * extent[0] as usize;
+            image[start..start + extent[0] as usize]
+                .iter()
+                .map(|pixel| [pixel[0], pixel[1]])
+                .collect::<Vec<_>>()
+        })
     };
     let clear = render(false);
     let shaded = render(true);
     for (clear, shaded) in clear.into_iter().zip(shaded) {
-        assert!(clear[0] > 0.0 && clear[1] > 0.0);
-        assert!(shaded[0] < clear[0] * 0.01, "wall left {shaded:?} of {clear:?}");
-        assert_eq!(shaded[1].to_bits(), clear[1].to_bits(), "lit half changed");
+        let penumbra = |filter: usize| {
+            shaded.iter().zip(&clear).filter(|(shadow, lit)| {
+                let fraction = shadow[filter] / lit[filter];
+                (0.01..0.99).contains(&fraction)
+            }).count()
+        };
+        assert!(penumbra(1) > penumbra(0), "the filtered caster edge did not widen");
+        for filter in 0..2 {
+            assert!(clear[26][filter] > 0.0 && clear[120][filter] > 0.0);
+            assert!(shaded[26][filter] < clear[26][filter] * 0.01, "full shadow changed");
+            assert_eq!(shaded[120][filter].to_bits(), clear[120][filter].to_bits(), "lit half changed");
+        }
     }
 }
 }
