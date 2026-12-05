@@ -1,6 +1,28 @@
 {
   "module": "SPLIT-SCREEN",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/SPLIT-SCREEN/design-review.md",
+    "commit": "ca2f06793671adab1d209599e1946f6ea3d9f910",
+    "hash": "80aee13bacfad8164f635af3c0b2ef4f6b5871a4fc077df81f6c95933355619b",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 78707,
+      "cached": 1268224,
+      "output": 6432,
+      "turns": 1
+    },
+    "at": "2026-12-05T14:14:46Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "75fa88bb72b5709c41b5a5e810f8c04752e8df7b4addaa51643ebaa8fa142980",
