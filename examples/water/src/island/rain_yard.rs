@@ -43,6 +43,14 @@ pub(super) fn camera(index: usize) -> Camera {
         16 => Camera::look_at([153.85, 21.65, 65.95], [152.35, 19.15, 68.05], 58.0),
         17 => Camera::look_at([149.2, 19.82, 65.32], [147.43, 18.77, 67.86], 57.0),
         18 => Camera::look_at([148.3, 18.62, 64.0], [148.4, 18.40, 68.1], 56.0),
+        19 => Camera::look_at([146.63, 18.33, 65.62], [147.68, 18.09, 66.33], 55.0),
+        20 => Camera::look_at([148.81, 19.82, 64.85], [147.35, 18.10, 66.52], 66.0),
+        21 => Camera::look_at([197.2, 12.9, -9.6], [198.2, 11.2, -16.3], 37.0),
+        22 => Camera::look_at([144.6, 18.62, 64.9], [152.0, 16.91, 67.7], 33.0),
+        23 => Camera::look_at([144.6, 18.64, 64.9], [150.0, 18.10, 65.6], 40.0),
+        24 => Camera::look_at([146.4, 18.59, 65.55], [147.68, 18.09, 66.33], 59.0),
+        25 => Camera::look_at([153.6, 19.82, 64.55], [148.6, 18.11, 66.2], 59.0),
+        26 => Camera::look_at([145.58, 18.62, 65.88], [152.35, 16.02, 68.02], 48.0),
         _ => Camera::look_at([149.0, 33.12, 64.94], [149.0, 18.12, 65.0], 45.0),
     }
 }
@@ -157,6 +165,7 @@ pub(super) fn input_controls(
     controls: &mut Controls,
     footfalls: bool,
 ) -> Result<impl Fn(&Controls) -> Weather + use<>, Box<dyn Error>> {
+    let enabled = controls.toggle("rain.enabled", "Rain", true)?;
     let rate = controls
         .slider("rain.rate", "Rain (mm/h)", 0.0..=100.0)
         .default(60.0)
@@ -191,7 +200,11 @@ pub(super) fn input_controls(
     }
     Ok(move |controls: &Controls| {
         let mut weather = Weather::new(
-            controls.get(rate),
+            if controls.is_on(enabled) {
+                controls.get(rate)
+            } else {
+                0.0
+            },
             controls.get(drying),
             controls.get(scale),
         );
@@ -591,7 +604,7 @@ impl Yard {
         assert!(wet_ground.publish(classes, &stores, &self.wet_rows));
     }
 
-    pub(super) fn body(&self) -> Result<Body, Box<dyn Error>> {
+    pub(super) fn body(&self, natural_paving: bool) -> Result<Body, Box<dyn Error>> {
         let mut bed = Vec::with_capacity(SIZE.iter().product());
         let mut labels = Vec::with_capacity(bed.capacity());
         let mut offset = 0;
@@ -607,14 +620,22 @@ impl Yard {
             offset += u32::try_from(patch.tree.hollow_count())?;
         }
         let track_hollows = self.patches[0].tree.hollow_count();
-        let mut optics = vec![
-            Some(HollowOptics {
+        let paving = if natural_paving {
+            // Clear shallow water leaves the neutral paving legible. The sky
+            // and the land supply the colour of the reflection.
+            HollowOptics {
+                extinction: 1.65,
+                scatter: [0.018, 0.024, 0.030],
+                bed_tint: [0.92, 0.94, 0.96],
+            }
+        } else {
+            HollowOptics {
                 extinction: 3.0,
                 scatter: [0.08, 0.14, 0.23],
                 bed_tint: [0.49, 0.68, 0.83],
-            });
-            self.levels.len()
-        ];
+            }
+        };
+        let mut optics = vec![Some(paving); self.levels.len()];
         optics[..track_hollows].fill(Some(HollowOptics {
             extinction: 90.0,
             scatter: [0.17, 0.092, 0.045],
@@ -898,7 +919,7 @@ mod tests {
         let mut map = super::super::prepare_island_map(
             &super::super::Wind::Calm.forcing(),
             None,
-            Some(&yard),
+            Some((&yard, false)),
         )
         .expect("yard remains outside the lake's full shore margin");
         let pits = [[147.2, 66.2], [149.75, 66.35]];

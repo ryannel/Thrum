@@ -110,6 +110,7 @@ pub(crate) struct ValleyRain {
     stores: GroundStores,
     report: TickReport,
     start: u64,
+    edits: crate::controls::RainEdits,
     page: RainPage,
 }
 
@@ -177,6 +178,7 @@ impl ValleyRain {
             stores: GroundStores::new(&[CLASS]).map_err(|error| error.to_string())?,
             report: TickReport::default(),
             start: selection.start(),
+            edits: crate::controls::RainEdits::default(),
             page: RainPage {
                 tick: 0,
                 record: Rain {
@@ -245,6 +247,10 @@ impl ValleyRain {
 
     fn advance_stores(&mut self, age: u64) {
         let (rain, rate) = weather(age);
+        self.advance_record(rain, rate);
+    }
+
+    fn advance_record(&mut self, rain: Rain, rate: f64) {
         if rate == 0.0 {
             return;
         }
@@ -257,18 +263,34 @@ impl ValleyRain {
             .expect("the authored rain advances valid stores");
     }
 
-    pub(crate) fn step(&mut self, tick: u64) {
-        let hold_soaked = self.start == SHOWER_END - 1;
+    pub(crate) fn step(&mut self, tick: u64, edits: crate::controls::RainEdits) {
+        self.edits.apply(edits);
+        let live = self.edits != crate::controls::RainEdits::default();
+        let hold_soaked = self.start == SHOWER_END - 1 && !live;
         let age = if hold_soaked {
             self.start
         } else {
             self.start.saturating_add(tick)
         };
         self.page.tick = tick;
-        self.page.record = weather(age).0;
-        self.page.history.commit(self.page.record.flux);
+        let (mut rain, scale) = if live {
+            (self.page.record, 1.0)
+        } else {
+            weather(age)
+        };
+        if let Some(rate) = self.edits.rate {
+            rain.flux = f64::from(rate) / 3600.0;
+        }
+        if self.edits.enabled == Some(false) {
+            rain.flux = 0.0;
+        }
+        if let Some(drying) = self.edits.drying {
+            rain.drying = f64::from(drying) / 3600.0;
+        }
+        self.page.record = rain;
+        self.page.history.commit(rain.flux);
         if !hold_soaked {
-            self.advance_stores(age);
+            self.advance_record(rain, scale);
             self.project();
         }
     }
@@ -462,4 +484,66 @@ pub fn prepare_rain_cooked_valley(
     config.draw_path = path;
     let assets = thrum_asset_gpu::CookedAssets::new(config).map_err(RainValleyError::Cooked)?;
     Ok((camera, assets))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::controls::RainEdits;
+
+    #[test]
+    fn live_valley_weather_publishes_zero_then_resumes_at_the_current_tick() {
+        let canopy = ground::canopy().expect("valley canopy");
+        let mut world =
+            ValleyRain::prepare_model(RainSelection::Soaked, &canopy).expect("soaked valley");
+        let mut control =
+            ValleyRain::prepare_model(RainSelection::Soaked, &canopy).expect("control valley");
+        world.step(
+            1,
+            RainEdits {
+                enabled: Some(false),
+                drying: Some(0.0),
+                ..RainEdits::default()
+            },
+        );
+        for tick in 2..=65 {
+            world.step(tick, RainEdits::default());
+        }
+        // Percolation continues even with no rain or drying. Advance the same
+        // soaked model directly to verify the control did not reset it.
+        for _ in 1..=65 {
+            control.advance_record(
+                Rain {
+                    flux: 0.0,
+                    drying: 0.0,
+                },
+                1.0,
+            );
+        }
+        let stopped = world.page();
+        assert_eq!(stopped.record.flux.to_bits(), 0);
+        assert!(stopped.history.rates.iter().all(|&rate| rate == 0.0));
+        assert_eq!(
+            stopped.levels.as_ref(),
+            control.state.levels(&control.tree).as_slice()
+        );
+        world.step(
+            66,
+            RainEdits {
+                enabled: Some(true),
+                rate: Some(10.0),
+                ..RainEdits::default()
+            },
+        );
+        let restarted = world.page();
+        assert_eq!(restarted.tick, 66);
+        assert_eq!(
+            restarted.record.flux.to_bits(),
+            (10.0_f64 / 3600.0).to_bits()
+        );
+        assert_eq!(
+            restarted.history.rate(restarted.history.last - 1).to_bits(),
+            0
+        );
+    }
 }

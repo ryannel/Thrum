@@ -14,8 +14,11 @@ use thrum_render::synthetic::DisplayOverlay;
 use crate::environment::DayCycle;
 
 mod clouds;
+mod rain;
 use clouds::CloudControls;
 pub use clouds::CloudEdits;
+use rain::RainControls;
+pub use rain::RainEdits;
 
 /// Steepest camera pitch the demo offers, in whole degrees so every view's slider has
 /// integer stops. The host itself admits up to ±0.6 rad.
@@ -38,6 +41,8 @@ pub struct ControlEdits {
     pub motion_view: Option<bool>,
     /// Changes to authoritative weather and its diagnostic view.
     pub clouds: CloudEdits,
+    /// Changes to the selected rain and drying rates.
+    pub rain: RainEdits,
     /// Point grid and usable area reported by the platform shell.
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     pub interface_output: Option<thrum_app::OutputMetrics>,
@@ -91,6 +96,7 @@ pub struct GameControls {
     motion_view: Toggle,
     sun_elevation: Readout,
     clouds: Option<CloudControls>,
+    rain: Option<RainControls>,
     /// Per input control: the model revision last applied to or observed from the game.
     /// A control whose revision is newer holds a pending edit.
     settled: [u64; 6],
@@ -167,12 +173,21 @@ impl GameControls {
             motion_view,
             sun_elevation,
             clouds,
+            rain: None,
             settled: [0; 6],
             sun_for: f32::NAN,
         };
         controls.show_sun(0.5);
         controls.settle_all();
         Ok(controls)
+    }
+
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    pub(crate) fn with_rain(mut self, admitted: bool) -> Result<Self, ControlError> {
+        if admitted {
+            self.rain = Some(RainControls::declare(&mut self.model)?);
+        }
+        Ok(self)
     }
 
     /// The typed model that views build from and edit.
@@ -233,6 +248,9 @@ impl GameControls {
         if let Some(clouds) = &mut self.clouds {
             edits.clouds = clouds.take_edits(&self.model);
         }
+        if let Some(rain) = &mut self.rain {
+            edits.rain = rain.take_edits(&self.model);
+        }
         self.show_sun(self.model.get(self.solar_time));
         edits
     }
@@ -252,6 +270,10 @@ impl GameControls {
                 .clouds
                 .as_ref()
                 .map_or_else(CloudEdits::default, |clouds| clouds.replay),
+            rain: self
+                .rain
+                .as_ref()
+                .map_or_else(RainEdits::default, |rain| rain.replay(&self.model)),
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             interface_output: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]

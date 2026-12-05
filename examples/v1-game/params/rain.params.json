@@ -1,0 +1,6 @@
+{
+  "rain.enabled": true,
+  "rain.rate": 10,
+  "rain.drying": 0,
+  "sky.solar_time": 0.5
+}

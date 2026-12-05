@@ -737,8 +737,9 @@ impl GameSetup {
         let cloud_sky = cloud_sky_profile(setup, config.render_extent, capabilities);
         let ground = ground_config(setup)?;
         let weather = clouded_weather(setup, shapes.as_ref(), ground.as_ref())?;
-        let weather_edits = (weather.is_some()
-            && (ground.is_some() || cfg!(any(target_os = "macos", target_arch = "wasm32"))))
+        let weather_edits = (rain_world.is_some()
+            || weather.is_some()
+                && (ground.is_some() || cfg!(any(target_os = "macos", target_arch = "wasm32"))))
         .then(WeatherEdits::default);
         let world = GameWorld(WorldPort::Inline(Box::new(
             WorldDriver::for_setup(&setup, weather, weather_edits.clone(), rain_world)
@@ -829,6 +830,7 @@ struct WeatherTargets {
     sky: Option<thrum_cloud_model::Parameters>,
     ground: Option<crate::clouds::GroundTargets>,
     solar: Option<(f32, bool)>,
+    rain: crate::controls::RainEdits,
 }
 
 impl WeatherEdits {
@@ -852,6 +854,9 @@ impl WeatherEdits {
         }
         if pending.solar == target.solar {
             pending.solar = None;
+        }
+        if pending.rain == target.rain {
+            pending.rain = crate::controls::RainEdits::default();
         }
     }
 }
@@ -886,14 +891,16 @@ impl GameSetup {
                 crate::CloudSelection::Ground(preset) => Some(preset.targets()),
                 _ => None,
             },
-        )
+        )?
+        .with_rain(self.rain != crate::RainSelection::Off)
     }
 }
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-pub(crate) fn apply_cloud_edits(
+pub(crate) fn apply_weather_edits(
     runtime: &Runtime,
     edits: crate::controls::CloudEdits,
+    rain: crate::controls::RainEdits,
 ) -> Result<(), String> {
     let source = runtime.source();
     if let Some(inbox) = &source.weather_edits {
@@ -903,6 +910,7 @@ pub(crate) fn apply_cloud_edits(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         pending.sky = edits.weather.or(pending.sky);
         pending.ground = edits.ground.or(pending.ground);
+        pending.rain.apply(rain);
     }
     if let (Some(input), Some(overlay)) = (&source.cloud_input, edits.overlay) {
         input
@@ -1234,7 +1242,8 @@ impl GameHost for Runtime {
     }
     #[cfg(all(feature = "proving", target_os = "macos"))]
     fn edit_cloud_controls_for_test(&self, edits: crate::controls::CloudEdits) {
-        apply_cloud_edits(self, edits).expect("cloud edit inbox");
+        apply_weather_edits(self, edits, crate::controls::RainEdits::default())
+            .expect("cloud edit inbox");
     }
     #[cfg(feature = "proving")]
     fn cloud_ground_product(&self) -> Option<(wgpu::Texture, wgpu::Buffer)> {

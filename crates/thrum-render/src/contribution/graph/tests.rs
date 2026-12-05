@@ -16,6 +16,7 @@ fn history_previous_and_next_are_distinct_and_result_orders_its_consumer() {
         sky_overlays: Vec::new(),
         sun_paths: Vec::new(),
         after_opaque: Vec::new(),
+        late_sun_visibility: false,
         resources: vec![(
             ResourceDescriptor::Buffer {
                 bytes: 4,

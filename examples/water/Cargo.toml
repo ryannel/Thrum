@@ -126,6 +126,18 @@ name = "puddles_gpu"
 [[test]]
 name = "rain_selection_gpu"
 
+[[test]]
+name = "rain_mirror_gpu"
+
+[[test]]
+name = "rain_controls_gpu"
+
+[[test]]
+name = "rain_shade_gpu"
+
+[[test]]
+name = "rain_capabilities_gpu"
+
 # RIVERS WP4 names the native store and Metal proofs.
 [[test]]
 name = "river_store"

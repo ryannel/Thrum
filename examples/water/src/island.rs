@@ -196,7 +196,7 @@ fn island_map(forcing: &Forcing, surf: Option<bool>) -> Result<Map, Box<dyn Erro
 fn prepare_island_map(
     forcing: &Forcing,
     surf: Option<bool>,
-    yard: Option<&rain_yard::Yard>,
+    yard: Option<(&rain_yard::Yard, bool)>,
 ) -> Result<Map, Box<dyn Error>> {
     prepare_island_map_at(forcing, surf, yard, 0.0, None)
 }
@@ -204,7 +204,7 @@ fn prepare_island_map(
 fn prepare_island_map_at(
     forcing: &Forcing,
     surf: Option<bool>,
-    yard: Option<&rain_yard::Yard>,
+    yard: Option<(&rain_yard::Yard, bool)>,
     vertical_offset: f64,
     lake_stage: Option<Stage>,
 ) -> Result<Map, Box<dyn Error>> {
@@ -218,8 +218,8 @@ fn prepare_island_map_at(
             0.0
         },
     );
-    if let Some(yard) = yard {
-        declarations.push(yard.body()?);
+    if let Some((yard, natural_paving)) = yard {
+        declarations.push(yard.body(natural_paving)?);
     }
     if let Some(lake_stage) = lake_stage {
         let lake = declarations
@@ -590,6 +590,13 @@ pub fn build_rain_yard(wind: Wind, draw_water: bool) -> Result<RainYardScene, Bo
     build_yard(wind, draw_water, YardRoute::Game)
 }
 
+/// Build the rain yard with wet ground, secondary mirror views and Sun visibility.
+/// # Errors
+/// Propagates scene construction errors.
+pub fn build_rain_all(wind: Wind, draw_water: bool) -> Result<RainYardScene, Box<dyn Error>> {
+    build_yard(wind, draw_water, YardRoute::All)
+}
+
 /// Build the yard with matched wet-ground provider and control arms.
 ///
 /// # Errors
@@ -634,6 +641,7 @@ pub fn build_rain_bands_cost(
 
 #[derive(Clone, Copy)]
 enum YardRoute {
+    All,
     FootfallCost { fine: bool },
     Game,
     WetGround { wetness: bool },
@@ -662,6 +670,7 @@ fn build_yard(
     if matches!(
         route,
         YardRoute::Game
+            | YardRoute::All
             | YardRoute::WetGround { .. }
             | YardRoute::BandsCost { .. }
             | YardRoute::FootfallCost { .. }
@@ -669,26 +678,29 @@ fn build_yard(
         profile.edge_width = 0.45;
     }
     let wetness = match route {
+        YardRoute::All => Some(true),
         YardRoute::WetGround { wetness } => Some(wetness),
         _ => None,
     };
     let mut rain = rain_yard::Yard::prepare(profile, wetness)?;
     rain.draw_float = matches!(
         route,
-        YardRoute::Game | YardRoute::WetGround { .. } | YardRoute::Levels
+        YardRoute::Game | YardRoute::All | YardRoute::WetGround { .. } | YardRoute::Levels
     );
     rain.draw_rings = matches!(
         route,
         YardRoute::Game
+            | YardRoute::All
             | YardRoute::WetGround { .. }
             | YardRoute::BandsCost { rings: true }
             | YardRoute::FootfallCost { .. }
     );
     rain.measure_regions = matches!(route, YardRoute::BandsCost { .. });
     rain.footfalls = match route {
-        YardRoute::Game | YardRoute::WetGround { .. } | YardRoute::FootfallCost { fine: true } => {
-            Some(rain_yard::FootfallLevels::WithFine)
-        }
+        YardRoute::Game
+        | YardRoute::All
+        | YardRoute::WetGround { .. }
+        | YardRoute::FootfallCost { fine: true } => Some(rain_yard::FootfallLevels::WithFine),
         YardRoute::FootfallCost { fine: false } => Some(rain_yard::FootfallLevels::NearAndFar),
         _ => None,
     };
@@ -698,7 +710,11 @@ fn build_yard(
         draw_water,
         false,
         None,
-        IslandOptics::Screen,
+        if matches!(route, YardRoute::All) {
+            IslandOptics::RainMirrors
+        } else {
+            IslandOptics::Screen
+        },
         Some(rain),
         None,
         |_| {},
@@ -746,6 +762,7 @@ pub(crate) fn build_cloud_view(
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IslandOptics {
+    RainMirrors,
     None,
     Screen,
     Mirror,
@@ -808,6 +825,7 @@ fn build_island(
     let wet_yard = rain
         .as_ref()
         .is_some_and(rain_yard::Yard::has_wet_ground_views);
+    let rain_mirrors = optics == IslandOptics::RainMirrors;
     let mirror = matches!(optics, IslandOptics::Mirror | IslandOptics::MirrorReference);
     let mut map = if mirror {
         let mut map = crate::channel::map(&forcing, true)?;
@@ -817,7 +835,11 @@ fn build_island(
         }
         map
     } else {
-        prepare_island_map(&forcing, surf, rain.as_ref())?
+        prepare_island_map(
+            &forcing,
+            surf,
+            rain.as_ref().map(|yard| (yard, rain_mirrors)),
+        )?
     };
     if let Some(yard) = &rain
         && yard.draw_rings
@@ -842,7 +864,7 @@ fn build_island(
             ..thrum_water::Optics::default()
         });
     }
-    profile.scene_mirror = optics == IslandOptics::Mirror;
+    profile.scene_mirror = optics == IslandOptics::Mirror || rain_mirrors;
     if let Some(points) = query_points(foam, draw_water, rain.as_ref()) {
         profile.query = Some(thrum_water::query::QueryLimits { points, max_age: 8 });
     }
@@ -937,7 +959,9 @@ fn build_island(
             } else {
                 "Island view"
             },
-            0.0..=if wet_yard {
+            0.0..=if rain_mirrors {
+                26.0
+            } else if wet_yard {
                 18.0
             } else if marker.is_some() {
                 11.0
@@ -969,7 +993,11 @@ fn build_island(
         .add()?;
     let yard_footfalls = marker.is_some();
     let sun = controls
-        .slider("sun.elevation", "Sun elevation", -8.0..=80.0)
+        .slider(
+            "sun.elevation",
+            "Sun elevation",
+            if rain_mirrors { -16.0 } else { -8.0 }..=80.0,
+        )
         .default(if let Some((clouds, _)) = clouds {
             clouds.sun()
         } else if yard_footfalls {
@@ -989,7 +1017,7 @@ fn build_island(
                 .add()
         })
         .transpose()?;
-    let solar_time = (!yard && clouds.is_none())
+    let solar_time = ((!yard || rain_mirrors) && clouds.is_none())
         .then(|| crate::settings::solar_time(&mut controls))
         .transpose()?;
     let tide = (surf_route || mirror)
@@ -1044,7 +1072,7 @@ fn build_island(
             reason = "bounded discrete camera control"
         )]
         let index = c.get(camera).round() as usize;
-        if mirror {
+        if mirror || rain_mirrors {
             sky.camera_epoch = u64::try_from(index).expect("bounded camera index");
         }
         sky.camera = if let Some((clouds, _)) = clouds {
@@ -1094,6 +1122,11 @@ fn build_island(
         sky.sun_elevation_degrees = c.get(sun);
         sky.sun_azimuth_degrees = match (yard, index, surf_route && wind == Wind::Trade) {
             _ if clouds.is_some() => 105.0,
+            (true, _, _)
+                if rain_mirrors && footfall_sun.is_some_and(|id| c.revision_of(id.id()) > 0) =>
+            {
+                c.get(footfall_sun.expect("rain Sun control"))
+            }
             (true, 12..=18, _) => 22.0,
             (true, 6, _) => 40.0,
             (true, 7, _) => 11.0,
@@ -1133,6 +1166,8 @@ fn build_island(
     let mut meshes = placements(&map, !surf_route, 0.0);
     if mirror {
         meshes[0] = MeshPlacement::new("meshes/channel-island", "textures/white");
+    }
+    if mirror || rain_mirrors {
         place_mirror_bank_pine(&map, &mut meshes[1..3]);
     }
     if yard {

@@ -105,6 +105,7 @@ fn whitewater() -> bool {
         | Settings::Dive(_, _)
         | Settings::DiveShade(_, _)
         | Settings::RainYard(_)
+        | Settings::RainYardScreen(_)
         | Settings::Channel(_)
         | Settings::River(_)
         | Settings::Fall(_) => false,
@@ -139,7 +140,7 @@ fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedRepor
         Settings::DiveShade(wind, site) => {
             water_scene::island::build_dive_shade(wind, site).expect("shaded dive scene")
         }
-        Settings::RainYard(wind) => {
+        Settings::RainYard(wind) | Settings::RainYardScreen(wind) => {
             let (game, report, _, _) =
                 water_scene::island::build_rain_yard(wind, water).expect("rain yard");
             (game, report)
@@ -274,12 +275,22 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         .expect("pool witness");
         return;
     }
-    if mode == "rain-ground-cost" {
+    if matches!(mode.as_str(), "rain-ground-cost" | "rain-all-cost") {
         std::fs::write(
-            directory.join("rain-ground-cost.json"),
-            serde_json::to_vec_pretty(&ground_inspection::cost(gpu)).expect("cost JSON"),
+            directory.join(format!("{mode}.json")),
+            serde_json::to_vec_pretty(&ground_inspection::cost(gpu, mode == "rain-all-cost"))
+                .expect("cost JSON"),
         )
         .expect("cost record");
+        return;
+    }
+    if mode == "fixed" && std::env::var_os("THRUM_WATER_RAIN_MIRRORS_FIXED").is_some() {
+        std::fs::write(
+            directory.join("fixed.json"),
+            serde_json::to_vec_pretty(&ground_inspection::rain_mirrors(gpu, &directory))
+                .expect("fixed rain JSON"),
+        )
+        .expect("fixed rain record");
         return;
     }
     let wet_shore = match settings() {

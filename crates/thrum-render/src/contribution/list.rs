@@ -269,6 +269,7 @@ impl SceneContributions {
             }
             graph.resources.extend(declaration.resources);
             graph.opaque_reads.extend(declaration.opaque_reads);
+            graph.late_sun_visibility |= declaration.late_sun_visibility;
             graph
                 .sun_paths
                 .extend(

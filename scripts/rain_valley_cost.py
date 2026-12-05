@@ -134,11 +134,21 @@ def measure_valley():
             target = arm_root / 'capture'
             env = dict(os.environ, THRUM_RAIN=arm, THRUM_RAIN_VIEW='patch', THRUM_CULLING='frustum',
                        THRUM_GOVERNOR='off')
-            run([sys.executable, 'scripts/capture_v1_runtime.py',
-                 '--binary', 'target/release/v1-game', '--store', str(store), '--scene', 'exit',
-                 '--case', 'rain-cost', '--mode', 'realtime', '--observer-only',
-                 '--recipe', 'portable', '--reconstruction', 'taau', '--extent', *map(str, EXTENT),
-                 '--output', str(target)], env=env)
+            command = [sys.executable, 'scripts/capture_v1_runtime.py',
+                       '--binary', 'target/release/v1-game', '--store', str(store), '--scene', 'exit',
+                       '--case', 'rain-cost', '--mode', 'realtime', '--observer-only',
+                       '--recipe', 'portable', '--reconstruction', 'taau', '--extent', *map(str, EXTENT)]
+            try:
+                run(command + ['--output', str(target)], env=env)
+            except subprocess.CalledProcessError as error:
+                if error.returncode != 75:
+                    raise
+                incomplete = json.loads((target / 'manifest.json').read_text())
+                evidence = ROOT / '.orchestrate/evidence/PUDDLES/WP7'
+                evidence.mkdir(parents=True, exist_ok=True)
+                (evidence / f'valley-{arm}-incomplete.json').write_text(json.dumps(incomplete, indent=2) + '\n')
+                target = arm_root / 'capture-retry'
+                run(command + ['--output', str(target)], env=env)
             trace = json.loads((target / 'runtime.json').read_text())
             manifest = json.loads((target / 'manifest.json').read_text())
             if not trace['complete'] or not trace['observer_only'] or trace['backend'] != 'Metal':
@@ -188,6 +198,10 @@ def valley(action):
                     for row in investigations(committed['arms'])}
         if required - recorded:
             raise ValueError('committed valley tripwire is missing its investigation')
+    if action == 'check':
+        target = ROOT / '.orchestrate/evidence/PUDDLES/WP7/valley-cost.json'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(measured, indent=2) + '\n', encoding='utf-8')
     for arm, record in measured['arms'].items():
         for row in record['timings']:
             print(f'{arm}, {"tick" if row["tick"] else "repeat"}: '

@@ -9,3 +9,5 @@
             row.bed = gather_point(pixel, distance).y;
         }
     }
+    let pixel_water_depth = fwidth(input.world.y - row.bed);
+    let contact_width = select(0.002, clamp(pixel_water_depth, 0.003, 0.009), HOLLOW_MIRROR_ENABLED);

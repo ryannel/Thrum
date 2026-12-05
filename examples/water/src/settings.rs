@@ -87,6 +87,8 @@ pub enum Settings {
     Mirror(Wind),
     /// The island's rain yard, with a named wind.
     RainYard(Wind),
+    /// A rain-yard inspection using only screen-space reflections.
+    RainYardScreen(Wind),
     /// Island beach with the shore's damp band exposed.
     WetShore(Wind),
     /// A waterline inspection with wind, location and continuous camera depth control.
@@ -199,7 +201,11 @@ impl Settings {
             return Self::WetShore(wind);
         }
         if let Some(wind) = get(RAIN).as_deref().and_then(Wind::named) {
-            return Self::RainYard(wind);
+            return if get(("rain-mirrors", "THRUM_WATER_RAIN_MIRRORS")).as_deref() == Some("off") {
+                Self::RainYardScreen(wind)
+            } else {
+                Self::RainYard(wind)
+            };
         }
         if let Some(wind) = get(("fall", "THRUM_WATER_FALL"))
             .as_deref()

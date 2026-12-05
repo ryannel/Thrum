@@ -451,7 +451,9 @@ impl super::SyntheticTargetInputs {
             &mut prepared_keys,
             (&contribution_reads, &effect_resources.simulate_draws),
         )?;
-        if self.sun_path {
+        // Late draws use the same scene-owned view group and may read its
+        // point-Sun operation without preparing a submerged Sun-path field.
+        if self.sun_path || self.effect_graph.late_sun_visibility {
             late_uniforms.extend_from_slice(&accesses[shadow_reads..]);
         }
         if let (Some(atmosphere), Some((_, uniform))) = (&self.atmosphere, &atmosphere_inputs) {

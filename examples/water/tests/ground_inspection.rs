@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 use std::path::Path;
 use thrum_render::runtime::{FrameWorld, SceneSource};
-use water_scene::island::{Wind, build_rain_ground, build_surf, build_wet_shore};
+use water_scene::island::{Wind, build_rain_all, build_rain_ground, build_surf, build_wet_shore};
 
 use super::{limits, sample_json, support::Fixture, take_image};
 
@@ -136,6 +136,98 @@ pub(super) fn fixed(gpu: &thrum_test_support::Gpu, directory: &Path, shore: Opti
         "rain_rate_mm_h":RATE,"drying_rate_mm_h":DRYING,"wind":shore.map(|w|format!("{w:?}")),"images":images})
 }
 
+pub(super) fn rain_mirrors(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
+    let roof_only = std::env::var_os("THRUM_WATER_RAIN_ROOF_ONLY").is_some();
+    let (game, report, map, _) = build_rain_all(Wind::Calm, true).expect("rain yard mirrors");
+    let mut f = Fixture::from_game(gpu, EXTENT, game, report);
+    weather(&mut f, 0, 0, 1);
+    f.warm_cooked();
+    let mut time = 2.0;
+    let light = |camera, elevation, azimuth| {
+        let tilt = if camera == 18 { -20 } else { 0 };
+        format!(
+            r#"{{"camera.island":{camera},"camera.tilt":{tilt},"sun.elevation":{elevation},"sun.azimuth":{azimuth}}}"#
+        )
+    };
+    let grazing = [("toward", 97), ("away", 277)];
+    let mut images = Vec::new();
+    if !roof_only {
+        for (view, azimuth) in grazing {
+            f.parameters(&light(23, 5, azimuth));
+            images.push(checkpoint(
+                &mut f,
+                &mut time,
+                &format!("dry-dawn-graze-{view}"),
+                directory,
+            ));
+        }
+    }
+    weather(&mut f, RATE, 0, SCALE);
+    // At the higher fill the pothole can use the second submitted band
+    // from the angle that puts the reflected eave over standing water.
+    advance(&mut f, &mut time, if roof_only { 185 } else { 124 });
+    weather(&mut f, 0, 0, 1);
+    advance(&mut f, &mut time, 65);
+    for (state, rate, ticks) in [("still", 0, 0), ("rain", RATE, 63), ("after", 0, 0)] {
+        weather(&mut f, rate, 0, 1);
+        advance(&mut f, &mut time, ticks);
+        for (camera, view) in [
+            (19, "pothole-030"),
+            (24, "pothole-050"),
+            (20, "yard-170"),
+            (21, "lake-bank"),
+            (18, "wall"),
+            (22, "roof"),
+            (26, "roof-pothole"),
+        ] {
+            if roof_only && camera != 26 {
+                continue;
+            }
+            let azimuth = match camera {
+                18 => 22,
+                19 | 22 | 24 | 26 => 277,
+                _ => 105,
+            };
+            f.parameters(&light(camera, 24, azimuth));
+            let mut image = checkpoint(&mut f, &mut time, &format!("{state}-{view}"), directory);
+            image["mirrors"] = json!(
+                f.report
+                    .lock()
+                    .expect("water report")
+                    .submitted_mirrors
+                    .map(|planes| planes.map(|plane| plane.map(|plane| plane.level)))
+            );
+            images.push(image);
+        }
+    }
+    for (label, elevation) in [("dawn", 5), ("noon", 60), ("sunset", 4), ("night", -16)]
+        .into_iter()
+        .filter(|_| !roof_only)
+    {
+        for (view, azimuth) in [("toward", 221), ("away", 41)] {
+            f.parameters(&light(20, elevation, azimuth));
+            images.push(checkpoint(
+                &mut f,
+                &mut time,
+                &format!("{label}-{view}"),
+                directory,
+            ));
+        }
+        for (view, azimuth) in grazing {
+            f.parameters(&light(23, elevation, azimuth));
+            images.push(checkpoint(
+                &mut f,
+                &mut time,
+                &format!("{label}-graze-{view}"),
+                directory,
+            ));
+        }
+    }
+    let levels = super::rain_cost::levels(&map.lock().expect("yard map"));
+    json!({"target":"mac-metal","mode":"fixed","extent":EXTENT,"rain_rate_mm_h":RATE,
+        "commit":std::env::var("THRUM_WATER_COMMIT").expect("revision"),"levels":levels,"images":images})
+}
+
 pub(super) fn basin_film(gpu: &thrum_test_support::Gpu, directory: &Path, pond: bool) -> Value {
     let extent = BASIN_EXTENT;
     let camera = if pond {
@@ -244,13 +336,17 @@ fn lake_inner_film(ordinary: &[u8], opaque: &[u8], wet: &[u8], wet_opaque: &[u8]
     json!({"box":[445,269,80,8],"reference":reference,"retained":retained})
 }
 
-pub(super) fn cost(gpu: &thrum_test_support::Gpu) -> Value {
+pub(super) fn cost(gpu: &thrum_test_support::Gpu, mirrors: bool) -> Value {
     let extent = [2560, 1440];
     let arms: Vec<_> = [false, true]
         .into_iter()
         .map(|provider| {
-            let (game, report, map, _) =
-                build_rain_ground(Wind::Calm, true, provider).expect("cost pair");
+            let (game, report, map, _) = if mirrors && provider {
+                build_rain_all(Wind::Calm, true)
+            } else {
+                build_rain_ground(Wind::Calm, true, mirrors || provider)
+            }
+            .expect("cost pair");
             let mut f = Fixture::from_game(gpu, extent, game, report);
             f.parameters(
                 r#"{"camera.island":14,"sun.elevation":55,"rain.rate":0,"rain.drying":0}"#,
@@ -276,7 +372,8 @@ pub(super) fn cost(gpu: &thrum_test_support::Gpu) -> Value {
                 .expect("submitted forward shader");
             let counts = fragment_textures(forward, "shadowed_fragment");
             json!({
-                "provider":provider, "levels":levels, "frames":frames,
+                "provider":mirrors || provider, "mirrors":mirrors && provider,
+                "levels":levels, "frames":frames,
                 "forward_sampled_textures":counts,
                 "surface_sampled_textures":report.surface_sampled_textures,
                 "sampled_texture_limit":f.caps.limits().max_sampled_textures_per_shader_stage,

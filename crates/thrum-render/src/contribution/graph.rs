@@ -113,6 +113,8 @@ pub struct EffectGraph {
     pub sky_overlays: Vec<usize>,
     /// The scene-owned medium coefficient array filled by an effect.
     pub view_volume_media: Vec<ViewVolumeResources>,
+    /// A late pass uses the scene's point-Sun visibility operation.
+    pub late_sun_visibility: bool,
     /// Render passes after the sky and stars, in contribution order.
     pub after_opaque: Vec<super::AfterOpaquePass>,
 }

@@ -202,6 +202,7 @@ pub(super) fn declaration(
                 mapping: 7,
             }],
             after_opaque: Vec::new(),
+            late_sun_visibility: false,
         },
         shape_noise,
     )

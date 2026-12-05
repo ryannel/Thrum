@@ -4,7 +4,9 @@
 use thrum_render::wetness::WetnessProvider;
 use thrum_water_model::{CanopyGrid, Map, NO_HOLLOW};
 
+mod mirror;
 mod shore;
+pub(super) use mirror::MirrorFilm;
 use shore::ShoreLayout;
 
 const ROW_WIDTH: u32 = 256;

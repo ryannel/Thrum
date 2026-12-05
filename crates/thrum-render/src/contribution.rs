@@ -392,19 +392,22 @@ impl SceneSurface<'_> {
     }
 
     /// Sun visibility at a mean water exit from the Sun-path scene's cascades and
-    /// height layer. Append this operation to a late pipeline's shader. Its
-    /// resources are in the executor's bound view group. Without scene shadows
-    /// the operation returns one.
+    /// height layer. Its resources are in the executor's bound view group.
     #[must_use]
     pub fn sun_path_visibility_shader(&self) -> &'static str {
-        if self.sun_path.is_some() && self.shadow.is_some() {
+        self.point_sun_visibility_shader(self.sun_path.is_some())
+    }
+
+    /// The scene's lent direct-Sun visibility at a surface point for a late draw.
+    /// The operation returns one when disabled or when the scene has no Sun shadows.
+    #[must_use]
+    pub fn point_sun_visibility_shader(&self, enabled: bool) -> &'static str {
+        if enabled && self.shadow.is_some() {
             concat!(
                 include_str!(concat!(env!("OUT_DIR"), "/air_shadow.wgsl")),
                 crate::shaders::wgsl!("records/shadow_cascades.wgsl"),
-                "@group(0) @binding(2) var<uniform> shadows: ShadowCascades;
-",
-                "@group(0) @binding(3) var shadow_maps: texture_depth_2d_array;
-",
+                "@group(0) @binding(2) var<uniform> shadows: ShadowCascades;\n",
+                "@group(0) @binding(3) var shadow_maps: texture_depth_2d_array;\n",
                 crate::shaders::wgsl!("synthetic/forward/point_sun.wgsl"),
             )
         } else {

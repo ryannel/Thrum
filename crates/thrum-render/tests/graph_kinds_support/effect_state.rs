@@ -129,6 +129,7 @@ fn declaration(scope: S, cadence: C) -> EffectGraph {
         sun_paths: Vec::new(),
         opaque_reads: Vec::new(),
         after_opaque: Vec::new(),
+        late_sun_visibility: false,
         resources: vec![(
             D::Buffer {
                 bytes: 4,

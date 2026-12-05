@@ -77,6 +77,9 @@ pub struct Profile {
     pub optics: Option<Optics>,
     /// Allow level water to reflect off-screen opaque scenery. Requires scene reflection in optics.
     pub scene_mirror: bool,
+    /// Suppress the standing rain film even when a hollows wetness provider is installed.
+    /// The forward wet material and ordinary shore film can still be enabled.
+    pub omit_standing_film: bool,
     /// Compose the view through water when some of the lens is submerged. Requires optics.
     pub underwater: bool,
     /// Draw underwater Sun focusing when the scene prepares this capability.
@@ -1225,7 +1228,10 @@ impl SceneContribution for Water {
                 &p.queue,
                 frame,
                 displayed_map,
-                (!self.mapped).then_some(self.body),
+                (
+                    (!self.mapped).then_some(self.body),
+                    p.wet_ground.as_ref().filter(|_| film.is_some()),
+                ),
                 &self.opaque,
                 quality,
             );
@@ -1738,7 +1744,10 @@ impl SceneContribution for Water {
                     .expect("exposure side"),
                 &[],
             );
-            pass.set_bind_group(3, p.render_group(), &[]);
+            let field = film
+                .and(p.film_group.as_ref())
+                .unwrap_or_else(|| p.render_group());
+            pass.set_bind_group(3, field, &[]);
             if film.is_some() {
                 pass.draw(0..3, 0..1);
                 return;

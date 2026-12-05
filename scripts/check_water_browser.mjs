@@ -12,7 +12,10 @@ import {waterOverlayWitness} from './water_overlay_witness.mjs';
 import {mirrorWitness} from './water_mirror_witness.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
-if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','under','under-light','clouds','mirror'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|under|under-light|clouds|mirror');
+if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls','under','under-light','clouds','mirror'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|rain-all|rain-controls|under|under-light|clouds|mirror');
+const fullRain = mode === 'rain-all' || mode === 'rain-controls';
+const rainMotion = mode === 'realtime' && ['walk','fill','pan','film-pan','cut'].includes(process.env.THRUM_WATER_RAIN_MOTION)
+  ? process.env.THRUM_WATER_RAIN_MOTION : null;
 const quarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='wind-quarter-turn';
 const opticsRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const captureScale = process.env.THRUM_WATER_RENDER_SCALE === undefined ? null : Number(process.env.THRUM_WATER_RENDER_SCALE);
@@ -51,7 +54,7 @@ const [width,height] = mode === 'under-light' || mode === 'mirror' ? [320,180] :
   : cloudMotion || (captureScale === null && mode === 'realtime' && diveRoute && !['under-light','caustic-window'].includes(process.env.THRUM_WATER_ROUTE)
       && process.env.THRUM_WATER_DIVE_TRAVEL===undefined) ? [1280,720]
   : mode === 'clouds' && (!cloudRoute || cloudControls || cloudReflection) ? [640,360]
-  : ['fall','rain-rings','rain-footfall','rain-ground'].includes(mode) ? [960,540]
+  : rainMotion || ['fall','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode) ? [960,540]
   : [2560,1440];
 const output = path.resolve(process.env.THRUM_WATER_OUTPUT ?? `tmp/waters-M3/${mode}-${Date.now()}`);
 const sceneOutput = path.resolve(process.env.THRUM_SCENE_OUTPUT ?? output);
@@ -725,6 +728,7 @@ const islandObserver = `
   wrap(GPUDevice.prototype,'createPipelineLayout',(layout,d)=>__island.pipelines.set(layout,d.bindGroupLayouts));
   wrap(GPUDevice.prototype,'createBindGroup',(group,d)=>{
     if(d.label==='water field')__island.bindings=d.entries;
+    if(d.label==='standing film field')__island.filmBindings=d.entries;
   });
   wrap(GPUDevice.prototype,'createRenderPipeline',(pipeline,d)=>{
     const entries=()=>__island.pipelines.get(d.layout)?.flatMap(layout=>__island.layouts.get(layout)??[])??[];
@@ -1017,10 +1021,10 @@ try {
   const wasm=await fs.readFile(path.join(sceneOutput,'web/scene_bg.wasm'));result.wasm=hash(wasm);
   const profile=path.join(output,'chrome-profile');await fs.mkdir(profile);
   const chromeLog=await fs.open(path.join(output,'chrome.log'),'w');
-  if(mode==='under-light'){
+  if(mode==='under-light'||fullRain||rainMotion){
     // Even in headless Chrome, a display power transition can interrupt Metal
     // canvas presentation while this check is switching between fixtures.
-    keepAwake=spawn('/usr/bin/caffeinate',['-d','-i','-w',String(process.pid)],{stdio:'ignore'});
+    keepAwake=spawn('/usr/bin/caffeinate',['-d','-i','-u','-w',String(process.pid)],{stdio:'ignore'});
     await new Promise((resolve,reject)=>{keepAwake.once('spawn',resolve);keepAwake.once('error',reject);});
   }
   chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[`--user-data-dir=${profile}`,'--headless=new','--remote-debugging-port=0','--no-first-run','--no-default-browser-check','--window-size=2560,1600','about:blank'],{stdio:['ignore',chromeLog.fd,chromeLog.fd]});
@@ -1057,8 +1061,8 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='mirror'?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
-  const route=historyTransitions?'?history=transitions':mirrorRoute??cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='mirror'?'?mirror=calm':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='mirror'||fullRain||rainMotion?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  const route=historyTransitions?'?history=transitions':mirrorRoute??cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='mirror'?'?mirror=calm':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':fullRain||rainMotion?'?rain=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm&rain-mirrors=off':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   if(liveQuarterTurn && !mirrorWind){
     await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:forcingObserver},sid);
@@ -1074,7 +1078,7 @@ try {
     return readWasmReceipt(cdp,sid,url+'scene_bg.wasm',result.wasm,wasm.length);
   };
   result.instantiated_wasm=await navigate(route);
-  if(['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode))await evaluate("game.edit_control('rain.rate',0)");
+  if(fullRain||rainMotion||['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode))await evaluate("game.edit_control('rain.rate',0)");
   const fixedSurf=surfRoute&&mode!=='realtime';
   const lensClockOrigin=async()=>{
     const {origin}=await until(async()=>{
@@ -1083,7 +1087,7 @@ try {
     },'the lens page clock origin');
     return origin;
   };
-  let now=['under','under-light'].includes(mode)?await lensClockOrigin():(fixedSurf||mode==='rain-ground'||mode==='fall')?await evaluate('performance.now()'):0;
+  let now=['under','under-light'].includes(mode)?await lensClockOrigin():(fixedSurf||fullRain||mode==='rain-ground'||mode==='fall')?await evaluate('performance.now()'):0;
   const drive=async delta=>{now+=delta;await evaluate(`game.frame(${now})`);};
   if(mode==='fixed' && captureScale!==null){
     assert(Number.isInteger(captureScale),'render scale must be a supported integer percent');
@@ -1656,7 +1660,7 @@ try {
     assert(ordinary.frame.tick===impact.frame.tick&&ordinary.frame.alpha===impact.frame.alpha,'impact arms sampled different endpoints');
     assert(impactPixels>16&&impact.frame.lens_passes.cut===1&&impact.frame.lens_passes.composition===1,'the lake impact did not wet the lens');
     assert(lensFailures.length===0,lensFailures.join('; '));
-  }else if(mode==='rain-ground'){
+  }else if(mode==='rain-ground'||fullRain){
     await until(async()=>{
       const status=await evaluate(`game.frame(${now});game.report()`);
       return /^Cooked generation [0-9]+ drawn/.test(status);
@@ -1668,13 +1672,13 @@ try {
         await drive(1000/60);
       }
     };
-    const source=(await Promise.all(['bed_reaches.wgsl','wet_ground.wgsl']
+    const source=(await Promise.all(['bed_reaches.wgsl','canopy.wgsl','wet_ground.wgsl']
       .map(file=>fs.readFile('crates/thrum-water/src/'+file,'utf8')))).join('\n');
     // Read the production ground function against the texture bound for the captured render.
     const evaluator=await fs.readFile('scripts/wet_ground_browser.wgsl','utf8');
     const sample=()=>evaluate(`(async()=>{
       const d=__devices.at(-1);
-      const field=__island.bindings.find(e=>e.binding===26);
+      const field=(__island.filmBindings??__island.bindings).find(e=>e.binding===26);
       if(!field)throw Error('the water film has no shared wetness texture');
       const code=${JSON.stringify(source+evaluator)};
       const module=d.createShaderModule({code});
@@ -1723,6 +1727,41 @@ try {
     assert(layout.forward>0&&layout.surface>0&&layout.film>0&&
       [layout.forward,layout.surface,layout.film].every(count=>count<=layout.limit),'portable layouts');
     result.ground={dry,wet,dried,layout};
+    if(fullRain){
+      const state=()=>evaluate('(game.report(),{yard:waterRainYard,rings:__rainPasses,mirrors:__mirrorFilters,tiles:__island.yardDraws.length})');
+      await evaluate("game.edit_control('camera.island',8);game.edit_control('rain.drying',0);game.edit_control('rain.rate',100)");
+      await until(async()=>{
+        await steps(4);
+        const {yard}=await state();
+        return yard[0]>18.112 && yard[1]>18.112;
+      },'puddles standing beneath the full rain renderer');
+      await evaluate("game.edit_control('rain.rate',10);game.edit_control('rain.time_scale',1)");
+      await steps(65);
+      const during=await state();
+      assert(during.yard.slice(5).length===2&&during.yard.slice(5).every(n=>n>0)&&during.rings>0,
+        `both rain bands must submit drops: ${JSON.stringify(during)}`);
+      assert(during.mirrors>0&&during.tiles>0,'mirror views and the hollows surface must submit');
+      await capture('puddles-and-film',0);
+      if(mode==='rain-controls'){
+        assert(await evaluate("game.edit_control('rain.enabled',false);true"),'rain toggle');
+        await evaluate("game.edit_control('rain.drying',3)");
+        await steps(18);
+        const fading=await state();
+        assert(fading.yard.slice(5).some(n=>n>0),'existing rings must outlive the rain toggle');
+        await steps(54);
+        const stopped=await state();
+        assert(stopped.yard.slice(5).every(n=>n===0),'all old drops should expire');
+        await steps(4);
+        assert(stopped.rings===(await state()).rings,'stopped rain still dispatched');
+        await evaluate("game.edit_control('rain.enabled',true);game.edit_control('rain.drying',0)");
+        await steps(15);
+        const resumed=await state();
+        assert(resumed.yard.slice(5).some(n=>n>0)&&resumed.rings>stopped.rings,'rain did not resume');
+        result.live_rain={during,fading,stopped,resumed};
+      }else{
+        result.live_rain={during};
+      }
+    }
   }else if(mode==='rain-footfall'){
     await until(async()=>{
       const status=await evaluate(`game.frame(${now});game.report()`);
@@ -2412,7 +2451,7 @@ try {
     const waterMotion=shoreWalk||fleetPan||craftPass;
     const timedBeach=surfInspection&&view<=1;
     const timedUnderLight=dive&&process.env.THRUM_WATER_ROUTE==='under-light';
-    const routeDuration=lensCrossing||shoreWalk||timedBeach||timedUnderLight ? 5000
+    const routeDuration=rainMotion ? 5500 : lensCrossing||shoreWalk||timedBeach||timedUnderLight ? 5000
       : seaVista ? 2200 : fleetPan||craftPass ? 4000 : 1800;
     const exportFrames=liveQuarterTurn?220:captureScale!==null&&routeDuration>1800?240:120;
     const duration=mirrorWind?11000:mirrorPan?6000:liveQuarterTurn?18000:quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
@@ -2420,7 +2459,7 @@ try {
     const lensDryClearance=2.0;
     // Bound offered frames for a full 1440p take. Each accepted frame still
     // uses the page's current RAF time and is retained in submission order.
-    const spacing=mirrorMotion?mirrorWind?110:70:captureScale!==null?(routeDuration>1800?25:0):quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:waterMotion?40:0;
+    const spacing=rainMotion?55:mirrorMotion?mirrorWind?110:70:captureScale!==null?(routeDuration>1800?25:0):quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:waterMotion?40:0;
     if(mirrorMotion){
       if(mirrorWind) assert(mirrorRoute.includes('calm'),'live mirror wind starts at calm');
       const refusal=await evaluate(`game.apply_params('{"camera.island":1,"sun.elevation":60}')`);
@@ -2513,6 +2552,24 @@ try {
         return /^Cooked generation [0-9]+ drawn/.test(status);
       },'cooked cloud scene drawn');
     }
+    if(rainMotion){
+      assert(captureScale!==null,'the rain motion proof requires a TAAU render scale');
+      now=await evaluate('performance.now()');
+      await until(async()=>{
+        if(!await evaluate('game.frame_ready()'))return false;
+        return /^Cooked generation [0-9]+ drawn/.test(await evaluate(`game.frame(${now});game.report()`));
+      },'prepared full rain yard');
+      const view={walk:11,fill:4,pan:25,'film-pan':13,cut:20}[rainMotion];
+      await evaluate(`game.edit_control('camera.island',${view});game.edit_control('sun.elevation',24);
+        game.edit_control('rain.rate',10);game.edit_control('rain.time_scale',600)`);
+      if(rainMotion==='pan')await evaluate("game.edit_control('sun.azimuth',146)");
+      for(let i=0;i<(rainMotion==='fill'?84:150);i++){
+        await until(()=>evaluate('game.frame_ready()'),'rain preparation frame slot');
+        await drive(1000/60);
+      }
+      await evaluate(`game.edit_control('rain.time_scale',${rainMotion==='fill'?240:1})`);
+      result.rain_motion=rainMotion;
+    }
     if(captureScale!==null){
       assert(Number.isInteger(captureScale),'render scale must be a supported integer percent');
       await until(()=>evaluate('game.frame_ready()'),'free render scale slot');
@@ -2578,6 +2635,20 @@ try {
             }
           }
         }
+        else if(${JSON.stringify(rainMotion)}){
+          const route=${JSON.stringify(rainMotion)};
+          if(route==='pan') game.edit_control('camera.pan',130*Math.min(1,elapsed/${duration})-66);
+          if(route==='film-pan') game.edit_control('camera.pan',22*Math.min(1,elapsed/${duration})-11);
+          if(route==='walk'&&elapsed>300&&!__profileChange){
+            game.edit_control('rain.walk',1);
+            __profileChange={driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented,enabled:'marker walk'};
+          }
+          if(route==='cut'&&elapsed>2100&&!__cameraCut){
+            game.edit_control('camera.island',13);
+            game.mark_capture_camera_cut();
+            __cameraCut={from:20,to:13,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
+          }
+        }
         else if(${fleetPan})game.edit_control('camera.optics_pan',48*Math.min(1,elapsed/${duration})-24);
         else if(${seaVista})game.edit_control('camera.bearing',75+30*Math.min(1,elapsed/${duration}));
         else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${galeTurn}&&!${craftPass}&&!${historyTransitions})game.edit_control('camera.bearing',90+elapsed*0.012);
@@ -2626,13 +2697,17 @@ try {
       assert(result.wind_edit!==null,'capture did not reach the wind change');
     }
     assert(motionFaults.length===0,JSON.stringify(motionFaults));
-    if(handoffCut||historyTransitions){
+    if(handoffCut||historyTransitions||rainMotion==='cut'){
       result.camera_cut=await evaluate('__cameraCut');
       assert(result.camera_cut!==null,'capture did not reach the camera change');
     }
     if(historyTransitions){
       result.profile_change=await evaluate('__profileChange');
       assert(result.profile_change!==null,'capture did not reach the water profile change');
+    }
+    if(rainMotion==='walk'){
+      result.walk_start=await evaluate('__profileChange');
+      assert(result.walk_start!==null,'capture did not reach the marker walk');
     }
     if(quarterTurn){
       result.wind_edit=await evaluate('__windEdit');
@@ -2648,7 +2723,7 @@ try {
     }
     const count=await evaluate('__motion.length');
     motionExport=await openMotionExport(new URL(url).origin,width*height*4);
-    let clockOrigin=dive?undefined:now/1000;
+    let clockOrigin=dive||rainMotion?undefined:now/1000;
     for(let i=0;i<count;i++){
       const image=await evaluate(`(async()=>{
         const image=__motion[${i}];
@@ -2689,6 +2764,19 @@ try {
       for(const frame of result.frames)frame.elapsed=frame.observation_seconds-first;
     }
     if(depthTour)assert(result.frames.at(-1)?.elapsed>=duration/1000-0.5,'dive motion has incomplete engine time coverage');
+    if(rainMotion){
+      assert(result.frames.every((frame,index)=>index===0||frame.elapsed>result.frames[index-1].elapsed),
+        'rain presentation clock stalled');
+      assert(result.frames.at(-1)?.elapsed>=duration/1000-0.65,'rain motion has incomplete engine time coverage');
+      if(rainMotion==='cut'){
+        const index=result.camera_cut.next_capture_index;
+        const first=result.frames[index], next=result.frames[index+1];
+        assert(first?.history_identity[1]===0&&first.water_history_valid===false,
+          'rain cut retained reconstruction or water history');
+        assert(next?.history_identity[1]===first.history_identity[0]&&next.water_history_valid===true,
+          'rain cut did not resume history from the new view');
+      }
+    }
     const ids=result.frames.map(f=>Number(/submission=([0-9]+)/.exec(f.frame)[1]));
     assert(ids.length>1&&ids.every((v,i)=>i===0||v===ids[i-1]+1),'submitted motion IDs are not contiguous');
     assert(result.frames.every(f=>f.identity.includes('presented=true')),'motion contains an unpresented source');

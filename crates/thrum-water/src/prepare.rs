@@ -62,16 +62,19 @@ pub(super) struct Prepared {
     pub(super) mirrors: Option<Mirrors>,
     #[cfg(not(target_arch = "wasm32"))]
     mirror_bindings: Option<MirrorBindings>,
+    #[cfg(not(target_arch = "wasm32"))]
+    film_mirror_bindings: Option<MirrorBindings>,
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
+    pub(super) film_group: Option<wgpu::BindGroup>,
     overlay: Option<wgpu::RenderPipeline>,
     overlay_inputs: Option<wgpu::BindGroup>,
     pub(super) overlay_depth: Option<Depth>,
     pub(super) query_markers: Option<super::overlay::QueryMarkers>,
     spray: Option<wgpu::RenderPipeline>,
     pub(super) surface_sampled_textures: Option<usize>,
-    wet_ground: Option<thrum_render::wetness::PreparedWetness>,
+    pub(super) wet_ground: Option<thrum_render::wetness::PreparedWetness>,
     standing_film: bool,
     pub(super) underwater: Option<UnderwaterPipelines>,
     pub(super) parameters: wgpu::Buffer,
@@ -382,6 +385,10 @@ impl Prepared {
             .ambient
             .as_ref()
             .map_or_else(EffectGraph::default, thrum_sea::Ambient::graph);
+        graph.late_sun_visibility = self
+            .map
+            .as_ref()
+            .is_some_and(|map| map.hollows_entry().is_some() || map.has_rivers());
         let wake = self
             .interaction
             .as_ref()
@@ -704,7 +711,8 @@ pub(super) fn new(
     let projection = surface
         .wetness
         .filter(|wet| wet.uses(super::wet_ground::SOURCE));
-    let standing_film = mapped
+    let standing_film = !profile.omit_standing_film
+        && mapped
         && projection.is_some()
         && map_gpu
             .as_ref()
@@ -836,7 +844,8 @@ pub(super) fn new(
         bindings.push(cache.surface_entry());
     }
     bind_optics(gather.as_ref(), &mut entries, &mut bindings);
-    if let Some(wet) = wet_ground {
+    let separate_film = standing_film && profile.scene_mirror && foam.is_none();
+    if let Some(wet) = wet_ground.filter(|_| !separate_film) {
         entries.push(thrum_render::wetness::PreparedWetness::layout(
             WET_GROUND_BINDING,
         ));
@@ -898,6 +907,39 @@ pub(super) fn new(
         layout: &layout,
         entries: &bindings,
     });
+    // The standing film reads the shared rain slopes, its ground field and
+    // reflection. Omitting surface-only textures keeps both draws portable.
+    let film_resources = wet_ground.filter(|_| separate_film).map(|wet| {
+        let used = |binding| {
+            matches!(binding, 1 | 14 | 19..=21) || binding >= optics::mirror::FIRST_BINDING
+        };
+        let mut layout_entries: Vec<_> = entries
+            .iter()
+            .filter(|entry| used(entry.binding))
+            .copied()
+            .collect();
+        layout_entries.push(thrum_render::wetness::PreparedWetness::layout(
+            WET_GROUND_BINDING,
+        ));
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("standing film field"),
+            entries: &layout_entries,
+        });
+        let mut bindings: Vec<_> = bindings
+            .iter()
+            .filter(|entry| used(entry.binding))
+            .cloned()
+            .collect();
+        bindings.push(wet.entry(WET_GROUND_BINDING));
+        (layout.into_raw(), bindings)
+    });
+    let film_group = film_resources.as_ref().map(|(layout, entries)| {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("standing film field"),
+            layout,
+            entries,
+        })
+    });
     let first_caustic = profile.caustics.then(|| {
         ambient_passes
             + usize::from(interaction.is_some())
@@ -924,7 +966,11 @@ pub(super) fn new(
         },
         flow,
         falls,
-        (wet_ground, standing_film),
+        (
+            wet_ground,
+            standing_film,
+            film_resources.as_ref().map(|(layout, _)| layout),
+        ),
         first_caustic,
         (profile.optics, shaft_image.is_some()),
         (
@@ -969,6 +1015,10 @@ pub(super) fn new(
     let mirror_bindings = mirrors
         .as_ref()
         .map(|_| MirrorBindings::new(device, &layout, &bindings));
+    #[cfg(not(target_arch = "wasm32"))]
+    let film_mirror_bindings = film_resources
+        .as_ref()
+        .map(|(layout, entries)| MirrorBindings::new(device, layout, entries));
     let pattern = foam.as_ref().map(|_| Pattern {
         device: device.clone(),
         layout: layout.into_raw(),
@@ -1002,6 +1052,9 @@ pub(super) fn new(
         mirrors,
         #[cfg(not(target_arch = "wasm32"))]
         mirror_bindings,
+        #[cfg(not(target_arch = "wasm32"))]
+        film_mirror_bindings,
+        film_group,
         pipeline: pipelines.sheet,
         river_pipeline: pipelines.river,
         film: pipelines.film,
@@ -1213,7 +1266,11 @@ fn surface_pipelines(
     waves: SurfaceWaves,
     flow: Option<(thrum_water_model::FlowBandsProfile, u32)>,
     falls: Option<&falls::Falls>,
-    (wet_ground, standing_film): (Option<&thrum_render::wetness::PreparedWetness>, bool),
+    (wet_ground, standing_film, film_layout): (
+        Option<&thrum_render::wetness::PreparedWetness>,
+        bool,
+        Option<&wgpu::BindGroupLayout>,
+    ),
     first_caustic: Option<usize>,
     (caustic_optics, shafts): (Option<optics::Optics>, bool),
     (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray): (
@@ -1232,7 +1289,8 @@ fn surface_pipelines(
         .iter()
         .any(|entry| entry.binding == optics::mirror::FIRST_BINDING);
     let assemble = |optics, track_history| {
-        let source = shader_source(
+        let mut source = format!("const HOLLOW_MIRROR_ENABLED: bool = {mirror};\n");
+        source.push_str(&shader_source(
             surface,
             library,
             map,
@@ -1242,14 +1300,15 @@ fn surface_pipelines(
             (waves, track_history),
             flow.is_some(),
             falls,
-        );
+        ));
         if mirror {
             Mirrors::shader(source)
         } else {
             source
-                + "\nfn mirror_slot(_level: f32) -> i32 { return -1; }\n\
+                + "\nfn mirror_slot(_level: f32, _hollows: bool) -> i32 { return -1; }\n\
+                fn mirror_band_weight(_slot: i32, _level: f32) -> f32 { return 0.0; }\n\
                 fn mirror_reactivity(_slot: i32, _pixel: vec2<f32>, _height: f32, _slope: f32, _foam: f32, fallback: f32) -> f32 { return fallback; }\n\
-                fn mirror_light(_slot: i32, _world: vec3<f32>, _n: vec3<f32>, _covariance: vec3<f32>, _depth: f32) -> vec4<f32> { return vec4(0.0); }\n"
+                fn mirror_light(_slot: i32, _world: vec3<f32>, _n: vec3<f32>, _covariance: vec3<f32>, _depth: f32, _minimum_band_lod: f32) -> vec4<f32> { return vec4(0.0); }\n"
         }
     };
     let mut suffix = Cache::source(cache, tidal_grid);
@@ -1402,7 +1461,7 @@ fn surface_pipelines(
         let shader = module(shader + UNUSED_UNDERSIDE);
         Some(create_pipeline(
             surface,
-            layout,
+            film_layout.unwrap_or(layout),
             environment,
             &shader,
             SurfaceDraw::Film {
@@ -1429,9 +1488,9 @@ fn surface_pipelines(
             include_str!("underwater/rest_sheet.wgsl")
         };
         let lens = if shafts {
-            shafts::shader(surface)
+            shafts::shader()
         } else {
-            include_str!("caustics/no_shafts.wgsl").into()
+            include_str!("caustics/no_shafts.wgsl")
         };
         // A raster triangle's maximum is at a vertex. An analytic river
         // refinement can raise the cut between vertices.
@@ -1444,7 +1503,7 @@ fn surface_pipelines(
             + sheet
             + include_str!("underwater.wgsl")
             + include_str!("underwater/history.wgsl")
-            + &lens
+            + lens
     };
     let lens_source = under.then(lens_source);
     let lens_shader = lens_source
@@ -1549,6 +1608,9 @@ fn shader_source(
         "fn water_sun(point: vec3<f32>) -> vec3<f32> { return sun_irradiance(point); }"
     };
     let has_hollows = map.is_some_and(|map| map.hollows_entry().is_some());
+    let has_rivers = map.is_some_and(MapGpu::has_rivers);
+    let sun_visibility = surface
+        .point_sun_visibility_shader(has_hollows || has_rivers || surface.sun_path.is_some());
     // The opt-out composition reproduces the existing surface source byte for byte.
     let (rain_geometry, rain_normal) = if rain {
         (
@@ -1563,7 +1625,6 @@ fn shader_source(
     } else {
         ""
     };
-    let has_rivers = map.is_some_and(MapGpu::has_rivers);
     let (varying, vertex_output, fragment_entry, fragment_row) = if has_rivers {
         (
             "    @location(1) rest:vec2<f32>, @location(2) river:vec2<f32>,\n",
@@ -1580,7 +1641,7 @@ fn shader_source(
         )
     };
     format!(
-        "{}\n{sun}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{sun}\n{sun_visibility}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         library,
         super::VIEW_RECORDS,
         include_str!("fresnel.wgsl"),
@@ -1830,11 +1891,12 @@ fn compose_rain_film(
     const SHORE_FILM: &str = include_str!("foam/film.wgsl");
     const VERTEX: &str = "@vertex fn film_vertex(";
     const SHORE: &str = "    let footprint = length(ground - view.camera_xyz_time.xyz)";
-    const STANDING_WATER: &str = "    let normal = film_normal(pixel.xy, ground);
-    let wet = ground_wetness_footprint(ground, normal, film_footprint(ground, normal));
+    const STANDING_WATER: &str = "    let standing_ground = film_world(pixel.xy, depth);
+    let normal = film_normal(pixel.xy, standing_ground);
+    let wet = ground_wetness_footprint(standing_ground, normal, film_footprint(standing_ground, normal));
     if wet.hollows_ground {
         if wet.cover <= 0.0 { discard; }
-        return standing_film(pixel.xy, ground, normal, wet);
+        return standing_film(pixel.xy, standing_ground, normal, wet);
     }
 ";
     if shore {

@@ -282,13 +282,11 @@ impl Shafts {
     }
 }
 
-pub(crate) fn shader(surface: &SceneSurface<'_>) -> String {
-    [
+pub(crate) fn shader() -> &'static str {
+    concat!(
         include_str!("refraction.wgsl"),
         include_str!("sampling.wgsl"),
         include_str!("shaft_transport.wgsl"),
         include_str!("shafts.wgsl"),
-        surface.sun_path_visibility_shader(),
-    ]
-    .concat()
+    )
 }

@@ -27,6 +27,7 @@ RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
            'rain-puddles': ROOT / 'tests/fixtures/puddles/yard-water-cost.json',
            'rain-rings': ROOT / 'tests/fixtures/puddles/rain-rings-cost.json',
            'rain-ground': ROOT / '.orchestrate/evidence/PUDDLES/WP5/rain-ground-cost.json',
+           'rain-all': ROOT / '.orchestrate/evidence/PUDDLES/WP7/yard-cost.json',
            'rain-footfall': ROOT / '.orchestrate/evidence/PUDDLES/WP8/rain-footfall-cost.json',
            'under': ROOT / 'tests/fixtures/waters/dive-cost-prior.json',
            'under-light': ROOT / 'tests/fixtures/waters/under-light-wp15.json',
@@ -1733,6 +1734,69 @@ def compare_footfall_cost(row, control, comparison, fine=False):
                               f'{control["labelling_cpu_ms"]:.3f} ms adds a 256² window.')
 
 
+def rain_all_cost():
+    output = ROOT / 'tmp/puddles-wp7/cost'
+    output.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, THRUM_WATER_PROOF='rain-all-cost', THRUM_WATER_OUTPUT=str(output),
+               THRUM_ASSET_STORE=str(output / 'store'), THRUM_REQUIRE_GPU='1')
+    run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
+         'cook', 'examples/water/assets', env['THRUM_ASSET_STORE']])
+    run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
+         '--test', 'proof_gpu'], env=env)
+    take = json.loads((output / 'rain-all-cost.json').read_text())
+    dry, all_rain = take['arms']
+    assert take['target'] == 'mac-metal' and take['extent'] == [2560, 1440]
+    assert take['capture'] is False and take['rain_rate_mm_h'] == 10
+    assert dry['levels'] == all_rain['levels'] and all(all_rain['levels'])
+    assert dry['provider'] and all_rain['provider'] and not dry['mirrors'] and all_rain['mirrors']
+    for arm in take['arms']:
+        arm['summary'] = []
+        for tick in (False, True):
+            rows = [frame for frame in arm['frames'] if frame['tick_frame'] == tick]
+            assert len(rows) >= 5 and all(frame['gpu_ms'] > 0 for frame in rows)
+            passes = {}
+            for key in set().union(*(row['passes_ms'] for row in rows)):
+                passes[key.split(': ')[-1]] = statistics.median(
+                    row['passes_ms'][key] for row in rows if key in row['passes_ms'])
+            assert {'shore film', 'water surface', 'rain bands'} <= set(passes)
+            assert ('water mirror filter' in passes) == arm['mirrors']
+            arm['summary'].append({'tick_frame': tick, 'passes_ms': passes,
+                                   'gpu_ms': statistics.median(row['gpu_ms'] for row in rows),
+                                   'completion_upper_ms': statistics.median(row['completion_upper_ms'] for row in rows)})
+    take['investigations'] = []
+    for before, after in zip(dry['summary'], all_rain['summary'], strict=True):
+        for arm, row in [('screen', before), ('mirrors', after)]:
+            if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
+                highest = sorted(row['passes_ms'].items(), key=lambda entry: -entry[1])[:4]
+                take['investigations'].append({'tick': row['tick_frame'], 'arm': arm,
+                    'gpu_ms': row['gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
+                    'largest_passes_ms': highest,
+                    'finding': 'The timed passes account for the major work. Completion also includes shared queue wait and polling.'})
+        for name, old in before['passes_ms'].items():
+            new = after['passes_ms'].get(name, 0)
+            if new > old * 1.25:
+                take['investigations'].append({'tick': after['tick_frame'], 'pass': name,
+                    'screen_ms': old, 'mirrors_ms': new,
+                    'finding': ('The mirror-enabled shader reads and projects a secondary image.'
+                                if name in ('shore film', 'water surface') else
+                                'The pass performs the same work in both arms. Per-frame timestamps are retained with the shared load.')})
+    take['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    take['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
+    prior = RECORDS['rain-ground']
+    take['wp5_recipe_repeat'] = {
+        'scope': 'WP5 wet arm repeated at the same camera, fill, rate and extent',
+        'summary': dry['summary'],
+    }
+    if prior.exists():
+        wp5 = json.loads(prior.read_text())
+        take['wp5_historical'] = {'path': str(prior.relative_to(ROOT)), 'commit': wp5['commit'],
+                                 'summary': wp5['arms'][-1]['summary']}
+    record = ROOT / '.orchestrate/evidence/PUDDLES/WP7/yard-cost.json'
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(take, indent=2) + '\n')
+    print(f'PASS paired Metal full yard: {record.relative_to(ROOT)}')
+
+
 def rain_ground_cost():
     output = ROOT / 'tmp/puddles-wp5/cost'
     output.mkdir(parents=True, exist_ok=True)
@@ -2048,6 +2112,9 @@ def main():
         return
     if args.scene == 'surf':
         measure_surf()
+        return
+    if args.scene == 'rain-all':
+        rain_all_cost()
         return
     if args.scene == 'rain-ground':
         rain_ground_cost()

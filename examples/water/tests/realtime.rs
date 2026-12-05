@@ -123,6 +123,11 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let whitewater = super::whitewater();
     let surf = super::surf_route();
     let route = std::env::var("THRUM_WATER_ROUTE").unwrap_or_default();
+    let rain_mirrors = yard && route.starts_with("rain-mirror-");
+    let rain_pan = rain_mirrors && route == "rain-mirror-pan";
+    let rain_film_pan = rain_mirrors && route == "rain-mirror-film-pan";
+    let rain_fill = rain_mirrors && route == "rain-mirror-fill";
+    let rain_cut = rain_mirrors && route == "rain-mirror-cut";
     let mirror = matches!(super::settings(), super::Settings::Mirror(_));
     let mirror_pan = mirror && route == "mirror-pan";
     let mirror_wind = mirror && route == "mirror-wind";
@@ -150,7 +155,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let walking = yard_camera_cut
         || matches!(
             route.as_str(),
-            "yard-walk" | "yard-walk-low-sun" | "yard-walk-high-sun"
+            "yard-walk" | "yard-walk-low-sun" | "yard-walk-high-sun" | "rain-mirror-walk"
         );
     let footfall = yard
         && (walking
@@ -231,6 +236,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             (true, "yard-stone-right") => "10",
             (true, _) if walking => "11",
             (true, _) if footfall => "8",
+            (true, _) if rain_pan => "25",
+            (true, _) if rain_film_pan => "13",
+            (true, _) if rain_cut => "20",
+            (true, _) if rain_fill => "4",
             _ => "0",
         }
         .into()
@@ -245,7 +254,9 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         fleet = Some((scene.observer(), scene.mailbox.clone()));
         (scene.game, scene.report)
     } else if let super::Settings::RainYard(wind) = super::settings() {
-        let (game, report, map, _) = if wet_yard {
+        let (game, report, map, _) = if rain_mirrors {
+            water_scene::island::build_rain_all(wind, true)
+        } else if wet_yard {
             water_scene::island::build_rain_ground(wind, true, true)
         } else {
             water_scene::island::build_rain_yard(wind, true)
@@ -289,6 +300,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         // extent to keep the capture observer from hiding intermediate fronts.
         let extent = if walking { [960, 540] } else { [1280, 720] };
         (extent, if walking { 5.5 } else { 5.0 }, 120.0, 750)
+    } else if rain_mirrors {
+        ([960, 540], 5.0, 60.0, 300)
     } else if wet_yard && route == "wet-dry" {
         ([1280, 720], 26.0, 16.0, 432)
     } else if wet_yard || shore_ebb {
@@ -521,7 +534,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                     shot.start
                 }))
                 .expect("river inspection preroll");
-        } else if footfall || wet_yard || shore_ebb {
+        } else if footfall || wet_yard || shore_ebb || rain_mirrors {
             runtime.step_at(Duration::ZERO).expect("footfall preroll");
         } else {
             runtime.step().expect("warm submit");
@@ -619,11 +632,11 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         }
     }
     let mut wet_start = 0.0;
-    if wet_yard && route == "wet-dry" {
+    if rain_mirrors && !footfall || wet_yard && route == "wet-dry" {
         runtime
             .parameters(r#"{"rain.rate":10,"rain.drying":0,"rain.time_scale":600}"#)
             .expect("soak yard");
-        for step in 1..=38 {
+        for step in 1..=if rain_fill { 21 } else { 38 } {
             wet_start = f64::from(step) / 15.0;
             runtime
                 .step_at(Duration::from_secs_f64(wet_start))
@@ -636,6 +649,19 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         runtime
             .parameters(r#"{"rain.rate":0,"rain.drying":0,"rain.time_scale":1}"#)
             .expect("soaked hold");
+    }
+    if rain_mirrors {
+        let scale = if rain_fill { 240 } else { 1 };
+        runtime
+            .parameters(&format!(
+                r#"{{"rain.rate":10,"rain.drying":0,"rain.time_scale":{scale}}}"#
+            ))
+            .expect("rain inspection rate");
+    }
+    if rain_pan {
+        runtime
+            .parameters(r#"{"sun.elevation":24,"sun.azimuth":146}"#)
+            .expect("yard pan light");
     }
     runtime
         .enable_capture_with_limits(
@@ -772,7 +798,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             runtime.parameters(change).expect("wet ground timeline");
             weather_edits.push(json!({"elapsed":elapsed, "parameters":serde_json::from_str::<Value>(change).expect("weather")}));
             applied = change;
-        } else if yard && !wet_yard {
+        } else if yard && !wet_yard && !rain_mirrors {
             let change = match elapsed {
                 t if t >= 7.8 => r#"{"rain.rate":0,"rain.drying":100,"rain.time_scale":600}"#,
                 t if t >= 4.45 => r#"{"rain.rate":100,"rain.drying":0,"rain.time_scale":600}"#,
@@ -786,6 +812,25 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 weather_edits.push(json!({"elapsed":elapsed, "parameters":serde_json::from_str::<Value>(change).expect("weather")}));
                 applied = change;
             }
+        }
+        if rain_pan || rain_film_pan {
+            let (sweep, start) = if rain_film_pan {
+                (22.0, -11.0)
+            } else {
+                (130.0, -66.0)
+            };
+            let angle = (elapsed / interval).clamp(0.0, 1.0).mul_add(sweep, start);
+            runtime
+                .parameters(&format!(r#"{{"camera.pan":{angle:.3}}}"#))
+                .expect("yard reflection pan");
+        }
+        if rain_cut && elapsed >= 2.0 && cut.is_none() {
+            runtime
+                .parameters(r#"{"camera.island":13}"#)
+                .expect("yard cut");
+            cut = Some(
+                json!({"from":20,"to":13,"driver_elapsed":elapsed,"next_capture_index":submitted}),
+            );
         }
         if yard_camera_cut && let Some(start) = footfall_edit_time {
             let walk_elapsed = elapsed - start;
@@ -1042,7 +1087,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         }
         let submitted_frame = if let Some(start) = river_start {
             runtime.step_at(Duration::from_secs_f64(start + elapsed))
-        } else if wet_yard || shore_ebb {
+        } else if wet_yard || shore_ebb || rain_mirrors && !footfall {
             runtime.step_at(Duration::from_secs_f64(wet_start + elapsed))
         } else if let Some(start) = footfall_start {
             runtime.step_at(Duration::from_secs_f64(start + elapsed))
@@ -1054,7 +1099,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             runtime.step()
         };
         if submitted_frame.expect("ordinary submit").submitted {
-            if mirror {
+            if mirror || rain_mirrors {
                 let serial = runtime
                     .host()
                     .last_submitted_clock()
@@ -1185,7 +1230,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             frame["camera"] = json!(camera);
         }
     }
-    if mirror_cut && temporal {
+    if (mirror_cut || rain_cut) && temporal {
         let index = cut.as_ref().expect("camera cut edit")["next_capture_index"]
             .as_u64()
             .expect("first submitted cut frame");
@@ -1242,6 +1287,20 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             yard_levels.last(),
             Some(&[None; 2]),
             "both puddles must dry during the take"
+        );
+    } else if rain_mirrors {
+        assert_eq!(
+            yard_levels.len(),
+            frames.len(),
+            "one level pair per submitted frame"
+        );
+        assert!(
+            yard_levels.iter().flatten().any(Option::is_some),
+            "rain take needs standing water"
+        );
+        assert!(
+            !rain_cut || cut.is_some(),
+            "capture must reach the camera cut"
         );
     } else if yard && !wet_yard {
         assert_eq!(
@@ -1308,7 +1367,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         record["fov"] = json!(dive_fov);
         record
     });
-    let mut receipt = json!({"schema":1,"target":"mac-metal","mode":"realtime","reconstruction":format!("{reconstruction:?}"),"commit":std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_|"working tree diagnostic".into()),"extent":extent,"vertices":prepared.vertices,"resources":prepared.resources,"wind":island.or(floating.map(|f| f.wind)).or(dive_site.map(|(wind,_)| wind)).map(|w| format!("{w:?}")),"dive_site":dive_site.map(|(_,site)|site.name()),"dive_camera":dive_camera,"island_view":(yard || island.is_some()).then_some(&island_view),"weather_edits":weather_edits,"sweep_revisions":sweep_revisions,"ground_route":(wet_yard || shore_ebb).then_some(&route),"footfall_route":footfall.then_some(&route),"footfall_sun":footfall_sun,"footfall_steps":footfall_steps,"yard_levels":yard_levels,"camera_cut":cut,"channel_view":channel.then_some(channel_view),"channel_route":channel.then_some(&route),"river_view":river.then_some(river_view),"river_inspection":river_inspection.map(|shot| json!({"name":shot.name,"start":river_start.unwrap_or(shot.start),"continuous":river_warmup.is_some(),"preroll_submissions":river_preroll_submissions,"position":shot.camera.position,"target":shot.camera.target})),"river_route":river.then_some(&route),"floating_view":floating.map(|f| f.wake.map_or_else(|| if f.chase {"chase".into()} else {String::new()}, |wake| format!("{:?}", wake.view).to_lowercase())),"craft_speed":floating.map(|f| f.speed),"clock":if late_channel {"ordinary submits at 60 seconds plus actual elapsed time"} else if footfall {"ordinary submits on monotonic elapsed time after the dry yard preroll"} else {"ordinary Offscreen::step on actual monotonic world time; asynchronous in-flight frames"},"opportunities_hz":opportunities,"frames":frames,"hashes":written.frame_hashes,"encoding":format!("{encoding:?}"),"omissions":runtime.omissions(),"capture_limits":{"interval_seconds":interval,"max_submissions":max_submissions,"gpu_staging_slots":6,"cpu_image_leases":cpu_leases,"pixel_byte_allowance":PIXEL_ALLOWANCE,"writer_queue":writer_queue,"raw_spool_allowance":6_u64*1024*1024*1024},"writer_seconds":written.write_time.as_secs_f64(),"body_tick_poses":poses,"query":fleet.map(|(_,mailbox)|format!("{:?}",mailbox.stats())), "wake_route": (wake || whitewater).then_some(route), "interaction":prepared.interaction.map(|wake| format!("{wake:?}")), "foam":prepared.foam.map(|foam| format!("{foam:?}")), "foam_pattern":prepared.foam_pattern});
+    let mut receipt = json!({"schema":1,"target":"mac-metal","mode":"realtime","reconstruction":format!("{reconstruction:?}"),"commit":std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_|"working tree diagnostic".into()),"extent":extent,"vertices":prepared.vertices,"resources":prepared.resources,"wind":island.or(floating.map(|f| f.wind)).or(dive_site.map(|(wind,_)| wind)).map(|w| format!("{w:?}")),"dive_site":dive_site.map(|(_,site)|site.name()),"dive_camera":dive_camera,"island_view":(yard || island.is_some()).then_some(&island_view),"weather_edits":weather_edits,"sweep_revisions":sweep_revisions,"ground_route":(wet_yard || shore_ebb || rain_mirrors).then_some(&route),"footfall_route":footfall.then_some(&route),"footfall_sun":footfall_sun,"footfall_steps":footfall_steps,"yard_levels":yard_levels,"camera_cut":cut,"channel_view":channel.then_some(channel_view),"channel_route":channel.then_some(&route),"river_view":river.then_some(river_view),"river_inspection":river_inspection.map(|shot| json!({"name":shot.name,"start":river_start.unwrap_or(shot.start),"continuous":river_warmup.is_some(),"preroll_submissions":river_preroll_submissions,"position":shot.camera.position,"target":shot.camera.target})),"river_route":river.then_some(&route),"floating_view":floating.map(|f| f.wake.map_or_else(|| if f.chase {"chase".into()} else {String::new()}, |wake| format!("{:?}", wake.view).to_lowercase())),"craft_speed":floating.map(|f| f.speed),"clock":if late_channel {"ordinary submits at 60 seconds plus actual elapsed time"} else if footfall {"ordinary submits on monotonic elapsed time after the dry yard preroll"} else {"ordinary Offscreen::step on actual monotonic world time; asynchronous in-flight frames"},"opportunities_hz":opportunities,"frames":frames,"hashes":written.frame_hashes,"encoding":format!("{encoding:?}"),"omissions":runtime.omissions(),"capture_limits":{"interval_seconds":interval,"max_submissions":max_submissions,"gpu_staging_slots":6,"cpu_image_leases":cpu_leases,"pixel_byte_allowance":PIXEL_ALLOWANCE,"writer_queue":writer_queue,"raw_spool_allowance":6_u64*1024*1024*1024},"writer_seconds":written.write_time.as_secs_f64(),"body_tick_poses":poses,"query":fleet.map(|(_,mailbox)|format!("{:?}",mailbox.stats())), "wake_route": (wake || whitewater).then_some(route), "interaction":prepared.interaction.map(|wake| format!("{wake:?}")), "foam":prepared.foam.map(|foam| format!("{foam:?}")), "foam_pattern":prepared.foam_pattern});
     if let super::Settings::OpticsSea(wind) = super::settings() {
         receipt["wind"] = json!(format!("{wind:?}"));
         if sea_vista {

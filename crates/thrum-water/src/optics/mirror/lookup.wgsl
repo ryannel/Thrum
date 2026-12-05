@@ -3,12 +3,23 @@
 @group(3) @binding(44) var mirror_sampler: sampler;
 @group(3) @binding(45) var<storage, read> mirrors: WaterMirrors;
 
-fn mirror_slot(level: f32) -> i32 {
-    let a = abs(level - mirrors.levels.x);
-    let b = abs(level - mirrors.levels.y);
-    if mirrors.levels.z > 0.0 && a <= 1.0 && (a <= b || mirrors.levels.w == 0.0) { return 0; }
-    if mirrors.levels.w > 0.0 && b <= 1.0 { return 1; }
-    return -1;
+fn mirror_slot(level: f32, hollows: bool) -> i32 {
+    var best = -1;
+    var difference = 2.0;
+    for (var slot = 0u; slot < 2u; slot++) {
+        if mirrors.levels[slot + 2u] == 0.0 || (mirrors.hollows[slot] != 0u) != hollows { continue; }
+        let offset = level - mirrors.levels[slot];
+        let accepts = select(abs(offset) <= 1.0, offset >= -0.001 && offset <= 0.05, hollows);
+        if accepts && abs(offset) < difference {
+            best = i32(slot);
+            difference = abs(offset);
+        }
+    }
+    return best;
+}
+
+fn mirror_band_weight(slot: i32, level: f32) -> f32 {
+    return 1.0 - smoothstep(0.04, 0.05, level - mirrors.levels[u32(slot)]);
 }
 
 // Only a still plane shares the surface motion vector. A moving source
@@ -33,6 +44,7 @@ fn mirror_inside(uv: vec2<f32>) -> bool {
 
 fn mirror_light(
     slot: i32, surface: vec3<f32>, surface_normal: vec3<f32>, moments: vec3<f32>, depth: f32,
+    minimum_band_lod: f32,
 ) -> vec4<f32> {
     let record = mirrors.records[u32(slot)];
     let level = mirrors.levels[u32(slot)];
@@ -48,7 +60,8 @@ fn mirror_light(
     // close to the level reflection. Keep the resolved ray in the breeze.
     let broad = smoothstep(0.045, 0.18, slope);
     let n = normalize(mix(vec3(0.0, 1.0, 0.0), surface_normal, ripple * (1.0 - 0.92 * broad)));
-    let world = mix(flat, surface, ripple * (1.0 - 0.86 * broad));
+    let band = mirrors.hollows[u32(slot)] != 0u;
+    let world = select(mix(flat, surface, ripple * (1.0 - 0.86 * broad)), surface, band);
     let incident = normalize(world - view.camera_xyz_time.xyz);
     let ray = reflect(incident, n);
     if ray.y <= 0.0 { return vec4(0.0); }
@@ -69,8 +82,20 @@ fn mirror_light(
         }
     }
 
+    if band {
+        let hit = mirror_hit(record, mirror_depth, slot, mirror_texel(uv, record.extent.xy));
+        if hit.w != 0.0 && hit.y < surface.y - 0.001 { return vec4(0.0); }
+    }
+
     let pixel = uv * record.extent.xy;
     if slope <= 0.00001 {
+        if band {
+            let center = clamp(pixel, vec2(0.5), record.extent.xy - 0.5);
+            // A band is drawn at half scale. A fraction of its next level
+            // keeps silhouettes from hopping a full source texel under TAAU.
+            let sharp = textureSampleLevel(mirror_colour, mirror_sampler, center / record.extent.zw, slot, minimum_band_lod);
+            return vec4(sharp.rgb / environment_storage_scale(), sharp.a);
+        }
         let sharp = mirror_sharp(record, mirror_colour, mirror_depth, mirror_sampler, slot, flat, pixel, depth);
         return vec4(sharp.rgb / environment_storage_scale(), sharp.a);
     }
@@ -109,7 +134,7 @@ fn mirror_light(
     let core_limit = max(2.0, 0.012 * record.extent.y);
     let footprint = clamp(sqrt(minor), 1.0, core_limit);
     let offset = direction * min(sqrt(major), 2.75 * footprint);
-    let lod = log2(footprint);
+    let lod = max(log2(footprint), select(0.0, minimum_band_lod, band));
     let border = min(pixel, record.extent.xy - pixel);
     let fade = smoothstep(0.0, footprint + length(offset), min(border.x, border.y))
         * (1.0 - smoothstep(0.15, 0.44, slope));

@@ -648,7 +648,7 @@ impl WorldGame for GameRules {
                 source,
             })?;
         if let Some(rain) = &mut self.rain {
-            rain.step(self.sim.tick());
+            rain.step(self.sim.tick(), weather.rain);
         }
         if let Some(edits) = &self.weather_edits {
             edits.committed(weather);

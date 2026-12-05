@@ -89,16 +89,21 @@ impl Prepared {
         };
         let mut graph = self.graph();
         let bindings = bindings.clone();
+        let film_bindings = self.film_mirror_bindings.clone();
         let prepare = mirrors.resize();
         Some(Box::new(move |slots| {
             let mirrors = prepare(slots)?;
             mirrors.resize_graph(&mut graph, index);
             let group = bindings.bind(&mirrors);
+            let film_group = film_bindings
+                .as_ref()
+                .map(|bindings| bindings.bind(&mirrors));
             Ok(SecondaryResize::new(
                 graph,
                 move |water: &mut crate::Water| {
                     let prepared = water.prepared.as_mut().expect("prepared water");
                     prepared.group = group;
+                    prepared.film_group = film_group;
                     prepared.mirrors = Some(mirrors);
                     if let Some(pattern) = &mut prepared.pattern {
                         pattern.bound = None;

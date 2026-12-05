@@ -325,5 +325,6 @@ pub(super) fn declaration(live_forcing: bool) -> EffectGraph {
             .collect(),
         opaque_reads: Vec::new(),
         after_opaque: Vec::new(),
+        late_sun_visibility: false,
     }
 }

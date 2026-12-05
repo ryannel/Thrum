@@ -213,7 +213,7 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
         if let Some(overlay) = edits.display_overlay() {
             host::set_display_overlay(host, overlay);
         }
-        host::apply_cloud_edits(host, edits.clouds).map_err(GameError::Rejected)
+        host::apply_weather_edits(host, edits.clouds, edits.rain).map_err(GameError::Rejected)
     }
 
     fn readback(host: &Runtime) -> Readback {
@@ -301,6 +301,8 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
 
 impl Edits for ControlEdits {
     fn merge(self, newer: Self) -> Self {
+        let mut rain = self.rain;
+        rain.apply(newer.rain);
         Self {
             time_of_day: newer.time_of_day.or(self.time_of_day),
             camera_pitch: newer.camera_pitch.or(self.camera_pitch),
@@ -313,6 +315,7 @@ impl Edits for ControlEdits {
                 ground: newer.clouds.ground.or(self.clouds.ground),
                 overlay: newer.clouds.overlay.or(self.clouds.overlay),
             },
+            rain,
             #[cfg(feature = "proving")]
             interface_output: newer.interface_output.or(self.interface_output),
             #[cfg(feature = "proving")]

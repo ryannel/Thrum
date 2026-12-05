@@ -31,3 +31,7 @@ material and ground texture. The 6.25 cm lattice uses the patch's submitted tria
 the recipe's outlet mask to drain the surrounding terrain. The exit launchers stage the patch from
 `assets/rain/patch` when rain is selected. The sparse canopy rasterizes the upward-facing facets of the checked-in lookout rock,
 boulder and standing-rock meshes at every shipped rock placement.
+
+WP7 uses the repository's existing secondary-view projection, screen-space optics and lent Sun
+visibility. The hollows-band selection, standing-film integration and live controls were written
+in Thrum. No external files or assets were added.

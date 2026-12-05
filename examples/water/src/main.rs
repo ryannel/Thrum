@@ -102,6 +102,9 @@ fn main() {
                     water_scene::island::build_dive_shade(wind, site).map(|(game, _)| game)
                 }
                 Settings::RainYard(wind) => {
+                    water_scene::island::build_rain_all(wind, true).map(|(game, _, _, _)| game)
+                }
+                Settings::RainYardScreen(wind) => {
                     water_scene::island::build_rain_ground(wind, true, true)
                         .map(|(game, _, _, _)| game)
                 }

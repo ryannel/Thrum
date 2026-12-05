@@ -182,6 +182,14 @@ impl PreparedWetness {
         read(&state.rows)
     }
 
+    /// Read the published rows together with the immutable field they address.
+    ///
+    /// # Panics
+    /// Panics if the publication mutex is poisoned.
+    pub fn read_field<T>(&self, read: impl FnOnce(&[[f32; 4]], &[[f32; 4]]) -> T) -> T {
+        self.read_rows(|rows| read(rows, &self.field.static_rows))
+    }
+
     /// Upload a newly published tick to this device.
     ///
     /// # Panics
