@@ -49,7 +49,10 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
                 "no conversion for that save version and layout",
             )))
         },
-        |old| quote!(<#old as ::thrum::SaveType>::__decode(header, bytes, reader).map(Self::from)),
+        |old| {
+            quote!(<#old as ::thrum::SaveType>::__decode(header, bytes, reader)
+                .map(<Self as ::core::convert::From<#old>>::from))
+        },
     );
     let validate = validate.map_or_else(|| quote!(Ok(())), |f| quote!(#f(self)));
     let (data, layout, write, read, check, columns, kept) = codec(input)?;

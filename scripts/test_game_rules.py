@@ -170,7 +170,7 @@ fn length() -> Seconds { seconds(1) }
         self.rules.write_text(portable)
         with self.root.open('a') as source:
             source.write('\nuse rules::{Old, New};\n' + conversion)
-        self.check_source('expected `New`, found `Old`', 'from = Old')
+        self.check_source('error[E0277]', 'From<rules::Old>', 'from = Old')
 
     def test_external_rules_and_refusals(self):
         self.assertEqual(shape_rules.external_boundary(self.game, ROOT), [])

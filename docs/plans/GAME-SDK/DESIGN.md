@@ -4388,8 +4388,8 @@ mod rules {
     }
 
     pub fn drop_rocks(mut entities: Entities, mut random: Random) {
-        let rock = Rock { fall_speed: random.between(4.0, 9.0) };
-        entities.spawn(ROCK.with(rock).at(random.between(-11.5, 11.5), 10.0));
+        let rock = Rock { fall_speed: random.between(num(4.0), num(9.0)) };
+        entities.spawn(ROCK.with(rock).at(random.between(num(-11.5), num(11.5)), 10.0));
     }
 
     pub fn fall(
@@ -4398,7 +4398,7 @@ mod rules {
         mut score: ResMut<Score>,
         tick: Tick,
     ) {
-        for (rock, falling, mut at) in &mut rocks {
+        for (rock, falling, at) in &mut rocks {
             at.position.y -= falling.fall_speed * tick.dt();
             if at.position.y < -10.0 && entities.despawn(rock) {
                 score.dodged += 1;
