@@ -985,3 +985,13 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   The capture-off cost pair is a sizing record under uneven load. Shipment remains independently selectable
   for APPLE-TILE WP18. [Stages and cost](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.1.md)
   · [Visual record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.2.md)
+
+- 2026-12-05 WP25 review repair. Verified continuous moving surfaces retain the signed cubic
+  history filter. Held half-draw silhouette footprints use bracketed positive support and
+  exclude outer sky taps. Where the original footprint is mixed, positive current spatial
+  support stays within the former sky/geometry colour bounds. Whole-ridge review found and
+  removed a secondary skyline pulse, not only the two reported sites. Both authored Chrome
+  days and Portable Metal preserve the inspected silhouettes; hardware reveal and moving-light
+  matrices pass, and the matched native pan keeps the ground grain through the turn.
+  The capture-off cost is a sizing record under contention. Shipping remains APPLE-TILE WP18's.
+  [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/qualification/README.md)

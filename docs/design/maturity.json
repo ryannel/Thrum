@@ -1524,13 +1524,13 @@
         "scope": "Fixed T2 submissions on Apple M3 Max Metal and hardware Chrome WebGPU. APPLE-TILE WP18 owns activation and registered reference review."
       },
       "WP25": {
-        "implementation": "The opt-in portable TAAU resolve tags homogeneous history by surface depth, stores separate coverage and per-layer luminance ratios at opaque edges, and gates reprojected support by visibility and motion. The edge resolve takes chroma from current same-layer taps and bounds retained luminance and coverage to measured current support. No pass or attachment is added.",
-        "functional_validation": "Matched hardware Chrome input, spatial, reconstructed and submitted SDR pairs locate the ridge pulses before display. Eight reveal shapes pass on the first frame and next eight valid submissions at both scales. Five moving-light scenes pass at both scales with no wrong neutral pixels before reset.",
-        "experienced_quality": "Two authored-rate governed hardware Chrome takes retain the central and right ridge groups at native draw. Governed and matched half-draw controls retain the groups with some pixel-scale variation. Portable Metal also dims them with the terrain, and both flythroughs keep the inspected contours single and baskets attached.",
+        "implementation": "Optional portable TAAU uses a signed cubic history filter on fully validated continuous surfaces and compatible positive taps at a break. Held reduced-scale silhouettes accumulate depth-tagged coverage with bracketed current support. The expanded opaque footprint excludes sky; genuinely mixed pixels use positive current spatial support within the original colour bounds. No pass or attachment is added.",
+        "functional_validation": "Hardware Chrome passed the 64 first-reveal arms and all 40 moving-light arms at both scales. A matched native-scale cooked pan retained 92% and 99% of stock foreground-region contrast at tick 110, versus 65% and 68% in the failed review.",
+        "experienced_quality": "Two authored-rate governed Chrome days, at half and native draw through the watch window, retain the ridge groups as light changes. Portable Metal dims the same groups with the terrain. Both portable flythroughs retain single balloon contours and attached baskets.",
         "platform_performance": {
-          "browser": "Capture-off 1280×720 output from 640×360 draw on Apple M3 Max Chrome. TAAU p50/p95 was 0.524/0.983 ms off and 0.590/1.180 ms on. Whole timed GPU span was 9.699/17.039 ms off and 9.306/17.498 ms on. Uneven shared load makes this a sizing tripwire, not a speed ranking."
+          "browser": "Capture-off 1280×720 output from 640×360 draw on Apple M3 Max Chrome. TAAU p50/p95 was 0.262/0.459 ms off and 0.786/1.114 ms on. Whole timed GPU span was 19.038/36.015 ms off and 23.921/35.062 ms on. This is sizing under shared load, not a speed ranking or physical cadence measurement."
         },
-        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.2.md",
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/qualification/README.md",
         "scope": "T2 hardware Chrome and Portable Metal submissions of the exit scene. Activation and registered reference review belong to APPLE-TILE WP18."
       }
     }
