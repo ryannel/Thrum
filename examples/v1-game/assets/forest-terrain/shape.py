@@ -77,6 +77,21 @@ def elevation(x, z):
     gravel = 0.19 * noise(x, z, 8) * (1 - smooth(6, 9, d))
     local = bed + banks + walls + shoulder + spur + detail + gravel
     survey = 7 + elevation_from_survey(x, z)
+    # Carry another piece of surveyed relief across the head of the valley.
+    # Its diagonal flank emerges between the existing walls instead of
+    # raising the whole horizon. Fade its foot into the real survey.
+    rear_z = z + 1268 + 0.19 * (x + 174)
+    rear_x = x + 172 + 0.22 * rear_z
+    west = exp(-((rear_x + 77) / 58) ** 2 - ((rear_z - 12) / 80) ** 2)
+    crest = exp(-(rear_x / 61) ** 2 - (rear_z / 73) ** 2)
+    spur = exp(-((rear_x - 75) / 64) ** 2 - ((rear_z + 12) / 101) ** 2)
+    talus = smooth(1080, 1180, -z) * (1 - smooth(1350, 1408, -z))
+    if talus > 0:
+        # The envelope places the skyline; shifted survey samples give its
+        # flank connected ravines and irregular ledges at the same scale.
+        relief = elevation_from_survey(x - 184, z + 88) - 100
+        survey += talus * (190 * west + 246 * crest + 126 * spur
+                           + 0.74 * max(west, crest, spur) * relief)
     blend = max(smooth(98, 335, -z), smooth(115, 295, abs(x)))
     return local + (survey - local) * blend
 
