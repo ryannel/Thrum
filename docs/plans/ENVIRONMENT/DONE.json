@@ -46,8 +46,8 @@
           "statement": "At 60 Hz with a steady 10 m/s east wind, the public cloud-height sample stays 10 m/s east and cloud travel advances 1/6 m east on each side of the change from 1\u00d7 to 60\u00d7. Cloud evolution advances by 1/60 s then 1 s, and solar phase by 1/18,000 then 1/300 of a day. Across midnight the latter increment wraps modulo one day. Replay reproduces phase and travel through that rate change, a held hour, a jump and F1 pause/resume. Guard: the small CPU replay and rate-conversion test.",
           "check": "rg -q 'mod forest_phase;' crates/thrum-cloud-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-cloud-model --test it -E 'test(/^forest_phase::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/wp1.4-check.log",
           "verdict": "",
           "review": ""
         }
