@@ -29,6 +29,19 @@ def wait_for(fn, label, launched=None, seconds=480):
     raise RuntimeError(f"Could not observe {label}")
 
 
+def window_event(journal, event, pid=None):
+    if not journal.exists():
+        return None
+    with journal.open() as stream:
+        for line in stream:
+            if not line.endswith("\n"):
+                break
+            row = json.loads(line)
+            if row["event"] == event and (pid is None or row["pid"] == pid):
+                return row
+    return None
+
+
 def game_pid(tool, generation=0):
     def child():
         listing = subprocess.check_output(["/bin/ps", "-ww", "-axo", "pid=,ppid=,command="], text=True)
@@ -113,16 +126,8 @@ def smoke_mcp(tool, game, env, output):
             mcp.request("notifications/initialized", notify=True)
             started = mcp.tool("start", target="mac-metal")
             assert started["status"]["result"]["paused"], started
-            def ready():
-                if journal.exists():
-                    lines = journal.read_text().splitlines()
-                    try:
-                        return next((row for row in map(json.loads, lines)
-                                     if row["event"] == "settled"), None)
-                    except json.JSONDecodeError:
-                        return None
-                return None
-            receipt = wait_for(ready, "native MCP window receipt without a parent policy", child, seconds=20)
+            receipt = wait_for(lambda: window_event(journal, "settled"),
+                               "native MCP window receipt without a parent policy", child, seconds=20)
             pid = receipt["pid"]
             args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)],
                                            text=True).strip()
@@ -205,6 +210,13 @@ def proof(target, output, folder, keys_only, *, smoke=False):
             if target == "mac-metal":
                 pid = game_pid(launched)
                 driver_args.append(pid)
+                journal = output / "window.jsonl"
+                if background_launch.requested(launch_env):
+                    placement = wait_for(lambda: window_event(journal, "settled", pid),
+                                         "AppKit window visibility", launched)
+                    if not placement["visible"]:
+                        raise RuntimeError(f"Native SDK tools deferred: window {placement['number']} "
+                                           f"fully covered on display {placement['display']}")
                 wait_for((captures / "settled-window.json").is_file, "native game submitted its first frame", launched)
 
                 def healthy():
@@ -255,15 +267,8 @@ def proof(target, output, folder, keys_only, *, smoke=False):
                 with source.open("a") as edit:
                     edit.write("\n// Unattended launch policy reload witness.\n")
                 replacement = game_pid(launched, 1)
-                def replacement_submitted():
-                    lines = (output / "window.jsonl").read_text().splitlines()
-                    try:
-                        return next((row for row in map(json.loads, lines)
-                                     if row["pid"] == replacement
-                                     and row["event"] == "first_submission"), None)
-                    except json.JSONDecodeError:
-                        return None
-                resumed = wait_for(replacement_submitted, "restarted game submitted on the selected display", launched)
+                resumed = wait_for(lambda: window_event(journal, "first_submission", replacement),
+                                   "restarted game submitted on the selected display", launched)
                 assert resumed["policy"] == 1 and not resumed["active"] and not resumed["key"], resumed
                 args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(replacement)],
                                                text=True).strip()

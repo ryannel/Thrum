@@ -354,7 +354,7 @@ def main():
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = (args.output or EVIDENCE / args.arm / time.strftime("%Y%m%d-%H%M%S")).resolve()
+    output = (args.output or EVIDENCE / args.arm / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
     SCRATCH.mkdir(parents=True, exist_ok=True)
     metadata = identity()
@@ -381,7 +381,7 @@ def main():
                 result = launchers(stage, output, observer, screen)
     summary = {**metadata, **result, "result": "pass", "arm": args.arm}
     (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(output.relative_to(ROOT))
+    print(os.path.relpath(output, ROOT))
 
 
 if __name__ == "__main__":
