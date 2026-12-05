@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1549,8 +1549,8 @@
           "statement": "In a rehearsed dev match the host\u2019s and guest\u2019s dev links return committed reads. Both refuse a shared setting edit, input, pause, step and dev edit with the reason. The actual component and setting values and the committed digests still agree.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_reads::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/resumed-exact-and-sdk.log",
           "verdict": "",
           "review": ""
         },
