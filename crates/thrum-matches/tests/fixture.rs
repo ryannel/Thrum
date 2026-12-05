@@ -6,9 +6,9 @@ use std::{
 
 use std::{
     fs,
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufRead, BufReader, ErrorKind, Read, Write},
     net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Command,
     sync::{
         Arc,
@@ -29,13 +29,23 @@ pub(super) struct Folder(pub(super) PathBuf);
 impl Folder {
     pub(super) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "thrum-matches-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir(&path).expect("run folder");
-        Self(path)
+        Self::new_in(&std::env::temp_dir(), &NEXT)
+    }
+
+    fn candidate(parent: &Path, index: u64) -> PathBuf {
+        parent.join(format!("thrum-matches-{}-{index}", std::process::id()))
+    }
+
+    fn new_in(parent: &Path, next: &AtomicU64) -> Self {
+        loop {
+            let path = Self::candidate(parent, next.fetch_add(1, Ordering::Relaxed));
+            // Claim an empty directory without taking ownership of a prior run's files.
+            match fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("create run folder {}: {error}", path.display()),
+            }
+        }
     }
 
     pub(super) fn mode(&self, mode: &str) {
@@ -54,6 +64,46 @@ impl Drop for Folder {
     fn drop(&mut self) {
         drop(fs::remove_dir_all(&self.0));
     }
+}
+
+#[test]
+fn run_folders_survive_a_stale_candidate() {
+    let parent = Folder::new();
+    let stale = Folder::candidate(&parent.0, 0);
+    fs::create_dir(&stale).expect("prior run folder");
+    let marker = stale.join("marker");
+    fs::write(&marker, "prior run").expect("prior run marker");
+
+    let next = AtomicU64::new(0);
+    let first = Folder::new_in(&parent.0, &next);
+    let second = Folder::new_in(&parent.0, &next);
+    assert_ne!(first.0, second.0);
+    for folder in [&first, &second] {
+        assert_ne!(folder.0, stale);
+        assert!(
+            fs::read_dir(&folder.0)
+                .expect("new run folder")
+                .next()
+                .is_none()
+        );
+    }
+
+    let first_path = first.0.clone();
+    let second_path = second.0.clone();
+    first.mode("first run");
+    second.mode("second run");
+    drop(first);
+    assert!(!first_path.exists());
+    assert_eq!(
+        fs::read_to_string(second_path.join("mode")).expect("second run file"),
+        "second run"
+    );
+    drop(second);
+    assert!(!second_path.exists());
+    assert_eq!(
+        fs::read_to_string(marker).expect("prior run file"),
+        "prior run"
+    );
 }
 
 pub(super) fn available_ports(count: u16) -> std::ops::RangeInclusive<u16> {
