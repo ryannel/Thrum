@@ -12,6 +12,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720 with still wind. This is neither a wind-motion nor a frame-cost qualification.",
     "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md"
   },
+  "vegetation_walking_stand": {
+    "scope": "VEGETATION WP1 walking-height proving ground with the FOREST-ASSETS WP4 crown pair",
+    "implementation": "The V1 stand seats the cooked close spruce, shoulder fir and instanced understory at the fixture's planted roots. Forward and Sun caster draws share the same wind sample and paired UV0 mask.",
+    "correctness": "Both target restores match the pinned publication. Fixed and elapsed capture receipts report the actual cutout draw and the same compiled planting identity. Held samples show root stability separately from branch and shadow variation.",
+    "visuals": "Builder and fresh independent reads passed the walking-height crown, wind and shadow inspection on Mac Metal and hardware Chrome. The final look keeps the shoulder fir beside the close spruce in the held image.",
+    "device": "T2 fixed and elapsed output qualified on Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720. The reserved capture-off timing comparison is pending. No display-cadence claim.",
+    "evidence": "../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md"
+  },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",
     "implementation": "The SDK resolves linked prefab declarations and variants before play. Structural edits land between rules. The tentative world carries hierarchy and disable state through commit and rewind, with prefab origin stored on spawned entities.",

@@ -21,3 +21,9 @@ Took the close-range reference suggestion. The evening walk towards Mount Shann 
 Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses a visible fixed-level basin in the vegetation proving ground. WP2.1 and WP2.2 identify the submitted slot at the basin’s level and compare the off-screen crown on the water with the same tree from the reflected eye. WP2.7 measures that camera on both targets, with the basin mirror submitted in both timing runs and foliage drawn into it in the enabled run.
 
 - 2026-12-05 Design review at `5d4b603d8d4c`, Must Fix 1. Geometry and cutouts share the same build and plantings. The design and WP1.3 now require each accepted fixed and realtime take to identify the crown representation its prepared scene rendered. The checker rejects a missing receipt, a missing representation or a difference from that target’s selected timing arm.
+
+- 2026-12-05 WP1.1 and WP1.2 builder pass. Restored the approved close spruce and shoulder fir at
+  the two existing planted roots. Reframed the end of the walk so the fir stays visible during
+  the hold. Inspected fixed and elapsed T2 in still air and crosswind on both named targets.
+  Root, bough and ground-shadow variation are recorded separately. WP1.3 still needs the
+  reserved capture-off measurement. [Target inspection and receipts](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md)

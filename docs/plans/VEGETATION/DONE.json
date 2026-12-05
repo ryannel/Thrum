@@ -18,8 +18,8 @@
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "mac-metal",
           "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md",
           "verdict": "",
           "review": ""
         },
@@ -28,8 +28,8 @@
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "chrome-webgpu",
           "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md",
           "verdict": "",
           "review": ""
         },
