@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bake connected banks in the shared local cloud profile grid."""
-from math import cos, sin, sqrt
+from math import cos, sin, sqrt, tau
+from random import Random
 from pathlib import Path
 
 SIDE = 33
@@ -50,6 +51,29 @@ def inside(point, centre, radius):
     return 1.0 - sqrt(sum(((p - c) / r) ** 2 for p, c, r in zip(point, centre, radius)))
 
 
+def plume_buds(bank, index):
+    # Smaller buoyant lobes push out around the upper faces of each
+    # established updraft. Their centres stay inside the parent so they
+    # add definition at the surface without drilling through the core.
+    random = Random(172_423 + index)
+    lobes = list(bank)
+    for centre, radius in bank:
+        if centre[1] < .32 or radius[1] < .27:
+            continue
+        azimuth = random.random() * tau
+        for bud in range(7):
+            angle = azimuth + tau * (bud / 7 + random.uniform(-.03, .03))
+            up = random.uniform(.10, .87)
+            span = sqrt(1.0 - up * up)
+            direction = (span * cos(angle), up, span * sin(angle))
+            radial = random.uniform(.73, .92)
+            size = random.uniform(.31, .49)
+            subcentre = tuple(c + r * d * radial for c, r, d in zip(centre, radius, direction))
+            subaxes = tuple(r * size * random.uniform(.83, 1.17) for r in radius)
+            lobes.append((subcentre, subaxes))
+    return lobes
+
+
 def voxel(profile, x, y, z):
     # Warp in 3D before taking the union. The varying displacement breaks
     # ellipsoidal arcs without cutting the entire crown at one height.
@@ -88,7 +112,8 @@ def connected_body(volume):
 
 def bake():
     atlas = bytearray()
-    for profile in BANKS:
+    for index, bank in enumerate(BANKS):
+        profile = plume_buds(bank, index)
         volume = bytearray(
             voxel(profile, 2 * i / (SIDE - 1) - 1, j / (SIDE - 1), 2 * k / (SIDE - 1) - 1)
             for j in range(SIDE)
