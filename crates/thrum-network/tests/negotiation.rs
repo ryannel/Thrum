@@ -78,7 +78,10 @@ fn pending_joins_count_toward_the_host_limit() {
     }
     assert_full(&mut game, 2);
     for slot in 0..2 {
-        let stream = game.host.stream(game.links[slot][1].id()).unwrap();
+        let stream = game
+            .host
+            .stream(game.links[slot][1].id())
+            .expect("reserved slot has a stream");
         assert_eq!(stream.slot, Some(slot));
         assert!(stream.synchronizing);
         assert!(!game.host.ready(slot));
@@ -128,8 +131,8 @@ fn host_with_limit(listen: bool, limit: usize) -> Result<Host<Game, Codec>, Sess
 
 fn limited(listen: bool) -> Match {
     Match::from_host(
-        Memory::new(Profile::default(), local()).unwrap(),
-        host_with_limit(listen, 2).unwrap(),
+        Memory::new(Profile::default(), local()).expect("valid in-memory carrier"),
+        host_with_limit(listen, 2).expect("two is a valid player limit"),
         Settings::default(),
     )
 }
