@@ -1213,7 +1213,7 @@
     {
       "id": "WP26",
       "name": "Selected tests start while the remaining workspace test binaries build",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP26.1",
