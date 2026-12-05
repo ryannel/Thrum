@@ -20,16 +20,9 @@ pub(crate) fn weather(ground: &Arc<Ground>) -> Result<Weather, thrum_cloud_model
 fn sky(coverage: f64) -> Parameters {
     Parameters {
         coverage,
-        kind: 0.22,
+        kind: 0.66,
         wind: WIND,
         time_scale: 1.0,
-    }
-}
-
-fn dusk_sky(coverage: f64) -> Parameters {
-    Parameters {
-        kind: 0.26,
-        ..sky(coverage)
     }
 }
 
@@ -42,21 +35,14 @@ fn span(tick: u64, first: u64, last: u64, from: f64, to: f64) -> f64 {
 pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
     use DayChange::{Hold, Jump, LowMist, Rate, Sky};
     let changes: &[DayChange] = match tick {
-        50 => &[LowMist(true), Sky(sky(0.18))],
-        111 => &[Rate(DayRate::Fastest)],
+        50 => &[LowMist(true), Sky(sky(0.25))],
+        111 | 288 => &[Rate(DayRate::Fastest)],
         119 => &[Hold(true)],
-        210 => &[Hold(false), Rate(DayRate::TimeLapse), Sky(dusk_sky(0.56))],
-        // Move slowly where the broken layer becomes optically visible. A
-        // full-range ramp made the entire bank appear in one submitted frame.
-        234..=270 => &[Sky(dusk_sky(span(tick, 233, 270, 0.56, 0.628)))],
-        // After the sunset peak the bank remains visible through blue hour.
-        // Open a clear sky before midnight without wiping the whole layer.
-        275..=287 | 289..=326 => &[Sky(dusk_sky(span(tick, 274, 326, 0.628, 0.572)))],
-        288 => &[
-            Rate(DayRate::Fastest),
-            Sky(dusk_sky(span(tick, 274, 326, 0.628, 0.572))),
-        ],
-        327 => &[Sky(sky(0.0))],
+        210 => &[Hold(false), Rate(DayRate::TimeLapse), Sky(sky(0.64))],
+        275 => &[Sky(sky(0.60))],
+        // Thin the banks after dark, keeping the opening broad and gradual
+        // even at the fastest preset. Leave the ridge clear at midnight.
+        300..=331 => &[Sky(sky(span(tick, 299, 331, 0.60, 0.0)))],
         380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],
     };

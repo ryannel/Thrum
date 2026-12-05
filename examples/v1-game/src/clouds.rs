@@ -219,16 +219,20 @@ impl CloudSelection {
             config.weather.size = 128;
             config.weather.texels = vec![40.0, 120.0, 360.0, 900.0];
             config.sun.size = 96;
-            // Put the broken layer within view of the low western Sun.
-            // A shorter life exposes formation and breakup within one
-            // authored day without scaling its physical travel.
-            // The route looks almost along the West valley. Use a seed
-            // with a bank entering that sightline instead of merely
-            // increasing cover until a distant wisp happens to appear.
-            config.seed = 75;
-            config.model.period = 80.0;
-            for ty in &mut config.types {
+            // Separate heaped banks last through the warm and cool parts of
+            // dusk. A dominant deck crossed its regional threshold too
+            // steeply to read as the same weather as the Sun went down.
+            config.seed = 30;
+            config.model.period = 160.0;
+            config.model.pitch = 3600.0;
+            for (ty, (depth, deck)) in config.types.iter_mut().zip([
+                ([365.0, 480.0], 0.15),
+                ([730.0, 1550.0], 0.10),
+                ([800.0, 1750.0], 0.0),
+            ]) {
                 ty.base = 1200.0;
+                ty.depth = depth;
+                ty.deck = deck;
                 ty.liquid_water *= 0.54;
             }
         }

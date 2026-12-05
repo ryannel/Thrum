@@ -962,7 +962,15 @@ impl GameScene {
                     .view
                     .with_low_sun_continuity(setup.exit_low_sun_continuity);
                 if setup.valley_stars {
-                    scene.star_catalogue = Some(&star_catalogue::HARVARD);
+                    let catalogue = &star_catalogue::HARVARD;
+                    #[cfg(feature = "proving")]
+                    let catalogue =
+                        if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
+                            &star_catalogue::FOREST_NIGHT
+                        } else {
+                            catalogue
+                        };
+                    scene.star_catalogue = Some(catalogue);
                 }
                 scene
             }

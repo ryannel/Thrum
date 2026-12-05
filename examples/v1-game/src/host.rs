@@ -862,9 +862,8 @@ impl GameSetup {
         let sky = self.clouds.sky_profile(extent)?;
         #[cfg(feature = "proving")]
         if self.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
-            // The proving route uses a widely spaced deck, not the nearby
-            // detailed cumulus profile. Keep the ground's joint fog trace
-            // and reduce work in the separate upper-cloud march.
+            // Keep the ground's joint fog trace and bound the work of the
+            // distant layer's separate march on the proving route.
             return Some(thrum_clouds::SkyProfile {
                 step: 22.5,
                 light_samples: 2,
