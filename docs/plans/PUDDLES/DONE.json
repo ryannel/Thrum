@@ -789,8 +789,8 @@
     {
       "id": "WP7",
       "name": "A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 0,
+      "status": "in_progress",
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [
@@ -809,18 +809,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp71-live-control-witnesses",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.2",
           "statement": "With `WATERS`' mirror views, the puddles and the film mirror the post, the wall, the roof and the tree on the lake's bank where their tops are off the screen, each joined to its foot at the waterline, the post in its pothole below the paving included, sharp on still water and softened by the rain. Water in no band with a view shows what is on the screen, and nothing switches or swims as the camera pans.",
           "inspect": "`fixed` stills of the yard from 0.3 m, 0.5 m and 1.7 m looking down at puddles and at wet paving so that the reflected things' tops are out of frame, two of them framed on the post in its pothole with the paving's film beside it, with no rain, at 10 mm/h and just after it; a `realtime` pan across the yard at 1.7 m that takes the pothole and the paving in and out of view.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp72-offscreen-reflections",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.12",
@@ -829,10 +829,10 @@
           "lock": "gpu",
           "ask": "Is the expected reflection worked out on the CPU from the scene's geometry, as part 7 of the design proof `revision_proof.py` does, which is in the module's evidence folder under `design-proof/`, without the lookup under test? Does the test show the mean-ground plane losing the foot? Was any mirror test of `WATERS` edited?",
           "target": "mac-metal",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp712-mirror-geometry",
-          "verdict": "",
-          "review": "",
-          "builder_result": "pass"
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "builder_result": "open"
         },
         {
           "id": "WP7.3",
@@ -843,18 +843,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.4",
           "statement": "Under reconstruction the rain's water holds up in motion: no shimmer in the rings near or far, no crawl along a waterline as a puddle grows, no ghost behind the marker or its rings, no swim in the film's reflections as the camera pans, and a clean reset on a cut.",
           "inspect": "`realtime` sequences under TAAU on the Mac and in Chrome: a walk across the yard at 1.7 m in rain at 10 mm/h, a still camera on a filling puddle, a pan over wet paving at a grazing view, and a cut between two of them.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp74-reconstructed-motion",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.5",
@@ -863,8 +863,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp75-lighting-across-the-day",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.6",
@@ -874,8 +874,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp76-capability-omissions",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.7",
@@ -885,8 +885,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-chrome-4dac09079/all/run.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.8",
@@ -895,10 +895,10 @@
           "ask": "Is the record paired, taken on this work package's work, with the load on the machine? Does each tripped wire's investigation say what was measured to find the cause and what was fixed or logged?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp78-paired-cost-records",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.9",
@@ -907,8 +907,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
           "id": "WP7.10",
@@ -917,8 +917,34 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
+        }
+      ],
+      "findings": [
+        {
+          "name": "Dry sheltered paving displaces a visible puddle from its mirror view",
+          "item": "WP7.12",
+          "repeat": false
+        },
+        {
+          "name": "Standing-height pothole reflection is unreadable with the post top off screen",
+          "item": "WP7.2",
+          "repeat": false
+        },
+        {
+          "name": "The growing puddle exposes a moving sawtooth edge in Metal TAAU",
+          "item": "WP7.4",
+          "repeat": false
+        },
+        {
+          "name": "The combined yard cost pair never activates a footfall or stone impulse",
+          "item": "WP7.8",
+          "repeat": false
+        },
+        {
+          "name": "Mirror ranking rebuilds and sorts the entire wet ground lattice on every frame",
+          "repeat": false
         }
       ]
     }

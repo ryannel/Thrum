@@ -1211,7 +1211,69 @@
     },
     "WP7": {
       "definitions": "b9e81a451ed627144c5505d82bc5d793def6c172fd564665068fea55d03e5001",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "175318624b8ff0dec88a1eb061bdafa6f220604d",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "fail",
+            "WP7.12": "fail",
+            "WP7.3": "pass",
+            "WP7.4": "fail",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "fail",
+            "WP7.9": "pass",
+            "WP7.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Dry sheltered paving displaces a visible puddle from its mirror view",
+              "item": "WP7.12",
+              "repeat": false
+            },
+            {
+              "name": "Standing-height pothole reflection is unreadable with the post top off screen",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "The growing puddle exposes a moving sawtooth edge in Metal TAAU",
+              "item": "WP7.4",
+              "repeat": false
+            },
+            {
+              "name": "The combined yard cost pair never activates a footfall or stone impulse",
+              "item": "WP7.8",
+              "repeat": false
+            },
+            {
+              "name": "Mirror ranking rebuilds and sorts the entire wet ground lattice on every frame",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails four of its eleven items. Dry paving under a roof can take the only mirror view from a visible puddle, the pothole post loses its readable reflection at standing height, the growing waterline exposes a moving sawtooth edge on Metal, and the combined yard cost record omits active footfalls. A fifth finding concerns repeat frames, where mirror selection rebuilds and sorts the entire wet ground lattice even when the scene and camera stay still.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 242105,
+            "cached": 13543936,
+            "output": 33490,
+            "turns": 1
+          },
+          "at": "2026-12-05T22:34:33Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
