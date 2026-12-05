@@ -1539,8 +1539,8 @@
           "statement": "A joining guest\u2019s 12 KiB profile lands before PlayerJoined and is readable by its handler, including when frames disappear for one second mid-transfer. Within grace, a returning guest\u2019s slot receives the best the host committed during the outage. After grace a new stay brings the value in its own slot. A failed validator yields the default on every machine. The guest writes only its own stay\u2019s slot and no bot\u2019s. Compare the values and the confirmed digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_profiles::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/verified-profiles.log",
           "verdict": "",
           "review": ""
         },

@@ -1567,3 +1567,20 @@
   listen play reaches the same rule count, resources and transform three commits later, after three
   additional empty paused ticks. Neither rehearsal proves the public `TestMatch` and lobby cases.
   [Mac rehearsal evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/checkpoint-sdk.log)
+
+- WP5 continuation. Mac rehearsals passed the baseline, roster, pause, lobby, restore and read-only
+  dev link items. The late TestMatch guest stopped at x=6.75 and selected the snow sheet. The
+  65,068-byte restore took 270 admitted ticks while 12 host commands committed, and the damaged file
+  left both worlds in their prior scene. [Mac check](../../../.orchestrate/evidence/GAME-SDK/WP5/verified-mac-items.log)
+- The 12,334-byte profile was readable in PlayerJoined with and without a one-second datagram gap.
+  A return within grace wrote the host-confirmed best of 19. A new stay brought back 19, not the
+  unreachable 23 from the departed stay. An invalid profile landed as the default. [Mac profile check](../../../.orchestrate/evidence/GAME-SDK/WP5/verified-profiles.log)
+- The installed tool generated the multiplayer template outside the checkout. The unmodified game
+  checked, built and tested, the windowless graph excluded the renderer, and the multiplayer chapter's
+  examples compiled. [Template and chapter proof](../../../.orchestrate/evidence/GAME-SDK/WP5/template-proof.md)
+- WP5.2 and WP5.3 prediction seam proposal for SESSION. SDK endpoints own immutable, registration-sized
+  controller data and loans to level and resource values. SESSION currently requires a Copy endpoint.
+  Let it retain cloneable owned snapshots, with sharing for immutable data, while keeping comparisons
+  exact and the retained tick horizon unchanged. The SDK can then run just the controller against one
+  character's typed columns on that branch. Keep event identity with its emitting player and invocation,
+  and keep the predicted branch out of the committed crowd and save slots.
