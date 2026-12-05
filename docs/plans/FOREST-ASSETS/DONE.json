@@ -35,8 +35,8 @@
           "statement": "The two cleared crown masters restore to the pinned geometry and cutout deliveries used by the walking stand on both targets.",
           "target": "mac-metal",
           "ask": "From clean staging, trace each target\u2019s two crown pins to the cutout products drawn in that target\u2019s WP4 inspection and their opaque geometry counterparts, editable masters, bake recipe and redistribution record. For each crown, do the geometry and cutout versions share its scale, root and principal boughs? On each cooked deforming mesh, do the paired linear UV0 mask samples at the root and two marked tips recover the authored zero root and distinct tip weights?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP4/restore-inspection.md",
           "verdict": "",
           "review": ""
         }

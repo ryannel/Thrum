@@ -13,3 +13,7 @@
 - 2026-12-05 VEGETATION WP1 stopped after the foreground sprays retained a radial silhouette and the rear ranks merged in backlight. WP4 now supplies a pinned close spruce and a separately authored mid-distance form before the bank kit. WP2 extends the plant family to the skyline and overlook. [Walking stand inspection](../../../.orchestrate/evidence/VEGETATION/WP1/window-stand-inspection.md)
 
 - 2026-12-05 FOREST-ASSETS design review, WP4 Must Fix. Adopted checkpoint `d8f9af0579a8` for its alpha-tested foliage draw on Mac Metal and hardware Chrome. WP4.1 and WP4.2 inspect the restored cutout pins at walking distance, where a rear tree’s edge must show through the marked transparent patch and disappear behind the adjacent bough. WP4.3 traces those inspected products to the restored delivery.
+
+- 2026-12-05 WP4 candidate. The close tree uses small lateral-shoot cutouts with their own depth and the shoulder fir uses folded bough projections.
+  Both target pins restore exactly, and cooked landmark masks agree between representations. Matched T2 controls found the rear edge through the marked transparent patch on Metal and hardware Chrome.
+  The lower close boughs and rear-rank separation still do not clear the walking-height visual bar. The candidate is retained without merging or changing the renderer. [Builder inspection](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/inspection.md)
