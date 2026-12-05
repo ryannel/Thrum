@@ -1671,3 +1671,5 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
   at equal footprints for both heaped recipes. Its core and surviving fringe matched the headless
   response at equal inputs. The labelled anchored-life samples were unchanged.
   [Material and keyed evidence](../../../.orchestrate/evidence/CLOUDS/WP37/review-fix/WP37.3.md)
+
+- 2026-12-06 WP38 worktree checkpoint. Broken weather has regional clearings and heaped banks with current samples at thin or newly revealed edges. Metal verified the committed near, overlap, far and clear rays, the independent Sun and view witness, and the first cut samples. Both targets' held dense controls retained the central bank's blunt right face. Three independent fresh looks did not clear the whole-sky bar, and the latest one located the same WP40 shoulder on Metal and Chrome. No WP38 item was promoted. [Evidence, playable candidate and resumption](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md)
