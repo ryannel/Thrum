@@ -167,19 +167,30 @@ fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f
 fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
     let base = vec2<i32>(floor(p));
     let f = fract(p);
+    let centre = textureLoad(history,bounded(base,extent),0);
+    if all(f == vec2(0.0)) {
+        return select(vec4(0.0),vec4(centre.rgb,1.0),matches_depth(centre.a,expected));
+    }
     var sum = vec4(0.0);
-    // Filter only colour owned by the projected surface. Taps that hold
-    // mixed coverage are metadata, and never enter the colour interpolant.
-    for (var y = 0; y <= 1; y++) {
-        for (var x = 0; x <= 1; x++) {
+    var cubic = vec3(0.0);
+    var complete = true;
+    // Keep the interpolating kernel on an uninterrupted surface. With a
+    // missing tap, use only compatible positive-weight contributions; a
+    // partial signed kernel is not safe at a reveal.
+    for (var y = -1; y <= 2; y++) {
+        let wy = history_filter(f32(y)-f.y);
+        for (var x = -1; x <= 2; x++) {
+            let weight = history_filter(f32(x)-f.x)*wy;
+            if weight == 0.0 { continue; }
             let tap = textureLoad(history,bounded(base+vec2(x,y),extent),0);
             if matches_depth(tap.a,expected) {
-                let w = mix(1.0-f.x,f.x,f32(x))*mix(1.0-f.y,f.y,f32(y));
-                sum += w*vec4(tap.rgb,1.0);
-            }
+                cubic += (tap.rgb-centre.rgb)*weight;
+                let linear = max(0.0,1.0-abs(f32(x)-f.x))*max(0.0,1.0-abs(f32(y)-f.y));
+                sum += linear*vec4(tap.rgb,1.0);
+            } else { complete = false; }
         }
     }
-    return sum;
+    return select(sum,vec4(centre.rgb+cubic,1.0),complete);
 }
 
 fn curved_depth(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, front: f32,
