@@ -335,8 +335,11 @@ impl Field {
             if self.heaped_form == HeapedForm::Plumes {
                 // Leave erosion strongest where the coarse profile is thin.
                 threshold *= 0.80 - 0.42 * smooth((heaped - 0.12) / 0.45);
+                let surviving = ((heaped - threshold) / (1.0 - threshold)).clamp(0.0, 1.0);
+                surviving.powf(0.84).max(0.045 * heaped * heaped)
+            } else {
+                firm((heaped - threshold) / (1.0 - threshold))
             }
-            firm((heaped - threshold) / (1.0 - threshold))
         } else {
             firm(heaped)
         };

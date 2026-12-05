@@ -45,7 +45,14 @@ fn weather_firm(profile: f32, threshold: f32) -> f32 {
     let edge = select(threshold,
         threshold * (0.80 - 0.42 * smoothstep(0.12, 0.57, profile)),
         WEATHER_SHARED_KEYS);
-    return pow(clamp((profile - edge) / (1.0 - edge), 0.0, 1.0), 0.6);
+    let surviving = clamp((profile - edge) / (1.0 - edge), 0.0, 1.0);
+    if WEATHER_SHARED_KEYS && threshold > 0.0 {
+        // Keep a dim, optically thin transition around the eroded shell.
+        // Fade it to zero with the profile rather than hardening it at
+        // the noise threshold. It can never exceed the uneroded bound.
+        return max(pow(surviving, 0.84), 0.045 * profile * profile);
+    }
+    return pow(surviving, 0.6);
 }
 
 // Returns the portion of heaped density held in the volume and its weight.
