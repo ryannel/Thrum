@@ -245,7 +245,33 @@
         "task": "The live test thrum-transport tests/ticket_address.rs `same_host_at_another_address_and_port_keeps_its_pin` fails interm",
         "at": "2026-12-05T13:46:04Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "52df1be04412bc588a8ea09b32896088f16e694c",
+        "checked": "52df1be04412bc588a8ea09b32896088f16e694c",
+        "at": "2026-12-05T17:47:40Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 119711,
+          "cached": 15910144,
+          "output": 28513,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 119711,
+          "cached": 15910144,
+          "output": 28513,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

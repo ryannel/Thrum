@@ -267,7 +267,7 @@
     {
       "id": "WP3",
       "name": "A readdressed join ticket still checks the host's identity when packets from the previous client arrive late",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The original host and its replacement each accept their own pin on the published loopback socket. Late traffic from an earlier client cannot turn a valid join or a certificate refusal into a timeout.",
       "items": [
         {
