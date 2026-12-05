@@ -3,7 +3,7 @@
 The owner set this on 4 December 2026, after the swarm game proved that the engine works ("We've proved what we
 wanted to from creating the swarm game. The game engine works."). The next game is an original racer in the
 genre of the late-1990s pod-racing games: low-flying craft racing at extreme speed through spectacular landscapes.
-Building starts once V1 exits. It is planned beforehand, so that builders can start straight away.
+Building starts once V1 exits. It is planned beforehand, so that builders can start straight away. On 5 December 2026 the owner put the [forest valley showcase](NEXT-GOAL-FOREST-SHOWCASE.md) ahead of it; the racer waits until the showcase is delivered.
 
 ## What the owner asked for
 - **High-speed racing, guided on the track.** The track holds the racer to its course, so the player can go really
