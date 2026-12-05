@@ -7,9 +7,7 @@ The selected source files are [shape.py](../../examples/v1-game/assets/forest-te
 [compact survey relief](../../examples/v1-game/assets/forest-terrain/survey-relief.u16.zlib) and
 [world-scale surface material](../../examples/v1-game/assets/forest-terrain/surface.wgsl) with a
 [rock-face detail source](../../examples/v1-game/assets/forest-terrain/rock-face-detail.gray.zlib).
-The close shoulder also uses the retained
-[RGB cliff chart](../../examples/v1-game/assets/forest-terrain/rock-face-colour.rgb.zlib).
-The source manifest hashes these files and the separate fine-ground packet. All levels retain the full tile
+The source manifest hashes all five and the separate fine-ground packet. All levels retain the full tile
 perimeter and fine channel and bank triangles. The aggregate manifest binds the scene, level products,
 textures, source material, fine ground and saved approaches to one cooked publication.
 
@@ -57,12 +55,6 @@ rounded and clamped sum of 128, 1.5 times the diffuse's deviation from its mean,
 occlusion's deviation from its mean. Its zlib file hash is
 `f8e03853716f765cc168a3a6f15be1ec783971150075efab5f6d56d231f1cc09`.
 This is a bare cliff detail source. It is not the dressed bank kit in WP2.
-
-The colour chart comes from the same 1K diffuse JPG, area-resampled with FFmpeg to a 256 × 256
-interleaved RGB24 raster, then zlib-compressed. Its SHA-256 is
-`43a505cdd6027de7ceee1e425fe21aa6b24752bf5308086ff8015942e05bc61b`.
-The flank uses two world-metre charts blended by the direction of the slope.
-The photo supplies colour, not a shading normal or a contact surface.
 
 From the repository root, create a new scratch delivery:
 

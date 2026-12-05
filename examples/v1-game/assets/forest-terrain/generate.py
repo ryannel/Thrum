@@ -17,11 +17,6 @@ ROCK_PATH = Path(__file__).with_name("rock-face-detail.gray.zlib")
 ROCK = zlib.decompress(ROCK_PATH.read_bytes())
 if len(ROCK) != ROCK_SIZE * ROCK_SIZE:
     raise ValueError("Rock face source disagrees with its raster dimensions")
-FACE_SIZE = 256
-FACE_PATH = Path(__file__).with_name("rock-face-colour.rgb.zlib")
-FACE = zlib.decompress(FACE_PATH.read_bytes())
-if len(FACE) != FACE_SIZE * FACE_SIZE * 3:
-    raise ValueError("Rock face colour disagrees with its raster dimensions")
 
 
 def write_json(path, value):
@@ -149,9 +144,8 @@ def pigment(x, y, z, rise):
     scree = (151 + 44 * joint, 144 + 40 * joint, 131 + 32 * joint)
     granite = (123 + 35 * joint, 128 + 36 * joint, 132 + 38 * joint)
     alluvium = (149 + 42 * grain, 140 + 38 * grain, 122 + 35 * grain)
-    snow_line = y + 78 * fold - 31 * joint
-    snow = smooth(234, 376, snow_line) * (1 - .84 * smooth(0.94, 1.86, rise))
-    snow *= smooth(1470, 1700, -z)
+    snow_line = y + 68 * fold - 34 * joint
+    snow = smooth(310, 402, snow_line) * (1 - smooth(0.87, 1.77, rise))
     near_colour = [
         ((e + (g - e) * cover * (1 - alpine) + (r - e) * alpine * (1 - stone))
          * (1 - stone) + q * stone) * (1 - gravel_margin)
@@ -167,7 +161,7 @@ def pigment(x, y, z, rise):
     skyline = smooth(1440, 1700, -z)
     result = []
     for c, middle, back, far, frost in zip(
-        near_colour, (66, 66, 77), (69, 78, 99), (120, 146, 174), (230, 233, 239)
+        near_colour, (72, 72, 82), (83, 91, 112), (116, 145, 177), (215, 224, 232)
     ):
         c += .9 * slate * (middle + 19 * joint - c)
         c += .88 * granite_range * (back + 11 * joint - c)
@@ -184,38 +178,6 @@ def rock_texel(u, v):
     i, j = x % ROCK_SIZE, (x + 1) % ROCK_SIZE
     return ((1 - b) * ((1 - a) * ROCK[first + i] + a * ROCK[first + j])
             + b * ((1 - a) * ROCK[second + i] + a * ROCK[second + j]) - 128)
-
-
-def face_texel(u, v):
-    """Linear footprint within the retained RGB rock chart, in chart coordinates."""
-    u, v = u * FACE_SIZE, v * FACE_SIZE
-    x, y = floor(u), floor(v)
-    a, b = u - x, v - y
-    p = [(i % FACE_SIZE + (j % FACE_SIZE) * FACE_SIZE) * 3
-         for i, j in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1))]
-    w = ((1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b)
-    return tuple(sum(FACE[k + channel] * weight for k, weight in zip(p, w))
-                 for channel in range(3))
-
-
-def rock_face_albedo(x, y, z, dx, dz, rise, colour):
-    """Expose the photographed stone itself, with slope-aligned charts on the flank."""
-    band = 1 - smooth(184, 404, -z)
-    face = smooth(.46, 1.30, rise + .22 * noise(x - .24 * z, y, 13))
-    strength = .87 * band * face
-    if strength <= 0:
-        return colour
-    ax, az = abs(dx) ** 4, abs(dz) ** 4
-    if ax + az == 0:
-        return colour
-    # The 2.7 m scan represents a section of a larger weathered slab here.
-    # Vary its bedding gently in world space so the image doesn't tile in rows.
-    y = (y + .10 * z - .12 * x + 1.6 * noise(x, z, 17)) / 9.2
-    facing_x = face_texel((z + .23 * x) / 10.1 + .26, y + .24)
-    facing_z = face_texel((x - .21 * z) / 10.1, y)
-    image = [(ax * a + az * b) / (ax + az) for a, b in zip(facing_x, facing_z)]
-    return [c + strength * (a * balance - c)
-            for c, a, balance in zip(colour, image, (.92, 1.04, 1.23))]
 
 
 def rock_detail(x, y, z, dx, dz, rise):
@@ -273,7 +235,6 @@ def write_material(path, origin_x, origin_z, resolution, surface):
             m = ((m ^ (m >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
             y, rise, dx, dz = surface.sample(x, z)
             color = pigment(x, y, z, rise)
-            color = rock_face_albedo(x, y, z, dx, dz, rise, color)
             detail = ((m & 255) / 255 - .5) * 7
             detail += 6 * noise(x + z * .61, z, 2.6)
             if resolution >= 192:
@@ -352,7 +313,7 @@ def generate(root):
             Path(__file__).read_bytes() + Path(__file__).with_name("shape.py").read_bytes()
             + Path(__file__).with_name("survey-relief.u16.zlib").read_bytes()
             + Path(__file__).with_name("surface.wgsl").read_bytes()
-            + ROCK_PATH.read_bytes() + FACE_PATH.read_bytes()
+            + ROCK_PATH.read_bytes()
         ).hexdigest(),
         ground_sha256=hashlib.sha256(ground).hexdigest(),
         fine_ground="ground.bin", origin_m=[X0, 0, Z0], spacing_m=STEP,
@@ -366,8 +327,7 @@ def write_tile(products, row, col, surface):
     origin_x, origin_z = X0 + STEP * col * TILE, Z0 + STEP * row * TILE
     on_walk = row >= ROWS - 2 and col in (3, 4)
     visible_flank = row >= ROWS - 4 and 1 <= col <= 6
-    close_face = col == 4 and row >= ROWS - 2
-    resolution = 1024 if close_face else 768 if on_walk else 256 if visible_flank else 96
+    resolution = 768 if on_walk else 256 if visible_flank else 96
     texture = f"stone-{col:02}-{row:02}"
     write_material(products / f"{texture}.png", origin_x, origin_z, resolution, surface)
 
