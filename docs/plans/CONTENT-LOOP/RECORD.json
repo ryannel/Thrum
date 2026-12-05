@@ -946,7 +946,34 @@
     },
     "WP11": {
       "definitions": "31b3ef69b1cbaf747b8a49a7e6af2ae0fb41365c4da2bebdb539b7a308b90d37",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d502b445e759b101bdd3288b097d56e742726170",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP11-review.md",
+          "items": {
+            "WP11.1": "pass",
+            "WP11.2": "pass"
+          },
+          "summary": "WP11 passes both items. Two placements bind the same resident detail texture on Apple ASTC and portable RGBA8, and a game can read the selected hash and profile for each submitted placement. Both loaders preserve the previous base colour on refusal and switch mesh, base colour and detail together on submission.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 83248,
+            "cached": 1164032,
+            "output": 5295,
+            "turns": 1
+          },
+          "at": "2026-12-05T18:41:05Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 M",
@@ -980,6 +1007,13 @@
           "output": 60047,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d502b445e759b101bdd3288b097d56e742726170",
+        "review": ".orchestrate/evidence/CONTENT-LOOP/WP11-review.md",
+        "checked": "f309019d5b38f22862f0aae07c12d3a59691060f",
+        "at": "2026-12-05T18:41:05Z"
       }
     }
   },
