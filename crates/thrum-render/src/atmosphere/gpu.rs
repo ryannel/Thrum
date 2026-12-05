@@ -86,28 +86,6 @@ fn aerial_sun_stale(resident: [f32; 3], live: [f32; 3]) -> bool {
     dot <= 0.0 || a.cross(b).length_squared() > (dot * MAX_TANGENT).powi(2)
 }
 
-#[cfg(test)]
-mod sun_freshness {
-    use super::aerial_sun_stale;
-
-    #[test]
-    fn held_aerial_transport_rebuilds_at_the_fast_low_sun_rate() {
-        let direction = |degrees: f32| {
-            let (y, x) = degrees.to_radians().sin_cos();
-            [x, y, 0.0]
-        };
-        let resident = direction(3.0);
-        assert!(!aerial_sun_stale(resident, resident));
-        assert!(!aerial_sun_stale(resident, direction(3.08)));
-        assert!(aerial_sun_stale(resident, direction(3.21)));
-        assert!(aerial_sun_stale(resident, direction(2.79)));
-        assert!(aerial_sun_stale(direction(5.95), direction(6.16)));
-        assert!(aerial_sun_stale(direction(-10.11), direction(-9.9)));
-        assert!(!aerial_sun_stale(direction(13.0), direction(13.21)));
-        assert!(!aerial_sun_stale(direction(-16.0), direction(-16.21)));
-    }
-}
-
 #[derive(Clone)]
 pub(crate) struct AtmospherePrepared {
     frame: AtmosphereFrame,
@@ -1384,4 +1362,26 @@ fn prepare_sky(
 
 pub(crate) fn lut_source() -> String {
     EARTH.shader(LUT_SHADER)
+}
+
+#[cfg(test)]
+mod sun_freshness {
+    use super::aerial_sun_stale;
+
+    #[test]
+    fn held_aerial_transport_rebuilds_at_the_fast_low_sun_rate() {
+        let direction = |degrees: f32| {
+            let (y, x) = degrees.to_radians().sin_cos();
+            [x, y, 0.0]
+        };
+        let resident = direction(3.0);
+        assert!(!aerial_sun_stale(resident, resident));
+        assert!(!aerial_sun_stale(resident, direction(3.08)));
+        assert!(aerial_sun_stale(resident, direction(3.21)));
+        assert!(aerial_sun_stale(resident, direction(2.79)));
+        assert!(aerial_sun_stale(direction(5.95), direction(6.16)));
+        assert!(aerial_sun_stale(direction(-10.11), direction(-9.9)));
+        assert!(!aerial_sun_stale(direction(13.0), direction(13.21)));
+        assert!(!aerial_sun_stale(direction(-16.0), direction(-16.21)));
+    }
 }
