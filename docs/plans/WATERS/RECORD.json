@@ -5263,11 +5263,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-12-02T06:01:00Z"
+    },
+    {
+      "task": "WATERS WP30 (gale sea: sharp breaking crests, lip foam trailing downwind, coherent faces up close) reached the module's three-look stop a second time. WP30.3 (portable Metal) and WP30.4 (hardware Chrome) are open; .1/.2/.5/.6 pass. Read .orchestrate/evidence/WATERS/WP30-handoff.md in /Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp33 (branch tip 2252dffbd6ff) and its ablation records.\n\nThe builder's ablations isolate two causes:\n1. The broad white lane down the face at tick 620 is the direct-sun specular lobe alone. This is the classic symptom of unfiltered slope variance. Current shipped ocean renderers fold sub-pixel and sub-cascade wave slope variance into the microfacet roughness (Bruneton-style ocean lighting / LEAN-Toksvig-style normal-variance filtering, GGX with per-pixel anisotropic roughness from the slope covariance), so the sun glitter narrows near and broadens correctly far away.\n2. The settled crest stays a pale dome because the attempts sharpened it with vertical lift. Sharp gale crests in current practice come from horizontal (choppy) displacement in the spectral/Gerstner sum, with foam driven by the displacement Jacobian going negative at the lip and advected downwind, not from vertical shaping or a crest mask.\n\nDecide the plan route: re-plan WP30's crest geometry and direct-sun shading on those lines with a bounded approach, or park WP30 as a later spike if you judge it not worth it now (WATERS is not on the forest showcase path; the racer will want it later). Bar: plausible shipped-game gale sea, judged as the whole look (owner, 17 and 28 Nov). Keep WP30's passing items.\n",
+      "at": "2026-12-05T20:07:37Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-02T06:01:00Z"
+    "host": "codex",
+    "at": "2026-12-05T20:07:37Z"
   },
   "design_history": [
     {
