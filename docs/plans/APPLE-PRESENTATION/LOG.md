@@ -995,3 +995,9 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   matrices pass, and the matched native pan keeps the ground grain through the turn.
   The capture-off cost is a sizing record under contention. Shipping remains APPLE-TILE WP18's.
   [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/qualification/README.md)
+
+- 2026-12-05 WP25 review repair separates supported foreground radiance from coverage.
+  Confirmed layers retain a sharper footprint and sparse returns use conservative current
+  area coverage. Slow camera motion reprojects the same aperture. Verified the matched
+  Chrome stages, both governed days, Portable Metal and pan controls, and both hardware
+  fixture matrices. [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/radiance/README.md)
