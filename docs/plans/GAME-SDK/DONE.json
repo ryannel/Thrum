@@ -1354,7 +1354,7 @@
     {
       "id": "WP13",
       "name": "A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Example A supplies the portable game. Restore is judged by the phase, entities and player values a game reads. Replay on the original rules matches the recorded run at each committed tick. A compatible rule edit is judged by the gameplay value it produces from the same input.",
       "items": [
         {
