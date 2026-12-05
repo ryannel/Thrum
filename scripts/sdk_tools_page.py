@@ -24,7 +24,7 @@ def stop_game(tool, generation, env):
     if background_launch.display_metadata(env):
         # The tool and its children remain in the display's group. Shut down the
         # exact game, not the group that also owns this proof and the lease.
-        os.kill(int(game_pid(tool, generation)), signal.SIGTERM)
+        os.kill(game_pid(tool, generation), signal.SIGTERM)
     else:
         os.killpg(tool.pid, signal.SIGINT)
     tool.wait(timeout=10)
@@ -59,7 +59,7 @@ def game_pid(tool, generation=0):
         for row in listing.splitlines():
             pid, parent, command = row.split(maxsplit=2)
             if int(parent) == tool.pid and f"/game-{generation} " in command:
-                return pid
+                return int(pid)
         return None
     return wait_for(child, "native game process", tool)
 
