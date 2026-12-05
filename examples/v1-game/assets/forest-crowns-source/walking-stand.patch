@@ -1,0 +1,74 @@
+diff --git a/examples/v1-game/src/vegetation.rs b/examples/v1-game/src/vegetation.rs
+index 091c26f6f..adbd2493f 100644
+--- a/examples/v1-game/src/vegetation.rs
++++ b/examples/v1-game/src/vegetation.rs
+@@ -36,9 +36,13 @@ pub(crate) fn prepare(
+         "geometry" => false,
+         _ => return Err("vegetation path must be cutout, geometry or off".into()),
+     };
+-    let plants: Plantings =
++    let mut plants: Plantings =
+         serde_json::from_str(include_str!("../assets/vegetation/plantings.json"))
+             .map_err(|error| error.to_string())?;
++    // Retain every planting transform from the walking stand. Only these two
++    // specimens use the restored walking crown delivery.
++    let shoulder = plants.trees.remove(3);
++    let spruce = plants.trees.remove(0);
+     let material = |base_colour, roughness| CookedMaterial {
+         base_colour,
+         roughness,
+@@ -56,6 +60,8 @@ pub(crate) fn prepare(
+             .material(material([1., 1., 1., 1.], 0.94))
+     }));
+     if mode != "off" {
++        draws.extend(crown_draws("close-spruce", spruce, wind, cutout));
++        draws.extend(crown_draws("shoulder-fir", shoulder, wind, cutout));
+         for (mesh, texture, mask, alpha, plants, colour) in [
+             (
+                 "conifer-wood",
+@@ -136,6 +142,45 @@ pub(crate) fn prepare(
+     Ok((camera, cooked))
+ }
+
++fn crown_draws(crown: &str, plant: Plant, wind: [f32; 2], cutout: bool) -> [MeshPlacement; 2] {
++    let instances = cells(&[plant])
++        .into_values()
++        .next()
++        .expect("one crown planting");
++    let foliage = if cutout { "cutout" } else { "geometry" };
++    [
++        (
++            "wood",
++            "crown-bark".to_string(),
++            "crown-wood-wind".to_string(),
++            false,
++        ),
++        (
++            foliage,
++            format!("{crown}-{foliage}"),
++            format!("{crown}-{foliage}-wind"),
++            cutout,
++        ),
++    ]
++    .map(|(part, colour, mask, alpha)| {
++        MeshPlacement::new(
++            format!("meshes/{crown}-{part}"),
++            format!("textures/{colour}"),
++        )
++        .material(CookedMaterial {
++            base_colour: [1., 1., 1., 1.],
++            roughness: 0.84,
++            ..CookedMaterial::default()
++        })
++        .foliage(FoliageBatch {
++            wind_mask: format!("textures/{mask}"),
++            wind,
++            cutout: alpha,
++            instances: instances.clone(),
++        })
++    })
++}
++
+ #[expect(
+     clippy::cast_possible_truncation,
+     reason = "checked fixture coordinates are in small signed metre cells"

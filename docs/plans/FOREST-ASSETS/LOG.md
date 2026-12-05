@@ -17,3 +17,10 @@
 - 2026-12-05 WP4 builder unblock. The retained pair separates the shoulder fir and passes the held rear-edge control on both targets. Prior review withheld the walk because individual shaded undersides merged late. WP4.1 and WP4.2 now judge the depth of the moving crown at the owner’s shipped-game bar. Reinspect the pinned pair first. A single woody fork is warranted only for a middle crown that still flattens in motion. The isolated transmission trial left the overlap and also lifted the rear trees. WP4 can deliver on the existing cutout path ahead of VEGETATION WP1. [Current inspection](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/heavy-boughs/inspection.md) · [Depth studies](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/depth-studies/index.md)
 
 - 2026-12-05 FOREST-ASSETS design review, Must Fix 1. The audition camera at `30cdf1b87c` stops at 6.4 seconds. The walking-height design, WP4 plan and both target inspections now judge changing bough overlap on the approach (4.7–5.6 seconds in the retained walks) and crown shape during the final hold (6.7–7.6 seconds). The builder uses the approach to decide whether to trial a woody fork. [Both target takes](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/heavy-boughs/inspection.md)
+
+- 2026-12-05 Reinspected the retained heavy-bough spruce and shoulder fir on Mac Metal and hardware Chrome.
+  The spruce tips cross the rear rank on approach, and its overlapping boughs keep volume at the hold.
+  The stepped shoulder fir and its rear-edge cutout control read separately on both targets.
+  Strict restores from tracked sources reproduced both exact pins and the cooked root and tip mask samples.
+  Kept the original delivery without a woody-fork trial or renderer change. VEGETATION still owns wind, casters and stand cost.
+  [Target inspection and restore](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md)

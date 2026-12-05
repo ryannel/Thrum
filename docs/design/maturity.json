@@ -4,6 +4,14 @@
   "as_of": "2026-11-06",
   "contract_revision": "C4",
   "scope_note": "6 Nov 11:15 owner policy: foundation by best practice, regression/visible tripwires, later performance tuning. Numeric targets are retired; correctness, lifecycle, oracle tolerance and visuals remain. Historical device facts are unchanged.",
+  "forest_assets_walking_crowns": {
+    "scope": "FOREST-ASSETS WP4 close spruce and shoulder fir on the retained vegetation audition",
+    "implementation": "Two editable procedural crowns bake to portable cutout and opaque meshes with shared rooted wood and aligned wind masks. An audition-only binding uses the existing cutout draw.",
+    "correctness": "Strict clean staging reproduces both target pins. Cooked UV0 samples return zero at the root and two distinct tip weights. Texture-only controls witness transparent rear-edge visibility on both targets.",
+    "visuals": "The builder inspected T2 fixed and realtime output on both targets. Spruce tips cross rear foliage on approach and the heavy boughs retain volume at the hold. The shoulder fir remains distinct in the fixed backlight.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720 with still wind. This is neither a wind-motion nor a frame-cost qualification.",
+    "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md"
+  },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",
     "implementation": "The SDK resolves linked prefab declarations and variants before play. Structural edits land between rules. The tentative world carries hierarchy and disable state through commit and rewind, with prefab origin stored on spawned entities.",
