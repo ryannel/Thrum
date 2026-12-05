@@ -374,7 +374,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera (WATERS WP33): Not Started · [plan](WATERS/PLAN.md)
 - The repaired fair sky keeps its crowns and clearings at gameplay cost (CLOUDS WP29): Not Started · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
-- A host refuses a new player at the game’s limit and keeps a returning player’s slot (SESSION WP9): Not Started · [plan](SESSION/PLAN.md)
+- A host refuses a new player at the game’s limit and keeps a returning player’s slot (SESSION WP9): Ready for Review · [plan](SESSION/PLAN.md)
 - Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 - ENVIRONMENT's design: Design Ready for Review · [design](ENVIRONMENT/DESIGN.md) · [plan](ENVIRONMENT/PLAN.md)
 - TERRAIN's design: Design Ready for Review · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
@@ -507,7 +507,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 16 Nov |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
-| 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | WP9 of 9 · Not Started |
+| 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | WP9 of 9 · Ready for Review |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
