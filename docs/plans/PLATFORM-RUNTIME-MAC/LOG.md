@@ -239,3 +239,7 @@ loss after the present call. Times are relative to the measured arm's start.
   reason. The exposed run owes the complete match and both frame counts. SESSION's design records
   that handoff. Took the activation suggestion because winit still issues the AppKit request with
   the flag set to false. [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)
+
+- 2026-12-05 WP6 builder. The Mac shell creates unattended windows inactive and behind ordinary windows. AppKit's display ID and window journal serve both placement and match admission. Repository and SDK automation opt in at launch, use owned headless browser profiles or emit the tools URL, and keep physical-panel qualification explicitly attended.
+- WP6.2 verified. Name and index both selected the Built-in Retina Display (ID 1) and matched its actual bounds. Invalid inputs opened no window. The two-screen fixture checked a negative origin, different scales and duplicate names. [Display evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/displays/20261205-125049/result.json).
+- Two overlapping real native launches and their controls stayed non-key, accessory and below the window-server witness. Both game windows were fully covered during the run, so no Metal-submission or exposed-match validation is claimed. [Native window journals](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/native/20261205-124827/covered.json).
