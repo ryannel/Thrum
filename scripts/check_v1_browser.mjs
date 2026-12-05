@@ -2736,7 +2736,7 @@ async function main() {
   const profile = await fs.mkdtemp(path.join(output, 'chrome-profile-'));
   const chromeLogPath = path.join(output, 'chrome.log');
   const statusCost = args.case === 'interface-status-cost';
-  const verifyOwnedShutdown = args.verifyOwnedShutdown === true || statusCost;
+  const verifyOwnedShutdown = args.verifyOwnedShutdown === true || statusCost || taauOnly;
   let server, child, cdp, cook, ended = false, failure;
   const results = [];
   try {
@@ -2920,7 +2920,7 @@ async function main() {
         ownedShutdown: verifyOwnedShutdown ? { log: chromeLogPath, receipt: shutdown } : undefined,
         // A fully sampled take has already retired its WebGPU device and
         // unloaded the page before requesting Chrome's own shutdown.
-        allowTeardownWatchdog: statusCost && results.length === 1,
+        allowTeardownWatchdog: (statusCost || taauOnly) && results.length === 1,
       });
     }
     catch (error) { failure = failure ? new AggregateError([failure, error], 'Qualification and cleanup failed') : error; }

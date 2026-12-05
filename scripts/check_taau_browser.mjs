@@ -33,7 +33,7 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
       ? ['broad', '2x2', 'upright', 'beam', 'diagonal-forward', 'diagonal-back', 'inclined-1:4', 'adjacent-post']
       : ['flat', 'incline', 'step', 'warm-corner', 'cool-corner'];
     const expected = expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
-      ['spatial', 'stock', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
+      ['spatial', 'stock', 'selected-spatial', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
     const ran = record.runs.map(r => `${r.fixture}/${r.output}/${r.arm}`);
     if (ran.length !== expected.length || expected.some(key => !ran.includes(key))) {
       throw new Error(`Incomplete hardware fixture matrix (see ${output})`);
@@ -120,8 +120,10 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         fragment: { module: scene, entryPoint: 'fragment', targets: [{ format: 'rgba16float' }] },
         depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' },
       });
-      for (const side of [32, 64]) for (const arm of ['spatial', 'stock', 'selected']) {
-        const selected = arm === 'selected';
+      const selectedSpatial = new Map();
+      for (const side of [32, 64]) for (const arm of ['spatial', 'stock', 'selected-spatial', 'selected']) {
+        const selected = arm.startsWith('selected');
+        const useHistory = arm === 'stock' || arm === 'selected';
         const pipe = pipelines[Number(selected)];
         const col = texture(draw, 'rgba16float', T.RENDER_ATTACHMENT | T.TEXTURE_BINDING);
         const z = texture(draw, 'depth32float', T.RENDER_ATTACHMENT | T.TEXTURE_BINDING);
@@ -152,7 +154,7 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         const frames = [];
         const everLit = new Uint8Array(side * side);
         for (let i = 0; i <= reset; i++) {
-          const valid = i > 0 && i < reset && arm !== 'spatial';
+          const valid = i > 0 && i < reset && useHistory;
           const jitter = phases[i % 32], previous = phases[(i + 31) % 32];
           const lamp = 16.5 + Math.max(0, i - 2) * 2;
           d.queue.writeBuffer(frame, 0, new Float32Array([...jitter, reveal ? Number(i < 39) : lamp, 0]));
@@ -182,6 +184,10 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           await read.mapAsync(GPUMapMode.READ);
           const pixels = new Float16Array(read.getMappedRange());
           let lit = 0, assessed = 0, vacated = 0, wrong = 0, maxError = 0, peak = 0;
+          let extraFilterPixels = 0;
+          const key = side * 100 + i;
+          const spatialNeutral = arm === 'selected-spatial'
+            ? new Uint8Array(side * side) : selectedSpatial.get(key);
           for (let k = 0; k < side * side; k++) {
             const r = pixels[4 * k], g = pixels[4 * k + 1], b = pixels[4 * k + 2];
             if (![r, g, b].every(Number.isFinite)) throw new Error('Non-finite TAAU readback');
@@ -193,15 +199,30 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
             } else {
               const x = (k % side + .5) * draw / side, y = (Math.floor(k / side) + .5) * draw / side;
               const distance = Math.hypot(x - lamp, y - 16.5);
-              // Union of each current shader tap's support, including its
-              // phase offset. Never require neutrality where a tap can see light.
+              // Test the authored light against the current raster's compact
+              // support, with jitter in raster rather than output pixels. Only
+              // a held depth step or corner can use a fourth filter tap.
               const px = Math.floor(x), py = Math.floor(y);
-              let inSupport = false;
-              for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+              const crossedEdge = (fixture.name === 'step' || fixture.name.endsWith('corner'))
+                && px - .5 - jitter[0] < 16.5 && px + 1.5 - jitter[0] > 16.5;
+              const sx0 = selected && crossedEdge ? Math.floor(x - .5 - px + jitter[0]) - 1 : -1;
+              const sy0 = selected && crossedEdge ? Math.floor(y - .5 - py + jitter[1]) - 1 : -1;
+              const count = selected && crossedEdge ? 4 : 3;
+              let inSupport = false, inThree = false;
+              for (let dy = sy0; dy < sy0 + count; dy++) for (let dx = sx0; dx < sx0 + count; dx++) {
+                const rx = px + dx + .5 - jitter[0], ry = py + dy + .5 - jitter[1];
+                if (Math.abs(rx - x) >= 2 || Math.abs(ry - y) >= 2) continue;
                 const sx = Math.max(0, Math.min(31, px + dx)) + .5 - jitter[0];
                 const sy = Math.max(0, Math.min(31, py + dy)) + .5 - jitter[1];
-                inSupport ||= Math.hypot(sx - lamp, sy - 16.5) < 8;
+                const supported = Math.hypot(sx - lamp, sy - 16.5) < 8;
+                inSupport ||= supported;
+                inThree ||= supported && Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
               }
+              if (arm === 'selected-spatial') spatialNeutral[k] = Number(err <= .00015);
+              if (inSupport && !inThree) extraFilterPixels++;
+              // Even inside the wider analytic bound, a current-only
+              // neutral readback can rule out a visible spatial contribution.
+              if (arm === 'selected' && !inThree && spatialNeutral[k]) inSupport = false;
               if (distance < 3) { peak = Math.max(peak, err); if (err > .20) lit++; }
               if (distance < 7) everLit[k] = 1;
               if (!inSupport) { assessed++; vacated += everLit[k]; }
@@ -210,18 +231,19 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
             if (!reveal || i >= 39) { maxError = Math.max(maxError, err); if (err > .001) wrong++; }
           }
           read.unmap();
+          if (arm === 'selected-spatial') selectedSpatial.set(key, spatialNeutral);
           let depth;
           if (postDepth) {
             await postDepth.mapAsync(GPUMapMode.READ);
             depth = Array.from(new Float32Array(postDepth.getMappedRange()));
             postDepth.unmap();
           }
-          frames.push({ i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth });
+          frames.push({ i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth, extraFilterPixels });
         }
         const check = (condition, name) => { if (!condition) failures.push(`${fixture.name}/${side}/${arm}: ${name}`); };
         check(frames.length === reset + 1 && !frames[reset].valid && frames[reset].wrong === 0,
           'missing sequence or non-current forced-reset control');
-        check(frames.slice(1, reset).every(f => f.valid === (arm !== 'spatial')), 'history admission differs from the arm');
+        check(frames.slice(1, reset).every(f => f.valid === useHistory), 'history admission differs from the arm');
         if (reveal) {
           check(new Set(frames.slice(0, 39).map(f => f.jitter.join(','))).size === 32
             && frames.slice(0, 39).every(f => f.lit > 0), 'foreground or jitter warmup missing');

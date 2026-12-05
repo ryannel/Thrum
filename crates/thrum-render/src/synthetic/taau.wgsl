@@ -97,6 +97,15 @@ fn history_round(value: f32, seed: u32) -> f32 {
     let random = f32(hash >> 8u)*(1.0/16777216.0);
     return select(lower,upper,random < (bounded_value-lower)/(upper-lower));
 }
+fn median3(v: vec3<f32>) -> f32 {
+    return max(min(v.x,v.y),min(max(v.x,v.y),v.z));
+}
+fn median9(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> f32 {
+    let mins = vec3(min(a.x,min(a.y,a.z)),min(b.x,min(b.y,b.z)),min(c.x,min(c.y,c.z)));
+    let maxes = vec3(max(a.x,max(a.y,a.z)),max(b.x,max(b.y,b.z)),max(c.x,max(c.y,c.z)));
+    return median3(vec3(max(mins.x,max(mins.y,mins.z)),
+        median3(vec3(median3(a),median3(b),median3(c))),min(maxes.x,min(maxes.y,maxes.z))));
+}
 fn world_at(p: vec2<i32>, depth_value: f32) -> vec4<f32> {
     let uv = (vec2<f32>(p)+vec2(0.5)-params.jitter.xy)/params.state.zw;
     let world_h = params.inverse*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),depth_value,1.0);
@@ -106,7 +115,9 @@ fn world_at(p: vec2<i32>, depth_value: f32) -> vec4<f32> {
 // The selected pass uses the existing colour-history allocation in two modes.
 // Positive alpha tags homogeneous colour with the surface's logarithmic
 // depth (zero denotes sky). Negative alpha tags coverage, not colour: RG
-// then holds the two layer depths. Never interpolate between these modes.
+// contains the two layer depths, B contains their independent luminance
+// ratios, and alpha contains the foreground fraction. Invalid mixed taps
+// have alpha -3. Never interpolate metadata with the homogeneous colour.
 fn depth_tag(z: f32) -> f32 {
     return select(0.0,log2(max(z,1e-9))+32.0,z > 0.0);
 }
@@ -115,21 +126,39 @@ fn matches_depth(tag: f32, expected: f32) -> bool {
     // Compare in view units, allowing error from the fp16 logarithmic tag.
     return abs(exp2(tag-32.0)-expected) <= max(0.01,0.025*expected);
 }
+// Positive cubic B-spline. Use complete support at held opaque edges.
+fn coverage_filter(distance: f32) -> f32 {
+    let x = abs(distance);
+    if x < 1.0 { return (4.0-6.0*x*x+3.0*x*x*x)/6.0; }
+    let tail = max(0.0,2.0-x);
+    return tail*tail*tail/6.0;
+}
 fn history_position(p: vec2<f32>, extent: vec2<u32>) -> bool {
     return all(p >= vec2(0.0)) && all(p <= vec2<f32>(extent)-1.0);
 }
-fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec2<f32> {
-    if !history_position(p,extent) { return vec2(0.0); }
+// Two seven-bit log-luminance ratios fit in a positive normal fp16 payload
+// (bit patterns 0x2000..0x5fff). Decode before gathering. The current anchor
+// and per-layer bounds, rather than this ratio, set absolute radiance.
+fn pack_ratio(relative: vec2<f32>) -> f32 {
+    let code = vec2<u32>(clamp(round(64.0+16.0*log2(max(relative,vec2(0.00001)))),vec2(0.0),vec2(127.0)));
+    return unpack2x16float(8192u+code.x+128u*code.y).x;
+}
+fn unpack_ratio(value: f32) -> vec2<f32> {
+    let code = (pack2x16float(vec2(value,0.0)) & 65535u)-8192u;
+    return exp2((vec2<f32>(vec2(code & 127u,code >> 7u))-64.0)/16.0);
+}
+fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f32> {
+    if !history_position(p,extent) { return vec4(0.0); }
     let base = vec2<i32>(floor(p));
     let f = fract(p);
-    var amount = vec2(0.0);
+    var amount = vec4(0.0);
     for (var y = 0; y <= 1; y++) {
         for (var x = 0; x <= 1; x++) {
             let at = base+vec2(x,y);
             let tap = textureLoad(history,bounded(at,extent),0);
-            if tap.a < 0.0 && matches_depth(tap.r,expected.x) && matches_depth(tap.g,expected.y) {
+            if tap.a <= -1.0 && tap.a >= -2.0 && matches_depth(tap.r,expected.x) && matches_depth(tap.g,expected.y) {
                 let w = mix(1.0-f.x,f.x,f32(x))*mix(1.0-f.y,f.y,f32(y));
-                amount += w*vec2(clamp(-tap.a-1.0,0.0,1.0),1.0);
+                amount += w*vec4(clamp(-tap.a-1.0,0.0,1.0),1.0,unpack_ratio(tap.b));
             }
         }
     }
@@ -212,7 +241,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             if STATIONARY_COVERAGE != 0u {
                 let index = (y+1)*3+x+1;
                 local_colour[index] = sample;
-                local_weights[index] = max(0.0,filter_weight);
+                let d = abs(offset);
+                local_weights[index] = max(0.0,1.55-d.x)*max(0.0,1.55-d.y);
                 local_depth[y+1][x+1] = z;
             }
         }
@@ -257,43 +287,106 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let opaque_edge = STATIONARY_COVERAGE != 0u && !has_sky_tap
         && curved_depth(local_depth[0],local_depth[1],local_depth[2],front,p,extent);
     if opaque_edge {
-        let near_world = world_at(nearest,front);
-        let far_world = world_at(furthest,back);
+        // A held undersampled edge needs all four samples in each axis of
+        // the positive filter. Reuse the neighbourhood already loaded for
+        // clipping, then complete the fractional-phase support. Carry no
+        // coverage across a newly exposed footprint with no matching layer.
+        let widen = params.state.y != 0.0;
+        var edge_near = nearest;
+        var edge_far = furthest;
+        var edge_front = front;
+        var edge_back = back;
+        var taps: array<vec4<f32>,16>;
+        var tap_weights: array<f32,16>;
+        var anchor_samples: array<vec3<f32>,3>;
+        let phase = params.jitter.xy+phase_offset;
+        let lo = select(vec2(-1),vec2<i32>(floor(phase))-1,widen);
+        var edge_sky = false;
+        for (var y = 0; y < 4; y++) {
+            for (var x = 0; x < 4; x++) {
+                let r = vec2(x,y)+lo;
+                let i = y*4+x;
+                let distance = vec2<f32>(r)-phase;
+                if !widen && (x == 3 || y == 3) { continue; }
+                let w = select(0.0,coverage_filter(distance.x)*coverage_filter(distance.y),widen);
+                if all(r >= vec2(-1)) && all(r <= vec2(1)) {
+                    let k = (r.y+1)*3+r.x+1;
+                    taps[i] = vec4(local_colour[k],local_depth[r.y+1][r.x+1]);
+                    tap_weights[i] = select(local_weights[k],w,widen);
+                    anchor_samples[r.y+1][r.x+1] = ycocg(local_colour[k]).x;
+                } else if w > 0.0 {
+                    let at = bounded(p+r,extent);
+                    let z = textureLoad(depth,at,0);
+                    taps[i] = vec4(textureLoad(colour,at,0).rgb,z);
+                    tap_weights[i] = w;
+                    edge_sky = edge_sky || z == 0.0;
+                    if z > edge_front { edge_front = z; edge_near = at; }
+                    if z < edge_back { edge_back = z; edge_far = at; }
+                }
+            }
+        }
+        let near_world = world_at(edge_near,edge_front);
+        let far_world = world_at(edge_far,edge_back);
         let depths = abs(vec2((params.view*near_world).z,(params.view*far_world).z));
-        // Split in reciprocal depth, which is linear on the draw grid.
-        // All radiance comes from current taps of the two supported layers.
         var f = vec4(0.0);
         var b = vec4(0.0);
-        let split = 0.5*(front+back);
-        for (var y = 0; y < 3; y++) {
-            for (var x = 0; x < 3; x++) {
-                let i = 3*y+x;
-                let w = local_weights[i];
-                let tap = w*vec4(local_colour[i],1.0);
-                if local_depth[y][x] > split { f += tap; } else { b += tap; }
+        let split = 0.5*(edge_front+edge_back);
+        var bounds = vec4(1e30,-1e30,1e30,-1e30);
+        for (var i = 0; i < 16; i++) {
+            let w = tap_weights[i];
+            if w > 0.0 {
+                let sample = taps[i].rgb;
+                let yy = ycocg(sample).x;
+                let tap = w*vec4(sample,1.0);
+                if taps[i].a > split {
+                    f += tap;
+                    bounds.x = min(bounds.x,yy);
+                    bounds.y = max(bounds.y,yy);
+                } else {
+                    b += tap;
+                    bounds.z = min(bounds.z,yy);
+                    bounds.w = max(bounds.w,yy);
+                }
             }
         }
         let current_fraction = f.a/max(f.a+b.a,1e-20);
         var fraction = current_fraction;
-        if f.a > 0.0 && b.a > 0.0 {
-            let background_velocity = textureLoad(motion,furthest,0).xy/render_per_output;
-            let foreground_velocity = velocity/render_per_output;
+        var ratio = vec2(1.0);
+        if f.a > 0.0 && b.a > 0.0 && !edge_sky {
+            let background_velocity = textureLoad(motion,edge_far,0).xy/render_per_output;
+            let foreground_velocity = textureLoad(motion,edge_near,0).xy/render_per_output;
             let disagreement = abs(background_velocity-foreground_velocity);
             // A single stored fraction is meaningful only if both layers
             // reproject to the same footprint and share valid visibility.
             let coherence = 1.0-smoothstep(0.125,0.5,max(disagreement.x,disagreement.y));
-            let invalid = max(disocclusion,max(textureLoad(reactive,nearest,0).r,textureLoad(reactive,furthest,0).r));
+            let invalid = max(disocclusion,max(textureLoad(reactive,edge_near,0).r,textureLoad(reactive,edge_far,0).r));
+            var old = vec4(0.0);
             if history_valid && params.state.y != 0.0 && coherence > 0.0 && invalid < 1.0 {
                 let predecessor = abs(vec2((params.previous_view*near_world).z,
                     (params.previous_view*far_world).z));
-                let old = layer_history(output_pixel+mix(background_velocity,foreground_velocity,current_fraction),
+                old = layer_history(output_pixel+mix(background_velocity,foreground_velocity,current_fraction),
                     predecessor,output_extent);
                 fraction = mix(current_fraction,old.x/max(old.y,1e-20),
                     nominal_history_weight*old.y*coherence*(1.0-invalid));
             }
-            resolved = mix(b.rgb/b.a,f.rgb/f.a,fraction);
+            let f_rgb = f.rgb/f.a;
+            let b_rgb = b.rgb/b.a;
+            let current_y = vec2(ycocg(f_rgb).x,ycocg(b_rgb).x);
+            let anchor = max(median9(anchor_samples[0],anchor_samples[1],anchor_samples[2]),0.001*luminance_scale);
+            // Coherent illumination changes follow this frame's anchor.
+            // Each validated surface clamps its own luminance independently,
+            // and chroma comes only from that surface's current taps.
+            let prior_y = clamp(anchor*old.zw/max(old.y,1e-20),bounds.xz,bounds.yw);
+            let y = mix(current_y,prior_y,0.95*old.y*coherence*(1.0-invalid));
+            ratio = y/anchor;
+            resolved = mix(max(vec3(0.0),b_rgb+vec3(y.y-current_y.y)),
+                max(vec3(0.0),f_rgb+vec3(y.x-current_y.x)),fraction);
+        } else {
+            // A coverage pair without two weighted contributors cannot
+            // supply prior radiance for either layer.
+            fraction = 2.0;
         }
-        retained = vec4(depth_tag(depths.x),depth_tag(depths.y),0.0,-1.0-fraction);
+        retained = vec4(depth_tag(depths.x),depth_tag(depths.y),pack_ratio(ratio),-1.0-fraction);
     } else {
         var rescaled = vec3(0.0);
         let storage_ratio = exposure.values.x/max(previous_exposure.values.x,1e-20);
