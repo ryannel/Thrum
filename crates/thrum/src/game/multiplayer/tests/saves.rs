@@ -23,16 +23,28 @@ struct Lobby;
 #[derive(Scene)]
 struct Arena;
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies rule parameters as value loans"
+)]
 fn capture(live: Res<'_, Live>) -> Checkpoint {
     Checkpoint(live.0)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies rule parameters as value loans"
+)]
 fn capture_rule(live: Res<'_, Live>, mut saving: Saving<'_>) {
     if live.0 == 40 {
         saving.request::<Checkpoint>(SLOT);
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK supplies frame parameters as value loans"
+)]
 fn screen(mut ui: Ui<'_>, saves: Saves<'_>, mut request: Request<'_>) {
     ui.top_left(|ui| {
         ui.text(if saves.can_save::<Checkpoint>() {
