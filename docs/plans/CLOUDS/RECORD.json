@@ -21,7 +21,12 @@
       "output": 2843,
       "turns": 1
     },
-    "at": "2026-12-04T19:33:23Z"
+    "at": "2026-12-04T19:33:23Z",
+    "items_owed": [
+      "WP37",
+      "WP38",
+      "WP39"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2722,12 +2727,12 @@
       }
     },
     "WP17": {
-      "definitions": "10c26f8f27cafdfba7149dff36b6af1d68f9e0c9d80e1698072067eb8074761f",
+      "definitions": "f5760fc447189aa35ac5f0026bac1e08b4dea0b2a50253faacab1bc93683435f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
       }
     },
     "WP18": {
@@ -3476,12 +3481,12 @@
       }
     },
     "WP27": {
-      "definitions": "a19d9d7f74c8acebf8587755528a1b73dff9b830e20325111418458a9ad5e7ab",
+      "definitions": "a52407c6eef4212a39ae57da9d3490d8e277f01931a27bec99550e03ff78733a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
       }
     },
     "WP28": {
@@ -3601,12 +3606,12 @@
       }
     },
     "WP29": {
-      "definitions": "49be8d6a5f80920235851f6da55e54e206e07134a4ed2a8659f899ecf65f56b0",
+      "definitions": "fe779776a071bb7291c20cfbcca05bec923fe3a4c7f519af0c031c03a441b520",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
       }
     },
     "WP30": {
@@ -3628,12 +3633,12 @@
       }
     },
     "WP32": {
-      "definitions": "3fe3387e86571ab2500728a0fa3781a9062fe4a54ea43a01e7b25f33cad90feb",
+      "definitions": "45b0cb504f577989f886f33bddee1cb6859e1ce94b3171066646d8743cbcda50",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
       }
     },
     "WP33": {
@@ -3670,6 +3675,33 @@
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
         "at": "2026-12-01T14:39:35Z"
+      }
+    },
+    "WP37": {
+      "definitions": "53dffc768b974d824de1e8cba8d6bf112d3a71063cb6692c24feb507d673b6b9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
+      }
+    },
+    "WP38": {
+      "definitions": "4ae719a035cfa745d5c27334e195ed7e9f7f97bafb7e4ab283ce56a8ae44263e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
+      }
+    },
+    "WP39": {
+      "definitions": "1c52be4ad11c054e303ee4a604aba37b93cdfba0302b5e9e9ee1827772856472",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
+        "at": "2026-12-05T13:26:23Z"
       }
     }
   },
@@ -3945,11 +3977,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-12-01T14:39:35Z"
+    },
+    {
+      "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the scene\". Their screenshot is .orchestrate/evidence/CLOUDS/owner-2026-12-05-clouds.png in the main checkout's working folder; look at it. What the lead sees in it: lumpy blobs built from visible square cells, a speckled dither/checker pattern across the body, soft mushy edges with no wisps or fine erosion, flat grey shading with no bright sunlit tops, silver lining or depth, and isolated floating puffs. The owner also reports the clouds moving up and down over time. CLOUDS is 22 of 35 work packages in, and the clouds are now on the forest valley showcase's critical path (docs/design/NEXT-GOAL-FOREST-SHOWCASE.md), where the bar is the whole look of shipped high-end games. Diagnose, from the running output, not from the plan: why the clouds look like this (resolution and sampling of the density field, missing detail/erosion noise, jitter left without temporal resolve, lighting model, anything else) and what makes them bob (camera-relative placement, weather/time oscillation, reprojection, or something else). Judge the module's current technique against the modern state of the art for real-time volumetric cloudscapes in shipped games, and choose the best approach for Thrum on Mac and Chrome, even if that replaces work already built. Re-plan CLOUDS so the next milestones visibly fix the look and the bobbing first, each ending in something the owner can look at in the running scene, with an agent-written visual inspection list (shipped-game bar, judged as a whole look; no target images). WP29 was paused for this; fold it in, change or replace it. If a fix needs a C4 contract change or an owner decision, leave a decides: human ask with your recommendation.",
+      "at": "2026-12-05T13:26:23Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T14:39:35Z"
+    "at": "2026-12-05T13:26:23Z"
   },
   "design_history": [
     {
