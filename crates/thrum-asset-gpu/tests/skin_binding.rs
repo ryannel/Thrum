@@ -151,7 +151,7 @@ fn refused(
                 stats.errors.last().expect("refusal").contains(reason),
                 "{:?}",
                 stats.errors
-            )
+            );
         })
     });
     let pixels = host.capture_pixels().expect("retained draw");
@@ -166,9 +166,11 @@ fn section(bytes: &[u8], tag: [u8; 4]) -> usize {
     let header_size = size_of::<ContainerHeader>();
     let header: ContainerHeader = bytemuck::pod_read_unaligned(&bytes[..header_size]);
     bytes[header_size..]
-        .chunks_exact(size_of::<Section>())
+        .as_chunks::<{ size_of::<Section>() }>()
+        .0
+        .iter()
         .take(header.section_count as usize)
-        .map(bytemuck::pod_read_unaligned::<Section>)
+        .map(|bytes| bytemuck::pod_read_unaligned::<Section>(bytes))
         .find(|section| section.tag == tag)
         .map(|section| usize::try_from(section.offset).expect("size"))
         .expect("fixture section")
@@ -194,7 +196,9 @@ fn publish_replacement(store: &AssetStore, good: Head, generation: u64, name: &s
     let key = ContentHash::of(name.as_bytes()).prefix_u64();
     let mut found = false;
     for record in manifest[start..]
-        .chunks_exact_mut(size_of::<ManifestRecord>())
+        .as_chunks_mut::<{ size_of::<ManifestRecord>() }>()
+        .0
+        .iter_mut()
         .take(info.entry_count as usize)
     {
         let mut entry: ManifestRecord = bytemuck::pod_read_unaligned(record);

@@ -191,10 +191,11 @@ def landscape():
     quad(-75, -3.1, 8.9, -.8, 0.0)
     quad(15.1, -3.1, 75, -.8, 0.0)
     gltf("floor",positions,indices,.38)
-    # A tessellated bank ledge with top at the reflected walk's contact height.
-    gltf("bank", [(-4,0,-3.12),(4,0,-3.12),(-4,3,-3.42),(4,3,-3.42),
-                  (-4,3,-6),(4,3,-6),(-4,0,-7),(4,0,-7)],
-         [0,1,2,2,1,3,2,3,4,4,3,5,4,5,6,6,5,7,0,2,4,0,4,6,1,7,5,1,5,3])
+    # The upper bank has an open ledge. Its solid riser is behind the hooves,
+    # leaving the sightline from the water to the passing animal clear.
+    gltf("bank", [(-4,0,-4.75),(4,0,-4.75),(-4,2.95,-4.65),(4,2.95,-4.65),
+                  (-4,3,-4.01),(4,3,-4.01),(-4,3,-7),(4,3,-7),(-4,0,-8),(4,0,-8)],
+         [0,1,2,2,1,3,4,5,6,6,5,7,6,7,8,8,7,9,0,2,6,0,6,8,1,9,7,1,7,3])
     # Tapered layered pine silhouette. Each layer has its own shoulder and overhang.
     positions, indices = [], []
     for y,r in [(0,.12),(1.2,.09),(1.0,1.05),(1.26,.94),(2.3,.24),(2.07,.75),
