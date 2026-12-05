@@ -4,6 +4,13 @@ mod history;
 mod sun;
 
 #[test]
+fn weather_lapse_rejects_stale_refresh_phases() {
+    assert!(weather_history_current(0.0, 4));
+    assert!(weather_history_current(1.0 / 30.0, 2));
+    assert!(!weather_history_current(60.0 / 30.0, 2));
+}
+
+#[test]
 fn sparse_view_admission_uses_layer_pixels() {
     let projection =
         glam::camera::rh::proj::directx::perspective_infinite_reverse(1.0, 16.0 / 9.0, 0.1);

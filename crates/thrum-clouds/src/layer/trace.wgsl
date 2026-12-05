@@ -197,8 +197,8 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         }
                     }
                     if daylight > 0.0 && sunlit {
-                        let depth = cloud_daylight_depth(point, world, material_footprint, at) + fog_depth;
-                        source = mix(source, cloud_daylight_source(solar, depth, column.yz), daylight);
+                        let depth = cloud_daylight_depth(point, world, material_footprint, at, transmission) + fog_depth;
+                        source = mix(source, cloud_daylight_source(solar, depth, upper_sigma), daylight);
                     }
                     radiance += detailed_sigma * source;
                 }

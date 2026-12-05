@@ -100,17 +100,27 @@ fn cloud_daylight_weight(sun_alignment: f32) -> f32 {
         * (1.0 - smoothstep(0.0, 0.20, cloud.bank_noise.w));
 }
 
-fn cloud_daylight_source(solar: vec3<f32>, depth: f32, vertical: vec2<f32>) -> vec3<f32> {
+fn cloud_daylight_source(solar: vec3<f32>, depth: f32, extinction: f32) -> vec3<f32> {
     // A compact approximation for daylight away from the narrow forward
-    // lobe. The fast term falls off at an exposed shoulder. The wide term
-    // gives a recessed billow softer light without flattening its shadow.
-    let response = 0.003 + 0.023 * exp(-0.085 * depth) + 0.052 * exp(-0.47 * depth);
-    return solar * response + 0.28 * cloud_ambient_light(vertical);
+    // lobe. The shorter band picks out exposed shoulders while successive
+    // scattering carries some light farther into the recessed billows.
+    let response = 0.0014 + 0.016 * exp(-0.027 * depth)
+        + 0.014 * exp(-0.12 * depth) + 0.042 * exp(-0.47 * depth);
+    // The local heaped form has no analytic deck column from which to
+    // estimate diffuse escape. Grade the sky fill by its material instead:
+    // denser cores are sheltered, and the thin fringe sees more sky.
+    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
+    let fill = mix(0.57, 0.11, smoothstep(0.035, 0.65, profile));
+    return solar * response + fill * (cloud_ambient[0].rgb + cloud_ambient[1].rgb);
 }
 
-fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> f32 {
+fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32,
+                        transmission: f32) -> f32 {
     let direction = mapping.path_border.xyz;
-    let local = 1.0 - smoothstep(16000.0, 26000.0, distance);
+    // Deep samples have very little weight in the final picture. Use
+    // shorter refinement there and rely on the same cached tail.
+    let local = (1.0 - smoothstep(16000.0, 26000.0, distance))
+        * smoothstep(0.025, 0.12, transmission);
     let extent = max(0.0, cloud.heights.y - point.y) / direction.y;
     let front = cloud_daylight_path(point, direction, local * extent, footprint);
     // Both integrals meet at one endpoint on the same Sun ray.

@@ -120,6 +120,7 @@ pub(crate) struct Uniform {
 #[derive(Clone, Copy)]
 struct LayerSample {
     travel: [f64; 2],
+    weather_time: f64,
     coverage_and_kind: [u32; 2],
     environment: thrum_render::atmosphere::EnvironmentEpoch,
     history_valid: bool,
@@ -415,11 +416,18 @@ impl Layer {
             || active_extent.iter().any(|&side| side < stride)
             || (unreliable_sparse_trace && !sparse_stops);
         self.trace_stride = if full_trace { 1 } else { stride };
+        let weather_time = state.time();
+        let history_current = !sparse_stops
+            || self.committed.is_some_and(|old| {
+                weather_history_current(weather_time - old.weather_time, stride)
+            });
+        let history_valid = !reset && history_current;
         self.pending = (!frame.time.capture).then_some(LayerSample {
             travel,
+            weather_time,
             coverage_and_kind,
             environment: environment.epoch,
-            history_valid: !reset,
+            history_valid,
             raster: frame.view_proj,
             trace_stride: self.trace_stride,
             active_extent,
@@ -464,7 +472,7 @@ impl Layer {
             sun_angular_radius: environment.true_sun.angular_radius_radians,
             render_extent: frame.render_extent,
             temporal: [
-                u32::from(!reset && !frame.time.capture),
+                u32::from(history_valid && !frame.time.capture),
                 self.ordinal % (stride * stride),
                 stride,
                 u32::from(full_trace),
@@ -688,6 +696,14 @@ impl Layer {
     clippy::cast_precision_loss,
     reason = "layer dimensions and the refresh stride are representable in f32"
 )]
+fn weather_history_current(weather_delta: f64, stride: u32) -> bool {
+    // At 1x a retained sample is normally only a few hundredths of a
+    // weather second old. During a lapse the same refresh lattice can
+    // interleave substantially different shapes. Reconstruct from the
+    // current lattice instead of carrying the old material through it.
+    weather_delta.abs() * f64::from((stride * stride).saturating_sub(1)) <= 0.75
+}
+
 fn view_crosses_refresh_block(
     inverse_raster: Mat4,
     previous_raster: Mat4,

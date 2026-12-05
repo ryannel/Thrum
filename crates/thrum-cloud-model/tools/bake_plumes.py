@@ -10,11 +10,15 @@ SIDE = 33
 # A shallow lower body ties crowns together without filling their upper saddles.
 BANKS = (
     (
-        ((0, .22, .00), (.86, .26, .60)),
-        ((-.41, .38, .05), (.43, .33, .49)),
-        ((.15, .41, -.15), (.49, .40, .46)),
-        ((.48, .29, .23), (.35, .23, .35)),
-        ((-.09, .32, .39), (.33, .23, .34)),
+        # A higher, narrow saddle connects two low shoulders. Their
+        # irregular feet break up the underside of a tall updraft.
+        ((-.05, .28, .00), (.68, .16, .50)),
+        ((-.43, .39, .04), (.37, .33, .41)),
+        ((.15, .49, -.16), (.38, .41, .42)),
+        ((.48, .29, .26), (.30, .23, .30)),
+        ((-.09, .35, .37), (.29, .25, .30)),
+        ((-.30, .22, -.19), (.24, .17, .24)),
+        ((.17, .23, .12), (.25, .17, .27)),
     ),
     (
         # Unequal updrafts, with a folded lower shoulder and a soft
