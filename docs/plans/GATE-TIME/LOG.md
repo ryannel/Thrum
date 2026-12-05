@@ -498,3 +498,10 @@
   401.287 s on the broad replay. The live collector was refreshed before cutover.
   [Runner proof](../../../.orchestrate/evidence/GATE-TIME/WP26/runner-proof.md) ·
   [Replay proof](../../../.orchestrate/evidence/GATE-TIME/WP26/qualification.md)
+
+- 2026-12-05 WP26 cutover. The live collector matched the enabling main push
+  `5f3f3de61` at 06:50:15 UTC and the configured check command. The new
+  window opened at zero counted landings and no gaps. The expiry fixture
+  reproduced its fourth-window audit, and the frozen post-WP25 record kept
+  19 counted rows, 11 above 300 s and the unresolved slot at `63330b8bc`.
+  [Window proof](../../../.orchestrate/evidence/GATE-TIME/WP26/window-proof.md)
