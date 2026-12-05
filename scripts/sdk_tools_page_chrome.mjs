@@ -30,6 +30,7 @@ async function wait(read, label, timeout = 20_000) {
     throw new Error(`Timed out waiting for ${label}`);
 }
 const json = (name, value) => fs.writeFile(path.join(output, name), JSON.stringify(value, null, 2));
+if (chrome) await json("browser-launch.json", {pid: chrome.pid, arguments: chrome.spawnargs});
 async function readFile(file) {
     return fs.readFile(file).catch(error => {
         if (error.code === "ENOENT") return null;

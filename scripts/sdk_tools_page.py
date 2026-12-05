@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the 2,000-entity tools-page proof on the Mac or Chrome."""
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import os
@@ -198,8 +199,12 @@ def proof(target, output, folder, keys_only, *, smoke=False):
             THRUM_CHROME_LOG=str(output / "chrome.log"),
         )
     launch_log = output / "game.log"
-    wake_display(log, sender)
-    with process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], folder, os.environ):
+    display_hold = nullcontext()
+    if target == "mac-metal":
+        wake_display(log, sender)
+        display_hold = process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())],
+                               folder, os.environ)
+    with display_hold:
         marker = game / "target/.thrum-tools"
         if keys_only:
             proof_key_bindings(tool, opener, game, env, output, log)
@@ -290,7 +295,7 @@ def main():
     args = parser.parse_args()
     if args.key_bindings_only and args.target != "mac-metal":
         parser.error("--key-bindings-only requires mac-metal")
-    output = args.output or EVIDENCE / args.target / time.strftime("%Y%m%d-%H%M%S")
+    output = (args.output or EVIDENCE / args.target / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=True)
     scratch = ROOT / "tmp/sdk-tools-page"
     scratch.mkdir(parents=True, exist_ok=True)
