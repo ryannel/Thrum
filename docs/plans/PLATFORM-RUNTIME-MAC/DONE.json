@@ -273,7 +273,7 @@
           "check": "python3 scripts/check_background_windows.py match",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/match/20261205-142323/adjudication.json",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/match/20261205-143234/result.json",
           "verdict": "",
           "review": ""
         },
