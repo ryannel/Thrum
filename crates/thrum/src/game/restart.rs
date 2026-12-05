@@ -88,7 +88,7 @@ impl Entry {
             Self::Match {
                 startup_slot: true,
                 ..
-            } | Self::Replay { headless: true, .. }
+            } | Self::Replay { .. }
         )
     }
 

@@ -36,7 +36,7 @@ mod input;
 pub(crate) mod multiplayer;
 #[cfg(feature = "multiplayer")]
 pub use multiplayer::{
-    Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+    HostPanel, Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
 };
 pub(crate) mod recording;
 pub use recording::Recording;
@@ -104,6 +104,10 @@ struct Description {
     lobby_start: Option<ValueRef>,
     #[cfg(feature = "multiplayer")]
     lobby_checkpoint: Option<multiplayer::lobby::Continue>,
+    #[cfg(feature = "multiplayer")]
+    lobby_setup: Option<multiplayer::lobby::SetupWire>,
+    #[cfg(feature = "multiplayer")]
+    lobby_selector: Option<multiplayer::lobby::SetupSelector>,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -226,6 +230,10 @@ impl Game {
             lobby_start: None,
             #[cfg(feature = "multiplayer")]
             lobby_checkpoint: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_setup: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_selector: None,
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
         })
@@ -306,7 +314,11 @@ impl Game {
             #[cfg(feature = "multiplayer")]
             lobby_start,
             #[cfg(feature = "multiplayer")]
-            lobby_checkpoint,
+            mut lobby_checkpoint,
+            #[cfg(feature = "multiplayer")]
+            lobby_setup,
+            #[cfg(feature = "multiplayer")]
+            lobby_selector,
             content,
             fixtures,
             settings,
@@ -322,6 +334,16 @@ impl Game {
                 "invalid tick rate",
                 "Use a positive tick rate of at most one billion ticks per second.",
             ));
+        }
+        #[cfg(feature = "multiplayer")]
+        if let Some(selector) = &lobby_selector {
+            selector.check(rules_module)?;
+            if lobby_setup.is_none_or(|wire| wire.kind != selector.setup.kind) {
+                return Err(Error::invalid(
+                    "Lobby",
+                    "the Start selector and host panel use different setup types",
+                ));
+            }
         }
         let scenes = scenes.into_iter().collect::<Result<Vec<_>>>()?;
         settings.into_iter().collect::<Result<()>>()?;
@@ -387,6 +409,7 @@ impl Game {
         let _ = &mut decoders;
         #[cfg(feature = "multiplayer")]
         if let Some(checkpoint) = &lobby_checkpoint {
+            checkpoint.check(rules_module)?;
             checkpoint.register(&mut decoders, &mut columns);
         }
         let global = state.resources.types();
@@ -465,6 +488,16 @@ impl Game {
         runtime.set_execution_mode(ExecutionMode::Rayon);
         program.bind(&runtime);
         program.save_decoders = decoders;
+        #[cfg(feature = "multiplayer")]
+        {
+            program.lobby_setup = lobby_setup;
+        }
+        #[cfg(feature = "multiplayer")]
+        {
+            program.continue_scene = lobby_checkpoint
+                .as_mut()
+                .and_then(multiplayer::lobby::Continue::take_selector);
+        }
         state.presentation = visible;
         state.random_runs = program.rule_names.run_counters();
         state.input.clone_from(&program.input);
@@ -546,6 +579,8 @@ impl Game {
             match_screen: None,
             #[cfg(feature = "multiplayer")]
             lobby_start,
+            #[cfg(feature = "multiplayer")]
+            lobby_selector,
             #[cfg(feature = "dev")]
             dev_link: None,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
@@ -822,6 +857,8 @@ pub struct TestGame {
     match_screen: Option<multiplayer::MatchScreen>,
     #[cfg(feature = "multiplayer")]
     lobby_start: Option<ValueRef>,
+    #[cfg(feature = "multiplayer")]
+    lobby_selector: Option<multiplayer::lobby::SetupSelector>,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]

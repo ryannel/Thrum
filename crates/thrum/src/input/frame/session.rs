@@ -17,7 +17,8 @@ const PAUSE: u32 = 2;
 const LOBBY_START: u32 = 3;
 const LOBBY_READY: u32 = 4;
 const LOBBY_CONTINUE: u32 = 5;
-const FIRST_COMMAND: u32 = 6;
+const LOBBY_SETUP: u32 = 6;
+const FIRST_COMMAND: u32 = 7;
 const RADIX: u64 = 65_535;
 const AXIS_MAX: i32 = 32_767;
 const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
@@ -37,6 +38,7 @@ impl PartialEq for Sample {
 
 pub(crate) struct Wire {
     commands: Vec<crate::runtime::DecodeValue>,
+    setup: Option<crate::game::multiplayer::lobby::SetupWire>,
     content: Arc<crate::content::Catalog>,
 }
 
@@ -49,6 +51,7 @@ impl Wire {
                 .map(|(_, decode)| *decode)
                 .collect(),
             content: Arc::clone(&program.content),
+            setup: program.lobby_setup,
         }
     }
 }
@@ -78,6 +81,13 @@ impl ActionWire<Sample> for Wire {
             PAUSE if matches!(view.payload, [0 | 1]) => None,
             LOBBY_START | LOBBY_CONTINUE if view.payload.is_empty() => None,
             LOBBY_READY if matches!(view.payload, [0 | 1]) => None,
+            LOBBY_SETUP => {
+                let decoder = self.setup.ok_or(InputCodecError::InvalidAction)?.decode;
+                Some(
+                    decoder(view.payload, &self.content)
+                        .map_err(|_| InputCodecError::InvalidAction)?,
+                )
+            }
             schema if schema >= FIRST_COMMAND => {
                 let index = usize::try_from(schema - FIRST_COMMAND)
                     .map_err(|_| InputCodecError::InvalidAction)?;
@@ -131,6 +141,24 @@ impl Sample {
 
     pub(crate) fn admits_ready(&self) -> Option<bool> {
         (self.schema == LOBBY_READY).then(|| self.bytes.as_slice() == [1])
+    }
+
+    pub(crate) fn lobby_setup(setup: &dyn crate::runtime::Value) -> Option<Self> {
+        let mut bytes = thrum_core::profile::StateBytes::new(ACTION_BYTES);
+        bytes.record(|digest| setup.encode_value(digest));
+        Some(Self {
+            schema: LOBBY_SETUP,
+            bytes: SmallVec::from_vec(bytes.into_bytes()?),
+            value: Some(Arc::from(setup.copy_box())),
+        })
+    }
+
+    pub(crate) fn admitted_setup(&self) -> Option<&crate::runtime::ValueRef> {
+        if self.schema == LOBBY_SETUP {
+            self.value.as_ref()
+        } else {
+            None
+        }
     }
 
     pub(crate) fn lobby_continue() -> Self {
@@ -258,6 +286,7 @@ mod tests {
     fn sampled_only() -> Wire {
         Wire {
             commands: Vec::new(),
+            setup: None,
             content: Arc::default(),
         }
     }

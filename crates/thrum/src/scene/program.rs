@@ -42,6 +42,10 @@ pub(crate) struct Program {
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
     pub(crate) save_decoders: Vec<crate::game::save::Decoder>,
     #[cfg(feature = "multiplayer")]
+    pub(crate) continue_scene: Option<crate::game::multiplayer::lobby::Selector>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) lobby_setup: Option<crate::game::multiplayer::lobby::SetupWire>,
+    #[cfg(feature = "multiplayer")]
     pub(crate) image_readers: crate::runtime::image::ValueReaders,
     pub(crate) command_readers: Vec<(&'static str, crate::runtime::DecodeValue)>,
     pub(crate) input: crate::input::frame::Maps,
@@ -596,6 +600,10 @@ impl Program {
                 #[cfg(feature = "multiplayer")]
                 image_readers,
                 save_decoders: Vec::new(),
+                #[cfg(feature = "multiplayer")]
+                continue_scene: None,
+                #[cfg(feature = "multiplayer")]
+                lobby_setup: None,
                 slots,
                 scenes,
                 columns,
@@ -1355,15 +1363,6 @@ impl Program {
     }
 
     fn admit_restore(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
-        #[cfg(feature = "multiplayer")]
-        if authority.inputs.lobby_continue {
-            let restored = crate::game::multiplayer::lobby::read_checkpoint(
-                authority,
-                call.candidate,
-                call.tick,
-            )?;
-            call.candidate.restored = Some(restored);
-        }
         if authority.inputs.cancel_restore {
             call.candidate.state.restoring = None;
         }
@@ -1420,7 +1419,26 @@ impl Program {
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         self.admit_restore(authority, call)?;
         let has_roster_edits = !authority.inputs.roster.is_empty();
-        if let Some(request) = &authority.inputs.scene {
+        #[cfg(feature = "multiplayer")]
+        let continued = if authority.inputs.lobby_continue {
+            let restored = crate::game::multiplayer::lobby::read_checkpoint(
+                authority,
+                call.candidate,
+                call.tick,
+            )?;
+            let scene = self
+                .continue_scene
+                .as_ref()
+                .map(|selector| selector.pick(&restored))
+                .transpose()?;
+            call.candidate.restored = Some(restored);
+            scene
+        } else {
+            None
+        };
+        #[cfg(not(feature = "multiplayer"))]
+        let continued: Option<crate::runtime::ValueRef> = None;
+        if let Some(request) = continued.as_ref().or(authority.inputs.scene.as_ref()) {
             let from = &self.scenes[call.candidate.state.scene];
             if !from.accepts.contains(&request.id()) {
                 return Err(Error::refused(

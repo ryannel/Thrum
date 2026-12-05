@@ -92,7 +92,7 @@
     "main-tier": {
       "version": 12,
       "files": {
-        ".config/long-tests.txt": 18,
+        ".config/long-tests.txt": 17,
         "crates/thrum-sea/tests/ambient_gpu.rs": 1,
         "crates/thrum-sea/tests/forward_cache_gpu.rs": 2,
         "crates/thrum-water-model/tests/shore_blend.rs": 1,

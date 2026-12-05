@@ -913,6 +913,7 @@ impl World {
         self.game.lock().expect("SDK world").dev_link.is_some()
     }
 
+    #[cfg(target_os = "macos")]
     pub(super) fn paused(&self) -> bool {
         self.game
             .lock()
@@ -1183,6 +1184,10 @@ impl FrameWorld for World {
                 #[cfg(all(feature = "dev", target_os = "macos"))]
                 DeviceEvent::OpenTools => game.dev_open_tools(),
                 DeviceEvent::Rewind(ticks) => {
+                    #[cfg(feature = "multiplayer")]
+                    if game.match_screen.is_some() {
+                        continue;
+                    }
                     game.rewind(ticks)
                         .map_err(|error| FrameError::World(error.to_string()))?;
                 }

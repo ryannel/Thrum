@@ -5,8 +5,6 @@ use thrum_core::{
 };
 use thrum_network::session::{Host, RosterEvents, SLOTS, Settings, World};
 
-#[cfg(test)]
-use super::Game;
 use super::Result;
 use crate::{
     Error, TestGame,
@@ -157,28 +155,6 @@ impl MatchWorld {
 
     pub(super) fn wire(&self) -> Wire {
         Wire::registered(&self.game.authority.program)
-    }
-
-    #[cfg(test)]
-    pub(super) fn headless(
-        game: Game,
-        identity: RuleSetIdentity,
-        seed: u64,
-        limit: usize,
-    ) -> Result<Self> {
-        game.check_multiplayer()?;
-        let value = (game.first)();
-        let game = game.start_with_entry(
-            value,
-            seed,
-            crate::game::DEFAULT_HISTORY,
-            &crate::game::restart::Entry::Match {
-                headless: true,
-                startup_slot: true,
-                test_content: None,
-            },
-        )?;
-        Ok(Self::new(game, identity, limit, Role::Headless))
     }
 
     pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {

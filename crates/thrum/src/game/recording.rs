@@ -283,6 +283,16 @@ impl Input {
                     return portable
                         .check(value.map_err(|why| Error::invalid(&portable.name, why))?);
                 }
+                #[cfg(feature = "multiplayer")]
+                if let Some(setup) = program
+                    .lobby_setup
+                    .filter(|setup| setup.name == portable.name)
+                {
+                    return portable.check(
+                        (setup.decode)(&portable.bytes, &program.content)
+                            .map_err(|why| Error::invalid(&portable.name, why))?,
+                    );
+                }
                 let setting = game
                     .shared_settings
                     .iter()

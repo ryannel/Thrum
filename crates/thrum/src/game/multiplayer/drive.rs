@@ -83,7 +83,9 @@ fn screen_orders(game: &mut TestGame) -> Result<Vec<Sample>> {
         orders.push(Sample::pause(pause));
     }
     game.lobby_orders(&mut orders);
-    if let Some(message) = game.screen.outbox.get_mut().pop_front() {
+    let tested = (!game.pending_commands.is_empty()).then(|| game.pending_commands.remove(0));
+    let screen = game.screen.outbox.get_mut().pop_front();
+    for message in tested.into_iter().chain(screen) {
         orders.push(
             Sample::command(&message, &game.authority.program).ok_or_else(|| {
                 Error::invalid(

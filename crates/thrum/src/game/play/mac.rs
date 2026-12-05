@@ -82,7 +82,7 @@ pub(super) fn launch(mut game: Game) -> Result {
         .expect("checked digest")
         .package();
     #[cfg(feature = "multiplayer")]
-    let backend = super::super::multiplayer::live::native_saves(package);
+    let backend = super::super::multiplayer::live::native_saves(package, options.slots.clone());
     #[cfg(not(feature = "multiplayer"))]
     let backend = std::env::home_dir()
         .map(|home| home.join("Library/Application Support/Thrum").join(package))
@@ -123,6 +123,23 @@ pub(super) fn launch(mut game: Game) -> Result {
     } else {
         game.test()?
     };
+    if let Some(tick) = options.replay_start {
+        if game.playback.is_none() {
+            return Err(Error::invalid(
+                "replay start",
+                "choose a recording before seeking",
+            ));
+        }
+        while game.committed_tick() < tick {
+            if game.playback.is_none() {
+                return Err(Error::invalid(
+                    "replay start",
+                    "the recording ends before that tick",
+                ));
+            }
+            game.replay_commit()?;
+        }
+    }
     assets.verify(&game)?;
     if let Some(path) = options.record {
         game.record_to_file(&path)?;
@@ -236,6 +253,8 @@ enum TableMode {
 struct LaunchOptions {
     #[cfg(feature = "multiplayer")]
     table: Option<TableMode>,
+    #[cfg(feature = "multiplayer")]
+    slots: Option<std::path::PathBuf>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
     #[cfg(feature = "dev")]
@@ -250,6 +269,7 @@ struct LaunchOptions {
     scene: Option<String>,
     record: Option<std::path::PathBuf>,
     replay: Option<std::path::PathBuf>,
+    replay_start: Option<u64>,
     shot: Option<std::path::PathBuf>,
     shot_witness: Option<std::path::PathBuf>,
     shot_size: Option<[u32; 2]>,
@@ -289,6 +309,8 @@ impl LaunchOptions {
                         )?,
                     ));
                 }
+                #[cfg(feature = "multiplayer")]
+                "--thrum-slot-directory" => options.slots = Some(value.into()),
                 #[cfg(feature = "ui")]
                 "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
                 "--thrum-proof-window" => options.proof_window = Some(value.into()),
@@ -308,6 +330,13 @@ impl LaunchOptions {
                 }
                 "--thrum-record" => options.record = Some(value.into()),
                 "--thrum-replay" => options.replay = Some(value.into()),
+                "--thrum-replay-start" => {
+                    options.replay_start = Some(value.to_string_lossy().parse().map_err(
+                        |why: std::num::ParseIntError| {
+                            Error::invalid("replay start", why.to_string())
+                        },
+                    )?);
+                }
                 "--thrum-entry-in" => options.entry_input = Some(value.into()),
                 "--thrum-entry-out" => options.entry_output = Some(value.into()),
                 "--thrum-fixed" => options.capture = Some(value.into()),

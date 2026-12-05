@@ -286,13 +286,14 @@ fn micros(now: Duration) -> u64 {
 }
 
 #[cfg(target_os = "macos")]
-pub(in crate::game) fn native_saves(package: &str) -> crate::save::Backend {
-    let folder = std::env::var_os("THRUM_SLOT_DIRECTORY")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::home_dir()
-                .map(|home| home.join("Library/Application Support/Thrum").join(package))
-        });
+pub(in crate::game) fn native_saves(
+    package: &str,
+    folder: Option<std::path::PathBuf>,
+) -> crate::save::Backend {
+    let folder = folder.or_else(|| {
+        std::env::home_dir()
+            .map(|home| home.join("Library/Application Support/Thrum").join(package))
+    });
     folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native)
 }
 
@@ -316,13 +317,14 @@ impl Game {
             .rules_module
             .expect("checked module")
             .package();
-        self.description.save_setup.backend = native_saves(package);
-        let address = std::env::var("THRUM_SERVE_ADDR").unwrap_or_else(|_| "127.0.0.1:0".into());
-        let address = address.parse().map_err(drive::link_error)?;
+        let options = ServeOptions::from_args(std::env::args_os().skip(1))?;
+        self.description.save_setup.backend = native_saves(package, options.slots);
+        let address = options.address;
         let game = self.start_live_match(false, true)?;
         let mut running = RunningGame::listen(game, identity, address, false)?;
         use std::io::Write as _;
-        let mut trace = std::env::var_os("THRUM_MATCH_TRACE")
+        let mut trace = options
+            .trace
             .map(std::fs::File::create)
             .transpose()
             .map_err(drive::link_error)?;
@@ -338,5 +340,43 @@ impl Game {
             }
             std::thread::sleep(Duration::from_millis(1));
         }
+    }
+}
+
+#[cfg(all(target_os = "macos", not(feature = "play")))]
+struct ServeOptions {
+    address: std::net::SocketAddr,
+    slots: Option<std::path::PathBuf>,
+    trace: Option<std::path::PathBuf>,
+}
+
+#[cfg(all(target_os = "macos", not(feature = "play")))]
+impl ServeOptions {
+    fn from_args(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Self> {
+        let mut options = Self {
+            address: std::net::SocketAddr::from(([127, 0, 0, 1], 0)),
+            slots: None,
+            trace: None,
+        };
+        while let Some(flag) = args.next() {
+            let flag = flag.to_string_lossy();
+            let value = args
+                .next()
+                .ok_or_else(|| Error::invalid(flag.as_ref(), "expected a value"))?;
+            match flag.as_ref() {
+                "--thrum-serve" => {
+                    options.address = value.to_string_lossy().parse().map_err(drive::link_error)?
+                }
+                "--thrum-slot-directory" => options.slots = Some(value.into()),
+                "--thrum-match-trace" => options.trace = Some(value.into()),
+                _ => {
+                    return Err(Error::invalid(
+                        flag.as_ref(),
+                        "unknown windowless launch option",
+                    ));
+                }
+            }
+        }
+        Ok(options)
     }
 }

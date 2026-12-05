@@ -179,3 +179,87 @@ fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
         assert!(table.digests_agree());
     }
 }
+
+#[derive(Actions)]
+struct Buttons {
+    #[bind(Key::Space)]
+    shoot: Button,
+}
+
+#[derive(Resource, Default)]
+struct Presses(u16);
+
+fn delayed_presses(mut total: ResMut<'_, Presses>, pressed: Inputs<'_, Buttons>) {
+    for (_, map) in pressed.iter() {
+        total.0 += u16::from(map.shoot.presses);
+    }
+}
+
+fn press_game() -> Game {
+    Game::new("Repeated input")
+        .multiplayer(Multiplayer::players(1..=4).pause(Pausing::Anyone))
+        .resource(Presses::default())
+        .scene(|scene: &mut Scene| scene.rules(delayed_presses))
+}
+
+fn lose_datagrams(table: &mut TestMatch, peer: Peer, lose: bool) {
+    table.peers[peer.0]
+        .carrier
+        .recondition(thrum_transport::memory::Conditioner {
+            delay_ms: 0,
+            jitter_ms: 0,
+            loss_ppm: if lose { 1_000_000 } else { 0 },
+            ..thrum_transport::memory::Conditioner::default()
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_late_press_and_one_across_neutral_are_each_admitted_once() {
+    let mut table = TestMatch::new(press_game).unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    table.step_for(seconds(1)).unwrap();
+    for (count, outage) in [(1, seconds(0.1)), (2, seconds(0.65))] {
+        lose_datagrams(&mut table, peer, true);
+        table.peer(peer).press(Buttons::SHOOT);
+        table.step_for(outage).unwrap();
+        assert_eq!(table.host().resource::<Presses>().unwrap().0, count - 1);
+        lose_datagrams(&mut table, peer, false);
+        table.step_for(seconds(1)).unwrap();
+        assert_eq!(table.host().resource::<Presses>().unwrap().0, count);
+        assert_eq!(table.peer(peer).resource::<Presses>().unwrap().0, count);
+        assert!(table.digests_agree());
+    }
+    println!("Late frame and neutral gap each delivered one press");
+}
+
+#[test]
+fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
+    let mut table = TestMatch::new(press_game).unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    table.step_for(seconds(1)).unwrap();
+    for _ in 0..5 {
+        table.peer(peer).press(Buttons::SHOOT);
+        table.step_for(seconds(0.2)).unwrap();
+    }
+    assert_eq!(table.host().resource::<Presses>().unwrap().0, 5);
+    table.host().pause();
+    table.step_for(seconds(0.4)).unwrap();
+    assert!(table.peer(peer).authority.state.paused());
+    lose_datagrams(&mut table, peer, true);
+    table.peer(peer).press(Buttons::SHOOT);
+    table.host().unpause();
+    table.step_for(seconds(0.65)).unwrap();
+    assert_eq!(table.host().resource::<Presses>().unwrap().0, 5);
+    lose_datagrams(&mut table, peer, false);
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(!table.peer(peer).authority.state.paused());
+    table.peer(peer).press(Buttons::SHOOT);
+    table.step_for(seconds(1)).unwrap();
+    assert_eq!(table.host().resource::<Presses>().unwrap().0, 6);
+    assert_eq!(table.peer(peer).resource::<Presses>().unwrap().0, 6);
+    assert!(table.digests_agree());
+    println!(
+        "Five presses before pause, five through the dropped frames, six after the next press"
+    );
+}

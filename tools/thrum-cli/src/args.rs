@@ -165,6 +165,23 @@ pub(crate) fn parse(
                     .extend(["--thrum-replay".into(), file.clone()]);
                 game.replay = Some(file.into());
             }
+            "--slot-directory" | "--match-trace"
+                if game.mode == Mode::Serve
+                    || (game.mode == Mode::Mac && flag == "--slot-directory") =>
+            {
+                game.game_args.extend([
+                    format!("--thrum{}", &flag[1..]),
+                    argument(&mut input, &option)?,
+                ]);
+            }
+            "--replay-start" if game.mode == Mode::Mac && game.replay.is_some() => {
+                let tick = argument(&mut input, &option)?;
+                if tick.parse::<u64>().is_err() {
+                    return Err("--replay-start expects a committed tick".into());
+                }
+                game.game_args
+                    .extend(["--thrum-replay-start".to_owned(), tick]);
+            }
             "--proof-window"
             | "--capture-fixed"
             | "--capture-realtime"

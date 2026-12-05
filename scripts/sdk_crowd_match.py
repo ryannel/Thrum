@@ -89,7 +89,8 @@ def windowed(tool, game, work, env, output, url):
         host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
         host_log = output / "window-host.log"
         host_log.unlink(missing_ok=True)
-        host = native_window(stack, tool, host_log, game, env, host_folder, "--host")
+        recording = work / "match.run"
+        host = native_window(stack, tool, host_log, game, env, host_folder, "--host", "--record", recording)
         ticket = announced(host, host_log, "Match ticket ")
         (output / "ticket.txt").write_text(ticket + "\n")
         host_ready = capture(host_folder, "lobby", host)
@@ -117,15 +118,28 @@ def windowed(tool, game, work, env, output, url):
         after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
         assert after[0][0] < before[0][0] and after[1][0] > before[1][0] and after[2][1] > before[2][1], (before, after)
         assert chrome.poll() in (None, 0)
-        native = capture(host_folder, "native-play", host)
-        # Preserve the actual mode reported by the active-window submission tap.
-        for file in ("native-play.json", "native-play.png"):
-            shutil.copyfile(host_folder / file, output / file)
         (output / "window-common.json").write_text(json.dumps(match, indent=2) + "\n")
         (output / "mac-host-trace.json").write_text(json.dumps(state_rows(host_folder), indent=2) + "\n")
         (output / "mac-peer-trace.json").write_text(json.dumps(state_rows(peer_folder), indent=2) + "\n")
-        if native.get("mode") != "fixed":
-            raise AssertionError("the active-window Mac submission is not a fixed-time T2 proof")
+        capture(host_folder, "native-play", host)
+        for file in ("native-play.json", "native-play.png"):
+            shutil.copyfile(host_folder / file, output / file)
+    selected = match[0]["commit_tick"]
+    fixed = work / "native-fixed"
+    plan = work / "native-fixed-plan.json"
+    plan.write_text(json.dumps({"frames": 5}))
+    run(output / "fixed-native.log", [tool, "run", "--mac", "--replay", recording, "--replay-start", str(selected - 2),
+              "--capture-fixed", fixed, "--capture-plan", plan], game, env)
+    evidence = read_json(fixed / "frames.json")
+    assert evidence["mode"] == "fixed" and "Apple M3 Max" in evidence["device"], evidence
+    frame = next(index for index, row in enumerate(evidence["world"])
+                 if row["commit_tick"] == selected and row["digest"] == match[0]["digest"])
+    picture = evidence["pictures"][frame]
+    assert picture["tick"] == selected, picture
+    shutil.copyfile(fixed / "frames.json", output / "native-fixed.json")
+    shutil.copyfile(fixed / picture["file"], output / "native-fixed.png")
+    shutil.copyfile(recording, output / "match.run")
+
 
 
 def newer_save(data):
@@ -153,11 +167,11 @@ def serve(tool, game, work, env, output, url):
         if name != "empty":
             (slots / "auto.save").write_bytes(save.read_bytes() if name == "saved" else newer_save(save.read_bytes()))
         tracefile = root / "authority.jsonl"
-        host_env = dict(env, THRUM_SLOT_DIRECTORY=str(slots), THRUM_MATCH_TRACE=str(tracefile))
+        host_env = env
         with ExitStack() as stack:
             host_log = proof / "windowless-host.log"
             host_log.unlink(missing_ok=True)
-            host = stack.enter_context(process(host_log, [tool, "serve"], game, host_env))
+            host = stack.enter_context(process(host_log, [tool, "serve", "--slot-directory", slots, "--match-trace", tracefile], game, host_env))
             ticket = announced(host, host_log, "Match ticket ")
             assert {"saved": "holding a valid checkpoint", "empty": "empty slot", "newer": "newer save version"}[name] in host_log.read_text()
             (proof / "match-config.json").write_text(json.dumps({"start": "KeyC" if name == "saved" else "KeyF", "defer": True}))
@@ -196,13 +210,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("template", "windowed", "serve"))
     mode = parser.parse_args().mode
-    scratch = ROOT / "tmp" / "wp5-proof"
-    scratch.mkdir(parents=True, exist_ok=True)
     output = EVIDENCE / mode
     output.mkdir(parents=True, exist_ok=True)
     (output / "pass.json").unlink(missing_ok=True)
     log = output / "run.log"
-    with tempfile.TemporaryDirectory(dir=scratch) as work:
+    with tempfile.TemporaryDirectory(prefix="thrum-wp5-") as work:
         work = Path(work)
         tool, revision, env, binding = installed(work, log)
         if binding:

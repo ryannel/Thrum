@@ -58,10 +58,26 @@ impl LobbyCheckpoint {
     }
 }
 
+type Choose = dyn Fn(&RestoredValue) -> Result<crate::runtime::ValueRef> + Send + Sync;
+
+pub(crate) struct Selector {
+    pub(crate) name: &'static str,
+    pub(crate) scene: std::any::TypeId,
+    named: bool,
+    choose: Box<Choose>,
+}
+
+impl Selector {
+    pub(crate) fn pick(&self, save: &RestoredValue) -> Result<crate::runtime::ValueRef> {
+        (self.choose)(save)
+    }
+}
+
 pub(in crate::game) struct Continue {
     slot: Slot,
     decoder: Decoder,
     columns: Vec<Column>,
+    pub(super) selector: Option<Selector>,
 }
 
 impl Continue {
@@ -72,7 +88,55 @@ impl Continue {
             slot,
             decoder: Decoder::of::<T>(),
             columns,
+            selector: None,
         }
+    }
+
+    pub(super) fn select<T, S, F>(slot: Slot, function: F) -> Self
+    where
+        T: SaveType,
+        S: crate::SceneType,
+        F: Fn(&T) -> S + Send + Sync + 'static,
+    {
+        let mut result = Self::of::<T>(slot);
+        result.selector = Some(Selector {
+            name: std::any::type_name::<F>(),
+            scene: std::any::TypeId::of::<S>(),
+            named: crate::rule::RuleIdentity::of::<F>().id().is_some(),
+            choose: Box::new(move |save| {
+                let typed = save.downcast_ref::<T>().ok_or_else(|| {
+                    crate::Error::invalid(
+                        "Continue",
+                        "checkpoint type differs from its scene selector",
+                    )
+                })?;
+                Ok(Arc::new(function(typed)))
+            }),
+        });
+        result
+    }
+
+    pub(in crate::game) fn check(&self, module: Option<crate::RulesModule>) -> Result {
+        self.slot.check()?;
+        if let Some(selector) = &self.selector {
+            let module = module.ok_or_else(|| {
+                crate::Error::invalid(selector.name, "continues_with needs a checked rules module")
+            })?;
+            module.check(selector.name, selector.named, "continues_with")?;
+        }
+        Ok(())
+    }
+
+    pub(in crate::game) fn take_selector(&mut self) -> Option<Selector> {
+        self.selector.take()
+    }
+
+    pub(in crate::game) fn manifest(&self) -> (&str, &str, Option<&str>) {
+        (
+            self.slot.name(),
+            self.decoder.name,
+            self.selector.as_ref().map(|selector| selector.name),
+        )
     }
 
     pub(in crate::game) fn register(&self, decoders: &mut Vec<Decoder>, columns: &mut Vec<Column>) {

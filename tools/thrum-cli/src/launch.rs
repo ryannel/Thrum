@@ -29,10 +29,13 @@ pub(crate) fn run(
     if command.mode == Mode::Serve {
         let executable = build(cargo, digest, Mode::Serve, false)?;
         let mut launch = Command::new(executable);
-        launch.current_dir(cargo.directory).env(
-            "THRUM_SERVE_ADDR",
-            command.bind.as_deref().unwrap_or("127.0.0.1:0"),
-        );
+        launch
+            .current_dir(cargo.directory)
+            .args([
+                "--thrum-serve",
+                command.bind.as_deref().unwrap_or("127.0.0.1:0"),
+            ])
+            .args(&command.game_args);
         cargo.assets.apply(&mut launch);
         let status = launch.status()?;
         return if status.success() {

@@ -1,8 +1,12 @@
 use std::{any::TypeId, sync::Arc};
 
+mod setup;
+pub use setup::HostPanel;
+pub(in crate::game) use setup::SetupSelector;
+pub(crate) use setup::SetupWire;
 mod checkpoint;
 pub(in crate::game) use checkpoint::Continue;
-pub(crate) use checkpoint::{LobbyCheckpoint, read_checkpoint};
+pub(crate) use checkpoint::{LobbyCheckpoint, Selector, read_checkpoint};
 
 use thrum_network::session::Refusal;
 
@@ -18,6 +22,8 @@ use crate::{Error, Players, Request, Scene, SceneType, Screen, TestGame, Ui, run
 #[derive(crate::Scene, Default)]
 pub struct Lobby;
 
+type PanelRegistration = Box<dyn FnOnce(&mut Scene<Lobby>) + Send>;
+
 /// The starting scene configuration for the SDK's standard lobby.
 ///
 /// ```
@@ -31,6 +37,9 @@ pub struct StandardLobby {
     start: Option<ValueRef>,
     ready: bool,
     checkpoint: Option<Continue>,
+    setup: Option<(SetupWire, ValueRef)>,
+    panel: Option<PanelRegistration>,
+    selector: Option<SetupSelector>,
 }
 
 impl Lobby {
@@ -67,6 +76,66 @@ impl StandardLobby {
         self
     }
 
+    /// Select the scene from a validated checkpoint using a named rule function.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Save)] struct Journey(u32);
+    /// #[derive(Scene)] struct Region(u32);
+    /// fn where_to(save: &Journey) -> Region { Region(save.0) }
+    /// let _lobby = Lobby::standard().continues_with(Slot::AUTO, where_to);
+    /// ```
+    pub fn continues_with<T, S, F>(mut self, slot: crate::Slot, select: F) -> Self
+    where
+        T: crate::SaveType,
+        S: SceneType,
+        F: Fn(&T) -> S + Send + Sync + 'static,
+    {
+        self.checkpoint = Some(Continue::select::<T, S, F>(slot, select));
+        self
+    }
+
+    /// Draw a panel whose changes are sent as the host's ordered setup choice.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Resource, Default)] struct Setup(u32);
+    /// fn panel(ui: &mut Ui<'_>, setup: &mut Setup) {
+    ///     if ui.button("Hard").clicked() { setup.0 = 2; }
+    /// }
+    /// let _lobby = Lobby::standard().host_panel(panel);
+    /// ```
+    pub fn host_panel<T, M>(mut self, panel: impl HostPanel<T, M> + Send + 'static) -> Self
+    where
+        T: crate::Resource + Default,
+    {
+        self.setup = Some((SetupWire::of::<T>(), Arc::new(T::default())));
+        self.panel = Some(Box::new(move |scene| panel.add_to(scene)));
+        self
+    }
+
+    /// Select the fresh starting scene from the lobby setup using a named rule function.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Resource, Default)] struct Setup(u32);
+    /// #[derive(Scene)] struct Arena(u32);
+    /// fn choose(setup: &Setup) -> Arena { Arena(setup.0) }
+    /// let _lobby = Lobby::standard().starts_with(choose);
+    /// ```
+    pub fn starts_with<T, S, F>(mut self, choose: F) -> Self
+    where
+        T: crate::Resource + Default,
+        S: SceneType,
+        F: Fn(&T) -> S + Send + Sync + 'static,
+    {
+        self.setup
+            .get_or_insert_with(|| (SetupWire::of::<T>(), Arc::new(T::default())));
+        self.selector = Some(SetupSelector::of::<T, S, F>(choose));
+        self.start = None;
+        self
+    }
+
     /// Choose the scene entered when play starts afresh.
     ///
     /// ```
@@ -76,6 +145,7 @@ impl StandardLobby {
     /// ```
     pub fn starts(mut self, scene: impl SceneType) -> Self {
         self.start = Some(Arc::new(scene));
+        self.selector = None;
         self
     }
 }
@@ -93,7 +163,14 @@ impl NewGame {
         let start = lobby.start;
         let ready = lobby.ready;
         let has_checkpoint = lobby.checkpoint.is_some();
+        let continued = lobby
+            .checkpoint
+            .as_ref()
+            .and_then(|save| save.selector.as_ref())
+            .map(|select| select.scene);
         let scene_start = start.clone();
+        let selected = lobby.selector.as_ref().map(|selector| selector.scene);
+        let panel = lobby.panel;
         let mut game = self.scene(move |scene: &mut Scene<Lobby>| {
             if let Some(start) = scene_start {
                 scene.accepts_id(start.id());
@@ -101,13 +178,27 @@ impl NewGame {
             if ready {
                 scene.resource(ReadyMarks::default());
             }
+            if let Some(scene_id) = continued {
+                scene.accepts_id(scene_id);
+            }
             if has_checkpoint {
                 scene.resource(LobbyCheckpoint::default());
             }
+            if let Some(scene_id) = selected {
+                scene.accepts_id(scene_id);
+            }
             scene.each_frame(picture);
+            if let Some(panel) = panel {
+                panel(scene);
+            }
         });
         game.description.lobby_start = start;
         game.description.lobby_checkpoint = lobby.checkpoint;
+        game.description.lobby_selector = lobby.selector;
+        if let Some((wire, default)) = lobby.setup {
+            game.description.resources.push(default);
+            game.description.lobby_setup = Some(wire);
+        }
         game
     }
 }
@@ -124,6 +215,8 @@ pub(super) struct Panel {
     ready_requested: Option<bool>,
     can_continue: bool,
     continue_requested: bool,
+    can_configure: bool,
+    setup_requested: Option<ValueRef>,
 }
 
 #[derive(crate::Resource, Default)]
@@ -253,7 +346,7 @@ impl TestGame {
         }
         let mut panel = self.screen.setting_clone::<Panel>().unwrap_or_default();
         panel.solo_start = if self.match_screen.is_none() {
-            self.lobby_start.clone()
+            self.choose_start(None)
         } else {
             None
         };
@@ -268,7 +361,11 @@ impl TestGame {
             .count();
         panel.local = self.match_screen.and_then(|_| self.my_player().ok());
         panel.ready = self.resource::<ReadyMarks>().ok();
-        panel.can_start = self.lobby_start.is_some()
+        panel.can_configure = self
+            .my_player()
+            .is_ok_and(|player| self.controls_lobby(player))
+            || self.match_screen.is_none();
+        panel.can_start = self.has_start()
             && here >= required
             && self
                 .my_player()
@@ -297,6 +394,11 @@ impl TestGame {
         };
         if let Some(ready) = panel.ready_requested.take() {
             orders.push(Sample::lobby_ready(ready));
+        }
+        if let Some(setup) = panel.setup_requested.take()
+            && let Some(order) = Sample::lobby_setup(setup.as_ref())
+        {
+            orders.push(order);
         }
         if std::mem::take(&mut panel.continue_requested) {
             orders.push(Sample::lobby_continue());
@@ -347,7 +449,7 @@ impl TestGame {
     }
 
     pub(super) fn controls_lobby(&self, player: crate::Player) -> bool {
-        if self.lobby_start.is_none() || !self.in_scene::<Lobby>() {
+        if !self.has_start() || !self.in_scene::<Lobby>() {
             return false;
         }
         if matches!(
@@ -363,7 +465,67 @@ impl TestGame {
         }
     }
 
-    pub(super) fn lobby_destination(&self, player: crate::Player) -> Option<ValueRef> {
+    fn choose_start(&self, input: Option<&crate::player::TickInputs>) -> Option<ValueRef> {
+        if let Some(selector) = &self.lobby_selector {
+            let kind = selector.setup.kind;
+            let state = &self.authority.state;
+            let staged = input
+                .and_then(|input| input.settings.iter().rev().find(|value| value.id() == kind))
+                .map(Arc::as_ref);
+            return selector.pick(staged.or_else(|| state.resources.value(kind))?);
+        }
+        self.lobby_start.clone()
+    }
+
+    fn has_start(&self) -> bool {
+        self.lobby_start.is_some() || self.lobby_selector.is_some()
+    }
+
+    /// Send a new host setup value through the lobby's ordered input path.
+    ///
+    /// # Errors
+    /// The local player does not control the lobby, or the value is invalid.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Resource)] struct Setup(u32);
+    /// fn edit(game: &mut TestGame) -> Result { game.set_setup(Setup(3)) }
+    /// ```
+    pub fn set_setup(&mut self, setup: impl crate::Resource) -> Result {
+        let player = self.my_player()?;
+        let wire = self
+            .authority
+            .program
+            .lobby_setup
+            .ok_or_else(|| Error::invalid("lobby setup", "the game has no setup"))?;
+        if !self.controls_lobby(player) || wire.kind != setup.id() {
+            return Err(Error::invalid(
+                "lobby setup",
+                "the local player or setup type does not match the lobby",
+            ));
+        }
+        self.authority
+            .program
+            .content
+            .check_value(&setup, || wire.name.to_owned())?;
+        crate::runtime::check_value(&setup)?;
+        if crate::input::frame::session::Sample::lobby_setup(&setup).is_none() {
+            return Err(Error::invalid(
+                wire.name,
+                "the lobby setup exceeds one ordered action",
+            ));
+        }
+        let mut panel = self.screen.setting_clone::<Panel>().unwrap_or_default();
+        panel.setup_requested = Some(Arc::new(setup));
+        self.screen.set_value(panel);
+        Ok(())
+    }
+
+    pub(super) fn lobby_destination(
+        &self,
+        player: crate::Player,
+        input: &crate::player::TickInputs,
+    ) -> Option<ValueRef> {
         if !self.controls_lobby(player) {
             return None;
         }
@@ -377,7 +539,7 @@ impl TestGame {
             .filter(|&player| players.status(player) == crate::PlayerStatus::Here)
             .count();
         (count >= required)
-            .then(|| self.lobby_start.clone())
+            .then(|| self.choose_start(Some(input)))
             .flatten()
     }
 }

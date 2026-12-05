@@ -173,7 +173,7 @@ fn a_guest_pause_preserves_the_clock_and_reads_the_queued_command_once_after_res
 #[test]
 fn a_windowless_recording_replays_without_creating_a_solo_player() {
     let settings = Settings::default();
-    let mut world = MatchWorld::headless(
+    let mut world = super::headless(
         game(),
         RuleSetIdentity([123; 32]),
         0,

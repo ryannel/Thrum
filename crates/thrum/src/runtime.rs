@@ -210,6 +210,13 @@ impl Resources {
         self.0.iter().filter(|slot| slot.active)
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn value(&self, kind: std::any::TypeId) -> Option<&dyn Value> {
+        self.active()
+            .find(|slot| slot.value.id() == kind)
+            .map(|slot| slot.value.as_ref())
+    }
+
     pub(crate) fn get<T: Data>(&self) -> Option<&T> {
         self.active()
             .find_map(|slot| slot.value.any().downcast_ref())

@@ -1,4 +1,4 @@
-use std::ops::RangeInclusive;
+use std::{ops::RangeInclusive, sync::Arc};
 
 use super::{Description, Game, NewGame};
 use crate::{Error, Result, Seconds, seconds};
@@ -12,7 +12,7 @@ pub(crate) mod lobby;
 mod world;
 
 pub use harness::{Link, Peer, TestMatch, TestMatchSetup};
-pub use lobby::{Lobby, StandardLobby};
+pub use lobby::{HostPanel, Lobby, StandardLobby};
 
 /// Which players may ask to pause a match.
 ///
@@ -305,6 +305,10 @@ impl super::TestGame {
                         }
                     } else if let Some(ready) = action.admits_ready() {
                         self.admit_ready(ready, entry.player, &mut input);
+                    } else if let Some(setup) = action.admitted_setup() {
+                        if self.controls_lobby(entry.player) {
+                            input.settings.push(Arc::clone(setup));
+                        }
                     } else if let Some(resume) = action.lobby_entry() {
                         if input.scene.is_none()
                             && (!resume
@@ -315,7 +319,7 @@ impl super::TestGame {
                                     .get::<lobby::LobbyCheckpoint>()
                                     .is_some_and(lobby::LobbyCheckpoint::held))
                         {
-                            input.scene = self.lobby_destination(entry.player);
+                            input.scene = self.lobby_destination(entry.player, &input);
                             input.lobby_continue = resume && input.scene.is_some();
                         }
                     } else if let Some(command) = action.admitted_command(entry.player) {
@@ -354,6 +358,32 @@ pub(super) mod tests {
     mod saves;
     pub(super) mod seats;
     use crate::prelude::*;
+
+    fn headless(
+        game: Game,
+        identity: thrum_core::sim::RuleSetIdentity,
+        seed: u64,
+        limit: usize,
+    ) -> Result<super::world::MatchWorld> {
+        game.check_multiplayer()?;
+        let value = (game.first)();
+        let game = game.start_with_entry(
+            value,
+            seed,
+            crate::game::DEFAULT_HISTORY,
+            &crate::game::restart::Entry::Match {
+                headless: true,
+                startup_slot: true,
+                test_content: None,
+            },
+        )?;
+        Ok(super::world::MatchWorld::new(
+            game,
+            identity,
+            limit,
+            super::world::Role::Headless,
+        ))
+    }
 
     fn client(
         world: super::world::MatchWorld,

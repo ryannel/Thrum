@@ -149,7 +149,7 @@ fn repairs_do_not_give_a_guest_the_hosts_saves_or_let_its_screen_restore() {
 
 #[test]
 fn a_windowless_host_has_no_solo_seat_but_rules_can_write_its_slot() {
-    let mut world = MatchWorld::headless(game(), IDENTITY, 0, limit()).unwrap();
+    let mut world = super::headless(game(), IDENTITY, 0, limit()).unwrap();
     assert_eq!(world.game.players().count(), 0);
     assert_eq!(world.game.count::<With<Transform2d>>(), 0);
     assert!(world.game.screen().has_text("Cannot save"));

@@ -29,6 +29,15 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
         super::lobby::validate(game, start.as_ref())?;
         hash.value(start.as_ref())?;
     }
+    if let Some(checkpoint) = &description.lobby_checkpoint {
+        let (slot, decoder, selector) = checkpoint.manifest();
+        hash.field(slot.as_bytes());
+        hash.field(decoder.as_bytes());
+        hash.field(selector.unwrap_or_default().as_bytes());
+    }
+    if let Some(selector) = &description.lobby_selector {
+        hash.field(selector.name.as_bytes());
+    }
     hash.number(description.resources.len());
     for value in &description.resources {
         hash.value(value.as_ref())?;
