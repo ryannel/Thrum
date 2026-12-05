@@ -21,7 +21,10 @@
       "output": 3306,
       "turns": 1
     },
-    "at": "2026-12-05T14:02:09Z"
+    "at": "2026-12-05T14:02:09Z",
+    "items_owed": [
+      "WP0"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -130,6 +133,15 @@
         "at": "2026-12-05T13:58:20Z"
       },
       "ends_stretch": true
+    },
+    "WP0": {
+      "definitions": "f15d9766cca30f836925c0235c33080bc7aa7fae3e0e9467ccf92e3ddf07153f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main-branch `workspace-tests` fails intermittently in thrum-matches (launcher::launcher_counts_bound_ports_and_reuses_an",
+        "at": "2026-12-05T16:49:11Z"
+      }
     }
   },
   "tasks": [
@@ -148,11 +160,15 @@
     {
       "task": "Revise MATCH-HOSTING's design for its outstanding design review (.orchestrate/evidence/MATCH-HOSTING/design-review.md); three reviews have asked for changes and the planner has not acted since. The module stays under the owner's hold and nothing will be built; the aim is an approved design, because its owed review currently stops every chained plan in the repository. Address each Must Fix finding, or where a finding needs an owner decision, leave a decides: human ask with your recommendation.",
       "at": "2026-12-05T13:58:20Z"
+    },
+    {
+      "task": "Main-branch `workspace-tests` fails intermittently in thrum-matches (launcher::launcher_counts_bound_ports_and_reuses_an_exited_hosts_port, launcher::longest_and_service_stop_force_hosts_that_ignore_eof, service::requests_reveal_only_a_live_code_for_the_same_build). All three panic at crates/thrum-matches/tests/fixture.rs:37 with `run folder: AlreadyExists`. Folder::new names its temp folder thrum-matches-<pid>-<counter>; runs killed by timeouts leave folders behind (139 were found and cleared by the lead), and a later test process that reuses a pid collides.\n\nPlan one small test-only fix work package: make the run folder collision-proof (unique per creation, e.g. the tempfile crate if already a permitted dev-dependency, or a create-new retry with a unique suffix) and remove it on drop, so killed runs no longer poison later ones. No product code changes. This is a main-branch health fix: MATCH-HOSTING feature work stays held (owner), but this fix WP should be buildable now.\n",
+      "at": "2026-12-05T16:49:11Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T13:58:20Z"
+    "at": "2026-12-05T16:49:11Z"
   },
   "design_history": [
     {
