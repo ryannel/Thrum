@@ -8,7 +8,7 @@ const START: f64 = 16.4 / 24.0;
 const WIND: [f64; 2] = [2.0, 0.0];
 
 pub(crate) fn weather(ground: &Arc<Ground>) -> Result<Weather, thrum_cloud_model::Error> {
-    let mut state = State::new(sky(0.0), 5.0, 0)?;
+    let mut state = State::new(sky(0.0), 12.0, 0)?;
     state.set_ground(crate::GroundWeather::Clear.targets().state()?);
     Weather::forest(state, Arc::clone(ground), START)
 }
@@ -33,9 +33,10 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
             Rate(DayRate::TimeLapse),
             Sky(Parameters {
                 kind: 0.47,
-                ..sky(0.34)
+                ..sky(0.44)
             }),
         ],
+        260 => &[Sky(sky(0.14))],
         288 => &[Rate(DayRate::Fastest)],
         320 => &[Sky(sky(0.0))],
         380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],

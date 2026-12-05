@@ -177,8 +177,9 @@ async function runCapture() {
   }
   if (!heldSetup) game.install_route(text);
   if (forestDay) {
-    game.forest_draw_scale();
-    record.forest_render_scale_percent = 67;
+    const scale = query.get('forest-scale') === '67' ? 67 : 100;
+    if (scale === 67) game.forest_draw_scale();
+    record.forest_render_scale_percent = scale;
   }
   if (heldSetup && atmosphere === 'off' && !chartProof) {
     game.set_time_of_day(witness === 'stars' ? 0 : 0.5);

@@ -171,29 +171,29 @@ pub(crate) fn for_content(
         vec![
             Fog {
                 liquid_water: match preset {
-                    _ if forest => 0.000_024,
+                    _ if forest => 0.000_043,
                     GroundWeather::DawnMist => 0.000_018,
                     GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
                     _ => 0.000_054,
                 },
                 droplet_radius: 10e-6,
                 depth: match preset {
-                    _ if forest => 44.0,
+                    _ if forest => 34.0,
                     GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => {
                         37.0
                     }
                     _ => 36.0,
                 },
                 depression: 12.0,
-                softness: 18.0,
+                softness: if forest { 13.0 } else { 18.0 },
                 // The forest route looks diagonally along local hollows.
                 // A finite drifting pocket lets the ridge emerge through
                 // the veil instead of filling the skyline at one height.
-                pooling: if forest { 0.46 } else { 1.0 },
+                pooling: if forest { 0.63 } else { 1.0 },
                 drifting: forest,
                 affinity: Affinity::Land,
                 centre: if forest { [-325.0, -235.0] } else { [0.0; 2] },
-                radius: if forest { [1100.0, 680.0] } else { [1.0; 2] },
+                radius: if forest { [900.0, 620.0] } else { [1.0; 2] },
                 noise: if forest { 0.5 } else { 0.18 },
                 noise_scale: 85.0,
                 radiative: true,

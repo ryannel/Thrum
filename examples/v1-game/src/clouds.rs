@@ -219,6 +219,13 @@ impl CloudSelection {
             config.weather.size = 128;
             config.weather.texels = vec![40.0, 120.0, 360.0, 900.0];
             config.sun.size = 96;
+            // Put the broken layer within view of the low western Sun.
+            // A shorter life exposes formation and breakup within one
+            // authored day without scaling its physical travel.
+            config.model.period = 80.0;
+            for ty in &mut config.types {
+                ty.base = 910.0;
+            }
         }
         if self == Self::Ground(GroundWeather::LowDeck) {
             config.model.pitch = 250.0;
