@@ -53,12 +53,12 @@
       "ends_stretch": true
     },
     "WP4": {
-      "definitions": "c410c665a78ac8ecf0c59bbad1d8ea2016c904d428512838454cc4fe29398fed",
+      "definitions": "b882d8593ed30e40d83bbaa9050b5e0d2c76f6c262e75ae1a4180cfabdad5ac6",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1",
-        "at": "2026-12-05T13:55:46Z"
+        "task": "FOREST-ASSETS WP4 (close spruce and distinct mid-distance crown) is Blocked: WP4.1 and WP4.2 need a close-spruce bough d",
+        "at": "2026-12-05T15:38:55Z"
       }
     }
   },
@@ -86,11 +86,15 @@
     {
       "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-05T13:55:46Z"
+    },
+    {
+      "task": "FOREST-ASSETS WP4 (close spruce and distinct mid-distance crown) is Blocked: WP4.1 and WP4.2 need a close-spruce bough design whose shaded undersides stay distinct where they overlap late in the walk, on both targets. Read .orchestrate/evidence/FOREST-ASSETS/WP4-handoff.md in /Users/ryannel/Workspace/thrum-forest-assets (branch build/forest-assets, 3627264ee) and its linked inspections.\n\nSeveral art experiments on this one cue have failed (crossed fan cards, alpha shell, needle count/brightness, scratch transmission). Stop iterating art blindly. Decide the route:\n- The bar is plausible shipped-game foliage at walking distance, not reference accuracy (owner, 17 Nov). If WP4.1/4.2 demand more separation than shipped high-end games show, rescope the items to that bar.\n- If the gap is a shading capability, assign it properly: modern shipped foliage separates overlapping boughs with baked per-vertex/per-texel ambient occlusion and bent or crown-shaped normals, plus a thickness/translucency channel lit by the foliage shader. Decide with VEGETATION's design whether that belongs in VEGETATION (renderer) or FOREST-ASSETS (authored channels), and order the work packages so FOREST-ASSETS isn't blocked on unowned shading.\n- Keep the independent woody lower fork experiment only if it is still the cheapest credible step.\nRevise the plan accordingly and leave WP4 buildable.\n",
+      "at": "2026-12-05T15:38:55Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T13:55:46Z"
+    "at": "2026-12-05T15:38:55Z"
   },
   "design_history": [
     {
