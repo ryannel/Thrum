@@ -1,8 +1,6 @@
 //! Guard the shared tone function at the Apple drawable's actual precision.
-#[path = "edr_transform/display_attachment.rs"]
 mod display_attachment;
 mod edr_sun;
-#[path = "edr_transform/sdr_sun.rs"]
 mod sdr_sun;
 
 use half::f16;
@@ -299,7 +297,7 @@ fn read_float_target(
 
     let source = format!(
         "const SDR_HIGHLIGHT_DETAIL: bool = true;\n{}\nconst WIDTH: u32 = {width}u;\n{}",
-        include_str!("../src/synthetic/display/neutral_highlights.wgsl"),
+        include_str!("../../src/synthetic/display/neutral_highlights.wgsl"),
         r"
 struct Sample {
     colour_and_headroom: vec4<f32>,

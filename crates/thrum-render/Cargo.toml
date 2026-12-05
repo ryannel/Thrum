@@ -331,7 +331,7 @@ path = "tests/sprite_edges.rs"
 # APPLE-PRESENTATION D6.2 invokes this target by name.
 [[test]]
 name = "edr_transform"
-path = "tests/edr_transform.rs"
+path = "tests/edr_transform/main.rs"
 
 
 # REVIEW-RENDER M5 invokes these targets by name.
