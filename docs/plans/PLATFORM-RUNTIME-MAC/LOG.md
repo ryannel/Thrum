@@ -247,3 +247,8 @@ loss after the present call. Times are relative to the measured arm's start.
   teardown after crashes and an actionable deferral when the private API is unavailable. The virtual
   display simulates refresh. Built-in ProMotion and smoothness sittings stay on the physical panel.
   [WP6 handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md)
+
+- 2026-12-05 Design review, Must Fix 1 on launcher death. WP6.5 now requires an outside observer
+  to identify a live game window before SIGKILL, verify the run's windows are gone while its display
+  ID is still listed, and then witness removal of that ID. Releasing the display first fails the
+  check even if every process exits within the timeout.

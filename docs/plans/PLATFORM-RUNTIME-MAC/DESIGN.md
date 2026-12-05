@@ -51,6 +51,9 @@ Tie the helper's lifetime to the launcher, including abrupt launcher death, for 
 whose only writer is the launcher. Drain the run's windowed children before releasing the display so
 their windows cannot migrate onto the owner's screen. A supervisor outside a killed process must be
 able to reap the run after failure. Confirm removal from the OS display list within a bounded wait.
+In the launcher SIGKILL case, an observer outside the run first identifies the live game window on
+the run's display. After the kill it verifies that the run's windows are gone across all displays
+while the OS still lists that display ID, then verifies that the ID disappears.
 Identify resources by run and native ID so cleanup preserves existing screens and concurrent runs.
 
 **Mac window.** Choose the policy before constructing the winit event loop. With the pinned winit 0.30.13,

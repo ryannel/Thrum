@@ -104,6 +104,8 @@ The [design](DESIGN.md#background-windows-for-automated-runs-wp6) covers the lau
   and smoothness sittings still select the built-in panel. Virtual-display timing is simulated.
 - WP6.4 covers only the client on the virtual display, then runs the full SESSION match on a fresh
   display and checks both peers' submissions.
-- WP6.5 observes display removal after completion, a game crash and abrupt launcher death, including
-  cleanup while another run owns a display. WP6.6 exercises an unavailable private API and verifies
-  that the tool reports the remedy before it opens any game window.
+- WP6.5 checks cleanup after completion, a game crash and abrupt launcher death, including cleanup
+  during a concurrent run. After launcher SIGKILL, the observer must see the run's windows disappear
+  before its virtual display does.
+- WP6.6 exercises an unavailable private API and verifies that the tool reports the remedy before
+  it opens any game window.
