@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-20 of 46 modules done · 20 in progress · 6 to come
+20 of 46 modules done · 21 in progress · 5 to come
 
 ### Needs you now
 
@@ -355,17 +355,17 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
-- Distant scatter stays steady in the held Chrome view (APPLE-PRESENTATION WP25): Not Started · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
+- Distant scatter stays steady in the held Chrome view (APPLE-PRESENTATION WP25): In Progress · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
 - A cooked placement can bind a shared rock detail normal map (CONTENT-LOOP WP11): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close (WATERS WP30): Ready for Review · [plan](WATERS/PLAN.md)
-- A fair bank grows over the ridge without bobbing (CLOUDS WP37): Not Started · [plan](CLOUDS/PLAN.md)
+- A fair bank grows over the ridge without bobbing (CLOUDS WP37): In Progress · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7): Not Started · [plan](PUDDLES/PLAN.md)
 - Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 - GAME-SDK WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed: Blocked: Needs Dependency: Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals. A planner adds it to the module that owns it
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): In Progress · [plan](ENVIRONMENT/PLAN.md)
 - See an articulated animal walk in a lit clearing (FAUNA WP1): Not Started · [plan](FAUNA/PLAN.md)
-- See a close spruce and a distinct mid-distance crown from the forest floor (FOREST-ASSETS WP4): Not Started · [plan](FOREST-ASSETS/PLAN.md)
+- See a close spruce and a distinct mid-distance crown from the forest floor (FOREST-ASSETS WP4): Ready for Review · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
@@ -460,7 +460,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A rule asks whether two 3D shapes touch, where a ray meets one and where a moving one is stopped, and gets the same answer on the Mac, in Chrome and on the iPhone simulator (SIM-3D WP1), 28 Nov · review `.orchestrate/evidence/SIM-3D/WP1-review.md` (cleared)
 - A .wav or .ogg is cooked into a sound or a music track, and music plays from its compressed form, loops from its loop point and cross-fades (AUDIO WP2), 28 Nov · review `.orchestrate/evidence/AUDIO/WP2-review.md` (cleared)
 - Sun shadows hold still as the Sun moves, start at the foot of what casts them, and thin out with distance with no line where they stop, on the Mac and in Chrome (ATMOSPHERE WP13), 28 Nov · review `.orchestrate/evidence/ATMOSPHERE/WP13-review.md` (cleared)
-- The engine draws, shades and answers for the new cloud form on the Mac and in Chrome, and the old form is gone (CLOUDS WP24), 28 Nov · review `.orchestrate/evidence/CLOUDS/WP24-review.md` (cleared)
 
 ## All modules
 
@@ -472,7 +471,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Waiting: On Dependency, CONTENT-LOOP:WP11 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24 and WP25 and ATMOSPHERE WP21 and WP22 for WP18 | Waiting: On Dependency, APPLE-PRESENTATION:WP25 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Waiting: On Dependency, ENVIRONMENT:WP2 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP25 of 28 · Not Started |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP25 of 28 · In Progress |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 | Done 5 Dec |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
@@ -482,7 +481,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP30 of 33 · Ready for Review |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
-| 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP37 of 39 · Not Started |
+| 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP37 of 39 · In Progress |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 13 · Blocked: Needs Context |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | WP7 of 8 · Not Started |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
@@ -510,5 +509,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, FOREST-ASSETS:WP4 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · Not Started |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP4 of 4 · Not Started |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP4 of 4 · Ready for Review |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
