@@ -377,7 +377,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A host refuses a new player at the game’s limit and keeps a returning player’s slot (SESSION WP9): Ready for Review · [plan](SESSION/PLAN.md)
 - Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 - ENVIRONMENT's design: Design Changes Requested · [design](ENVIRONMENT/DESIGN.md) · [plan](ENVIRONMENT/PLAN.md)
-- TERRAIN's design: Design Ready for Review · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
+- TERRAIN's design: Design Changes Requested · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
 - VEGETATION's design: Design Changes Requested · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
 - FAUNA's design: Design Changes Requested · [design](FAUNA/DESIGN.md) · [plan](FAUNA/PLAN.md)
 - FOREST-ASSETS's design: Design Ready for Review · [design](FOREST-ASSETS/DESIGN.md) · [plan](FOREST-ASSETS/PLAN.md)
@@ -526,7 +526,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Waiting: Held On Purpose |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | Design Changes Requested |
-| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3 and CONTENT-LOOP WP9, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Design Ready for Review |
+| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3 and CONTENT-LOOP WP9, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Design Changes Requested |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3 and CONTENT-LOOP WP9, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Design Changes Requested |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Design Changes Requested |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the first bank kit, FAUNA WP1 for the animal audition | Design Ready for Review |
