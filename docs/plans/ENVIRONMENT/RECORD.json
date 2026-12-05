@@ -26,7 +26,58 @@
   "work_packages": {
     "WP1": {
       "definitions": "d1f1f79959733827d64d0ba2e1d375e80758467e9dff071987a51d5ace30d4e1",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "447daf4f4b37ebe56503b28c3d741eb3610b93a7",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "pass",
+            "WP1.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Metal twilight sky breaks through the stationary ridgeline",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome twilight sky breaks through the stationary ridgeline",
+              "item": "WP1.2",
+              "repeat": false
+            },
+            {
+              "name": "Metal sunset cloud and valley mist lack visible depth",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome sunset cloud and valley mist lack visible depth",
+              "item": "WP1.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails the visual inspection on both targets. At dusk, bright gaps crawl along a stationary ridge, the main cloud changes colour with little visible relief, and the sunlit mist reads as a patch on the ground. The shadow turn, held sunset, midnight crossing and dawn jump work, and both clients agree on the committed world state.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 165779,
+            "cached": 12145536,
+            "output": 22448,
+            "turns": 1
+          },
+          "at": "2026-12-05T20:54:48Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Mus",
