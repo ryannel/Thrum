@@ -841,8 +841,8 @@
           "ask": "Is the visibility read through the lent operation `WATERS` WP16 built, once for each direct-Sun term, with no shadow map sampled by the water itself? If `RIVERS` or `WATERS` had already built it for the surface, was only the film's added?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
           "verdict": "",
           "review": ""
         },
