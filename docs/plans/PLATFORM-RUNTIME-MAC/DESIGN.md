@@ -27,8 +27,31 @@ opener keep their interactive defaults. Set the variable at the automation bound
 children and watch/restart launches inherit it. In AGENTS.md give builders and reviewers the one-command
 form, including ad hoc Cargo runs. Use orchestrate's existing role environment to apply the default to
 agent launches in this repository. Standalone check, capture and MCP game entry points apply it themselves
-even from a clean owner shell. For example, `THRUM_BACKGROUND=1 THRUM_DISPLAY='Thrum Capture' thrum run`
-uses an existing display of that name. Scope the default to the run. A user-wide environment change would affect playtests.
+even from a clean owner shell. For unattended native window checks and captures, the outermost repository
+tool creates the display and passes its unique name in `THRUM_DISPLAY`. Give ad hoc builder launches the
+same repository wrapper. Children, peers and watch restarts share their run's display. Existing offscreen
+captures and headless-only commands need no display.
+
+**Temporary virtual display.** The owner's decision on 5 December was “Tools make the hidden screen.”
+A short-lived repository test helper probes the private `CGVirtualDisplay` API at runtime and owns one
+extended, unmirrored display per run. It needs no installed app, driver, privileged service or owner setup.
+Keep its source, binary and private API references out of engine crates, SDK packages, games and exports.
+DeskPad demonstrates creating the display, applying a mode and obtaining its native display ID.
+[DeskPad display creation](https://github.com/Stengo/DeskPad/blob/main/DeskPad/Frontend/Screen/ScreenViewController.swift)
+
+Before spawning the game, wait for that ID and unique name in the live screen list. Keep the physical
+main display and its arrangement in place. Record the created ID and verify each game and controls
+window's actual screen against it on first show and after restart. A mismatch fails the proof.
+If the private API is absent or macOS refuses display creation/configuration, release any partial
+allocation and return a non-passing skipped/deferred result before opening game UI. Name the failed
+operation, macOS version and remedy (rerun on a macOS build supporting the helper, or update the
+repository helper for this version). A rendering or placement fault on a created display is a failure.
+
+Tie the helper's lifetime to the launcher, including abrupt launcher death, for example through a pipe
+whose only writer is the launcher. Drain the run's windowed children before releasing the display so
+their windows cannot migrate onto the owner's screen. A supervisor outside a killed process must be
+able to reap the run after failure. Confirm removal from the OS display list within a bounded wait.
+Identify resources by run and native ID so cleanup preserves existing screens and concurrent runs.
 
 **Mac window.** Choose the policy before constructing the winit event loop. With the pinned winit 0.30.13,
 use the macOS accessory activation policy (no Dock icon) and `with_activate_ignoring_other_apps(false)`.
@@ -46,27 +69,29 @@ engine-only captures on their existing offscreen paths. [AppKit window ordering]
 
 For the focus check, start the OS activation observer before the two games and register key-window
 notifications before creating their windows. Compare stacking using window numbers and a nonactivating
-witness. Overlap the launches in time while leaving drawable area for each game. Require a submitted
-frame from each so a permanently hidden or stalled shell cannot pass.
+witness on the virtual display. On the built-in panel, model a fully covered desktop with an opaque,
+input-ignoring test window spanning the panel behind the owner's work. Verify coverage from bounds
+and window order against a nonactivating physical-panel probe throughout the submission interval.
+Leave the owner's windows, keyboard focus, pointer and Space alone. Overlap the games on the
+virtual display with drawable area for both and require actual surface submissions from each.
 
 **Proofs that need window submissions.** macOS can suspend presentation when another window fully
-covers a game. On the selected screen, place proof windows behind the owner's work with room for
-each to draw. Once ordered, each native window reports its AppKit occlusion state to the launcher,
+covers a game. Place proof windows on the run's virtual display with room for each to draw.
+Once ordered, each native window reports its AppKit occlusion state to the launcher,
 independently of render callbacks. Admit the measured run when each required window is at least
 partly visible. For the Mac-to-Mac windowed match, check both peers before starting play and observe changes
 through the measured interval. [AppKit window occlusion](https://developer.apple.com/documentation/appkit/nswindow/occlusionstate-swift.property)
 
 If a required window is fully covered at admission or becomes fully covered during measurement,
 end the attempt, clean up its processes and return a nonzero deferred result naming the window,
-display and reason. Release the proof's resources so the ordinary command can be retried later on
-the same display when space is available. An existing extended display is another option.
+display and reason. Release the proof's resources, including its virtual display.
 A missing window, renderer fault or insufficient submissions on visible windows fails the check.
 Only the match validator can publish a passing match record.
 
-WP6.4 exercises the normal Mac-to-Mac match command on one display. An opaque, nonactivating test
-window ordered behind the owner's work covers a peer at launch. Check the deferral and window order,
-then remove only the test window. Run the exposed case when both peers have drawable area and retain
-the match validator's per-peer counts. If the desktop is still covered, the exposed case remains due.
+WP6.4 exercises the normal Mac-to-Mac match command twice. On the first run's virtual display an
+opaque, nonactivating test window covers only the client at launch. Verify the host can draw, the client
+defers before play, and both peers exit. Retry from the start on a fresh virtual display with drawable
+area for both peers. Retain the match validator's digests and per-peer submission counts.
 
 **Display selection.** In background mode, optional `THRUM_DISPLAY` accepts an exact macOS display name
 or a 1-based index into the current `NSScreen.screens` list. Use `localizedName` and the native display
@@ -75,7 +100,8 @@ Place within the selected screen's visible frame in AppKit points before first s
 left of or above the primary and at another backing scale. Qualification positions are relative to the
 chosen screen. Resolve once per launch, report the actual window screen ID, and on an unknown, ambiguous
 or out-of-range selector fail before showing a window and list the available numbers and names. Document
-how to see that list and select an existing extended BetterDisplay screen. Creating one is optional.
+how to see that list and explicitly select an existing screen. The repository wrapper always supplies
+the run's selector for its unattended windowed children.
 
 **Launch paths the shell alone cannot cover.**
 
@@ -102,7 +128,10 @@ how to see that list and select an existing extended BetterDisplay screen. Creat
 **Physical-display evidence.** Keep attended built-in ProMotion cadence, fullscreen/Spaces qualification
 and 1× panel smoothness sittings explicit in the operator docs. Those invocations deliberately use the
 interactive policy, clear the unattended display selector and verify the actual physical display before
-recording. A virtual display supplies simulated timing. It can prove window placement, rendering and
+recording. WP6.3 exercises the qualification preflight with the built-in ID and with the virtual ID:
+only the former is eligible. This check ends before recording. Label virtual-display run records with
+the display ID and simulated refresh timing.
+A virtual display can prove window placement, rendering and
 capture function. A 120 Hz setting on it cannot qualify the built-in panel's refresh or smoothness.
 
 ## Ownership and lifetime

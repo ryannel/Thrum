@@ -239,3 +239,11 @@ loss after the present call. Times are relative to the measured arm's start.
   reason. The exposed run owes the complete match and both frame counts. SESSION's design records
   that handoff. Took the activation suggestion because winit still issues the AppKit request with
   the flag set to false. [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)
+
+- 2026-12-05 Owner decision on blocked WP6: “Tools make the hidden screen.” At `6daeee81e` the
+  selector passed on the built-in panel and the non-key windows remained fully covered. WP6 now
+  gives each unattended native window check or capture its own temporary virtual display through
+  repository tooling. The revised proofs cover submission while the built-in panel is covered,
+  teardown after crashes and an actionable deferral when the private API is unavailable. The virtual
+  display simulates refresh. Built-in ProMotion and smoothness sittings stay on the physical panel.
+  [WP6 handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md)

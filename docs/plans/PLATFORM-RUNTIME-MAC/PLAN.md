@@ -92,7 +92,18 @@ release revision and ordinary configuration for WP8.6.
 
 ## WP6 Builders can run Thrum on a chosen display while the owner works
 
-Start with the overlapping native launches in WP6.1. Use the same launch policy for a direct game binary,
-SDK tools and repository checks. The [design](DESIGN.md#background-windows-for-automated-runs-wp6) names
-the launchers that bypass the shell. WP6.4 uses SESSION's windowed match command on the built-in
-display to prove both deferral under full coverage and a completed run with drawable area for each peer.
+Resume from the [builder handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md)
+at `6daeee81e`. Use the existing background policy and display selector. Repository tools create
+one temporary virtual display per unattended native window run and own its cleanup.
+The [design](DESIGN.md#background-windows-for-automated-runs-wp6) covers the launchers and failure cases.
+
+- WP6.1 proves two overlapping games stay nonactivating and submit on the virtual display while
+  the built-in panel is fully covered.
+- WP6.2 exercises the existing name and index selectors, invalid inputs and multi-screen layouts.
+- WP6.3 checks the normal launch, restart and capture paths, including SDK input. Physical refresh
+  and smoothness sittings still select the built-in panel. Virtual-display timing is simulated.
+- WP6.4 covers only the client on the virtual display, then runs the full SESSION match on a fresh
+  display and checks both peers' submissions.
+- WP6.5 observes display removal after completion, a game crash and abrupt launcher death, including
+  cleanup while another run owns a display. WP6.6 exercises an unavailable private API and verifies
+  that the tool reports the remedy before it opens any game window.
