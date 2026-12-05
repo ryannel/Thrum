@@ -293,9 +293,9 @@ fn apple_and_portable_share_one_detail_image_and_absence_costs_no_detail_upload(
             "one upload for the shared product"
         );
         println!(
-            "{profile:?}: {resident} detail bytes, {staged} padded copy bytes, no detail bytes on the default binding"
+            "{profile:?}: {resident} detail bytes, {staged} padded copy bytes, no detail bytes on the default binding\n{}",
+            product_report(fixture.original, expected)
         );
-        report_products(fixture.original, expected);
     }
 }
 
@@ -353,13 +353,11 @@ fn discard_then_submit(
     assert!(discarded);
 }
 
-fn replacement(fetched: bool) {
-    let Some(device) = open(
+fn replacement(fetched: bool) -> Option<String> {
+    let device = open(
         "placement detail replacement",
         thrum_test_support::Profile::Portable,
-    ) else {
-        return;
-    };
+    )?;
     let fixture = Fixture::new();
     let (cas, [missing, srgb, base_only, coupled, detail_only]) = fixture.replacements();
     let store = &fixture.store;
@@ -463,18 +461,17 @@ fn replacement(fetched: bool) {
         stats.swaps.last().expect("detail-only swap").uploaded_bytes,
         staged
     );
-    println!(
-        "{}: refused missing, sRGB and base-level-only detail without changing pixels; discarded and retried the coupled switch; detail-only edit spent {staged} copy bytes",
-        if fetched { "fetched" } else { "mapped" }
-    );
-    report_products(fixture.original, old);
-    report_products(coupled, new);
-    report_products(detail_only, edited);
+    Some(format!(
+        "Refused missing, sRGB and base-level-only detail without changing pixels. Discarded and retried the coupled switch. Detail-only edit spent {staged} copy bytes.\n{}\n{}\n{}",
+        product_report(fixture.original, old),
+        product_report(coupled, new),
+        product_report(detail_only, edited),
+    ))
 }
 
-fn report_products(head: Head, products: PlacementProducts) {
+fn product_report(head: Head, products: PlacementProducts) -> String {
     let (detail, profile) = products.detail_normal.expect("requested detail");
-    println!(
+    format!(
         "generation {} manifest {} mesh {} base {} detail {} ({})",
         head.generation,
         head.manifest,
@@ -482,15 +479,19 @@ fn report_products(head: Head, products: PlacementProducts) {
         products.base_colour,
         detail,
         profile.name()
-    );
+    )
 }
 
 #[test]
 fn mapped_replacement_refuses_incomplete_detail_and_switches_atomically() {
-    replacement(false);
+    if let Some(report) = replacement(false) {
+        println!("Mapped: {report}");
+    }
 }
 
 #[test]
 fn fetched_replacement_refuses_incomplete_detail_and_switches_atomically() {
-    replacement(true);
+    if let Some(report) = replacement(true) {
+        println!("Fetched: {report}");
+    }
 }
