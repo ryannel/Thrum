@@ -25,21 +25,21 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "fe61f109467613de80e5066904272a73bcca1f7622b26adb73f427f942448acd",
+      "definitions": "ae4602a6ebf787f3188c0123975662bc12648c134b29ee3def0b9143a78ebcd2",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
-        "at": "2026-12-05T08:34:41Z"
+        "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 3",
+        "at": "2026-12-05T08:54:42Z"
       }
     },
     "WP2": {
-      "definitions": "38ea08c883154eb120e715213ceb07357238439c7cced651d88e662df9393668",
+      "definitions": "68eafbe9c0853b8d8c5b558f7fc47095a85f159756bef4d6ab34c6e9368fa9cd",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
-        "at": "2026-12-05T08:06:27Z"
+        "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 3",
+        "at": "2026-12-05T08:54:42Z"
       }
     },
     "WP3": {
@@ -61,10 +61,14 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix findings. Revise SHOWCASE and ENVIRONMENT, FOREST-ASSETS wherever those findings call for a plan change.",
       "at": "2026-12-05T08:34:41Z"
+    },
+    {
+      "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 3 Must Fix findings. Revise FOREST-ASSETS and VEGETATION wherever those findings call for a plan change.",
+      "at": "2026-12-05T08:54:42Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T08:34:41Z"
+    "at": "2026-12-05T08:54:42Z"
   }
 }
