@@ -3782,12 +3782,12 @@
       }
     },
     "WP38": {
-      "definitions": "4ae719a035cfa745d5c27334e195ed7e9f7f97bafb7e4ab283ce56a8ae44263e",
+      "definitions": "4d43ebb67dfe0e88f7c8c4cc8574812a5afbd718ae4fc5bec5bda7cbb4c0f3a8",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
-        "at": "2026-12-05T13:26:23Z"
+        "task": "CLOUDS WP38 is Blocked: Needs Dependency: \"Complete WP40's bank-shoulder repair before rerunning WP38's whole-sky inspec",
+        "at": "2026-12-05T23:18:24Z"
       }
     },
     "WP39": {
@@ -4097,11 +4097,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-05T17:17:20Z"
+    },
+    {
+      "task": "CLOUDS WP38 is Blocked: Needs Dependency: \"Complete WP40's bank-shoulder repair before rerunning WP38's whole-sky inspection.\" Read .orchestrate/evidence/CLOUDS/WP38-handoff.md (branch build/clouds-afff34b4 at 17cdbf82ca64). Reorder so WP40 (blunt right shoulder, level lower outline, merged sunlit lobes; one candidate, at most one structural revision) runs before WP38, add the dependency, and keep WP38's finished work so it resumes from its checkpoint. Bar stays plausible shipped-game sky judged as the whole look.",
+      "at": "2026-12-05T23:18:24Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T17:17:20Z"
+    "at": "2026-12-05T23:18:24Z"
   },
   "design_history": [
     {
