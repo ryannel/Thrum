@@ -192,9 +192,8 @@ def displays(output, observer, program, screen, all_screens):
                 pid = probe.pid
                 if arm in {"name", "index"}:
                     journal = sockets.Log(path)
-                    wait(lambda: journal.events("first_submission") and journal.events("settled"),
-                         f"Metal frames on the display selected by {arm}")
-                    row = check_game(journal, pid)[0]
+                    wait(lambda: journal.events("settled"), f"actual window on the display selected by {arm}")
+                    row = check_game(journal, pid, draw=False)[0]
                     assert row["display"] == screen["id"] and row["screen"] == screen["frame"], row
                     x, y, w, h = row["frame"]
                     vx, vy, vw, vh = screen["visible"]

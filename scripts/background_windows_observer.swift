@@ -25,6 +25,8 @@ if arguments.count == 2 && arguments.first == "settings" {
                "THRUM_DISPLAY": inputs["THRUM_DISPLAY"] ?? "",
                "pid": String(ProcessInfo.processInfo.processIdentifier)]
     try! JSONSerialization.data(withJSONObject: row).write(to: URL(fileURLWithPath: arguments[1]))
+    // Allow open -W to register its exit observer before this tiny bundle exits.
+    RunLoop.main.run(until: Date().addingTimeInterval(0.35))
     exit(0)
 }
 if arguments == ["screens"] {

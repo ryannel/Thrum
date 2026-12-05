@@ -20,17 +20,76 @@ use std::{
 };
 use winit::{dpi::Size, window::Window};
 
-pub(super) fn requested() -> bool {
-    requested_by(
-        std::env::var("THRUM_BACKGROUND").ok().as_deref(),
-        std::env::var("ORCHESTRATE_ROLE").ok().as_deref(),
-    )
+#[derive(Default)]
+pub(super) struct LaunchOptions {
+    pub(super) unattended: bool,
+    pub(super) built_in: bool,
+    pub(super) show_controls: bool,
+    pub(super) frames: Option<String>,
+    pub(super) report: Option<String>,
+    pub(super) params: Option<std::path::PathBuf>,
+    selector: Option<std::ffi::OsString>,
+    journal: Option<std::path::PathBuf>,
+}
+
+impl LaunchOptions {
+    pub(super) fn from_vars(
+        frames_variable: &str,
+        vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+    ) -> Self {
+        let mut options = Self::default();
+        let mut background = None;
+        let mut role = None;
+        for (key, value) in vars {
+            match key.to_str() {
+                Some("THRUM_BACKGROUND") => background = value.into_string().ok(),
+                Some("ORCHESTRATE_ROLE") => role = value.into_string().ok(),
+                Some("THRUM_REQUIRE_BUILTIN_DISPLAY") => options.built_in = value == "1",
+                Some("THRUM_BACKGROUND_CONTROLS") => options.show_controls = value == "1",
+                Some("THRUM_DISPLAY") => options.selector = Some(value),
+                Some("THRUM_WINDOW_REPORT") => options.journal = Some(value.into()),
+                Some("THRUM_PARAMS") => options.params = Some(value.into()),
+                Some(super::REPORT_VARIABLE) => options.report = value.into_string().ok(),
+                Some(key) if key == frames_variable => options.frames = value.into_string().ok(),
+                _ => {}
+            }
+        }
+        options.unattended = requested_by(background.as_deref(), role.as_deref());
+        options
+    }
 }
 
 fn requested_by(background: Option<&str>, role: Option<&str>) -> bool {
     background.map_or(matches!(role, Some("build" | "review")), |value| {
         value == "1"
     })
+}
+
+#[derive(Default)]
+pub(super) enum Placement {
+    #[default]
+    Interactive,
+    PhysicalPanel,
+    Background(Background),
+}
+
+impl Placement {
+    pub(super) fn unattended(&self) -> Option<&Background> {
+        match self {
+            Self::Background(placement) => Some(placement),
+            _ => None,
+        }
+    }
+
+    pub(super) fn resolve(options: &LaunchOptions) -> Result<Self, String> {
+        if options.unattended {
+            Background::resolve(options).map(Self::Background)
+        } else if options.built_in {
+            Ok(Self::PhysicalPanel)
+        } else {
+            Ok(Self::Interactive)
+        }
+    }
 }
 
 struct Screen {
@@ -241,13 +300,14 @@ impl Drop for WindowJournal {
 }
 
 pub(super) struct Background {
+    pub(super) show_controls: bool,
     screen: Screen,
     journal: Option<Retained<WindowJournal>>,
     settle: Cell<Option<Instant>>,
 }
 
 impl Background {
-    pub(super) fn resolve() -> Result<Self, String> {
+    fn resolve(options: &LaunchOptions) -> Result<Self, String> {
         let mtm =
             MainThreadMarker::new().ok_or("display selection requires the AppKit main thread")?;
         let mut screens = NSScreen::screens(mtm)
@@ -262,13 +322,20 @@ impl Background {
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
-        let selector = std::env::var("THRUM_DISPLAY");
-        if let Err(std::env::VarError::NotUnicode(_)) = selector {
-            return Err("THRUM_DISPLAY must be a display name or index in Unicode".into());
-        }
-        let index = choose(&screens, selector.as_deref().ok())?;
+        let selector = options
+            .selector
+            .as_ref()
+            .map(|value| {
+                value
+                    .to_str()
+                    .ok_or("THRUM_DISPLAY must be a display name or index in Unicode")
+            })
+            .transpose()?;
+        let index = choose(&screens, selector)?;
         let screen = screens.swap_remove(index);
-        let journal = std::env::var_os("THRUM_WINDOW_REPORT")
+        let journal = options
+            .journal
+            .as_ref()
             .map(|path| {
                 OpenOptions::new()
                     .create(true)
@@ -279,6 +346,7 @@ impl Background {
             })
             .transpose()?;
         Ok(Self {
+            show_controls: options.show_controls,
             screen,
             journal,
             settle: Cell::new(None),
@@ -301,8 +369,9 @@ impl Background {
         let native = super::display::window_view(window)?
             .window()
             .ok_or("missing native window")?;
-        let mut size = size
-            .map(|size| {
+        let mut size = size.map_or_else(
+            || native.frame().size,
+            |size| {
                 let logical = size.to_logical::<f64>(self.screen.scale);
                 native
                     .frameRectForContentRect(NSRect::new(
@@ -310,8 +379,8 @@ impl Background {
                         NSSize::new(logical.width, logical.height),
                     ))
                     .size
-            })
-            .unwrap_or(native.frame().size);
+            },
+        );
         if fit {
             size.width = size.width.min(self.screen.visible.size.width);
             size.height = size.height.min(self.screen.visible.size.height);
