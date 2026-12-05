@@ -45,6 +45,13 @@ def route(keys, name, publication, extent):
         ])
 
 
+def fixed_view(saved, index):
+    """Freeze a saved key rather than authoring a second copy of the camera."""
+    pose = saved["keys"][index]
+    return dict(saved, cuts=[], keys=[dict(pose, tick=0), dict(pose, tick=120)],
+                checkpoints=[dict(tick=60, name="held")])
+
+
 def write_json(path, value):
     path.write_text(json.dumps(value, separators=(",", ":"), allow_nan=False) + "\n")
 
@@ -69,5 +76,13 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("store", type=Path)
     parser.add_argument("--extent", type=int, nargs=2, default=[1280, 720])
+    parser.add_argument("--fixed-views", type=Path, help="write route-key checkpoint inputs")
     args = parser.parse_args()
     bind(args.folder, args.store, args.extent)
+    if args.fixed_views:
+        for label, name, key in [("bank", "open-bank", 0), ("opening", "shoulder-opening", 0),
+                                 ("overlook", "shoulder-opening", -1)]:
+            output = args.fixed_views / label
+            output.mkdir(parents=True, exist_ok=True)
+            saved = json.loads((args.folder / f"{name}.json").read_text())
+            write_json(output / f"{name}.json", fixed_view(saved, key))

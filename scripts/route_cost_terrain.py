@@ -24,8 +24,12 @@ def required(condition, reason):
 def holds(target, directory, view):
     runtime = read(directory / "runtime.json")
     manifest = read(directory / "manifest.json")
-    required(runtime["complete"], f"{target} {view}: incomplete frame-cost interval")
+    required(runtime["complete"] and manifest["observer_only"],
+             f"{target} {view}: requires a complete capture-off frame-cost interval")
     if target == "mac-metal":
+        required(manifest["complete"] and runtime["backend"] == "Metal" and "Apple" in runtime["adapter"],
+                 "expected Apple Metal device")
+        device = runtime["adapter"]
         route = runtime["route"]
         preload = read(directory / "terrain-preload.json")
         frames = {row["submission_id"]: row for row in runtime["gpu"]}
@@ -37,6 +41,9 @@ def holds(target, directory, view):
         load = manifest["system_load"]
         recipe = runtime["recipe"]
     else:
+        required(manifest["target"] == "chrome-webgpu" and manifest["gpu"]["gpu"]["devices"],
+                 "expected Chrome hardware device receipt")
+        device = manifest["gpu"]["gpu"]["devices"]
         route = runtime["effective_route"]
         preload = runtime["terrain_preload"]
         frames = {row["submission"]: row for row in runtime["exit_frames"]}
@@ -59,7 +66,7 @@ def holds(target, directory, view):
                          tiles_by_level=terrain["tiles_by_level"], triangles=terrain["triangles"],
                          material_samples=terrain["material_samples"],
                          uploaded_bytes=terrain["uploaded_bytes"], root=terrain["root"]))
-    return dict(view=view, rows=rows, preload=preload, recipe=recipe, load=load,
+    return dict(view=view, rows=rows, preload=preload, recipe=recipe, load=load, device=device,
                 render_extent=route["render_extent"], revision=manifest["source_revision"],
                 root=route["cooked_root"])
 
@@ -70,11 +77,15 @@ def check(record, expected):
     root = expected["root"]
     for view in record["views"]:
         required(view["root"] == root and view["preload"]["root"] == root, "pin differs from sizing")
-        required(bool(view["recipe"]) and bool(view["load"]) and all(view["render_extent"]),
+        required(bool(view["recipe"]) and bool(view["load"]) and bool(view["device"])
+                 and all(view["render_extent"]),
                  "missing recipe, load or extent")
         required(len(view["rows"]) >= 8, f"{view['view']}: too few timed frames")
         preload = view["preload"]
         sizing = expected["profiles"][preload["texture_profile"]]
+        expected_peak = sum(sizing[key] for key in ("mesh_bytes", "material_bytes", "staging_bytes"))
+        actual_peak = sum(preload[key] for key in ("mesh_bytes", "material_bytes", "staging_bytes"))
+        required(actual_peak == expected_peak, "preload peak has an unaccounted allocation")
         for field in ("mesh_bytes", "material_bytes", "staging_bytes"):
             required(preload[field] == sizing[field],
                      f"{view['view']}: {field} measured {preload[field]} != {sizing[field]} expected")
