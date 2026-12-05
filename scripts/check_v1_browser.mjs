@@ -2478,7 +2478,10 @@ async function cleanup(child, exited, cdp, server, profile, {
       try {
         ownedShutdown.receipt.watchdog = child.exitCode === 2 && child.signalCode === null &&
           /^Teardown watchdog expired; recording dump and terminating\.$/m.test(await fs.readFile(ownedShutdown.log, 'utf8'));
-        await waitFor(() => chromeGroupExited(child.pid), 5000, 'owned Chrome process group exit');
+        // On the admitted watchdog path, let remaining helpers drain under
+        // load as well. A watchdog receipt never substitutes for group exit.
+        const groupGrace = allowTeardownWatchdog && ownedShutdown.receipt.watchdog ? graceMs : 5000;
+        await waitFor(() => chromeGroupExited(child.pid), groupGrace, 'owned Chrome process group exit');
         ownedShutdown.receipt.owned_processes_gone = true;
       } catch (error) { failures.push(error.message); }
     }
