@@ -26,6 +26,8 @@ For each authored 2 m grid point `(x,z)`, the import sampled easting
 It used pixel-centred bilinear interpolation, clamping the input border. Heights subtract
 1200 survey metres, clamp at zero, divide by 5.1 and round to the nearest 1/16 authored metre.
 The source blend fades the survey into the local, authored riverbed and shoulder.
+Two smaller insets of the same relief place an offset middle ridge and far crest behind
+the bend. Their envelopes blend into the continuous height field. They are not sky scenery.
 
 The surface keeps the cooked tile's broad colour variation and adds world-space variation
 at two walking scales and a broader cliff-only mineral band, tapered by pixel footprint.
@@ -56,7 +58,7 @@ height, texture, source patch or route changes.
 
 For the proof binaries use `cargo build --release --locked --offline -p v1-game --features proving`
 and `sh examples/v1-game/web/build.sh --proving`. The two moving inputs are
-`open-bank.json` and `shoulder-opening.json`. To produce the three held inputs from those same keys,
+`open-bank.json` and `shoulder-opening.json`. To produce the held inputs from those same keys,
 repeat the binding command with `--fixed-views tmp/forest-fixed`. The native fixed capture runs
 `--case forest-route --mode fixed`, and the Chrome run uses `--scene forest --mode fixed` with
 `--forest-binding tmp/forest --forest-store tmp/forest-store --route-file <held-input>`.

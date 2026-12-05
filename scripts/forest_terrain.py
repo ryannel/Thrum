@@ -82,6 +82,7 @@ if __name__ == "__main__":
     bind(args.folder, args.store, args.extent)
     if args.fixed_views:
         for label, name, key in [("bank", "open-bank", 0), ("opening", "shoulder-opening", 0),
+                                 ("reveal", "shoulder-opening", -3),
                                  ("overlook", "shoulder-opening", -1)]:
             output = args.fixed_views / label
             output.mkdir(parents=True, exist_ok=True)
