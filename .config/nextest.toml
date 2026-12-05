@@ -100,6 +100,7 @@ water-interaction = { max-threads = 1 }
 # edited cooked content and wait on the device every frame, so beyond two at once they only queue
 # there and each runs past ten seconds (GATE-TIME M9).
 game-cooked-content = { max-threads = 2 }
+fauna-gpu = { max-threads = 1 }
 
 [[profile.default.overrides]]
 # Full scene targets, some fixtures keeping two devices alive.
@@ -145,6 +146,16 @@ filter = 'package(=v1-game) & binary(=simulation) & test(=parallel_movers_match_
 threads-required = 4
 
 [[profile.default.overrides]]
+# Both tiny Metal skin witnesses also cook their own products on a Rayon pool.
+filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
+test-group = 'fauna-gpu'
+threads-required = 4
+
+[[profile.default.overrides]]
+filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
+threads-required = 4
+
+[[profile.default.overrides]]
 # Sixteen threads poll the device for two seconds while this capture test runs.
 filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_another_thread_delivers)'
 threads-required = 4
@@ -172,6 +183,14 @@ run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
 filter = 'package(=v1-game) & binary(=simulation) & test(=parallel_movers_match_the_straight_corrected_run_in_a_small_world)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
