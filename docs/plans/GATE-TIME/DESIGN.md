@@ -964,6 +964,22 @@ nextest invocations, concurrency and test-step wall times. Verify each selected 
 pass at the same parallelism, with no new wait. Keep both trials in WP17 evidence. The recurring guard exercises the runner's
 dispatch, deadline enforcement and verdict with the simulated clock and needs neither a GPU nor a real-time delay.
 
+## Broad verification admission and early guards
+
+The exact-baseline reference guard and repository guards finish before the expensive check lanes start.
+Their failure rejects the candidate without compiling or running tests that cannot change that verdict.
+Successful checks still run every selected guard, lint, feature build and test with the existing limits.
+
+On the Mac, broad `./dev check` and `./dev check-all` commands share one FIFO admission slot across the
+repository's worktrees, before Cargo bootstrap and cache selection. Focused replay keeps its existing
+scheduling. Admission records waiting separately from execution. A checkout changed while waiting or
+an exhausted wait is unjudged; waiting cannot establish a test failure or spend its runtime allowance.
+
+The launcher, cache wrapper and detached Rust test supervisors retain admission and verification-checkout
+ownership while delegated tests can still use them. A lost outer driver therefore cannot make the
+checkout available for reset while its tests are alive. The existing per-test capacity and retry rules
+continue to apply inside the admitted command.
+
 ## Cargo cache for merge verification
 
 The pre-rollout WP5 record found 404.6 seconds median across 45 Rust landings, with 37 over five minutes. In the

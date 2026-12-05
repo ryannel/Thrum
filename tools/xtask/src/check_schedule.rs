@@ -43,7 +43,8 @@ impl Step {
 
 // The guards only read the candidate (including Cargo metadata and dependency trees).
 // The remaining suites run serially with each other and use isolated fixtures.
-const INDEPENDENT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::ScriptSuites];
+const PREFLIGHT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards];
+const INDEPENDENT: &[Step] = &[Step::ScriptSuites];
 
 // The external rules suite reuses intermediates in its own Cargo build directory
 // (target/game-rules-tests) under its own lease and links into a private temporary target.
@@ -89,6 +90,8 @@ pub(crate) fn run(
         }
         Ok(())
     };
+    // A failed acceptance guard makes the expensive lanes unnecessary.
+    lane(record, PREFLIGHT)?;
     thread::scope(|scope| {
         let background = |name: &str, steps: &'static [Step]| {
             thread::Builder::new()
@@ -173,11 +176,8 @@ mod tests {
 
     use super::*;
 
-    const INDEPENDENT_NAMES: &[&str] = &[
-        "exact-baseline reference guard",
-        "repository guards",
-        "script suites",
-    ];
+    const PREFLIGHT_NAMES: &[&str] = &["exact-baseline reference guard", "repository guards"];
+    const INDEPENDENT_NAMES: &[&str] = &["script suites"];
     const GAME_RULES_NAMES: &[&str] = &["external game rules suite"];
     const RUST_NAMES: &[&str] = &[
         "2D profile guard",
@@ -223,6 +223,64 @@ mod tests {
         );
     }
 
+    #[test]
+    fn overlapped_success_runs_every_selected_check_once() {
+        for draw_probe in [false, true] {
+            let seen = Mutex::new(Vec::new());
+            let mut record = CheckRecord::default();
+            run(&mut record, draw_probe, true, |step, record| {
+                seen.lock().unwrap().push(step.name());
+                if step == Step::WorkspaceTests {
+                    record.test_build_release.take().unwrap().send(()).unwrap();
+                }
+                Ok(())
+            })
+            .unwrap();
+            let seen = seen.into_inner().unwrap();
+            let expected = [
+                PREFLIGHT_NAMES,
+                INDEPENDENT_NAMES,
+                GAME_RULES_NAMES,
+                RUST_NAMES,
+                if draw_probe {
+                    &["draw-probe tests"]
+                } else {
+                    &[]
+                },
+            ]
+            .concat();
+            assert_eq!(seen.len(), expected.len());
+            assert_eq!(&seen[..PREFLIGHT_NAMES.len()], PREFLIGHT_NAMES);
+            for name in expected {
+                assert_eq!(seen.iter().filter(|found| **found == name).count(), 1);
+            }
+        }
+    }
+
+    #[test]
+    fn rejecting_guards_never_start_expensive_lanes() {
+        for overlap in [false, true] {
+            for failure in PREFLIGHT {
+                let mut record = CheckRecord::default();
+                let seen = Mutex::new(Vec::new());
+                assert!(
+                    run(&mut record, true, overlap, |step, _| {
+                        seen.lock().unwrap().push(step);
+                        if step == *failure {
+                            Err("rejected".into())
+                        } else {
+                            Ok(())
+                        }
+                    })
+                    .is_err()
+                );
+                let seen = seen.into_inner().unwrap();
+                assert_eq!(seen.last(), Some(failure));
+                assert!(seen.iter().all(|step| PREFLIGHT.contains(step)));
+            }
+        }
+    }
+
     fn exercise(draw_probe: bool, failure: Option<Step>, rust: &[&str], independent: &[&str]) {
         let dispatched = Mutex::new(HashMap::<_, Vec<_>>::new());
         let (rust_started, on_rust_start) = mpsc::channel();
@@ -247,7 +305,7 @@ mod tests {
                         .unwrap()
                         .recv_timeout(Duration::from_secs(1))?;
                 }
-                Step::ExactBaseline => {
+                Step::ScriptSuites => {
                     independent_started.send(())?;
                     on_rust_start
                         .lock()
@@ -271,7 +329,10 @@ mod tests {
 
         let rust_thread = thread::current().id();
         let mut dispatched = dispatched.into_inner().unwrap();
-        assert_eq!(dispatched.remove(&rust_thread).unwrap(), rust);
+        assert_eq!(
+            dispatched.remove(&rust_thread).unwrap(),
+            [PREFLIGHT_NAMES, rust].concat()
+        );
         let mut workers: Vec<_> = dispatched.into_values().collect();
         workers.sort_unstable();
         let mut expected = [independent, GAME_RULES_NAMES];
@@ -283,7 +344,7 @@ mod tests {
                 .iter()
                 .map(|(name, _, _)| name.as_str())
                 .collect::<Vec<_>>(),
-            [rust, independent, GAME_RULES_NAMES].concat()
+            [PREFLIGHT_NAMES, rust, independent, GAME_RULES_NAMES].concat()
         );
         if let Some(step) = failure {
             assert_eq!(
