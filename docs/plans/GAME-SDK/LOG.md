@@ -1602,9 +1602,9 @@
   admission or recognize the existing named checks. The combined Mac log at `d66cab5db` shows 23 passes
   in the existing rehearsal suite. [Result](../../../.orchestrate/evidence/GAME-SDK/WP5/post-profile-mac-items.log)
 - WP5.10 target proof. The outside crowd played solo and was hosted in the Mac lobby. A second Mac and Chrome
-  joined it by ticket in Wave 22, and each moved its own hero. At confirmed tick 15340 all three reported the
-  same positions and digest `c067a2c667167cfb`. The fixed Mac capture replayed that exact endpoint and Chrome's
-  fixed submission was checked against its own witness. [Three traces and captures](../../../.orchestrate/evidence/GAME-SDK/WP5/warm-windowed/proof.md)
+  joined it by ticket in Wave 16, and each moved its own hero. The complete named check passed on `6993538c5`.
+  At confirmed tick 4738 all three reported the same positions and digest `965cf514d0a2b8f2`, and both fixed
+  captures submitted that tick. [Three traces and captures](../../../.orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md)
 - WP5.11 target proof. `thrum serve` ran the same crowd without the renderer, window or GPU crates in its
   runtime graph. A fresh Chrome profile at seat zero continued the host's checkpoint into Wave 3. Empty and
   newer-version slots produced distinct host messages, exposed only Start, and entered Wave 1. In each match
