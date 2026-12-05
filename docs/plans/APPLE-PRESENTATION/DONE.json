@@ -1526,7 +1526,7 @@
     {
       "id": "WP25",
       "name": "Distant scatter stays steady in the held Chrome view",
-      "status": "in_progress",
+      "status": "not_started",
       "depends_on": [
         "ATMOSPHERE:WP22"
       ],
@@ -1539,8 +1539,8 @@
           "ask": "On identical scene input at the central and right ridge groups, do current and spatial-only samples show jitter variation, and do candidate-off/on reconstructions and submitted SDR locate the correction before display? Match extent, jitter, exposure and accepted predecessor at ticks 964 and 968 using the established shell records. Do consecutive dawn and dusk input/output pairs follow WP22 lighting? Does the paired record identify the candidate, pass and whole-frame cost under the recorded load?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.2",
@@ -1549,8 +1549,8 @@
           "inspect": "1. At player size and recorded 1\u00d7 speed, would the whole held-day landscape pass for the stable distant detail in Red Dead Redemption 2? 2. In both takes, do the central and far-right groups stay distinct from the hillside without a square flaring, fading away and returning across consecutive submissions at ticks 954\u2013981, including 964 and 968? Inspect native crops at half and native draw scales, using the matched controls. 3. On Portable Metal do the same groups dim with the terrain, and in both flythroughs at ticks 1109\u20131120 do the balloons keep a single contour and attached basket?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.3",
@@ -1559,7 +1559,9 @@
           "check": "node scripts/check_v1_browser.mjs --case taau-reveal",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.4",
@@ -1568,21 +1570,13 @@
           "check": "node scripts/check_v1_browser.mjs --case taau-light",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Stationary coverage retains a vanished occluder across a depth discontinuity",
-          "repeat": true
-        },
-        {
-          "name": "A translating light leaves its colour on a stationary receiver",
-          "repeat": true
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP17",
