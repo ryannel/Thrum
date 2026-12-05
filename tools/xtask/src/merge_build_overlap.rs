@@ -18,6 +18,7 @@ use crate::{CheckRecord, TaskResult, nextest, selection::Selection};
 const ADAPTER: &str = "THRUM_MERGE_BUILD_MESSAGES";
 const REPLAY: &str = "THRUM_MERGE_BUILD_REPLAY";
 const SETTLE: Duration = Duration::from_secs(2);
+const EARLY_BATCH_LIMIT: usize = 3;
 
 /// The launcher enables overlap only inside its verified, leased Mac cache.
 pub(crate) fn enabled() -> bool {
@@ -154,7 +155,7 @@ fn metadata_command(cargo_metadata: &Path, messages: &Path, replay: bool) -> Tas
         command.env(REPLAY, "1");
     } else {
         // Leave CPU headroom for the read-only test batch and isolated check lane.
-        command.args(["--build-jobs", "10"]);
+        command.args(["--build-jobs", "12"]);
     }
     Ok(command)
 }
@@ -321,6 +322,7 @@ impl Build<'_> {
         &mut self,
         metadata: &Path,
         eligible: &BTreeSet<String>,
+        already_dispatched: &BTreeSet<String>,
         directory: &Path,
     ) -> Result<Binaries, Box<dyn std::error::Error>> {
         let mut first_ready = None;
@@ -340,7 +342,8 @@ impl Build<'_> {
                     .rposition(|b| *b == b'\n')
                     .map_or(0, |i| i + 1),
             );
-            let paths = ready(&stream, eligible);
+            let mut paths = ready(&stream, eligible);
+            paths.retain(|path| !already_dispatched.contains(path));
             if !paths.is_empty() && first_ready.get_or_insert_with(Instant::now).elapsed() >= SETTLE
             {
                 let prefix = directory.join("prefix.jsonl");
@@ -389,6 +392,60 @@ impl Build<'_> {
     }
 }
 
+fn run_early_batches(
+    build: &mut Build<'_>,
+    record: &CheckRecord,
+    store: &Path,
+    metadata: &Path,
+    eligible: &BTreeSet<String>,
+    filter: Option<&str>,
+) -> Result<(Binaries, Option<BatchResult>), Box<dyn std::error::Error>> {
+    let path = metadata.parent().ok_or("missing overlap directory")?;
+    let mut dispatched = Binaries::new();
+    let mut paths = BTreeSet::new();
+    let mut status = Ok(());
+    let mut tests = Vec::new();
+    // A single active batch keeps Nextest's groups authoritative. Small additional
+    // waves let the harnesses that link partway through the same build run early too.
+    for index in 1..=EARLY_BATCH_LIMIT {
+        let binaries = build.collect_early(metadata, eligible, &paths, path)?;
+        if binaries.is_empty() {
+            break;
+        }
+        let phase = if index == 1 {
+            "first-early".to_owned()
+        } else {
+            format!("first-early-{index}")
+        };
+        for binary in binaries.values() {
+            let path = binary["binary-path"]
+                .as_str()
+                .ok_or("early binary has no executable path")?;
+            if !paths.insert(path.to_owned()) {
+                return Err("Nextest repeated an early executable".into());
+            }
+        }
+        for (id, binary) in binaries {
+            if dispatched.insert(id, binary).is_some() {
+                return Err("Nextest repeated an early binary ID".into());
+            }
+        }
+        let (batch_status, batch_tests) = pass(
+            record,
+            store,
+            filter,
+            &phase,
+            metadata,
+            &path.join("early.json"),
+            Some("4"),
+        )?;
+        status = status.and(batch_status);
+        tests.extend(batch_tests);
+    }
+    let report = (!dispatched.is_empty()).then_some((status, tests));
+    Ok((dispatched, report))
+}
+
 pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection) -> TaskResult {
     let scratch = Scratch::new(store)?;
     let path = &scratch.0;
@@ -427,31 +484,23 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
         begin,
     };
     let filter = crate::selection::nextest_filter(selection);
-    let early = build.collect_early(&metadata, &eligible, path);
-    let result = early
-        .as_ref()
-        .map_err(ToString::to_string)
-        .and_then(|binaries| {
-            if binaries.is_empty() {
-                Ok(None)
-            } else {
-                pass(
-                    record,
-                    store,
-                    filter.as_deref(),
-                    "first-early",
-                    &metadata,
-                    &path.join("early.json"),
-                    Some("4"),
-                )
-                .map(Some)
-                .map_err(|error| error.to_string())
-            }
-        });
+    let mut early = Binaries::new();
+    let result = run_early_batches(
+        &mut build,
+        record,
+        store,
+        &metadata,
+        &eligible,
+        filter.as_deref(),
+    )
+    .map(|(dispatched, batch)| {
+        early = dispatched;
+        batch
+    });
     // Borrow one record for each callback only while that callback runs.
     let record = std::cell::RefCell::new(record);
     joined_first_pass(
-        || result.map_err(Box::<dyn std::error::Error>::from),
+        || result,
         || {
             build.finish()?;
             if let Some(release) = record.borrow_mut().test_build_release.take() {
@@ -462,7 +511,7 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
         || {
             let mut document = read_json(&full)?;
             let binaries = test_binaries(&mut document)?;
-            for (id, dispatched) in early? {
+            for (id, dispatched) in early {
                 if binaries.remove(&id).as_ref() != Some(&dispatched) {
                     return Err(format!(
                         "early binary {id} differs from the completed Cargo inventory"
