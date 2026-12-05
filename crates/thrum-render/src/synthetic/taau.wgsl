@@ -132,9 +132,21 @@ fn same_opaque_footprint(p: vec2<i32>, extent: vec2<u32>, current: vec3<f32>) ->
     }
     let median = median9(taps[0],taps[1],taps[2]);
     let back_matches = abs(current.z-far) <= max(0.01,0.01*current.z);
+    // A coherent old foreground can cover the output ray while occupying
+    // less than half of the 3x3 footprint. Reject a lost depth layer that
+    // spans both axes of a 2x2 quad (three or more taps).
+    let new_front = vec3(current.x-max(0.01,0.01*current.x));
+    let lost = array<vec3<u32>,3>(
+        select(vec3(0u),vec3(1u),taps[0] < new_front),
+        select(vec3(0u),vec3(1u),taps[1] < new_front),
+        select(vec3(0u),vec3(1u),taps[2] < new_front));
+    let rows = lost[0]+lost[1];
+    let last_rows = lost[1]+lost[2];
+    let covered = max(max(rows.x+rows.y,rows.y+rows.z),
+        max(last_rows.x+last_rows.y,last_rows.y+last_rows.z));
     let current_tolerance = max(0.01,0.01*current.y);
     let previous_tolerance = max(0.01,0.01*median);
-    return back_matches
+    return back_matches && covered < 3u
         && current.y >= near-current_tolerance && current.y <= far+current_tolerance
         && median >= current.x-previous_tolerance && median <= current.z+previous_tolerance;
 }
