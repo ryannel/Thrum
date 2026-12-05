@@ -32,6 +32,11 @@ impl Drop for Lease<'_> {
     }
 }
 
+enum Witness {
+    Forwarded(Sender<()>),
+    Refused(Sender<()>, Receiver<()>),
+}
+
 struct Proxy {
     upstream: Api,
     incoming: TcpListener,
@@ -56,7 +61,7 @@ impl Proxy {
         &self,
         downstream: TcpStream,
         address: IpAddr,
-        refuse: Option<(Sender<()>, Receiver<()>)>,
+        witness: Option<Witness>,
     ) -> io::Result<()> {
         downstream.set_read_timeout(Some(Duration::from_secs(5)))?;
         let mut reader = BufReader::new(downstream);
@@ -75,7 +80,7 @@ impl Proxy {
             .parse()
             .expect("numeric request length");
         let Some(_lease) = self.reserve(address) else {
-            if let Some((entered, release)) = refuse {
+            if let Some(Witness::Refused(entered, release)) = witness {
                 entered.send(()).expect("busy refusal pending at proxy");
                 release.recv_timeout(WAIT).expect("finish local refusal");
             }
@@ -98,7 +103,11 @@ impl Proxy {
         let mut upstream = self.upstream.socket(false)?;
         head.truncate(head.len() - 2);
         // A service at capacity can answer and close before it reads anything.
-        drop(write!(upstream, "{head}X-Forwarded-For: {address}\r\n\r\n"));
+        let sent = write!(upstream, "{head}X-Forwarded-For: {address}\r\n\r\n");
+        if let Some(Witness::Forwarded(ready)) = witness {
+            sent?;
+            ready.send(()).expect("upstream head sent");
+        }
         let mut downstream = reader.get_ref().try_clone()?;
         drop(io::copy(&mut reader.take(length), &mut upstream));
         io::copy(&mut upstream, &mut downstream)?;
@@ -110,14 +119,14 @@ impl Proxy {
         scope: &'scope thread::Scope<'scope, '_>,
         v6: bool,
         head: &str,
-        refuse: Option<(Sender<()>, Receiver<()>)>,
+        witness: Option<Witness>,
     ) -> TcpStream {
         let mut client = Api(self.incoming.local_addr().expect("proxy address").port())
             .socket(v6)
             .expect("client socket");
         let (downstream, peer) = self.incoming.accept().expect("incoming proxy connection");
         scope.spawn(move || {
-            self.forward(downstream, peer.ip().to_canonical(), refuse)
+            self.forward(downstream, peer.ip().to_canonical(), witness)
                 .expect("proxy request");
         });
         client.write_all(head.as_bytes()).expect("send client head");
@@ -148,30 +157,39 @@ fn shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish() 
     };
 
     thread::scope(|scope| {
+        let (forwarded, heads) = mpsc::channel();
         let mut held = [
-            proxy.request(scope, false, &head, None),
-            proxy.request(scope, false, &head, None),
-        ];
-        // Verify that both originals have been attributed at the service.
-        // If a witness races a held head, completing it promptly frees its slot.
-        wait(WAIT, || {
-            let witness = service.api.send(
+            proxy.request(
+                scope,
                 false,
-                &(Api::headers(
-                    "/resolve",
-                    body.len(),
-                    &format!("X-Forwarded-For: 127.0.0.1\r\n{origin}"),
-                ) + &body),
-            );
-            (witness.status == 503 && witness.head.contains(&allow)).then_some(())
-        });
+                &head,
+                Some(Witness::Forwarded(forwarded.clone())),
+            ),
+            proxy.request(scope, false, &head, Some(Witness::Forwarded(forwarded))),
+        ];
+        // There is no probe competing for the last service slot. Both heads
+        // are on their upstream connections before we send the excess requests,
+        // and neither original body is released until after the friend joins.
+        for _ in 0..2 {
+            heads.recv_timeout(WAIT).expect("both upstream heads sent");
+        }
         let (entered, pending) = mpsc::channel();
         let (release_one, one) = mpsc::channel();
         let (release_two, two) = mpsc::channel();
         let completed = head.clone() + &body;
         let excess = [
-            proxy.request(scope, false, &completed, Some((entered.clone(), one))),
-            proxy.request(scope, false, &completed, Some((entered, two))),
+            proxy.request(
+                scope,
+                false,
+                &completed,
+                Some(Witness::Refused(entered.clone(), one)),
+            ),
+            proxy.request(
+                scope,
+                false,
+                &completed,
+                Some(Witness::Refused(entered, two)),
+            ),
         ];
         for _ in 0..2 {
             pending
