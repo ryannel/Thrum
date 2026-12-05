@@ -30,7 +30,9 @@ root and two contrasting needle tips with coordinates, UVs and expected mask byt
 
 The asset source is the recipe and master in Git. The scenery and draw path for the audition are
 at the retained VEGETATION checkpoint. Use that checkpoint with the provided patch. Do not merge
-its renderer from FOREST-ASSETS. From the Thrum root:
+its renderer from FOREST-ASSETS. If the checkpoint is no longer in the local object store,
+unbundle the retained audition checkpoint in the WP4 evidence directory before building.
+From the Thrum root:
 
 ```sh
 p="$PWD/examples/v1-game/assets/forest-crowns-source"
@@ -51,8 +53,8 @@ for target in mac-metal chrome-webgpu; do
 done
 ```
 
-The restore refuses an existing staging directory, a changed checkpoint asset or a mismatched
-delivery pin. It writes one generation-1 store per target and a JSON receipt. The receipt includes
+The restore refuses an existing staging directory, a changed checkpoint asset or a mismatch
+against the [selected target pins](walking-crown-pins.json). It writes one generation-1 store per target and a JSON receipt. The receipt includes
 the cooked UV0 and exact linear mask texel for each landmark, the complete source inventory and
 the portable products shared by both targets.
 
