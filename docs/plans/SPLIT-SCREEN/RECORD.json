@@ -3,57 +3,57 @@
   "design": null,
   "work_packages": {
     "WP1": {
-      "definitions": "c6a3c6e187de9667c57fe96ee6aa4684c601131329b7011469568bcf267cd0a5",
+      "definitions": "75fa88bb72b5709c41b5a5e810f8c04752e8df7b4addaa51643ebaa8fa142980",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
-        "at": "2026-12-04T14:39:18Z"
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
       }
     },
     "WP2": {
-      "definitions": "557d3941bdb47cbba7e6db65d5859b808ed7fa6ad7a1b29c913ec096e6b86430",
+      "definitions": "76dc0b138c3491f1f5d04586d33e280f2079ebd765c5247b36b03ed327378ebd",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
-        "at": "2026-12-04T14:39:18Z"
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
       }
     },
     "WP3": {
-      "definitions": "2a970b00ce432a5183575416af7fa85d835a658242fcf1ef98486f409962f4f2",
+      "definitions": "853991cfa016bae614729b1a18027baa6f9fab6a1961b67f9446b82b60c3359a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-12-04T16:02:49Z"
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
       }
     },
     "WP4": {
-      "definitions": "405c304d896be8e57070d3a49cd6b563c258661a14c3cf8839cbc86cf8938c21",
+      "definitions": "39187b76293daaad5a5d27e9977296a1f1edc9e9322801ebe3c0991f7990be67",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
-        "at": "2026-12-04T14:39:18Z"
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
       }
     },
     "WP5": {
-      "definitions": "0f76d16c7a78155bc8bc0886ded889095f45d7e25ca8559bb6389ee8004d6653",
+      "definitions": "9d66384095aa90da6bdc7977c6a4f8b9a3ffadcf04854054b6f3859ca68bde69",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
-        "at": "2026-12-04T14:39:18Z"
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
       }
     },
     "WP6": {
-      "definitions": "677b8cd8ee06e7f64e788f4acb7db58138b6065bb9f8c05311879e680c9cf0d7",
+      "definitions": "154f8a27562ecaaf2ce669b3cc4f80725bf8c488ac417bc80868fba10632741f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner set the next game after V1 on 4 Dec 2026: an original high-speed anti-gravity racer, recorded in docs/design/N",
-        "at": "2026-12-04T14:39:18Z"
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
       },
       "ends_stretch": true
     }
@@ -66,10 +66,14 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings. Revise GAME-SDK and SPLIT-SCREEN wherever those findings call for a plan change. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-12-04T16:02:49Z"
+    },
+    {
+      "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-SHOWCASE.md first; it quotes the owner and is the authority for this task. It replaces the racer as the next goal (the racer's planned work stays, ordered after the showcase).\n\nOutcome: a misty forest in a mountain valley at sunset, with a small river and animals moving around, built from high-end assets, where the viewer controls weather and time of day and can time-lapse. It runs on V1's targets (Mac native, Chrome) at the display's refresh rate. Bar: the whole look of shipped high-end games, judged in the running engine.\n\nWhat to do:\n- Work out which existing modules carry the showcase (ATMOSPHERE is done; CLOUDS, WATERS, RIVERS and PUDDLES had their visual-last holds lifted today for this goal; SHOWCASE, CREATOR and others as you find), and what is missing. Add new modules where the work is genuinely separate, likely vegetation (forest rendering, LOD, impostors, wind), terrain and ground cover if not owned, fauna (skinned animation and simple behaviour), weather, time-of-day and time-lapse control across modules, and an asset pipeline. Keep one authority per kind of state; weather and time-of-day state needs one owner that atmosphere, clouds, water, wetness and lighting all read.\n- Each new module gets a design reviewed before building, and milestones that each end in something the owner can look at in the running scene. Order work so builders can start on unblocked pieces now.\n- Plan asset building as standing fill-in work for builders when no engine work is unblocked: improve and extend the assets in /Users/ryannel/Workspace/asset-library (outside this repo; a starting point, not a quality bar, with rejected conifer crowns and no forest mammals), using Tripo3D (owner's licence, v3 REST API with generation, retopology, rig and animation; the key comes from the owner via an environment variable and is never committed) and headless Blender (installed at /opt/homebrew/bin/blender). Prefer CC0 sources; record provenance and licence; keep redistribution-limited assets out of the repo. Decide where showcase assets live and how bulk assets are stored, following docs/ASSET-LIFECYCLE.md.\n- Choose techniques from current state of the art, checking vendor pages, not from older code merely because it exists.\n\nLeave MATCH-HOSTING held. Leave the owner's vision unchanged except to record this goal if the vision document needs it; anything that changes a C4 contract or the vision goes to a decides: human ask with your recommendation.\n\nDone when the plan is merged, ./dev check-docs and the plan checks pass, and your report lists the new and changed modules, the first work packages builders can start now, and any owner decisions you need.",
+      "at": "2026-12-05T08:06:27Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T16:02:49Z"
+    "at": "2026-12-05T08:06:27Z"
   }
 }

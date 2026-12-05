@@ -1,0 +1,35 @@
+{
+  "module": "TERRAIN",
+  "design": null,
+  "work_packages": {
+    "WP1": {
+      "definitions": "944e6419b45f045c4d2a5aa8fd5f47e69453e9de80b45e72f14b81ab875fef4c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
+      }
+    },
+    "WP2": {
+      "definitions": "a0ef2ed04e83c83c1207e9e6ad7d2fffc38007dd7d5b1c2dc34abe5a4337e064",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
+        "at": "2026-12-05T08:06:27Z"
+      },
+      "ends_stretch": true
+    }
+  },
+  "tasks": [
+    {
+      "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-SHOWCASE.md first; it quotes the owner and is the authority for this task. It replaces the racer as the next goal (the racer's planned work stays, ordered after the showcase).\n\nOutcome: a misty forest in a mountain valley at sunset, with a small river and animals moving around, built from high-end assets, where the viewer controls weather and time of day and can time-lapse. It runs on V1's targets (Mac native, Chrome) at the display's refresh rate. Bar: the whole look of shipped high-end games, judged in the running engine.\n\nWhat to do:\n- Work out which existing modules carry the showcase (ATMOSPHERE is done; CLOUDS, WATERS, RIVERS and PUDDLES had their visual-last holds lifted today for this goal; SHOWCASE, CREATOR and others as you find), and what is missing. Add new modules where the work is genuinely separate, likely vegetation (forest rendering, LOD, impostors, wind), terrain and ground cover if not owned, fauna (skinned animation and simple behaviour), weather, time-of-day and time-lapse control across modules, and an asset pipeline. Keep one authority per kind of state; weather and time-of-day state needs one owner that atmosphere, clouds, water, wetness and lighting all read.\n- Each new module gets a design reviewed before building, and milestones that each end in something the owner can look at in the running scene. Order work so builders can start on unblocked pieces now.\n- Plan asset building as standing fill-in work for builders when no engine work is unblocked: improve and extend the assets in /Users/ryannel/Workspace/asset-library (outside this repo; a starting point, not a quality bar, with rejected conifer crowns and no forest mammals), using Tripo3D (owner's licence, v3 REST API with generation, retopology, rig and animation; the key comes from the owner via an environment variable and is never committed) and headless Blender (installed at /opt/homebrew/bin/blender). Prefer CC0 sources; record provenance and licence; keep redistribution-limited assets out of the repo. Decide where showcase assets live and how bulk assets are stored, following docs/ASSET-LIFECYCLE.md.\n- Choose techniques from current state of the art, checking vendor pages, not from older code merely because it exists.\n\nLeave MATCH-HOSTING held. Leave the owner's vision unchanged except to record this goal if the vision document needs it; anything that changes a C4 contract or the vision goes to a decides: human ask with your recommendation.\n\nDone when the plan is merged, ./dev check-docs and the plan checks pass, and your report lists the new and changed modules, the first work packages builders can start now, and any owner decisions you need.",
+      "at": "2026-12-05T08:06:27Z"
+    }
+  ],
+  "planner": {
+    "host": "codex",
+    "at": "2026-12-05T08:06:27Z"
+  }
+}
