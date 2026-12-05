@@ -4,7 +4,7 @@
     {
       "id": "WP4",
       "name": "See a close spruce and a distinct mid-distance crown from the forest floor",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -42,7 +42,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP4.1 and WP4.2 need a close-spruce bough design whose shaded undersides remain distinct through the late walk on both targets.",
+        "work": {
+          "commit": "3627264eed423def26f25e1911b6c68955894f35",
+          "branch": "build/forest-assets",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/FOREST-ASSETS/WP4-handoff.md"
+      }
     },
     {
       "id": "WP1",
