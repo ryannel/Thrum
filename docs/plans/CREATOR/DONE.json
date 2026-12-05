@@ -283,7 +283,7 @@
       "depends_on": [
         "ENVIRONMENT:WP2"
       ],
-      "quality_bar": "Thrum starter’s Sun controls on Mac and in Chrome. A visitor can find a named setting, read its accepted value and see what changed in the scene while the controls are open. Apply that interaction bar to weather, hour and time-lapse on the ENVIRONMENT WP2 proving ground.",
+      "quality_bar": "Thrum starter\u2019s Sun controls on Mac and in Chrome. A visitor can find a named setting, read its accepted value and see what changed in the scene while the controls are open. Apply that interaction bar to weather, hour and time-lapse on the ENVIRONMENT WP2 proving ground.",
       "items": [
         {
           "id": "WP6.1",

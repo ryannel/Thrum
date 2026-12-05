@@ -47,7 +47,9 @@
           "check": "rg -q 'mod forest_phase;' crates/thrum-cloud-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-cloud-model --test it -E 'test(/^forest_phase::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
