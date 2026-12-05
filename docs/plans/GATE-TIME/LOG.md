@@ -481,3 +481,11 @@
   and above the 30 GB free-space floor. The pre-WP25 launcher replay preserved all
   30,358 inventoried files in the new cache.
   [Mac retention evidence](../../../.orchestrate/evidence/GATE-TIME/WP25/requalification/cache-proof.md).
+
+- 2026-12-05 WP25 review repair. The 15 GiB launcher evicted nine test units
+  from the shared v2 checkout at admission. The 18 GiB launcher now uses
+  a v3 checkout and lease. With 17 GiB of test executables in v3, both older
+  launchers trimmed their own caches and preserved every v3 executable and fingerprint.
+  In the v3 qualification pair, Cargo compiled seven selected packages and zero
+  outside the selection before first dispatch. The historical activation and
+  WP25.2 evidence still apply. [Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP25/cache-generation/cache-proof.md).
