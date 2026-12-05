@@ -32,8 +32,9 @@ where that host is. `TRANSPORT`'s plan says so: "A short code a player could typ
 which is not built." That program, how it is run on a rented machine, and the proof that a host on Linux steps
 what its players step, are this module.
 
-**When it is built.** The owner has put building on hold. Only the owner can release it. After release, V1
-work packages retain priority for builders.
+**When it is built.** WP0 can proceed after design review to repair the test fixture on main. The owner
+has put feature work (WP1 through WP5) on hold. Only the owner can release it. After release, V1 work
+packages retain priority for builders.
 
 ## Purpose and scope
 
@@ -472,11 +473,12 @@ an operator can size a machine from. Nothing here is a budget.
 
 ## The work packages
 
-Five, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds the
-items of the first two.
+[The plan](PLAN.md) lists the test-fixture repair ahead of the five feature work packages.
+[The done-when file](DONE.json) holds the items for WP0, WP1 and WP2.
 
 | Work package | Builds | Waits for |
 |---|---|---|
+| WP0 | A fresh run folder for each match test, including when a previous run left the first candidate occupied | Design review only |
 | WP1 | Mechanisms 1 to 5 on this Mac: the service, the launcher that runs hosts beside it, codes, the re-addressed ticket and the bounds, with the engine's proof host started under the launch contract | `SESSION:WP7` and `TRANSPORT:WP2`, both Done |
 | WP2 | Mechanism 6: the profile proved on Linux, the operator's package with the proof host in the game's place, the image and the recipe run from a copy of it, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
 | WP3 | An SDK game end to end under the recipe: its exported host started by the service, its exported website joined by the invite link its lobby copies, and two matches of it that save to one slot name and share nothing | `GAME-SDK`'s hosted-play and export work packages |

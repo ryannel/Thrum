@@ -5,7 +5,7 @@ tells a friend's game where it is. [Design](DESIGN.md) · [done-when file](DONE.
 [log](LOG.md) · [module list](../ARCHITECTURE.md#track-8-what-the-first-outside-game-asked-for)
 
 Read [Mechanisms](DESIGN.md#mechanisms), [Interfaces](DESIGN.md#interfaces) and
-[the seam rulings](../ARCHITECTURE.md#seam-rulings-for-track-8) before either work package.
+[the seam rulings](../ARCHITECTURE.md#seam-rulings-for-track-8) before WP1 or WP2.
 
 ## Open for the user
 
@@ -20,6 +20,16 @@ Read [Mechanisms](DESIGN.md#mechanisms), [Interfaces](DESIGN.md#interfaces) and
 - Assumption: a match the service starts begins with no saved run and keeps none after it ends, so two groups never see each other's saves. Friends who want to continue a saved run host it by hand. Continuing a hosted run in a later match would need accounts, and is not planned.
 - Assumption: a game says its own website address, on the line where it names the match service. The invite link is that address with the code. The service is not told it.
 - Assumption: Linux is proved on the architecture this Mac's containers run, arm64. A rented machine of another architecture runs the same conformance first, as the opening step of WP4.
+
+## WP0 Match tests get a fresh run folder after an interrupted run
+
+Only WP0 is released for build after design review. The owner's hold continues on WP1 through WP5.
+Keep the fix and its regression test in `crates/thrum-matches/tests/`. In `fixture.rs`, have
+`Folder::new` claim a directory with `create_dir`. On `AlreadyExists`, try the next counter value.
+Surface other I/O errors and keep the existing recursive cleanup on drop.
+
+Exercise the same allocation path under a private test parent with its first candidate already occupied.
+This reproduces PID reuse without killing a process or touching another run's files.
 
 ## WP1 Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code
 
