@@ -397,12 +397,25 @@ def current_pid(witness):
         return None
 
 
+@contextmanager
 def mac_window(log, tool, env, game, folder, *args):
     witness = folder / "pid.txt"
-    return process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
-                         "--proof-window", folder, "--window-witness", witness],
-                   game, background_launch.environment(env),
-                   own_session=not background_launch.display_metadata(env))
+    owned = bool(background_launch.display_metadata(env))
+    with process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
+                       "--proof-window", folder, "--window-witness", witness],
+                 game, background_launch.environment(env), own_session=not owned) as player:
+        try:
+            yield player
+        finally:
+            # Leave the lease group intact for the rest of the proof while
+            # stopping this window. On launcher death the lease drains it.
+            if owned and player.poll() is None and (pid := current_pid(witness)):
+                try:
+                    if os.getpgid(pid) == os.getpgrp():
+                        os.kill(pid, signal.SIGTERM)
+                        player.wait(timeout=10)
+                except ProcessLookupError:
+                    pass
 
 
 def ready_window(log, folder, player, previous=None):
