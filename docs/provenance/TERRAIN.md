@@ -1,12 +1,39 @@
 # Forest valley terrain source
 
-The bare terrain uses repository-authored procedural relief and albedo, with no imported imagery or model. The two
-approaches are authored in world metres. The checked-in source is
-[shape.py](../../examples/v1-game/assets/forest-terrain/shape.py) and
-[generate.py](../../examples/v1-game/assets/forest-terrain/generate.py). The generated source manifest hashes both
-scripts and the separate fine-ground packet. All levels retain the full tile perimeter and the fine channel and bank
-triangles. Main-view changes of level do not move those boundaries. The aggregate manifest binds the scene, level
-product names, texture names, fine ground and saved approaches to one cooked publication.
+The bare terrain combines a survey-derived mountain backdrop with an authored riverbed, banks and shoulder.
+The saved approaches remain in authored world metres. There is no imported photo texture or model.
+The selected source files are [shape.py](../../examples/v1-game/assets/forest-terrain/shape.py),
+[generate.py](../../examples/v1-game/assets/forest-terrain/generate.py), the
+[compact survey relief](../../examples/v1-game/assets/forest-terrain/survey-relief.u16.zlib) and
+[world-scale surface material](../../examples/v1-game/assets/forest-terrain/surface.wgsl).
+The source manifest hashes all four and the separate fine-ground packet. All levels retain the full tile
+perimeter and fine channel and bank triangles. The aggregate manifest binds the scene, level products,
+textures, source material, fine ground and saved approaches to one cooked publication.
+
+The survey is public-domain U.S. Geological Survey 3D Elevation Program (3DEP) data, not a tracing of
+Horizon. The [USGS 3DEP catalogue](https://data.usgs.gov/datacatalog/data/USGS%3A77ae0551-c61e-4979-aedd-d797abdcde0e)
+states the licence. The [National Map elevation image service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer)
+supplied a float32 TIFF on 5 December 2026. Its UTM 11N bounding box was
+`267000,4176000,279000,4186000`, sampled bilinearly at 8 m as a 1500 × 1250 image.
+The TIFF SHA-256 was `5016393fefe15e93c7bd8ea376ef478eca413ae4c7f70f5290cdda5238b2ecae`.
+
+The checked-in relief is the retainable source, so cooking needs no network or TIFF tool.
+Its SHA-256 is `07e7f614896c76771124a44a3b8d4ca83e494967bc664eade9c359a5d551e60b`.
+It stores zlib-compressed little-endian unsigned 16-bit heights at 1/16 authored metre.
+The import sampled the TIFF at the authored 2 m grid, with 15° heading north of east,
+5.1 survey metres per authored metre, and origin easting 268500 / northing 4178470.
+It used pixel-centred bilinear interpolation, clamping the input border. Heights subtract
+1200 survey metres, clamp at zero, divide by 5.1 and round to the nearest 1/16 authored metre.
+The source blend fades the survey into the local, authored riverbed and shoulder.
+
+The surface keeps the cooked tile's broad colour variation and adds world-space variation
+at two walking scales, tapered by pixel footprint. This follows the production distinction
+between ground composition and walking-scale surface detail in
+[Horizon Forbidden West's terrain materials](https://tomjacobs101.artstation.com/projects/PeBY5Z).
+[Far Cry 5's terrain rendering talk](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=96)
+shows why a single projected texture stretches on cliffs and why one detail scale repeats in distant views.
+Here three-dimensional grain gives steep faces the same sampling density as flat ground without another
+texture fetch or a change to the fine triangles.
 
 From the repository root, create a new scratch delivery:
 

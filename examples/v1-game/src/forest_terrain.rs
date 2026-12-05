@@ -5,13 +5,18 @@ use std::{collections::BTreeMap, fmt};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use thrum_asset::{ContentHash, Head};
+#[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
+use thrum_asset_gpu::MaterialReload;
 use thrum_asset_gpu::{
-    CookedAssets, CookedConfig, CookedDrawPath, CookedSource, MeshLod, MeshPlacement,
+    CookedAssets, CookedConfig, CookedDrawPath, CookedSource, MaterialHook, MeshLod, MeshPlacement,
 };
 use thrum_core::profile::Number;
 use thrum_sim3d::{FixedLevel, Heightfield, PieceBuilder};
 
 use crate::SceneCamera;
+
+const DETAIL_SOURCE: &str = include_str!("../assets/forest-terrain/surface.wgsl");
+const DETAIL_NAME: &str = "forest surface detail";
 
 /// The pinned patch set, fine collision and saved views of the bounded valley.
 pub struct ForestValley {
@@ -24,6 +29,7 @@ pub struct ForestValley {
 struct Binding {
     schema: u32,
     ground_sha256: String,
+    material_detail_sha256: Option<String>,
     cooked_root: String,
     cooked_epoch: u32,
     cooked_generation: u64,
@@ -72,10 +78,14 @@ impl ForestValley {
         let binding: Binding = serde_json::from_str(manifest).map_err(fault)?;
         if binding.schema != 1
             || binding.ground_sha256 != format!("{:x}", Sha256::digest(ground))
+            || binding
+                .material_detail_sha256
+                .as_ref()
+                .is_some_and(|expected| *expected != format!("{:x}", Sha256::digest(DETAIL_SOURCE)))
             || binding.tiles.is_empty()
         {
             return Err(fault(
-                "forest valley schema, ground hash or tile set disagrees",
+                "forest valley schema, ground/material hash or tile set disagrees",
             ));
         }
         let head = Head {
@@ -173,7 +183,16 @@ impl ForestValley {
                 pixel_error: 7.0,
             });
         }
-        CookedAssets::new(config).map_err(fault)
+        let assets = CookedAssets::new(config).map_err(fault)?;
+        if self.binding.material_detail_sha256.is_some() {
+            // Queue the authored material before attachment. In Chrome its
+            // cold pipeline compile belongs to preload, never the active walk.
+            assets.material().request(MaterialHook {
+                name: DETAIL_NAME.to_owned(),
+                source: DETAIL_SOURCE.to_owned(),
+            });
+        }
+        Ok(assets)
     }
 }
 
@@ -183,10 +202,25 @@ fn fault(error: impl fmt::Display) -> ForestValleyError {
 
 pub(crate) struct LoadedForest {
     pub(crate) valley: ForestValley,
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) detail: Option<MaterialReload>,
     pub(crate) stats: std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>,
 }
 
 impl LoadedForest {
+    pub(crate) fn new(valley: ForestValley, assets: &CookedAssets) -> Self {
+        Self {
+            #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
+            detail: valley
+                .binding
+                .material_detail_sha256
+                .as_ref()
+                .map(|_| assets.material()),
+            valley,
+            stats: assets.stats(),
+        }
+    }
+
     pub(crate) fn walk_eye(&self, mut eye: [f32; 3]) -> Result<[f32; 3], String> {
         // Only a fully drawn publication admits a routed walk on its collision.
         let stats = self.stats.lock().map_err(|error| error.to_string())?;
@@ -206,6 +240,19 @@ impl LoadedForest {
 
 #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
 impl LoadedForest {
+    pub(crate) fn detail_ready(detail: &MaterialReload) -> Result<bool, String> {
+        if let Some(outcome) = detail.take_outcomes().into_iter().find(|outcome| {
+            matches!(
+                outcome,
+                thrum_asset_gpu::MaterialOutcome::Rejected { .. }
+                    | thrum_asset_gpu::MaterialOutcome::Dropped { .. }
+            )
+        }) {
+            return Err(outcome.to_string());
+        }
+        Ok(detail.accepted().as_deref() == Some(DETAIL_NAME) && !detail.restoring())
+    }
+
     #[cfg(target_os = "macos")]
     pub(crate) fn contact_samples(&self) -> Result<serde_json::Value, String> {
         use serde_json::json;
@@ -264,6 +311,7 @@ impl LoadedForest {
             .collect::<Vec<_>>();
         Some(serde_json::json!({
             "root": publication.manifest.to_hex(),
+            "material_detail": self.detail.as_ref().and_then(MaterialReload::accepted),
             "generation": publication.generation,
             "submitted_frames": stats.submitted_frames,
             "tiles_by_level": tiles,

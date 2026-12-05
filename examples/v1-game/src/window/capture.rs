@@ -2013,6 +2013,35 @@ pub(super) fn prepare_route(
     if generation != route.cooked_generation {
         return Err("routed capture generation mismatch".to_owned());
     }
+    if let Some(detail) = host
+        .source()
+        .forest
+        .as_ref()
+        .and_then(|forest| forest.detail.clone())
+    {
+        use thrum_asset_gpu::{AwaitDrawnError, Drawn, Progress};
+        thrum_asset_gpu::await_content(
+            Drawn::Generation(generation),
+            || match &preparation_output {
+                Some(view) => thrum_asset_gpu::draw_surface_endpoint(
+                    host,
+                    &thrum_render::runtime::SurfaceOutput {
+                        view,
+                        extent: gpu.surface.extent,
+                    },
+                ),
+                None => thrum_asset_gpu::draw_endpoint(host),
+            },
+            || match crate::forest_terrain::LoadedForest::detail_ready(&detail) {
+                Ok(true) => Ok(Progress::Drawn(generation)),
+                Ok(false) => Ok(Progress::Waiting {
+                    staged: Some(generation),
+                    drawn: None,
+                }),
+                Err(error) => Err(AwaitDrawnError::Content(vec![error])),
+            },
+        )?;
+    }
     if let Some(folder) = report_folder
         && let Some(forest) = &host.source().forest
     {

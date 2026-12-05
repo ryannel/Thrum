@@ -11,7 +11,7 @@ from pathlib import Path
 
 from shape import COLS, NX, NZ, ROUTES, ROWS, STEP, TILE, X0, Z0, channel, elevation, noise, smooth
 
-STRIDES = (1, 2, 4)
+STRIDES = (1, 2, 8)
 
 
 def write_json(path, value):
@@ -237,8 +237,13 @@ def generate(root):
             tiles.append(write_tile(products, row, col, surface))
     write_json(root / "valley-source.json", dict(
         schema=1,
+        material_detail_sha256=hashlib.sha256(
+            Path(__file__).with_name("surface.wgsl").read_bytes()
+        ).hexdigest(),
         source_revision=hashlib.sha256(
             Path(__file__).read_bytes() + Path(__file__).with_name("shape.py").read_bytes()
+            + Path(__file__).with_name("survey-relief.u16.zlib").read_bytes()
+            + Path(__file__).with_name("surface.wgsl").read_bytes()
         ).hexdigest(),
         ground_sha256=hashlib.sha256(ground).hexdigest(),
         fine_ground="ground.bin", origin_m=[X0, 0, Z0], spacing_m=STEP,

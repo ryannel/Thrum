@@ -1363,19 +1363,34 @@ impl BrowserGame {
         let assets = valley
             .prepare(CookedSource::Remote(store.feed.clone()))
             .map_err(js_error)?;
-        let stats = assets.stats();
+        let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
+        let stats = Arc::clone(&forest.stats);
         self.page
             .shell
             .set_scene_contribution(Box::new(assets))
             .map_err(js_error)?;
         game::set_scene_camera(&mut self.page.shell, camera).map_err(js_error)?;
         game::set_time_of_day(&mut self.page.shell, 17.36 / 24.0).map_err(js_error)?;
-        self.page.shell.source_mut().forest = Some(crate::forest_terrain::LoadedForest {
-            valley,
-            stats: Arc::clone(&stats),
-        });
+        self.page.shell.source_mut().forest = Some(forest);
         self.cooked = Some(stats);
         Ok(())
+    }
+
+    /// Whether the forest's authored material has drawn, or the compiler rejected it.
+    ///
+    /// # Errors
+    /// Reports an invalid terrain surface program.
+    #[cfg(feature = "proving")]
+    pub fn forest_material_ready(&self) -> Result<bool, JsValue> {
+        self.page
+            .shell
+            .host()
+            .source()
+            .forest
+            .as_ref()
+            .and_then(|forest| forest.detail.as_ref())
+            .map_or(Ok(true), crate::forest_terrain::LoadedForest::detail_ready)
+            .map_err(js_error)
     }
 
     /// Retained terrain selection and residency for the most recent submitted forest view.

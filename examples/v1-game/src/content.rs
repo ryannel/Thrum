@@ -658,14 +658,12 @@ fn attach_selected(
             .prepare(std::path::PathBuf::from(store).into())
             .map_err(|e| e.to_string())?;
         let assets = configure(assets)?;
-        let stats = assets.stats();
+        let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
+        let stats = Arc::clone(&forest.stats);
         host.set_game_contribution(Box::new(assets))?;
         host.set_scene_camera(camera)?;
         host.set_time_of_day(17.36 / 24.0)?;
-        host.source_mut().forest = Some(crate::forest_terrain::LoadedForest {
-            valley,
-            stats: Arc::clone(&stats),
-        });
+        host.source_mut().forest = Some(forest);
         return Ok(Some(stats));
     }
     let (camera, assets) = match scene.as_deref() {

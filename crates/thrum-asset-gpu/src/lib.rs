@@ -71,6 +71,7 @@ use thrum_render::contribution::{
 pub use drawn::{
     AwaitDrawnError, DRAWN_DEADLINE, Drawn, Progress, await_content, await_drawn,
     await_drawn_on_surface, cooked_failure_baseline, cooked_progress, draw_endpoint,
+    draw_surface_endpoint,
 };
 pub use lease::{FontCandidate, FontScale, LeaseRequest, LentProduct, LentSet, ProductLease};
 pub use lod::{MeshLod, MeshLodSample};

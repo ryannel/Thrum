@@ -161,7 +161,7 @@ async function runCapture() {
       status = JSON.parse(game.cooked_status());
       if (status.errors.length) fail(status.errors.join('; '));
       await wait(1);
-    } while (status.drawn !== route.cooked_generation);
+    } while (status.drawn !== route.cooked_generation || !game.forest_material_ready());
     record.terrain_preload = { ...JSON.parse(game.forest_draw()), elapsed_ms: performance.now() - preload };
   }
   if (!heldSetup) {
