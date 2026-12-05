@@ -213,7 +213,10 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
               Math.max(Math.abs(r - .15), Math.abs(g - .15), Math.abs(b - .15));
             if (reveal) {
               if (i < revealFrame) {
-                if (r - wall[0] > .08) lit++;
+                // A single observed texel starts in the coarse aperture.
+                // Presence here only qualifies the input; the steady-cycle
+                // contrast assertion below sets the stronger requirement.
+                if (r - wall[0] > (fixture.bright ? .05 * contrast : .08)) lit++;
                 if (fixture.bright) peak = Math.max(peak, (r + 2 * g + b) / 4 - wallLuminance);
               } else assessed++;
             } else {
