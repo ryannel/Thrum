@@ -10,6 +10,7 @@ pub(super) struct Crests {
     modes: [[f32; 4]; DIRS],
     anchor_gain: [f32; 4],
     crown: [f32; 4],
+    group: [f32; 4],
 }
 
 impl Crests {
@@ -76,12 +77,23 @@ impl Crests {
                         sum.1 + field * compression,
                     )
                 });
+        // A shorter crosswind beat breaks the long ridge into wave groups.
+        // Anchor its phase just like the mode phases for large world coordinates.
+        let group = [-z / speed * 2.7 * ridge_k, x / speed * 2.7 * ridge_k];
+        let phase = group[0].mul_add(f64::from(anchor[0]), group[1] * f64::from(anchor[1]))
+            - 0.016 * seconds;
         Self {
             modes,
+            group: [
+                group[0] as f32,
+                group[1] as f32,
+                phase.rem_euclid(std::f64::consts::TAU) as f32,
+                0.0,
+            ],
             anchor_gain: [anchor[0], anchor[1], gain as f32, strength as f32],
             crown: [
                 height_rms.max(0.001),
-                2.05 * height_rms * strength as f32,
+                (2.65 * 2.05) * height_rms * strength as f32,
                 added_variance as f32,
                 cross_term as f32,
             ],
@@ -95,7 +107,7 @@ impl Crests {
         let amplitude: f32 = self.modes.iter().map(|mode| mode[3]).sum();
         [
             (displacement[0] + amplitude * self.anchor_gain[2]).next_up(),
-            (displacement[1] + 0.24 * amplitude + self.crown[1]).next_up(),
+            (displacement[1] + amplitude + self.crown[1]).next_up(),
         ]
     }
 }
@@ -105,6 +117,6 @@ pub(super) mod tests {
     use super::Crests;
 
     pub(crate) fn record_layout() -> thrum_test_support::records::RecordLayout {
-        thrum_test_support::record!(Crests as "CrestField", modes, anchor_gain, crown)
+        thrum_test_support::record!(Crests as "CrestField", modes, anchor_gain, crown, group)
     }
 }

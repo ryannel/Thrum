@@ -223,7 +223,7 @@ impl Prepared {
             &[],
         );
         pass.set_bind_group(3, self.render_group(), &[]);
-        pass.draw(0..6, 0..32 * 32);
+        pass.draw(0..6, 0..Foam::SPRAY_COUNT);
     }
 
     pub(super) fn draw_overlay(
@@ -788,6 +788,7 @@ pub(super) fn new(
             flow,
             plunge_capacity,
             ambient.is_some(),
+            (live_waves || static_crests) && surf.is_none() && flow.is_none(),
         )
     });
     let sheet = falls
@@ -931,7 +932,7 @@ pub(super) fn new(
             overlay_inputs.as_ref().map(|(layout, _)| &**layout),
             overlay_surf.is_some(),
             overlay_depth.is_some(),
-            (live_waves || static_crests) && foam.is_some(),
+            foam.as_ref().is_some_and(Foam::has_spray),
         ),
     )?;
     let lens_cut = lens_buffers

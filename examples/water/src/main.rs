@@ -78,8 +78,7 @@ fn main() {
     }
     let weather = weather();
     let clouds_enabled = clouds_enabled();
-    let draw_float =
-        cfg!(target_arch = "wasm32") || std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some();
+    let draw_float = draw_float(settings);
     thrum_app::sky::run(
         thrum_app::Config::new("water-scene", "Thrum water"),
         move || {
@@ -165,6 +164,21 @@ fn main() {
             built.map_err(thrum_app::sky::SkyBuildError::Scene)
         },
     );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn draw_float(_settings: Settings) -> bool {
+    std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn draw_float(settings: Settings) -> bool {
+    !(cfg!(feature = "browser-capture")
+        && matches!(settings, Settings::OpticsSea(_))
+        && page_query()
+            .trim_start_matches('?')
+            .split('&')
+            .any(|parameter| parameter == "body-markers=off"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -2685,3 +2685,52 @@
   validation error before the timestamp refusal seen by the merge gate. The overlay now selects the
   footprint for the original raster triangle. The unchanged exact overlay test passed on portable Metal.
   [Isolation and repair proofs](../../../.orchestrate/evidence/WATERS/WP33/README.md#overlay-shader-integration).
+
+- 2026-12-01 WP30 reached its three-look stop on portable Metal. The third scratch treatment
+  narrowed the depth section through the retained 10 m noon crest by 13% within 0.25 m of its
+  summit. Two fresh readers found a legible face and less patterned cover, with the nearest
+  crown still dominated by a broad shoulder. The final take did not establish new foam at the
+  lip. The scratch treatments stayed out of the production route.
+  [Renderer research](../../../.orchestrate/evidence/WATERS/WP30/research.md) ·
+  [Three looks and submitted sections](../../../.orchestrate/evidence/WATERS/WP30/looks.md) ·
+  [Handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).
+
+- 2026-12-01 WP30 resumed on the owner's instruction. The isolated portable Metal prototype
+  used a crosswind group to release the long shoulder into distinct peaks. In the earlier
+  1× take the central blue-grey lip whitened as it rose, and whitewater remained after its
+  peak subsided. The resolved and shaded normals retained the same large face. The live
+  turn exposed an instantaneous rotation of the aged-foam detail. The integrated correction
+  carries streak direction in the stock transport, with stationary breakup detail.
+  [Matched prototype and diagnostics](../../../.orchestrate/evidence/WATERS/WP30/resume/prototype-verdict.md).
+
+- 2026-12-01 WP30 portable Metal mailbox and cost items passed on `9e9e7082c`.
+  The compact mailbox test kept the four submitted ticks and matched both complete
+  answers against a matching-profile replay of `c31e686e4094`. Its filtered Nextest
+  run took 7.97 s. The capture-off sea and lake pairs repeat the accepted WP10.11
+  route. The sea omitted pass timings, and the lake's pass sum and completion
+  bracket disagreed under higher host load. Each crossed wire is recorded.
+  [Mailbox proof](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/body.md) ·
+  [Paired cost proof](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/cost.md).
+
+- 2026-12-01 WP30 reached the three-look stop on the integrated wind turn. The fixed-camera
+  portable Metal and hardware Chrome takes show visible pre-turn spray and thinning whitewater.
+  The same break could not be followed from fresh spray detachment into a streak along the new
+  heading. A scratch fragment diagnostic recorded strong red spray pixels in 52 of 58 frames before
+  the turn and six of 58 in the final 3.1 seconds. It leaves emission and depth survival to isolate.
+  WP30.3 and WP30.4 remain open.
+  [Target inspection and spray diagnostic](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/wind-turn.md) ·
+  [Handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).
+
+- 2026-12-01 WP30 compared the wind quarter-turn with a held 0° wind on portable Metal at 31
+  matched presentation ticks. Spray admissions dropped in both arms. In the late window
+  the turn reduced the median from 28 to 12.5 cells with visible coverage, and depth
+  rejected a smaller share after the turn. The cause of the missing visible detachment
+  remains unresolved. WP30.3 and WP30.4 still need the lead's decision on the spray-direction clause.
+  [Same-tick diagnostic](../../../.orchestrate/evidence/WATERS/WP30/same-tick/README.md).
+
+- 2026-12-01 WP30 carries airborne spray on its launch wind and drains the aged foam into ribbons.
+  The Gale blends foam through the wind edit and refreshes water history after gaps over eight ticks.
+  Portable Metal and Chrome show the late rightward spray, thinning streak and recovery from a hitch.
+  Both body mailbox answers match the checkpoint. The paired sea and lake record investigates the
+  changed cost tripwires.
+  [Target proofs and paired measurements](../../../.orchestrate/evidence/WATERS/WP30/parcel/README.md).

@@ -3874,6 +3874,16 @@
         "device": "M3 Max Metal and hardware Chrome WebGPU. Paired 2560\u00d71440 Metal timing under concurrent load recorded a lower shore-film pass cost with the bounded inverse than with the direct inverse. The sea's timestamp fault leaves completion brackets for that scene. Display cadence is unqualified.",
         "evidence": "../../.orchestrate/evidence/WATERS/M7/REVISION.md"
       },
+      "waters_gale_crest": {
+        "implementation": "feature_complete",
+        "functional_validation": "target_guards_passed",
+        "experienced_quality": "builder_inspected_review_owed",
+        "scope": "WATERS WP30 sharpens the open-sea Gale crests, feeds airborne spray from the breaking lip and advects the ageing film in narrow ribbons. The Gale route discards stale water history after a gap of more than eight ticks.",
+        "correctness": "Portable Metal compared both complete submitted body mailbox answers against the retained checkpoint in the same profile and draw sequence. Metal and hardware Chrome verified consecutive submissions, measured low-eye clearance and checked water-history recovery after a deliberate gap.",
+        "visuals": "Unmarked startup, settled live and low-Sun pan captures on both targets show narrow breaking crowns, readable faces, fresh spray detaching downwind and a thinning foam streak after the turn. Work-package review is pending.",
+        "device": "Portable Metal and Apple M3 Max hardware Chrome WebGPU at 2560×1440. Paired capture-off sea and lake measurements compare step and repeat against WP10.11. The sea has no pass timestamps. The lake's pass sums and completion bracket disagree under shared load.",
+        "evidence": "../../.orchestrate/evidence/WATERS/WP30/parcel/README.md"
+      },
       "scope": "selectable",
       "design": "modules/ENVIRONMENT.md",
       "decision": "selected",

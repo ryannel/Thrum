@@ -2530,8 +2530,8 @@
           "statement": "A short research spike compares two shipped ocean renderers and selects one treatment to prototype for the three defects in the retained Gale frame.",
           "ask": "Does the comparison cite primary sources for each renderer, distinguish documented techniques from hypotheses, and explain how choppy FFT displacement, temporally accumulated Jacobian foam, crest-sharpened and filtered normals, and foam texture detail would fit the existing sea field, stocks and portable frame budget? Which observation at the retained crest would disprove the proposed treatment?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/research.md",
           "verdict": "",
           "review": ""
         },
@@ -2540,8 +2540,8 @@
           "statement": "An isolated prototype demonstrates the selected treatment at the retained crest before it enters the production water path.",
           "inspect": "Does the unmarked prototype read as a breaking gale at deck height? Compare it with the 10 m noon baseline at the same camera, forcing and presentation time, then follow that lip at 1\u00d7. Does its crown narrow to a peak, does irregular foam grow from the breaking ridge and outlive it, and does the lit near face hold together through motion? Inspect the foam-hidden profile and the foam and normal contributions after judging the whole view.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/resume/prototype-verdict.md",
           "verdict": "",
           "review": ""
         },
@@ -2550,8 +2550,8 @@
           "statement": "On portable Metal, startup Gale and the settled live selection from Trade show the same narrow breaking crests, coherent faces and irregular whitecaps. Spray and ageing foam follow the live wind turn. The distant sea and glitter stay stable during the low-Sun pan under portable TAAU.",
           "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked 2560\u00d71440 startup Gale views at 1, 10 and 40 m at noon, low Sun and twilight. Verify the 1 m clearances and compare 40 m Trade and Gale outside the glitter. In the matched noon 10 m startup and live Trade-to-Gale views, do narrow peaks rise above legible near faces, with broad, irregular caps growing at breaking lips across the near and middle distance? From settled live Gale follow the fixed-camera, fixed-swell 1\u00d7 turn from 0\u00b0 to 90\u00b0. Does fresh spray detach toward the new heading, and does foam from that break thin into a streak along it? During the finished route\u2019s realtime low-Sun Gale pan at 2560\u00d71440 output, does the far sea stay free of shimmer and the glitter free of smear across consecutive submissions with valid water history?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-metal.md",
           "verdict": "",
           "review": ""
         },
@@ -2560,8 +2560,8 @@
           "statement": "On hardware Chrome under portable TAAU, both startup Gale and the settled live selection from Trade meet the crest, face and whitewater criteria. Spray and ageing foam follow the live wind turn, and the low-Sun pan keeps the far sea and glitter stable.",
           "inspect": "Does the complete exposed gale read as the same sea as on Metal? Inspect the unmarked 2560\u00d71440 noon Gale views at 1, 10 and 40 m, the twilight 1 m view and the matched 40 m Trade view. Verify the low-eye clearances. Compare settled live Trade-to-Gale with startup Gale at noon from 10 m using WP30.3\u2019s peak, face and breaking-cap criteria. From that live endpoint, follow the same fixed-camera, fixed-swell 1\u00d7 turn from 0\u00b0 to 90\u00b0. Does fresh spray detach along the new heading and does its break leave a thinning streak in that direction? In the realtime low-Sun Gale pan at 2560\u00d71440 output, is the far sea free of shimmer and the glitter free of smear on consecutive submissions with valid water history?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-chrome.md",
           "verdict": "",
           "review": ""
         },
@@ -2572,8 +2572,8 @@
           "ask": "Do the expected answers come from the retained checkpoint\u2019s body mailbox, and does the test compare both complete returned point answers with those values after the integrated Gale draw?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-body.md",
           "verdict": "",
           "review": ""
         },
@@ -2584,8 +2584,8 @@
           "ask": "Do the sea and lake records identify the finished build and the accepted WP10.11 run, and explain each tripped cost wire using the corresponding measurements and host load? Timing values are tripwires for investigation.",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/parcel/complete-cost.md",
           "verdict": "",
           "review": ""
         }

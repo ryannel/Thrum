@@ -203,8 +203,10 @@ mod flow {
         // mesh's index buffer, on profiles with and without river flow.
         const REDUCED_OUTER_RING_BYTES: u64 = 442_368;
         // All water profiles use the same uniform layout. The field selector
-        // occupies one vec4, and each of the two crest states holds ten vec4s.
-        const FIELD_AND_CREST_BYTES: u64 = 21 * 16;
+        // occupies one vec4, and each crest state holds ten vec4s plus the
+        // Gale wave-group vec4.
+        const GALE_WAVE_GROUP_BYTES: u64 = 2 * 16;
+        const FIELD_AND_CREST_BYTES: u64 = 21 * 16 + GALE_WAVE_GROUP_BYTES;
         let mut map = map(false);
         map.set_flow_bands(None);
         let mut scene = scene(gpu, map, camera(3.5));
@@ -234,7 +236,7 @@ mod flow {
         // has the same layout whether the map has flow bands or not.
         for (label, expected_bytes) in [
             ("accepted water long displacement", 5_242_880),
-            ("accepted water parameters", 704),
+            ("accepted water parameters", 704 + GALE_WAVE_GROUP_BYTES),
             ("accepted water wind displacement", 7_864_320),
         ] {
             let index = resources

@@ -29,45 +29,41 @@ fn crest_crown(height: f32, rest: vec2<f32>, row: SurfaceRow, shape: CrestField,
         return lift * vec2(x * x * (3.0 - 2.0 * x), 6.0 * x * (1.0 - x) * scale);
     }
     let local_support = mix(support, 0.84 * local_rise * lake_gale * (1.0 - hull_contact), sheltered);
-    let scale = 1.0 / (2.05 * local_rms);
-    let x = clamp((height - 0.30 * local_rms) * scale, 0.0, 1.0);
-    let rise = x * x * (3.0 - 2.0 * x);
+    // Lift still grows through exceptional crests, with a finite bound
+    // and a continuous derivative as it grows out of the shoulder.
+    let scale = 1.0 / (2.18 * local_rms);
+    let x = max(0.0, (height - 0.30 * local_rms) * scale);
     return local_support * (local_rms / shape.crown.x) * shape.crown.y *
-        vec2(rise * rise, 12.0 * rise * x * (1.0 - x) * scale);
+        open_crown_curve(x) * vec2(1.0, scale);
 }
 
 fn crest_shift(world: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, level: f32, shape: CrestField, basin: bool) -> vec3<f32> {
     let support = crest_support(rest, row, shape);
     if shape.anchor_gain.w == 0.0 || SURF_CACHE_ENABLED { return vec3(0.0); }
-    let lift = crest_crown(world.y - level, rest, row, shape, support, basin).x;
+    let crown = crest_crown(world.y - level, rest, row, shape, support, basin);
+    let group = 0.26 + 0.74 * crest_group(rest, shape).x;
+    let lift = crown.x * mix(1.0, group, select(support, 0.0, basin));
     if support == 0.0 { return vec3(0.0, lift, 0.0); }
-    let xz = world.xz - shape.anchor_gain.xy;
-    let label = rest - shape.anchor_gain.xy;
-    var shift = vec3(0.0);
-    for (var i = 0u; i < 8u; i++) {
-        let mode = shape.modes[i];
-        if mode.w == 0.0 { continue; }
-        // Compose a contraction with the displaced world grid. This keeps
-        // the existing sheet orientation even at the tightest ridge.
-        let theta = dot(mode.xy, xz) + mode.z;
-        let forward = -shape.anchor_gain.z * mode.w * sin(theta) * normalize(mode.xy);
-        let harmonic = 0.24 * mode.w * cos(2.0 * (dot(mode.xy, label) + mode.z));
-        shift += vec3(forward.x, harmonic, forward.y);
-    }
-    return shift * support + vec3(0.0, lift, 0.0);
+    return crest_harmonics(world.xz, rest, shape) * support + vec3(0.0, lift, 0.0);
 }
 
 fn crest_height_gradient(rest: vec2<f32>, height: f32, slope: vec2<f32>, row: SurfaceRow, shape: CrestField, support: f32, basin: bool) -> vec2<f32> {
     if shape.anchor_gain.w == 0.0 || SURF_CACHE_ENABLED { return vec2(0.0); }
-    let crown = crest_crown(height, rest, row, shape, support, basin).y * slope;
+    let lift = crest_crown(height, rest, row, shape, support, basin);
+    let group = crest_group(rest, shape);
+    let influence = 0.74 * select(support, 0.0, basin);
+    let crown = lift.y * (1.0 - influence * (1.0 - group.x)) * slope
+        + lift.x * influence * group.yz;
     if support == 0.0 { return crown; }
     let label = rest - shape.anchor_gain.xy;
     var extra = vec2(0.0);
     for (var i = 0u; i < 8u; i++) {
         let mode = shape.modes[i];
         if mode.w == 0.0 { continue; }
-        let twice = 2.0 * (dot(mode.xy, label) + mode.z);
-        extra -= 0.48 * mode.w * sin(twice) * mode.xy;
+        let theta = dot(mode.xy, label) + mode.z;
+        let ridge = max(0.0, cos(theta));
+        let square = ridge * ridge;
+        extra -= 3.9 * mode.w * square * square * ridge * sin(theta) * mode.xy;
     }
     return extra * support + crown;
 }

@@ -1163,7 +1163,16 @@ impl SceneContribution for Water {
         );
         self.recorded_overlay = self.overlay.as_ref().map_or(0, OverlaySelection::word);
 
+        // The procedural Gale can move beyond its previous reconstruction
+        // footprint during a hitch. Give the first view back current water
+        // only, then resume motion from that submitted view.
+        let gale_hitch = self.recorded_crest.active()
+            && p.spray_index().is_some()
+            && self
+                .previous
+                .is_some_and(|(_, before, _)| frame.time.tick.saturating_sub(before.tick) > 8);
         self.invalid = frame.history_reset
+            || gale_hitch
             || self.previous.is_none_or(|(time, before, _)| {
                 frame.time.epoch != before.epoch
                     || frame.time.timeline != before.timeline
@@ -1173,7 +1182,7 @@ impl SceneContribution for Water {
         let cache_levels = self.cache_quality.knobs()[0].value;
         let cache_changed = self.submitted_cache_levels != cache_levels;
         self.invalid |= cache_changed;
-        let refresh = frame.history_reset || frame.time.capture;
+        let refresh = frame.history_reset || frame.time.capture || gale_hitch;
         let anchor = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
         let (rebuild_cache, cache_age) = self.cache_cadence.record(
             self.cache_quality.knobs()[1].value,

@@ -120,3 +120,104 @@ fn display_cadence_preserves_all_body_answers() {
     }
 }
 }
+
+thrum_test_support::macos_gpu_test! {
+fn gale_body_answers_match_checkpoint() {
+    use serde_json::json;
+    use std::time::Duration;
+    use support::optics::{Rig, camera, sun, water_with_spectrum};
+    use thrum_app::sky::StillWorld;
+    use thrum_render::runtime::FrameWorld;
+    use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
+
+    let Some(gpu) = thrum_test_support::gpu("Gale body answers", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let (device, queue) = gpu.device(
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    );
+    let caps = thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    let forcing = water_scene::island::Wind::Gale.forcing();
+    let spectrum = thrum_sea_model::Spectrum::build(&forcing).expect("Gale spectrum");
+    let mut profile = water_scene::profile(&spectrum);
+    profile.smallest_force_wavelength_m = Some(0.30);
+    profile.query = Some(QueryLimits { points: 2, max_age: 4 });
+    let mut water = water_with_spectrum(Some((-1000.0, [-1.0; 2], 2.0)), profile, spectrum).with_crest_wind([19.0, 0.0]);
+    water.enable_foam([19.0, 0.0]).expect("Gale foam");
+    let eye = water_scene::camera_position(10.0, 90.0);
+    let view = camera(eye, [eye[0] + 100.0, -55.0, eye[2]], 75.0_f32.to_radians(), 1.0 / 1024.0);
+    let mut rig = Rig::with_device((device, queue, caps), &view, sun(60.0, 0.0), &[], None, [64, 36]);
+    let step = Duration::from_secs_f64(1.0 / 60.0);
+    *rig.host.world_mut() = StillWorld::with_tick_duration(step).expect("60 Hz clock");
+    let report = water.report();
+    let mailbox = water.query_mailbox().expect("query mailbox");
+    rig.host.set_scene_contribution(Box::new(water)).expect("prepare Gale water");
+    rig.host.set_timing_requested(false);
+    // Keep foam work at the minimum supported size and keep all wave
+    // bands and the submitted draw sequence from the retained probe.
+    let foam_size = rig.host.quality_knobs().into_iter()
+        .find(|knob| knob.name == "water.foam_level_size").expect("foam quality control");
+    rig.host.set_quality_knob(&foam_size.name, *foam_size.range.start()).expect("small foam window");
+
+    // Four successive submitted ticks at the retained breaking crest's presentation time.
+    rig.frame_at(Duration::ZERO);
+    let samples = [16.75_f64, 16.766_666_666_666_666, 16.783_333_333_333_335, 16.8]
+        .map(|time| rig.frame_at(Duration::from_secs_f64(time)));
+    let report = report.lock().expect("water submission");
+    assert!(report.submitted_surface_indices.expect("Gale surface") > 0);
+    assert!(report.foam.is_some(), "Gale whitewater submitted");
+    drop(report);
+
+    let endpoint = rig.host.world().source();
+    let use_endpoint = thrum_render::extract::SourceTick { tick: endpoint.tick + 1, ..endpoint };
+    mailbox.post(endpoint, vec![BodyQuery {
+        id: 1,
+        generation: 1,
+        points: [0.0, 0.2].map(|radius| QueryPoint {
+            position: [147.33, 32.02], radius, use_tick: use_endpoint.tick,
+        }).to_vec(),
+    }]);
+    rig.host.ask_tick_stage().expect("submit query cut");
+    rig.device.poll(wgpu::PollType::wait_indefinitely()).expect("query completion");
+    let batch = mailbox.drain(use_endpoint, step).pop().expect("Gale mailbox result");
+    assert!(!batch.held);
+    assert_eq!(batch.points.len(), 2);
+
+    // Keep every returned field, including infinite still depth, in exact float bits.
+    let points: Vec<_> = batch.points.into_iter().map(|answer| {
+        let surface = answer.surface;
+        assert!(surface.wet);
+        assert!(answer.supported[0]);
+        json!({
+            "index": answer.index,
+            "position_bits": answer.point.position.map(f32::to_bits),
+            "radius_bits": answer.point.radius.to_bits(),
+            "use_tick": answer.point.use_tick,
+            "body": surface.body,
+            "wet": surface.wet,
+            "depth_bits": surface.depth.to_bits(),
+            "current_bits": surface.current.map(f64::to_bits),
+            "height_bits": surface.sample.height.to_bits(),
+            "slope_bits": surface.sample.slope.map(f64::to_bits),
+            "velocity_bits": surface.sample.velocity.map(f64::to_bits),
+            "height_dt_bits": surface.sample.height_dt.to_bits(),
+            "sources_bits": answer.sources.map(|source| source.map(f64::to_bits)),
+            "supported": answer.supported,
+            "wake_height_bits": answer.wake_height.to_bits(),
+            "wave_height_bits": answer.wave_heights.map(f32::to_bits),
+            "bed_bits": answer.bed.map(f32::to_bits),
+        })
+    }).collect();
+    let record = json!({
+        "draw_ticks": samples.map(|sample| sample.tick),
+        "replay_position_m": [147.33, 32.02],
+        "points": points,
+    });
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/gale-body-checkpoint.json"))
+            .expect("retained checkpoint answers");
+    assert_eq!(record, expected["answer"]);
+    eprintln!("GALE_BODY_RECEIPT {record}");
+}
+}

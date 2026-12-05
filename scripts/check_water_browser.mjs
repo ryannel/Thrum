@@ -17,6 +17,8 @@ const quarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='wind-q
 const opticsRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const captureScale = process.env.THRUM_WATER_RENDER_SCALE === undefined ? null : Number(process.env.THRUM_WATER_RENDER_SCALE);
 const historyTransitions = mode === 'realtime' && process.env.THRUM_WATER_ROUTE === 'history-transitions';
+const liveQuarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='live-wind-quarter-turn';
+const galeTurn = liveQuarterTurn || quarterTurn;
 const surfaceRelative = Boolean(opticsRoute) && process.env.THRUM_WATER_ROUTE === 'surface-relative';
 const fixedLivePreset = mode === 'fixed' && surfaceRelative ? process.env.THRUM_WATER_FIXED_LIVE_PRESET : undefined;
 const warmFixed = surfaceRelative || (mode === 'fixed' && process.env.THRUM_WATER_ROUTE === 'overlay-witness');
@@ -1058,6 +1060,9 @@ try {
   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='mirror'?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
   const route=historyTransitions?'?history=transitions':mirrorRoute??cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='mirror'?'?mirror=calm':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
+  if(liveQuarterTurn && !mirrorWind){
+    await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:forcingObserver},sid);
+  }
   const navigate=async search=>{
     await cdp.call('Page.navigate',{url:url+search},sid);
     await until(async()=>{
@@ -1080,6 +1085,13 @@ try {
   };
   let now=['under','under-light'].includes(mode)?await lensClockOrigin():(fixedSurf||mode==='rain-ground'||mode==='fall')?await evaluate('performance.now()'):0;
   const drive=async delta=>{now+=delta;await evaluate(`game.frame(${now})`);};
+  if(mode==='fixed' && captureScale!==null){
+    assert(Number.isInteger(captureScale),'render scale must be a supported integer percent');
+    await until(()=>evaluate('game.frame_ready()'),'free render scale slot');
+    await evaluate(`game.set_capture_render_scale(${captureScale})`);
+    result.requested_scale_percent=captureScale;
+  }
+
   const capture=async(name,delta=1000/120,probe=false,held=false)=>{
     await until(()=>evaluate('game.frame_ready()'),'free frame slot');
     await evaluate('game.begin_capture()');if(probe)await evaluate('__probeNext=true');
@@ -1106,8 +1118,11 @@ try {
     const rgba=await pixels('__capturePixels');
     assert(image.identity.includes('presented=true'),'checkpoint was not the submitted surface frame');
     assert(rgba.length===width*height*4,'capture extent differs');
+
     const file=name+'.png';await fs.writeFile(path.join(output,file),png(rgba,width,height));
     const info=frameInfo(image.frame);
+    if(mode==='fixed' && captureScale!==null)assert(info.render_width===Math.round(width*captureScale/100)
+      && info.render_height===Math.round(height*captureScale/100),'captured render scale differs');
     for(const field of ['tick','alpha','submission']){
       if(held&&field==='submission')continue;
       assert(submitted[field]===info[field],`${name}: immediate frame report ${field} differs from submitted output`);
@@ -2391,6 +2406,7 @@ try {
     const shoreWalk=routeParams.has('channel')&&process.env.THRUM_WATER_ROUTE==='shore-walk';
     const fleetPan=routeParams.has('foam')&&process.env.THRUM_WATER_ROUTE==='optics-pan';
     const seaVista=routeParams.has('optics')&&process.env.THRUM_WATER_ROUTE==='sea-vista';
+    const galePanHitch=seaVista&&process.env.THRUM_WATER_GALE_PAN_HITCH!==undefined;
     const craftPass=routeParams.has('foam')&&process.env.THRUM_WATER_ROUTE==='craft-pass';
     const lensCrossing=dive&&process.env.THRUM_WATER_ROUTE==='lens-crossing';
     const waterMotion=shoreWalk||fleetPan||craftPass;
@@ -2398,8 +2414,8 @@ try {
     const timedUnderLight=dive&&process.env.THRUM_WATER_ROUTE==='under-light';
     const routeDuration=lensCrossing||shoreWalk||timedBeach||timedUnderLight ? 5000
       : seaVista ? 2200 : fleetPan||craftPass ? 4000 : 1800;
-    const exportFrames=captureScale!==null&&routeDuration>1800?240:120;
-    const duration=mirrorWind?11000:mirrorPan?6000:quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
+    const exportFrames=liveQuarterTurn?220:captureScale!==null&&routeDuration>1800?240:120;
+    const duration=mirrorWind?11000:mirrorPan?6000:liveQuarterTurn?18000:quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
       captureScale!==null?routeDuration:surfInspection?12000:dive?5000:waterMotion?4000:1000;
     const lensDryClearance=2.0;
     // Bound offered frames for a full 1440p take. Each accepted frame still
@@ -2426,9 +2442,31 @@ try {
     }
     if(fleetPan)await evaluate("game.apply_params('{\"camera.optics_height\":6,\"sun.elevation\":6}')");
     if(seaVista) await evaluate("game.apply_params('{\"camera.height\":40,\"camera.bearing\":75,\"camera.pitch\":-5,\"sun.elevation\":6}')");
-    if(quarterTurn){
-      await evaluate(`game.apply_params('{"camera.height":6,"camera.bearing":90,"camera.pitch":-13,"sun.elevation":35}')`);
+    const captureSpacing=galeTurn&&!mirrorMotion&&!routeParams.has('rain')?90:spacing;
+    if(galeTurn){
+      const view=liveQuarterTurn ? '{"camera.height":10,"camera.bearing":90,"sun.elevation":60}'
+        : '{"camera.height":6,"camera.bearing":90,"camera.pitch":-13,"sun.elevation":35}';
+      const refusal=await evaluate(`game.apply_params(${JSON.stringify(view)})`);
+      assert(!refusal,refusal);
       now=await evaluate(`(()=>{const t=performance.now();game.set_paused(true,t);game.set_paused(false,t);return t})()`);
+      if(liveQuarterTurn){
+        assert(routeParams.get('optics')==='trade','live gale turn starts in Trade');
+        const before=await evaluate('__forcingUploads.length');
+        await evaluate("game.edit_control('wind.preset','gale',performance.now())");
+        let firstPublication;
+        let submitted;
+        await until(async()=>{
+          submitted=await evaluate(`(()=>{
+            const t=performance.now();
+            if(game.frame_ready())game.frame(t);
+            return {now:t,frame:game.frame_info(),forcing_uploads:__forcingUploads.length};
+          })()`);
+          if(submitted.forcing_uploads>before)firstPublication??=submitted;
+          return firstPublication && submitted.now-firstPublication.now>=6500;
+        },'settled live Gale before the wind turn',15000);
+        now=submitted.now;
+        result.live_gale={preset:'gale',publication:firstPublication,settled:submitted};
+      }
     }
     if(dive){
       const [depth,pitch]=diveView??[lensCrossing?-lensDryClearance:-diveDepth,0];
@@ -2542,7 +2580,7 @@ try {
         }
         else if(${fleetPan})game.edit_control('camera.optics_pan',48*Math.min(1,elapsed/${duration})-24);
         else if(${seaVista})game.edit_control('camera.bearing',75+30*Math.min(1,elapsed/${duration}));
-        else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${quarterTurn}&&!${craftPass}&&!${historyTransitions})game.edit_control('camera.bearing',90+elapsed*0.012);
+        else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${galeTurn}&&!${craftPass}&&!${historyTransitions})game.edit_control('camera.bearing',90+elapsed*0.012);
         if(${historyTransitions}&&elapsed>=300&&__cameraCut===null){
           game.edit_control('camera.bearing',155);
           game.mark_capture_camera_cut();
@@ -2555,7 +2593,7 @@ try {
           }
           __profileChange={driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented,enabled:'scene optics'};
         }
-        if(${quarterTurn}&&elapsed>=3000&&__windEdit===null){
+        if(${galeTurn}&&elapsed>=3000&&__windEdit===null){
           game.edit_control('wind.direction',90,timestamp);
           __windEdit={from:0,to:90,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
         }
@@ -2564,10 +2602,10 @@ try {
           game.mark_capture_camera_cut();
           __cameraCut={from:7,to:8,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
         }
-        const wait=${depthTour}&&Math.min(elapsed,${duration}-elapsed)<4000?115:${spacing};
-        if(elapsed-lastOpportunity>=wait){
+        const wait=${depthTour}&&Math.min(elapsed,${duration}-elapsed)<4000?115:${captureSpacing};
+        if(elapsed-lastOpportunity>=wait&&(!${galePanHitch}||elapsed<400||elapsed>=700)){
           if(${captureScale!==null}){__waterParameters=null;__lensHistory=null;}
-          game.frame(${mirrorMotion||surfInspection||dive||quarterTurn||captureScale!==null?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
+          game.frame(${mirrorMotion||surfInspection||dive||galeTurn||captureScale!==null?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
           if(${captureScale!==null}&&__waterParameters){
             const serial=Number(/submission=(\\d+)/.exec(game.frame_info())[1]);
             __waterHistoryBySubmission[serial]={...__waterParameters,...__lensHistory};
@@ -2583,6 +2621,10 @@ try {
       return done;
     },'realtime pan');
     const motionFaults=[...cdp.faults,...await evaluate('__faults')];
+    if(liveQuarterTurn){
+      result.wind_edit=await evaluate('__windEdit');
+      assert(result.wind_edit!==null,'capture did not reach the wind change');
+    }
     assert(motionFaults.length===0,JSON.stringify(motionFaults));
     if(handoffCut||historyTransitions){
       result.camera_cut=await evaluate('__cameraCut');

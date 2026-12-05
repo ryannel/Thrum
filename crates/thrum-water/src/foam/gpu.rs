@@ -21,6 +21,8 @@ const CELLS: u64 = (SIDE * SIDE) as u64;
 const SPACING: [f32; 2] = [0.25, 2.0];
 const MAX_TICKS: u64 = 8;
 const STOCK_RECORDS: u64 = 4 * CELLS + 2;
+const SPRAY_SIDE: u32 = 32;
+const SPRAY_RECORD_BYTES: u64 = 32;
 const PASS: &str = "whitewater";
 const SURF_FIRST: u32 = 12;
 const SHORE_BIRTHS: u32 = 17;
@@ -89,6 +91,7 @@ pub(crate) struct Foam {
     group: wgpu::BindGroup,
     pipelines: [wgpu::ComputePipeline; 3],
     prepare_shore_births: Option<wgpu::ComputePipeline>,
+    emit_spray: Option<wgpu::ComputePipeline>,
     committed: Option<Frame>,
     recorded: Option<Frame>,
     step: bool,
@@ -129,6 +132,8 @@ fn transport_source(river: bool, plunge: bool) -> String {
 }
 
 impl Foam {
+    pub(crate) const SPRAY_COUNT: u32 = SPRAY_SIDE * SPRAY_SIDE;
+
     fn sample_prefix(surf: bool) -> String {
         let [fine, coarse] = SPACING;
         let handoff_cells = if surf { 2 * CELLS } else { 1 };
@@ -136,7 +141,8 @@ impl Foam {
             "const FOAM_SIDE: i32 = {SIDE};\nconst FOAM_SPACING = array({fine:?}, {coarse:?});\n\
              const FOAM_STOCK_RECORDS: u32 = {STOCK_RECORDS}u;\n\
              const FOAM_HANDOFF_CELLS: u32 = {handoff_cells}u;\nconst FOAM_HANDOFF: bool = {surf};\n\
-             const HULL_LIMIT: u32 = {HULL_LIMIT}u;\nconst COMPONENT_LIMIT: u32 = {COMPONENT_LIMIT}u;\n"
+             const HULL_LIMIT: u32 = {HULL_LIMIT}u;\nconst COMPONENT_LIMIT: u32 = {COMPONENT_LIMIT}u;\n\
+             const SPRAY_SIDE: u32 = {SPRAY_SIDE}u;\n"
         ) + include_str!("../column/records.wgsl")
     }
 
@@ -190,13 +196,20 @@ impl Foam {
         flow: Option<(thrum_water_model::FlowBandsProfile, u32)>,
         plunge_capacity: Option<usize>,
         waves: bool,
+        spray: bool,
     ) -> Self {
         use wgpu::BufferUsages as Usage;
         use wgpu::ShaderStages as Stages;
+        let spray_bytes = SPRAY_RECORD_BYTES
+            * if spray {
+                u64::from(Self::SPRAY_COUNT)
+            } else {
+                1
+            };
         let stocks = buffer(
             device,
             "foam endpoints",
-            STOCK_RECORDS * 16 + if surf.is_some() { 2 * CELLS * 4 } else { 16 },
+            STOCK_RECORDS * 16 + if surf.is_some() { 2 * CELLS * 4 } else { 16 } + spray_bytes,
             Usage::STORAGE | Usage::COPY_SRC | Usage::COPY_DST,
         );
         let settings = buffer(
@@ -316,6 +329,7 @@ impl Foam {
             + &shore
             + include_str!("../crest_map.wgsl")
             + include_str!("births.wgsl")
+            + include_str!("noise.wgsl")
             + if waves {
                 include_str!("wave_births.wgsl")
             } else {
@@ -325,6 +339,14 @@ impl Foam {
             }
             + &transport_source(flow.is_some(), plunge_births.is_some())
             + include_str!("step.wgsl");
+        if spray {
+            source.push_str(include_str!("spray.wgsl"));
+        }
+        source.push_str(if spray {
+            "const OPEN_CREST_FOAM: bool = true;\n"
+        } else {
+            "const OPEN_CREST_FOAM: bool = false;\n"
+        });
         if let Some((profile, first)) = flow {
             use std::fmt::Write;
             source.push_str(&crate::flow::constants(profile, first));
@@ -354,6 +376,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         };
         let pipelines = ["prepare_transport", "step_foam", "measure_held"].map(pipeline);
         let prepare_shore_births = surf.map(|_| pipeline("prepare_shore_births"));
+        let emit_spray = spray.then(|| pipeline("emit_crest_spray"));
         Self {
             whitewater,
             stocks,
@@ -364,6 +387,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             group,
             pipelines,
             prepare_shore_births,
+            emit_spray,
             committed: None,
             recorded: None,
             step: false,
@@ -576,6 +600,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 settings.hold[0] = age_ticks.max(0.0) * time.tick_duration.as_secs_f32();
             }
         }
+        settings.hold[1] = seconds as f32;
         settings.time_wind[2..].copy_from_slice(&self.whitewater.wind);
         settings.jacobian_variance = self.whitewater.jacobian_variance;
         settings.long_bounds = self.whitewater.long_bounds;
@@ -616,6 +641,10 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         self.step
     }
 
+    pub(crate) fn has_spray(&self) -> bool {
+        self.emit_spray.is_some()
+    }
+
     pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
         let groups = self.recorded.expect("foam step recorded").side.div_ceil(8);
         pass.set_bind_group(0, &self.group, &[]);
@@ -630,6 +659,12 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         }
         pass.set_pipeline(held);
         pass.dispatch_workgroups(1, 1, 1);
+        if let Some(pipeline) = &self.emit_spray
+            && self.whitewater.wind[0].hypot(self.whitewater.wind[1]) > 12.0
+        {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(SPRAY_SIDE.div_ceil(8), SPRAY_SIDE.div_ceil(8), 1);
+        }
     }
 
     pub(crate) fn submit(&mut self) -> Option<Report> {
