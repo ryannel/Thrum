@@ -105,6 +105,7 @@ pub(crate) struct Inputs {
     trace: TraceBindings,
     compose_layout: wgpu::BindGroupLayout,
     resolve_layout: wgpu::BindGroupLayout,
+    trace_history_layout: Option<wgpu::BindGroupLayout>,
     params: wgpu::Buffer,
     exposure: [wgpu::Buffer; 2],
     extent: [u32; 2],
@@ -125,6 +126,7 @@ impl Layer {
             trace: self.resize_bindings.trace.clone(),
             compose_layout: self.resize_bindings.compose_layout.clone(),
             resolve_layout: self.temporal.layout.clone(),
+            trace_history_layout: self.temporal.trace_history_layout.clone(),
             params: self.params.clone(),
             exposure: self.temporal.exposure.clone(),
             per_pixel_stops: self.stops != super::Stops::Centre,
@@ -149,6 +151,7 @@ impl Inputs {
             &self.resolve_layout,
             &self.exposure,
             None,
+            self.trace_history_layout.as_ref(),
         );
         Targets {
             fresh,

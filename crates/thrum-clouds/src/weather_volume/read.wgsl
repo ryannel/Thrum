@@ -16,6 +16,7 @@ struct WeatherVolumeView {
     far_index: vec4<u32>,
     far_grid: vec4<f32>,
     far_bases: vec4<f32>,
+    // Older and newer deck shares, and conservative altitude bounds in metres.
     far_decks: vec4<f32>,
     far_words: array<vec4<u32>>,
 }
@@ -138,6 +139,12 @@ fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
 
 fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
     let profile = cell.profile;
+    let brick = min(vec3<u32>(4.0 * uv), vec3(3u));
+    let bit = brick.x + 4u * brick.z + 16u * brick.y;
+    let mask = weather_volume.far_words[weather_volume.far_words[0].y + 2u * profile + mip / 2u];
+    if (mask[2u * (mip % 2u) + bit / 32u] & (1u << (bit % 32u))) == 0u {
+        return 0.0;
+    }
     let side = 1u + (FAR_INTERVALS >> mip);
     let first = select(0u, FAR_L0, mip >= 1u)
         + select(0u, FAR_L1, mip >= 2u) + select(0u, FAR_L2, mip == 3u);
@@ -187,6 +194,11 @@ fn weather_far_heaped(point: vec3<f32>, footprint: f32, threshold: f32) -> f32 {
     if k.x == 0.0 { return k.y * weather_firm(older, threshold); }
     let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, 1u, footprint);
     return mix(k.y * weather_firm(older, threshold), k.z * weather_firm(newer, threshold), k.x);
+}
+
+fn weather_may_have_deck(height: f32, deck: f32) -> bool {
+    let bounds = weather_volume.far_decks;
+    return max(deck, max(bounds.x, bounds.y)) > 0.0 && height >= bounds.z && height <= bounds.w;
 }
 
 // Conservative distance to the next formation or horizontal bin boundary.

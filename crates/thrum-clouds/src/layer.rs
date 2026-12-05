@@ -68,7 +68,8 @@ pub struct SkyProducts {
     /// alpha holds the surface stop distance in kilometres or zero for sky.
     pub front: wgpu::Texture,
     /// Latest front distance, opacity and sample count. Alpha is the Ground stop distance
-    /// in kilometres (zero for sky), or the Sky trace flag.
+    /// in kilometres (zero for sky), or the Sky trace flag. Sparse sky uses a
+    /// negative sample count for an untraced lane, whose transport is not current.
     pub fresh_front: wgpu::Texture,
     /// Prepared droplet phase tables, unchanged from the CPU model.
     pub phase_tables: wgpu::Buffer,
@@ -304,6 +305,7 @@ impl Layer {
         }
         let mut trace = declaration(TRACE, AfterOpaqueKind::Compute, reads);
         trace.cadence = EffectCadence::TimeSliced;
+        let trace_index = graph.after_opaque.len();
         graph.after_opaque.push(trace);
         let history = self.temporal.append_graph(
             graph,
@@ -311,6 +313,11 @@ impl Layer {
             first,
             buffer_access(params, self.params.size(), AccessKind::UniformRead),
         );
+        if self.stops == Stops::SparseSky {
+            let mut old_front = stop_access(history + 1, AccessKind::SampledRead);
+            old_front.history = Some(HistoryBinding::Previous);
+            graph.after_opaque[trace_index].accesses.push(old_front);
+        }
         graph.after_opaque.push(declaration(
             COMPOSE,
             AfterOpaqueKind::Render,
@@ -395,33 +402,34 @@ impl Layer {
         let parameters = state.parameters();
         let coverage_and_kind =
             [parameters.coverage, parameters.kind].map(|value| (value as f32).to_bits());
+        let changed_material = self
+            .committed
+            .is_some_and(|old| old.coverage_and_kind != coverage_and_kind);
         let unreliable_sparse_trace = stride > 1
             && self.committed.is_some_and(|old| {
-                // A coverage or type ramp can change optical depth across the
-                // whole layer independently of advection.
-                old.coverage_and_kind != coverage_and_kind
-                    || view_crosses_refresh_block(
-                        inverse_raster,
-                        Mat4::from_cols_array_2d(&old.raster),
-                        Vec3::from_array(frame.camera),
-                        active_extent,
-                        stride,
-                    )
+                view_crosses_refresh_block(
+                    inverse_raster,
+                    Mat4::from_cols_array_2d(&old.raster),
+                    Vec3::from_array(frame.camera),
+                    active_extent,
+                    stride,
+                )
             });
+        let weather_time = state.time();
+        let history_current = self
+            .committed
+            .is_some_and(|old| weather_history_current(weather_time - old.weather_time, stride));
         // Without scene motion as a trace input, the current depth is the
         // only verified surface. Use the design's full-trace fallback.
         let full_trace = self.stops == Stops::PerPixel
             || reset
             || frame.time.capture
             || active_extent.iter().any(|&side| side < stride)
-            || (unreliable_sparse_trace && !sparse_stops);
+            || changed_material
+            || (unreliable_sparse_trace && !sparse_stops)
+            || (sparse_stops && !history_current);
         self.trace_stride = if full_trace { 1 } else { stride };
-        let weather_time = state.time();
-        let history_current = !sparse_stops
-            || self.committed.is_some_and(|old| {
-                weather_history_current(weather_time - old.weather_time, stride)
-            });
-        let history_valid = !reset && history_current;
+        let history_valid = !reset && !changed_material && (!sparse_stops || history_current);
         self.pending = (!frame.time.capture).then_some(LayerSample {
             travel,
             weather_time,
@@ -569,6 +577,9 @@ impl Layer {
         pass.set_bind_group(2, &self.trace_group, &[]);
         if let Some(shapes) = shapes {
             pass.set_bind_group(3, &shapes.group, &[]);
+        } else if let Some(groups) = &self.temporal.targets.trace_history {
+            let side = self.temporal.clock.side(0, HistoryBinding::Previous);
+            pass.set_bind_group(3, &groups[side], &[]);
         }
         let [width, height] = self.active_extent();
         let dispatch = [width, height].map(|side| {

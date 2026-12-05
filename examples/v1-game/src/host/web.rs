@@ -68,11 +68,12 @@ pub(crate) fn hold_capture_sun(shell: &mut Shell) {
 
 #[cfg(feature = "proving")]
 pub(crate) fn set_haze_eye(shell: &mut Shell, eye: [f32; 3], cut: bool) -> Result<(), String> {
-    if shell
-        .host()
-        .source()
-        .authored_camera()
-        .is_some_and(|camera| camera.eye().map(f32::to_bits) == eye.map(f32::to_bits))
+    if !cut
+        && shell
+            .host()
+            .source()
+            .authored_camera()
+            .is_some_and(|camera| camera.eye().map(f32::to_bits) == eye.map(f32::to_bits))
     {
         return Ok(());
     }

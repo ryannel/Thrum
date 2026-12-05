@@ -140,7 +140,7 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
     let stride = cloud.temporal.z;
     let phase = cloud.temporal.y % (stride * stride);
     let offset = vec2(phase % stride, phase / stride);
-    let traced = cloud.temporal.w != 0u || all(texel % stride == offset);
+    let traced = textureLoad(fresh_front, at, 0, 0).z >= 0.0;
     let sample = sparse_sky_fresh(at, vec2<i32>(offset), i32(stride), traced);
     var value = sample.transport;
     var distance = sample.front;
@@ -176,14 +176,21 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                     let depth_matches = sample.opacity > 0.0 && old_front.y > 0.0
                         && abs(old_front.x-sample.front) < max(0.25,0.12*sample.front);
                     if !traced && old_age < age_limit {
-                        if motion < 0.5 {
+                        let opacity_delta = abs(old.a - value.a);
+                        let both_clear = sample.opacity == 0.0 && old_front.y == 0.0;
+                        if motion < 0.5 && (both_clear || (depth_matches && opacity_delta < 0.075)) {
                             value = retained_in_current_storage(old);
                             distance = old_front.x;
                             age = old_age+1.0;
                         } else if depth_matches {
-                            let agreement = 1.0-smoothstep(0.025,0.15,abs(old.a-value.a));
-                            let weight = agreement*(1.0-smoothstep(0.5,f32(stride),motion));
-                            value = mix(value,clamp(retained_in_current_storage(old),sample.low,sample.high),weight);
+                            let agreement = 1.0-smoothstep(0.025,0.15,opacity_delta);
+                            // The trace has already filled uncertain margins
+                            // and disocclusions. Here a moving thick interior
+                            // can use history at the projected depth, not at
+                            // the original texel.
+                            let weight = agreement * 0.75;
+                            let projected = cloud_history(previous, old_uv);
+                            value = mix(value,clamp(retained_in_current_storage(projected),sample.low,sample.high),weight);
                             age = select(0.0,old_age+1.0,weight>0.0);
                         }
                     }

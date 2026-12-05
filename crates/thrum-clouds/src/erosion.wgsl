@@ -23,11 +23,11 @@ fn cloud_bank_billow(shape_noise: texture_3d<f32>, noise_sampler: sampler,
 }
 
 // Broad shaping of the ceiling, underside and gaps inside the weather
-// column. Both view and Sun rays use the same advected shape-noise octaves.
-fn cloud_bank_shape(shape_noise: texture_3d<f32>, noise_sampler: sampler,
-                    point: vec3<f32>, shape_uv: vec3<f32>, bank_noise: vec4<f32>,
-                    footprint: f32, height: f32, weight: f32) -> f32 {
-    if weight == 0.0 { return 1.0; }
+// column. Evaluate the noise once at the ray point, not once for every
+// interpolated column's own height ramp.
+fn cloud_bank_form(shape_noise: texture_3d<f32>, noise_sampler: sampler,
+                   point: vec3<f32>, shape_uv: vec3<f32>, bank_noise: vec4<f32>,
+                   footprint: f32) -> vec3<f32> {
     let air = point.xz / bank_noise.z + bank_noise.xy;
     let swell = textureSampleLevel(shape_noise, noise_sampler, vec3(air.x, 0.31, air.y),
                                   erosion_mip(footprint, 175.0)).r;
@@ -35,10 +35,14 @@ fn cloud_bank_shape(shape_noise: texture_3d<f32>, noise_sampler: sampler,
     let billow = cloud_bank_billow(shape_noise, noise_sampler, shape_uv, footprint);
     let bottom = 0.05 + 0.59 * bank_height + 0.08 * billow;
     let top = 0.55 + 0.45 * bank_height;
-    let interval = smoothstep(0.78 * bottom, bottom + 0.12, height)
-        * (1.0 - smoothstep(top - 0.18, top, height));
     let separation = smoothstep(0.20, 0.48, swell + 0.16 * billow);
-    return mix(1.0, interval * mix(0.28, 1.0, separation), weight);
+    return vec3(bottom, top, mix(0.28, 1.0, separation));
+}
+
+fn cloud_bank_shape(form: vec3<f32>, height: f32, weight: f32) -> f32 {
+    let interval = smoothstep(0.78 * form.x, form.x + 0.12, height)
+        * (1.0 - smoothstep(form.y - 0.18, form.y, height));
+    return mix(1.0, interval * form.z, weight);
 }
 
 // Authored slabs already contain their billows. Use the shared noise to

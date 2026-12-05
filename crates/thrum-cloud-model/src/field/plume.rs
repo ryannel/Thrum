@@ -191,10 +191,19 @@ impl Field {
         mut visit: impl FnMut(HeapedPlume),
     ) {
         let kind = self.kind(parameters.kind);
-        let share = share * (1.0 - kind.deck);
+        // Keep the banks in intermediate weather optically thick where a
+        // mature updraft has formed. Uniformly diluting them by the deck
+        // share leaves the core in the erosion band, so the whole bank
+        // reads as stipple. Retire the heaped form into the closed ceiling.
+        let share = share * (1.0 - smooth((kind.deck - 0.38) / 0.62));
         if parameters.coverage <= 0.0 || share <= 0.0 {
             return;
         }
+        // Intermediate weather puts more condensate into each surviving
+        // updraft instead of stamping a faint one at nearly every site.
+        // Keep clearings regional, including in the horizon ranks.
+        let broken = 4.0 * kind.deck * (1.0 - kind.deck);
+        let coverage = parameters.coverage * (1.0 - 0.26 * broken);
         let depth = self.types[self.types.len() - 1].depth;
         let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
         for g in [generation.wrapping_sub(1), generation] {
@@ -203,8 +212,7 @@ impl Field {
             if !(0.0..1.0).contains(&age) {
                 continue;
             }
-            let [growth, spread, rise, front] =
-                self.regional_weather(cell.centre, parameters.coverage);
+            let [growth, spread, rise, front] = self.regional_weather(cell.centre, coverage);
             if growth == 0.0 {
                 continue;
             }
@@ -548,6 +556,43 @@ mod tests {
             }
         }
         assert!(wet_pair && dry_pair);
+    }
+
+    #[test]
+    fn intermediate_deck_has_regional_clearings_not_an_overcast_ceiling() {
+        let plumes = weather();
+        let puffs = weather().with_heaped_form(HeapedForm::Puffs);
+        let base = plumes.kind(1.0);
+        let deck = Type { deck: 0.58, ..base };
+        let parameters = Parameters {
+            coverage: 0.726,
+            kind: 0.42,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        };
+        let mut opened_pair = false;
+        let mut substantial_pair = false;
+        for z in -16..=16 {
+            for x in -16..16 {
+                let pitch = plumes.profile.pitch;
+                let points = [x, x + 1].map(|i| [f64::from(i) * pitch, f64::from(z) * pitch]);
+                let old = points.map(|p| puffs.deck(p, 0.0, parameters, deck).0);
+                let broken = points.map(|p| plumes.deck(p, 0.0, parameters, deck).0);
+                opened_pair |=
+                    old.iter().all(|&d| d > 0.25) && broken.iter().all(|&d| d.abs() < f64::EPSILON);
+                substantial_pair |= broken.iter().all(|&d| d > 0.05);
+                let overcast = Type { deck: 1.0, ..base };
+                let full = Parameters {
+                    coverage: 1.0,
+                    ..parameters
+                };
+                assert_eq!(
+                    plumes.deck(points[0], 0.0, full, overcast).0.to_bits(),
+                    puffs.deck(points[0], 0.0, full, overcast).0.to_bits()
+                );
+            }
+        }
+        assert!(opened_pair && substantial_pair);
     }
 
     #[test]

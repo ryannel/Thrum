@@ -108,7 +108,6 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
         uniform.inverse_raster = raster.inverse().to_cols_array_2d();
         uniform.previous_raster = raster.to_cols_array_2d();
         let metadata = [0x3c00, 0x3800, 0, 0];
-        fill(&queue, &fresh[1], metadata);
         for (frame, (storage, red)) in [
             (1.0_f32 / 8192.0, 0x3c00),
             (1.0 / 16384.0, 0x3800),
@@ -129,6 +128,14 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
             // transmittance stays 0.5. Sparse pixels outside it are carried.
             let rgba = [red, red, red, 0x3800];
             fill(&queue, &fresh[0], rgba);
+            let mut fronts = [metadata; PIXELS];
+            if sparse_sky != 0 && frame > 0 {
+                fronts[1..].fill([0, 0, 0xbc00, 0x3c00]);
+                // A margin ray was traced outside the ordinary lattice.
+                // Its current sample and age must win over the old texel.
+                fronts[1] = metadata;
+            }
+            write_front(&queue, &fresh[1], fronts);
             let mut encoder =
                 device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
             {
@@ -163,9 +170,23 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
                     }
                 })
                 .count();
-            assert_eq!(carried, if frame == 0 { 0 } else { PIXELS - 1 });
+            let fresh = if sparse_sky == 0 { 1 } else { 2 };
+            assert_eq!(carried, if frame == 0 { 0 } else { PIXELS - fresh });
         }
     }
+}
+
+fn write_front(queue: &wgpu::Queue, texture: &wgpu::Texture, pixels: [[u16; 4]; PIXELS]) {
+    queue.write_texture(
+        texture.as_image_copy(),
+        bytemuck::cast_slice(&[pixels; 4]),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(SIDE * 8),
+            rows_per_image: Some(SIDE),
+        },
+        texture.size(),
+    );
 }
 
 fn extent(side: u32, layers: u32) -> wgpu::Extent3d {

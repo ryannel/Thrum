@@ -20,6 +20,11 @@ pub(super) enum Take {
         seconds: f64,
     },
     Walk,
+    /// Walk 40 m while turning, cut to the opposite bearing, then restore the opening pose.
+    RidgeTurn {
+        from: f32,
+        to: f32,
+    },
     Lapse,
     Lifecycle,
     Frozen,
@@ -118,6 +123,30 @@ impl Take {
                 let next = [eye[0] + 40.0 * phase(1.0, 5.0) as f32, eye[1], eye[2]];
                 crate::host::set_haze_eye(driver.host_mut(), next, false)?;
                 Ok(Some(json!({"eye": next})))
+            }
+            Self::RidgeTurn { from, to } => {
+                let progress = phase(1.0, 4.0) as f32;
+                let (next, yaw) = if elapsed >= 7.0 {
+                    (eye, *from)
+                } else {
+                    let yaw = if elapsed >= 5.5 {
+                        to + 180.0
+                    } else {
+                        (to - from).mul_add(progress, *from)
+                    };
+                    ([40.0_f32.mul_add(progress, eye[0]), eye[1], eye[2]], yaw)
+                };
+                let yaw = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+                crate::host::set_haze_eye(driver.host_mut(), next, false)?;
+                let host = driver.host_mut();
+                host.set_camera_yaw(yaw.to_radians())?;
+                let opposite = (5.5..7.0).contains(&elapsed);
+                let cut = opposite != *discrete_done;
+                if cut {
+                    host.invalidate_history();
+                    *discrete_done = opposite;
+                }
+                Ok(Some(json!({"eye": next, "camera.yaw": yaw, "cut": cut})))
             }
             _ if *discrete_done || elapsed < 2.0 => Ok(None),
             action => {

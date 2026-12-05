@@ -21,6 +21,8 @@ pub(super) const SHADER: &str = concat!(
 pub(super) struct Temporal {
     pub(super) clock: EffectState,
     pub(super) targets: Targets,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) trace_history_layout: Option<wgpu::BindGroupLayout>,
     pipeline: wgpu::ComputePipeline,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) exposure: [wgpu::Buffer; 2],
@@ -33,6 +35,7 @@ pub(super) struct Targets {
     pub(super) scales: [wgpu::Buffer; 2],
     groups: [[wgpu::BindGroup; 2]; 2],
     compose: [wgpu::BindGroup; 2],
+    pub(super) trace_history: Option<[wgpu::BindGroup; 2]>,
 }
 
 impl Temporal {
@@ -43,6 +46,7 @@ impl Temporal {
         compose_layout: &wgpu::BindGroupLayout,
         exposure: &[wgpu::Buffer; 2],
         accepted: Option<&Self>,
+        trace_history_layout: Option<wgpu::BindGroupLayout>,
     ) -> Self {
         let device = surface.device;
         let mut entries = vec![binding::uniform(
@@ -103,12 +107,15 @@ impl Temporal {
             &layout,
             exposure,
             accepted.map(|temporal| &temporal.targets),
+            trace_history_layout.as_ref(),
         );
         let mut clock = EffectState::new(2);
         clock.rebuild(surface.generation, 1);
         Self {
             clock,
             targets,
+            #[cfg(not(target_arch = "wasm32"))]
+            trace_history_layout,
             pipeline,
             #[cfg(not(target_arch = "wasm32"))]
             exposure: exposure.clone(),
@@ -219,6 +226,7 @@ impl Targets {
         layout: &wgpu::BindGroupLayout,
         exposure: &[wgpu::Buffer; 2],
         accepted: Option<&Self>,
+        trace_history_layout: Option<&wgpu::BindGroupLayout>,
     ) -> Self {
         let textures = accepted.map_or_else(
             || {
@@ -304,6 +312,19 @@ impl Targets {
             compose_group(device, params, &textures[side], compose_layout)
         });
         Self {
+            trace_history: trace_history_layout.map(|layout| {
+                std::array::from_fn(|side| {
+                    let front = super::stop_view(&textures[side][1]);
+                    device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("cloud trace previous front"),
+                        layout,
+                        entries: &[wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(&front),
+                        }],
+                    })
+                })
+            }),
             textures,
             scales,
             groups,

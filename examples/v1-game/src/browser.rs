@@ -1489,6 +1489,27 @@ impl BrowserGame {
             .map_err(js_error)
     }
 
+    /// Select a cloud refresh stride for a matched current-ray control.
+    ///
+    /// # Errors
+    /// Refuses strides other than 1, 2 and 4 or an unavailable cloud layer.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_refresh(&mut self, stride: u32) -> Result<(), JsValue> {
+        if ![1, 2, 4].contains(&stride) {
+            return Err(js_error("cloud refresh stride must be 1, 2 or 4"));
+        }
+        let shell = &mut self.page.shell;
+        let knob = shell
+            .host()
+            .quality_knobs()
+            .into_iter()
+            .find(|knob| knob.name.ends_with("cloud refresh exponent"))
+            .ok_or_else(|| js_error("no cloud refresh knob"))?;
+        shell
+            .set_quality_knob(&knob.name, stride.trailing_zeros())
+            .map_err(js_error)
+    }
+
     /// Resolved cloud layer and form identity for a submitted capture.
     #[cfg(feature = "proving")]
     pub fn cloud_capture_settings(&self) -> Option<String> {
@@ -1503,6 +1524,7 @@ impl BrowserGame {
                 "cloud_trace_stride": layer.trace_stride,
                 "cloud_refresh_stride": layer.refresh_stride,
                 "world_light": game::cloud_selection(&self.page.shell).world_light(),
+                "resource_bytes": game::cloud_input(&self.page.shell)?.resource_bytes(),
             })
             .to_string(),
         )

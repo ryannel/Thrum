@@ -14,6 +14,11 @@ use crate::{Directed, Error, Parameters, Shape, ShapeSource, State, smooth, unit
 use std::f64::consts::PI;
 use std::sync::Arc;
 
+/// Maximum regional opening added between the pure heaped and overcast types.
+pub const PLUME_DECK_OPENING: f64 = 0.34;
+/// Share of the sheet pushed into regional banks at the intermediate types.
+pub const PLUME_DECK_RETREAT: f64 = 0.88;
+
 /// Game-supplied row of the type axis. No engine presets exist.
 #[derive(Clone, Copy, Debug)]
 pub struct Type {
@@ -295,7 +300,17 @@ impl Field {
         } else {
             n
         };
-        let deck = t.deck * smooth((opening - (1.0 - 1.3 * filling)) / 0.2);
+        // Intermediate weather uses banks over a broken deck, not heaped
+        // clouds on top of a ceiling. Raise the regional opening threshold
+        // only for the shared bank field and retain the closed overcast end.
+        let broken = if self.heaped_form == HeapedForm::Plumes {
+            4.0 * t.deck * (1.0 - t.deck)
+        } else {
+            0.0
+        };
+        let threshold = 1.0 - 1.3 * filling + PLUME_DECK_OPENING * broken;
+        let deck =
+            t.deck * (1.0 - PLUME_DECK_RETREAT * broken) * smooth((opening - threshold) / 0.2);
         (deck, t.depth[0] * deck.powf(0.7) * (0.6 + 0.4 * n))
     }
 

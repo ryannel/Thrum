@@ -120,7 +120,7 @@ async function runCapture() {
     placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;
   game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather));
-  if (detailedRecord) {
+  if (detailedRecord || view?.pass_timings === true) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();
     record.exit_frames = [];
@@ -680,6 +680,7 @@ async function captureCloudView(view, extent) {
         view.overlay_before < 1 || view.overlay_before > 7) fail('invalid initial cloud overlay');
     applyCaptureParameters(JSON.stringify({'clouds.overlay': view.overlay_before}), heldTime);
   }
+  if (view.refresh_stride !== undefined) game.cloud_capture_refresh(view.refresh_stride);
   const warmupEnd = performance.now() + 3000;
   const warmupStart = game.presented();
   const targetSubmission = view.warmup_submission;
@@ -727,9 +728,14 @@ async function captureCloudView(view, extent) {
     let timestamp = 0;
     let ordinal = 0;
     let discreteEditDone = false;
+    let oppositeBearing = false;
     const motion = view.motion;
-    if (motion && !['pan', 'walk', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind'].includes(motion.kind)) {
+    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind'].includes(motion.kind)) {
       fail('unknown cloud motion');
+    }
+    if (motion?.kind === 'ridge_turn' &&
+        (!Number.isFinite(motion.from) || !Number.isFinite(motion.to) || duration < 8)) {
+      fail('ridge turn requires two bearings and at least eight seconds');
     }
     if (motion?.kind === 'pan' && motion.seconds !== undefined &&
         (!Number.isFinite(motion.seconds) || motion.seconds <= 0 || motion.seconds > duration - 2)) {
@@ -752,6 +758,19 @@ async function captureCloudView(view, extent) {
         const eye = [originalEye[0] + 40 * phase(seconds, 1, 5), originalEye[1], originalEye[2]];
         game.move_cloud_capture_eye(...eye, false);
         cloudEdit = { eye };
+      } else if (motion?.kind === 'ridge_turn') {
+        const progress = phase(seconds, 1, 4);
+        const opposite = seconds >= 5.5 && seconds < 7;
+        const eye = seconds >= 7 ? originalEye :
+          [originalEye[0] + 40 * progress, originalEye[1], originalEye[2]];
+        const bearing = seconds >= 7 ? motion.from : opposite ? motion.to + 180 :
+          motion.from + (motion.to - motion.from) * progress;
+        const yaw = ((bearing + 180) % 360 + 360) % 360 - 180;
+        const cut = opposite !== oppositeBearing;
+        game.move_cloud_capture_eye(...eye, cut);
+        game.set_camera_yaw(yaw * Math.PI / 180);
+        oppositeBearing = opposite;
+        cloudEdit = { eye, yaw, cut };
       } else if (motion?.kind === 'sweep') {
         const progress = phase(seconds, 1, 20);
         if (motion.logarithmic && !(motion.from > 0 && motion.to > 0)) fail('a logarithmic sweep needs positive endpoints');
@@ -793,6 +812,9 @@ async function captureCloudView(view, extent) {
         }
       }
       record.opportunities.push(opportunity);
+      if (view.pass_timings === true) {
+        record.exit_frames.push(...JSON.parse(game.drain_exit_frame_timings()));
+      }
       drain();
       opportunity.drain_finished_ms = performance.now();
     }

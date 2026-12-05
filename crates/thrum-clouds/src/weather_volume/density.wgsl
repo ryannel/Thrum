@@ -31,11 +31,13 @@ fn procedural_density(
     var deck = vec4(0.0);
     var far = vec4(0.0);
     var remaining = 1.0;
+    var bank_form = vec3(0.0);
+    var have_bank_form = false;
     if local_volumes {
         if heap.y < 1.0 {
             far.x = weather_far_heaped(volume_point, footprint, threshold);
         }
-        if max(bank.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0 {
+        if !weather_may_have_deck(point.y, bank.w) {
             return vec4(heap.x + far.x * (1.0 - heap.y), 0.0, 0.0, 0.0);
         }
     }
@@ -68,7 +70,11 @@ fn procedural_density(
                 d.x = cloud_erode(d.x, parameters.x, erosion, shape_value, detail);
                 let bank_weight = cloud_bank_weight(parameters.y);
                 if d.x > 0.0 && bank_weight > 0.0 {
-                    d.x *= cloud_bank_shape(shape, noise, point, uv, bank, footprint, d.w, bank_weight);
+                    if !have_bank_form {
+                        bank_form = cloud_bank_form(shape, noise, point, uv, bank, footprint);
+                        have_bank_form = true;
+                    }
+                    d.x *= cloud_bank_shape(bank_form, d.w, bank_weight);
                 }
             }
             deck += tap * d;

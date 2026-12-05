@@ -999,8 +999,12 @@ async fn record(
         && crate::content::launch_value("THRUM_SPRITE_PASS_TIMING").as_deref() == Ok("1");
     let observer_pass_timings = matches!(capture_output, RuntimeCaptureOutput::ObserverOnly)
         && crate::content::launch_value("THRUM_CAPTURE_PASS_TIMINGS").as_deref() == Ok("on");
-    let measure_passes =
-        !(elapsed_observation || target_wind) || sprite_scroll_timings || observer_pass_timings;
+    let cloud_pass_timings = scenario == "clouds-inspect"
+        && crate::content::launch_value("THRUM_CAPTURE_PASS_TIMINGS").as_deref() == Ok("on");
+    let measure_passes = !(elapsed_observation || target_wind)
+        || sprite_scroll_timings
+        || observer_pass_timings
+        || cloud_pass_timings;
     if !measure_passes {
         driver.set_timing_requested(false);
     }

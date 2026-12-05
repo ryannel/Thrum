@@ -1,6 +1,7 @@
 use crate::{Error, RowStamp};
 use thrum_cloud_model::{
     Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff,
+    PLUME_DECK_OPENING, PLUME_DECK_RETREAT,
 };
 
 pub(crate) type Word = [u32; 4];
@@ -14,7 +15,9 @@ pub(crate) fn shader(source: &str, form: HeapedForm) -> String {
         include_str!("plume_life.wgsl")
     );
     format!(
-        "{source}\nconst HEAPED_PLUMES: bool = {plume};\nconst PLUME_SIDE: u32 = {side}u;\n{shared}"
+        "{source}\nconst HEAPED_PLUMES: bool = {plume};\nconst PLUME_SIDE: u32 = {side}u;
+        const PLUME_DECK_OPENING: f32 = {PLUME_DECK_OPENING};
+        const PLUME_DECK_RETREAT: f32 = {PLUME_DECK_RETREAT};\n{shared}"
     )
 }
 

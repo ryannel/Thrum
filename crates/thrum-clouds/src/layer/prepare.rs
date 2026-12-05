@@ -245,9 +245,22 @@ impl Layer {
             entries: &entries,
         });
         let input = declaration(TRACE, AfterOpaqueKind::Compute, Vec::new()).input_layout(device);
+        let trace_history_layout = sparse_stops.then(|| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("cloud trace previous front"),
+                entries: &[binding::texture(
+                    0,
+                    wgpu::ShaderStages::COMPUTE,
+                    wgpu::TextureSampleType::Float { filterable: false },
+                    wgpu::TextureViewDimension::D2Array,
+                )],
+            })
+        });
         let mut layouts = vec![Some(&environment.layout), Some(&input), Some(&trace_layout)];
         if let Some(shapes) = shapes {
             layouts.push(Some(&shapes.layout));
+        } else if let Some(layout) = &trace_history_layout {
+            layouts.push(Some(layout));
         }
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(TRACE),
@@ -296,6 +309,7 @@ impl Layer {
             &compose_layout,
             environment.exposure_buffers(),
             retained.map(|layer| &layer.temporal),
+            trace_history_layout.map(PipelineInput::into_raw),
         );
         #[cfg(not(target_arch = "wasm32"))]
         let resize_bindings = super::resize::Bindings {
@@ -396,7 +410,12 @@ pub(super) fn trace_shader(
         false,
     );
     let surface = stops != Stops::Centre;
-    format!("{source}\nconst SURFACE_STOPS: bool = {surface};")
+    let admission = if stops == Stops::SparseSky {
+        include_str!("trace_history.wgsl")
+    } else {
+        "fn cloud_needs_current(uv: vec2<f32>) -> bool { return false; }"
+    };
+    format!("{source}\nconst SURFACE_STOPS: bool = {surface};\n{admission}")
 }
 
 fn layer_shader(
