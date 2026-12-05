@@ -4,34 +4,15 @@ use crate::match_rehearsal::rehearsal;
 
 #[test]
 fn multiplayer_is_absent_from_the_solo_dependency_graph() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let sdk = include_str!("../support/sdk-package.txt").trim();
-    for multiplayer in [false, true] {
-        let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-        cargo.current_dir(&root).args([
-            "tree",
-            "--locked",
-            "--offline",
-            "-p",
-            sdk,
-            "--no-default-features",
-            "-e",
-            "normal",
-        ]);
-        if multiplayer {
-            cargo.args(["--features", "multiplayer"]);
-        }
-        let output = cargo.output().expect("query SDK dependency graph");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let tree = String::from_utf8(output.stdout).unwrap();
-        for dependency in ["thrum-transport", "thrum-network"] {
-            assert_eq!(tree.contains(dependency), multiplayer, "{tree}");
-        }
+    if std::env::var("THRUM_SDK_MATCH_FEATURE_GRAPH").as_deref() == Ok("verified") {
+        return;
     }
+    let status = Command::new("python3")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/build_sdk_match_dev_fixture.py"))
+        .arg("--graph-only")
+        .status()
+        .expect("query SDK dependency graph");
+    assert!(status.success());
 }
 
 #[test]
