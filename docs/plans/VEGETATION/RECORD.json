@@ -1,6 +1,28 @@
 {
   "module": "VEGETATION",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/VEGETATION/design-review.md",
+    "commit": "11ade97a4a1142bd5c2c06f0c5e97c3fb5e9872e",
+    "hash": "421861bc50b65650edc13ee06185386a88befa8d8429d3fcdd4e8c3642ea7f65",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 81741,
+      "cached": 1024128,
+      "output": 4948,
+      "turns": 1
+    },
+    "at": "2026-12-05T08:45:25Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "10dca333371794ff96829d7d4889ed24cca957328cf22d39eab7afc8e1dd170f",
