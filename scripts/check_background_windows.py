@@ -140,7 +140,7 @@ def check_physical_cover(log, submissions, physical):
     for sample in [before[-1], *(row for row in stacks if start < row["time"] <= end)]:
         ordered = [row["number"] for row in sample["windows"]]
         assert ordered.index(cover) < ordered.index(probe), sample
-        assert not sample["cover_key"] and not sample["probe_key"], sample
+        assert not sample["cover_key"] and not sample["probe_key"] and not sample["probe_visible"], sample
         bounds = sample["windows"][ordered.index(cover)]["bounds"]
         assert [bounds["X"], bounds["Y"], bounds["Width"], bounds["Height"]] == quartz, bounds
 
@@ -188,13 +188,14 @@ def native(stage, output, observer, program, physical):
             "physical_screen": physical, "lease": receipt}
 
 
-def displays(output, observer, program, screen, all_screens):
+def displays(output, observer, program, screen, all_screens, *, run_fixture=True):
     env = clean_env(ORCHESTRATE_ROLE="build")
     fixtures = ["cargo", "test", "--offline", "--locked", "-p", "thrum-app", "--lib",
                 "background::tests"]
-    with (output / "fixture.log").open("w") as stream:
-        subprocess.run(fixtures, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True,
-                       env=dict(env, CARGO_PROFILE_TEST_DEBUG="0", CARGO_INCREMENTAL="0"))
+    if run_fixture:
+        with (output / "fixture.log").open("w") as stream:
+            subprocess.run(fixtures, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True,
+                           env=dict(env, CARGO_PROFILE_TEST_DEBUG="0", CARGO_INCREMENTAL="0"))
     for arm, selector in (("name", screen["name"]), ("index", str(screen["index"])),
                           ("unknown", "Unattached Thrum test display"), ("invalid-index", "0")):
         dest = output / arm
@@ -225,7 +226,7 @@ def displays(output, observer, program, screen, all_screens):
             check_no_activation(log, [pid])
             if arm.startswith(("unknown", "invalid")):
                 assert not any(win["pid"] == pid for entry in log.events("stack") for win in entry["windows"])
-    return {"target_screen": screen, "screens": all_screens, "fixture": "fixture.log"}
+    return {"target_screen": screen, "screens": all_screens, "fixture": "fixture.log" if run_fixture else None}
 
 
 def match(output, observer):
@@ -489,7 +490,7 @@ def lifetime(output, observer, program, physical):
                         def empty_with_display():
                             return next((row for row in log.events("stack") if row["time"] >= killed
                                          and display in row["online"] and not any(
-                                             win["pid"] == window["pid"] for win in row["windows"])), None)
+                                             win["pid"] == window["pid"] or win["group"] == run.pid for win in row["windows"])), None)
                         empty = wait(empty_with_display, "all run windows gone before unplug", seconds=10)
                         def gone_with_neighbor():
                             return next((row for row in log.events("stack") if row["time"] > empty["time"]
@@ -531,7 +532,9 @@ def unavailable(output, observer, program, physical):
             dest.mkdir()
             env = clean_env(THRUM_VIRTUAL_DISPLAY_FAULT=fault, THRUM_WINDOW_REPORT=str(dest / "window.jsonl"))
             before = time.monotonic()
+            groups = []
             with process(wrapper(program, dest), dest / "launcher.log", env=env) as run:
+                groups.append(run.pid)
                 assert run.wait(timeout=30) == 75
             after = time.monotonic()
             rows = [json.loads(line) for line in (dest / "launcher.log").read_text().splitlines()
@@ -550,6 +553,7 @@ def unavailable(output, observer, program, physical):
                 target = dest / summary
                 command = [sys.executable, ROOT / "scripts" / command[0], *command[1:], "--output", target]
                 with process(command, dest / f"{name}.log", env=env) as run:
+                    groups.append(run.pid)
                     assert run.wait(timeout=30) == 75
                 assert not target.exists() or (target.is_dir() and not list(target.iterdir())), target
                 reports = [json.loads(line) for line in (dest / f"{name}.log").read_text().splitlines()
@@ -559,7 +563,10 @@ def unavailable(output, observer, program, physical):
                     assert reports[-1]["removed"]
                 tools[name] = reports
             assert not (dest / "window.jsonl").exists()
-            records[fault] = {"deferral": row, "start": before, "end": after, "entrypoints": tools}
+            assert not any(win["group"] in groups or win["pid"] in groups
+                           for sample in log.events("stack") for win in sample["windows"])
+            records[fault] = {"deferral": row, "start": before, "end": after, "entrypoints": tools,
+                              "launcher_groups": groups}
     assert baseline <= background_launch.online_displays()
     return records
 
@@ -606,7 +613,16 @@ def main():
             if args.arm == "native":
                 result = native(stage, output, observer, program, next(row for row in all_screens if row["builtin"]))
             elif args.arm == "displays":
-                result = displays(output, observer, program, screen, all_screens)
+                initial = output / "initial"
+                initial.mkdir()
+                result = {"initial": displays(initial, observer, program, screen, all_screens)}
+                if len(all_screens) == 1:
+                    secondary = output / "secondary"
+                    secondary.mkdir()
+                    with background_launch.virtual_display(clean_env()) as (_, lease):
+                        current = screens(observer)
+                        result["secondary"] = displays(secondary, observer, program,
+                                                       display_for(observer, lease), current, run_fixture=False)
             elif args.arm == "match":
                 result = match(output, observer)
             elif args.arm == "lifetime":

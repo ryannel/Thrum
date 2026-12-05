@@ -120,7 +120,9 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
     let list = CGWindowListCopyWindowInfo(options,
                                          kCGNullWindowID) as? [[String: Any]] ?? []
     let windows = list.map { w in
-        ["pid": w[kCGWindowOwnerPID as String], "number": w[kCGWindowNumber as String],
+        let owner = w[kCGWindowOwnerPID as String] as? Int32 ?? -1
+        return ["pid": w[kCGWindowOwnerPID as String], "number": w[kCGWindowNumber as String],
+         "group": owner > 0 ? getpgid(owner) : -1,
          "layer": w[kCGWindowLayer as String], "bounds": w[kCGWindowBounds as String]]
     }.map { $0.compactMapValues { $0 } }
     var ids = [CGDirectDisplayID](repeating: 0, count: 128)
@@ -128,7 +130,8 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
     precondition(CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success)
     let row: [String: Any] = ["event": "stack", "online": Array(ids.prefix(Int(count))).sorted(), "main": CGMainDisplayID(),
                                "cover_key": physicalCover?.isKeyWindow ?? false,
-                               "probe_key": physicalProbe?.isKeyWindow ?? false, "front": workspace.frontmostApplication?.processIdentifier ?? 0,
+                               "probe_key": physicalProbe?.isKeyWindow ?? false,
+                               "probe_visible": physicalProbe?.occlusionState.contains(.visible) ?? false, "front": workspace.frontmostApplication?.processIdentifier ?? 0,
                                "witness_key": panel?.isKeyWindow ?? false, "windows": windows]
     let bytes = try! JSONSerialization.data(withJSONObject: row, options: [.sortedKeys])
     if bytes != previous {

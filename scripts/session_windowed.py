@@ -86,6 +86,9 @@ class WindowMatch(sockets.Match):
         state = states[-1]
         if state["pid"] != self.launches[peer] or state["display"] is None or not state["ordered"]:
             raise RuntimeError(f"{peer} missing its ordered native window: {state}")
+        lease = background_launch.display_metadata()
+        if lease and state["display"] != lease["display_id"]:
+            raise RuntimeError(f"{peer} is not on its run's virtual display: {state}, expected {lease}")
         if not state["visible"]:
             raise CoveredWindow(peer, state)
         return state
@@ -113,6 +116,13 @@ class WindowMatch(sockets.Match):
         self.launch_native("host", ["window-host", self.host.path, self.output / "host-control", self.ticks],
                            self.output / "host.stderr")
         self.admit("host")
+        if "host" in self.windows:
+            def host_submitted():
+                if self.current_visibility("host"):
+                    return self.windows["host"].events("first_submission")
+                return None
+
+            self.wait("visible host's first surface submission", host_submitted, 30)
         self.config = self.wait("Mac host window and ticket", lambda: self.host.events("host"), 30)[0]
 
     def spawn(self, peer):
@@ -184,6 +194,7 @@ def proof(target, scenario, output, motion):
     except CoveredWindow as error:
         print(json.dumps({"result": "deferred", "reason": str(error), "peer": error.peer,
                           "window": error.state, "pids": match.launches, "records": str(match.output),
+                          **background_launch.display_metadata(),
                           "host_started": bool(match.host.events("start")),
                           "children": [process.pid for process, _ in match.processes]}), flush=True)
         raise
