@@ -106,7 +106,7 @@ class Needle:
     shade: float
 
 
-def needles(seed, hanging, variant):
+def needles(seed, hanging, variant, volume=None):
     """Make a bough component in axial/side/vertical coordinates.
 
     Axial and secondary shoots carry 3D needles with changing pitch, radial phase, age and value.
@@ -141,6 +141,41 @@ def needles(seed, hanging, variant):
     def rachis(t):
         return t, (variant-1.5)*.043*t*t, -.12*t+.19*t*t
 
+    if volume is not None:
+        # A complete spruce bough. The staggered clusters grow around a
+        # single woody axis, rather than overlaying scaled copies of a fan.
+        # Each cluster contains three separate curved shoots. Offset their
+        # attachments, droop, and terminal points, not just their card roll.
+        for i, (t, direction, spread, drop) in enumerate(volume):
+            root = rachis(t)
+            sign = direction * (1 if variant % 2 == 0 else -1)
+            lead = .16 + .14 * (1-t)
+            centre = add(root, (lead, sign*spread, drop))
+            first = len(pieces)
+            for fork in range(3):
+                a = rachis(t+.026*(fork-1))
+                b = add(centre, (.085*(fork-1), sign*.052*(1-fork), .114*(fork-1)))
+                b = add(b, tuple(rng.uniform(-.041, .041) for _ in range(3)))
+                bend = add(add(a, sub(b, a), .44), (0., sign*.028, .062))
+                shoot(a, bend, 25, .085, i+fork, .35)
+                shoot(bend, b, 27, .068, i-fork, .72)
+                for j, at in enumerate((.33, .54, .74, .91)):
+                    join = add(bend, sub(b, bend), at)
+                    for side in (-1, 1):
+                        terminal = add(join, (.066, side*(.083-.028*at),
+                                             .047*math.cos(j+fork+side)-.048))
+                        shoot(join, terminal, 16, .055, at+side+fork, .88)
+            groups.append((root, centre, tuple(pieces[first:])))
+        first = len(pieces)
+        for k in range(7):
+            a, b = rachis(.10+.126*k), rachis(.10+.126*(k+1))
+            shoot(a, b, 21, .075, k*.82, .22+.091*k)
+            for sign in (-1, 1):
+                terminal = add(a, (.08, sign*(.14-.012*k), .082-.011*k))
+                shoot(a, terminal, 18, .061, k-sign, .48+.047*k)
+        groups.append((rachis(.10), rachis(.99), tuple(pieces[first:])))
+        return pieces, groups
+
     for j in range(13):
         t = .078+j*.069
         origin = rachis(t)
@@ -173,7 +208,7 @@ def shade_rgb(palette, shade):
     return np.array([round(a+(b-a)*t) for a, b in zip(*palette)], dtype=np.uint8)
 
 
-def bake_view(pieces, palette, angle, tile=TILE, padding=PADDING):
+def bake_view(pieces, palette, angle, tile=TILE, padding=PADDING, volume=False):
     """Project the 3D component to one tile, z-testing unlit colour and occlusion.
 
     The two tilted projections carry different sides of each 3D curtain.
@@ -223,7 +258,15 @@ def bake_view(pieces, palette, angle, tile=TILE, padding=PADDING):
     for dx, dy in ((2,0),(-2,0),(0,2),(0,-2),(3,3),(-3,-3)):
         accumulation += np.roll(thickness, (dy,dx), axis=(0,1))
     normalized = np.clip(accumulation/19, 0, 1)
-    tint = np.stack((1.08-.23*normalized, 1.06-.18*normalized, 1.01-.10*normalized), axis=2)
+    if volume:
+        # A broader thickness estimate lets the dense body retain shade under
+        # coarse mip filtering, with exposed needles outlining the lobes.
+        for dx, dy in ((4, 0), (-4, 0), (0, 4), (0, -4)):
+            accumulation += np.roll(thickness, (dy, dx), axis=(0, 1))
+        occlusion = np.clip(accumulation/72, 0, 1)
+        tint = np.stack((1.21-.31*occlusion, 1.17-.26*occlusion, 1.03-.15*occlusion), axis=2)
+    else:
+        tint = np.stack((1.08-.23*normalized, 1.06-.18*normalized, 1.01-.10*normalized), axis=2)
     pixels[covered, :3] = np.rint(pixels[covered, :3]*tint[covered]).astype(np.uint8)
     # When subpixel needles in a cluster lie half a texel apart, a binary
     # cutout can break the shoot into beads. Raster a conservative one-texel
@@ -343,21 +386,21 @@ def mini_packets(templates, palette, weights):
                             for leaf in pieces]
             signed_roll = (.15+.05*(j%5))*(-1 if j%2 else 1)
             for theta in (math.radians(42)+signed_roll, math.radians(-38)+signed_roll):
-                pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5)
+                pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5, volume=True)
                 left, top = tile*(index%16), tile*(index//16)
                 index += 1
                 atlas[top:top+tile, left:left+tile] = pixels
                 sine, cosine = math.sin(theta), math.cos(theta)
                 forward = add(scale(v, sine), w, cosine)
                 depth = add(scale(v, cosine), w, -sine)
-                # The shoot axis is the baseline. Slightly offset the second
-                # layer along its perpendicular for depth between the fans.
-                sway = .028*math.sin(1.71*j+variant)
+                centreline = np.median(np.asarray([p.corners for p in local_pieces]).reshape(-1, 3),
+                                       axis=0)
+                sway = dot(centreline, (0., cosine, -sine))
 
                 def surface(x, y, p_origin=origin, p_axis=u, p_up=forward, p_depth=depth):
                     length = float(lo[0]+(hi[0]-lo[0])*x/tile)
                     q = float(hi[1]-(hi[1]-lo[1])*y/tile)
-                    offset = sway-.16*abs(q)
+                    offset = sway-.25*abs(q)
                     return add(add(add(p_origin, p_axis, length), p_up, q), p_depth, offset)
 
                 for y in range(tile):
@@ -378,7 +421,8 @@ def paint(folder, name, master):
     wood, full, cutout = Mesh(), Mesh(), Mesh()
     palette = master['palette']
     hanging = .96 if name == 'close-spruce' else .43
-    templates = [needles(master['seed'], hanging, i) for i in range(COLS)]
+    volume = master.get('bough_clusters')
+    templates = [needles(master['seed'], hanging, i, volume) for i in range(COLS)]
     rgba = np.zeros((TILE*ROWS, TILE*COLS, 4), dtype=np.uint8)
     wind = rgba.copy()
     views = {}
@@ -513,26 +557,7 @@ def paint(folder, name, master):
                  [radius*((1-t)**1.36+.037) for t in ts],
                  [(.55*(base_height/height)**1.2+.22*t, .55*t) for t in ts], 6)
             variant = (tier+3*j)%COLS
-            if name == 'close-spruce':
-                bank = 1. if (tier+j)%2 else -1.
-                skew = rng.uniform(.14, .35)*bank
-                sweep = rng.uniform(.10, .24)
-                short = .42 if broken_shoulder else .51
-
-                def core(s, w, v):
-                    return branch(.035+.59*s+skew*w*.19, w*1.03+skew*s*.46,
-                                  v*.54+.73*sweep*math.sin(math.pi*s)-.079*s)
-
-                def outer(s, w, v):
-                    return branch(.44+short*s-skew*w*.24, w*.74-skew*s*.57,
-                                  v*.47-.087+.64*sweep*s*s)
-
-                # Separate the airy terminal extension from the heavy inner
-                # mass. Turn the outer growth across the old, exposed shoot.
-                emit_packet(core, (variant+2)%COLS, 3)
-                principal = outer
-            else:
-                principal = branch
+            principal = branch
             first_cutout_vertex = len(cutout.rows)
             emit_packet(principal, variant, 4)
 
@@ -553,21 +578,6 @@ def paint(folder, name, master):
                     'geometry': {'point': point, 'uv': tip_mesh_uv, 'rg': rg},
                     'cutout': {'point': cut_tip[:3], 'uv': cut_tip[-2:], 'rg': rg},
                 }
-
-            # Fill the lower bough's interior with a short, turned drooping
-            # packet. Skip selected boughs and leave the broken shoulder open.
-            if (name == 'close-spruce' and tier < 11 and not (broken_shoulder and 3 <= tier <= 8)
-                    and (tier*3+j)%7 not in (0, 3)):
-                turn = bank*rng.uniform(.31, .56)
-                start = .24+.12*rng.random()
-
-                def side_packet(s, w, v):
-                    return branch(start+.37*s-turn*w*.39,
-                                  turn*s*.62+w*.66,
-                                  v*.42+.032*s-.43*rng_lift*s*s)
-
-                rng_lift = rng.uniform(.13, .27)
-                emit_packet(side_packet, (variant+1)%COLS, 3)
 
     root_row = wood.rows[0]
     landmarks['root'] = {'wood': {'point': root_row[:3], 'uv': root_row[-2:], 'rg': [0, 0]}}
