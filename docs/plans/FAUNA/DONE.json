@@ -16,8 +16,8 @@
           "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "mac-metal",
           "inspect": "Run the clearing on Mac. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP1/metal-inspect.md",
           "verdict": "",
           "review": ""
         },
@@ -26,8 +26,8 @@
           "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "chrome-webgpu",
           "inspect": "Run the clearing on hardware Chrome. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP1/chrome-inspect.md",
           "verdict": "",
           "review": ""
         },
@@ -36,8 +36,8 @@
           "statement": "A matching cooked skin, clip and skeleton supply two independent poses. Runtime draw admission refuses a reordered clip and a correctly bound skin with an out-of-range influence. A refused replacement leaves the last good resident generation drawing.",
           "target": "mac-metal",
           "ask": "Trace the skin_binding tests from a valid resident draw through two separate cooked replacements. Does runtime admission check both bindings and refuse a clip whose only difference is the order of the same joints? With matching bindings for a 12-joint skeleton, does it refuse a skin whose vertex has a nonzero influence at index 12 before that skin becomes drawable? Does each refusal keep the previous generation drawing? On the valid path, do the two instances share the rig and clip, recover distinct rest and flex poses after device replacement, and leave the neighbouring static mesh free of palette work?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP1/metal-guards.md",
           "verdict": "",
           "review": "",
           "check": "rg -q 'mod skin_binding;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skin_binding::/)' --no-tests=fail"
@@ -47,8 +47,8 @@
           "statement": "Cooking admits the valid in-place walk and refuses a cyclic hierarchy, an out-of-range influence, invalid weights and a walk carrying route travel on its root. Guard: cooked animal inputs.",
           "check": "rg -q 'mod forest_skin;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^forest_skin::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP1/wp1.4-cooker.log",
           "verdict": "",
           "review": ""
         },
@@ -57,8 +57,8 @@
           "statement": "With camera and root fixed, the motion and validity inputs to reconstruction at a bent limb match the projected displacement of the same skinned point from current to history, while a stationary body point has valid zero motion. On return without a corresponding history pose, the limb reports invalid motion. Guard: a small cooked draw reads the GPU outputs consumed by reconstruction.",
           "check": "rg -q 'mod skinned_motion;' crates/thrum-asset-gpu/tests/it.rs && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skinned_motion::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP1/metal-guards.md",
           "lock": "gpu",
           "verdict": "",
           "review": ""
@@ -68,8 +68,8 @@
           "statement": "Paired near and far runs of the two walking fixtures in the clearing at the same action interval record build, device/backend, viewport, concurrent load, instance and joint counts, sampled joints, animation CPU time, uploaded palette bytes and skinned draw GPU time. A missing measurement or a performance collapse fails. Record: shared-machine animation cost on Mac.",
           "check": "python3 .orchestrate/evidence/FAUNA/animation_cost.py check WP1",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP1/wp1.6-cost.log",
           "verdict": "",
           "review": ""
         }

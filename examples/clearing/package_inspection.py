@@ -87,7 +87,8 @@ def encode(folder, rows):
         if ffmpeg.wait():
             raise ValueError(f"could not encode {folder}")
     raw = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", video, "-f", "rawvideo",
-                            "-pix_fmt", "rgba", "-fps_mode", "passthrough", "-"], stdout=subprocess.PIPE)
+                            "-pix_fmt", "rgba", "-vf", "setpts=N",
+                            "-fps_mode", "passthrough", "-"], stdout=subprocess.PIPE)
     payload = EXTENT[0] * EXTENT[1] * 4
     with raw:
         for row in rows:

@@ -12,6 +12,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720 with still wind. This is neither a wind-motion nor a frame-cost qualification.",
     "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md"
   },
+  "fauna_cooked_skinning": {
+    "scope": "FAUNA WP1 portable cooked skinning and the articulated clearing fixture",
+    "implementation": "C05 skeleton, skin and in-place clip products switch as one publication. The draw union shares each sampled pose between colour, secondary views and Sun shadows. Static meshes remain on their existing path.",
+    "correctness": "Metal guards cover invalid replacements, last-good recovery after device replacement, separate instance palettes and C07 motion and invalidity at a bent limb. The Mac cook guard refuses invalid hierarchy, influences, weights and root travel.",
+    "visuals": "Submitted fixed and elapsed T2 sequences show two phase-offset stylized roe fixtures and an animated reflection without a main-view or shadow draw. This is not selected forest art, physical hoof-contact or flight qualification.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU. A shared-machine isolated Metal pass measured 1,728 versus 384 sampled joints and 221,184 versus 95,232 palette bytes for matched near and far takes, with p95 GPU spans of 9.99 and 10.17 ms including attachment overhead. No display-cadence claim.",
+    "evidence": "../../.orchestrate/evidence/FAUNA/WP1/index.md"
+  },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",
     "implementation": "The SDK resolves linked prefab declarations and variants before play. Structural edits land between rules. The tentative world carries hierarchy and disable state through commit and rewind, with prefab origin stored on spawned entities.",
