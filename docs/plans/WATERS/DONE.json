@@ -2633,7 +2633,7 @@
     {
       "id": "WP32",
       "name": "Temporal polish for the moving staircase on a still-water silhouette under TAAU",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As in WP14's dawn lake, the bank and its reflection read as one steady landscape while the craft passes. Judge the full view at normal size and playback speed.",
       "items": [
         {
@@ -2641,8 +2641,8 @@
           "statement": "The moving staircase on the stationary reflected ridge beside the passing craft is investigated on portable Metal at 67% TAAU. The polish record shows what the treatment changes on the right slope and why the chosen result gives the better lake reflection or warrants keeping the existing one.",
           "inspect": "Compare the retained seven-second dawn hold with the same held 2 m view and 3 m/s crossing after treatment. 1. At normal size and 1x playback, does the ridge read as steady and the craft leave a single reflection throughout the crossing? 2. Does the record identify what changed late in the crossing on the right slope, and explain the choice from the full-speed view? Use the retained edge crops and measurements to locate and diagnose the staircase.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP32/README.md",
           "verdict": "",
           "review": ""
         }

@@ -2740,3 +2740,11 @@
   that dome taller. Removing only the direct Sun almost erased the turn lane near tick 620.
   WP30.3/.4 remain open. The other four items retain their passes. The later spike starts from
   `build/waters-wp33` at `2252dffbd6ff`. [Handoff and ablations](../../../.orchestrate/evidence/WATERS/WP30-handoff.md)
+
+- 2026-12-06 WP32 kept the existing lake mirror on portable Metal at 67% TAAU. The replay of the
+  WP14 dawn hold and the current renderer both show a local step on the right slope late in the
+  crossing. Widening the mirror filter traded the peak step for a softer craft and bank.
+  Bypassing the moving hull's history rejection reduced late edge travel but left traces of older
+  hull colour. Bypassing shallow contact recovery did not change the peak step. The held ridge
+  reads steady as a whole with a single craft reflection in the retained take.
+  [Matched takes, native crops and edge measurements](../../../.orchestrate/evidence/WATERS/WP32/README.md).
