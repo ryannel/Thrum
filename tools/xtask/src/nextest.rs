@@ -437,44 +437,6 @@ pub(crate) fn announced_cases(line: &str) -> Option<usize> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::{ffi::OsStr, path::Path};
-
-    use super::{nextest_command, serial_args};
-
-    #[test]
-    fn merge_build_overlap_isolates_cargo_in_batches_and_exact_retries() {
-        let store = Path::new("workspace/target/nextest");
-        let inventory = [
-            "--cargo-metadata",
-            "cargo.json",
-            "--binaries-metadata",
-            "binaries.json",
-        ];
-        let exact = serial_args(&inventory, "test(=exact_case)");
-        for (profile, args, retry, expected) in [
-            ("merge-first", inventory.as_slice(), false, true),
-            ("merge-rerun", exact.as_slice(), true, true),
-            ("merge-first", &["--workspace"], false, false),
-            ("merge-rerun", &["--workspace"], true, false),
-        ] {
-            let command = nextest_command(store, profile, args, retry).unwrap();
-            for name in ["CARGO_BUILD_BUILD_DIR", "CARGO_TARGET_DIR"] {
-                let expected =
-                    expected.then_some(Some(OsStr::new("workspace/target/nextest-cargo")));
-                assert_eq!(
-                    command
-                        .get_envs()
-                        .find_map(|(key, value)| (key == name).then_some(value)),
-                    expected,
-                    "{profile} {name}"
-                );
-            }
-        }
-    }
-}
-
 /// The closing lines on the tests the limit stopped side by side: each with its time there and its
 /// time alone on its second run. A test that failed any other way was not run again.
 pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
@@ -530,4 +492,42 @@ pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
         }
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{ffi::OsStr, path::Path};
+
+    use super::{nextest_command, serial_args};
+
+    #[test]
+    fn merge_build_overlap_isolates_cargo_in_batches_and_exact_retries() {
+        let store = Path::new("workspace/target/nextest");
+        let inventory = [
+            "--cargo-metadata",
+            "cargo.json",
+            "--binaries-metadata",
+            "binaries.json",
+        ];
+        let exact = serial_args(&inventory, "test(=exact_case)");
+        for (profile, args, retry, expected) in [
+            ("merge-first", inventory.as_slice(), false, true),
+            ("merge-rerun", exact.as_slice(), true, true),
+            ("merge-first", &["--workspace"], false, false),
+            ("merge-rerun", &["--workspace"], true, false),
+        ] {
+            let command = nextest_command(store, profile, args, retry).unwrap();
+            for name in ["CARGO_BUILD_BUILD_DIR", "CARGO_TARGET_DIR"] {
+                let expected =
+                    expected.then_some(Some(OsStr::new("workspace/target/nextest-cargo")));
+                assert_eq!(
+                    command
+                        .get_envs()
+                        .find_map(|(key, value)| (key == name).then_some(value)),
+                    expected,
+                    "{profile} {name}"
+                );
+            }
+        }
+    }
 }
