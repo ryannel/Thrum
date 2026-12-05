@@ -34,8 +34,7 @@ def wait(test, label, seconds=30):
 
 def clean_env(**settings):
     env = {key: value for key, value in os.environ.items()
-           if key not in {"THRUM_BACKGROUND", "THRUM_DISPLAY", "ORCHESTRATE_ROLE",
-                          "THRUM_WINDOW_REPORT", "THRUM_BACKGROUND_CONTROLS", "THRUM_FRAMES"}}
+           if not key.startswith("THRUM_") and key != "ORCHESTRATE_ROLE"}
     return dict(env, **settings)
 
 
