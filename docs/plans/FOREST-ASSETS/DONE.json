@@ -58,8 +58,8 @@
           "statement": "In the restored CC0 bank kit, the rock and deadwood sit naturally on the forest-floor material when placed using the kit's scale and contact plane.",
           "target": "mac-metal",
           "inspect": "Run the cleanly staged kit on Mac at walking distance. Place the rock and deadwood at unit scale with local y = 0 on the bank surface, using only the kit convention. Inspect T2 fixed and realtime views in morning and grazing light. 1. Do the floor, rock and deadwood read as one forest bank? 2. Do both props sit naturally against the soil at that placement? 3. Do the restored forms, roughness and texture scale match the accepted kit?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP1/mac-metal/inspection.md",
           "verdict": "",
           "review": ""
         },

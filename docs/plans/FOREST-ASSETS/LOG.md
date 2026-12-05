@@ -24,3 +24,11 @@
   Strict restores from tracked sources reproduced both exact pins and the cooked root and tip mask samples.
   Kept the original delivery without a woody-fork trial or renderer change. VEGETATION still owns wind, casters and stand cost.
   [Target inspection and restore](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md)
+
+- 2026-12-05 WP1 restored the CC0 riverbank kit by exact pin for both targets. The selected floor layers carry
+  needles, gravel, moss and leaf litter between the seated boulder and deadfall. Both props use metre-scale,
+  +Y-up meshes with the ground contact authored at local y = 0.
+  Inspected morning and grazing held and walking output on Mac Metal and hardware Chrome. Three independent
+  replacement refusals left the same accepted selectors and complete stores usable. The audition does not qualify
+  the dressed river, performance or platform cadence.
+  [Capture and restore record](../../../.orchestrate/evidence/FOREST-ASSETS/WP1/index.md)
