@@ -933,6 +933,12 @@ pub(crate) fn edit_solar_time(runtime: &mut Runtime, fraction: f32) -> Result<()
 fn ground_config(
     setup: GameSetup,
 ) -> Result<Option<thrum_clouds::GroundConfig>, runtime::FrameError> {
+    #[cfg(feature = "proving")]
+    if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
+        return crate::clouds::ground::for_forest(setup.content)
+            .map(Some)
+            .map_err(|error| runtime::FrameError::Scene(error.to_string()));
+    }
     match setup.clouds {
         crate::CloudSelection::Ground(preset) => {
             crate::clouds::ground::for_content(preset, setup.content)
@@ -948,6 +954,15 @@ fn clouded_weather(
     shapes: Option<&crate::PlacedSky>,
     ground: Option<&thrum_clouds::GroundConfig>,
 ) -> Result<Option<crate::simulation::Weather>, runtime::FrameError> {
+    #[cfg(feature = "proving")]
+    if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay
+        && (setup.clouds != crate::CloudSelection::Ground(crate::GroundWeather::DawnMist)
+            || setup.content != GameContent::Exit)
+    {
+        return Err(runtime::FrameError::InvalidState(
+            "forest day needs the exit valley and dawn-mist resources",
+        ));
+    }
     if setup.clouds == crate::CloudSelection::Off {
         return Ok(None);
     }

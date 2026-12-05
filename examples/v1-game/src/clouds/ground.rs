@@ -133,6 +133,19 @@ pub(crate) fn for_content(
     preset: GroundWeather,
     content: GameContent,
 ) -> Result<GroundConfig, Error> {
+    with_landscape(preset, content, false)
+}
+
+#[cfg(feature = "proving")]
+pub(crate) fn for_forest(content: GameContent) -> Result<GroundConfig, Error> {
+    with_landscape(GroundWeather::DawnMist, content, true)
+}
+
+fn with_landscape(
+    preset: GroundWeather,
+    content: GameContent,
+    forest: bool,
+) -> Result<GroundConfig, Error> {
     let bank_centre_x = match preset {
         GroundWeather::FogEdge => 49.0,
         GroundWeather::FogOutside => 72.0,
@@ -168,27 +181,30 @@ pub(crate) fn for_content(
         vec![
             Fog {
                 liquid_water: match preset {
+                    _ if forest => 0.000_024,
                     GroundWeather::DawnMist => 0.000_018,
                     GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
                     _ => 0.000_054,
                 },
                 droplet_radius: 10e-6,
-                depth: if matches!(
-                    preset,
-                    GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog
-                ) {
-                    37.0
-                } else {
-                    36.0
+                depth: match preset {
+                    _ if forest => 44.0,
+                    GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => {
+                        37.0
+                    }
+                    _ => 36.0,
                 },
                 depression: 12.0,
                 softness: 18.0,
-                pooling: 1.0,
-                drifting: false,
+                // The forest route looks diagonally along local hollows.
+                // A finite drifting pocket lets the ridge emerge through
+                // the veil instead of filling the skyline at one height.
+                pooling: if forest { 0.46 } else { 1.0 },
+                drifting: forest,
                 affinity: Affinity::Land,
-                centre: [0.0; 2],
-                radius: [1.0; 2],
-                noise: 0.18,
+                centre: if forest { [-325.0, -235.0] } else { [0.0; 2] },
+                radius: if forest { [1100.0, 680.0] } else { [1.0; 2] },
+                noise: if forest { 0.5 } else { 0.18 },
                 noise_scale: 85.0,
                 radiative: true,
             },

@@ -13,6 +13,8 @@ pub enum DayRate {
     /// An ordinary five-minute day.
     #[default]
     Ordinary,
+    /// Twelve times faster, for a readable dusk transition.
+    TimeLapse,
     /// Sixty times faster, without speeding up physical wind.
     Fastest,
 }
@@ -21,6 +23,7 @@ impl DayRate {
     fn factor(self) -> f64 {
         match self {
             Self::Ordinary => 1.0,
+            Self::TimeLapse => 12.0,
             Self::Fastest => 60.0,
         }
     }

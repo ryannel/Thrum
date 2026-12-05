@@ -28,9 +28,17 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
         50 => &[LowMist(true), Sky(sky(0.18))],
         111 => &[Rate(DayRate::Fastest)],
         119 => &[Hold(true)],
-        272 => &[Hold(false), Sky(sky(0.34))],
+        210 => &[
+            Hold(false),
+            Rate(DayRate::TimeLapse),
+            Sky(Parameters {
+                kind: 0.47,
+                ..sky(0.34)
+            }),
+        ],
+        288 => &[Rate(DayRate::Fastest)],
         320 => &[Sky(sky(0.0))],
-        380 => &[Jump(7.1 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
+        380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],
     };
     out.extend(
