@@ -50,6 +50,24 @@ struct HistoryFrame {
     view: SyntheticView,
     environment_epoch: EnvironmentEpoch,
     provider_epochs: [Option<u64>; 2],
+    toward_sun: [f32; 3],
+}
+
+/// Volume history stores absolute incident sources. A dropped-draw twilight
+/// step can expose radiance from the still-bright previous sky against today's
+/// much darker meter. Discard only the volume history in that case, just as
+/// the Sun-following charts rebuild after a two-degree gap.
+fn twilight_history_stale(previous: [f32; 3], current: [f32; 3]) -> bool {
+    const LOWER: f32 = -0.309_017; // -18 degrees.
+    const UPPER: f32 = 0.104_528_464; // +6 degrees.
+    const MAX_TANGENT: f32 = 0.034_920_77; // 2 degrees.
+    let a = glam::Vec3::from_array(previous);
+    let b = glam::Vec3::from_array(current);
+    if a.y.min(b.y) > UPPER || a.y.max(b.y) < LOWER {
+        return false;
+    }
+    let dot = a.dot(b);
+    dot <= 0.0 || a.cross(b).length_squared() > (dot * MAX_TANGENT).powi(2)
 }
 
 #[derive(Clone)]
@@ -484,12 +502,16 @@ impl ViewVolume {
         environment_epoch: EnvironmentEpoch,
         provider_epochs: [Option<u64>; 2],
         view: &SyntheticView,
+        toward_sun: [f32; 3],
     ) {
         let previous = self.submitted.as_ref().filter(|frame| {
             frame.environment_epoch == environment_epoch
                 && frame.provider_epochs == provider_epochs
                 && frame.view.history_epoch() == view.history_epoch()
                 && !view.history_reset()
+                && !(self.medium.is_some()
+                    && view.low_sun_continuity()
+                    && twilight_history_stale(frame.toward_sun, toward_sun))
         });
         let previous_view = previous.map_or(view, |frame| &frame.view);
         let eye = glam::Vec3::from_array(view.camera_position());
@@ -509,6 +531,7 @@ impl ViewVolume {
             view: *view,
             environment_epoch,
             provider_epochs,
+            toward_sun,
         });
     }
 
@@ -567,6 +590,26 @@ impl ViewVolume {
         compute.set_bind_group(0, &self.groups[previous], &[]);
         compute.set_bind_group(1, scene, &[]);
         compute.dispatch_workgroups(WIDTH.div_ceil(edge), HEIGHT.div_ceil(edge), 1);
+    }
+}
+
+#[cfg(test)]
+mod twilight_history_tests {
+    use super::twilight_history_stale;
+
+    #[test]
+    fn skips_stale_twilight_volume_light_without_resetting_fixed_or_dark_samples() {
+        let direction = |degrees: f32| {
+            let (y, x) = degrees.to_radians().sin_cos();
+            [x, y, 0.0]
+        };
+        assert!(twilight_history_stale(direction(-3.0), direction(-11.0)));
+        assert!(twilight_history_stale(direction(-11.0), direction(-22.0)));
+        assert!(twilight_history_stale(direction(8.0), direction(-20.0)));
+        assert!(!twilight_history_stale(direction(-8.0), direction(-9.2)));
+        assert!(!twilight_history_stale(direction(-8.0), direction(-8.0)));
+        assert!(!twilight_history_stale(direction(-19.0), direction(-24.0)));
+        assert!(!twilight_history_stale(direction(14.0), direction(9.0)));
     }
 }
 

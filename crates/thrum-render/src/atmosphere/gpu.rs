@@ -544,6 +544,7 @@ impl AtmospherePrepared {
                     self.frame.medium_epoch,
                 ],
                 view,
+                self.frame.toward_sun,
             );
             self.view_volume = Some(Box::new(volume));
         }
@@ -574,6 +575,7 @@ impl AtmospherePrepared {
                 self.environment.epoch(),
                 [sun_path_source_epoch, frame.medium_epoch],
                 view,
+                frame.toward_sun,
             );
         }
         if frame.profile_epoch != self.epoch {

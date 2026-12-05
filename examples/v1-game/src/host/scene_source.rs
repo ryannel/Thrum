@@ -1254,10 +1254,10 @@ impl SceneSource<PublishedPage> for GameScene {
         }
         .with_celestial_epoch(cut_epoch)
         .with_native_witness(self.native_witness)
-        .with_low_sun_continuity(matches!(
-            self.low_sun_continuity,
-            ExitLowSunContinuity::Candidate
-        ))
+        .with_low_sun_continuity(
+            self.forest_phase.get().is_some()
+                || matches!(self.low_sun_continuity, ExitLowSunContinuity::Candidate),
+        )
         .with_display_overlay(self.display_overlay)
         .with_jitter_sequence(0, [640, 360])
         .with_reconstruction(self.reconstruction != GameReconstruction::Off);
