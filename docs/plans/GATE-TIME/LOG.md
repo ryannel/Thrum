@@ -489,3 +489,12 @@
   In the v3 qualification pair, Cargo compiled seven selected packages and zero
   outside the selection before first dispatch. The historical activation and
   WP25.2 evidence still apply. [Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP25/cache-generation/cache-proof.md).
+
+- 2026-12-05 WP26 Mac qualification. Selected library tests ran from Cargo's
+  ready artifacts while the workspace build continued. The broad replay started
+  its first selected case 69.6 s before the last test binary was ready. The six
+  configured checks passed with the archived case and check selections. Whole
+  command time fell from 912.252 s to 828.992 s in total, and from 431.213 s to
+  401.287 s on the broad replay. The live collector was refreshed before cutover.
+  [Runner proof](../../../.orchestrate/evidence/GATE-TIME/WP26/runner-proof.md) ·
+  [Replay proof](../../../.orchestrate/evidence/GATE-TIME/WP26/qualification.md)

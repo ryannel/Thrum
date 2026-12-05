@@ -1221,8 +1221,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_build_overlap/)'",
           "ask": "Compare the before/after inventories and the broad rebuild timeline. Do setup, inputs, group limits and host capacity cover the batches that overlap? Trace the runner tests for late build failure, assertion and exact timeout retry through the production scheduler. Does each produce the claimed outcome?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP26/runner-proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1231,8 +1231,8 @@
           "statement": "On the Mac, both configured commands pass on each of c804217b5, 8349d097e and 3b83061f7 with the original selected cases and required checks. Under comparable outside builder load, the revised runner\u2019s total elapsed time across the three replays is lower than the control total, and the broad rebuild at 3b83061f7 finishes sooner than its paired control. Each time includes setup, in-command queueing and cleanup.",
           "ask": "From the six full command logs, verify each pair\u2019s candidate/base diff, selected first-pass cases, required checks, equivalent starting cache contents, comparable outside builder load and successful exits. What are the three pairs of whole-command times? Is the revised total lower, and does the broad rebuild improve against its control? Which build, execution or retry intervals account for the difference?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP26/qualification.md",
           "verdict": "",
           "review": ""
         },
