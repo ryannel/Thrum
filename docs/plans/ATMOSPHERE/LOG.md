@@ -1632,3 +1632,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   SHOWCASE. The stock path and exact reference bytes stay in place.
   [Target evidence and loaded Metal cost](../../../.orchestrate/evidence/ATMOSPHERE/WP21/README.md) ·
   [APPLE-TILE WP18 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP21/APPLE-TILE-WP18.md)
+
+- 2026-12-05 WP21 review repair replaces the checkout-layout handoff with the pinned WP8 release plus the unchanged WP21 runtime patch. The shared cooked root did not identify the compiled-in layout or TAAU shader. The producer recipe now checks both complete release inputs in the native executable and browser Wasm, then records matched submitted pixels and exposure. The independent six-stop native check matched all stock release bytes and changed only night with the candidate enabled.
+  [Pinned-release submissions](../../../.orchestrate/evidence/ATMOSPHERE/WP21/release-submissions/README.md) ·
+  [APPLE-TILE WP18 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP21/APPLE-TILE-WP18.md)
