@@ -6,7 +6,6 @@ import hashlib
 import json
 import struct
 import zlib
-from functools import lru_cache
 from math import ceil, sqrt
 from pathlib import Path
 
@@ -148,7 +147,8 @@ def pigment(x, y, z, rise):
         for e, g, q, r, a, white in zip(earth, grass, granite, scree, alluvium, (80, 84, 87))
     ]
 
-def write_material(path, origin_x, origin_z, resolution):
+
+def write_material(path, origin_x, origin_z, resolution, surface):
     # Two padded texels on either side give the adjoining page the same
     # bilinear interpolation along the shared world edge at the base mip.
     size = resolution + 4
@@ -163,41 +163,53 @@ def write_material(path, origin_x, origin_z, resolution):
             m = ((m ^ (m >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
             detail = ((m & 255) / 255 - .5) * 20
             detail += 16 * noise(x + z * .61, z, 2.6)
-            color = material_at(x, z)
+            y, rise = surface.sample(x, z)
+            color = pigment(x, y, z, rise)
             rows.extend(min(255, max(0, round(c + detail))) for c in color)
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(
         b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
     ) + png_chunk(b"IDAT", zlib.compress(rows, 5)) + png_chunk(b"IEND", b""))
 
 
-@lru_cache(maxsize=400_000)
-def pigment_grid(x, z):
-    y = elevation(x, z)
-    rise = sqrt((elevation(x + 2, z) - elevation(x - 2, z)) ** 2
-                + (elevation(x, z + 2) - elevation(x, z - 2)) ** 2) / 4
-    return pigment(x, y, z, rise)
+class Surface:
+    """One height packet and its shared vertex gradients."""
+
+    def __init__(self, heights):
+        self.heights = heights
+        self.gradients = [
+            (self.vertex(i + 1, j) - self.vertex(i - 1, j),
+             self.vertex(i, j + 1) - self.vertex(i, j - 1))
+            for j in range(NZ) for i in range(NX)
+        ]
+        self.rise = [sqrt(dx * dx + dz * dz) / (2 * STEP) for dx, dz in self.gradients]
+
+    def vertex(self, i, j):
+        if 0 <= i < NX and 0 <= j < NZ:
+            return self.heights[i + NX * j]
+        return elevation(X0 + i * STEP, Z0 + j * STEP)
+
+    def sample(self, x, z):
+        x = min(NX - 1, max(0, (x - X0) / STEP))
+        z = min(NZ - 1, max(0, (z - Z0) / STEP))
+        i, j = min(NX - 2, int(x)), min(NZ - 2, int(z))
+        u, v = x - i, z - j
+        a, c = i + NX * j, i + 1 + NX * (j + 1)
+        if v >= u:
+            b = a + NX
+            weights = (1 - v, v - u, u)
+        else:
+            b = a + 1
+            weights = (1 - u, u - v, v)
+        w0, w1, w2 = weights
+        h, r = self.heights, self.rise
+        return (w0 * h[a] + w1 * h[b] + w2 * h[c],
+                w0 * r[a] + w1 * r[b] + w2 * r[c])
 
 
-def material_at(x, z):
-    i, j = 2 * int(x // 2), 2 * int(z // 2)
-    u, v = (x-i) / 2, (z-j) / 2
-    points = [pigment_grid(i, j), pigment_grid(i+2, j),
-              pigment_grid(i, j+2), pigment_grid(i+2, j+2)]
-    weights = [(1-u)*(1-v), u*(1-v), (1-u)*v, u*v]
-    return [sum(weight * point[c] for weight, point in zip(weights, points)) for c in range(3)]
-
-
-def route_positions(heights):
-    def height(x, z):
-        i, j = int((x-X0)//STEP), int((z-Z0)//STEP)
-        u, v = (x-X0)/STEP-i, (z-Z0)/STEP-j
-        a, b = heights[i+j*NX], heights[i+(j+1)*NX]
-        c, d = heights[i+1+(j+1)*NX], heights[i+1+j*NX]
-        return a + ((c-b)*u+(b-a)*v if v >= u else (d-a)*u+(c-d)*v)
-    return {name: [dict(position_m=[x, height(x, z) + 1.65, z],
-                        target_m=[a, height(a, b) + h, b]) for x, z, a, b, h in route]
+def route_positions(surface):
+    return {name: [dict(position_m=[x, surface.sample(x, z)[0] + 1.65, z],
+                        target_m=[a, surface.sample(a, b)[0] + h, b]) for x, z, a, b, h in route]
             for name, route in ROUTES.items()}
-
 
 def generate(root):
     root.mkdir(parents=True, exist_ok=False)
@@ -207,11 +219,11 @@ def generate(root):
     ground = struct.pack("<Iii4f", 1, NX, NZ, STEP, X0, 0, Z0)
     ground += struct.pack(f"<{len(heights)}f", *heights)
     (root / "ground.bin").write_bytes(ground)
-    heights = struct.unpack_from(f"<{len(heights)}f", ground, 28)
+    surface = Surface(struct.unpack_from(f"<{len(heights)}f", ground, 28))
     tiles = []
     for row in range(ROWS):
         for col in range(COLS):
-            tiles.append(write_tile(products, row, col, heights))
+            tiles.append(write_tile(products, row, col, surface))
     write_json(root / "valley-source.json", dict(
         schema=1,
         source_revision=hashlib.sha256(
@@ -219,17 +231,17 @@ def generate(root):
         ).hexdigest(),
         ground_sha256=hashlib.sha256(ground).hexdigest(),
         fine_ground="ground.bin", origin_m=[X0, 0, Z0], spacing_m=STEP,
-        dimensions=[NX, NZ], tiles=tiles, routes=route_positions(heights)))
+        dimensions=[NX, NZ], tiles=tiles, routes=route_positions(surface)))
 
 
-def write_tile(products, row, col, heights):
+def write_tile(products, row, col, surface):
     def height(i, j):
-        return heights[col * TILE + i + (row * TILE + j) * NX]
+        return surface.vertex(col * TILE + i, row * TILE + j)
 
     origin_x, origin_z = X0 + STEP * col * TILE, Z0 + STEP * row * TILE
     resolution = 256 if row >= ROWS - 2 and 2 <= col <= 5 else 64
     texture = f"stone-{col:02}-{row:02}"
-    write_material(products / f"{texture}.png", origin_x, origin_z, resolution)
+    write_material(products / f"{texture}.png", origin_x, origin_z, resolution, surface)
 
     def fine_bank(i, j, stride):
         if not (0 <= i < TILE and 0 <= j < TILE):
@@ -248,10 +260,9 @@ def write_tile(products, row, col, heights):
     for j in range(TILE + 1):
         for i in range(TILE + 1):
             x, z = X0 + STEP * (col * TILE + i), Z0 + STEP * (row * TILE + j)
-            dx = elevation(x - STEP, z) - elevation(x + STEP, z)
-            dz = elevation(x, z - STEP) - elevation(x, z + STEP)
+            dx, dz = surface.gradients[(col * TILE + i) + (row * TILE + j) * NX]
             uv = tuple((2 + resolution * k / TILE) / (resolution + 4) for k in (i, j))
-            grid.append((x, height(i, j), z, *unit(dx, 2 * STEP, dz), *uv))
+            grid.append((x, height(i, j), z, *unit(-dx, 2 * STEP, -dz), *uv))
     limits = [[fn(v[k] for v in grid) for k in range(3)] for fn in (min, max)]
     lods, previous = [], 0
     for stride in STRIDES:
