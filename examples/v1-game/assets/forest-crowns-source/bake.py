@@ -167,11 +167,16 @@ def shade_rgb(palette, shade):
 def bake_view(pieces, palette, profile):
     """Project the 3D component to one tile, z-testing unlit colour and occlusion.
 
-    The side projection carries the curtains. The top projection carries the upper fans.
+    The two tilted projections carry different sides of each 3D curtain.
     RGB outside coverage is filled with the same middle value, never transparent black.
     """
-    axes = (0, 2, 1) if profile else (0, 1, 2)
-    positions = np.array([item.corners for item in pieces])[:, :, axes]
+    angle = math.radians((34., -39.)[profile])
+    sin, cos = math.sin(angle), math.cos(angle)
+    source = np.array([item.corners for item in pieces])
+    s, side, up = (source[:, :, n] for n in range(3))
+    # Two card faces straddle the downturned bough. A horizontal lower sheet
+    # reads as a flat shelf against the sky from the walking-height camera.
+    positions = np.stack((s, side*sin+up*cos, side*cos-up*sin), axis=2)
     lo = positions[:, :, :2].min(axis=(0, 1))
     hi = positions[:, :, :2].max(axis=(0, 1))
     ext = (hi-lo)*TILE/(TILE-2*PADDING)
@@ -353,23 +358,21 @@ def paint(folder, name, master):
                     for x, y in contours:
                         s = float((hi[0]-lo[0])*x/TILE+lo[0])
                         q = float(hi[1]-(hi[1]-lo[1])*y/TILE)
-                        # Curl the two projections into the bough, away from a flat intersection.
-                        if profile:
-                            p = branch(s, .12*abs(q), q)
-                        else:
-                            p = branch(s, q, -.23*abs(q))
-                        # Keep the Y component shallow on both sides. The checkpoint
-                        # flips authored normals for backfaces, and a downward normal
-                        # otherwise samples black irradiance under the crossing sheet.
-                        n = unit(add(add(scale(UP, -.23 if not profile else .19), side,
-                                         .87 if profile else -.37+.54*q), heading, .56))
+                        angle = math.radians((34., -39.)[profile])
+                        sin, cos = math.sin(angle), math.cos(angle)
+                        folded = -.18*abs(q)+.025*math.sin(2.7*s)
+                        p = branch(s, q*sin+folded*cos, q*cos-folded*sin)
                         # Keep vertex wind loads away from integer texel boundaries after cooking.
                         uv = ((variant*TILE+x+.5)/(COLS*TILE),
                               (profile*TILE+y+.5)/(ROWS*TILE))
-                        coords.append((p, n, uv))
+                        coords.append((p, uv))
                     for tri in ((0, 1, 2), (0, 2, 3)):
-                        p, n, uv = zip(*(coords[k] for k in tri))
-                        cutout.tri(p, uv, n)
+                        p, uv = zip(*(coords[k] for k in tri))
+                        # The checkpoint's two-sided BRDF rejects N dot V <= 0.
+                        # Keep the actual curved surface orientation on both faces,
+                        # and put the small-scale canopy shading into the bake.
+                        n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
+                        cutout.tri(p, uv, [n]*3)
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:
