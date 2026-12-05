@@ -86,10 +86,11 @@ def check(record, expected):
         required(len(view["rows"]) >= 8, f"{view['view']}: too few timed frames")
         preload = view["preload"]
         sizing = expected["profiles"][preload["texture_profile"]]
-        expected_peak = sum(sizing[key] for key in ("mesh_bytes", "material_bytes", "staging_bytes"))
-        actual_peak = sum(preload[key] for key in ("mesh_bytes", "material_bytes", "staging_bytes"))
+        allocations = ("mesh_bytes", "material_bytes", "staging_bytes", "cpu_meshlet_ranges_bytes")
+        expected_peak = sum(sizing[key] for key in allocations)
+        actual_peak = sum(preload[key] for key in allocations)
         required(actual_peak == expected_peak, "preload peak has an unaccounted allocation")
-        for field in ("mesh_bytes", "material_bytes", "staging_bytes"):
+        for field in allocations:
             required(preload[field] == sizing[field],
                      f"{view['view']}: {field} measured {preload[field]} != {sizing[field]} expected")
         required(preload["upload_total"] == sizing["uploaded_bytes"],
@@ -113,7 +114,7 @@ def check(record, expected):
         print(f"{record['target']} {view['view']}: {len(intervals)} paired frames, "
               f"median {median:.2f} ms, p95 {p95:.2f} ms, "
               f"{preload['mesh_bytes'] + preload['material_bytes']} resident "
-              f"+ {preload['staging_bytes']} staging bytes")
+              f"+ {preload['staging_bytes']} upload + {preload['cpu_meshlet_ranges_bytes']} range staging bytes")
 
 
 def main():

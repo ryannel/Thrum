@@ -611,6 +611,7 @@ enum Piece {
 /// Collects pieces on the loader thread, then plans their copies into chunks.
 #[derive(Default)]
 pub(crate) struct StagingPlan {
+    pub(crate) mesh_table_bytes: u64,
     pieces: Vec<Piece>,
     #[cfg(all(feature = "draw-probe", target_os = "macos"))]
     ray_probe: Option<thrum_render::synthetic::RayBuildProbe>,
@@ -652,6 +653,7 @@ impl StagingPlan {
         >,
     ) -> Self {
         Self {
+            mesh_table_bytes: 0,
             pieces: Vec::new(),
             #[cfg(all(feature = "draw-probe", target_os = "macos"))]
             ray_probe,

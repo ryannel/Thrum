@@ -962,7 +962,13 @@ impl Loader {
                 set.row_base_colours.push(binding);
             }
         }
+        let mesh_table_bytes = plan.mesh_table_bytes;
         let (upload, filler) = plan.finish(&self.ring)?;
+        if !self.config.mesh_lods.is_empty() {
+            report(&self.stats, &self.stop, |stats| {
+                stats.staged_mesh_table_bytes = mesh_table_bytes;
+            });
+        }
         Ok((set, upload, filler))
     }
 
@@ -1070,6 +1076,7 @@ impl Loader {
         mesh: &Arc<MeshProduct>,
     ) -> Result<GpuMesh, AssetError> {
         let tables = Arc::new(MeshUpload::new(Arc::clone(mesh))?);
+        plan.mesh_table_bytes += tables.allocated_bytes() as u64;
         let part = |part| -> Arc<dyn Bytes> {
             Arc::new(MeshPart {
                 mesh: Arc::clone(mesh),

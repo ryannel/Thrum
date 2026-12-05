@@ -480,6 +480,8 @@ pub struct CookedStats {
     /// Most staging bytes held at once, never more than [`STAGING_CHUNKS`] chunks of
     /// [`CookedConfig::upload_budget`] (at least [`COPY_UNIT`]).
     pub staging_peak_bytes: u64,
+    /// CPU draw-range tables retained by the staged level set until uploads finish.
+    pub staged_mesh_table_bytes: u64,
     /// Generation currently drawn.
     pub drawn: Option<u64>,
     /// Manifest hash from the same publication as [`Self::drawn`], committed on submission.

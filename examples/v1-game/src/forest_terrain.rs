@@ -275,6 +275,7 @@ impl LoadedForest {
             "mesh_bytes": stats.mesh_buffer_bytes,
             "material_bytes": stats.mesh_lod_material_bytes,
             "staging_bytes": stats.staging_peak_bytes,
+            "cpu_meshlet_ranges_bytes": stats.staged_mesh_table_bytes,
             "upload_total": stats.swaps.last()?.uploaded_bytes,
             "texture_profile": stats.swaps.last()?.texture_profile.map(thrum_asset::Profile::name),
             "material_samples": {"forward": 3, "sun_depth": 0},
