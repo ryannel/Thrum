@@ -8,9 +8,9 @@
     "scope": "FOREST-ASSETS WP4 candidate close spruce and shoulder fir, on the retained vegetation audition",
     "implementation": "Two editable procedural crowns bake to portable cutout and opaque meshes with shared rooted wood and aligned wind masks. An audition-only binding uses the existing cutout draw.",
     "correctness": "Clean staging reproduced the same Mac and Chrome product pins. Cooked UV0 samples returned the zero root and two distinct tip weights. Texture-only controls witnessed transparent rear-edge visibility on both devices.",
-    "visuals": "Submitted fixed and elapsed output was inspected. The close lower boughs still flatten during the walk and the lower shoulder merges into the rear rank, so the visual quality bar remains open.",
+    "visuals": "Submitted fixed and elapsed output was inspected. The fir is separately traceable in the hold, but the close middle boughs still merge in the late walk. The whole visual bar remains open.",
     "device": "The Apple M3 Max Metal and hardware Chrome WebGPU auditions completed at 1280 × 720 with still wind. This is neither a wind-motion nor a frame-cost qualification.",
-    "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/inspection.md"
+    "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/heavy-boughs/inspection.md"
   },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",

@@ -477,7 +477,6 @@ def paint(folder, name, master):
     palette = master['palette']
     hanging = .96 if name == 'close-spruce' else .43
     volume = master.get('bough_clusters')
-    close = volume is not None
     templates = [needles(master['seed'], hanging, i, volume) for i in range(COLS)]
     textures = folder/'textures'
 
@@ -488,18 +487,10 @@ def paint(folder, name, master):
         return (round(15*(.36+.42*phase))/15,
                 round(15*(.42, .62, .76, .9)[variant]*(.24+.76*phase))/15)
 
-    rgba, wind, shoot_cards = mini_packets(templates, palette, weights, close)
-    rgb, weights_lut = lut(palette)
-    # Reserve the atlas tail for the explicit needle geometry in the three
-    # nearest heavy bodies. They share the normal cutout pass with the rest of
-    # the crown, with opaque texels just on the resolved blade surfaces.
-    tail = 1984
-    if close:
-        assert not rgba[tail:, :256, 3].any()
-        rgba[tail:, :256] = rgb[::4]
-        wind[tail:, :256] = weights_lut[::4]
+    rgba, wind, shoot_cards = mini_packets(templates, palette, weights, name == 'close-spruce')
     png(textures/f'{name}-cutout.cutout.png', rgba)
     png(textures/f'{name}-cutout-wind.linear.png', wind)
+    rgb, weights_lut = lut(palette)
     png(textures/f'{name}-geometry.png', rgb)
     png(textures/f'{name}-geometry-wind.linear.png', weights_lut)
 
@@ -523,7 +514,7 @@ def paint(folder, name, master):
         tube(wood, [(.12*dx, .22, .12*dz), (.57*reach*dx, .065, .57*reach*dz),
                     (reach*dx, 0., reach*dz)], [.105, .062, .008], [(0., 0.)]*3, 6)
 
-    def emit_packet(branch, variant, prominent):
+    def emit_packet(branch, variant):
         template, _ = templates[variant]
         for piece in template:
             points = [branch(*p) for p in piece.corners]
@@ -531,16 +522,6 @@ def paint(folder, name, master):
             n = unit(add(add(scale(heading, nx), side, nw), UP, ny))
             full.tri(points, [slot(*weights(variant, p[0]), piece.shade+.17*ny)
                               for p in piece.corners], [n]*3)
-            if prominent:
-                # Preserve the small holes of a real needled interior instead
-                # of sealing it behind a large surface. Fill selected lower
-                # shoots with geometry and let the fine projected tips overhang.
-                s, _, v = piece.corners[0]
-                if .20 < s < .78 and v < -.045:
-                    n = unit(cross(sub(points[1], points[0]), sub(points[2], points[0])))
-                    tip_value = min(1., piece.shade+.11)
-                    uv = [slot(*weights(variant, p[0]), tip_value) for p in piece.corners]
-                    cutout.tri(points, [(u/8, (tail+64*t)/2048) for u, t in uv], [n]*3)
 
         for card in shoot_cards[variant]:
             for tri in ((0, 1, 2), (0, 2, 3)):
@@ -590,7 +571,7 @@ def paint(folder, name, master):
             variant = (tier+3*j)%COLS
             principal = branch
             first_cutout_vertex = len(cutout.rows)
-            emit_packet(principal, variant, prominent)
+            emit_packet(principal, variant)
 
             # Named contrasting tip landmarks. Use tail vertices from the same analytic branch.
             if tier == 0 and j < 2:

@@ -17,3 +17,12 @@
 - 2026-12-05 WP4 candidate. The close tree uses small lateral-shoot cutouts with their own depth and the shoulder fir uses folded bough projections.
   Both target pins restore exactly, and cooked landmark masks agree between representations. Matched T2 controls found the rear edge through the marked transparent patch on Metal and hardware Chrome.
   The lower close boughs and rear-rank separation still do not clear the walking-height visual bar. The candidate is retained without merging or changing the renderer. [Builder inspection](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/inspection.md)
+
+- 2026-12-05 WP4 retained the two-target heavy-bough audition. A strict clean restore reproduced the common
+  asset root, scale and paired mask samples. The stepped shoulder fir reads separately and the retaken
+  four-arm texture control isolates the rear edge through its cutout on both targets. The close middle
+  bough undersides still lose separation during the walk, so the visual bar remains open.
+  A curved interior revealed a broad sheet and adding resolved needles did not recover the cue.
+  The scratch transmission comparison improved backlight but was not sufficient and did not change the renderer.
+  [Target receipts and inspection](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/heavy-boughs/inspection.md) ·
+  [Depth and lighting studies](../../../.orchestrate/evidence/FOREST-ASSETS/WP4/depth-studies/index.md)
