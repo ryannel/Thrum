@@ -162,7 +162,7 @@ fn main() {
             ),
             (
                 "STATIONARY_COVERAGE",
-                u32::from(cfg!(feature = "stationary-coverage")),
+                u32::from(std::env::var_os("CARGO_FEATURE_STATIONARY_COVERAGE").is_some()),
             ),
         ],
         &[],
