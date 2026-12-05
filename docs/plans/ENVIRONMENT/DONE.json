@@ -9,13 +9,13 @@
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22"
       ],
-      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "quality_bar": "Red Dead Redemption 2's mountain lighting at low sun. On the proving ground the Sun, ground shadows and mist read as one time of day as the sky changes.",
       "items": [
         {
           "id": "WP1.1",
-          "statement": "From the same moving viewpoint, change clear to misty, hold sunset, accelerate through midnight, jump to dawn and resume.",
+          "statement": "On the same moving camera route on both hosts, the proving ground changes from clear to misty, holds sunset, advances through midnight at accelerated speed, jumps to dawn and resumes ordinary time.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the lighting and moving mist read as one changing sky and valley? 2. Do the Sun, shadow direction and fog cooling follow the selected hour? 3. Do controls still work at a held hour and do motion and shadows resume continuously across midnight?",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Do the lighting and moving mist read as one changing sky and valley? 2. Do the Sun, shadow direction and fog cooling follow the selected hour? 3. Can you see the viewpoint move while the Sun holds at sunset, then see motion and shadows continue across midnight as time advances?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -23,9 +23,9 @@
         },
         {
           "id": "WP1.2",
-          "statement": "From the same moving viewpoint, change clear to misty, hold sunset, accelerate through midnight, jump to dawn and resume.",
+          "statement": "On the same moving camera route on both hosts, the proving ground changes from clear to misty, holds sunset, advances through midnight at accelerated speed, jumps to dawn and resumes ordinary time.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the lighting and moving mist read as one changing sky and valley? 2. Do the Sun, shadow direction and fog cooling follow the selected hour? 3. Do controls still work at a held hour and do motion and shadows resume continuously across midnight?",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Do the lighting and moving mist read as one changing sky and valley? 2. Do the Sun, shadow direction and fog cooling follow the selected hour? 3. Can you see the viewpoint move while the Sun holds at sunset, then see motion and shadows continue across midnight as time advances?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -61,7 +61,7 @@
         "PUDDLES:WP6",
         "WATERS:WP9"
       ],
-      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "quality_bar": "Rain in Red Dead Redemption 2's mountain landscape. On the proving ground a shower visibly reaches exposed ground and leaves it wet as the sky clears.",
       "items": [
         {
           "id": "WP2.1",

@@ -283,13 +283,13 @@
       "depends_on": [
         "ENVIRONMENT:WP2"
       ],
-      "quality_bar": "Red Dead Redemption 2's mountain forests at low sun, with the ground, trees, water and moving animals reading as one place.",
+      "quality_bar": "Thrum starter’s Sun controls on Mac and in Chrome. A visitor can find a named setting, read its accepted value and see what changed in the scene while the controls are open. Apply that interaction bar to weather, hour and time-lapse on the ENVIRONMENT WP2 proving ground.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Use native and browser controls to choose clear, overcast, mist/fog and rain, set dawn, sunset or night, hold the hour and change time-lapse speed.",
+          "statement": "On the ENVIRONMENT WP2 proving ground, the AppKit panel lets a visitor select clear, overcast, low mist, fog and rain, set dawn, sunset and night directly, and hold, accelerate or resume time while watching the scene.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Can a visitor find these controls and see the world respond while it remains in view? 2. Do active settings reflect a change made by the other input path after the tick commits? 3. Can the viewer return to ordinary speed, close the panel and continue exploring after a resize?",
+          "inspect": "Observe the running AppKit panel and its scene window together on the built-in display. Use T2 fixed checkpoints for the sky and wet ground and realtime output for the held and advancing sky. 1. As in the starter, can you find the weather, hour and rate controls, read their selected values and still see the scene? 2. Select the five weather presets, then under clear skies set dawn, night and sunset directly. Do the displayed selections and the visible weather and lighting follow those edits? 3. Hold sunset, then press L in the scene window to reload the parameter file containing just the hour setting at 06:00. After the tick commits, do the visible hour control and morning light agree with the committed 06:00 hour while time stays held? 4. Accelerate time and return to ordinary speed. Does the sky advance at the selected rates, and does the viewpoint respond when you close the panel, resize the scene window and move the camera?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -297,9 +297,9 @@
         },
         {
           "id": "WP6.2",
-          "statement": "Use native and browser controls to choose clear, overcast, mist/fog and rain, set dawn, sunset or night, hold the hour and change time-lapse speed.",
+          "statement": "On the ENVIRONMENT WP2 proving ground, the Chrome page lets a visitor select clear, overcast, low mist, fog and rain, set dawn, sunset and night directly, and hold, accelerate or resume time while watching the scene.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Can a visitor find these controls and see the world respond while it remains in view? 2. Do active settings reflect a change made by the other input path after the tick commits? 3. Can the viewer return to ordinary speed, close the panel and continue exploring after a resize?",
+          "inspect": "Observe the running hardware-WebGPU page with its DOM controls and canvas in view. Use T2 fixed checkpoints for the sky and wet ground and realtime output for the held and advancing sky. 1. As in the starter, can you find the weather, hour and rate controls, read their selected values and still see the scene? 2. Select the five weather presets, then under clear skies set dawn, night and sunset directly. Do the displayed selections and the visible weather and lighting follow those edits? 3. Hold sunset, then use Reload parameters on the open page to reread the parameter file containing just the hour setting at 06:00. After the tick commits, do the visible hour control and morning light agree with the committed 06:00 hour while time stays held? 4. Accelerate time and return to ordinary speed. Does the sky advance at the selected rates, and does the viewpoint respond when you hide the controls, resize the browser window and move the camera?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

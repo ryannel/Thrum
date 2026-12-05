@@ -381,4 +381,18 @@ runs the full-scene burst.
 
 ## Forest viewer controls (WP6)
 
-Bind the same typed hour, rate and weather edits to the existing native and browser control surfaces. Show the accepted hour, weather and speed from ENVIRONMENT's committed page. Presets cover clear, overcast, low mist, fog and rain, with ordinary, held and accelerated time and direct hour selection. Coalesce slider edits at the tick boundary. Keep camera controls usable when the panel closes and after resize or focus loss. Exercise the public bindings first on the ENVIRONMENT proving-ground scene and reuse them in SHOWCASE WP16. [Weather and day state](../ENVIRONMENT/DESIGN.md).
+Bind weather, hour and time-lapse to the same typed edits on the native panel and browser page. Coalesce slider
+edits at the tick boundary. Each view reads the accepted weather, hour and rate from ENVIRONMENT's committed page.
+Offer clear, overcast, low mist, fog and rain, direct hour selection, and ordinary, held and accelerated time.
+Keep the camera usable when the controls close and after resize or focus loss. [Weather and day state](../ENVIRONMENT/DESIGN.md).
+
+Judge the interaction on the ENVIRONMENT WP2 proving ground against the starter's Sun controls. The Mac panel
+shows the named slider and its value beside the scene window. Chrome shows them with the canvas on the same page.
+Observe those surfaces while operating the controls. With clear skies and sunset held, save a parameter file containing just
+the hour setting at 06:00. Reload it with `L` in the Mac scene window or **Reload parameters** on
+the Chrome page opened with `?params=<file-url>`. Compare the visible hour and lighting to the hour ENVIRONMENT published
+on the accepting tick. Use T2 fixed checkpoints for the weather and light and realtime output for the change
+in solar motion. SHOWCASE WP16 reuses the bindings and judges their effect in the populated forest.
+[Mac starter interaction](../../../.orchestrate/evidence/CREATOR/m3/window-attended/README.md) ·
+[Chrome starter page](../../../.orchestrate/evidence/CREATOR/m1-r1/page.png) ·
+[T2 evidence modes](../T2-CAPTURE/DESIGN.md#outcome-and-proof-boundaries).

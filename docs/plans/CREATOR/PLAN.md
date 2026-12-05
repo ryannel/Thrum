@@ -63,3 +63,5 @@ original full-scene burst when the compact case covers both draw paths. Record t
 their first-attempt times and the overlapping builder activity from one focused run under normal load.
 
 ## WP6 Control forest weather, hour and time-lapse from either viewer
+
+Keep the Mac panel and scene window visible together for WP6.1 and the DOM controls and canvas together for WP6.2. Record the displayed hour before and after the same-session parameter reload alongside the accepting tick. [Proof and starter references](DESIGN.md#forest-viewer-controls-wp6).
