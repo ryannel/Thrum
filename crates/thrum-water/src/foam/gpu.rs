@@ -330,15 +330,21 @@ impl Foam {
             + include_str!("../crest_map.wgsl")
             + include_str!("births.wgsl")
             + include_str!("noise.wgsl")
+            + include_str!("open_crest.wgsl")
             + if waves {
                 include_str!("wave_births.wgsl")
             } else {
                 "fn foam_wave(_point: vec2<f32>, _gains: vec4<f32>, _spacing: f32) -> FilteredWave {
-                    return FilteredWave(0.0, vec3(1.0, 0.0, 1.0), vec2(0.0));
+                    return FilteredWave(0.0, vec3(1.0, 0.0, 1.0), vec2(0.0), vec2(0.0));
                  }\n"
             }
             + &transport_source(flow.is_some(), plunge_births.is_some())
             + include_str!("step.wgsl");
+        source.push_str(if flow.is_some() {
+            "const RIVER_FLOW_ENABLED: bool = true;\n"
+        } else {
+            "const RIVER_FLOW_ENABLED: bool = false;\n"
+        });
         if spray {
             source.push_str(include_str!("spray.wgsl"));
         }

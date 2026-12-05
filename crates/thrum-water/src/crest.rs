@@ -77,23 +77,25 @@ impl Crests {
                         sum.1 + field * compression,
                     )
                 });
-        // A shorter crosswind beat breaks the long ridge into wave groups.
-        // Anchor its phase just like the mode phases for large world coordinates.
-        let group = [-z / speed * 2.7 * ridge_k, x / speed * 2.7 * ridge_k];
-        let phase = group[0].mul_add(f64::from(anchor[0]), group[1] * f64::from(anchor[1]))
-            - 0.016 * seconds;
+        // Blend two fixed crosswind beats instead of turning a spatial phase
+        // about the world origin. A heading edit changes their weights, not
+        // the positions of the peaks. Rebase both phases at the local anchor.
+        let group_k = 2.7 * ridge_k;
+        let group_time = -0.016 * seconds;
+        let phase_x = (-group_k).mul_add(f64::from(anchor[0]), group_time);
+        let phase_z = group_k.mul_add(f64::from(anchor[1]), group_time);
         Self {
             modes,
             group: [
-                group[0] as f32,
-                group[1] as f32,
-                phase.rem_euclid(std::f64::consts::TAU) as f32,
-                0.0,
+                phase_x.rem_euclid(std::f64::consts::TAU) as f32,
+                phase_z.rem_euclid(std::f64::consts::TAU) as f32,
+                (x / speed).powi(2) as f32,
+                group_k as f32,
             ],
             anchor_gain: [anchor[0], anchor[1], gain as f32, strength as f32],
             crown: [
                 height_rms.max(0.001),
-                (2.65 * 2.05) * height_rms * strength as f32,
+                2.65 * height_rms * strength as f32,
                 added_variance as f32,
                 cross_term as f32,
             ],

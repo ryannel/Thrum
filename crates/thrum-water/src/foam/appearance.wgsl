@@ -40,15 +40,17 @@ fn ranked_cover(stocks: vec4<f32>, point: vec2<f32>, footprint: f32) -> f32 {
         }
         let breaks = 0.70 * foam_noise(vec2(0.39 * point.x - 0.33 * point.y,
             0.31 * point.x + 0.49 * point.y)) + 0.30 * rank;
-        let openings = mix(0.27, 1.0, smoothstep(0.27, 0.65, breaks));
-        let fresh = openings * (1.0 - exp(-3.2 * stocks.y));
+        let openings = mix(0.22, 1.0, smoothstep(0.26, 0.68, breaks));
+        let fresh = openings * (1.0 - exp(-2.2 * stocks.y));
         // The transported aged stock supplies the direction. Spatial detail
         // does not rotate pre-existing trails when the live wind changes.
         let lace = mix(0.12, 0.52, smoothstep(0.32, 0.65, breaks));
         let aged = lace * smoothstep(0.16, 0.57, stocks.z);
         let film = fresh + (1.0 - fresh) * aged;
-        let grains = smoothstep(rank - 0.15, rank + 0.13, 0.12 + film);
-        let detail = film * mix(0.29, 1.0, grains);
+        // Dense film fills more of each patch but does not close every
+        // pore at once. Keep fine contrast even when a stock is saturated.
+        let grains = smoothstep(0.22, 0.74, rank);
+        let detail = film * mix(0.28, 1.0, grains);
         let filtered_cover = max(stocks.y, 0.24 * stocks.z);
         gale_cover = mix(detail, 0.68 * filtered_cover, smoothstep(0.16, 1.6, footprint));
         if gale_weight >= 1.0 { return gale_cover; }
@@ -95,7 +97,7 @@ fn gaussian_lower_tail(x: f32) -> f32 {
     return 0.5 * (1.0 + sign(x) * sqrt(1.0 - exp(-0.63662 * x * x)));
 }
 fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
-    face: f32, incline: f32, folded: bool, distant: f32) -> vec4<f32> {
+    face: f32, incline: f32, sheet_up: f32, folded: bool, distant: f32) -> vec4<f32> {
     let footprint = max(length(dx), length(dy));
     let shape = water.crest_now;
     let support = select(crest_weight(rest, row.level - row.bed, row.gains.x, shape), 0.0, SURF_CACHE_ENABLED);
@@ -170,8 +172,13 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32
     // cover belongs to the lip. Fade this distinction across the far rings.
     let open_gale = shape.anchor_gain.w * support * (1.0 - sample.distant_weight)
         * (1.0 - smoothstep(0.008, 0.05, stocks.w));
-    let lip_cover = mix(0.32, 1.0, 1.0 - smoothstep(0.42, 0.94, jacobian));
+    // Strong compression can run all the way down a tall crown. Its
+    // steep face should transmit light through thin film, while the
+    // turning shoulder at the top carries the opaque, irregular lip.
+    let shoulder = smoothstep(0.42, 0.85, sheet_up);
+    let lip_cover = mix(0.16, 1.0, shoulder * (1.0 - smoothstep(0.42, 0.94, jacobian)));
     stocks.y *= mix(1.0, lip_cover, open_gale);
+    stocks.z *= mix(1.0, mix(0.45, 1.0, shoulder), open_gale);
     let fresh_front = stocks.y + sample.distant_weight * distant_front;
     // Dense shallow-water foam still leaves gaps between groups of bubbles.
     // Weight the coarse breakup by depth-limited power so offshore caps

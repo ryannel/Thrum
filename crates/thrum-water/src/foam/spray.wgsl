@@ -24,6 +24,7 @@ fn emit_crest_spray(@builtin(global_invocation_id) id: vec3<u32>) {
     if shape.anchor_gain.w == 0.0 || storm == 0.0 || roll >= 7.0 * dt * storm { return; }
     let row = map_sample(point);
     if row.body == NO_BODY { return; }
+    if foam_on_river_chart(row.body) { return; }
     let depth = select(1e30, row.row.water.x - row.bed, row.has_bed);
     let gains = limit_gains(row.row.gains, depth, water.heights, map.swash.x, map.origin_spacing_margin.w);
     let support = crest_weight(point, depth, gains.x, shape);

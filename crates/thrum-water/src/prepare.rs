@@ -788,7 +788,7 @@ pub(super) fn new(
             flow,
             plunge_capacity,
             ambient.is_some(),
-            (live_waves || static_crests) && surf.is_none() && flow.is_none(),
+            (live_waves || static_crests) && surf.is_none(),
         )
     });
     let sheet = falls
@@ -1720,7 +1720,7 @@ fn shader_source(
             // The surf helpers are parsed even when the fragment skips foam.
             concat!(include_str!("foam/noise.wgsl"), "const FOAM_ENABLED: bool = false;
              fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
-                 _face: f32, _incline: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }")
+                 _face: f32, _incline: f32, _sheet_up: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }")
                 .into()
         },
     )

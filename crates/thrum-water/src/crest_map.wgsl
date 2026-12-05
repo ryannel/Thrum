@@ -27,12 +27,28 @@ fn crest_map_jacobian(world: vec2<f32>, shape: CrestField, support: f32) -> f32 
     return d.x * d.z - d.y * d.y;
 }
 
-// Return the lateral group weight and its gradient in rest coordinates.
-fn crest_group(rest: vec2<f32>, shape: CrestField) -> vec3<f32> {
-    let theta = dot(rest - shape.anchor_gain.xy, shape.group.xy) + shape.group.z;
+// Evaluate one fixed beat and its phase derivative.
+fn crest_beat(theta: f32) -> vec2<f32> {
     let base = 0.5 + 0.5 * cos(theta);
     let square = base * base;
-    return vec3(square * base, -1.5 * square * sin(theta) * shape.group.xy);
+    return vec2(square * base, -1.5 * square * sin(theta));
+}
+
+// Return the lateral group weight and its gradient in rest coordinates.
+fn crest_group(rest: vec2<f32>, shape: CrestField) -> vec3<f32> {
+    let offset = rest - shape.anchor_gain.xy;
+    let z_weight = shape.group.z;
+    let k = shape.group.w;
+    var group = vec3(0.0);
+    if z_weight < 1.0 {
+        let x = crest_beat(-k * offset.x + shape.group.x);
+        group += (1.0 - z_weight) * vec3(x.x, -k * x.y, 0.0);
+    }
+    if z_weight > 0.0 {
+        let z = crest_beat(k * offset.y + shape.group.y);
+        group += z_weight * vec3(z.x, 0.0, k * z.y);
+    }
+    return group;
 }
 
 fn open_crown_curve(x: f32) -> vec2<f32> {

@@ -1,5 +1,5 @@
 fn foam_wave(point: vec2<f32>, gains: vec4<f32>, spacing: f32) -> FilteredWave {
-    var wave = FilteredWave(0.0, vec3(1.0, 0.0, 1.0), vec2(0.0));
+    var wave = FilteredWave(0.0, vec3(1.0, 0.0, 1.0), vec2(0.0), vec2(0.0));
     for (var band = 0u; band < 4u; band++) {
         let gain = gains[band];
         if gain * water.heights[band] <= 0.0 { continue; }
@@ -30,6 +30,7 @@ fn foam_wave(point: vec2<f32>, gains: vec4<f32>, spacing: f32) -> FilteredWave {
         wave.height += gain * (surface.y + rate.y * age);
         wave.horizontal += gain * (surface.xz + rate.xz * age);
         wave.differential += gain * vec3(derivative.zw, rate.w);
+        wave.slope += gain * derivative.xy;
     }
     return wave;
 }

@@ -113,14 +113,13 @@ impl ForcingPublication {
         self.target_variances
     }
 
-    /// The wind vector on the same response as the wave powers.
+    /// The wind vector on the same response as the wave powers. Speed and
+    /// heading respond separately, so a change of heading does not calm the wind.
     /// # Errors
     /// Refuses a nonfinite world time.
     pub fn wind_at(&self, world_seconds: f64) -> Result<[f64; 2], SeaError> {
         let weight = self.transition.weight_at(world_seconds)?;
-        Ok(std::array::from_fn(|index| {
-            self.start_wind[index] * (1.0 - weight) + self.target_wind[index] * weight
-        }))
+        Ok(respond_wind(self.start_wind, self.target_wind, weight))
     }
 
     /// Represented height variance in the long band and each cascade at this time.
@@ -337,6 +336,30 @@ impl ForcingField {
 
 fn seconds(tick: u64, step: Duration) -> f64 {
     tick as f64 * step.as_secs_f64()
+}
+
+fn respond_wind(start: [f64; 2], target: [f64; 2], weight: f64) -> [f64; 2] {
+    if weight == 0.0 || start == target {
+        return start;
+    }
+    if weight == 1.0 {
+        return target;
+    }
+    let start_speed = start[0].hypot(start[1]);
+    let target_speed = target[0].hypot(target[1]);
+    // Calm has no heading. For a calm endpoint only the speed responds.
+    if start_speed == 0.0 {
+        return target.map(|axis| axis * weight);
+    }
+    if target_speed == 0.0 {
+        return start.map(|axis| axis * (1.0 - weight));
+    }
+    use std::f64::consts::{PI, TAU};
+    let heading = start[1].atan2(start[0]);
+    let turn = (target[1].atan2(target[0]) - heading + PI).rem_euclid(TAU) - PI;
+    let (z, x) = weight.mul_add(turn, heading).sin_cos();
+    let speed = weight.mul_add(target_speed - start_speed, start_speed);
+    [speed * x, speed * z]
 }
 
 #[cfg(test)]
