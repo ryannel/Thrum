@@ -54,7 +54,35 @@
     },
     "WP4": {
       "definitions": "eb6c3b0a43f0face691ed803ae123d7fbe0d4ce2b1886e2760e40b5dc9db8be2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "c2a2fda78b68e78b0b5d0797c90c6bd1c1c91419",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass"
+          },
+          "summary": "WP4 passes all three items. On Mac Metal and hardware Chrome, the spruce tips cross the rear rank on approach, and its hanging middle bough still projects in front of the trunk when the camera stops. The shoulder fir keeps its own stepped outline, and both clean restores reproduce the exact products and wind weights drawn in the stand.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 120741,
+            "cached": 8649728,
+            "output": 20870,
+            "turns": 1
+          },
+          "at": "2026-12-05T18:24:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1",
@@ -85,6 +113,13 @@
           "output": 35386,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c2a2fda78b68e78b0b5d0797c90c6bd1c1c91419",
+        "review": ".orchestrate/evidence/FOREST-ASSETS/WP4-review.md",
+        "checked": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
+        "at": "2026-12-05T18:24:03Z"
       }
     }
   },
