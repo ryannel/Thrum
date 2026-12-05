@@ -18,8 +18,10 @@ reflection may omit sky and history and requires its camera on the main camera's
 for water. Player two needs a **presented view** with the full C07 frame contract, including when the players
 are kilometres apart.
 
-At frame start take one pair of committed endpoints and one interpolation time. Prepare shared instance rows,
-cooked resources, world-space environment products and view-independent simulation once. For each stable camera
+The simulation advances the world once per due fixed tick under C02. At frame start both cameras sample the same pair of committed
+endpoints at the same interpolation time. At 60 ticks/s on a 120 Hz display a later frame can reuse the pair
+at a new interpolation time without advancing the simulation. Prepare shared instance rows, cooked resources
+and world-space environment products once for the frame. For each stable camera
 instance, derive its viewport aspect, cull, depth, camera-relative air, shadows, exposure and history. Reuse a
 result between cameras only while its spatial and temporal coverage fits both. Each camera's visibility includes
 off-camera shadow casters. Size targets to the viewport and chosen render scale. The rectangles tile the
@@ -54,27 +56,44 @@ whichever viewport runs first. The same screen supplies these settings for unpos
 output tap, a loop given different volume and pitch by each screen must have the level and frequency of the
 selected screen playing it alone in both viewport orders.
 
-Dispatch each event-driven play once using the C11 event identity plus its authored play within that
-event. Two screens observing a hit must not double it; distinct sounds authored for that hit still play. Keep
+For event-driven sound on a shared output, the game identifies each authored play with a stable key within
+the event, for example hull strike or damage alarm. Both screens use the same key for the same play. The SDK
+remembers the pair (C11 event identity, authored play key) for the lifetime of the event in the SDK's delivery
+window. Only the first observation of each pair calls AUDIO. AUDIO assigns each call its own play
+number and reports its outcome with the original event identity and tick. In the two-screen collision fixture
+the strike and alarm must each start once and leave their own marker in the output tap. Keep
 one selected spatial listener per output under C11. For an engine or hit the game may choose unpositioned local
 feedback so both players hear it even when far apart. Select its routing once for that play or emitter. An
 additional camera never silently changes the listener. Pause, despawn, seek and device interruption follow
-AUDIO's existing lifecycle. Use the output tap and play outcomes to verify what was mixed.
+AUDIO's existing lifecycle. Keep seat sampling and SDK sound routing as fast device-free regression guards.
+Capture host pad traces and the silenced device output taps on Mac and Chrome once for their work packages.
 
 ## What an outside game writes (WP4)
 
 Use the existing Player, typed actions, control function, Level3d, Camera3d, frame functions and screen-local
-state. Bind one camera, UI layout and input context to each local player. The game runs rules once per committed
-tick and reads a contact in those rules, where it owns damage and the resulting change in performance. The same
-control function takes one player's actions or a bot's. Frame functions consume the committed result. Adapt
-CONTENT-LOOP WP10's regions and SIM-3D WP6's guided move through the public SDK. Give the maker a documented way
-to author the route and its region manifest, cook them, select streaming budgets, submit the two observers,
-steer, read a hit, and follow each player in their own viewport. Keep loader handles, platform device IDs and
-renderer internals out of rules.
+state. Bind one camera, UI layout and input context to each local player. On the scene's control line the
+same control function takes one player's actions or a bot's and writes that character's requested motion.
+After both controls have run, one SDK guided move takes both tick-start poses, shapes and requests to
+[SIM-3D WP6](../SIM-3D/DESIGN.md#a-guided-move-at-speed-wp6). It applies the resolved poses together and
+hands the ordered impacts to the game rule following the move in the same tick. The rule owns damage. Poses
+and damage publish together at tick end. The next control step reads the changed performance and frame
+functions show the committed result.
 
-Try the additions first in two small SDK clients, a one-camera guided mover and two independently steered
-movers. Check the calls against GAME-SDK's worked examples before implementing the adapters. Resolve any shared
-interface change with its producer and consumers through the planner. The fixture belongs to Thrum's SDK tests.
+The public SDK carries two inputs to [CONTENT-LOOP WP10](../CONTENT-LOOP/DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10).
+Each active camera requests scenery for its current and approaching views. Each simulated mover requests
+fixed collision for its current and approaching regions, including a bot with no camera. W2 admits required
+collision at the pre-tick barrier before the guided move can enter. Document how a maker authors and cooks
+the course and region manifest, selects budgets, supplies these demands and follows a player in a viewport.
+Keep loader handles, platform device IDs and renderer internals out of rules.
+
+Try the additions first in two small SDK clients. In solo play, the bot approaches a region a bend ahead,
+outside the player's camera demand and initially missing its fixed collision. With an on-time fetch the bot
+crosses on its first eligible tick and a public fixed collision query hits the new ground beneath it. In
+two-player play the craft take crossing paths at boost, meeting halfway through a tick with disjoint start
+and end poses and no fixed hazard. Both stop at their shared contact. One ordered impact naming both craft
+reaches the game's damage rule that tick. Check the calls against GAME-SDK's worked examples before
+implementing the adapters. Resolve any shared interface change with its producer and consumers through the
+planner. The fixture belongs to Thrum's SDK tests.
 The racer's stages, rewards, parts, boosts, abilities, rivals, art and tuning live in its repository. It records
 gaps in its ENGINE-FEEDBACK.md.
 
@@ -86,16 +105,28 @@ from its own C07 frame, limit the blur reach at depth edges and within its recta
 after the effect. A cut or invalid correspondence suppresses the stale sample. Expose independent strengths
 including off. Disabling blur removes its pass. Reusing the renderer's motion input avoids a second velocity
 pass. Use the existing reconstructor and compare costs with effects on and off on the same pair of views.
-Neither the shake nor the blur modifies steering or collision.
+Neither the shake nor the blur modifies steering or collision. Compare two runs of the same inputs through
+the bend at 1×. Both cameras move, but only the boosting player's camera requests blur in the first run.
+Passing landmarks in the other player's view should stay as sharp as in its effects-off control. Judge the
+boost as a whole by the sense of speed and the readability of the next turn in
+[WipEout Omega Collection](https://www.playstation.com/en-pl/games/wipeout-omega-collection/).
 
 ## Qualification (WP6)
 
 Use a small public-SDK consumer built outside the checkout against a pinned revision, with one authored course,
 differing line choices, a thin hazard and identifiable scenery at successive streaming boundaries. Run the same
 route at normal and maximum authored boost, with the players together, separated and reunited at sunset. Record
-the speed, display rate, extents and actual recipe with each result. Full-screen cadence is judged at the
-display's refresh on both targets. Use capture-off timing and separate fixed and realtime T2 evidence. The owner
-judges smoothness with both Xbox controllers connected. The external game's playtests judge feel, challenge and
+the speed, display rate, extents and actual recipe with each result.
+
+WP6 is the **split-screen display-refresh sitting**. For the rate and 1× smoothness judgement the builder
+requests the sitting from the lead, who holds competing builders until WP6 is Ready for Review. Use the
+[forest sitting's presentation method](../SHOWCASE/DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17)
+on fresh capture-off runs of the racer. Match each active display refresh to a distinct submitted game frame
+using the qualified OS-reported presented time of the game's drawable on Mac and the attributable compositor
+presentation feedback for the game's canvas in hardware Chrome. Name the clock and its limits, report missed
+or repeated refreshes and leave a target's rate unqualified if that join is unavailable. Use separate T2
+fixed and realtime takes for content and observer cost. In this sitting the owner judges full-screen
+smoothness with both Xbox controllers connected. The external game's playtests judge feel, challenge and
 reward choices. A finding goes back to the owner of the failing capability. An engine fixture alone cannot
 certify the finished game.
 

@@ -13,9 +13,9 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "The frame advances the world and presents once. Two cameras share view-independent preparation and allocate view-dependent targets at their own extents. A cut in one preserves the valid history in the other, device loss resets both, and single-view mode pays for one camera.",
+          "statement": "The world advances once per due fixed tick. Both cameras sample the same committed endpoints at the same interpolation time, including on a frame with no due tick. Each successfully presented frame has one host present. View-independent preparation runs once, targets fit their view, a one-camera cut preserves the other history, device loss resets both and single-view mode pays for one camera.",
           "target": "mac-metal",
-          "ask": "Follow counters, target extents, submission keys and memory through one view, two distant views, a cut, resize, a skipped submission and recovery. Which passes run once and which must run per view? Compare one full view and two halves at matched total pixels.",
+          "ask": "At 60 ticks/s and 120 frames/s, trace two successive presentations that reuse an endpoint pair. Do the advance count and due ticks agree, do the cameras agree on sample time within each frame while time changes between frames, and is there one present per displayed frame? Compare passes, extents and live memory for one view and two distant views at matched total pixels. Trace the history keys through a one-camera cut, resize, skipped submission and device recovery.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -58,9 +58,9 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "Opposing sticks, independent analog triggers and simultaneous button edges reach the two assigned players for the same tick. A modal consumes only its owner\u2019s bindings. Focus loss and disconnect clear held values; reclaiming one seat preserves the other. The one-pad control can run with a bot.",
+          "statement": "Opposing sticks, independent analog triggers and simultaneous button edges reach the two assigned players on the same tick. A modal consumes only its owner\u2019s bindings. Focus loss and disconnect clear held values, reclaim preserves the other seat, and one pad can play alongside a bot. Guard: device-free seat and action tests in the merge tier.",
           "target": "mac-metal",
-          "check": "rg -q 'mod local_pads;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^local_pads::/)' --no-tests=fail",
+          "check": "rg -q 'mod local_pads;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^local_pads::/)' --no-tests=fail",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -68,7 +68,7 @@
         },
         {
           "id": "WP2.2",
-          "statement": "Drive the production platform pad adapter through two simultaneous devices or two scripted device slots. Retain the device-to-seat and action traces across disconnect, reindex and reclaim. Physical Xbox qualification is in WP6.",
+          "statement": "Two simultaneous devices or two scripted device slots drive the production pad adapter across disconnect, reindex and reclaim. WP6 qualifies the physical Xbox controllers. Record: the target\u2019s device-to-seat and action traces.",
           "target": "mac-metal",
           "inspect": "Inspect the host traces. 1. Do independent sticks, partial triggers and distinct button presses arrive at the intended seats? 2. Does unplugging the first leave the second steering the same player? 3. Does losing focus clear held input and returning start without a spurious press?",
           "builder_result": "open",
@@ -78,7 +78,7 @@
         },
         {
           "id": "WP2.3",
-          "statement": "Drive the production platform pad adapter through two simultaneous devices or two scripted device slots. Retain the device-to-seat and action traces across disconnect, reindex and reclaim. Physical Xbox qualification is in WP6.",
+          "statement": "Two simultaneous devices or two scripted device slots drive the production pad adapter across disconnect, reindex and reclaim. WP6 qualifies the physical Xbox controllers. Record: the target\u2019s device-to-seat and action traces.",
           "target": "chrome-webgpu",
           "inspect": "Inspect the host traces. 1. Do independent sticks, partial triggers and distinct button presses arrive at the intended seats? 2. Does unplugging the first leave the second steering the same player? 3. Does losing focus clear held input and returning start without a spurious press?",
           "builder_result": "open",
@@ -100,14 +100,14 @@
         "AUDIO:WP4",
         "SHOWCASE:WP17"
       ],
-      "quality_bar": "A sustained pitched loop and an isolated impact in AUDIO\u2019s device output tap are the controls for what the combined output receives.",
+      "quality_bar": "The selected screen\u2019s single-loop output sets the reference level and frequency. The cooked hull strike and damage alarm each have a distinguishable marker in AUDIO\u2019s silenced output tap.",
       "items": [
         {
           "id": "WP3.1",
-          "statement": "A public SDK client varies pitch and volume independently on two live emitters. For one isolated loop, screen one sets volume 0.25 and pitch 0.75, and screen two sets volume 0.5 and pitch 1.5. With screen two selected as listener, both viewport orders give the silenced output tap the settled level and frequency of a single control loop at volume 0.5 and pitch 1.5 under the same listener and routing. Adding a view preserves the listener. Both screens observe one committed impact and the output plays it once. Source release, pause and device recovery leave no stale voice or repeated impact.",
+          "statement": "A public SDK client varies pitch and volume independently on two live emitters. For a shared loop the screens request (volume, pitch) of (0.25, 0.75) and (0.5, 1.5). With the second screen selected, either viewport order sends its settings to the existing emitter once per frame. Adding a screen preserves the listener. Both screens observe one impact with two authored plays. The SDK submits one hull strike and one damage alarm with the same event identity and tick. Release, pause and recovery follow the emitter lifecycle without repeating either play. Guard: fast device-free SDK routing tests in the merge tier.",
           "target": "mac-metal",
           "check": "rg -q 'mod local_audio;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^local_audio::/)' --no-tests=fail",
-          "ask": "Trace the selected screen's shown volume and pitch to the shared loop's single emitter update, including unpositioned local feedback. Where does the game choose that routing, and which identity keeps a committed impact from playing twice?",
+          "ask": "Trace both viewport orders for the shared loop, including unpositioned local feedback. Which screen supplies its settings, where does the game choose its routing, and which two keys reach the SDK\u2019s shared output before AUDIO assigns the two play numbers?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -115,9 +115,9 @@
         },
         {
           "id": "WP3.2",
-          "statement": "Run cooked tones and an identifiable impact through the target\u2019s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
+          "statement": "Two live engines vary independently on this target\u2019s real output. For the conflicting loop settings in WP3.1, either viewport order matches the settled level and frequency of the selected screen playing alone. Both screens observe one collision, and the output renders one hull strike and one damage alarm. Record: the silenced output tap, solo control, emitter and listener updates, and numbered play outcomes through throttle, impact and interruption.",
           "target": "mac-metal",
-          "inspect": "Inspect the tap and event records. 1. Do the two loops vary independently without restarting on each update? 2. Is the shared impact present once and can both players receive local feedback when far apart? 3. Does recovery restore the continuous sources without replaying the old impact?",
+          "inspect": "Compare the tapped output and outcomes. 1. Do both engines follow throttle without restarting, and does the shared loop match the solo control in both viewport orders? 2. With the players far apart and local feedback selected, are there exactly two play calls for the impact, with the same event identity and tick, distinct play numbers, one started outcome per number and one marker for each sound in the tap? 3. Does recovery restore the continuous sources without replaying either marker?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -125,9 +125,9 @@
         },
         {
           "id": "WP3.3",
-          "statement": "Run cooked tones and an identifiable impact through the target\u2019s real output path. Retain the silenced output tap and emitter, listener and event records for throttle changes, a collision and interruption.",
+          "statement": "Two live engines vary independently on this target\u2019s real output. For the conflicting loop settings in WP3.1, either viewport order matches the settled level and frequency of the selected screen playing alone. Both screens observe one collision, and the output renders one hull strike and one damage alarm. Record: the silenced output tap, solo control, emitter and listener updates, and numbered play outcomes through throttle, impact and interruption.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect the tap and event records. 1. Do the two loops vary independently without restarting on each update? 2. Is the shared impact present once and can both players receive local feedback when far apart? 3. Does recovery restore the continuous sources without replaying the old impact?",
+          "inspect": "Compare the tapped output and outcomes. 1. Do both engines follow throttle without restarting, and does the shared loop match the solo control in both viewport orders? 2. With the players far apart and local feedback selected, are there exactly two play calls for the impact, with the same event identity and tick, distinct play numbers, one started outcome per number and one marker for each sound in the tap? 3. Does recovery restore the continuous sources without replaying either marker?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -154,9 +154,9 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "Two small clients use public thrum alone, one with a single camera and one binding two cameras to players. The latter cooks course and region data, streams for both players, steers different lines and uses an impact in a game-owned damage rule. The next tick and the affected screen both show the changed performance.",
+          "statement": "Two clients cook and run a streamed course using only the public SDK. The solo client\u2019s off-camera bot requests initially absent collision in the next region and, with an on-time fetch, enters on the first tick its motion crosses the boundary. The two-player client crosses the craft\u2019s boost paths midway through a tick in clear space. Both stop at the shared contact. One impact naming both craft reaches the game\u2019s damage rule in that tick, and the selected craft\u2019s performance changes on the next tick.",
           "target": "mac-metal",
-          "ask": "Build and run each client from its own folder using the documented SDK and a pinned revision. Trace the SDK paths to the region and collision producers, the affected player and the camera. Does the game import any engine-internal crate, source or game-specific policy?",
+          "ask": "Run each client from its own folder against a pinned revision using the documented calls. In solo play, does the region stay outside camera demand while the bot requests collision, crosses and hits that region\u2019s ground with a fixed query beneath its committed pose on the entry tick? In two-player play, follow both controls\u2019 requests from their tick-start poses through one joint resolution to the damage rule and screen feedback. Does the public interface suffice for both clients?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -164,9 +164,9 @@
         },
         {
           "id": "WP4.2",
-          "statement": "One world serves two divergent cameras, screen-local HUDs and streamed scenery. Switching from one player with a bot to the two-player configuration requires no second rules implementation.",
+          "statement": "One camera with a bot and two cameras with local players use the same game rules. In the two-player run the craft steer different lines, meet at the boost crossing and show the damage rule\u2019s result in their own views. Separated cameras retain their own scenery and HUDs.",
           "target": "mac-metal",
-          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover\u2019s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
+          "inspect": "Inspect the realtime route at 1\u00d7 and the fixed checkpoints. 1. Can each player follow their own craft, course and HUD? 2. At the moving-rival hit, do both stop at contact and does only the craft selected by the damage rule show the resulting loss of performance and its feedback? 3. On the separated stretch, does each camera follow landmarks in its own resident terrain?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -174,9 +174,9 @@
         },
         {
           "id": "WP4.3",
-          "statement": "One world serves two divergent cameras, screen-local HUDs and streamed scenery. Switching from one player with a bot to the two-player configuration requires no second rules implementation.",
+          "statement": "One camera with a bot and two cameras with local players use the same game rules. In the two-player run the craft steer different lines, meet at the boost crossing and show the damage rule\u2019s result in their own views. Separated cameras retain their own scenery and HUDs.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect a normal-speed T2 realtime sequence and fixed checkpoints. 1. Can each player follow a different line and still read their own craft, course and HUD? 2. Does a hit change only the affected mover\u2019s performance and corresponding feedback? 3. When the cameras separate, can each follow landmarks in its own resident terrain?",
+          "inspect": "Inspect the realtime route at 1\u00d7 and the fixed checkpoints. 1. Can each player follow their own craft, course and HUD? 2. At the moving-rival hit, do both stop at contact and does only the craft selected by the damage rule show the resulting loss of performance and its feedback? 3. On the separated stretch, does each camera follow landmarks in its own resident terrain?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -194,13 +194,13 @@
         "SHOWCASE:WP8",
         "SHOWCASE:WP17"
       ],
-      "quality_bar": "Use the same two-camera route with effects off, at cruise, under boost and on impact. Speed should read more strongly while the next turn and HUD stay legible.",
+      "quality_bar": "Judge the sense of speed into a readable bend against WipEout Omega Collection at racing speed. The matched effects-off route shows how the other moving view, course and HUD should read.",
       "items": [
         {
           "id": "WP5.1",
-          "statement": "An SDK frame function varies bounded motion blur and camera shake independently per view. Record motion at cruise, boost, impact and cut, and a matched effects-off control with world digests and GPU pass timings.",
+          "statement": "Both cameras move through the same cruise, boost, impact and cut in paired runs. In one run only the boosting player requests blur, and the struck player\u2019s rig shakes on impact. The control disables both effects with the same inputs. Record: T2 realtime takes and fixed frames, committed world digests and per-view GPU pass timings.",
           "target": "mac-metal",
-          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player\u2019s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
+          "inspect": "Compare at player size and 1\u00d7. 1. Would the whole boost into the bend pass in a shipped high-end racer, with acceleration convincing and the next turn readable in time to steer? 2. At peak boost, do the course edges and passing landmarks in the other moving view stay as sharp as in its matched effects-off control? 3. Does impact shake decay on the struck side alone, with steady HUDs and a clean divider? 4. Does the cut clear stale blur, do the digests match, and is the blur pass absent where disabled?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -208,9 +208,9 @@
         },
         {
           "id": "WP5.2",
-          "statement": "An SDK frame function varies bounded motion blur and camera shake independently per view. Record motion at cruise, boost, impact and cut, and a matched effects-off control with world digests and GPU pass timings.",
+          "statement": "Both cameras move through the same cruise, boost, impact and cut in paired runs. In one run only the boosting player requests blur, and the struck player\u2019s rig shakes on impact. The control disables both effects with the same inputs. Record: T2 realtime takes and fixed frames, committed world digests and per-view GPU pass timings.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect T2 realtime sequences and fixed frames against the off control. 1. Does the boost read as acceleration while the course ahead stays legible? 2. Does impact shake decay on the struck player\u2019s side, with a steady HUD and no smear across the divider? 3. Do cut and disable clear stale blur, with equal committed digests and no disabled blur pass?",
+          "inspect": "Compare at player size and 1\u00d7. 1. Would the whole boost into the bend pass in a shipped high-end racer, with acceleration convincing and the next turn readable in time to steer? 2. At peak boost, do the course edges and passing landmarks in the other moving view stay as sharp as in its matched effects-off control? 3. Does impact shake decay on the struck side alone, with steady HUDs and a clean divider? 4. Does the cut clear stale blur, do the digests match, and is the blur pass absent where disabled?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -233,9 +233,9 @@
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Run the external-style SDK fixture full screen at the active display refresh, on one pad with a bot and two pads side by side. Keep capture-off cadence, missed intervals, per-pass and whole-frame tails and live memory beside separate T2 realtime evidence. Compare single view with split at matched total pixels, including the 200 m/s boost, impact and the worst separated streaming stretch.",
+          "statement": "In the split-screen display-refresh sitting, the full-screen racer delivers a distinct scene submission each refresh, in solo play with a bot and with both players side by side. Compare at matched total output pixels through 200 m/s boost, impact and the worst separated streaming stretch. Record: capture-off presentation intervals and submission identities, missed or repeated refreshes, per-pass and whole-frame tails and peak live memory, paired with separate T2 fixed and realtime takes.",
           "target": "mac-metal",
-          "inspect": "Inspect the whole route and its timing record. 1. Does it sustain the recorded display refresh at full screen with both halves in motion? 2. Are both cameras, the next turn, sunset terrain and each HUD readable through boost and impact? 3. Are recipe, render and output extents, observer cost, missed intervals and streaming peaks identified on this target?",
+          "inspect": "In the named sitting, 1. Does the qualified OS-reported presented time of each game drawable on the built-in panel identify a distinct submitted game frame for each refresh of the recorded display mode on both runs? Identify the clock, its limits and any gaps or repeats by route position. An unattributable interval leaves the cadence claim open. 2. At 1\u00d7 are the craft, next turn, sunset terrain and HUDs readable through boost and impact? 3. Does the record identify load, recipe, render and output extents, streaming peaks and the cost of capture?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -243,9 +243,9 @@
         },
         {
           "id": "WP6.2",
-          "statement": "Run the external-style SDK fixture full screen at the active display refresh, on one pad with a bot and two pads side by side. Keep capture-off cadence, missed intervals, per-pass and whole-frame tails and live memory beside separate T2 realtime evidence. Compare single view with split at matched total pixels, including the 200 m/s boost, impact and the worst separated streaming stretch.",
+          "statement": "In the split-screen display-refresh sitting, the full-screen racer delivers a distinct scene submission each refresh, in solo play with a bot and with both players side by side. Compare at matched total output pixels through 200 m/s boost, impact and the worst separated streaming stretch. Record: capture-off presentation intervals and submission identities, missed or repeated refreshes, per-pass and whole-frame tails and peak live memory, paired with separate T2 fixed and realtime takes.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect the whole route and its timing record. 1. Does it sustain the recorded display refresh at full screen with both halves in motion? 2. Are both cameras, the next turn, sunset terrain and each HUD readable through boost and impact? 3. Are recipe, render and output extents, observer cost, missed intervals and streaming peaks identified on this target?",
+          "inspect": "In the named sitting, 1. Does attributable Chrome compositor presentation feedback for the game canvas on the active display identify a distinct submitted game frame for each refresh of the recorded display mode on both runs? Identify the clock, its limits and any gaps or repeats by route position. An unattributable interval leaves the cadence claim open. 2. At 1\u00d7 are the craft, next turn, sunset terrain and HUDs readable through boost and impact? 3. Does the record identify load, recipe, render and output extents, streaming peaks and the cost of capture?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

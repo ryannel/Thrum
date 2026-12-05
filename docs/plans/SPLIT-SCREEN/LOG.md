@@ -2,3 +2,12 @@
 - 2026-12-04 GAME-SDK design review, shared emitter settings. WP3 applies the selected listener screen's overrides to each entity loop once. WP3.1 compares a conflicting pair of screen settings in both viewport orders against the selected screen's solo output tap. Its check uses the SDK's current Cargo package name, `thrum-engine`.
 
 - 2026-12-05 The [forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) puts the racer after forest delivery. Added the SHOWCASE WP17 dependency.
+
+- 2026-12-05 Design review, finding 1. WP1.1 traces two 120 Hz presentations between 60 Hz simulation steps. It checks advances against due ticks, the same sample time for both cameras in each frame, and one present per successfully presented frame.
+- 2026-12-05 Finding 2. WP4 gathers both controls’ requests before one SIM-3D WP6 guided move. The outside client crosses two boost paths between endpoints, checks that both craft stop, and consumes their single impact in the same tick’s damage rule.
+- 2026-12-05 Finding 3. WP4 carries camera scenery demand and per-mover collision demand through the SDK. With one camera the bot requests missing ground beyond the bend. Its entry tick and ground query demonstrate the CONTENT-LOOP WP10 handoff.
+- 2026-12-05 Finding 4. Named the WP6 split-screen display-refresh sitting. The lead holds competing builders while the racer qualifies. Each target pairs distinct game submissions with its own presentation clock using SHOWCASE WP17’s method. A missing witness leaves the rate open.
+- 2026-12-05 Finding 5. WP2.1 selects the SDK package `thrum-engine` and its `it` test binary.
+- 2026-12-05 Finding 6. WP3 identifies each play at the SDK boundary by event identity and stable authored key. In both target taps the same collision must yield one strike and one alarm, each with its own AUDIO play number and started outcome.
+- 2026-12-05 Finding 7. WP5 judges the boost at racing speed against WipEout Omega Collection for speed and turn readability. A matched effects-off run exposes any blur in the other moving camera.
+- 2026-12-05 Accepted the proof-tier suggestion. Device-free pad and audio routing cases stay in the merge tier. Platform pad traces and real output taps are one-time work-package records.
