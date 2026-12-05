@@ -50,12 +50,22 @@ fn history_at(p: vec2<f32>) -> vec4<f32> {
     // YCoCg neighbourhood clipping bounds the cubic's negative-lobe overshoot.
     return centre+difference;
 }
+// The private R32 history can spare two mantissa bits for consecutive
+// coverage at this draw texel. Keep zero exactly zero (the sky sentinel).
+const DEPTH_AGE_MASK: u32 = 3u;
+fn unpack_depth(packed: f32) -> f32 {
+    if STATIONARY_COVERAGE == 0u { return packed; }
+    return bitcast<f32>(bitcast<u32>(packed) & ~DEPTH_AGE_MASK);
+}
+fn depth_age(packed: f32) -> u32 {
+    return bitcast<u32>(packed) & DEPTH_AGE_MASK;
+}
 fn depth_at(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> {
     let base = vec2<i32>(floor(p));
-    let a = textureLoad(previous_depth,bounded(base,extent),0).r;
-    let b = textureLoad(previous_depth,bounded(base+vec2(1,0),extent),0).r;
-    let c = textureLoad(previous_depth,bounded(base+vec2(0,1),extent),0).r;
-    let d = textureLoad(previous_depth,bounded(base+vec2(1,1),extent),0).r;
+    let a = unpack_depth(textureLoad(previous_depth,bounded(base,extent),0).r);
+    let b = unpack_depth(textureLoad(previous_depth,bounded(base+vec2(1,0),extent),0).r);
+    let c = unpack_depth(textureLoad(previous_depth,bounded(base+vec2(0,1),extent),0).r);
+    let d = unpack_depth(textureLoad(previous_depth,bounded(base+vec2(1,1),extent),0).r);
     let depths = vec4(a,b,c,d);
     let f = fract(p);
     let weights = vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
@@ -138,8 +148,8 @@ fn coherent_loss(rows: array<u32,5>) -> bool {
 
 fn lost_depth(at: vec2<i32>, extent: vec2<u32>, new_front: f32) -> bool {
     if any(at < vec2(0)) || any(at >= vec2<i32>(extent)) { return false; }
-    let z = textureLoad(previous_depth,at,0).r;
-    return z > 0.0 && z < new_front;
+    let packed = textureLoad(previous_depth,at,0).r;
+    return depth_age(packed) > 0u && unpack_depth(packed) < new_front;
 }
 
 fn lost_line_end(p: vec2<i32>, extent: vec2<u32>, front: f32, rows: array<u32,5>) -> bool {
@@ -175,11 +185,15 @@ fn same_opaque_footprint(p: vec2<i32>, extent: vec2<u32>, current: vec3<f32>) ->
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let at = p+vec2(x,y);
-            let z = textureLoad(previous_depth,bounded(at,extent),0).r;
+            let packed = textureLoad(previous_depth,bounded(at,extent),0).r;
+            let z = unpack_depth(packed);
             if z == 0.0 { return false; }
             taps[y+1][x+1] = z;
             let inside = all(at >= vec2(0)) && all(at < vec2<i32>(extent));
-            lost[y+2] |= select(0u,1u << u32(x+2),inside && z < new_front);
+            // A cluster of nearby subpixel objects can hit three taps in
+            // just one jitter phase. That is not evidence that a persistent
+            // occluder disappeared when the next phase misses those taps.
+            lost[y+2] |= select(0u,1u << u32(x+2),inside && depth_age(packed) > 0u && z < new_front);
             far = max(far,z);
         }
     }
@@ -368,6 +382,18 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         let raster = vec2<i32>(id.xy);
         let z = textureLoad(depth,raster,0);
         let linear_depth = abs((params.view*world_at(raster,z)).z);
-        textureStore(next_depth,raster,vec4(select(linear_depth,0.0,z == 0.0)));
+        var stored_depth = select(linear_depth,0.0,z == 0.0);
+        if STATIONARY_COVERAGE != 0u && z != 0.0 {
+            var age = 0u;
+            if params.state.x != 0.0 && params.state.y != 0.0 {
+                let old = textureLoad(previous_depth,raster,0).r;
+                let old_depth = unpack_depth(old);
+                if old_depth > 0.0 && abs(linear_depth-old_depth) <= max(0.01,0.01*linear_depth) {
+                    age = min(depth_age(old)+1u,DEPTH_AGE_MASK);
+                }
+            }
+            stored_depth = bitcast<f32>((bitcast<u32>(linear_depth) & ~DEPTH_AGE_MASK) | age);
+        }
+        textureStore(next_depth,raster,vec4(stored_depth));
     }
 }
