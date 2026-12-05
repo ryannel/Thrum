@@ -316,6 +316,12 @@ def tube(mesh, path, radii, weights, sides, trunk_height=None):
                 mesh.tri(p, uv, n)
 
 
+def palette_for_shoot(palette, variant):
+    # Dull cool mature sprays shelter the brighter, more translucent extension.
+    temperature = ((.85, .96, 1.02), (1.14, 1.11, .96), (.95, 1.01, .99), (1.05, 1.06, .94))[variant]
+    return [[round(channel*t) for channel, t in zip(colour, temperature)] for colour in palette]
+
+
 def mini_packets(templates, palette, weights):
     """Derive two tightly cropped needle layers from each local 3D shoot group.
 
@@ -343,7 +349,8 @@ def mini_packets(templates, palette, weights):
                             for leaf in pieces]
             signed_roll = (.15+.05*(j%5))*(-1 if j%2 else 1)
             for theta in (math.radians(42)+signed_roll, math.radians(-38)+signed_roll):
-                pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5)
+                pixels, lo, hi = bake_view(local_pieces, palette_for_shoot(palette, variant),
+                                            theta, tile, 5)
                 left, top = tile*(index%16), tile*(index//16)
                 index += 1
                 atlas[top:top+tile, left:left+tile] = pixels
@@ -499,7 +506,7 @@ def paint(folder, name, master):
                 # A natural gap left by shortened boughs on one side of the tree.
                 reach *= (.60, .76, .68)[(tier+j)%3]
             side = (-heading[2], 0., heading[0])
-            arch = (.28 if name == 'close-spruce' else .18)*rng.uniform(.66, 1.23)
+            arch = (.35 if name == 'close-spruce' else .18)*rng.uniform(.66, 1.23)
             elbow = rng.uniform(-.14, .17)
 
             def branch(s, w, v):
@@ -520,12 +527,12 @@ def paint(folder, name, master):
                 short = .42 if broken_shoulder else .51
 
                 def core(s, w, v):
-                    return branch(.035+.59*s+skew*w*.19, w*1.03+skew*s*.46,
-                                  v*.54+.73*sweep*math.sin(math.pi*s)-.079*s)
+                    return branch(.035+.55*s+skew*w*.18, w*.95+skew*s*.53,
+                                  v*.63+.70*sweep*math.sin(math.pi*s)-.093*s)
 
                 def outer(s, w, v):
-                    return branch(.44+short*s-skew*w*.24, w*.74-skew*s*.57,
-                                  v*.47-.087+.64*sweep*s*s)
+                    return branch(.43+short*s-skew*w*.24, w*.66-skew*s*.59,
+                                  v*.62-.065+.68*sweep*s*s)
 
                 # Separate the airy terminal extension from the heavy inner
                 # mass. Turn the outer growth across the old, exposed shoot.
