@@ -16,8 +16,8 @@
           "statement": "The proving ground changes from clear to low mist, holds sunset during camera movement, advances across midnight, jumps to dawn and resumes ordinary time on the shared route.",
           "target": "mac-metal",
           "inspect": "Run the route on Mac with T2 fixed and realtime output at normal viewing size. 1. Do the lighting and moving mist read as one changing mountain landscape at the quality of Red Dead Redemption 2? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold direction while the camera moves at held sunset? 3. During time-lapse, do the daylight, cloud cover and cooling valley mist visibly change with the advancing day? 4. With the camera stationary and a clear sky patch above the ridge, do the same stars move continuously past the ridge across the two committed phases bracketing midnight? 5. Does the jump restore dawn light, with the Sun advancing at ordinary speed on resume?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/WP1.1.md",
           "verdict": "",
           "review": ""
         },
@@ -26,8 +26,8 @@
           "statement": "The proving ground changes from clear to low mist, holds sunset during camera movement, advances across midnight, jumps to dawn and resumes ordinary time on the shared route.",
           "target": "chrome-webgpu",
           "inspect": "Run the route on hardware Chrome with T2 fixed and realtime output at normal viewing size. 1. Do the lighting and moving mist read as one changing mountain landscape at the quality of Red Dead Redemption 2? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold direction while the camera moves at held sunset? 3. During time-lapse, do the daylight, cloud cover and cooling valley mist visibly change with the advancing day? 4. With the camera stationary and a clear sky patch above the ridge, do the same stars move continuously past the ridge across the two committed phases bracketing midnight? 5. Does the jump restore dawn light, with the Sun advancing at ordinary speed on resume?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/WP1.2.md",
           "verdict": "",
           "review": ""
         },
@@ -36,8 +36,8 @@
           "statement": "The two proving-ground clients take solar phase, cloud travel and lighting inputs from the same world-tick source.",
           "target": "mac-metal",
           "ask": "Trace the recorded held sunset, fastest preset and jump to dawn in both clients. Do their phases, cloud travel and lighting inputs agree at matching ticks through a skipped draw and F1 resume, with a single writer and bounded work per tick?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/WP1.3.md",
           "verdict": "",
           "review": ""
         },

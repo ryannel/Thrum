@@ -5914,6 +5914,14 @@
     "device": "M3 Max Metal numerical qualification and shared-load paired cascade pass timestamps; FFT allocations fell from 49.5 to 27 MiB plus 1 KiB",
     "evidence": "../../.orchestrate/evidence/REVIEW-ENGINE/M5/README.md#m53-sea-allocations-and-gpu-timestamps"
   },
+  "environment_forest_day": {
+    "scope": "ENVIRONMENT WP1, solar controls and changing mountain air in the V1 proving ground. Precipitation, surface wetness, CREATOR controls and the populated showcase are separate.",
+    "implementation": "One transactional world component commits the solar phase, physical wind transport, cloud evolution and ground cooling. Both proving hosts read the same published environment. Two shallow, moving mist pockets respond to that light and cooling. The dawn cut persists through an omitted draw.",
+    "correctness": "Mac replay and rate guards check steady wind, independent cloud and solar rate conversion, midnight wrap, F1, a held hour and an hour jump. The Mac and Chrome elapsed-time traces agree through 180 matching committed ticks, including the accepting dawn tick.",
+    "visuals": "Fixed and elapsed-time engine output exercise low-Sun shadow direction, held light under camera movement, cooling mist with changing upper cover, stars moving across midnight and restored dawn lighting. The exit terrain and grounded props stand in for the showcase art.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU on that Mac. Both submit 1280×720. The realtime proofs reconstruct from 858×482 under shared load and make no full-refresh or device-budget claim.",
+    "evidence": "../../.orchestrate/evidence/ENVIRONMENT/WP1/bank/README.md"
+  },
   "sea_and_cloud_port_design": {
     "as_of": "2026-11-06",
     "decision": "selected",
