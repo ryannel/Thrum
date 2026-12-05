@@ -39,7 +39,7 @@ mod oracle {
         Optics, Profile, Water,
         wet_ground::{GroundCell, GroundClass, HollowWetness, HollowsGround, WetGround},
     };
-    use thrum_water_model::{Bed, Body, BodyKind, Hollows, Map, NO_HOLLOW, Stage};
+    use thrum_water_model::{Bed, Body, BodyKind, CanopyGrid, Hollows, Map, NO_HOLLOW, Stage};
 
     use super::support::optics::{Panel, Rig, camera, sun};
 
@@ -48,6 +48,17 @@ mod oracle {
     const PAVING: f64 = 0.0;
     const EXTENT: [u32; 2] = [640, 360];
     const EYE: [f32; 3] = [-0.08, 0.45, -1.05];
+    const CLASS: GroundClass = GroundClass {
+        relief: 0.0007,
+        steepest: 0.2,
+        share: 0.45,
+        porosity: 0.35,
+        film_roughness: 0.26,
+        pattern: thrum_water::wet_ground::ReliefPattern {
+            tile: None,
+            elevation: [0.0; 2],
+        },
+    };
     const PANELS: [Panel; 4] = [
         Panel {
             centre: [-1.0, -0.32, 1.0],
@@ -72,6 +83,10 @@ mod oracle {
     ];
 
     fn yard(plane: f64) -> (Map, WetGround) {
+        yard_with_canopy(plane, None)
+    }
+
+    fn yard_with_canopy(plane: f64, canopy: Option<CanopyGrid>) -> (Map, WetGround) {
         let bed = Bed::new([-3.0, -2.0], 1.0, [7, 7], vec![0.0; 49]).expect("yard bed");
         let heights: Vec<_> = (0..1600)
             .map(|id| if id % 40 < 20 { FLOOR } else { PAVING })
@@ -108,14 +123,6 @@ mod oracle {
             },
         )
         .expect("hollows map");
-        let classes = [GroundClass {
-            relief: 0.0007,
-            steepest: 0.2,
-            share: 0.45,
-            porosity: 0.35,
-            film_roughness: 0.26,
-            ..GroundClass::default()
-        }];
         #[expect(
             clippy::cast_possible_truncation,
             reason = "exact fixture geometry in GPU metres"
@@ -135,7 +142,7 @@ mod oracle {
                 })
                 .collect(),
         };
-        let mut wet = WetGround::new(None, Some(ground), &classes, 1).expect("film provider");
+        let mut wet = WetGround::new(canopy, Some(ground), &[CLASS], 1).expect("film provider");
         #[expect(
             clippy::cast_possible_truncation,
             reason = "exact fixture geometry in GPU metres"
@@ -145,8 +152,95 @@ mod oracle {
             mark: plane as f32,
             ..HollowWetness::default()
         };
-        assert!(wet.publish(&classes, &[[[0.0007, 1.0]; 3]], &[row]));
+        assert!(wet.publish(&[CLASS], &[[[0.0007, 1.0]; 3]], &[row]));
         (map, wet)
+    }
+
+    #[test]
+    #[expect(clippy::cast_possible_truncation, reason = "axis-aligned fixture levels in GPU metres")]
+    fn sheltered_dry_paving_cannot_take_a_submitted_puddle_slot() {
+        let Some(gpu) =
+            thrum_test_support::gpu("rain yard shelter ranking", Some(wgpu::Backend::Metal))
+        else {
+            return;
+        };
+        // The small roof fixture uses an exactly closed column, then a
+        // partially transmitting one. On the second rig, the quarter-reach
+        // store may actually supply film and compete with the same puddle.
+        for (transmission, expected) in [(0.0, LOW as f32), (0.25, 0.0)] {
+            let canopy = CanopyGrid {
+                origin: [-2.0, -1.0],
+                cell: 0.1,
+                size: [40; 2],
+                columns: vec![[[4.0, transmission], [100.0, 1.0]]; 1600],
+                ..CanopyGrid::default()
+            };
+            let (map, mut wet) = yard_with_canopy(LOW, Some(canopy));
+            let water = Water::mapped(
+                Arc::new(Mutex::new(map)),
+                thrum_sea_model::Spectrum::still(),
+                Profile {
+                    omit_waves: true,
+                    scene_mirror: true,
+                    optics: Some(Optics::default()),
+                    ..Profile::default()
+                },
+            )
+            .expect("fixture water");
+            let report = water.report();
+            let view = camera(
+                [0.45, 0.45, -1.05],
+                [0.30, -0.07, 0.95],
+                0.86,
+                1.0 / 16_000.0,
+            );
+            let mut rig = Rig::with_scene(
+                super::support::device(&gpu.fresh_adapter()),
+                &view,
+                sun(1.0, 0.0),
+                &PANELS,
+                None,
+                [320, 180],
+                |scene| scene.wetness = Some(wet.provider()),
+            );
+            rig.host
+                .set_scene_contribution(Box::new(water))
+                .expect("fixture contribution");
+            let name = rig
+                .host
+                .quality_knobs()
+                .into_iter()
+                .find(|knob| knob.name.ends_with("water.mirror_view_count"))
+                .expect("mirror count")
+                .name;
+            rig.host.set_quality_knob(&name, 1).expect("one view");
+            for (stores, plane) in [
+                ([[0.0; 2]; 3], LOW as f32),
+                ([[0.0007, 1.0], [0.0; 2], [0.0; 2]], LOW as f32),
+                ([[0.0007, 1.0]; 3], expected),
+            ] {
+                assert!(wet.publish(
+                    &[CLASS],
+                    &[stores],
+                    &[HollowWetness {
+                        level: LOW as f32,
+                        mark: LOW as f32,
+                        ..HollowWetness::default()
+                    }]
+                ));
+                drop(rig.scene_colour());
+                let submitted = report
+                    .lock()
+                    .expect("water report")
+                    .submitted_mirrors
+                    .expect("submitted mirrors");
+                assert!(
+                    (submitted[0].expect("selected view").level - plane).abs() < 0.001,
+                    "transmission {transmission}, stores {stores:?}: {submitted:?}"
+                );
+                assert!(submitted[1].is_none());
+            }
+        }
     }
 
     fn render(

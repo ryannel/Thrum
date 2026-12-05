@@ -1,6 +1,9 @@
 //! Compact static lookup for canopy columns scattered across a large world.
 use thrum_water_model::CanopyGrid;
 
+mod packed;
+pub(super) use packed::exposure as packed_exposure;
+
 pub(super) const COLUMNS_WGSL: &str = include_str!("canopy.wgsl");
 
 pub(super) struct SparseColumns {

@@ -6,7 +6,9 @@ use thrum_water_model::{CanopyGrid, Map, NO_HOLLOW};
 
 mod mirror;
 mod shore;
-pub(super) use mirror::MirrorFilm;
+#[cfg(test)]
+pub(crate) use mirror::design_size_test_field;
+pub(super) use mirror::{FilmIndex, MirrorFilm};
 use shore::ShoreLayout;
 
 const ROW_WIDTH: u32 = 256;
