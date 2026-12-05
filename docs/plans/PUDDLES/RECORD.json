@@ -1217,7 +1217,33 @@
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
         "at": "2026-12-02T05:53:01Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "ab6d25e4754b4e85bd4e072ac215a2f6696aa4cf",
+        "checked": "fa58c3b83719fbd2ccd4513645f9a8b8e20ce34a",
+        "at": "2026-12-05T22:14:43Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1150160,
+          "cached": 147864576,
+          "output": 139696,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 1150160,
+          "cached": 147864576,
+          "output": 139696,
+          "turns": 4
+        }
+      }
     },
     "WP8": {
       "definitions": "88625d3da4527a24f6463dec51693e822eedc6c0d0489b4214793d638ebeabaf",
