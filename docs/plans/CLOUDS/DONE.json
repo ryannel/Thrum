@@ -2194,7 +2194,7 @@
     {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2229,7 +2229,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "Complete WP40\u2019s bank-shoulder repair before rerunning WP38\u2019s whole-sky inspection.",
+        "work": {
+          "commit": "17cdbf82ca64764d73771ab115a721c3ccc7013b",
+          "branch": "build/clouds-afff34b4",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP38-handoff.md"
+      }
     },
     {
       "id": "WP39",
