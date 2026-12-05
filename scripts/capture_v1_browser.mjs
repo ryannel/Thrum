@@ -376,7 +376,7 @@ try {
     }
     const r = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.done ? JSON.stringify(window.thrumCapture) : null', returnByValue: true }, sessionId);
     return r.result.value ? JSON.parse(r.result.value) : undefined;
-  }, 180000, 'submitted-output route');
+  }, args['forest-day'] === 'on' && args.mode === 'fixed' ? 270000 : 180000, 'submitted-output route');
   manifest.load_after = loadavg();
   if (frameCost !== 'off') {
     const clock = await cdp.call('Runtime.evaluate', {

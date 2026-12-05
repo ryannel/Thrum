@@ -313,6 +313,7 @@ async function runCapture() {
   const chartDuration = { fast: 18500, clock: 15500, scrub: 6800 }[chartTake];
   const duration = chartProof ? chartDuration : atmosphereMotion ? (atmosphere === 'scrub' ? 10000 : groundDuration) :
     (route.keys.at(-1).tick + 121) * 1000 / 60;
+  const fixedDeadline = forestDay ? 240000 : 120000;
   const fixedExitPhaseMs = scene === 'exit' && mode === 'fixed'
     ? (route.phase[0] / route.phase[1]) * 1000 / 60 : 0;
   let ordinal = 0;
@@ -406,7 +407,7 @@ async function runCapture() {
       record.hold_release = { page_ms: performance.now(), frame_ms: timestamp };
       released = true;
     }
-    if (performance.now() - start > (mode === 'fixed' ? 120000 : Math.max(20000, duration + 6000))) fail('scenario deadline');
+    if (performance.now() - start > (mode === 'fixed' ? fixedDeadline : Math.max(20000, duration + 6000))) fail('scenario deadline');
     const before = game.committed_tick();
     if (forestDay && released && mode === 'realtime') {
       if (forestPause === undefined && before >= 165 && before < 200) {
