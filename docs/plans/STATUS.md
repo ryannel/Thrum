@@ -379,7 +379,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - ENVIRONMENT's design: Design Ready for Review · [design](ENVIRONMENT/DESIGN.md) · [plan](ENVIRONMENT/PLAN.md)
 - TERRAIN's design: Design Ready for Review · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
 - VEGETATION's design: Design Ready for Review · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
-- FAUNA's design: Design Ready for Review · [design](FAUNA/DESIGN.md) · [plan](FAUNA/PLAN.md)
+- FAUNA's design: Design Changes Requested · [design](FAUNA/DESIGN.md) · [plan](FAUNA/PLAN.md)
 - FOREST-ASSETS's design: Design Ready for Review · [design](FOREST-ASSETS/DESIGN.md) · [plan](FOREST-ASSETS/PLAN.md)
 - SPLIT-SCREEN's design: Design Ready for Review · [design](SPLIT-SCREEN/DESIGN.md) · [plan](SPLIT-SCREEN/PLAN.md)
 
@@ -528,6 +528,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | Design Ready for Review |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3 and CONTENT-LOOP WP9, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Design Ready for Review |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3 and CONTENT-LOOP WP9, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Design Ready for Review |
-| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Design Ready for Review |
+| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Design Changes Requested |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the first bank kit, FAUNA WP1 for the animal audition | Design Ready for Review |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Design Ready for Review |
