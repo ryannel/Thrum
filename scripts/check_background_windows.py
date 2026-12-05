@@ -101,20 +101,24 @@ def check_stack(log, receipts):
     return expected
 
 
-def check_game(log, pid, *, controls=False, draw=True):
+def check_game(log, pid, *, controls=False, draw=True, multiple=False):
     rows = log.read()
+    if multiple:
+        rows = [row for row in rows if row["pid"] == pid]
     assert rows and all(row["pid"] == pid for row in rows), rows
+    def events(event):
+        return [row for row in rows if row["event"] == event]
     kinds = ("game", "settled", "first_submission") if draw else ("game", "settled")
-    assert all(log.events(kind) for kind in kinds), rows
+    assert all(events(kind) for kind in kinds), rows
     assert not any(row["active"] or row["key"] or row["event"] == "became_key" or row["policy"] != 1
                    for row in rows), rows
-    assert all(row["ordered"] and row["level"] == 0 for row in log.events("game")), rows
-    panels = log.events("controls")
+    assert all(row["ordered"] and row["level"] == 0 for row in events("game")), rows
+    panels = events("controls")
     assert bool(panels) == controls, rows
     if controls:
         assert all(panel["ordered"] and panel["level"] == 0
-                   and panel["display"] == log.events("game")[0]["display"] for panel in panels)
-    return log.events("game") + panels
+                   and panel["display"] == events("game")[0]["display"] for panel in panels)
+    return events("game") + panels
 
 
 def copy_window_records(match, output):
@@ -162,7 +166,7 @@ def native(stage, output, observer, program, screen):
 def displays(output, observer, program, screen, all_screens):
     env = clean_env(ORCHESTRATE_ROLE="build")
     fixtures = ["cargo", "test", "--offline", "--locked", "-p", "thrum-app", "--lib",
-                "background::tests::exact_names_and_indices_use_appkit_screen_order"]
+                "background::tests"]
     with (output / "fixture.log").open("w") as stream:
         subprocess.run(fixtures, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True,
                        env=dict(env, CARGO_PROFILE_TEST_DEBUG="0", CARGO_INCREMENTAL="0"))
@@ -302,16 +306,22 @@ def launchers(stage, output, observer, screen):
         observed = json.loads((sdk / "launches.json").read_text())
         assert len(observed) == 2 and "--headless=new" in observed[1]["args"], observed
         assert "--user-data-dir=" in observed[1]["args"], observed
-        pids.extend(row["pid"] for row in observed)
+        restart = json.loads((sdk / "restart.json").read_text())
+        assert restart["pid"] != observed[0]["pid"] and "/game-1 " in restart["args"], restart
+        mcp = json.loads((sdk / "mcp-launch.json").read_text())
+        pids.extend(row["pid"] for row in [*observed, restart, mcp])
         time.sleep(0.3)
         check_no_activation(log, pids)
-    windows = check_game(sockets.Log(sdk / "window.jsonl"), observed[0]["pid"])
-    assert windows[0]["display"] == screen["id"], windows
+    for child in (observed[0], restart):
+        windows = check_game(sockets.Log(sdk / "window.jsonl"), child["pid"], multiple=True)
+        assert windows[0]["display"] == screen["id"], windows
+    mcp_windows = check_game(sockets.Log(sdk / "mcp-window.jsonl"), mcp["pid"], draw=False)
+    assert mcp_windows[0]["display"] == screen["id"], mcp_windows
     input_record = json.loads((sdk / "native-input.record.json").read_text())
     assert [row["step"]["code"] for row in input_record["steps"]] == ["F1"] * 3, input_record
     click = json.loads((sdk / "background-input.json").read_text())
     assert click["f1Opened"].startswith("http://127.0.0.1:") and click["click"], click
-    return {"screen": screen, "launch_services": launch_args, "sdk_children": observed,
+    return {"screen": screen, "launch_services": launch_args, "sdk_children": [*observed, restart, mcp],
             "sdk_input": "sdk/background-input.json", "owner": "interactive",
             "attended": {"THRUM_BACKGROUND": "0", "THRUM_REQUIRE_BUILTIN_DISPLAY": "1"}}
 

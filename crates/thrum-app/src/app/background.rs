@@ -14,20 +14,23 @@ use objc2_foundation::{
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
-    fs::File,
+    fs::{File, OpenOptions},
     io::Write as _,
     time::{Duration, Instant},
 };
 use winit::{dpi::Size, window::Window};
 
 pub(super) fn requested() -> bool {
-    match std::env::var("THRUM_BACKGROUND").as_deref() {
-        Ok(value) => value == "1",
-        Err(_) => matches!(
-            std::env::var("ORCHESTRATE_ROLE").as_deref(),
-            Ok("build" | "review")
-        ),
-    }
+    requested_by(
+        std::env::var("THRUM_BACKGROUND").ok().as_deref(),
+        std::env::var("ORCHESTRATE_ROLE").ok().as_deref(),
+    )
+}
+
+fn requested_by(background: Option<&str>, role: Option<&str>) -> bool {
+    background.map_or(matches!(role, Some("build" | "review")), |value| {
+        value == "1"
+    })
 }
 
 struct Screen {
@@ -267,7 +270,10 @@ impl Background {
         let screen = screens.swap_remove(index);
         let journal = std::env::var_os("THRUM_WINDOW_REPORT")
             .map(|path| {
-                File::create(path)
+                OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
                     .map(|file| WindowJournal::start(mtm, file))
                     .map_err(|error| format!("window journal: {error}"))
             })
@@ -392,6 +398,15 @@ impl Background {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automation_defaults_leave_ordinary_owner_launches_interactive() {
+        assert!(!requested_by(None, None));
+        assert!(requested_by(None, Some("build")));
+        assert!(requested_by(None, Some("review")));
+        assert!(!requested_by(Some("0"), Some("build")));
+        assert!(requested_by(Some("1"), None));
+    }
 
     #[test]
     fn exact_names_and_indices_use_appkit_screen_order() {

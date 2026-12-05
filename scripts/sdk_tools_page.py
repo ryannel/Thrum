@@ -29,12 +29,12 @@ def wait_for(fn, label, launched=None, seconds=480):
     raise RuntimeError(f"Could not observe {label}")
 
 
-def game_pid(tool):
+def game_pid(tool, generation=0):
     def child():
-        listing = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
+        listing = subprocess.check_output(["/bin/ps", "-ww", "-axo", "pid=,ppid=,command="], text=True)
         for row in listing.splitlines():
             pid, parent, command = row.split(maxsplit=2)
-            if int(parent) == tool.pid and "/game-0" in command:
+            if int(parent) == tool.pid and f"/game-{generation} " in command:
                 return pid
         return None
     return wait_for(child, "native game process", tool)
@@ -93,6 +93,49 @@ def proof_key_bindings(tool, opener, game, env, output, log):
                 sink.write(f"binding={binding}, expected presses={opens_with}, observed opens={opened}\n")
             os.killpg(game_tool.pid, signal.SIGINT)
             game_tool.wait(timeout=10)
+
+
+def smoke_mcp(tool, game, env, output):
+    from sdk_mcp import Mcp
+
+    # Exercise the MCP boundary from a shell without THRUM_BACKGROUND or the role.
+    journal = output / "mcp-window.jsonl"
+    child_env = dict(env, THRUM_WINDOW_REPORT=str(journal))
+    for key in ("THRUM_BACKGROUND", "ORCHESTRATE_ROLE", "THRUM_BROWSER"):
+        child_env.pop(key, None)
+    with (output / "mcp-stderr.log").open("w") as stderr, (output / "mcp.jsonl").open("w") as ledger:
+        child = subprocess.Popen([tool, "mcp"], cwd=game, env=child_env, stdout=subprocess.PIPE,
+                                 stderr=stderr, stdin=subprocess.PIPE, start_new_session=True)
+        try:
+            mcp = Mcp(child, ledger)
+            mcp.request("initialize", {"protocolVersion": "2025-11-25",
+                                       "capabilities": {}, "clientInfo": {"name": "wp6", "version": "1"}})
+            mcp.request("notifications/initialized", notify=True)
+            started = mcp.tool("start", target="mac-metal")
+            assert started["status"]["result"]["paused"], started
+            def ready():
+                if journal.exists():
+                    lines = journal.read_text().splitlines()
+                    try:
+                        return next((row for row in map(json.loads, lines)
+                                     if row["event"] == "settled"), None)
+                    except json.JSONDecodeError:
+                        return None
+                return None
+            receipt = wait_for(ready, "native MCP window receipt without a parent policy", child, seconds=20)
+            pid = receipt["pid"]
+            args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)],
+                                           text=True).strip()
+            assert "--thrum-dev-session mac-metal" in args, args
+            assert mcp.tool("stop")["stopped"]
+            (output / "mcp-launch.json").write_text(json.dumps({"pid": pid, "args": args,
+                                                                 "receipt": receipt}, indent=2))
+            child.stdin.close()
+            assert child.wait(timeout=10) == 0
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+                child.wait(timeout=10)
 
 
 def proof(target, output, folder, keys_only, *, smoke=False):
@@ -207,9 +250,30 @@ def proof(target, output, folder, keys_only, *, smoke=False):
                 assert f"THRUM_TOOLS_URL={url}" in run(log, [tool, "tools"], game, default)
             run(log, [tool, "tools"], game, env)
             assert opener.read_text().splitlines() == [url]
+            if smoke and target == "mac-metal":
+                source = game / "src/lib.rs"
+                with source.open("a") as edit:
+                    edit.write("\n// Unattended launch policy reload witness.\n")
+                replacement = game_pid(launched, 1)
+                def replacement_submitted():
+                    lines = (output / "window.jsonl").read_text().splitlines()
+                    try:
+                        return next((row for row in map(json.loads, lines)
+                                     if row["pid"] == replacement
+                                     and row["event"] == "first_submission"), None)
+                    except json.JSONDecodeError:
+                        return None
+                resumed = wait_for(replacement_submitted, "restarted game submitted on the selected display", launched)
+                assert resumed["policy"] == 1 and not resumed["active"] and not resumed["key"], resumed
+                args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(replacement)],
+                                               text=True).strip()
+                (output / "restart.json").write_text(json.dumps({"pid": replacement, "args": args,
+                                                                  "receipt": resumed}, indent=2))
             if launched.poll() is None:
                 os.killpg(launched.pid, signal.SIGINT)
                 launched.wait(timeout=10)
+        if smoke and target == "mac-metal":
+            smoke_mcp(tool, game, env, output)
 
 
 def main():
