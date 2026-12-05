@@ -2151,7 +2151,46 @@
     },
     "WP21": {
       "definitions": "677a062b097ccb7b1e08a6cf1f3f1c08c6433aaffdd34a76e879a6a23e057c5b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "cdbb2a8d28b83832dd40b76b3fdf34c8b2f09443",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP21-review.md",
+          "items": {
+            "WP21.1": "fail",
+            "WP21.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Metal handoff frames use the checkout exit layout",
+              "item": "WP21.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome handoff frames use the checkout layout and temporal shader",
+              "item": "WP21.2",
+              "repeat": false
+            }
+          ],
+          "summary": "The candidate restores readable moonless depth on Apple Metal H=2, Portable Metal SDR and hardware Chrome SDR. Both items fail their required record because the frames handed to APPLE-TILE were rendered with a different exit layout from the specified WP8 release, and both TAAU rows also used a different temporal shader. Applying the same WP21 code to the required release passed every visual checklist line.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 127949,
+            "cached": 4683392,
+            "output": 17118,
+            "turns": 1
+          },
+          "at": "2026-12-05T00:57:39Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
