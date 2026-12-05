@@ -861,7 +861,6 @@ impl WeatherEdits {
     }
 }
 
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 impl GameSetup {
     pub(crate) fn selected_cloud_sky(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
         let sky = self.clouds.sky_profile(extent)?;
@@ -877,7 +876,10 @@ impl GameSetup {
         }
         Some(sky)
     }
+}
 
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+impl GameSetup {
     /// Declare controls for the selected scene capabilities.
     /// # Errors
     /// Refuses invalid initial control values.
