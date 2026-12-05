@@ -14,13 +14,13 @@ mod rules {
     use super::*;
 
     #[derive(Save)]
-    pub(super) struct Run(pub(super) i32, pub(super) u64);
+    pub(super) struct Run(pub(super) Num, pub(super) u64);
 
     #[derive(Save)]
     pub(super) struct Other(pub(super) i32);
 
-    pub(super) fn take(hero: Res<'_, Hero>, mut random: Random) -> Run {
-        Run(hero.height, u64::from(random.below(u32::MAX)))
+    pub(super) fn take(hero: Single<'_, &Transform2d, With<Player>>, mut random: Random) -> Run {
+        Run(hero.position.y, u64::from(random.below(u32::MAX)))
     }
 
     pub(super) fn other(hero: Res<'_, Hero>) -> Other {
@@ -46,10 +46,11 @@ mod rules {
     #[derive(Scene, Default)]
     pub(super) struct Playing;
 
-    pub(super) fn resume(restored: Restored<'_, Run>, mut hero: ResMut<'_, Hero>) {
-        if let Some(run) = restored.get() {
-            hero.height = run.0;
-        }
+    pub(super) fn player(restored: Restored<'_, Run>) -> impl Spawn {
+        (Transform2d::at(
+            0,
+            restored.get().map_or(Num::ZERO, |run| run.0),
+        ),)
     }
 }
 
@@ -86,13 +87,15 @@ fn game() -> Result<TestGame> {
         .scene(|scene: &mut Scene<rules::Playing>| {
             scene.accepts::<rules::Playing>();
             scene.rules(rules::draw);
-            scene.on_enter(rules::resume);
+            scene.players().spawn(rules::player);
             scene.each_frame(menu);
         })
         .test()
 }
 
 fn hero(game: &mut TestGame, height: i32, allowed: bool, request: bool) -> Result {
+    let player = game.character(Player::FIRST)?;
+    game.set(player, Transform2d::at(0, height))?;
     game.run(move |mut hero: ResMut<'_, Hero>| {
         hero.height = height;
         hero.allowed = allowed;
@@ -152,7 +155,11 @@ fn menu_save_and_its_condition_cannot_change_the_committed_world() -> Result {
         Loaded::Ready(captured.clone())
     );
     game.restore(rules::Playing, captured)?;
-    assert_eq!(game.resource::<Hero>()?.height, 19);
+    assert_eq!(
+        game.get::<Transform2d>(game.character(Player::FIRST)?)?
+            .position,
+        vec2(0, 19)
+    );
     Ok(())
 }
 
@@ -175,7 +182,7 @@ fn the_rule_capture_reads_the_committed_tick_and_only_its_type() -> Result {
     let Loaded::Ready(run) = game.slot::<rules::Run>(Slot::AUTO) else {
         panic!("no run")
     };
-    assert_eq!(run.0, 27);
+    assert_eq!(run.0, num(27.0));
     assert_eq!(game.save::<rules::Run>()?, run);
     Ok(())
 }

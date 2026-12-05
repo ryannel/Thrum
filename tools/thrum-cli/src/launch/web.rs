@@ -454,7 +454,7 @@ fn receive_entry(
 
 fn bindgen_snippet(path: &str) -> bool {
     path.strip_prefix("/snippets/").is_some_and(|script| {
-        script.ends_with(".js")
+        Path::new(script).extension().is_some_and(|ext| ext == "js")
             && !script.contains('%')
             && !script.contains('\\')
             && script

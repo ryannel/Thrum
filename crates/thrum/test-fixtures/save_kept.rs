@@ -39,6 +39,12 @@ fn simple_relics(keep: Keep<'_>) -> OldRelics {
     }
 }
 
+fn capture_relics(keep: Keep<'_>) -> Relics {
+    Relics {
+        relics: keep.all(GEM),
+    }
+}
+
 fn resume_relics(mut entities: Entities<'_>, restored: Restored<'_, Relics>) {
     if let Some(value) = restored.get() {
         entities.respawn(value);
@@ -67,6 +73,7 @@ fn incompatible_prefab_names() -> Result {
         prefabs(
             Game::new("Relics")
                 .save(simple_relics)
+                .save(capture_relics)
                 .scene(|scene: &mut Scene<Room>| {
                     scene.accepts::<Room>();
                     scene.on_enter(resume_relics);
@@ -95,6 +102,11 @@ fn incompatible_prefab_names() -> Result {
         panic!("the conversion must rename the old gem");
     };
     renamed.restore(Room, converted)?;
+    assert!(
+        !matches!(renamed.save_status(Slot::AUTO), SaveStatus::Failed(_)),
+        "{:?}",
+        renamed.save_status(Slot::AUTO)
+    );
     let positions = renamed
         .run(|gems: Query<'_, &Transform2d, With<Gem>>| gems.iter().copied().collect::<Vec<_>>())?;
     assert_eq!(positions, [Transform2d::at(4, 7)]);
