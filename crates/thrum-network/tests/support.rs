@@ -424,9 +424,9 @@ impl Match {
         settings: Settings,
         profile: Profile,
     ) -> Self {
-        let mut fixture = Self {
-            memory: Memory::new(profile, condition).expect("valid carrier"),
-            host: Host::new(
+        let mut fixture = Self::from_host(
+            Memory::new(profile, condition).expect("valid carrier"),
+            Host::new(
                 Game::new(10, Rule::Add, fail_at, if padded { 192 } else { 0 }, true),
                 Codec,
                 settings,
@@ -436,15 +436,24 @@ impl Match {
                 0,
             )
             .expect("valid host"),
-            clients: Vec::new(),
-            links: Vec::new(),
-            now: 0,
             settings,
-        };
+        );
         for _ in 0..clients {
             fixture.add(Rule::Add, thrum_network::session::PROTOCOL);
         }
         fixture
+    }
+
+    /// Form an empty lobby around a preconfigured host.
+    pub fn from_host(memory: Memory, host: Host<Game, Codec>, settings: Settings) -> Self {
+        Self {
+            memory,
+            host,
+            clients: Vec::new(),
+            links: Vec::new(),
+            now: 0,
+            settings,
+        }
     }
 
     /// Offer a new client with its own world.

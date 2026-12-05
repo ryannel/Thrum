@@ -197,6 +197,7 @@ pub struct Host<W: World, Codec> {
     id: [u8; 16],
     seed: u64,
     local: bool,
+    player_limit: usize,
     state: HostState,
     next: u64,
     epoch: u64,
@@ -219,7 +220,7 @@ pub struct Host<W: World, Codec> {
 }
 
 impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
-    /// Build an authority with optional local slot zero.
+    /// Build an authority with all four slots eligible and optional local slot zero.
     ///
     /// # Errors
     /// Invalid settings or a zero match identity.
@@ -235,7 +236,31 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         local: bool,
         now: u64,
     ) -> Result<Self, SessionError> {
-        if !settings.valid() || id == [0; 16] {
+        Self::with_player_limit(world, codec, settings, id, seed, local, now, SLOTS)
+    }
+
+    /// Build an authority with an immutable player limit of one to four.
+    ///
+    /// Only the first `player_limit` slots are eligible. On a listen host, the
+    /// local player occupies slot zero and counts toward the limit. The limit
+    /// does not change match settings, the wire format or the transport link cap.
+    ///
+    /// # Errors
+    /// Invalid settings, a zero match identity or a player limit outside `1..=SLOTS`.
+    ///
+    /// # Panics
+    /// The fixed player slot bindings are invalid.
+    pub fn with_player_limit(
+        world: W,
+        codec: Codec,
+        settings: Settings,
+        id: [u8; 16],
+        seed: u64,
+        local: bool,
+        now: u64,
+        player_limit: usize,
+    ) -> Result<Self, SessionError> {
+        if !settings.valid() || id == [0; 16] || !(1..=SLOTS).contains(&player_limit) {
             return Err(SessionError::Settings);
         }
         let bindings: [_; SLOTS] = std::array::from_fn(|slot| binding(slot, MATCH_EPOCH));
@@ -254,6 +279,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             id,
             seed,
             local,
+            player_limit,
             state: HostState::Lobby,
             next: now,
             epoch: MATCH_EPOCH,
@@ -824,21 +850,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
 
     fn hello(&mut self, peer: &mut Peer<W::Action>, now: u64, bytes: &[u8]) -> Option<()> {
         let (protocol, identity, token) = wire::read_hello(bytes)?;
-        let returning = self.owners.iter().enumerate().position(|(slot, owner)| {
-            matches!(*owner, Slot::Away { token: credential, returning: false, until }
-                if Some(credential) == token && self.world.tick() < until && (self.roster.away | self.events.away) & (1 << slot) != 0)
-        });
-        let free = self
-            .owners
-            .iter()
-            .position(|owner| matches!(owner, Slot::Free));
         let refusal = if protocol != PROTOCOL {
             Some(Refusal::Protocol)
         } else if identity != self.world.identity().0 {
             Some(Refusal::RuleSet)
-        } else if (returning.is_none() && free.is_none())
-            || matches!(self.state, HostState::Ended(_))
-        {
+        } else if matches!(self.state, HostState::Ended(_)) {
             Some(Refusal::Full)
         } else {
             None
@@ -847,7 +863,19 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             peer.terminal(Some(reason as u8), now, self.settings);
             return Some(());
         }
-        let slot = returning.or(free)?;
+        let returning = self.owners.iter().enumerate().position(|(slot, owner)| {
+            matches!(*owner, Slot::Away { token: credential, returning: false, until }
+                if Some(credential) == token && self.world.tick() < until && (self.roster.away | self.events.away) & (1 << slot) != 0)
+        });
+        let slot = returning.or_else(|| {
+            self.owners[..self.player_limit]
+                .iter()
+                .position(|owner| matches!(owner, Slot::Free))
+        });
+        let Some(slot) = slot else {
+            peer.terminal(Some(Refusal::Full as u8), now, self.settings);
+            return Some(());
+        };
         if let Slot::Away { token, until, .. } = self.owners[slot] {
             self.owners[slot] = Slot::Away {
                 token,

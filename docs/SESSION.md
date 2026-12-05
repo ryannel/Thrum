@@ -72,7 +72,11 @@ ticks of history and returns to the confirmed character when that span is exhaus
    the Wasm client. On the Mac start a `thrum_transport::native::Host` with the bind address and transport `Profile`. Construct
    a `thrum_network::session::Host` with the seeded world, action codec, `Settings`, a fresh nonzero match ID,
    seed and current monotonic time in microseconds. Pass `false` for a headless host. For a listen host, pass
-   `true` to reserve slot zero and submit its frames with `Host::stage_local`.
+   `true` to reserve slot zero and submit its frames with `Host::stage_local`. `Host::new` allows four players.
+   To set a game's limit, use `Host::with_player_limit` with a final argument from one to four. A listen
+   host's local player counts toward that limit. Pending joins and players away within grace also hold their
+   slots. A new player receives `Refusal::Full` when no eligible slot is free. A player with a valid returning
+   token can still reclaim their slot. The player limit does not change the transport link cap.
 2. Poll the transport host's `ticket()` and share its text with your players. Anyone with the ticket, a
    matching build, network access and a free slot can join. The ticket pins the host's certificate. The session
    supplies no accounts or passwords. Feed each accepted `Link` into `Host::connect`.
