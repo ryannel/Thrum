@@ -692,10 +692,6 @@ impl Layer {
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "layer dimensions and the refresh stride are representable in f32"
-)]
 fn weather_history_current(weather_delta: f64, stride: u32) -> bool {
     // At 1x a retained sample is normally only a few hundredths of a
     // weather second old. During a lapse the same refresh lattice can
@@ -704,6 +700,10 @@ fn weather_history_current(weather_delta: f64, stride: u32) -> bool {
     weather_delta.abs() * f64::from((stride * stride).saturating_sub(1)) <= 0.75
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "layer dimensions and the refresh stride are representable in f32"
+)]
 fn view_crosses_refresh_block(
     inverse_raster: Mat4,
     previous_raster: Mat4,
