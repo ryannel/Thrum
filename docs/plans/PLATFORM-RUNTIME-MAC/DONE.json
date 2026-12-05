@@ -261,8 +261,8 @@
           "check": "python3 scripts/check_background_windows.py launchers",
           "lock": "chrome",
           "ask": "Do the observed child arguments, environments and window receipts cover direct builder launches through the wrapper, standalone checks and captures, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe F1 opening the tools page and a click response? Do the operator instructions show background launch, explicit screen selection and physical-panel qualification, with the original proof assertions preserved?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/launchers-combined.json",
           "verdict": "",
           "review": ""
         },
@@ -295,7 +295,7 @@
           "target": "mac-metal",
           "check": "python3 scripts/check_background_windows.py unavailable",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/unavailable/20261205-142155/result.json",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/unavailable/20261205-144407/result.json",
           "verdict": "",
           "review": ""
         }

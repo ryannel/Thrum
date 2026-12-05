@@ -259,3 +259,7 @@ loss after the present call. Times are relative to the measured arm's start.
   built-in panel cover. The exposed match checked all 3,600 committed ticks per peer and 120 equal
   digest pairs. The virtual-display runs do not qualify physical cadence.
   [WP6 proof index](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/README.md)
+- WP6 launcher proof. The SDK watch replacement and MCP session used the same temporary screen.
+  The headless tools page reacted to F1 and a CDP click. Separate clean window-check and window-only
+  capture commands each allocated and released their own screen and retained checked outputs.
+  The eligibility preflight rejected the virtual ID without opening a recording.
