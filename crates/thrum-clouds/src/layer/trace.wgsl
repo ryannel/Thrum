@@ -180,17 +180,24 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                             diffuse = vec3(diffuse.xy + vec2(fog_depth), diffuse.z);
                         }
                     }
-                    let vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
+                    var vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
+                    if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
+                        // The slanted Sun ray can escape beneath a crown even
+                        // when the shoulder is sheltered from the rest of the
+                        // upper hemisphere. Use actual keyed material above
+                        // the sample to limit fill, leaving direct beam alone.
+                        let daylight = smoothstep(0.28, 0.65, mapping.path_border.y);
+                        let weight = daylight * (1.0 - smoothstep(14000.0, 24500.0, at));
+                        if weight > 0.0 {
+                            let above = cloud_coarse_column(point + vec3(0.0, 245.0, 0.0),
+                                max(material_footprint, 95.0)).x;
+                            let shelter = 1.0 - exp(-90.0 * above);
+                            vertical.x += weight * 3.0 * shelter;
+                            diffuse.z *= 1.0 - weight * (0.13 + 0.45 * shelter);
+                        }
+                    }
                     var source=cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
                         vertical,light_angles,at,transmission);
-                    if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
-                        // A concave shoulder loses more of its hemispheric
-                        // fill at high Sun than an exposed crown. Keep this
-                        // on the same Sun path, not a second shadow product.
-                        let daylight = smoothstep(0.28, 0.65, mapping.path_border.y);
-                        let open = exp(-0.095 * sun_depths.x);
-                        source *= mix(1.0, mix(0.70, 0.86, open), daylight);
-                    }
                     if bank>0.0 && placed.x==0.0 && sunlit {
                         source=cloud_bank_light(source,solar,point,upper_sigma,at,footprint,sun_depths.x,sun_alignment,bank);
                     }
