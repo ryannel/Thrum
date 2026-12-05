@@ -11,6 +11,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 TARGETS = ("mac-metal", "chrome-webgpu")
@@ -135,8 +136,16 @@ def floor_height(x, z):
     shoulder = 2.4 * (1 - math.exp(-((x - bend) / 5.3) ** 2))
     far_bank = 4.2 * math.exp(-((z + 32) / 12) ** 2)
     texture = 0.14 * math.sin(x * 1.1 + z * 0.6) + 0.1 * math.cos(z * 1.8 - x * 0.7)
-    return min(rim, 1) * (bed + shoulder + far_bank) + min(abs(z+1) / 3, 1) * texture * min(
-        max(abs(x) - 3.8, -z - 1.8, z - 1.5, 0), 1)
+    rough = min(max(abs(x) - 3.8, -z - 1.8, z - 1.5, 0), 1)
+    relief = 0.035 * math.sin(5.1*x + 4.7*z) * math.cos(8.7*z - 3.1*x)
+    return min(rim, 1) * (bed + shoulder + far_bank) + rough * (texture + relief)
+
+
+def up_normal(x, z):
+    dx = (floor_height(x + 0.01, z) - floor_height(x - 0.01, z)) / 0.02
+    dz = (floor_height(x, z + 0.01) - floor_height(x, z - 0.01)) / 0.02
+    length = math.sqrt(dx*dx + dz*dz + 1)
+    return (-dx/length, 1/length, -dz/length)
 
 
 def floor(source, tile_m):
@@ -148,11 +157,8 @@ def floor(source, tile_m):
         for i in range(nx):
             x = x0 + i * step
             h = floor_height(x, z)
-            dx = (floor_height(x + 0.01, z) - floor_height(x - 0.01, z)) / 0.02
-            dz = (floor_height(x, z + 0.01) - floor_height(x, z - 0.01)) / 0.02
-            length = math.sqrt(dx*dx + dz*dz + 1)
             positions.append((x, h, z))
-            normals.append((-dx/length, 1/length, -dz/length))
+            normals.append(up_normal(x, z))
             uv.append((x/tile_m, -z/tile_m))
             a = j * nx + i
             if i + 1 < nx and j + 1 < nz:
@@ -205,6 +211,103 @@ def stand_context(source):
     return mesh(source, "bank-stand-context", positions, normals, uv, indices)
 
 
+def ground_patch(source, name, scale, patches, phase):
+    """Irregular tapering deposits of moss or exposed gravel above the same bed."""
+    positions, normals, uv, indices = [], [], [], []
+    sides, rings = 28, 8
+    for px, pz, rx, rz, rise in patches:
+        origin = len(positions)
+        for ring in range(rings+1):
+            t = max(ring, .02) / rings
+            for side in range(sides):
+                a = math.tau * side / sides
+                contour = 1 + .16*math.cos(3*a+phase) + .11*math.sin(5*a+2*phase)
+                x = px + t*rx*contour*math.cos(a)
+                z = pz + t*rz*contour*math.sin(a)
+                # Rim sinks into the soil rather than sitting on top of it.
+                y = floor_height(x,z) + rise * (1-t*t) - .035 * t**4
+                positions.append((x,y,z))
+                normals.append(up_normal(x,z))
+                uv.append((x/scale, -z/scale))
+        for ring in range(rings):
+            for side in range(sides):
+                a = origin + ring*sides + side
+                b = origin + ring*sides + (side+1) % sides
+                indices.extend((v,) for v in (a, b, a+sides, b, b+sides, a+sides))
+        phase += 1.7
+    return mesh(source, name, positions, normals, uv, indices)
+
+
+def ground_cover(source):
+    """Small clumps of compound fronds and fine grasses, in the audition only."""
+    rng = random.Random(231)
+    positions, normals, uv, indices = [], [], [], []
+
+    def leaf(a, b, width, colour):
+        x, y, z = a
+        dx, dz = b[0]-x, b[2]-z
+        length = max(math.hypot(dx,dz), .001)
+        wx, wz = -dz*width/length, dx*width/length
+        m = [(k+l)/2 for k,l in zip(a,b)]
+        corners = [a, (m[0]+wx,m[1],m[2]+wz), b, (m[0]-wx,m[1],m[2]-wz)]
+        start = len(positions)
+        positions.extend((*corners, (m[0],m[1]+width*.22,m[2])))
+        normals.extend([(0,1,0)]*5)
+        uv.extend([((colour+.5)/8,.5)]*5)
+        for j in range(4):
+            i, k, c = start+j, start+(j+1)%4, start+4
+            indices.extend((v,) for v in (i,k,c,i,c,k))
+
+    ferns = [(-3.75,1.25),(-3.15,-1.62),(-2.78,-1.78),(-2.98,-2.16),
+             (-.54,-2.18),(.05,-2.58),(2.62,-1.66),(3.10,-1.82),
+             (3.57,-1.98),(3.95,.28),(4.13,.14),(4.46,-3.6),(-2.2,-4.88)]
+    for x,z in ferns:
+        base = floor_height(x,z)
+        size = rng.uniform(.26,.64)
+        phase = rng.uniform(0,math.tau)
+        for j in range(rng.randrange(5,9)):
+            a = phase + 2.4*j
+            dx, dz = math.cos(a), math.sin(a)
+            length = size * rng.uniform(.5,1.15)
+            height = length * rng.uniform(.46,.79)
+            colour = rng.randrange(3)
+            for k in range(1,11):
+                t = k/11
+                y = base + height*math.sin(t*1.95)
+                sx, sz = x+dx*t*length, z+dz*t*length
+                w = (.22+.20*math.sin(t*math.pi)) * length * (1-t)**.65
+                for sign in (-1,1):
+                    end = (sx+dx*w*.44+dz*sign*w, y+w*.24, sz+dz*w*.44-dx*sign*w)
+                    leaf((sx,y,sz),end,w*.22,colour)
+            leaf((x+dx*.87*length,base+height*.99,z+dz*.87*length),
+                 (x+dx*length,base+height*.93,z+dz*length),length*.027,colour)
+    tufts = [(-3.4,.85),(-3.5,1.14),(-3.3,-1.7),(-1.3,-2.6),(-.8,-3.5),
+             (.4,-1.15),(1.05,-1.32),(2.65,-1.24),(2.77,-1.48),
+             (3.8,-.25),(3.62,.45),(4.25,.25),(-2.76,-4.0),(2.9,-4.15)]
+    for px,pz in tufts:
+        for _ in range(rng.randrange(15,27)):
+            x, z = px + rng.uniform(-.24,.24), pz + rng.uniform(-.18,.18)
+            y = floor_height(x,z)
+            angle, length = rng.uniform(0,math.tau), rng.uniform(.065,.24)
+            dx, dz = math.cos(angle),math.sin(angle)
+            mid = (x+dx*length*.38,y+length*.63,z+dz*length*.38)
+            end = (x+dx*length*.83,y+length*.83,z+dz*length*.83)
+            pigment = rng.randrange(3,8)
+            leaf((x,y,z),mid,rng.uniform(.003,.008),pigment)
+            leaf(mid,end,rng.uniform(.003,.007),pigment)
+
+    # Tile-friendly tiny opaque palette. Each leaf holds one pigment.
+    colours = bytes((57,81,39, 67,89,44, 75,93,42, 84,89,42,
+                     102,108,58, 122,105,66, 104,89,53, 141,121,73))
+    def chunk(tag, data):
+        return struct.pack(">I",len(data)) + tag + data + struct.pack(">I",zlib.crc32(tag+data))
+    (source / "ground-cover-colour.png").write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR",struct.pack(">IIBBBBB",8,4,8,2,0,0,0))
+        + chunk(b"IDAT",zlib.compress((b"\0"+colours)*4)) + chunk(b"IEND",b""))
+    return mesh(source, "bank-ground-cover", positions, normals, uv, indices)
+
+
 def author(paths, source, recipe):
     blob = paths["rock_mesh"].read_bytes()
     size, tag = struct.unpack_from("<I4s", blob, 12)
@@ -218,17 +321,38 @@ def author(paths, source, recipe):
     stats = {
         "floor": floor(source, recipe["floor_tile_m"]),
         "audition_stand": stand_context(source),
+        "audition_ground_cover": ground_cover(source),
+        "moss": ground_patch(source, "bank-moss", .45, [
+            (-3.27,-1.76,.74,.72,.07), (-2.47,-2.01,.70,.41,.05),
+            (-2.30,-1.55,.65,.35,.04), (-.50,-2.82,.81,.65,.06),
+            (.45,-1.24,.62,.48,.052), (2.70,-1.42,.97,.72,.08),
+            (3.7,-.47,.69,.76,.062), (3.4,.44,.55,.37,.056),
+            (1.39,-.31,.43,.28,.041), (2.15,-.52,.62,.35,.047),
+            (-3.84,.90,.77,.48,.074), (-4.2,-3.3,1.2,.88,.12),
+            (4.4,-3.47,1.52,1.04,.105), (-2.65,-6.14,1.27,.85,.132),
+            (3.66,-7.2,1.87,1.33,.16), (.47,-11.6,1.05,.74,.12),
+        ], .13),
+        "gravel": ground_patch(source, "bank-gravel", 1.3, [
+            (-3.30,-5.7,1.97,1.77,.066), (-3.73,-7.7,1.47,2.01,.068),
+            (-4.15,-10.0,1.67,2.55,.106), (-4.31,-13.7,1.27,2.92,.17),
+            (-4.05,-17.4,1.46,2.94,.18), (-3.37,-20.4,1.58,2.67,.16),
+            (-2.63,-23.1,1.27,2.71,.15), (-1.84,-25.5,1.00,2.67,.15),
+            (-3.23,-4.08,1.27,1.12,.071), (-2.58,-3.30,.93,.91,.048),
+            (-1.70,-2.6,.69,.46,.042), (-.64,1.36,.63,.36,.065),
+            (.08,1.52,.69,.41,.067), (.63,1.3,.48,.24,.051),
+            (1.74,-.45,.82,.39,.062),
+        ], .44),
         "rock": prop(source, "bank-rock", rock, blob[start+8:start+8+length],
                      ((1, 0, 0), (0, 1, 0), (0, 0, 1)), recipe["rock_seating_m"]),
         "deadwood": prop(source, "bank-deadwood", wood, paths["deadwood_buffer"].read_bytes(),
                          matrix, recipe["deadwood_seating_m"]),
     }
-    for role in ("floor", "rock", "deadwood"):
+    for role in ("floor", "rock", "deadwood", "moss", "gravel"):
         for channel in ("colour", "normal"):
             suffix = ".linear" if channel == "normal" else ""
             original = paths[f"{role}_{channel}"]
             name = f"{role}-{channel}{suffix}"
-            if role == "floor":
+            if role not in ("rock", "deadwood"):
                 shutil.copyfile(original, source / f"{name}.jpg")
             else:
                 subprocess.run(["ffmpeg", "-v", "error", "-f", "image2", "-c:v", "mjpeg",

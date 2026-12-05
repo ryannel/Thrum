@@ -189,6 +189,81 @@
         "metallicFactor": 0,
         "roughnessFactor": 0.93
       }
+    },
+    {
+      "mesh": "bank-moss.gltf",
+      "texture": "moss-colour",
+      "detail_normal": "moss-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.62,
+          0.65,
+          0.59,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.95
+      }
+    },
+    {
+      "mesh": "bank-gravel.gltf",
+      "texture": "gravel-colour",
+      "detail_normal": "gravel-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.5,
+          0.54,
+          0.56,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.68
+      }
+    },
+    {
+      "mesh": "bank-ground-cover.gltf",
+      "texture": "ground-cover-colour",
+      "detail_normal": null,
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91
+      }
     }
   ]
 }

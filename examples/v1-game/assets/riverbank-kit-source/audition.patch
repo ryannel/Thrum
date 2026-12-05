@@ -32,8 +32,29 @@ index d940b48f4..5cfa2971e 100644
          placement.transform = [
              [self.scale[0], 0.0, 0.0, 0.0],
              [0.0, self.scale[1], 0.0, 0.0],
+diff --git a/examples/v1-game/web/capture.mjs b/examples/v1-game/web/capture.mjs
+index 6e645e866..8237b07ee 100644
+--- a/examples/v1-game/web/capture.mjs
++++ b/examples/v1-game/web/capture.mjs
+@@ -30,12 +30,13 @@ const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
+ const clouds = query.get('clouds') ?? 'off';
+ const cloudView = query.has('cloud-view');
+ const cloudSpool = cloudView && clouds === 'world-light-local-volumes' && mode === 'realtime';
++const riverbank = query.has('riverbank');
+ const configuredExportSlots = Number(query.get('export-slots'));
+ const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
+-const exportSlots = (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
++const exportSlots = (riverbank || governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
+ const useUploadWorker = mode === 'realtime' && control === 'ordinary' &&
+-  (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off');
+-const useAnimationFrame = (governed || scene === 'exit' || atmosphereMotion || chartProof || clouds !== 'off') && mode === 'realtime' &&
++  (riverbank || governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off');
++const useAnimationFrame = (riverbank || governed || scene === 'exit' || atmosphereMotion || chartProof || clouds !== 'off') && mode === 'realtime' &&
+   (control === 'ordinary' || control === 'off');
+ if (!['day', 'night', 'noon', 'exit', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(scene)) throw new Error('Unknown route scene');
+ if (!['sdr', 'scene-linear'].includes(source)) throw new Error('Unknown capture source');
 diff --git a/scripts/capture_v1_browser.mjs b/scripts/capture_v1_browser.mjs
-index 02e089ab4..c573db92a 100644
+index 02e089ab4..e1f8c8967 100644
 --- a/scripts/capture_v1_browser.mjs
 +++ b/scripts/capture_v1_browser.mjs
 @@ -17,6 +17,7 @@ const compress = promisify(gzip);
@@ -44,6 +65,33 @@ index 02e089ab4..c573db92a 100644
  args.governor = 'off';
  args.clouds = 'off';
  args['cloud-view'] = '';
+@@ -115,7 +116,7 @@ if (!['off','checkpoint','scrub','ground-pan','cost'].includes(args.atmosphere)
+        args.control !== (args.atmosphere === 'cost' ? 'off' : 'ordinary') ||
+        args.mode !== (['checkpoint','cost'].includes(args.atmosphere) ? 'fixed' : 'realtime')))) throw new Error('Invalid atmosphere capture options');
+ if (!['off', 'on'].includes(args['retain-raw']) || (args['retain-raw'] === 'on' &&
+-    ((args.scene !== 'exit' && args.atmosphere === 'off' && chartTake === 'off') ||
++    ((!args['riverbank-store'] && args.scene !== 'exit' && args.atmosphere === 'off' && chartTake === 'off') ||
+       args.mode !== 'realtime' || args.control !== 'ordinary'))) throw new Error('Raw retention requires a realtime exit or atmosphere capture');
+ const output = path.resolve(args.output);
+ const tmp = await fs.realpath('tmp');
+@@ -183,7 +184,7 @@ const route = JSON.parse(captureRoute ?? files.movingRoute);
+ const extent = spriteField ? [1920, 1080] : cloudView ? JSON.parse(cloudView).extent : route.render_extent;
+ const frameBytes = extent[0] * extent[1] * (args.source === 'scene-linear' ? 8 : 4);
+ const spoolRaw = !cloudSpool && args.mode === 'realtime' && args.control === 'ordinary' &&
+-  (governed || args.scene === 'exit' || args.witness !== 'off' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off');
++  (args['riverbank-store'] || governed || args.scene === 'exit' || args.witness !== 'off' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off');
+ const manifest = { complete: false, target: 'chrome-webgpu', source: args.source, scene: args.scene, reconstruction: args.reconstruction, witness: args.witness, diagnostic_clouds: args['diagnostic-clouds'], overlay: args.overlay, mode: args.mode, control: args.control, records: [], export_peak: 0, export_working_byte_cap: 32 * frameBytes, output_allowance: 16 * 1024 ** 3,
+   source_revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), dirty_diff_sha256: sha(execFileSync('git', ['diff', 'HEAD'])),
+   route_file: args['route-file'] || null, route_sha256: sha(captureRoute ?? files.movingRoute),
+@@ -192,7 +193,7 @@ if (downloadSpool || args.scene === 'exit' || spoolRaw) {
+   manifest.record_limit = cloudMotion ? 4096
+     : spriteField || args.scene === 'exit' || args.clouds !== 'off' ? 1800
+     : chartTake === 'fast' ? 1440
+-    : governed || args.atmosphere !== 'off' || chartTake !== 'off' ? 1024
++    : args['riverbank-store'] || governed || args.atmosphere !== 'off' || chartTake !== 'off' ? 1024
+     : 270;
+   // A suspended request still owns its image. Give the 720p motion take a
+   // bounded backlog without increasing the larger or fixed capture profiles.
 @@ -232,7 +233,26 @@ try {
      }));
    }
@@ -87,6 +135,24 @@ index 02e089ab4..c573db92a 100644
      const head = await cookedHead(output);
      if (head.root !== route.cooked_root || head.generation !== route.cooked_generation) throw new Error(`Cooked root mismatch ${JSON.stringify(head)}`);
      manifest.cooked = head;
+@@ -305,7 +330,7 @@ try {
+   await cdp.call('Page.enable', {}, sessionId);
+   if (args['wasm-receipt'] === 'on') await installWasmReceipt(cdp, sessionId);
+   if (downloadSpool) await cdp.call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
+-  const completionSignal = (spriteField || args.scene === 'exit' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off') && args.mode === 'realtime' &&
++  const completionSignal = (args['riverbank-store'] || spriteField || args.scene === 'exit' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off') && args.mode === 'realtime' &&
+     (args.control === 'ordinary' || args.control === 'off');
+   if (spriteSheets) await cdp.call('Network.enable', {}, sessionId);
+   let captureDone = false;
+@@ -338,7 +363,7 @@ try {
+   const costQuery = frameCost === 'off' ? '' : `&frame-cost=${frameCost}`;
+   const cullingQuery = args.culling === 'default' ? '' : `&culling=${args.culling}`;
+   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
+-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}${solarQuery}` }, sessionId);
++  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}${solarQuery}${args['riverbank-store'] ? '&riverbank' : ''}` }, sessionId);
+   let destroyed = false;
+   const record = await waitFor(async () => {
+     if (completionSignal && !captureDone) return undefined;
 @@ -566,6 +591,10 @@ finally {
          await Promise.all(pending);
          await rawSpool?.close();

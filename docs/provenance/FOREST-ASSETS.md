@@ -39,7 +39,8 @@ qualification. The two crowns are not a full far-view family.
 
 ## Riverbank kit
 
-WP1 uses three [CC0 1.0 scans from Poly Haven](https://polyhaven.com/license). Credit is recorded
+WP1 uses [CC0 1.0 scans from Poly Haven](https://polyhaven.com/license) and
+[ambientCG](https://docs.ambientcg.com/license/). Credit is recorded
 here but is not a condition of redistribution. The selected derivatives and their dependencies may be
 used in Thrum and in the local native and web forest showcase packages. This is a staged delivery,
 not a public deployment or an edit to the external showcase manifest.
@@ -48,17 +49,22 @@ not a public deployment or an edit to the external showcase manifest.
 | --- | --- | --- |
 | Forest floor | [Forest Ground 03](https://polyhaven.com/a/forrest_ground_03), Rob Tuytel | Exact 2K diffuse and GL normal in `factory/environments/forest-floor/source`. The audition's metres-based UVs preserve the scan's 2 m scale. |
 | Rock | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), Kless Gyzen | The library's selected `mossy-rock-a` LOD and two maps under `game/public/models/environments/ground-cover`, with its source scan under `factory/environments/ground-cover/source/rock_moss_set_01`. WP1 retains the selection's positions, normals and UVs, except for seating its pivot 0.07 m deeper. |
-| Deadwood | [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Jenelle van Heerden (photography) and Rico Cilliers (processing) | The retained original scan, buffer and 2K diffuse/GL normal under `factory/environments/clearing-deadwood/source/scan`. The library's support orientation comes from `clearing-deadwood/recipes/rest.json`. WP1 centres the horizontal footprint, keeps the full scan selected for the close view and bakes 0.12 m of soil seating into the contact plane, not the placement. Species is unspecified. |
+| Deadwood | [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Jenelle van Heerden (photography) and Rico Cilliers (processing) | The retained original scan, buffer and 2K diffuse/GL normal under `factory/environments/clearing-deadwood/source/scan`. The library's support orientation comes from `clearing-deadwood/recipes/rest.json`. WP1 centres the horizontal footprint, keeps the full scan selected for the close view and bakes 0.15 m of soil seating into the contact plane, not the placement. Species is unspecified. |
+| Moss in floor transitions | [Moss 001](https://ambientcg.com/a/Moss001), ambientCG | Original colour and GL normal under `factory/environments/forest-floor/source/moss_001`. The audition preserves the 0.45 m tile. |
+| Exposed gravel in the channel and bank pockets | [Brown Mud Rocks 01](https://polyhaven.com/a/brown_mud_rocks_01), Rob Tuytel | Original colour and GL normal under `factory/environments/forest-floor/source/brown_mud_rocks_01`. The audition preserves the 1.3 m tile. |
 
 [The exact input closure](../../examples/v1-game/assets/riverbank-kit-source/kit.json) records every
 dependency's local path, byte length, hash and rights. The retained library at
 `/Users/ryannel/Workspace/asset-library` is the declared local recovery store. The retained bytes, not a
 fresh vendor download or an unverified remote copy of the library, are the recovery source. The Thrum-owned
-bank audition terrain and restore recipe are in Git under the repository licence. No Tripo tasks, purchased
+bank audition terrain, bare trunks, fronds, coarse cover and restore recipe are in Git under the repository licence.
+The backdrop trunks sample the licensed deadwood texture, with no other art dependencies. No Tripo tasks, purchased
 inputs or Broadsides code were used.
 
 The restore tool packages a glTF mesh and standalone colour/linear normal textures per surface for
-`thrum-cook`. The runtime binds the existing cooked detail-normal path. The audition uses the source
+`thrum-cook`. The two prop texture pairs are area-reduced to 1024 px with FFmpeg 9.0.2.
+The recorded cook used Python 3.15.2 and the locked release cooker at recipe revision 3.
+The runtime binds the existing cooked detail-normal path. The audition uses the source
 recipes' measured mean roughness factors, not per-texel roughness maps. The floor repeats in physical scale.
 Both props are authored at unit size in metres with +Y up and the intended ground plane at local Y = 0.
 [Restore, product pins and target replay](../../examples/v1-game/assets/riverbank-kit-source/README.md).

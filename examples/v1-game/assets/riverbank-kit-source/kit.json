@@ -5,7 +5,7 @@
   "contact_plane_local_y_m": 0,
   "floor_tile_m": 2.0,
   "rock_seating_m": 0.07,
-  "deadwood_seating_m": 0.12,
+  "deadwood_seating_m": 0.15,
   "inputs": {
     "floor_colour": {
       "path": "factory/environments/forest-floor/source/forrest_ground_03_diff_2k.jpg",
@@ -95,6 +95,42 @@
       "identity": {
         "bytes": 4920531,
         "sha256": "c01134451c6610e3c9225f16d8da2080b0eaba4df137e2bf1a7980d7ce417f35"
+      }
+    },
+    "moss_colour": {
+      "path": "factory/environments/forest-floor/source/moss_001/Moss001_1K-JPG_Color.jpg",
+      "asset": "Moss001",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 1982728,
+        "sha256": "cbea8a60833b60f8bdc3073e48ba9d3963efe35dc5cca9c4d47a5a6874c6f898"
+      }
+    },
+    "moss_normal": {
+      "path": "factory/environments/forest-floor/source/moss_001/Moss001_1K-JPG_NormalGL.jpg",
+      "asset": "Moss001",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 2575139,
+        "sha256": "007cc53876eeca3a522d84e99a9495584fc15ce7e21f8b0e24dd266f2f7e591a"
+      }
+    },
+    "gravel_colour": {
+      "path": "factory/environments/forest-floor/source/brown_mud_rocks_01/brown_mud_rocks_01_diff_1k.jpg",
+      "asset": "brown_mud_rocks_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 887215,
+        "sha256": "805675195f875f75b8f34410d8ead8b75c25643cdb2c0a8b0936d0f2698cce8c"
+      }
+    },
+    "gravel_normal": {
+      "path": "factory/environments/forest-floor/source/brown_mud_rocks_01/brown_mud_rocks_01_nor_gl_1k.jpg",
+      "asset": "brown_mud_rocks_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 1400087,
+        "sha256": "755bb531b62b3395879d6df2aeb435d1c97104a0c61b6c0e50a428ce676af738"
       }
     }
   }

@@ -3,7 +3,8 @@
 This is FOREST-ASSETS WP1's recipe and exact delivery for the forest floor, a mossy rock and deadwood.
 The consumer contract is metres, +Y up, and the intended ground plane at local `y = 0`. Place both props
 at unit scale at the bank surface; do not use automatic lowest-vertex placement. Footprint geometry below
-the plane is intentional. The floor's scan covers 2 × 2 m per UV repeat. Each prop carries its own scan UVs.
+the plane is intentional. The retained floor scans cover 2 × 2 m for duff, 0.45 × 0.45 m for moss, and 1.3 × 1.3 m for gravel.
+Each prop carries its own scan UVs.
 
 [Provenance and recovery inputs](../../../../docs/provenance/FOREST-ASSETS.md#riverbank-kit) ·
 [Input byte pins](kit.json) · [Cooked delivery](delivery.json) · [Proof scene and materials](audition.json)
@@ -11,7 +12,7 @@ the plane is intentional. The floor's scan covers 2 × 2 m per UV repeat. Each p
 ## Restore a local delivery
 
 Run from the root with the owner's local asset library available. The runtime has no library dependency.
-The restore tool stages hash-checked inputs, rebuilds the meshes, and cooks into a fresh store. A strict restore
+With Python 3.15.2 and FFmpeg 9.0.2, the restore tool stages hash-checked inputs, rebuilds the meshes, and cooks into a fresh store. A strict restore
 refuses any difference from the selected source and cooked bytes. It binds the two target names in one atomic
 local selector only after validation. Existing accepted stores are never edited in place.
 
@@ -28,7 +29,8 @@ python3 "$kit/publication_proof.py" --library "$library" \
 Read `accepted.json` in the staging directory for the two exact target pins. Both targets use the same
 generation-one root containing the available texture profiles. Native Metal and Chrome resolve the profiles
 their devices support. The floor labels are `bank-floor`, `floor-colour` and `floor-normal`, with corresponding
-`bank-rock` and `bank-deadwood` meshes and material products. [The proof scene](audition.json) shows the
+`bank-rock` and `bank-deadwood` meshes and material products. The `bank-moss` and `bank-gravel`
+placements show the forest floor transitions. The stand and ground cover are proof context only. [The proof scene](audition.json) shows the
 binding and its constant roughness factors. TERRAIN owns the integrated bank, water and final ground composition.
 
 ## Repeat the submitted views
@@ -36,7 +38,7 @@ binding and its constant roughness factors. TERRAIN owns the integrated bank, wa
 The [audition patch](audition.patch) substitutes the asset recipe in the existing V1 cooked valley only for
 these builds. It also lets the existing Chrome T2 driver serve the already restored read-only store on localhost.
 It does not change ordinary checkout behavior, render passes or shaders. Apply it in a clean local worktree,
-then restore the two touched files when the audition is finished.
+then remove it when the audition is finished.
 
 ```sh
 git apply "$kit/audition.patch"
@@ -55,7 +57,7 @@ light=morning
 python3 "$ORCHESTRATE_SCRIPT" lock gpu -- python3 scripts/capture_v1_runtime.py \
   --case checkpoint --mode fixed --recipe portable --extent 1280 720 --overlay off \
   --params "$work/routes/$light.params.json" --store "$store" --output "$work/mac-$light-fixed"
-python3 "$ORCHESTRATE_SCRIPT" lock gpu -- python3 scripts/capture_v1_runtime.py \
+python3 "$ORCHESTRATE_SCRIPT" lock gpu -- env THRUM_CAPTURE_ENCODING=raw python3 scripts/capture_v1_runtime.py \
   --case route --mode realtime --recipe portable --extent 1280 720 \
   --params "$work/routes/$light.params.json" --route "$work/routes/$light.route.json" \
   --store "$store" --output "$work/mac-$light-realtime"
@@ -67,5 +69,5 @@ python3 "$ORCHESTRATE_SCRIPT" lock chrome -- node scripts/capture_v1_browser.mjs
 python3 scripts/package_v1_browser.py --output "$work/chrome-$light-$mode"
 ```
 
-Repeat the Chrome command with `mode=realtime`. Restore the audition with
+Repeat the Chrome command with `mode=realtime` and `--retain-raw on` to defer encoding until after capture. Restore the audition with
 `git apply -R "$kit/audition.patch"`.
