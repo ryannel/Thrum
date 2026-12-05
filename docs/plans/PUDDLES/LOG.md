@@ -379,3 +379,9 @@
   which is what fails `wet_provider_gpu`'s gale case on main. No item of WP7 changed.
   [Review](../../../.orchestrate/evidence/WATERS/design-review.md) ·
   [`WATERS` design](../WATERS/DESIGN.md#held-frames-repeat-wp33).
+
+- 2026-12-05 WP7 resumed after `WATERS` WP33. Recovered the controls, secondary reflections
+  and lent direct Sun from the unmerged WP7 branch. Mirror ranking now uses the interpolated
+  hollows heights already sent to the GPU, so the band plane does not race a filling puddle.
+  Rain in the air and its splashes, slanted rain, visible running runoff, rain that feeds
+  other water, tracks, and shade-dependent drying remain out of scope.
