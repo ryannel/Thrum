@@ -21,6 +21,8 @@ creation-counters = ["wgpu/counters", "dep:profiling"]
 test-support = []
 # Internal display candidate for the exit comparison. Off until reference review.
 sdr-highlight-detail = []
+# Internal exit candidate. Keep exact references on the registered selection.
+stationary-coverage = []
 
 [dependencies]
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }

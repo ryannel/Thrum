@@ -119,6 +119,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     var low = vec3(1e30);
     var high = vec3(-1e30);
     let centre = textureLoad(colour,p,0).rgb;
+    var lower_rgb = vec3(1e30);
+    var upper_rgb = vec3(-1e30);
+    var has_sky_tap = false;
     var source = vec3(0.0);
     var source_weight = 0.0;
     for (var y = -1; y <= 1; y++) {
@@ -127,6 +130,11 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let z = textureLoad(depth,at,0);
             if z > front { front = z; nearest = at; }
             let sample = textureLoad(colour,at,0).rgb;
+            if STATIONARY_COVERAGE != 0u {
+                lower_rgb = min(lower_rgb,sample);
+                upper_rgb = max(upper_rgb,sample);
+                has_sky_tap = has_sky_tap || z == 0.0;
+            }
             let offset = vec2<f32>(f32(x),f32(y))-params.jitter.xy-phase_offset;
             let filter_weight = reconstruction_filter(offset.x)*reconstruction_filter(offset.y);
             source += (sample-centre)*filter_weight;
@@ -139,6 +147,11 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // centre, including when disocclusion leaves no usable temporal history.
     // The view-volume shader substitutes this expression before compilation.
     let filtered = max(vec3(0.0),centre+source/source_weight);
+    // Keep the checkpoint's mixed sky/geometry ring guard on this selection.
+    var edge_filtered = filtered;
+    if STATIONARY_COVERAGE != 0u && has_sky_tap && front > 0.0 {
+        edge_filtered = clamp(filtered,lower_rgb,upper_rgb);
+    }
     let velocity = textureLoad(motion,nearest,0).xy;
     let previous = output_pixel+velocity/render_per_output;
     let source_depth = textureLoad(depth,p,0);
@@ -157,32 +170,60 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Negative spatial lobes around an unoccluded solar sample can cancel
     // the sky radiance entirely. Use the original sky sample when a
     // high-contrast highlight drives the interpolant below its support.
-    let bounded_spatial = select(filtered, centre,
+    let bounded_spatial = select(edge_filtered, centre,
         sky && high.x > 32.0 * max(low.x, luminance_scale) && ycocg(filtered).x < low.x);
     let support = depth_confidence(old_depth,expected,sky);
     let nominal_history_weight = 0.97;
-    var weight = nominal_history_weight*support*(1.0-textureLoad(reactive,p,0).r);
-    if params.state.x == 0.0 || any(previous < vec2(0.0)) || any(previous > vec2<f32>(output_extent)-vec2(1.0)) {
+    let disocclusion = textureLoad(reactive,p,0).r;
+    var weight = nominal_history_weight*support*(1.0-disocclusion);
+    // On an unchanged undersampled camera, alternating winners from the same
+    // subpixel footprint do not imply a newly exposed surface. Retain the
+    // pixel's coverage estimate only across two stationary opaque supports.
+    // Motion, a reactive sample, a cut, or a scale change uses normal rejection.
+    var still_support = false;
+    var still_history = false;
+    var retained: vec4<f32>;
+    if STATIONARY_COVERAGE != 0u && params.state.y != 0.0 && front > 0.0
+        && disocclusion == 0.0 && all(abs(velocity) < vec2(1.0/64.0))
+        && all(abs(textureLoad(motion,p,0).xy) < vec2(1.0/64.0)) {
+        still_support = true;
+        retained = textureLoad(history,vec2<i32>(id.xy),0);
+        still_history = retained.a < 0.0 && params.state.x != 0.0;
+    }
+    if still_history {
+        // A bounded temporal response follows real illumination changes.
+        weight = 0.84;
+    } else {
+        retained = history_at(previous);
+    }
+    if params.state.x == 0.0 || (!still_history && (any(previous < vec2(0.0)) || any(previous > vec2<f32>(output_extent)-vec2(1.0)))) {
         weight = 0.0;
     }
     // With usable history, retain the raw jittered sample for the temporal box
     // estimate. Spatial reconstruction supplies pixels without that support;
     // applying it again to converged history broadens the reference footprint.
     let current = mix(bounded_spatial,centre,select(0.0,weight/nominal_history_weight,same_grid));
-    let retained = history_at(previous);
     let rescaled = retained.rgb*(exposure.values.x/max(previous_exposure.values.x,1e-20));
     let retained_ycocg = ycocg(rescaled);
     let bounded_ycocg = clamp(retained_ycocg,low,high);
     // Preserve the exact value when clipping is unnecessary. A YCoCg round trip
     // and weighted sum can otherwise lose a half-precision ULP on every frame.
-    let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
+    var clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
+    if still_history {
+        // A modest allowance outside the current footprint keeps thin
+        // coverage when one jitter phase misses it. A fast change of irradiance
+        // must still bound history, without changing its chromaticity.
+        let luma = retained_ycocg.x;
+        let limited = clamp(luma,0.8*low.x,1.15*high.x);
+        clipped = rescaled*(limited/max(luma,1e-20));
+    }
     let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
     let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
     let resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
     textureStore(output,vec2<i32>(id.xy),vec4(resolved,1.0));
     let seed = id.x+id.y*output_extent.x+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
     let retained_colour = vec3(history_round(resolved.r,seed),history_round(resolved.g,seed+374761393u),history_round(resolved.b,seed+668265263u));
-    textureStore(next_colour,vec2<i32>(id.xy),vec4(retained_colour,exposure.values.x));
+    textureStore(next_colour,vec2<i32>(id.xy),vec4(retained_colour,select(exposure.values.x,-1.0,still_support)));
     // Each invocation owns one output pixel and, inside the input rectangle,
     // one depth texel. The rest of the retained depth allocation is unreadable.
     if all(id.xy < extent) {

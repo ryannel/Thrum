@@ -145,11 +145,6 @@ fn main() {
     for (file, name, size) in [
         ("history.wgsl", "HISTORY_WORKGROUP", HISTORY_WORKGROUP),
         (
-            "reconstruction.wgsl",
-            "RECONSTRUCTION_WORKGROUP_EDGE",
-            RECONSTRUCTION_WORKGROUP_EDGE,
-        ),
-        (
             "pyramid.wgsl",
             "PYRAMID_WORKGROUP_EDGE",
             PYRAMID_WORKGROUP_EDGE,
@@ -157,6 +152,21 @@ fn main() {
     ] {
         emit(&out, file, &[(name, size)], &[]);
     }
+    emit(
+        &out,
+        "reconstruction.wgsl",
+        &[
+            (
+                "RECONSTRUCTION_WORKGROUP_EDGE",
+                RECONSTRUCTION_WORKGROUP_EDGE,
+            ),
+            (
+                "STATIONARY_COVERAGE",
+                u32::from(cfg!(feature = "stationary-coverage")),
+            ),
+        ],
+        &[],
+    );
     emit(
         &out,
         "display_selectors.wgsl",

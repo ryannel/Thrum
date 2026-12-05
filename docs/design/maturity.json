@@ -1505,6 +1505,16 @@
         },
         "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md",
         "scope": "Fixed T2 submissions on Apple M3 Max Metal and hardware Chrome WebGPU. APPLE-TILE WP18 owns activation and registered reference review."
+      },
+      "WP25": {
+        "implementation": "The stationary-coverage opt-in restores the checkpoint mixed sky/geometry spatial bound and retains bounded subpixel coverage only across stationary undersampled frames. Camera motion, reactive geometry, cuts and extent changes keep ordinary rejection. No pass, attachment or transfer is added.",
+        "functional_validation": "Matched hardware Chrome controls at 50% join raw scene, spatial-only luminance, reconstructed colour and submitted SDR to the same jitter phase, exposure, surface and accepted history. The primary bright sample is present before reconstruction and passes through ordinary submissions without a shell skip.",
+        "experienced_quality": "The retained candidate removes the conspicuous square flashes near the original ticks while preserving dark scatter and distinct balloon silhouettes. The independent review and activation with the registered references remain separate.",
+        "platform_performance": {
+          "browser": "Capture-off M3 Max Chrome at 1280×720 output and 640×360 input measured the existing portable TAAU pass at 0.655/0.918 ms p50/p95 with the candidate and 0.852/1.049 ms on the checkpoint under shared load. End-to-end speed and physical display cadence were not qualified."
+        },
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/README.md",
+        "scope": "Pinned exit T2 hardware Chrome and Portable Metal submissions. Shipping defaults and exact-reference pins stay unchanged for APPLE-TILE WP18."
       }
     }
   },

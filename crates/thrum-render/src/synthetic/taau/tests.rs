@@ -285,7 +285,15 @@ fn taau_prepares_and_resets_on_real_metal() {
         second[0].share_view_history(&prepared.target_inputs(), &first[0]);
         for i in 0..4 {
             let target = &mut targets[i % 2];
-            scene.view = scene.view.with_history_reset(i == 3);
+            let scale = if i < 3 {
+                RenderScale::Half
+            } else {
+                RenderScale::Native
+            };
+            scene.view = scene
+                .view
+                .with_render_scale(scale)
+                .with_history_reset(i == 3);
             prepared
                 .update_frame(
                     &queue,
@@ -295,6 +303,7 @@ fn taau_prepares_and_resets_on_real_metal() {
                     1.0,
                 )
                 .unwrap();
+            assert_eq!(target.drawn, scale.extent([64, 64]));
             let mut encoder =
                 device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
             prepared.encode(&mut encoder, 41, target, None).unwrap();

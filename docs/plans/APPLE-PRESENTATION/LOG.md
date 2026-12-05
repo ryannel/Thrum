@@ -938,3 +938,11 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Apple H=2 submissions matched the candidate-off buffers exactly. The loaded-host Portable tone
   pass measured 0.594–0.597 ms median. APPLE-TILE WP18 still owns activation and exact-reference review.
   [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md)
+
+- 2026-12-05 WP25 traced the 50% Chrome flecks to jittered coverage already present in the
+  current scene, with no skipped acquisition or stale accepted history at the two watch points.
+  The selectable TAAU correction restores the released mixed sky/geometry bound and integrates
+  stationary coverage within the current light range. Moving edges keep the existing rejection.
+  Hardware Chrome timing reaches the existing pass with no added resources. The shipping selection
+  and exact references stay with APPLE-TILE WP18.
+  [Target proofs and handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/README.md)
