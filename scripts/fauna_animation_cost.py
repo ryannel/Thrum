@@ -75,6 +75,7 @@ def check(directory, package):
         assert all(i == 2 for i in values["instances"])
         assert min(values["joints"]) > 0 and min(values["joints"]) == max(values["joints"])
         assert all(sampled <= joints for sampled, joints in zip(values["sampled_joints"], values["joints"]))
+        assert min(values["animation_cpu_ns"]) > 0, "missing render-thread CPU duration"
         assert sum(values["skinned_draw_gpu_ns"]) > 0, "missing Metal draw timestamps"
         def p95(key):
             return sorted(values[key])[math.ceil(len(rows)*.95)-1]

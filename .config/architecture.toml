@@ -595,7 +595,7 @@ target_cost = "Capture hashes run on the macOS/iOS writer thread. Session proof 
 requirement = "=1.0.0"
 license = "MIT OR Apache-2.0"
 purpose = "Separate thread CPU consumption from scheduling waits for render capture and interface input diagnostics"
-target_cost = "macOS diagnostics only: thread CPU clock observations around capture opportunities and interface routing"
+target_cost = "macOS diagnostics only: capture opportunities, interface routing and isolated skin sampling"
 
 [external_dependencies.cc]
 requirement = "=1.10.0"

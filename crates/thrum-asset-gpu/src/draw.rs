@@ -26,6 +26,8 @@ pub(crate) struct Pipelines {
     queue: wgpu::Queue,
     mesh: MeshPipelines,
     pub(crate) skin: Option<crate::skin::draw::Pipelines>,
+    #[cfg(target_os = "macos")]
+    measure_skin: bool,
     wetness: Option<thrum_render::wetness::PreparedWetness>,
     stage_layout: Option<crate::mesh_stages::Layout>,
     stage_cull: bool,
@@ -419,6 +421,8 @@ impl Pipelines {
             mesh,
             skin: (!config.skinned.is_empty())
                 .then(|| crate::skin::draw::Pipelines::new(surface, target)),
+            #[cfg(target_os = "macos")]
+            measure_skin: config.isolate_skin_draw,
             wetness: surface.wetness.cloned(),
             stage_layout: target.stages.clone(),
             stage_cull: config.mesh_stage_cull,
@@ -721,13 +725,20 @@ impl Pipelines {
         if bound.skins.is_empty() {
             return crate::AnimationStats::default();
         }
-        let start = crate::Instant::now();
+        #[cfg(target_os = "macos")]
+        let start = self
+            .measure_skin
+            .then(cpu_time::ThreadTime::try_now)
+            .and_then(Result::ok);
         let mut stats = crate::AnimationStats::default();
         let casters = self.shadow.is_some() || views.iter().any(|view| view.shadow_count != 0);
         for skin in &bound.skins {
             skin.sample(&self.queue, frame, views, casters, &mut stats);
         }
-        stats.cpu_time = start.elapsed();
+        #[cfg(target_os = "macos")]
+        if let Some(elapsed) = start.and_then(|clock| clock.try_elapsed().ok()) {
+            stats.cpu_time = elapsed;
+        }
         stats
     }
 

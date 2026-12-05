@@ -153,7 +153,9 @@ fn realtime(
                 count += 1;
             }
         }
-        if elapsed >= 4.1 {
+        // Preserve the actual elapsed samples. Under contention, keep observing
+        // complete loops before invoking the minimum visual coverage guard.
+        if (elapsed >= 4.1 && count >= 18) || elapsed >= 8.2 {
             break;
         }
     }

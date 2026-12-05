@@ -121,7 +121,8 @@ pub struct AnimationStats {
     pub sampled_joints: usize,
     /// Bytes written for current and history palettes, excluding rigid instance headers.
     pub palette_bytes: u64,
-    /// CPU duration for pose selection, sampling and palette uploads.
+    /// Render-thread CPU duration for pose selection, sampling and palette uploads.
+    /// Recorded only in the Mac isolated-draw diagnostic.
     pub cpu_time: std::time::Duration,
     /// Selected instances rasterized by the main view.
     pub main_instances: usize,

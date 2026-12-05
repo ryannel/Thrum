@@ -3426,6 +3426,7 @@ name = "thrum-asset-gpu"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "cpu-time",
  "glam",
  "half",
  "pollster",
