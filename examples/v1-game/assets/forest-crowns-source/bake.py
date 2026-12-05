@@ -180,14 +180,34 @@ def needles(seed, hanging, variant, volume=None):
                     side = (-1)**(j+fork+i)
                     terminal = add(join, (.079, side*(.093-.033*at),
                                          .061*math.cos(j+fork+side)-.035))
-                    shoot(join, terminal, 15, .043, at+side+fork, .83, True)
+                    age = .49 + .34*at + .15*max(-1., min(1., 5*terminal[2]))
+                    shoot(join, terminal, 15, .043, at+side+fork, age, True)
         for k in range(7):
             a, b = rachis(.10+.126*k), rachis(.10+.126*(k+1))
             shoot(a, b, 21, .057, k*.82, .22+.091*k, True)
             for sign in (-1, 1):
                 terminal = add(a, (.08, sign*(.14-.012*k), .082-.011*k))
                 shoot(a, terminal, 18, .049, k-sign, .48+.047*k, True)
-        return pieces, groups
+        # Bake shelter at bough scale, before projecting into tiny tiles. An
+        # interior shoot can be dense in three dimensions even when seen
+        # through a sparse projection of just that shoot. Nearby shoots above
+        # this one reduce its sky access. Use several points per shoot so a
+        # single neighbour crossing it doesn't blacken the full interval.
+        tips = np.asarray([(a, b) for a, b, _ in groups])
+        a, b = tips.transpose(1, 0, 2)
+        positions = a[:, None, :] + np.asarray([.25, .55, .85])[None, :, None]*(b-a)[:, None, :]
+        updated = []
+        index = np.arange(len(groups))
+        for i, (origin, tip, brush) in enumerate(groups):
+            delta = positions[:, :, None, :] - positions[i][None, None, :, :]
+            x, side, up = delta.transpose(3, 0, 1, 2)
+            footprint = 1-(x*x+side*side)/.17**2
+            sky = np.clip(footprint, 0, 1)*np.clip(up/.06, 0, 1)*np.clip(1-up/.39, 0, 1)
+            density = sky[index != i].sum(axis=(0, 1)).mean()
+            shade = .086-.32*(1-math.exp(-.32*density))
+            updated.append((origin, tip, tuple(Needle(n.corners, n.normal, n.shade + shade)
+                                              for n in brush)))
+        return [leaf for _, _, brush in updated for leaf in brush], updated
 
     for j in range(13):
         t = .078+j*.069
@@ -393,7 +413,7 @@ def mini_packets(templates, palette, weights, close):
     bough flattening as an observer walks past. Each tile has its own padded
     projected bounds, which are also used to bake its axial wind weights.
     """
-    tile = 48 if close else 64
+    tile = 44 if close else 64
     extent = 2048 if close else 1024
     columns = extent//tile
     assert 2*sum(len(groups) for _, groups in templates) <= columns*columns
