@@ -8,9 +8,9 @@
     "scope": "A walking-height fixture stand, not the production tree family, range-dependent detail, reflected crowns or display cadence.",
     "implementation": "The V1 proving ground places cooked, cell-batched conifers and understory on the fixture surface. Portable indexed draws and Sun casters share the wind mask and evaluator. The current Sun cascade volume bounds cascade submissions independently of the camera.",
     "correctness": "The mask is sampled at cooked UV0 and base mip. CPU tests cover distinct planting phases and presented-tick wind sampling. The target receipts compare the same placement and camera with geometry, cutouts, and vegetation disabled.",
-    "visuals": "Fixed and elapsed T2 submissions exist on Mac and hardware Chrome. The visual checkpoint is open because the sculpted specimen's planar sprays do not yet have the reference conifers' irregular, dense crowns.",
-    "device": "The sculpted specimen's matched 1280 × 720 comparison passes the loaded-host tripwire on M3 Max Metal and hardware Chrome. Selected cutouts measured 29.36 ms and 32.64 ms median GPU spans, respectively. These are capture-off tripwire observations, not panel cadence.",
-    "evidence": "../../.orchestrate/evidence/VEGETATION/WP1/index.md"
+    "visuals": "The unmerged 41-tree window stand reached fixed and elapsed T2 on Mac Metal and hardware Chrome. The nearer boughs have weight, but successive visual reads still found insufficient depth between the middle and rear crowns. The inspection items are open.",
+    "device": "The historical sculpted fixture passed its loaded 1280 × 720 tripwire at 29.36 ms on Metal and 32.64 ms on hardware Chrome. The unmerged window stand did not qualify, at 47.50 ms and 50.17 ms selected, against 10.88 ms and 11.89 ms off. None is panel cadence.",
+    "evidence": "../../.orchestrate/evidence/VEGETATION/WP1/window-stand-inspection.md"
   },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",

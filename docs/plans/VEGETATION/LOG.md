@@ -68,3 +68,20 @@ The dynamic-scale check caught a thread-sharing regression from storing recordin
 prepared cascade. They now travel with the graph execution and are derived from the exact per-layer upload,
 including each outline sample and the height map. No lock or per-frame allocation was added. The existing
 dynamic-scale threading witness compiles under targeted Clippy with creation counters enabled.
+
+## 2026-12-05 WP1 walking-stand qualification
+
+The window layout keeps the rooted hero and opens eleven gaps in the repeated tree cover. All eight fixed
+and elapsed takes completed on Metal and hardware Chrome. The planted base stays stable while the held
+captures show bough and cast-shadow movement. The stand did not meet the Mount Shann layering bar. The
+middle and rear crowns still read as one dark band, even after changing the crown taper, middle-tree
+spacing and light. A curved-normal scout exposed a separate backface shading fault and was not promoted.
+
+The two matched capture-off comparisons completed for this fixture. Loaded selected GPU spans were
+47.50 ms on Metal and 50.17 ms on Chrome, against 10.88 and 11.89 ms off. The checker refused the newer
+record. The earlier sculpted pass is historical and does not qualify this layout.
+
+Propose that FOREST-ASSETS supply a production crown and a distinct shoulder group for another
+walking-height qualification. Freeze the visual fixture before repeating the target timing pairs in
+a reserved measurement window.
+[Captures, cost and production references](../../../.orchestrate/evidence/VEGETATION/WP1/window-stand-inspection.md)
