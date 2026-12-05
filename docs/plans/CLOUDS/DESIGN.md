@@ -1425,7 +1425,7 @@ these interfaces. WP27 retains the existing owner decision on the finished sunse
 
 #### The fair bank’s lower shoulder (WP40)
 
-The anchored-front checkpoint already shows two contributing banks along the same player ray. At the right shoulder their combined optical mass still makes one broad sunlit face. Build the change into the shared, reusable 3D profile. Stagger a forward updraft and a shorter rear updraft in depth, leaving a recess between their lower flanks. Keep a connected interior behind the recess. The forward crown can then occlude part of the rear shoulder while the recess interrupts the visible base and separates the lit faces. Shape the material above the fixed 1,600 m condensation plane, within each original site and its existing conservative reach. Preserve the keyed growth and retreat, XZ wind and common representation read by the view, Sun path and headless queries. Bake the arrangement into the profile to keep the runtime sampling budget. [Depth and erosion controls](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/README.md)
+The anchored-front checkpoint already shows two contributing banks along the same player ray. At the right shoulder their combined optical mass still makes one broad sunlit face. Build the change into the shared, reusable 3D profile. Stagger a forward updraft and a shorter rear updraft in depth, leaving a recess between their lower flanks. Keep a connected interior behind the recess. The forward crown can then occlude part of the rear shoulder while the recess interrupts the visible base and separates the lit faces. Shape the material above the fixed 1,600 m condensation plane. Keep each formation’s origin inside its generating site. Its density can extend across the site edge to form a neighbouring shoulder, provided the full profile stays within the existing conservative search reach. Preserve the keyed growth and retreat, XZ wind and common representation read by the view, Sun path and headless queries. Bake the arrangement into the profile to keep the runtime sampling budget. [Depth and erosion controls](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/README.md)
 
 Start with the incoming build in WP37’s prescribed noon view. If it already shows the three cues, qualify that build. Otherwise compare one changed arrangement against it with matched weather, camera, light and reconstruction. Inspect same-key unlit optical mass and player-visible sunlight together at tagged maturity and through decline. Judge the unmarked tick-zero noon view separately on each target. Allow one further structural revision only if the paired views locate a missing overlap or recess. If the cues still fail, retain the incoming playable field, record which cue failed and return the evidence to the planner. The earlier controls already exhausted jitter, opacity, erosion strength and march spacing for this cue.
 
@@ -1563,7 +1563,9 @@ must still give a miss under the same accounting.
 Compare production arms after each slice and retain the counts, memory and before/after costs
 that explain the saving. WP29 screens the 2 m window against both limits under recorded load.
 On the optimized release, replay the WP37 hold, lapse and live-bank wind segment, the two WP38 noon pans
-and the WP39 held low Sun on Metal and portable Chrome. To judge invalid history, replay WP38’s
+and the WP39 held low Sun on Metal and portable Chrome. In each target’s 40 m noon pan, check that
+the central bank’s recessed lower right shoulder still breaks the long lower outline and separates
+the adjacent sunlit lobes at player size. To judge invalid history, replay WP38’s
 translating turn past the ridge and cut to the opposite bearing on each target. Retain the last frame
 before the cut and the first displayed frames after it in submission order, with the release identity
 and effective settings. The ridge should stay single through the turn. The new bearing should appear
