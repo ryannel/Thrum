@@ -398,3 +398,13 @@
   the pass sum, and lists the secondary views and their filter separately. The valley names the
   added wet forward work apart from same-algorithm timestamp variation.
   [Paired records and tripwire notes](../../../.orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp78-paired-cost-records)
+
+- 2026-12-06 WP7 review repair. Mirror ranking now admits film from its local exposure and supplied
+  class store and retains a prepared height index across repeated submissions. The standing-height
+  Metal pair resolves the post below its foot with its top out of shot. Its reflected face is fainter
+  under the opposite Sun. The moving teeth were isolated in the direct Sun input, including without
+  reconstruction. Sampling the scene's existing shifted outlines removes that pattern in the final
+  Metal filling sequence. Metal and Chrome were retaken at both ends of a camera cut. The 1440p yard
+  pair now times the same submitted walk and stone disturbance in both arms. Both cost runs recorded
+  shared load and make no panel-cadence claim.
+  [Repair evidence and commands](../../../.orchestrate/evidence/PUDDLES/WP7/review-fix/README.md)
