@@ -177,7 +177,9 @@ def windowed(tool, game, work, env, output, url):
     selected = match[0]["commit_tick"]
     fixed = work / "native-fixed"
     plan = work / "native-fixed-plan.json"
-    plan.write_text(json.dumps({"frames": 5}))
+    plan.write_text(json.dumps({"frames": 5, "cues": {}}))
+    # Keep the admitted run even if a later capture or readback fails.
+    shutil.copyfile(recording, output / "match.run")
     run(output / "fixed-native.log", [tool, "run", "--mac", "--replay", recording, "--replay-start", str(selected - 2),
               "--capture-fixed", fixed, "--capture-plan", plan], game, env)
     evidence = read_json(fixed / "frames.json")
@@ -188,7 +190,6 @@ def windowed(tool, game, work, env, output, url):
     assert picture["tick"] == selected, picture
     shutil.copyfile(fixed / "frames.json", output / "native-fixed.json")
     shutil.copyfile(fixed / picture["file"], output / "native-fixed.png")
-    shutil.copyfile(recording, output / "match.run")
 
 
 
