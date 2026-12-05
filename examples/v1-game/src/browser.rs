@@ -247,7 +247,6 @@ pub async fn create_browser_game(
     exit: Option<bool>,
     clouds: Option<String>,
     rain: Option<String>,
-    forest: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     let rain = crate::RainSelection::named(rain.as_deref().unwrap_or("off")).map_err(js_error)?;
@@ -757,7 +756,6 @@ pub async fn create_route_game(
     clouds: Option<String>,
     haze: Option<String>,
     capture_weather: Option<String>,
-    forest: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     #[cfg(not(feature = "proving"))]
