@@ -45,6 +45,12 @@ enum ExitNightDepth {
 }
 
 #[derive(Clone, Copy)]
+enum ExitLowSunContinuity {
+    Stock,
+    Candidate,
+}
+
+#[derive(Clone, Copy)]
 struct ExitNight {
     weight: f32,
 }
@@ -511,7 +517,7 @@ pub struct GameScene {
     pub(super) forced_storage_scale: Option<f32>,
     reconstruction: GameReconstruction,
     sun_shadow_profile: Option<(u32, f32)>,
-    low_sun_continuity: bool,
+    low_sun_continuity: ExitLowSunContinuity,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
@@ -885,7 +891,13 @@ impl GameScene {
             native_witness: native_witness_selection(),
             reconstruction: setup.reconstruction,
             sun_shadow_profile: setup.sun_shadow_profile,
-            low_sun_continuity: setup.content == GameContent::Exit && setup.exit_low_sun_continuity,
+            low_sun_continuity: if setup.content == GameContent::Exit
+                && setup.exit_low_sun_continuity
+            {
+                ExitLowSunContinuity::Candidate
+            } else {
+                ExitLowSunContinuity::Stock
+            },
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
@@ -1224,7 +1236,10 @@ impl SceneSource<PublishedPage> for GameScene {
             )?,
         }
         .with_native_witness(self.native_witness)
-        .with_low_sun_continuity(self.low_sun_continuity)
+        .with_low_sun_continuity(matches!(
+            self.low_sun_continuity,
+            ExitLowSunContinuity::Candidate
+        ))
         .with_display_overlay(self.display_overlay)
         .with_jitter_sequence(0, [640, 360])
         .with_reconstruction(self.reconstruction != GameReconstruction::Off);
@@ -1650,7 +1665,7 @@ mod tests {
             temporal_inputs: false,
             reconstruction: GameReconstruction::Off,
             sun_shadow_profile: None,
-            low_sun_continuity: false,
+            low_sun_continuity: super::ExitLowSunContinuity::Stock,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
