@@ -11,14 +11,16 @@
   "keys": [
     {"tick": 0, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
     {"tick": 89, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
-    {"tick": 178, "eye": [0, 249, -2], "yaw_degrees": -45, "pitch_degrees": 2},
-    {"tick": 435, "eye": [0, 249, -2], "yaw_degrees": -45, "pitch_degrees": 2}
+    {"tick": 130, "eye": [-23, 244, -57], "yaw_degrees": -57, "pitch_degrees": -5},
+    {"tick": 178, "eye": [-55, 150, -137], "yaw_degrees": -45, "pitch_degrees": 4},
+    {"tick": 435, "eye": [-55, 150, -137], "yaw_degrees": -45, "pitch_degrees": 4}
   ],
   "cuts": [],
   "checkpoints": [
     {"tick": 9, "name": "clear"},
     {"tick": 84, "name": "sun-turns"},
     {"tick": 115, "name": "held-sunset"},
+    {"tick": 130, "name": "held-sunset-pan-mid"},
     {"tick": 178, "name": "held-sunset-pan-end"},
     {"tick": 251, "name": "blue-hour"},
     {"tick": 270, "name": "nightfall"},
