@@ -132,6 +132,42 @@
         "bytes": 1400087,
         "sha256": "755bb531b62b3395879d6df2aeb435d1c97104a0c61b6c0e50a428ce676af738"
       }
+    },
+    "branch_a": {
+      "path": "game/public/models/environments/ground-cover/branch-a.glb",
+      "asset": "dry_branches_medium_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 95904,
+        "sha256": "32f074334b398893b3d9c6bf1fc987c6916ef5efb98d57afd1500cbad5827cb4"
+      }
+    },
+    "branch_b": {
+      "path": "game/public/models/environments/ground-cover/branch-b.glb",
+      "asset": "dry_branches_medium_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 58212,
+        "sha256": "b87fbfa838e9ac978afd738aa90326f9a97782485b6c07fde2980a40fc607dd2"
+      }
+    },
+    "branch_colour": {
+      "path": "game/public/models/environments/ground-cover/branches.jpg",
+      "asset": "dry_branches_medium_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 538062,
+        "sha256": "c98e3411e6242f8b7681d06566dc575df33b65d89118ba9f7a80947c1ed05e3d"
+      }
+    },
+    "branch_normal": {
+      "path": "game/public/models/environments/ground-cover/branches-normal.jpg",
+      "asset": "dry_branches_medium_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 1097127,
+        "sha256": "5a0c984477b43fddc6ac215230bc9d31972f0a08f16bb6396e76770a3f7dbc74"
+      }
     }
   }
 }

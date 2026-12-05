@@ -52,6 +52,7 @@ not a public deployment or an edit to the external showcase manifest.
 | Deadwood | [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Jenelle van Heerden (photography) and Rico Cilliers (processing) | The retained original scan, buffer and 2K diffuse/GL normal under `factory/environments/clearing-deadwood/source/scan`. The library's support orientation comes from `clearing-deadwood/recipes/rest.json`. WP1 centres the horizontal footprint, keeps the full scan selected for the close view and bakes 0.15 m of soil seating into the contact plane, not the placement. Species is unspecified. |
 | Moss in floor transitions | [Moss 001](https://ambientcg.com/a/Moss001), ambientCG | Original colour and GL normal under `factory/environments/forest-floor/source/moss_001`. The audition preserves the 0.45 m tile. |
 | Exposed gravel in the channel and bank pockets | [Brown Mud Rocks 01](https://polyhaven.com/a/brown_mud_rocks_01), Rob Tuytel | Original colour and GL normal under `factory/environments/forest-floor/source/brown_mud_rocks_01`. The audition preserves the 1.3 m tile. |
+| Loose branches in the audition | [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), Rico Cilliers | Two selected branch meshes and their diffuse/GL normal under `game/public/models/environments/ground-cover`, posed on the same soil as the two props. They are contextual assets, not replacements for the deadwood. |
 
 [The exact input closure](../../examples/v1-game/assets/riverbank-kit-source/kit.json) records every
 dependency's local path, byte length, hash and rights. The retained library at
@@ -62,7 +63,8 @@ The backdrop trunks sample the licensed deadwood texture, with no other art depe
 inputs or Broadsides code were used.
 
 The restore tool packages a glTF mesh and standalone colour/linear normal textures per surface for
-`thrum-cook`. The two prop texture pairs are area-reduced to 1024 px with FFmpeg 9.0.2.
+`thrum-cook`. The deadwood and contextual branch texture pairs are area-reduced to 1024 px with FFmpeg 9.0.2.
+The rock retains the library's original 2K map pair.
 The recorded cook used Python 3.15.2 and the locked release cooker at recipe revision 3.
 The near floor bakes the three world-scaled scans into a 3072 × 3072 colour and
 linear-normal pair in Blender 5.2.3 LTS and its NumPy 2.3.4. The mix feathers back to the

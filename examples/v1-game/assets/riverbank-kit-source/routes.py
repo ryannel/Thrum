@@ -26,10 +26,10 @@ def main():
     base = scene["placements"][0]["translation_m"][1]
     keys = [
         key(0, camera["position_m"], camera["target_m"]),
-        key(54, [-0.75, base + 1.66, 4.30], [-0.28, base + 0.21, -0.07]),
-        key(112, [-0.50, base + 1.66, 3.40], [0.26, base + 0.23, -0.02]),
-        key(174, [0.56, base + 1.66, 2.98], [0.98, base + 0.20, -0.14]),
-        key(216, [0.56, base + 1.66, 2.98], [0.98, base + 0.20, -0.14]),
+        key(54, [-0.91, base + 1.66, 3.80], [-0.28, base + 0.21, -0.07]),
+        key(112, [-0.52, base + 1.66, 3.13], [0.26, base + 0.23, -0.02]),
+        key(174, [0.72, base + 1.66, 2.70], [0.98, base + 0.20, -0.14]),
+        key(216, [0.72, base + 1.66, 2.70], [0.98, base + 0.20, -0.14]),
     ]
     for name, hour in (("morning", 9.65), ("grazing", 16.90)):
         route = dict(format="thrum-v1-moving-route", version=1,
@@ -41,9 +41,10 @@ def main():
                      overlay="off")
         params = {"world.paused": True, "sky.solar_time": hour, "camera.yaw": keys[0]["yaw_degrees"],
                   "camera.pitch": keys[0]["pitch_degrees"]}
+        native = dict(route, render_extent=[960, 540])
         held = dict(route, keys=[keys[0], dict(keys[0], tick=6)],
                     checkpoints=[dict(tick=5, name="bank")])
-        for extension, value in (("route", route), ("fixed", held), ("params", params)):
+        for extension, value in (("route", route), ("mac-route", native), ("fixed", held), ("params", params)):
             (args.output / f"{name}.{extension}.json").write_text(json.dumps(value, indent=2) + "\n")
 
 

@@ -1,14 +1,14 @@
 {
   "camera": {
     "position_m": [
-      0,
+      -0.6,
       241.66,
-      5.1
+      4.35
     ],
     "target_m": [
-      0,
-      240.28,
-      0
+      0.05,
+      240.2,
+      -0.2
     ],
     "vertical_fov_degrees": 53,
     "near_m": 0.08,
@@ -288,6 +288,31 @@
         ],
         "metallicFactor": 0,
         "roughnessFactor": 0.87
+      }
+    },
+    {
+      "mesh": "bank-branches-context.gltf",
+      "texture": "branch-colour",
+      "detail_normal": "branch-normal",
+      "translation_m": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "baseColorFactor": [
+          0.93,
+          0.89,
+          0.82,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.9
       }
     }
   ]

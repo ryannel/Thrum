@@ -138,7 +138,12 @@ def floor_height(x, z):
     texture = 0.14 * math.sin(x * 1.1 + z * 0.6) + 0.1 * math.cos(z * 1.8 - x * 0.7)
     rough = min(max(abs(x) - 3.8, -z - 1.8, z - 1.5, 0), 1)
     relief = 0.013 * math.sin(5.1*x + 4.7*z) * math.cos(8.7*z - 3.1*x)
-    return min(rim, 1) * (bed + shoulder + far_bank) + rough * (texture + relief)
+    # A shallow bar of accumulated sediment bears the heavy end of the log.
+    # It does not lift the placement point at (1.75, -.44).
+    bank_drift = .103 * math.exp(-((x-3.10)/.51)**2 - ((z+.23)/.33)**2)
+    if x < 2.65:
+        bank_drift *= min(max((x-2.22)/.43,0),1)
+    return min(rim, 1) * (bed + shoulder + far_bank) + rough * (texture + relief) + bank_drift
 
 
 def up_normal(x, z):
@@ -234,8 +239,9 @@ def stones(source):
         (-3.70,-7.2,1.10,2.4,120), (-2.51,-4.02,1.05,1.13,100),
         (-1.7,-2.95,.94,.52,48), (-.94,-.85,.54,.73,54),
         (1.84,.22,1.12,.51,115), (3.05,.28,.80,.45,69),
-        (.38,.61,.66,.50,49), (-2.35,.54,.87,.64,94),
-        (-1.37,.66,.90,.64,83), (-.70,.99,.82,.46,63),
+        (.48,.69,.87,.71,47), (-2.32,.42,1.01,.92,72),
+        (-1.42,.82,1.05,.81,52), (-.87,1.32,.91,.84,30),
+        (2.0,1.32,.73,.77,24), (3.56,1.20,.85,.86,37),
     ):
         for _ in range(count):
             angle = rng.uniform(0,math.tau)
@@ -326,6 +332,9 @@ def ground_cover(source):
     ferns = [(-3.75,1.25),(-3.15,-1.62),(-2.78,-1.78),(-2.98,-2.16),
              (-.54,-2.18),(.05,-2.58),(2.62,-1.66),(3.10,-1.82),
              (3.57,-1.98),(3.95,.28),(4.13,.14),(4.46,-3.6),(-2.2,-4.88)]
+    ferns.extend([(-4.4,-5.7),(-3.2,-8.06),(-2.2,-6.42),(-1.88,-4.4),
+                  (1.83,-5.4),(2.03,-5.9),(2.96,-6.42),(3.86,-7),
+                  (4.49,-7.2),(3.22,-9.78),(2.17,-10.1),(-1.48,-9.8)])
     for x,z in ferns:
         base = floor_height(x,z)
         size = rng.uniform(.26,.64)
@@ -349,6 +358,11 @@ def ground_cover(source):
     tufts = [(-3.4,.85),(-3.5,1.14),(-3.3,-1.7),(-1.3,-2.6),(-.8,-3.5),
              (.4,-1.15),(1.05,-1.32),(2.65,-1.24),(2.77,-1.48),
              (3.8,-.25),(3.62,.45),(4.25,.25),(-2.76,-4.0),(2.9,-4.15)]
+    for _ in range(160):
+        x,z = rng.uniform(-5.4,5.2),rng.uniform(-13,2.4)
+        weight = .4+.27*math.sin(1.7*x-.67*z)+.27*math.cos(1.41*z+.53*x)
+        if rng.random() < weight and (z < -2 or abs(x) > 2.8 or (z > .3 and x >= -.2)):
+            tufts.append((x,z))
     for px,pz in tufts:
         for _ in range(rng.randrange(15,27)):
             x, z = px + rng.uniform(-.24,.24), pz + rng.uniform(-.18,.18)
@@ -373,14 +387,53 @@ def ground_cover(source):
     return mesh(source, "bank-ground-cover", positions, normals, uv, indices)
 
 
-def author(paths, source, recipe):
-    blob = paths["rock_mesh"].read_bytes()
+def unpack_glb(path):
+    blob = path.read_bytes()
     size, tag = struct.unpack_from("<I4s", blob, 12)
     start = 20 + size
     length, bin_tag = struct.unpack_from("<I4s", blob, start)
     if blob[:4] != b"glTF" or tag != b"JSON" or bin_tag != b"BIN\0":
-        raise Refused("unexpected rock source container")
-    rock = json.loads(blob[20:start])
+        raise Refused("unexpected library source container")
+    return json.loads(blob[20:start]), blob[start+8:start+8+length]
+
+
+def scanned_branches(source, paths):
+    scans = [unpack_glb(paths[f"branch_{variant}"]) for variant in "ab"]
+    positions, normals, uv, indices = [], [], [], []
+    # Snapped to the floor, with varied orientations following the channel or log.
+    layout = [
+        (-3.38,.83,.78,1.1), (-2.70,.47,.54,.87), (-1.68,1.50,.64,-.25),
+        (-1.11,.84,.27,1.24), (-.40,.89,.49,.79), (-.10,-1.21,.68,-.54),
+        (.43,-.14,.42,1.65), (1.18,.43,.70,1.31), (1.26,.62,.34,1.28),
+        (2.31,.10,.53,1.45), (2.53,.47,.48,.92), (2.81,.61,.41,.8),
+        (3.40,.23,.69,1.42), (3.17,.82,.39,.85), (3.70,1.06,.31,-.42),
+        (4.38,-1.4,.58,1.1), (3.84,-2.62,.59,1.26), (-3.4,-3.76,.49,0.2),
+        (-4.2,-4.88,.50,-.11), (-3.5,-6.27,.69,.27), (-2.9,-6.79,.81,.19),
+        (-4.05,-10,.85,.27), (-2.9,-9.6,.59,-.44), (3.7,-8.6,.60,1.2),
+    ]
+    for j,(x,z,scale,angle) in enumerate(layout):
+        doc,data = scans[j%2]
+        prim, = doc["meshes"][0]["primitives"]
+        attrs = prim["attributes"]
+        authored = vectors(doc,data,attrs["POSITION"],"<3f")
+        normal = vectors(doc,data,attrs["NORMAL"],"<3f")
+        uv0 = vectors(doc,data,attrs["TEXCOORD_0"],"<2f")
+        begin = len(positions)
+        base = min(v[1] for v in authored)
+        co,si = math.cos(angle),math.sin(angle)
+        for (u,y,v),(nx,ny,nz),tex in zip(authored,normal,uv0,strict=True):
+            px,pz=x+scale*(co*u+si*v),z+scale*(co*v-si*u)
+            positions.append((px, floor_height(px,pz)+(y-base)*scale-.019,pz))
+            normals.append((co*nx+si*nz,ny,co*nz-si*nx))
+            uv.append(tex)
+        acc = prim["indices"]
+        fmt = {5123:"<H",5125:"<I"}[doc["accessors"][acc]["componentType"]]
+        indices.extend((begin+i,) for i, in vectors(doc,data,acc,fmt))
+    return mesh(source, "bank-branches-context", positions,normals,uv,indices)
+
+
+def author(paths, source, recipe):
+    rock, rock_data = unpack_glb(paths["rock_mesh"])
     wood = read(paths["deadwood_mesh"])
     matrix = read(paths["deadwood_rest"])["rotationRows"]
     stats = {
@@ -389,7 +442,8 @@ def author(paths, source, recipe):
         "audition_ground_cover": ground_cover(source),
         "audition_gravel": stones(source),
         "audition_litter": litter(source),
-        "rock": prop(source, "bank-rock", rock, blob[start+8:start+8+length],
+        "audition_branches": scanned_branches(source, paths),
+        "rock": prop(source, "bank-rock", rock, rock_data,
                      ((1, 0, 0), (0, 1, 0), (0, 0, 1)), recipe["rock_seating_m"]),
         "deadwood": prop(source, "bank-deadwood", wood, paths["deadwood_buffer"].read_bytes(),
                          matrix, recipe["deadwood_seating_m"]),
@@ -397,12 +451,12 @@ def author(paths, source, recipe):
     subprocess.run(["/opt/homebrew/bin/blender", "--background", "--python-exit-code", "1",
                     "--python", HERE / "floor_bake.py", "--", paths["floor_colour"].parent,
                     source, str(recipe["floor_tile_m"])], check=True, stdout=subprocess.DEVNULL)
-    for role in ("floor", "rock", "deadwood"):
+    for role in ("floor", "rock", "deadwood", "branch"):
         for channel in ("colour", "normal"):
             suffix = ".linear" if channel == "normal" else ""
             original = paths[f"{role}_{channel}"]
             name = f"{role}-{channel}{suffix}"
-            if role not in ("rock", "deadwood"):
+            if role in ("floor", "rock"):
                 shutil.copyfile(original, source / f"{name}.jpg")
             else:
                 subprocess.run(["ffmpeg", "-v", "error", "-f", "image2", "-c:v", "mjpeg",

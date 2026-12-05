@@ -42,7 +42,9 @@ DUFF = (
     (3.40,.17,.81,.56,.81), (2.10,-1.16,1.1,.60,.83), (-2.97,-1.01,1.12,.66,.85),
     (-3.21,-2.62,1.19,.92,.78), (-2.75,-3.84,1.45,.85,.82),
     (-2.96,-5.56,1.40,1.18,.79), (-3.72,-7.60,1.47,1.86,.75),
-    (-3.37,1.79,1.38,.67,.56), (3.53,1.34,.88,.57,.60),
+    (-3.37,1.79,1.38,.67,.77), (3.53,1.34,1.12,.66,.77),
+    (-1.80,1.72,.80,.62,.67), (-.32,2.50,1.41,.63,.69),
+    (-4.8,2.04,1.40,1.74,.65), (3.26,2.65,1.28,.86,.61),
 )
 
 
@@ -74,9 +76,10 @@ def deposits(centres, x, z):
     for cx, cz, rx, rz, richness in centres:
         dist2 = ((x-cx)/rx)**2 + ((z-cz)/rz)**2
         weight = np.maximum(weight, richness * np.exp(-dist2))
-    irregular = np.sin(12.9*x+4.4*z)*np.cos(8.7*z-3.9*x)
+    irregular = .69*np.sin(12.9*x+4.4*z)*np.cos(8.7*z-3.9*x)
+    irregular += .58*np.sin(5.77*x+4.4*z)*np.cos(5.03*z-3.9*x)
     grain = np.sin(33.9*x-28.7*z)*np.sin(29.5*z+7.82*x)
-    return np.clip((weight-.17) * 1.65 + weight*(.36*irregular + .26*grain), 0, 1)
+    return np.clip((weight-.15) * 1.83 + weight*(.61*irregular + .24*grain), 0, 1)
 
 
 def png(path, pixels):

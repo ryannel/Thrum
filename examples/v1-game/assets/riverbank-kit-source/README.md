@@ -30,7 +30,7 @@ Read `accepted.json` in the staging directory for the two exact target pins. Bot
 generation-one root containing the available texture profiles. Native Metal and Chrome resolve the profiles
 their devices support. The floor labels are `bank-floor`, `floor-colour` and `floor-normal`, with corresponding
 `bank-rock` and `bank-deadwood` meshes and material products. The `bank-floor-close` mesh and its baked `floor-close-colour` and `floor-close-normal` pair
-show the transitions over the contextual bank. The stand, gravel scatter and ground cover are proof context only. [The proof scene](audition.json) shows the
+show the transitions over the contextual bank. The stand, gravel scatter, ground cover and loose branches are proof context only. [The proof scene](audition.json) shows the
 binding and its constant roughness factors. TERRAIN owns the integrated bank, water and final ground composition.
 
 ## Repeat the submitted views
@@ -59,8 +59,8 @@ python3 "$ORCHESTRATE_SCRIPT" lock gpu -- python3 scripts/capture_v1_runtime.py 
   --binary target/release/v1-game --case checkpoint --mode fixed --recipe portable --extent 1280 720 --overlay off \
   --params "$work/routes/$light.params.json" --store "$store" --output "$work/mac-$light-fixed"
 python3 "$ORCHESTRATE_SCRIPT" lock gpu -- env THRUM_CAPTURE_ENCODING=raw python3 scripts/capture_v1_runtime.py \
-  --binary target/release/v1-game --case route --mode realtime --recipe portable --extent 1280 720 \
-  --params "$work/routes/$light.params.json" --route "$work/routes/$light.route.json" \
+  --binary target/release/v1-game --case route --mode realtime --admission wait --recipe portable --extent 960 540 \
+  --params "$work/routes/$light.params.json" --route "$work/routes/$light.mac-route.json" \
   --store "$store" --output "$work/mac-$light-realtime"
 mode=fixed
 python3 "$ORCHESTRATE_SCRIPT" lock chrome -- node scripts/capture_v1_browser.mjs \
@@ -71,4 +71,5 @@ python3 scripts/package_v1_browser.py --output "$work/chrome-$light-$mode"
 ```
 
 For Chrome realtime, set `mode=realtime`, select `$light.route.json` and add `--retain-raw on` to defer encoding until after capture. Restore the audition with
-`git apply -R "$kit/audition.patch"`.
+`git apply -R "$kit/audition.patch"`. The native realtime wait policy preserves readbacks
+for visual inspection, not frame cadence or observer-cost measurements.
