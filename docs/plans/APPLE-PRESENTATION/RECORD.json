@@ -2768,7 +2768,35 @@
     },
     "WP24": {
       "definitions": "ec654797b56ceefcbcf33b577793b3c2f918f20bd07fafe7b89a47543de8a6f6",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "8ec71f4c7864fa5a2577b31988e2e67f6bf83885",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "pass",
+            "WP24.3": "pass"
+          },
+          "summary": "WP24 passes all three items. On Portable Metal and hardware Chrome, the setting Sun has a compact bright centre and a graded edge against the amber valley haze. Where the released SDR frame wrote white at all 32 core positions, the new shoulder produces three ordered levels before dither, while all four Apple headroom-two submissions preserve the feature-off float pixels exactly.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 141069,
+            "cached": 5113728,
+            "output": 17258,
+            "turns": 1
+          },
+          "at": "2026-12-05T02:06:59Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
@@ -2799,6 +2827,13 @@
           "output": 101048,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8ec71f4c7864fa5a2577b31988e2e67f6bf83885",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP24-review.md",
+        "checked": "9325adceacc3115290f46c7aa9c54b748da5b0be",
+        "at": "2026-12-05T02:06:59Z"
       }
     },
     "WP25": {

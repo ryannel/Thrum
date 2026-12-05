@@ -1484,7 +1484,7 @@
     {
       "id": "WP24",
       "name": "The bright core of the setting Sun retains detail in SDR on Mac and Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Red Dead Redemption 2 for a compact bright Sun, graded edge and coloured haze over an open landscape. The WP22 Apple headroom-two sunset and noon glint control the extended-range look.",
       "items": [
         {
@@ -1496,8 +1496,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP24/guard.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP24-review.md"
         },
         {
           "id": "WP24.2",
@@ -1506,8 +1506,8 @@
           "inspect": "1. At player size in T2 fixed stills, does the whole Portable Metal sunset read as a bright setting Sun over the valley? 2. At the same 32 positions in the native SDR pixels, does the interior follow the gradient in the exposed input, with a graded rim and halo? 3. Do the noon glint and shaded ground retain their form and do twilight and night retain their dark detail? 4. In the actual Apple H=2 float submission, do the bright graded core and edge still read clearly?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP24-review.md"
         },
         {
           "id": "WP24.3",
@@ -1516,8 +1516,8 @@
           "inspect": "1. At player size in T2 fixed stills, does the whole hardware Chrome sunset read as a bright setting Sun over the valley? 2. At the same 32 positions in the native SDR pixels, does the interior follow the gradient in the exposed input, with a graded rim and halo? 3. Do the noon glint and shaded ground retain their form and do twilight and night retain their dark detail?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP24/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP24-review.md"
         }
       ],
       "failed_reviews": 0,
