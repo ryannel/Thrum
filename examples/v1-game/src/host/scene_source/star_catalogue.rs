@@ -2,9 +2,8 @@
 const STAR_COUNT: usize = 6632;
 const PACKED: &[u8; STAR_COUNT * 16] = include_bytes!("harvard-1908.f32le");
 
-const fn exposed(gain: f32) -> [[f32; 4]; STAR_COUNT] {
+const fn unpack(stars: &mut [[f32; 4]; STAR_COUNT], gain: f32) {
     let (records, _) = PACKED.as_chunks::<16>();
-    let mut stars = [[0.0; 4]; STAR_COUNT];
     let mut index = 0;
     while index < STAR_COUNT {
         let (channels, _) = records[index].as_chunks::<4>();
@@ -16,12 +15,19 @@ const fn exposed(gain: f32) -> [[f32; 4]; STAR_COUNT] {
         ];
         index += 1;
     }
-    stars
 }
 
-pub(super) static HARVARD: [[f32; 4]; STAR_COUNT] = exposed(1.0);
+pub(super) static HARVARD: [[f32; 4]; STAR_COUNT] = {
+    let mut stars = [[0.0; 4]; STAR_COUNT];
+    unpack(&mut stars, 1.0);
+    stars
+};
 
 /// This view admits less stellar flux into the camera when it watches a
 /// moonless night. The catalogue directions and relative fluxes do not move.
 #[cfg(feature = "proving")]
-pub(super) static FOREST_NIGHT: [[f32; 4]; STAR_COUNT] = exposed(0.35);
+pub(super) static FOREST_NIGHT: [[f32; 4]; STAR_COUNT] = {
+    let mut stars = [[0.0; 4]; STAR_COUNT];
+    unpack(&mut stars, 0.35);
+    stars
+};
