@@ -333,3 +333,5 @@ fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
 mod lobby;
 
 mod restores;
+
+mod profiles;

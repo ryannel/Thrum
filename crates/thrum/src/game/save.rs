@@ -11,13 +11,16 @@ use crate::{
     save::{Backend, SlotBytes},
 };
 
+#[cfg(feature = "multiplayer")]
+pub(crate) mod profile;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Owner {
     Game,
     Player,
 }
 
-type ConfirmedValue = fn(&State) -> Option<&dyn Value>;
+type ConfirmedValue = fn(&State, Player) -> Option<&dyn Value>;
 type InitialValue =
     fn(Option<&SlotBytes>, &crate::content::Catalog, &State) -> (ValueRef, Result<SlotBytes>);
 
@@ -30,17 +33,23 @@ pub(super) struct Persisted {
     confirmed: ConfirmedValue,
     encode: fn(&dyn Value) -> Result<SlotBytes>,
     matches: fn(&SlotBytes, &crate::content::Catalog) -> bool,
+    #[cfg(feature = "multiplayer")]
+    profile: Option<profile::Spec>,
+    #[cfg(feature = "multiplayer")]
+    layout: u128,
 }
 
 impl Persisted {
     fn new<T: SaveType + Resource + Default>(slot: Slot, owner: Owner) -> Self {
         let (initial, confirmed): (InitialValue, ConfirmedValue) = if owner == Owner::Player {
-            (player_value::<T>, |state| {
+            (player_value::<T>, |state, player| {
                 let profile = state.resources.get::<PerPlayer<T>>()?;
-                Some(profile.get(Player::FIRST)?)
+                Some(profile.get(player)?)
             })
         } else {
-            (game_value::<T>, |state| Some(state.resources.get::<T>()?))
+            (game_value::<T>, |state, _| {
+                Some(state.resources.get::<T>()?)
+            })
         };
         Self {
             slot,
@@ -57,7 +66,21 @@ impl Persisted {
                 SlotBytes::encode(value.any().downcast_ref::<T>().expect("typed progress"))
             },
             matches: |bytes, content| matches!(bytes.read::<T>(content), Loaded::Ready(_)),
+            #[cfg(feature = "multiplayer")]
+            profile: (owner == Owner::Player).then(|| profile::Spec::of::<T>(slot)),
+            #[cfg(feature = "multiplayer")]
+            layout: T::LAYOUT,
         }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn match_descriptor(&self) -> (&str, &str, u128, bool) {
+        (
+            self.slot.name(),
+            self.name,
+            self.layout,
+            self.owner == Owner::Player,
+        )
     }
 }
 
@@ -192,7 +215,7 @@ impl Setup {
             storage.starting.insert(entry.slot.name().into(), input?);
             storage
                 .observed
-                .push((entry.confirmed)(state).map(Value::copy_box));
+                .push((entry.confirmed)(state, Player::FIRST).map(Value::copy_box));
         }
         Ok(storage)
     }
@@ -289,13 +312,41 @@ impl Storage {
     }
 
     pub(super) fn confirmed(&mut self, state: &State, tick: u64, oldest: u64) {
-        self.confirmed_for(state, tick, oldest, |_| true);
+        self.confirmed_for(state, tick, oldest, true, Some(Player::FIRST));
     }
 
     #[cfg(feature = "multiplayer")]
-    pub(super) fn confirmed_match_host(&mut self, state: &State, tick: u64, oldest: u64) {
-        // A windowless host does not own the profile of the player who first occupies seat zero.
-        self.confirmed_for(state, tick, oldest, |owner| owner == Owner::Game);
+    pub(crate) fn profiles(&self) -> Vec<profile::Spec> {
+        self.persisted
+            .iter()
+            .filter_map(|entry| entry.profile)
+            .collect()
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn local_profile_fixtures(&self) -> Vec<(Slot, SlotBytes)> {
+        self.persisted
+            .iter()
+            .filter(|entry| entry.owner == Owner::Player)
+            .filter_map(|entry| {
+                self.slot_bytes(entry.slot)
+                    .ok()
+                    .flatten()
+                    .map(|bytes| (entry.slot, bytes))
+            })
+            .collect()
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn confirmed_match(
+        &mut self,
+        state: &State,
+        tick: u64,
+        oldest: u64,
+        host: bool,
+        local: Option<Player>,
+    ) {
+        self.confirmed_for(state, tick, oldest, host, local);
     }
 
     fn confirmed_for(
@@ -303,17 +354,20 @@ impl Storage {
         state: &State,
         tick: u64,
         oldest: u64,
-        keeps: impl Fn(Owner) -> bool,
+        game: bool,
+        local: Option<Player>,
     ) {
         if matches!(self.backend, Backend::Replay) {
             return;
         }
         for index in 0..self.persisted.len() {
             let entry = &self.persisted[index];
-            if !keeps(entry.owner) {
-                continue;
-            }
-            let Some(value) = (entry.confirmed)(state) else {
+            let player = match entry.owner {
+                Owner::Game if game => Player::FIRST,
+                Owner::Player if let Some(player) = local => player,
+                _ => continue,
+            };
+            let Some(value) = (entry.confirmed)(state, player) else {
                 continue;
             };
             if self.observed[index]
@@ -357,7 +411,7 @@ impl Storage {
             }
         }
         for (entry, last) in self.persisted.iter().zip(&mut self.observed) {
-            *last = (entry.confirmed)(state).map(Value::copy_box);
+            *last = (entry.confirmed)(state, Player::FIRST).map(Value::copy_box);
         }
         Ok(())
     }
@@ -472,12 +526,16 @@ impl TestSetup {
         reason = "the fixture or restore takes an owned save value"
     )]
     pub fn with_profile(mut self, value: impl SaveType) -> Self {
-        self.game.description.save_setup.fixtures.push((
-            None,
-            Some(Owner::Player),
-            SlotBytes::encode(&value),
-        ));
+        self.add_profile_fixture(SlotBytes::encode(&value));
         self
+    }
+
+    pub(super) fn add_profile_fixture(&mut self, bytes: Result<SlotBytes>) {
+        self.game
+            .description
+            .save_setup
+            .fixtures
+            .push((None, Some(Owner::Player), bytes));
     }
 }
 

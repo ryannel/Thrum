@@ -929,6 +929,8 @@ pub(crate) struct TickInputs {
     pub(crate) cancel_restore: bool,
     #[cfg(feature = "multiplayer")]
     pub(crate) lobby_continue: bool,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) profile: crate::game::save::profile::Input,
     pub(crate) commands: Vec<crate::input::command::Message>,
     pub(crate) replies: Vec<crate::input::offer::Reply>,
     pub(crate) roster: Vec<RosterChange>,
@@ -962,6 +964,8 @@ impl Clone for TickInputs {
             cancel_restore: self.cancel_restore,
             #[cfg(feature = "multiplayer")]
             lobby_continue: self.lobby_continue,
+            #[cfg(feature = "multiplayer")]
+            profile: self.profile.clone(),
             commands: self.commands.clone(),
             replies: self.replies.clone(),
             roster: self.roster.clone(),
@@ -985,6 +989,7 @@ impl Clone for TickInputs {
         #[cfg(feature = "multiplayer")]
         {
             self.lobby_continue = source.lobby_continue;
+            self.profile.clone_from(&source.profile);
         }
         self.commands.clone_from(&source.commands);
         self.replies.clone_from(&source.replies);

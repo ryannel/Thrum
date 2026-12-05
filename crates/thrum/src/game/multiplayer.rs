@@ -251,6 +251,10 @@ impl super::TestGame {
                 })),
                 ..crate::player::TickInputs::default()
             };
+        let has_profiles = !self.authority.program.profiles.is_empty();
+        if has_profiles {
+            input.profile.left = events.left;
+        }
         for seat in 0..thrum_network::session::SLOTS {
             let bit = 1 << seat;
             let occupant = self.authority.state.roster.occupant(seat);
@@ -268,7 +272,21 @@ impl super::TestGame {
                 && (occupant.is_none_or(|entry| entry.status == crate::PlayerStatus::Bot)
                     || events.left & bit != 0)
             {
-                input.roster.push(RosterChange::Join { seat, bot: false });
+                if has_profiles {
+                    input.profile.begin |= bit;
+                } else {
+                    input.roster.push(RosterChange::Join { seat, bot: false });
+                }
+            }
+        }
+        if has_profiles {
+            for (seat, frame) in frames.iter().enumerate() {
+                input.profile.pieces.extend(
+                    frame
+                        .actions
+                        .iter()
+                        .filter_map(|action| action.admitted_profile(seat)),
+                );
             }
         }
         if frames

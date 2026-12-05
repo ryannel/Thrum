@@ -84,6 +84,8 @@ pub(super) struct MatchWorld {
     pub(super) identity: RuleSetIdentity,
     pub(super) limit: usize,
     role: Role,
+    local_stay: Option<crate::Player>,
+    profile_send: Option<(Vec<u8>, usize)>,
 }
 
 #[derive(Clone, Copy)]
@@ -163,6 +165,8 @@ impl MatchWorld {
             identity,
             limit,
             role,
+            local_stay: matches!(role, Role::Listen).then_some(crate::Player::FIRST),
+            profile_send: None,
         };
         world.game.match_screen = Some(match role {
             Role::Listen => super::MatchScreen::Seated(0),
@@ -175,6 +179,63 @@ impl MatchWorld {
             world.game.dev_access = crate::game::dev::Access::MatchReadOnly;
         }
         world
+    }
+
+    pub(super) fn profile_piece(&mut self, seat: usize) -> Option<Sample> {
+        use crate::game::save::profile::{CHUNK, Intake, packed};
+        let progress = self
+            .game
+            .authority
+            .state
+            .resources
+            .get::<Intake>()?
+            .offset(seat)?;
+        let (bytes, offset) = self.profile_send.get_or_insert_with(|| {
+            (
+                packed(&self.game.authority.program.profiles, &self.game.storage),
+                progress,
+            )
+        });
+        if *offset >= bytes.len() {
+            return None;
+        }
+        let end = offset.saturating_add(CHUNK).min(bytes.len());
+        Some(Sample::profile_piece(
+            u32::try_from(bytes.len()).ok()?,
+            u32::try_from(*offset).ok()?,
+            &bytes[*offset..end],
+        ))
+    }
+
+    pub(super) fn sent_profile_piece(&mut self) {
+        if let Some((bytes, offset)) = &mut self.profile_send {
+            *offset = offset
+                .saturating_add(crate::game::save::profile::CHUNK)
+                .min(bytes.len());
+        }
+    }
+
+    pub(super) fn bind_local(&mut self, slot: Option<usize>) -> Option<crate::Player> {
+        let player = slot
+            .and_then(|seat| self.game.authority.state.roster.occupant(seat))
+            .filter(|entry| entry.status != crate::PlayerStatus::Bot)
+            .map(|entry| entry.player);
+        if self.local_stay.is_none() && player.is_some() {
+            self.local_stay = player;
+            self.profile_send = None;
+            self.confirm_owned_saves();
+        }
+        player.filter(|player| Some(*player) == self.local_stay)
+    }
+
+    fn confirm_owned_saves(&mut self) {
+        self.game.storage.confirmed_match(
+            &self.game.authority.state,
+            self.game.runtime.tick(),
+            self.game.history.oldest_tick(),
+            self.role.is_authority(),
+            self.local_stay,
+        );
     }
 }
 
@@ -229,12 +290,8 @@ impl World for MatchWorld {
         let saves = std::mem::take(&mut self.game.candidate.save_requests);
         if self.role.is_authority() {
             self.game.save_committed_requests(saves);
-            self.game.storage.confirmed_match_host(
-                &self.game.authority.state,
-                self.game.runtime.tick(),
-                self.game.history.oldest_tick(),
-            );
         }
+        self.confirm_owned_saves();
         #[cfg(feature = "dev")]
         self.game.publish_dev_tick();
         Ok(())
@@ -317,6 +374,7 @@ impl MatchWorld {
         game.history = RuntimeHistory::new(&runtime, &game.authority, game.history_ticks);
         game.runtime = runtime;
         game.reset_match_screen(tick);
+        self.confirm_owned_saves();
         Ok(())
     }
 }

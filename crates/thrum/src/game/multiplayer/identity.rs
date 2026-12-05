@@ -8,7 +8,7 @@ use super::{Game, Result};
 pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
     let description = &game.description;
     let mut hash = Identity(Sha256::new());
-    hash.field(b"thrum-sdk-match-1");
+    hash.field(b"thrum-sdk-match-2");
     hash.field(env!("CARGO_PKG_VERSION").as_bytes());
     hash.field(description.name.as_bytes());
     hash.field(&description.rate.to_le_bytes());
@@ -37,6 +37,14 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
     }
     if let Some(selector) = &description.lobby_selector {
         hash.field(selector.name.as_bytes());
+    }
+    hash.number(description.persisted.len());
+    for saved in &description.persisted {
+        let (slot, kind, layout, personal) = saved.match_descriptor();
+        hash.field(slot.as_bytes());
+        hash.field(kind.as_bytes());
+        hash.field(&layout.to_le_bytes());
+        hash.field(&[u8::from(personal)]);
     }
     hash.number(description.resources.len());
     for value in &description.resources {

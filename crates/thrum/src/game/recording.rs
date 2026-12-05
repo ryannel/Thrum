@@ -158,6 +158,9 @@ pub(super) struct Input {
     roster: Vec<RosterChange>,
     restore: Option<super::save::Piece>,
     cancel_restore: bool,
+    #[cfg(feature = "multiplayer")]
+    #[serde(default, skip_serializing_if = "super::save::profile::Input::is_empty")]
+    profile: super::save::profile::Input,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     lobby_continue: bool,
     scene: Option<Portable>,
@@ -178,6 +181,8 @@ impl Input {
             roster: input.roster.clone(),
             restore: input.restore.clone(),
             cancel_restore: input.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            profile: input.profile.clone(),
             #[cfg(feature = "multiplayer")]
             lobby_continue: input.lobby_continue,
             #[cfg(not(feature = "multiplayer"))]
@@ -336,6 +341,8 @@ impl Input {
             roster: self.roster,
             restore: self.restore,
             cancel_restore: self.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            profile: self.profile,
             #[cfg(feature = "multiplayer")]
             lobby_continue: self.lobby_continue,
             scene,

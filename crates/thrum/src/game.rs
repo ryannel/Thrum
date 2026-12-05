@@ -405,6 +405,14 @@ impl Game {
         }
         let mut storage = save_setup.start(persisted, &mut state, &content)?;
         let _ = &mut storage;
+        #[cfg(feature = "multiplayer")]
+        let profiles = storage.profiles();
+        #[cfg(feature = "multiplayer")]
+        if !profiles.is_empty() {
+            state
+                .resources
+                .install(&save::profile::Intake::default(), false);
+        }
         let mut decoders = save::check_captures(&captures, rules_module, &mut columns)?;
         let _ = &mut decoders;
         #[cfg(feature = "multiplayer")]
@@ -491,6 +499,7 @@ impl Game {
         #[cfg(feature = "multiplayer")]
         {
             program.lobby_setup = lobby_setup;
+            program.profiles = profiles;
         }
         #[cfg(feature = "multiplayer")]
         {

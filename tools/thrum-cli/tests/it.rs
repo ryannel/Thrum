@@ -8,6 +8,7 @@ mod dev_reads;
 mod match_dev_reads;
 mod match_lobby;
 mod match_pause;
+mod match_profiles;
 mod match_rehearsal;
 mod match_roster;
 mod match_saves;

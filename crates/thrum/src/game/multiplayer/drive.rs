@@ -26,7 +26,16 @@ pub(super) fn advance_replica(
     budget: u8,
 ) -> Result {
     let slot = replica.slot();
-    if ordered.is_empty() && slot.is_some() {
+    if let Some(slot) = slot
+        && let Some(piece) = replica.world_mut().profile_piece(slot)
+    {
+        match replica.command(&piece) {
+            Ok(_) => replica.world_mut().sent_profile_piece(),
+            Err(SessionError::Full | SessionError::Closed) => {}
+            Err(error) => return Err(link_error(error)),
+        }
+    }
+    if ordered.is_empty() && replica.world().game.my_player().is_ok() {
         ordered.extend(screen_orders(&mut replica.world_mut().game)?);
     }
     while let Some(action) = ordered.front() {
@@ -38,7 +47,8 @@ pub(super) fn advance_replica(
             Err(error) => return Err(link_error(error)),
         }
     }
-    let sample = local_controls(replica.world_mut(), slot);
+    let playing = slot.filter(|_| replica.world().game.my_player().is_ok());
+    let sample = local_controls(replica.world_mut(), playing);
     let mut sampled = false;
     replica
         .advance_with_step_budget(now, budget, |_| {
@@ -59,9 +69,7 @@ pub(super) fn advance_replica(
     if sampled {
         world.game.sampler.finish();
     }
-    let player = slot
-        .and_then(|seat| world.game.authority.state.roster.occupant(seat))
-        .map(|entry| entry.player);
+    let player = world.bind_local(slot);
     world.game.screen.player = player;
     world.game.match_screen = Some(
         slot.filter(|_| player.is_some())

@@ -26,9 +26,10 @@ pub struct Peer(usize);
 /// ```
 /// let _link = thrum::Link::delayed(thrum::seconds(0.12));
 /// ```
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Link {
     delay_ms: u64,
+    profiles: Vec<std::result::Result<crate::save::SlotBytes, String>>,
 }
 
 impl Link {
@@ -40,10 +41,28 @@ impl Link {
     pub fn delayed(delay: Seconds) -> Self {
         Self {
             delay_ms: delay.ticks(1_000),
+            profiles: Vec::new(),
         }
     }
 
-    fn carrier(self) -> Result<Memory> {
+    /// Put a profile in the joining test machine's own slot.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Save)] struct Best(u32);
+    /// let _link = Link::default().with_profile(Best(3));
+    /// ```
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the fixture takes an owned save value"
+    )]
+    pub fn with_profile(mut self, value: impl SaveType) -> Self {
+        self.profiles
+            .push(crate::save::SlotBytes::encode(&value).map_err(|why| why.to_string()));
+        self
+    }
+
+    fn carrier(&self) -> Result<Memory> {
         Memory::new(
             thrum_transport::Profile::default(),
             Conditioner {
@@ -323,7 +342,7 @@ impl TestMatch {
     /// fn join(table: &mut thrum::TestMatch) -> thrum::Result<thrum::Peer> { table.join(thrum::Link::default()) }
     /// ```
     pub fn join(&mut self, link: Link) -> Result<Peer> {
-        let new = self.connect(link, None)?;
+        let new = self.connect(link, None, Vec::new())?;
         let peer = Peer(self.peers.len());
         self.peers.push(new);
         self.refused = None;
@@ -356,7 +375,8 @@ impl TestMatch {
     pub fn reconnect(&mut self, peer: Peer) -> Result {
         self.disconnect(peer);
         let guest = &self.peers[peer.0];
-        let new = self.connect(guest.conditions, guest.replica.token())?;
+        let held = guest.replica.world().game.storage.local_profile_fixtures();
+        let new = self.connect(guest.conditions.clone(), guest.replica.token(), held)?;
         self.peers[peer.0] = new;
         self.hello(peer)
     }
@@ -415,8 +435,24 @@ impl TestMatch {
         Ok(())
     }
 
-    fn connect(&mut self, conditions: Link, token: Option<PlayerToken>) -> Result<Guest> {
-        let game = (self.factory)();
+    fn connect(
+        &mut self,
+        conditions: Link,
+        token: Option<PlayerToken>,
+        held: Vec<(Slot, crate::save::SlotBytes)>,
+    ) -> Result<Guest> {
+        let mut setup = (self.factory)().test_setup();
+        for bytes in &conditions.profiles {
+            setup.add_profile_fixture(
+                bytes
+                    .clone()
+                    .map_err(|why| Error::invalid("guest profile fixture", why)),
+            );
+        }
+        for (slot, crate::save::SlotBytes(bytes)) in held {
+            setup = setup.with_save_bytes(slot, bytes);
+        }
+        let game = setup.game;
         game.check_multiplayer()?;
         let identity = identity::describe(&game)?;
         let value = (game.first)();

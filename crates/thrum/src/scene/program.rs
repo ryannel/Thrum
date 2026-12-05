@@ -46,6 +46,8 @@ pub(crate) struct Program {
     #[cfg(feature = "multiplayer")]
     pub(crate) lobby_setup: Option<crate::game::multiplayer::lobby::SetupWire>,
     #[cfg(feature = "multiplayer")]
+    pub(crate) profiles: Vec<crate::game::save::profile::Spec>,
+    #[cfg(feature = "multiplayer")]
     pub(crate) image_readers: crate::runtime::image::ValueReaders,
     pub(crate) command_readers: Vec<(&'static str, crate::runtime::DecodeValue)>,
     pub(crate) input: crate::input::frame::Maps,
@@ -604,6 +606,8 @@ impl Program {
                 continue_scene: None,
                 #[cfg(feature = "multiplayer")]
                 lobby_setup: None,
+                #[cfg(feature = "multiplayer")]
+                profiles: Vec::new(),
                 slots,
                 scenes,
                 columns,
@@ -1418,7 +1422,21 @@ impl Program {
 
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         self.admit_restore(authority, call)?;
-        let has_roster_edits = !authority.inputs.roster.is_empty();
+        #[cfg(feature = "multiplayer")]
+        let landed = call
+            .candidate
+            .state
+            .resources
+            .get_mut::<crate::game::save::profile::Intake>()
+            .filter(|_| !authority.inputs.profile.is_empty())
+            .map_or_else(Vec::new, |intake| {
+                intake.complete(&authority.inputs.profile, &self.profiles)
+            });
+        #[cfg(feature = "multiplayer")]
+        let has_profile_joins = !landed.is_empty();
+        #[cfg(not(feature = "multiplayer"))]
+        let has_profile_joins = false;
+        let has_roster_edits = !authority.inputs.roster.is_empty() || has_profile_joins;
         #[cfg(feature = "multiplayer")]
         let continued = if authority.inputs.lobby_continue {
             let restored = crate::game::multiplayer::lobby::read_checkpoint(
@@ -1566,6 +1584,15 @@ impl Program {
                     .copied()
                     .map(crate::player::PlayerEdit::Roster),
             );
+            #[cfg(feature = "multiplayer")]
+            call.candidate
+                .player_edits
+                .extend(landed.iter().map(|(seat, _)| {
+                    crate::player::PlayerEdit::Roster(crate::player::RosterChange::Join {
+                        seat: *seat,
+                        bot: false,
+                    })
+                }));
             let entities = Arc::clone(&call.candidate.entities);
             let mut scratch = call.slot.scratch.lock().expect("roster scratch");
             scratch.reset();
@@ -1584,6 +1611,18 @@ impl Program {
             result?;
         }
         let state = &mut call.candidate.state;
+        #[cfg(feature = "multiplayer")]
+        for (seat, bytes) in landed {
+            if let Some(player) = state.roster.occupant(seat).map(|entry| entry.player) {
+                crate::game::save::profile::apply(
+                    &self.profiles,
+                    state,
+                    player,
+                    &bytes,
+                    &self.content,
+                );
+            }
+        }
         let number = TickNumber(state.tick_number(call.tick));
         state.offers.synchronize(
             crate::Players(&state.roster),

@@ -222,6 +222,14 @@ impl Resources {
             .find_map(|slot| slot.value.any().downcast_ref())
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn get_mut<T: Data>(&mut self) -> Option<&mut T> {
+        self.0
+            .iter_mut()
+            .filter(|slot| slot.active)
+            .find_map(|slot| slot.value.any_mut().downcast_mut())
+    }
+
     pub(crate) fn replace<T: Data>(&mut self, value: T) {
         if let Some(current) = self
             .0
