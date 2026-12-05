@@ -1,0 +1,89 @@
+diff --git a/examples/v1-game/src/showcase.rs b/examples/v1-game/src/showcase.rs
+index d940b48f4..5cfa2971e 100644
+--- a/examples/v1-game/src/showcase.rs
++++ b/examples/v1-game/src/showcase.rs
+@@ -57,6 +57,7 @@ struct Camera {
+ struct Placement {
+     mesh: String,
+     texture: Option<String>,
++    detail_normal: Option<String>,
+     translation_m: [f32; 3],
+     scale: [f32; 3],
+     material: Material,
+@@ -201,8 +202,9 @@ fn prepare_showcase_with_volume(
+ pub(crate) fn valley_config(
+     source: CookedSource,
+ ) -> Result<(SceneCamera, CookedConfig), CookedValleyError> {
+-    let recipe: Recipe = serde_json::from_str(include_str!("../assets/showcase/scene.json"))
+-        .map_err(|error| CookedValleyError(format!("showcase recipe: {error}")))?;
++    let recipe: Recipe =
++        serde_json::from_str(include_str!("../assets/riverbank-kit-source/audition.json"))
++            .map_err(|error| CookedValleyError(format!("showcase recipe: {error}")))?;
+     let camera = SceneCamera::perspective(
+         recipe.camera.position_m,
+         recipe.camera.target_m,
+@@ -244,6 +246,9 @@ impl Placement {
+             .strip_suffix(".gltf")
+             .ok_or("showcase mesh must name a glTF source")?;
+         let mut placement = MeshPlacement::new(mesh, self.texture.as_deref().unwrap_or("white"));
++        if let Some(normal) = self.detail_normal {
++            placement = placement.detail_normal(normal);
++        }
+         placement.transform = [
+             [self.scale[0], 0.0, 0.0, 0.0],
+             [0.0, self.scale[1], 0.0, 0.0],
+diff --git a/scripts/capture_v1_browser.mjs b/scripts/capture_v1_browser.mjs
+index 02e089ab4..7f657ae7e 100644
+--- a/scripts/capture_v1_browser.mjs
++++ b/scripts/capture_v1_browser.mjs
+@@ -17,6 +17,7 @@ const compress = promisify(gzip);
+ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+ const args = { mode: 'realtime', source: 'sdr', scene: 'day', reconstruction: 'off', witness: 'off', 'diagnostic-clouds': 'off', overlay: 'route', 'route-file': '', control: 'ordinary', output: '', 'web-root': '', cook: 'target/debug/thrum-cook', 'assets-source': 'examples/v1-game/assets/showcase', chrome: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' };
+ args.effect = 'off';
++args['riverbank-store'] = '';
+ args.governor = 'off';
+ args.clouds = 'off';
+ args['cloud-view'] = '';
+@@ -232,7 +233,26 @@ try {
+     }));
+   }
+   const requests = [];
++  const bankStore = args['riverbank-store'] && path.resolve(args['riverbank-store']);
++  if (bankStore) {
++    const loadProduct = async (url, file) => {
++      const bytes = await fs.readFile(file);
++      files.set(url, { bytes, type: 'application/octet-stream', sha256: sha(bytes) });
++    };
++    await loadProduct('/head', path.join(bankStore, 'HEAD'));
++    const cas = path.join(bankStore, 'cas');
++    for (const shard of await fs.readdir(cas)) {
++      for (const id of await fs.readdir(path.join(cas, shard))) {
++        await loadProduct(`/cas/${id}`, path.join(cas, shard, id));
++      }
++    }
++  }
+   const serveCapture = (request, response) => {
++    if (bankStore && request.url.startsWith('/head?after=')) {
++      // The restored delivery has no watcher or later generations.
++      setTimeout(() => response.writeHead(204).end(), 750);
++      return true;
++    }
+     if (!spriteSheets || request.method !== 'POST' || request.url !== '/sprite-sheet-edit') {
+       return receive(request, response);
+     }
+@@ -260,8 +280,13 @@ try {
+     manifest.cooked = await cookedHead(output);
+   }
+   if (!spriteField) {
+-    const serving = await serveCooked(args, output); cook = serving.cook;
+-    cookedOrigin = serving.origin;
++    if (bankStore) {
++      cookedOrigin = manifest.origin;
++      await fs.symlink(bankStore, path.join(output, 'store'), 'dir');
++    } else {
++      const serving = await serveCooked(args, output); cook = serving.cook;
++      cookedOrigin = serving.origin;
++    }
+     const head = await cookedHead(output);
+     if (head.root !== route.cooked_root || head.generation !== route.cooked_generation) throw new Error(`Cooked root mismatch ${JSON.stringify(head)}`);
+     manifest.cooked = head;

@@ -1,0 +1,101 @@
+{
+  "id": "riverbank-kit",
+  "units": "metres",
+  "up": "+Y",
+  "contact_plane_local_y_m": 0,
+  "floor_tile_m": 2.0,
+  "rock_seating_m": 0.07,
+  "deadwood_seating_m": 0.12,
+  "inputs": {
+    "floor_colour": {
+      "path": "factory/environments/forest-floor/source/forrest_ground_03_diff_2k.jpg",
+      "asset": "forrest_ground_03",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 3522953,
+        "sha256": "187a8e33773473939c0e85b5e10ae94eb9e8d91463ab8b74e122d833d2d84dc6"
+      }
+    },
+    "floor_normal": {
+      "path": "factory/environments/forest-floor/source/forrest_ground_03_nor_gl_2k.jpg",
+      "asset": "forrest_ground_03",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 6812765,
+        "sha256": "dcc26b4fd27a8e1f1f14558214fbaf1d68a61d9b569eee805793498e4b30098c"
+      }
+    },
+    "rock_mesh": {
+      "path": "game/public/models/environments/ground-cover/mossy-rock-a.glb",
+      "asset": "rock_moss_set_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 110192,
+        "sha256": "357670fcb7f4a3169e10fd5999e3222bc6d4021fe38b5847a7d3759cf1cf5602"
+      }
+    },
+    "rock_colour": {
+      "path": "game/public/models/environments/ground-cover/mossy-rocks-01.jpg",
+      "asset": "rock_moss_set_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 649415,
+        "sha256": "bdee6da8baba67bd7e85e414e669cd46aab9afaf755114fb5163f0e68775c3d6"
+      }
+    },
+    "rock_normal": {
+      "path": "game/public/models/environments/ground-cover/mossy-rocks-01-normal.jpg",
+      "asset": "rock_moss_set_01",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 840957,
+        "sha256": "f11c238a203eebd5e82da3a50468040a78d25fd2e46783c4ad79b1022b144c0d"
+      }
+    },
+    "deadwood_mesh": {
+      "path": "factory/environments/clearing-deadwood/source/scan/dead_tree_trunk_02_2k.gltf",
+      "asset": "dead_tree_trunk_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 2849,
+        "sha256": "47699d11f00d22d5f87f8776f94c9f2516f839a0de9c5da80126b355200edd42"
+      }
+    },
+    "deadwood_buffer": {
+      "path": "factory/environments/clearing-deadwood/source/scan/dead_tree_trunk_02.bin",
+      "asset": "dead_tree_trunk_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 1974352,
+        "sha256": "2b1b7ca07d98396ddc1987e367dcff9734df16b62e997c14837512d134687ded"
+      }
+    },
+    "deadwood_rest": {
+      "path": "factory/environments/clearing-deadwood/recipes/rest.json",
+      "asset": "dead_tree_trunk_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 2247,
+        "sha256": "ef8112e949341b1a8725a6f0fbb80fcf41268fd9025018cb1103a0980836c427"
+      }
+    },
+    "deadwood_colour": {
+      "path": "factory/environments/clearing-deadwood/source/scan/textures/dead_tree_trunk_02_diff_2k.jpg",
+      "asset": "dead_tree_trunk_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 3484654,
+        "sha256": "d5b928c12885249e5a5fbe13619ac9693a67f6196137cc9eadedd5a6b90a87de"
+      }
+    },
+    "deadwood_normal": {
+      "path": "factory/environments/clearing-deadwood/source/scan/textures/dead_tree_trunk_02_nor_gl_2k.jpg",
+      "asset": "dead_tree_trunk_02",
+      "licence": "CC0-1.0",
+      "identity": {
+        "bytes": 4920531,
+        "sha256": "c01134451c6610e3c9225f16d8da2080b0eaba4df137e2bf1a7980d7ce417f35"
+      }
+    }
+  }
+}
