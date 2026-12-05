@@ -2773,6 +2773,32 @@
         "by": "plan",
         "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
         "at": "2026-12-04T23:06:59Z"
+      },
+      "ready_for_review": {
+        "commit": "0859ac879abe0fdb2d8bd8895b7057dd5ec3332c",
+        "checked": "9325adceacc3115290f46c7aa9c54b748da5b0be",
+        "at": "2026-12-05T01:57:48Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 532949,
+          "cached": 83647104,
+          "output": 101048,
+          "turns": 5
+        },
+        "session_usage": {
+          "input": 532949,
+          "cached": 83647104,
+          "output": 101048,
+          "turns": 5
+        }
       }
     },
     "WP25": {
