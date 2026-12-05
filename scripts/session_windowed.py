@@ -158,6 +158,8 @@ def proof(target, scenario, output, motion):
     SCRATCH.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f"{scenario or target}-", dir=SCRATCH))
     evidence = output.absolute() if output else stage / "summary.json"
+    if output and evidence.exists():
+        raise FileExistsError(f"windowed match needs a fresh result path: {evidence}")
     artifacts = {sockets.MAC: stage / "match-proof"}
     hashes = {sockets.MAC: build(sockets.MAC, artifacts[sockets.MAC])}
     if target == sockets.CHROME:
@@ -208,6 +210,8 @@ def retain_records(evidence, match, peer):
     shutil.copy2(match.host.path, root)
     shutil.copy2(peer.log.path, root / "client.jsonl")
     shutil.copy2(peer.output / "relay.json", root)
+    for name, journal in match.windows.items():
+        shutil.copy2(journal.path, root / f"{name}.window.jsonl")
     if match.harness:
         shutil.copy2(match.output / "harness.json", root)
     return root

@@ -256,6 +256,9 @@ def match(output, observer, screen):
                     (r["tick"], r["digest"]) for r in replica.events("digest")]
                 pids = {"host": authority.events("host")[0]["pid"], "client": replica.events("client")[0]["pid"]}
                 check_no_activation(log, list(pids.values()))
+                receipts = [row for name, pid in pids.items()
+                            for row in check_game(sockets.Log(raw / f"{name}.window.jsonl"), pid)]
+                check_stack(log, receipts)
             exited = record["children"] if arm == "covered" else pids.values()
             for pid in exited:
                 assert subprocess.run(["/bin/kill", "-0", str(pid)], capture_output=True).returncode, pid
