@@ -132,11 +132,30 @@ fn replay_brings_its_own_progress_and_admitted_restore() -> Result {
     let location = thrum_test_support::Scratch::new("profile-replay");
     let file = location.join("run.json");
     run.write(&file)?;
-    let other = description()
+    let mut other = description()
         .test_setup()
         .with_saved(rules::Records(170))
-        .with_profile(rules::Best(37));
-    let replay = other.play_recording(&file)?;
+        .with_profile(rules::Best(37))
+        .start()?;
+    // Keep an unrelated player's slot files next to the run. Opening them in
+    // a test gives the ordinary startup values, but replay uses its own entry.
+    other.step()?;
+    let record_path = location.join("records.save");
+    let profile_path = location.join("best.save");
+    let disk_records = other.save_bytes(RECORDS)?.unwrap();
+    let disk_best = other.save_bytes(BEST)?.unwrap();
+    std::fs::write(&record_path, &disk_records).unwrap();
+    std::fs::write(&profile_path, &disk_best).unwrap();
+    let with_disk_values = || {
+        description()
+            .test_setup()
+            .with_save_bytes(RECORDS, std::fs::read(&record_path).unwrap())
+            .with_save_bytes(BEST, std::fs::read(&profile_path).unwrap())
+    };
+    let local = with_disk_values().start()?;
+    assert_eq!(local.saved::<rules::Records>()?.0, 171);
+    assert_eq!(local.profile::<rules::Best>(Player::FIRST)?.0, 40);
+    let replay = with_disk_values().play_recording(&file)?;
     assert_eq!(replay.saved::<rules::Records>()?.0, 74);
     assert_eq!(replay.profile::<rules::Best>(Player::FIRST)?.0, 19);
     assert_eq!(replay.digest(), game.digest());
@@ -148,5 +167,7 @@ fn replay_brings_its_own_progress_and_admitted_restore() -> Result {
         replay.slot::<rules::Best>(BEST),
         Loaded::Ready(rules::Best(10))
     );
+    assert_eq!(std::fs::read(&record_path).unwrap(), disk_records);
+    assert_eq!(std::fs::read(&profile_path).unwrap(), disk_best);
     Ok(())
 }

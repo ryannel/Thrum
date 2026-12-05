@@ -16,10 +16,15 @@ struct Readback {
     enters: u32,
     expired: u32,
     ordinary: u32,
-    changed_duration: bool,
     short: Timer,
     long: Timer,
     cooldown: Cooldown,
+}
+
+#[derive(Settings)]
+struct PhaseSettings {
+    #[slider(1.0..=30.0, default = 10.0, step = 1.0)]
+    duration: Num,
 }
 
 #[derive(Save)]
@@ -98,14 +103,31 @@ fn reject(restored: Restored<'_, Run>, mut read: ResMut<'_, Readback>) -> Result
     Ok(())
 }
 
-fn menu(mut ui: Ui<'_>, mut request: Request<'_>, frame: Frame, read: Res<'_, Readback>) {
+fn menu(
+    mut ui: Ui<'_>,
+    mut request: Request<'_>,
+    frame: Frame,
+    read: Res<'_, Readback>,
+    saves: Saves<'_>,
+) {
     ui.top_left(|ui| {
-        ui.text(format!("Gate {:.2}", frame.fraction(&read.cooldown)));
+        let fraction = frame.fraction(&read.cooldown);
+        let ring = match fraction {
+            ..=0.0 => '○',
+            ..0.5 => '◔',
+            ..0.75 => '◑',
+            ..1.0 => '◕',
+            _ => '●',
+        };
+        ui.text(format!("Gate {ring} {fraction:.2}"));
         if ui.button("Resume").clicked() {
             request.scene(Room).restoring::<Run>(Slot::AUTO);
         }
         if ui.button("Bad scene").clicked() {
             request.scene(BadRoom).restoring::<Run>(Slot::AUTO);
+        }
+        if ui.button("Save").clicked() {
+            saves.save::<Run>(Slot::AUTO);
         }
     });
 }
@@ -114,6 +136,7 @@ fn setup(zero: bool) -> TestSetup {
     Game::new("Resume")
         .tick_rate(1)
         .resource(Readback::default())
+        .settings::<PhaseSettings>()
         .save(capture)
         .save(old)
         .scene(move |scene: &mut Scene<Room>| {
@@ -134,7 +157,13 @@ fn setup(zero: bool) -> TestSetup {
             scene
                 .phase(Stage::Play)
                 .on_enter(|mut r: ResMut<'_, Readback>| r.enters += 1)
-                .lasts(|r: Res<'_, Readback>| seconds(if r.changed_duration { 20 } else { 10 }))
+                .lasts(|settings: Res<'_, PhaseSettings>| {
+                    seconds(if settings.duration == num(20.0) {
+                        20
+                    } else {
+                        10
+                    })
+                })
                 .then_run(|mut r: ResMut<'_, Readback>| r.expired += 1);
             scene.rules(|mut r: ResMut<'_, Readback>| r.ordinary += 1);
             scene.each_frame(menu);
@@ -170,15 +199,22 @@ fn old_save_keeps_the_phase_deadline_timer_fractions_and_picture() -> Result {
     original.run(|mut read: ResMut<'_, Readback>, tick: Tick| {
         read.short = Timer::after(tick, seconds(4));
     })?;
+    original
+        .screen()
+        .edit_setting("phasesettings.duration", 20.0)?;
     original.step_ticks(2)?;
-    original.run(|mut read: ResMut<'_, Readback>| read.changed_duration = true)?;
+    assert_eq!(original.resource::<PhaseSettings>()?.duration, num(20.0));
     let saved = original.save::<OldRun>()?;
     let mut loaded = setup(false).with_save(Slot::AUTO, saved).start()?;
-    loaded.run(|mut read: ResMut<'_, Readback>| read.changed_duration = true)?;
+    loaded
+        .screen()
+        .edit_setting("phasesettings.duration", 20.0)?;
+    loaded.step()?;
     loaded.screen().click("Resume")?;
     loaded.step()?;
     assert_eq!(loaded.resource::<Readback>()?.enters, 1);
-    assert_eq!(loaded.resource::<Readback>()?.ordinary, 101);
+    assert_eq!(loaded.resource::<Readback>()?.ordinary, 102);
+    assert_eq!(loaded.resource::<PhaseSettings>()?.duration, num(20.0));
     assert_eq!(clocks(&mut loaded)?.0.left(), Some(seconds(6)));
     loaded.step_ticks(5)?;
     assert_eq!(loaded.resource::<Readback>()?.expired, 0);
@@ -205,12 +241,12 @@ fn old_save_keeps_the_phase_deadline_timer_fractions_and_picture() -> Result {
             Num::from(3) / Num::from(4)
         )
     );
-    assert!(src.screen().has_text("Gate 0.62"));
+    assert!(src.screen().has_text("Gate ◑ 0.62"));
     let mut dst = src;
     let value = dst.save::<Run>()?;
     dst.restore(Room, value)?;
     assert_eq!(clocks(&mut dst)?, before);
-    assert!(dst.screen().has_text("Gate 0.62"));
+    assert!(dst.screen().has_text("Gate ◑ 0.62"));
     dst.step()?;
     Ok(())
 }
@@ -218,7 +254,17 @@ fn old_save_keeps_the_phase_deadline_timer_fractions_and_picture() -> Result {
 #[test]
 fn spent_and_due_clocks_are_distinct_after_restore() -> Result {
     let mut source = setup(true).start()?;
-    let zero = source.save::<Run>()?;
+    let before = source.digest();
+    source.screen().click("Save")?;
+    assert_eq!(source.committed_tick(), 0);
+    assert_eq!(source.digest(), before);
+    assert_eq!(
+        source.save_status(Slot::AUTO),
+        SaveStatus::Written { at: 0 }
+    );
+    let Loaded::Ready(zero) = source.slot::<Run>(Slot::AUTO) else {
+        panic!("the first picture should write the zero clock");
+    };
     assert_eq!(zero.clock.left(), Some(seconds(0)));
     source.step()?;
     assert_eq!(source.resource::<Readback>()?.expired, 1);
