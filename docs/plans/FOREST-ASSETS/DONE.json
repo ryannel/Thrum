@@ -8,13 +8,13 @@
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
-      "quality_bar": "Red Dead Redemption 2\u2019s evening approach to Mount Shann, seen on foot. The close spruce has compact, overlapping masses and the next rank of trees has a distinct silhouette in the same backlight.",
+      "quality_bar": "Red Dead Redemption 2\u2019s evening approach to Mount Shann on foot. Backlit boughs can share a shadow. Openings around the leader, irregular outer boughs and their changing overlap convey the weight of the close crown in front of the next rank.",
       "items": [
         {
           "id": "WP4.1",
-          "statement": "The restored cutout crowns read as distinct layers of the backlit stand at walking height.",
+          "statement": "At walking height the close spruce has volume through the late overlap, and the shoulder fir reads as a separate crown in the held backlight.",
           "target": "mac-metal",
-          "inspect": "On Mac Metal, load the target\u2019s restored close and mid-distance cutout pins on checkpoint d8f9af0579a8\u2019s alpha-tested foliage path with still wind. Inspect the low-Sun T2 fixed view and short T2 realtime walk at normal size. 1. Does the stand have the crown weight and depth of the Mount Shann approach? 2. As the camera passes the close spruce, do compact, irregular bough groups overlap around its leader with gaps and readable shaded undersides? 3. In the held view, can you trace the mid-distance crown\u2019s outline past the spruce and see a rear tree\u2019s edge through the marked transparent patch, occluded by the adjacent painted bough?",
+          "inspect": "On Mac Metal, load the target\u2019s restored cutout pins on checkpoint d8f9af0579a8\u2019s alpha-tested path with the original camera, plantings, low Sun and still wind. Inspect the T2 fixed view and the T2 realtime walk at 1\u00d7 and normal size. 1. Do the two crowns give the backlit stand the weight and depth of the Mount Shann walk? 2. Do gaps open around the spruce leader early in the walk? During the 6.7\u20137.6 s crossing, do irregular bough tips pass across the trunk or farther foliage so the spruce still has depth? A shared patch of shade passes when the surrounding bough groups still read in front of one another. A middle crown that moves as one flat fan fails. 3. In the held view, can you trace the shoulder fir\u2019s stepped outline beside the spruce? Is the rear tree\u2019s edge visible through the marked transparent patch and hidden by the adjacent painted bough?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -22,9 +22,9 @@
         },
         {
           "id": "WP4.2",
-          "statement": "The restored cutout crowns read as distinct layers of the backlit stand at walking height.",
+          "statement": "At walking height the close spruce has volume through the late overlap, and the shoulder fir reads as a separate crown in the held backlight.",
           "target": "chrome-webgpu",
-          "inspect": "On hardware Chrome, load the target\u2019s restored close and mid-distance cutout pins on checkpoint d8f9af0579a8\u2019s alpha-tested foliage path with still wind. Inspect the low-Sun T2 fixed view and short T2 realtime walk at normal size. 1. Does the stand have the crown weight and depth of the Mount Shann approach? 2. As the camera passes the close spruce, do compact, irregular bough groups overlap around its leader with gaps and readable shaded undersides? 3. In the held view, can you trace the mid-distance crown\u2019s outline past the spruce and see a rear tree\u2019s edge through the marked transparent patch, occluded by the adjacent painted bough?",
+          "inspect": "On hardware Chrome, load the target\u2019s restored cutout pins on checkpoint d8f9af0579a8\u2019s alpha-tested path with the original camera, plantings, low Sun and still wind. Inspect the T2 fixed view and the T2 realtime walk at 1\u00d7 and normal size. 1. Do the two crowns give the backlit stand the weight and depth of the Mount Shann walk? 2. Do gaps open around the spruce leader early in the walk? During the 6.7\u20137.6 s crossing, do irregular bough tips pass across the trunk or farther foliage so the spruce still has depth? A shared patch of shade passes when the surrounding bough groups still read in front of one another. A middle crown that moves as one flat fan fails. 3. In the held view, can you trace the shoulder fir\u2019s stepped outline beside the spruce? Is the rear tree\u2019s edge visible through the marked transparent patch and hidden by the adjacent painted bough?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
