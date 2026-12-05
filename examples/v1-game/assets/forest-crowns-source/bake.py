@@ -116,7 +116,8 @@ def needles(seed, hanging, variant, volume=None):
     pieces = []
     groups = []
 
-    def shoot(a, b, pairs, size, phase, age):
+    def shoot(a, b, pairs, size, phase, age, retain_cutout=False):
+        first = len(pieces)
         forward = unit(sub(b, a))
         across = unit(cross(forward, (0., 0., 1.)))
         normal = cross(forward, across)
@@ -137,6 +138,8 @@ def needles(seed, hanging, variant, volume=None):
             shade = rng.uniform(.0, .34)+.18*frac+.15*int(math.sin(angle) > 0) + .27*age
             pieces.append(Needle((at, add(middle, side), end), art_normal, shade))
             pieces.append(Needle((at, end, sub(middle, side)), art_normal, shade))
+        if retain_cutout:
+            groups.append((a, b, tuple(pieces[first:])))
 
     def rachis(t):
         return t, (variant-1.5)*.043*t*t, -.12*t+.19*t*t
@@ -151,29 +154,25 @@ def needles(seed, hanging, variant, volume=None):
             sign = direction * (1 if variant % 2 == 0 else -1)
             lead = .16 + .14 * (1-t)
             centre = add(root, (lead, sign*spread, drop))
-            first = len(pieces)
             for fork in range(3):
                 a = rachis(t+.026*(fork-1))
                 b = add(centre, (.085*(fork-1), sign*.052*(1-fork), .114*(fork-1)))
                 b = add(b, tuple(rng.uniform(-.041, .041) for _ in range(3)))
                 bend = add(add(a, sub(b, a), .44), (0., sign*.028, .062))
-                shoot(a, bend, 25, .085, i+fork, .35)
-                shoot(bend, b, 27, .068, i-fork, .72)
-                for j, at in enumerate((.33, .54, .74, .91)):
+                shoot(a, bend, 21, .051, i+fork, .27, True)
+                shoot(bend, b, 24, .047, i-fork, .68, True)
+                for j, at in enumerate((.21, .46, .71, .91)):
                     join = add(bend, sub(b, bend), at)
-                    for side in (-1, 1):
-                        terminal = add(join, (.066, side*(.083-.028*at),
-                                             .047*math.cos(j+fork+side)-.048))
-                        shoot(join, terminal, 16, .055, at+side+fork, .88)
-            groups.append((root, centre, tuple(pieces[first:])))
-        first = len(pieces)
+                    side = (-1)**(j+fork+i)
+                    terminal = add(join, (.079, side*(.093-.033*at),
+                                         .061*math.cos(j+fork+side)-.035))
+                    shoot(join, terminal, 15, .043, at+side+fork, .83, True)
         for k in range(7):
             a, b = rachis(.10+.126*k), rachis(.10+.126*(k+1))
-            shoot(a, b, 21, .075, k*.82, .22+.091*k)
+            shoot(a, b, 21, .057, k*.82, .22+.091*k, True)
             for sign in (-1, 1):
                 terminal = add(a, (.08, sign*(.14-.012*k), .082-.011*k))
-                shoot(a, terminal, 18, .061, k-sign, .48+.047*k)
-        groups.append((rachis(.10), rachis(.99), tuple(pieces[first:])))
+                shoot(a, terminal, 18, .049, k-sign, .48+.047*k, True)
         return pieces, groups
 
     for j in range(13):
@@ -366,8 +365,11 @@ def mini_packets(templates, palette, weights):
     bough flattening as an observer walks past. Each tile has its own padded
     projected bounds, which are also used to bake its axial wind weights.
     """
-    tile = 64
-    atlas = np.zeros((1024, 1024, 4), dtype=np.uint8)
+    tile = 48
+    extent = 2048
+    columns = extent//tile
+    assert 2*sum(len(groups) for _, groups in templates) <= columns*columns
+    atlas = np.zeros((extent, extent, 4), dtype=np.uint8)
     mask = atlas.copy()
     cards = [[] for _ in templates]
     index = 0
@@ -387,7 +389,7 @@ def mini_packets(templates, palette, weights):
             signed_roll = (.15+.05*(j%5))*(-1 if j%2 else 1)
             for theta in (math.radians(42)+signed_roll, math.radians(-38)+signed_roll):
                 pixels, lo, hi = bake_view(local_pieces, palette, theta, tile, 5, volume=True)
-                left, top = tile*(index%16), tile*(index//16)
+                left, top = tile*(index%columns), tile*(index//columns)
                 index += 1
                 atlas[top:top+tile, left:left+tile] = pixels
                 sine, cosine = math.sin(theta), math.cos(theta)
@@ -412,7 +414,7 @@ def mini_packets(templates, palette, weights):
                 low, high = max(0, int(yy.min())-3), min(tile-1, int(yy.max())+3)
                 corners = [(a,high), (b,high), (b,low), (a,low)]
                 cards[variant].append(tuple((surface(x,y),
-                                             ((left+x+.5)/1024, (top+y+.5)/1024))
+                                             ((left+x+.5)/extent, (top+y+.5)/extent))
                                             for x,y in corners))
     return atlas, mask, cards
 
