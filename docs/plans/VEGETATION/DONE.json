@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",

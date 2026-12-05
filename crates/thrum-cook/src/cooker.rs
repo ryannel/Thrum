@@ -919,7 +919,8 @@ impl Cooker {
             }
             ProductKind::Texture => {
                 let linear = classify(&job.source).is_some_and(|(_, _, linear)| linear);
-                texture::prepare_texture(&read_verified()?, linear).map(PreparedSource::Texture)
+                texture::prepare_texture(&read_verified()?, linear, is_cutout(&job.source))
+                    .map(PreparedSource::Texture)
             }
             ProductKind::Volume => {
                 texture::prepare_volume(&read_verified()?).map(PreparedSource::Volume)
@@ -1051,9 +1052,19 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
     }
     let (stem, linear) = match stem.extension() {
         Some(infix) if infix == "linear" => (stem.with_extension(""), true),
+        Some(infix) if infix == "cutout" && kind == ProductKind::Texture => {
+            (stem.with_extension(""), false)
+        }
         _ => (stem, false),
     };
     Some((logical_name(&stem), kind, linear))
+}
+
+/// A colour texture tagged for the foliage renderer's half-alpha test.
+fn is_cutout(path: &Path) -> bool {
+    path.file_stem()
+        .and_then(|stem| Path::new(stem).extension())
+        .is_some_and(|suffix| suffix == "cutout")
 }
 
 fn logical_name(stem: &Path) -> String {
@@ -1079,6 +1090,9 @@ fn action_key(
         if kind == ProductKind::Music && audio::is_music_description(&inputs[0].0) {
             hasher.update(audio::LAYERED_ACTION_VERSION);
         }
+    }
+    if kind == ProductKind::Texture && is_cutout(&inputs[0].0) {
+        hasher.update(b"coverage-preserving half-alpha mips v1");
     }
     hasher.update(&[
         kind.code(),

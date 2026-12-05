@@ -1189,12 +1189,18 @@ impl BrowserGame {
     /// reported in [`Self::cooked_status`] errors. A later attach replaces a held one.
     /// # Errors
     /// Returns an invalid embedded recipe or the scene's refusal of the contribution.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "wasm-bindgen receives optional strings as owned JS ABI values"
+    )]
     pub fn attach_cooked_valley(
         &mut self,
         valley: &CookedValley,
         effect_slab: Option<bool>,
         content_preview: Option<bool>,
         chart_level_six: Option<bool>,
+        vegetation_path: Option<String>,
+        vegetation_wind: Option<String>,
     ) -> Result<(), JsValue> {
         let source = CookedSource::Remote(valley.feed.clone());
         #[cfg(not(feature = "proving"))]
@@ -1212,7 +1218,13 @@ impl BrowserGame {
             ));
         }
         #[cfg(feature = "proving")]
-        let (camera, assets) = if self.page.shell.host().source().has_rain() {
+        let (camera, assets) = if let Some(path) = &vegetation_path {
+            crate::vegetation::prepare(
+                source,
+                path,
+                vegetation_wind.as_deref().unwrap_or("crosswind"),
+            )
+        } else if self.page.shell.host().source().has_rain() {
             crate::rain::prepare_rain_cooked_valley(source, thrum_asset_gpu::CookedDrawPath::Auto)
                 .map_err(|error| error.to_string())
         } else if preview {
@@ -1226,7 +1238,13 @@ impl BrowserGame {
         }
         .map_err(js_error)?;
         #[cfg(not(feature = "proving"))]
-        let (camera, assets) = if self.page.shell.host().source().has_rain() {
+        let (camera, assets) = if let Some(path) = &vegetation_path {
+            crate::vegetation::prepare(
+                source,
+                path,
+                vegetation_wind.as_deref().unwrap_or("crosswind"),
+            )
+        } else if self.page.shell.host().source().has_rain() {
             crate::rain::prepare_rain_cooked_valley(source, thrum_asset_gpu::CookedDrawPath::Auto)
                 .map_err(|error| error.to_string())
         } else {
@@ -1367,6 +1385,26 @@ impl BrowserGame {
         )
     }
 
+    /// Last submitted draw counts and the optional diagnostic raster witness.
+    #[must_use]
+    #[cfg(feature = "proving")]
+    pub fn vegetation_report(&self) -> Option<String> {
+        let stats = self.cooked.as_ref()?.lock().ok()?;
+        let shell = &self.page.shell;
+        Some(
+            crate::vegetation::report(
+                &stats,
+                shell
+                    .host()
+                    .source()
+                    .authored_camera()
+                    .map(crate::SceneCamera::eye),
+                game::camera_orientation(shell),
+            )
+            .to_string(),
+        )
+    }
+
     /// Select the solar time without changing the authoritative world clock.
     /// Zero/one is midnight, one quarter sunrise and three quarters sunset.
     /// # Errors
@@ -1410,6 +1448,18 @@ impl BrowserGame {
             .demo
             .observe_camera(game::camera_orientation(&self.page.shell));
         Ok(())
+    }
+
+    /// Sample the walking-height vegetation take with the regular camera.
+    ///
+    /// # Errors
+    /// Refuses a missing authored camera or a conflicting route.
+    #[cfg(feature = "proving")]
+    pub fn vegetation_orbit(&mut self, seconds: f64) -> Result<(), JsValue> {
+        let (eye, pitch, yaw) = crate::vegetation::orbit(seconds);
+        game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
+        self.set_camera_pitch(pitch)?;
+        self.set_camera_yaw(yaw)
     }
 
     /// Set the authored camera position for a cloud capture.

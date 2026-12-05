@@ -683,6 +683,12 @@ impl SceneContribution for SceneContributions {
             entry.draw_shadow(pass);
         }
     }
+    fn draw_shadow_cascade(&self, volume: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        for entry in &self.entries {
+            entry.draw_shadow_cascade(volume, pass);
+        }
+    }
+
     fn submitted(&mut self, history_advanced: bool) {
         for entry in &mut self.entries {
             entry.submitted(history_advanced);

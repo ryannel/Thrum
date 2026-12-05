@@ -777,6 +777,13 @@ fn prepare_parameters(
         .as_ref()
         .is_ok_and(|name| name.starts_with("library-"));
     let cloud_take = cloud_take::Take::requested(scenario)?;
+    if matches!(&cloud_take, Some(cloud_take::Take::VegetationOrbit)) {
+        let (eye, pitch, yaw) = crate::vegetation::orbit(0.0);
+        let host = driver.host_mut();
+        crate::host::set_haze_eye(host, eye, true)?;
+        host.set_camera_pitch(pitch)?;
+        host.set_camera_yaw(yaw)?;
+    }
     let day_take = matches!(&cloud_take, Some(cloud_take::Take::Day));
     let settle_ground =
         crate::content::launch_value("THRUM_CAPTURE_SETTLE_GROUND").as_deref() == Ok("1");
@@ -824,6 +831,7 @@ fn prepare_parameters(
             .parameters(r#"{"world.paused":true}"#)
             .map_err(|error| error.to_string())?;
     }
+    settle_vegetation_capture(driver)?;
     warmup_checkpoint(driver, parity_checkpoint)?;
     let settle_weather = mode != "realtime"
         || (scenario == "clouds-placed" && placement.as_deref() == Ok("library-mixed"));
@@ -835,6 +843,29 @@ fn prepare_parameters(
             .map_err(|error| error.to_string())?;
     }
     Ok((preset_requested, preset_accepted))
+}
+
+fn settle_vegetation_capture(driver: &mut Offscreen<HostedGame<WindowGame>>) -> Result<(), String> {
+    let Some(stats) = driver.game().0.vegetation_content.clone() else {
+        return Ok(());
+    };
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        {
+            let stats = stats.lock().map_err(|error| error.to_string())?;
+            if stats.drawn.is_some() {
+                return Ok(());
+            }
+        }
+        if Instant::now() >= deadline {
+            return Err(
+                "the cooked vegetation stand did not become resident before capture".into(),
+            );
+        }
+        driver.step().map_err(|error| error.to_string())?;
+        while driver.completed()?.is_some() {}
+        std::thread::sleep(Duration::from_millis(4));
+    }
 }
 
 fn rain_camera(host: &mut crate::host::Runtime, name: &str) -> Result<(), String> {
@@ -1546,6 +1577,15 @@ fn write_runtime_report(
         result["cloud_layer_extent"] = json!(layer.active_extent);
         result["cloud_trace_stride"] = json!(layer.trace_stride);
         result["cloud_refresh_stride"] = json!(layer.refresh_stride);
+    }
+    if let Some(stats) = &driver.game().0.vegetation_content
+        && let Ok(stats) = stats.lock()
+    {
+        result["vegetation"] = crate::vegetation::report(
+            &stats,
+            driver.host().scene_camera().map(crate::SceneCamera::eye),
+            driver.host().camera_orientation(),
+        );
     }
     if setup.clouds != crate::CloudSelection::Off {
         result["cloud_selection"] = json!({

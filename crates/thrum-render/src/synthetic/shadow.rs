@@ -44,6 +44,7 @@ pub(super) mod cast_width;
 mod secondary;
 
 pub(super) const OUTLINE_EXTRA: u32 = SUN_OUTLINE_SAMPLES - 1;
+const MAX_DRAWING_LAYERS: usize = MAPS + SUN_CASCADE_COUNT as usize * OUTLINE_EXTRA as usize;
 pub(super) const SECONDARY_CASCADES: u32 = 2;
 pub(super) const SECONDARY_LAYERS: u32 = SECONDARY_CASCADES * SUN_OUTLINE_SAMPLES;
 
@@ -88,6 +89,18 @@ const CAST_WIDTH_TEXELS: f32 = 1.5;
 struct Cascade {
     buffer: wgpu::Buffer,
     view_group: wgpu::BindGroup,
+}
+
+/// This graph execution's contributing caster volumes, derived from the exact
+/// matrices uploaded to its Sun maps. They are never retained by the device state.
+pub(super) struct ShadowRecording {
+    volumes: [Option<SecondaryShadowCascade>; MAX_DRAWING_LAYERS],
+}
+
+impl ShadowRecording {
+    pub(super) fn contribution_volume(&self, layer: usize) -> Option<SecondaryShadowCascade> {
+        self.volumes.get(layer).copied().flatten()
+    }
 }
 
 /// A caster's local bounding box: the unit cube for legacy scenes, or the
@@ -173,7 +186,7 @@ pub(super) struct CasterDraw {
 
 #[derive(Clone, Copy)]
 pub(super) enum CasterContribution<'a> {
-    Main(&'a dyn SceneContribution),
+    Main(&'a dyn SceneContribution, SecondaryShadowCascade),
     Secondary(&'a dyn SceneContribution, usize, SecondaryShadowCascade),
 }
 
@@ -457,9 +470,16 @@ impl ShadowPrepared {
 
     /// Upload the fit for this recording, including retries after discarded encoders.
     /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
-    pub(super) fn write_recording(&self, bounds: Option<ShadowBounds>, cascades: bool) -> bool {
+    pub(super) fn write_recording(
+        &self,
+        bounds: Option<ShadowBounds>,
+        cascades: bool,
+    ) -> ShadowRecording {
         let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
         let fitted = cooked.as_ref().unwrap_or(&self.fitted);
+        let mut recording = ShadowRecording {
+            volumes: [None; MAX_DRAWING_LAYERS],
+        };
         let (count, outlines) = if cascades {
             (self.count(), self.outline_count())
         } else {
@@ -467,15 +487,18 @@ impl ShadowPrepared {
         };
         for index in drawing_layers(count, outlines).map(|layer| layer as usize) {
             let cascade = &self.cascades[index];
-            self.queue.write_buffer(
-                &cascade.buffer,
-                0,
-                bytemuck::bytes_of(&fitted.caster_view(index, MAPS)),
-            );
+            let view = fitted.caster_view(index, MAPS);
+            if cooked.is_some() {
+                recording.volumes[index] = Some(SecondaryShadowCascade::new(
+                    Mat4::from_cols_array_2d(&view.light_view_proj),
+                ));
+            }
+            self.queue
+                .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
-        cooked.is_some()
+        recording
     }
 
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -563,7 +586,9 @@ impl ShadowPrepared {
             pass.draw_indexed(draw.indices.clone(), draw.base_vertex, 0..draw.instances);
         }
         match contribution {
-            Some(CasterContribution::Main(contribution)) => contribution.draw_shadow(&mut pass),
+            Some(CasterContribution::Main(contribution, volume)) => {
+                contribution.draw_shadow_cascade(volume, &mut pass);
+            }
             Some(CasterContribution::Secondary(contribution, index, cascade)) => {
                 contribution.draw_secondary_shadow(index, cascade, &mut pass);
             }

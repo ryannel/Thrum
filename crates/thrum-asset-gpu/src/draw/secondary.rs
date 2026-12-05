@@ -142,7 +142,7 @@ impl Pipelines {
         index: usize,
         meshes: Option<&MeshPipelines>,
     ) {
-        if bound.has_meshes() {
+        if bound.has_rigid_meshes() {
             pass.set_pipeline(&meshes.unwrap_or(&self.mesh).secondary[index]);
             for mesh in &bound.meshes {
                 mesh.bind_draw(pass);

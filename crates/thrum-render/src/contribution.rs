@@ -489,6 +489,24 @@ impl ShadowBounds {
         }
     }
 
+    /// Enlarge the box by a world-space displacement bound on either side.
+    #[must_use]
+    pub fn expanded(self, displacement: [f32; 3]) -> Option<Self> {
+        if displacement.iter().any(|value| *value < 0.0) {
+            return None;
+        }
+        Self::new(
+            std::array::from_fn(|axis| self.min[axis] - displacement[axis]),
+            std::array::from_fn(|axis| self.max[axis] + displacement[axis]),
+        )
+    }
+
+    /// Conservatively test against a prepared WebGPU clip volume.
+    #[must_use]
+    pub fn overlaps_clip(self, view_proj: [[f32; 4]; 4]) -> bool {
+        SecondaryShadowCascade::new(glam::Mat4::from_cols_array_2d(&view_proj)).overlaps(self)
+    }
+
     pub(crate) fn depth_interval(self, axis: [f32; 3]) -> (f32, f32) {
         let mut min = 0.0;
         let mut max = 0.0;
@@ -895,6 +913,16 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
 
     /// Append the selected casters to a cascade pass with its view bound at group 0.
     fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
+
+    /// Draw casters for the exact fitted main Sun map or fall back to the original draw hook.
+    /// The volume is independent of the camera frustum and includes its sub-texel offset.
+    fn draw_shadow_cascade(
+        &self,
+        _volume: SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        self.draw_shadow(pass);
+    }
 
     /// The encoder holding this frame's recording was submitted: commit it. `history_advanced`
     /// is false for a capture, which renders without making itself the scene's previous frame.

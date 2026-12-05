@@ -33,12 +33,19 @@ pub(crate) struct TextureMips {
     levels: Vec<(u32, u32, Vec<u8>)>,
 }
 
-pub(crate) fn prepare_texture(bytes: &[u8], linear: bool) -> Result<TextureMips, CookError> {
+pub(crate) fn prepare_texture(
+    bytes: &[u8],
+    linear: bool,
+    cutout: bool,
+) -> Result<TextureMips, CookError> {
     let image = image::load_from_memory(bytes)
         .map_err(CookError::ImageImport)?
         .to_rgba8();
     let (width, height) = image.dimensions();
-    let mips = mip_chain(width, height, image.into_raw(), !linear);
+    let mut mips = mip_chain(width, height, image.into_raw(), !linear);
+    if cutout {
+        preserve_cutout_coverage(&mut mips);
+    }
     let has_alpha = mips[0]
         .2
         .as_chunks::<4>()
@@ -222,6 +229,45 @@ pub(crate) fn linear_to_srgb(value: f32) -> u8 {
     } else {
         1.055 * c.powf(1.0 / 2.4) - 0.055
     })
+}
+
+/// Keep the fraction of texels passing the runtime half-alpha test as the mip footprint grows.
+/// The filter chain itself remains unscaled, so threshold correction does not compound.
+fn preserve_cutout_coverage(levels: &mut [(u32, u32, Vec<u8>)]) {
+    let Some(((_, _, base), smaller)) = levels.split_first_mut() else {
+        return;
+    };
+    let base_pixels = base.len() / 4;
+    let base_covered = base
+        .iter()
+        .skip(3)
+        .step_by(4)
+        .filter(|&&alpha| alpha >= 128)
+        .count();
+    for (_, _, level) in smaller {
+        let mut histogram = [0_usize; 256];
+        for &alpha in level.iter().skip(3).step_by(4) {
+            histogram[usize::from(alpha)] += 1;
+        }
+        let pixels = level.len() / 4;
+        let desired = u64::try_from(base_covered).unwrap_or_default()
+            * u64::try_from(pixels).unwrap_or_default();
+        let denominator = u64::try_from(base_pixels).unwrap_or(1);
+        let mut covered = 0;
+        let mut nearest = (desired, 256_usize);
+        for alpha in (1..=255).rev() {
+            covered += histogram[alpha];
+            let error =
+                (u64::try_from(covered).unwrap_or_default() * denominator).abs_diff(desired);
+            if (error, alpha.abs_diff(128)) < (nearest.0, nearest.1.abs_diff(128)) {
+                nearest = (error, alpha);
+            }
+        }
+        for alpha in level.iter_mut().skip(3).step_by(4) {
+            let code = usize::from(*alpha);
+            *alpha = u8::try_from((code * 128 / nearest.1).min(255)).expect("clamped alpha");
+        }
+    }
 }
 
 /// Full chain largest first as `(width, height, rgba)`; 2×2 box filter with edge clamping.
