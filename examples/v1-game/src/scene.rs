@@ -237,8 +237,19 @@ pub(crate) fn exit_simulation(
         },
         clouds.is_some(),
     )?;
+    let forest = clouds
+        .as_ref()
+        .and_then(crate::simulation::Weather::forest_phase)
+        .is_some();
     for (index, prop) in fixture.entities.iter().copied().enumerate() {
-        let drift = fixture.loops.get(index).copied();
+        // Keep the cooked slot mapping while omitting the V1 balloon show
+        // from the weather-only proving ground, including its world work.
+        let aloft = forest && prop.aloft();
+        let drift = if aloft {
+            None
+        } else {
+            fixture.loops.get(index).copied()
+        };
         let position = prop.position();
         #[cfg(feature = "proving")]
         let (drift, position) = (
@@ -253,7 +264,7 @@ pub(crate) fn exit_simulation(
                 health: 100,
                 ownership: peer_ownership(ENTITY_COUNT, index)
                     .map_err(|_| crate::simulation::SimError::InvalidConfig)?,
-                visual: Some(prop.material()),
+                visual: (!aloft).then(|| prop.material()),
             },
             drift,
         )?;

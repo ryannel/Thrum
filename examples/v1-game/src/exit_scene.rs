@@ -39,6 +39,10 @@ impl Prop {
         self.0
     }
 
+    pub(crate) fn aloft(self) -> bool {
+        self.0 == BALLOON_MESH_ROW
+    }
+
     pub(crate) fn orientation(self) -> (f32, f32) {
         (self.5, self.6)
     }

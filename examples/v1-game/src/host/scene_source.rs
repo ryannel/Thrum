@@ -1312,7 +1312,8 @@ impl SceneSource<PublishedPage> for GameScene {
         let exit_night = (self.content == GameContent::Exit).then(|| {
             ExitNight::new(
                 sun.toward_sun[1],
-                matches!(self.exit_night_depth, ExitNightDepth::Candidate),
+                self.forest_phase.get().is_some()
+                    || matches!(self.exit_night_depth, ExitNightDepth::Candidate),
             )
         });
         let haze = self.ground_aerosol.get();
