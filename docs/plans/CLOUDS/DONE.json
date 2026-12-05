@@ -2154,7 +2154,7 @@
     {
       "id": "WP37",
       "name": "A fair bank grows over the ridge without bobbing",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Plausible fair-weather cumulus at shipped-game quality in the unmarked player view. The selected anchored-front noon stills show the intended billow overlap and shaded base. The owner\u2019s 5 December crop locates the former patch artifacts. Judge the running sky in words. WP40 owns the central bank\u2019s blunt right face, level lower outline and merged sunlit lobes.",
       "items": [
         {
@@ -2183,25 +2183,13 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP37/review-fix/WP37.3.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP37-review.md",
           "ask": "At site (0,2) follow the same generation through growth, maturity and decay with wind zero. Does an automated regression distinguish a fixed base and locally changing density from translating the whole profile by its life envelope? Does the submitted view use those keys, does the shade come from the same material, and do committed headless samples stay identical when the camera or history alone changes? Inspect the before/after aligned to the ridge, labelled source altitude and view settings, including a dense fresh trace as the control for apparent motion."
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Fine erosion shifts between the view and Sun sampling origins",
-          "item": "WP37.3",
-          "repeat": false
-        },
-        {
-          "name": "Headless and GPU plume erosion return different density for identical material inputs",
-          "item": "WP37.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP38",

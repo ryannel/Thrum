@@ -3678,7 +3678,7 @@
         {
           "verdict": "fail",
           "commit": "f10ee4f5e2a7a0a025ecdc6d3945890601a2676d",
-          "review": ".orchestrate/evidence/CLOUDS/WP37-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP37-review-1.md",
           "items": {
             "WP37.1": "pass",
             "WP37.2": "pass",
@@ -3713,6 +3713,33 @@
             "turns": 1
           },
           "at": "2026-12-05T18:54:42Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a11bc9d6939cee1bd3f07bd8c532941591313ff1",
+          "review": ".orchestrate/evidence/CLOUDS/WP37-review.md",
+          "items": {
+            "WP37.1": "pass",
+            "WP37.2": "pass",
+            "WP37.3": "pass"
+          },
+          "summary": "WP37 passes all three items. On Mac Metal and portable Chrome WebGPU, the fair bank has overlapping lit crowns and a shaded body that holds its height above the ridge as the crowns develop and the margins dissolve. Both earlier material defects are resolved because moving the sampling origin preserves the erosion threshold and the headless and Metal readers agree on density at equal inputs.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 150447,
+            "cached": 7357696,
+            "output": 17060,
+            "turns": 1
+          },
+          "at": "2026-12-05T22:29:12Z"
         }
       ],
       "authorised": {
@@ -3745,6 +3772,13 @@
           "output": 149323,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a11bc9d6939cee1bd3f07bd8c532941591313ff1",
+        "review": ".orchestrate/evidence/CLOUDS/WP37-review.md",
+        "checked": "1a06b5f19a70b14bfa80c0c9f744c686bbd3ecf2",
+        "at": "2026-12-05T22:29:12Z"
       }
     },
     "WP38": {
