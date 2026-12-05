@@ -53,6 +53,7 @@ fn history_at(p: vec2<f32>) -> vec4<f32> {
 // The private R32 history can spare two mantissa bits for consecutive
 // coverage at this draw texel. Keep zero exactly zero (the sky sentinel).
 const DEPTH_AGE_MASK: u32 = 3u;
+const PERSISTENT_DEPTH_AGE: u32 = 2u; // Three accepted raster phases.
 fn unpack_depth(packed: f32) -> f32 {
     if STATIONARY_COVERAGE == 0u { return packed; }
     return bitcast<f32>(bitcast<u32>(packed) & ~DEPTH_AGE_MASK);
@@ -149,7 +150,7 @@ fn coherent_loss(rows: array<u32,5>) -> bool {
 fn lost_depth(at: vec2<i32>, extent: vec2<u32>, new_front: f32) -> bool {
     if any(at < vec2(0)) || any(at >= vec2<i32>(extent)) { return false; }
     let packed = textureLoad(previous_depth,at,0).r;
-    return depth_age(packed) > 0u && unpack_depth(packed) < new_front;
+    return depth_age(packed) >= PERSISTENT_DEPTH_AGE && unpack_depth(packed) < new_front;
 }
 
 fn lost_line_end(p: vec2<i32>, extent: vec2<u32>, front: f32, rows: array<u32,5>) -> bool {
@@ -190,10 +191,10 @@ fn same_opaque_footprint(p: vec2<i32>, extent: vec2<u32>, current: vec3<f32>) ->
             if z == 0.0 { return false; }
             taps[y+1][x+1] = z;
             let inside = all(at >= vec2(0)) && all(at < vec2<i32>(extent));
-            // A cluster of nearby subpixel objects can hit three taps in
-            // just one jitter phase. That is not evidence that a persistent
-            // occluder disappeared when the next phase misses those taps.
-            lost[y+2] |= select(0u,1u << u32(x+2),inside && depth_age(packed) > 0u && z < new_front);
+            // Adjacent jitter phases can both hit an under-resolved edge.
+            // Require broader phase support before declaring its loss.
+            let persistent = depth_age(packed) >= PERSISTENT_DEPTH_AGE;
+            lost[y+2] |= select(0u,1u << u32(x+2),inside && persistent && z < new_front);
             far = max(far,z);
         }
     }
