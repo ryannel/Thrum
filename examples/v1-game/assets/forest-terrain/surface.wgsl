@@ -35,22 +35,23 @@ fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurfa
     var colour = vec3(1.0);
     // Broad mineral beds remain legible on the middle slope after the two
     // walking scales are below the pixel footprint. Only the finer scales
-    // affect rumply flats. There is no texture lookup in any of these bands.
+    // affect the valley floor. There is no texture lookup in these bands.
     if bed_weight > 0.0 {
-        let bed = stone_grain(p * vec3(0.29, 0.78, 0.32));
-        let seam = smoothstep(0.025, 0.17, abs(bed - 0.59));
-        let oxide = mix(vec3(0.66, 0.59, 0.52), vec3(1.0, 0.99, 0.97), seam);
+        let bed = stone_grain(p * vec3(0.28, 0.49, 0.31));
+        let seam = smoothstep(0.24, 0.65, bed);
+        let oxide = mix(vec3(0.80, 0.76, 0.70), vec3(1.0, 0.99, 0.97), seam);
         colour *= mix(vec3(1.0), oxide, bed_weight);
     }
     if seam_weight > 0.0 {
-        let stone = stone_grain(p * vec3(1.13, 1.80, 1.27));
-        let splits = smoothstep(0.04, 0.20, abs(stone - 0.40));
-        colour *= mix(1.0, mix(0.62, 1.0, splits), seam_weight);
+        let stone = stone_grain(p * vec3(1.98, 1.09, 1.72));
+        let splits = smoothstep(0.22, 0.66, stone);
+        colour *= mix(1.0, mix(0.66, 1.0, splits), seam_weight);
     }
     if chip_weight > 0.0 {
-        let chips = stone_grain(p * vec3(5.1, 6.2, 5.5));
+        let chips = stone_grain(p * vec3(7.7, 9.2, 8.5));
         let grit = mix(0.53, 1.0, smoothstep(0.29, 0.74, chips));
         colour *= mix(1.0, grit, chip_weight);
+        out.roughness = mix(surface.roughness, mix(0.66, 0.97, chips), chip_weight);
     }
     out.base_colour = vec4(surface.base_colour.rgb * colour, surface.base_colour.a);
     return out;
