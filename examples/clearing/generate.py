@@ -68,8 +68,13 @@ def leg(x, y, z, upper, lower, front):
             a = i * 2 * math.pi / sides
             color = 6 if depth > .69 else 5 if depth > .46 else (2 if math.cos(a) >= .2 else 1)
             toe = max(0, depth - .64) * .32
-            vertex((x+toe+rx*math.cos(a), y-depth, z+rz*math.sin(a)),
-                   (math.cos(a), 0.0, math.sin(a)), color, upper, lower, bend)
+            position = (x+toe+rx*math.cos(a), y-depth, z+rz*math.sin(a))
+            normal = (math.cos(a), 0.0, math.sin(a))
+            if depth <= .065:
+                shoulder = max(0, min(1, (depth+.18)/.245))
+                vertex(position, normal, color, 1, upper, shoulder)
+            else:
+                vertex(position, normal, color, upper, lower, bend)
     first_triangle = len(T)
     connect(start, (len(V)-start)//sides, sides)
     for tri in T[first_triangle:]:
@@ -134,17 +139,23 @@ def animal():
     for i in range(48):
         p = i/48
         t = 2*math.pi*p
-        bob = .014 * math.cos(2*t) - .017
+        bob = .023 * math.cos(2*t) - .051
+        pitch = .035 * math.sin(t) + .014 * math.sin(2*t)
+        rock = .024 * math.sin(2*t)
+        c, s = math.cos(pitch), math.sin(pitch)
         pose = [j["rest"] for j in J]
-        pose[1] = [[0,.92+bob,0], quat(.012*math.sin(2*t)), ONE]
-        pose[2] = [J[2]["rest"][0], quat(.026*math.cos(2*t)), ONE]
-        pose[3] = [J[3]["rest"][0], quat(-.032*math.cos(2*t)), ONE]
+        pose[1] = [[rock,.92+bob,0], quat(pitch), ONE]
+        pose[2] = [J[2]["rest"][0], quat(.052*math.cos(2*t) - .42*pitch), ONE]
+        pose[3] = [J[3]["rest"][0], quat(-.070*math.cos(2*t) - .38*pitch), ONE]
         for upper, lower, L1, L2, phase, knee in feet:
-            dx, lift = gait((p+phase) % 1)
-            # The subtle torso rise is compensated by the legs. Stance x cancels world
-            # route travel at .35 m per stance, producing a four-beat planted walk.
-            dy = -.731 - bob + lift
-            a, b = solve(dx, dy, L1, L2, knee)
+            stride, lift = gait((p+phase) % 1)
+            offset_x, offset_y, _ = J[upper]["rest"][0]
+            hip_x = rock + c*offset_x - s*offset_y
+            hip_y = .92 + bob + s*offset_x + c*offset_y
+            # Compute the contact in model space, then solve in the rocking torso frame.
+            # During stance, stride exactly opposes the separately authored world travel.
+            dx, dy = offset_x+stride-hip_x, .005+lift-hip_y
+            a, b = solve(c*dx+s*dy, -s*dx+c*dy, L1, L2, knee)
             pose[upper] = [J[upper]["rest"][0], quat(a), ONE]
             pose[lower] = [J[lower]["rest"][0], quat(b), ONE]
         poses.append(pose)

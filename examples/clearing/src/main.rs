@@ -173,9 +173,9 @@ fn camera(shot: Shot) -> Camera {
         Shot::Mirror => {
             Camera::look_at([MIRROR_X, 4.0, 0.13], [MIRROR_X + 0.15, -3.94, -4.18], 31.0)
         }
-        Shot::Silhouette => Camera::look_at([-1.28, 0.42, 7.98], [-1.23, 0.81, 0.9], 41.0),
+        Shot::Silhouette => Camera::look_at([-0.78, 0.42, 7.98], [-0.73, 0.81, 0.9], 41.0),
         Shot::Far => Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0),
-        Shot::Side => Camera::look_at([-1.15, 1.52, 7.2], [-1.08, 0.79, 0.25], 39.0),
+        Shot::Side => Camera::look_at([-0.68, 1.52, 7.2], [-0.62, 0.79, 0.25], 39.0),
     }
 }
 
@@ -195,13 +195,13 @@ fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
     let start = (walk * 4.0).clamp(0.0, 1.0);
     let end = ((10.4 - walk) * 4.0).clamp(0.0, 1.0);
     let (initial_x, z, offset) = if animal == 0 {
-        (-3.38, 0.28, 0.0)
+        (-3.70, 0.23, 0.0)
     } else {
-        (-2.45, 1.09, 0.43)
+        (-1.70, 0.80, 0.43)
     };
     AnimationSample {
         clip_seconds: offset + walk + 0.19 * idle,
-        blend: start * end + (1.0 - start * end) * 0.07,
+        blend: start * end + (1.0 - start * end) * 0.15,
         translation: [initial_x + walk * SPEED, 0.003, z],
         ..AnimationSample::default()
     }
