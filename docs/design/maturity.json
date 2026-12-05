@@ -4487,7 +4487,7 @@
     "ARCHITECTURE-DECISIONS.md",
     "BASELINE-SPEC.md"
   ],
-  "contract_sha256": "9571d5fdca62d9044fad229ea53f70bb849662b5ac36df52b4f1e921d7f74132",
+  "contract_sha256": "0ebd8176e3e19fe604e075100bf60939acbe0daa25c83154bda7abd2e8727e3e",
   "composition_supplement": {
     "design": "COMPOSITION.md",
     "decision": "selected",
@@ -5232,7 +5232,7 @@
     "record": "ARCHITECTURE-DECISIONS.md",
     "record_sha256": "b15f571e7944f45115340dca0f90036c44a620d813f80792cf891198973de4d8",
     "contract_revision": "C4",
-    "contract_sha256": "9571d5fdca62d9044fad229ea53f70bb849662b5ac36df52b4f1e921d7f74132",
+    "contract_sha256": "0ebd8176e3e19fe604e075100bf60939acbe0daa25c83154bda7abd2e8727e3e",
     "specifications": {
       "BASELINE-SPEC.md": "d82f1745dc225b359f8be967e54255f772735f80e74ffc8a28bfc43ae653df64",
       "FOUNDATION-SPEC.md": "9293b1eb3beb690d96f88d5fcb8260fc42a1d21c2688fbe515a05e8f3027c1e0",
@@ -5613,7 +5613,7 @@
       "CAPABILITY-SURVEY.md": "6f76e6083d791c08ab2039ab1106132a2bcdc18f3f766effef3d7e888c2eb951",
       "COMPOSITION.md": "392c9254d576fe771ff98f0b4937c41f0ec7ef90079e77d7155b83c0a4b40d01",
       "CONSTRUCTION-PACKAGES.md": "76881c954b2c929849f52a27eb999faa0c2aa9638df1ab7c0ef28f133c8fc59d",
-      "CONTRACTS.md": "9571d5fdca62d9044fad229ea53f70bb849662b5ac36df52b4f1e921d7f74132",
+      "CONTRACTS.md": "0ebd8176e3e19fe604e075100bf60939acbe0daa25c83154bda7abd2e8727e3e",
       "DESIGN-PROGRAMME.md": "6394461315309427c702aa26a13d8caa9367e7886e8cb283180e899e9918d5ba",
       "ENGINE-EXPERIENCE.md": "ab7faedf8262ff945d2fa421445e76fb8762cd0ad69a35cb2b021ea3facb76cf",
       "ENGINE-STRUCTURE-RESEARCH.md": "aa05d06102a9dc9bd53505538188c728fa13ab58f72d33597c6d945e2ddc9a28",

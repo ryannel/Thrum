@@ -62,7 +62,7 @@ impl Default for StrideWorld {
     }
 }
 
-fn walk(position: &mut u64, stride: &[u8; 2], actions: &[u8]) {
+fn walk(position: &mut u64, stride: [u8; 2], actions: &[u8]) {
     for &action in actions {
         *position += u64::from(stride[usize::from(action)]);
     }
@@ -83,7 +83,7 @@ impl World for StrideWorld {
     fn step(&mut self, frames: &[InputFrame<u8>; SLOTS], _: RosterEvents) -> Result<(), ()> {
         self.tick += 1;
         for (position, frame) in self.positions.iter_mut().zip(frames) {
-            walk(position, &self.stride, &frame.actions);
+            walk(position, *self.stride, &frame.actions);
         }
         if self.tick == STRIDE_CHANGE {
             // A deterministic world rule changes the resource in place. The
@@ -159,7 +159,7 @@ impl PredictedController<StrideWorld> for StrideController {
         input: ControllerInput<'_, u8>,
         (): &(),
     ) -> StrideSnapshot {
-        walk(&mut snapshot.position, &snapshot.stride, input.actions);
+        walk(&mut snapshot.position, *snapshot.stride, input.actions);
         snapshot
     }
 
