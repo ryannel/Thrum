@@ -399,7 +399,7 @@ mod tests {
                 .iter()
                 .position(|&value| value > 0)
                 .expect("nonempty");
-            let mut visited = [false; PROFILE_VOXELS];
+            let mut visited = vec![false; PROFILE_VOXELS];
             let mut pending = vec![start];
             while let Some(index) = pending.pop() {
                 if visited[index] || volume[index] == 0 {
