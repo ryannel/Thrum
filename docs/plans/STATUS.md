@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-19 of 46 modules done · 22 in progress · 5 to come
+19 of 46 modules done · 21 in progress · 6 to come
 
 ### Needs you now
 
@@ -285,8 +285,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - MATCH-HOSTING assumes: nothing is deployed, rented or registered by an agent. WP1 and WP2 run on this Mac, with a Linux container standing in for a rented machine, and WP4 is your step. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: a friend joins by a link that carries the code, or by pasting the code. Typing a code into the game waits for the interface's text field. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: on one machine a match ends with its host, and every match ends when the service that started it stops or crashes. Players are told the match was stopped, except when the whole container is killed, and a restarted service starts empty. Matches that carry on while the service restarts come with WP5. ([plan](MATCH-HOSTING/PLAN.md))
-- MATCH-HOSTING assumes: a web build that asks the match service while it is too busy to take the request is told only that the service could not be reached and to try again shortly. A browser will not let a page read that refusal. The Mac and simulator builds are told the service is busy. ([plan](MATCH-HOSTING/PLAN.md))
-- MATCH-HOSTING assumes: behind your HTTPS proxy, the service keeps one player's pending requests from crowding out another's, as long as the proxy passes each request on whole, as nginx, Caddy and HAProxy do. Tests stand in for the proxy until WP4, which tries it with the real one on the rented machine. ([plan](MATCH-HOSTING/PLAN.md))
+- MATCH-HOSTING assumes: a web build whose request is refused before the service reads its head, or whose preflight is refused, is told that the service could not be reached and to try again shortly. A readable busy answer displays the lobby's busy message. The Mac and simulator builds are told the service is busy. ([plan](MATCH-HOSTING/PLAN.md))
+- MATCH-HOSTING assumes: behind your HTTPS proxy, the service keeps one player's pending requests from crowding out another's when the operator configures the proxy to enforce the service's per-client allowance across concurrent requests before forwarding each complete head. Tests stand in for the proxy until WP4, which tries it with the real one on the rented machine. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: a game's seat count is the game's own line and is the same for every match of it. A player who hosts cannot ask for a smaller match. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: a match the service starts begins with no saved run and keeps none after it ends, so two groups never see each other's saves. Friends who want to continue a saved run host it by hand. Continuing a hosted run in a later match would need accounts, and is not planned. ([plan](MATCH-HOSTING/PLAN.md))
 - MATCH-HOSTING assumes: a game says its own website address, on the line where it names the match service. The invite link is that address with the code. The service is not told it. ([plan](MATCH-HOSTING/PLAN.md))
