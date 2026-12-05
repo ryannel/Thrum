@@ -2,10 +2,10 @@
   "module": "COOKED-DRAW",
   "adopted": true,
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
-    "commit": "37152ce7ba39a103353d66ac4b5117c6838ed591",
-    "hash": "38e366ea9e10ec59c4fe4cd4925a48dae627b8056f0b58637b4a187c9f93fd4d",
+    "commit": "812f5d293a534f511ec9445752e8eac770e50f33",
+    "hash": "dffd57e37894028ca7552ddfc655a9ed362063eb2b6087f8a2a4171b90b039e6",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -17,12 +17,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 94367,
-      "cached": 1596288,
-      "output": 6889,
+      "input": 78703,
+      "cached": 456064,
+      "output": 2578,
       "turns": 1
     },
-    "at": "2026-12-05T13:56:50Z"
+    "at": "2026-12-05T14:06:42Z"
   },
   "work_packages": {
     "WP1": {
@@ -111,7 +111,7 @@
   "design_history": [
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-1.md",
       "commit": "8a9112e93a6f22c4b700336297db34a19c2a7f1b",
       "hash": "7141bf98b406161e0f9ee76086122f114898f7c15bffbf5fbf7be63544db5d0a",
       "by": "review",
@@ -128,6 +128,29 @@
       "items_owed": [
         "WP2"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-1.md",
+      "commit": "37152ce7ba39a103353d66ac4b5117c6838ed591",
+      "hash": "38e366ea9e10ec59c4fe4cd4925a48dae627b8056f0b58637b4a187c9f93fd4d",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 94367,
+        "cached": 1596288,
+        "output": 6889,
+        "turns": 1
+      },
+      "at": "2026-12-05T13:56:50Z"
     }
   ]
 }
