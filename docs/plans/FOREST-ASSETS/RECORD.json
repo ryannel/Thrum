@@ -34,12 +34,12 @@
       }
     },
     "WP2": {
-      "definitions": "68eafbe9c0853b8d8c5b558f7fc47095a85f159756bef4d6ab34c6e9368fa9cd",
+      "definitions": "47a1f4276c76698f84df0c1da499d31285b8fa24ed1233176219c9788ab0a42a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 3",
-        "at": "2026-12-05T08:54:42Z"
+        "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 7 Must ",
+        "at": "2026-12-05T09:07:37Z"
       }
     },
     "WP3": {
@@ -65,10 +65,14 @@
     {
       "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 3 Must Fix findings. Revise FOREST-ASSETS and VEGETATION wherever those findings call for a plan change.",
       "at": "2026-12-05T08:54:42Z"
+    },
+    {
+      "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 7 Must Fix findings.\n\nA planner limited to VEGETATION stopped. The end of its report:\n**Finding 2 requires a joint revision with FOREST-ASSETS.** Its plan assigns it the crown bake. The two designs still need one format that preserves authored branch weights through vertex welding and reordering and tells VEGETATION how to interpret atlas directions, depth and normals. WP2 now includes a consumer test using a cooked crown with distinguishable branches and views.\n\nThe unmerged VEGETATION revision addresses findings 1 and 3\u20137 with proofs for reflected-view selection, committed wind and Sun changes, wind-expanded camera and shadow bounds, retained-image motion, planting masks and terrain heights, and canopy cost on Mac and Chrome. I also took the close-range reference suggestion. The Mount Shann walk in *Red Dead Redemption 2* gives WP1 a walking-distance comparison for branches, trunks and shadows. [Revision log](/Users/ryannel/Workspace/thrum/.git/orchestrate/verify/_PLANNER.VEGETATION/docs/plans/VEGETATION/LOG.md)\n\n`./dev check-docs` and `git diff --check` passed. Both item-check runs failed because the unbuilt work packages have yet to supply the canopy cost checker. Independent design approval remains pending.\n\nBLOCKED: needs FOREST-ASSETS's files What it wrote is kept in the latest stash, 'planner: The design review of VEGETATION at .orchestrate/evidence/VEG'; reuse what holds up.",
+      "at": "2026-12-05T09:07:37Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T08:54:42Z"
+    "at": "2026-12-05T09:07:37Z"
   }
 }
