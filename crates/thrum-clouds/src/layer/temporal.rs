@@ -46,7 +46,7 @@ impl Temporal {
         compose_layout: &wgpu::BindGroupLayout,
         exposure: &[wgpu::Buffer; 2],
         accepted: Option<&Self>,
-        trace_history_layout: Option<wgpu::BindGroupLayout>,
+        trace_history_layout: Option<&wgpu::BindGroupLayout>,
     ) -> Self {
         let device = surface.device;
         let mut entries = vec![binding::uniform(
@@ -107,7 +107,7 @@ impl Temporal {
             &layout,
             exposure,
             accepted.map(|temporal| &temporal.targets),
-            trace_history_layout.as_ref(),
+            trace_history_layout,
         );
         let mut clock = EffectState::new(2);
         clock.rebuild(surface.generation, 1);
@@ -115,7 +115,7 @@ impl Temporal {
             clock,
             targets,
             #[cfg(not(target_arch = "wasm32"))]
-            trace_history_layout,
+            trace_history_layout: trace_history_layout.cloned(),
             pipeline,
             #[cfg(not(target_arch = "wasm32"))]
             exposure: exposure.clone(),

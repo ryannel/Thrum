@@ -309,7 +309,7 @@ impl Layer {
             &compose_layout,
             environment.exposure_buffers(),
             retained.map(|layer| &layer.temporal),
-            trace_history_layout.map(PipelineInput::into_raw),
+            trace_history_layout.as_deref(),
         );
         #[cfg(not(target_arch = "wasm32"))]
         let resize_bindings = super::resize::Bindings {

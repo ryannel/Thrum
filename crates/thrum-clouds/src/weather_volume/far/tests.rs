@@ -1,6 +1,6 @@
 use super::profile_occupancy;
 use crate::weather_volume::{READ_SHADER, WeatherVolume, WeatherVolumeProfile, key_shader};
-use std::time::Duration;
+use std::{fmt::Write as _, time::Duration};
 use thrum_cloud_model::{Density, Field, HeapedForm, Parameters, Profile, State, Type};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 use thrum_test_support::readback::Readback;
@@ -159,7 +159,6 @@ fn seeded_volume(site: &DeviceSite) -> (Field, WeatherVolume) {
 
 fn ray_depths(site: &DeviceSite, queue: &wgpu::Queue, volume: &WeatherVolume) -> [[f32; 2]; 2] {
     let mut source = key_shader(READ_SHADER.to_owned(), true);
-    use std::fmt::Write as _;
     writeln!(
         source,
         "const PROBES = array(vec2({:.1}, {:.1}), vec2({:.1}, {:.1}));",

@@ -96,8 +96,7 @@ fn cloud_daylight_weight(sun_alignment: f32) -> f32 {
     // Keep the grazing and forward-lit paths, where the narrow droplet
     // phase and longer shadow intervals dominate the appearance.
     return smoothstep(0.38, 0.65, mapping.path_border.y)
-        * (1.0 - smoothstep(0.62, 0.84, sun_alignment))
-        * (1.0 - smoothstep(0.0, 0.20, cloud.bank_noise.w));
+        * (1.0 - smoothstep(0.62, 0.84, sun_alignment));
 }
 
 fn cloud_daylight_source(solar: vec3<f32>, depth: f32, extinction: f32) -> vec3<f32> {
@@ -124,7 +123,11 @@ fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, dist
     let local = (1.0 - smoothstep(35000.0, 65000.0, distance))
         * smoothstep(0.025, 0.12, transmission);
     let extent = max(0.0, cloud.heights.y - point.y) / direction.y;
-    let front = cloud_daylight_path(point, direction, local * extent, footprint);
+    // At intermediate coverage this branch reads both the heaped profile
+    // and the mapped sheet. Resolve the immediate front and let the shared
+    // Sun product carry the remainder. Fade the reach during a type edit.
+    let reach = local * mix(extent, min(extent, 170.0), smoothstep(0.0, 0.48, cloud.bank_noise.w));
+    let front = cloud_daylight_path(point, direction, reach, footprint);
     // Both integrals meet at one endpoint on the same Sun ray.
     let end = world + direction * front.x;
     return front.y + cloud_sun_depths(end, end.y).x;

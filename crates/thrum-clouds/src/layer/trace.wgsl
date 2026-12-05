@@ -95,7 +95,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
     let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
-    let daylight = select(0.0, cloud_daylight_weight(sun_alignment), sparse && cloud.light_samples == 0u);
+    let daylight_available = select(0.0, cloud_daylight_weight(sun_alignment), sparse && cloud.light_samples == 0u);
     var occupied_until = 0.0;
     // Bound the extra reads independently of the coarse traversal budget.
     // Once exhausted, complete the ray at its original rate.
@@ -190,7 +190,10 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         }
         if in_cloud && detail > 0.0 {
             let placed=cloud_placed(point,footprint);
-            let material_footprint = select(footprint, max(footprint, 0.5 * step), WEATHER_SHARED_KEYS);
+            // Refine quadrature at a boundary without changing the material's
+            // filter on the frame that switches to subdivisions.
+            let filter_width = select(step, 3.0 * fine_width, fine);
+            let material_footprint = select(footprint, max(footprint, 0.5 * filter_width), WEATHER_SHARED_KEYS);
             var column = probe;
             if !reuse_probe {
                 column = cloud_full_column(point, material_footprint);
@@ -203,6 +206,11 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                 column.y += placed.y;
                 column.z += placed.z;
                 if upper_sigma>0.0 {
+                    // A broken sky can contain both an optically thick heaped
+                    // bank and a thin sheet. Choose the existing heaped daylight
+                    // path by the winning material, not the global weather type.
+                    let deck_fraction = select(1.0, column.w / upper_sigma, WEATHER_SHARED_KEYS && sparse);
+                    let daylight = daylight_available * (1.0 - smoothstep(0.15, 0.85, deck_fraction));
                     var solar=mix(sun_base,sun_top,clamp((point.y-cloud.heights.x)/(cloud.heights.y-cloud.heights.x),0.0,1.0));
                     var fog_depth = 0.0;
                     if per_pixel && !sparse_stops {
@@ -240,9 +248,9 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                             let open = exp(-0.095 * sun_depths.x);
                             source *= mix(1.0, mix(0.70, 0.86, open), high_sun);
                         }
-                        if bank > 0.0 && placed.x == 0.0 && sunlit {
+                        if bank * deck_fraction > 0.0 && placed.x == 0.0 && sunlit {
                             source = cloud_bank_light(source,solar,point,upper_sigma,at,footprint,
-                                sun_depths.x,sun_alignment,bank);
+                                sun_depths.x,sun_alignment,bank * deck_fraction);
                         }
                     }
                     if daylight > 0.0 && sunlit {

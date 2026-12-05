@@ -91,5 +91,8 @@ fn procedural_density(
         remaining *= 1.0 - weight;
         if remaining <= 0.0 { break; }
     }
-    return vec4(max(deck.x, heap.x + far.x * (1.0 - heap.y)), deck.yz + far.yz, deck.w);
+    // The local reader uses the last channel to distinguish the sheet's
+    // extinction from the heaped material at the same sample.
+    return vec4(max(deck.x, heap.x + far.x * (1.0 - heap.y)), deck.yz + far.yz,
+        select(deck.w, deck.x, local_volumes));
 }
