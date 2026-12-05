@@ -15,3 +15,7 @@
 7. WP1.3 compares repeated, overlapping crowns at walking height. WP2.7 records inside-stand, crossover, grazing ridge and reflected pool workloads on both targets, including host load and whole-frame cost. SHOWCASE WP17 retains cadence qualification.
 
 Took the close-range reference suggestion. The evening walk towards Mount Shann in Red Dead Redemption 2 puts trunks, branches and shadows at the specimen's viewing distance. The trail-to-skyline reference remains in WP2.
+
+## 2026-12-05 pool mirror review
+
+Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses a visible fixed-level basin in the vegetation proving ground. WP2.1 and WP2.2 identify the submitted slot at the basin’s level and compare the off-screen crown on the water with the same tree from the reflected eye. WP2.7 measures that camera on both targets, with the basin mirror submitted in both timing runs and foliage drawn into it in the enabled run.
