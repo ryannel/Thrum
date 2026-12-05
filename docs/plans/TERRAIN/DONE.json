@@ -37,7 +37,7 @@
           "target": "mac-metal",
           "ask": "Compare ground and SIM-3D contacts at the riverbed, both banks and the shared tile edge before and after the level change. Do they stay on the pinned fine triangles, does the drawn bank retain its contour, and do both queries miss just outside the valley? For the tile that actually refines and coarsens, does each changed submission deliver invalid history to reconstruction, with rigid history available again on the next submitted view of the same surface?",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TERRAIN/WP1/survey-rock/WP1.3.md",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/talus-cut/WP1.3.md",
           "verdict": "",
           "review": ""
         },
@@ -46,8 +46,8 @@
           "statement": "The bank and ridge on native Mac have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP1 mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/mac-metal-route-cost.json",
           "verdict": "",
           "review": ""
         },

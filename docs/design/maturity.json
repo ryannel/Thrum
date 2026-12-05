@@ -7,9 +7,9 @@
   "terrain_bare_valley": {
     "scope": "TERRAIN WP1 bounded bare valley and its two saved sunset approaches",
     "implementation": "One cooked publication binds fine world-space terrain, three preloaded draw levels per tile, material and routes. The levels keep shared full edge samples and exact bank triangles. Selection follows projected error and advances only on a successful submission.",
-    "correctness": "The topology guard checks edge closure and the retained bank triangulation. On the selected native Metal walk tile 75 invalidates history on both level changes and restores rigid history on the next submission. Ground and SIM-3D contacts keep their fine-source heights and triangle identities, and both queries miss outside the valley.",
+    "correctness": "The topology guard checks edge closure and the retained bank triangulation. The retained talus-cut pin's native proof records both fine-ground query paths before, during and after tile 123 refines and coarsens. Both changes send invalid history and rigid history resumes on the next accepted view.",
     "visuals": "Submitted fixed views show the bank bend and the concealed and exposed summit. Independent reads still find insufficient separation of middle and distant ridges and soft cliff detail at walking distance. The shipped visual bar is not qualified.",
-    "device": "Native Metal and hardware Chrome WebGPU resolve the pinned valley. Hardware Chrome capture-off bank and ridge holds both measure 16.70 ms median under the recorded load, with 17.40 and 17.50 ms p95. Preload reconciles to 36,164,476 resident, 4,194,304 upload staging and 97,120 temporary range bytes on that target. Full-display refresh is not qualified by TERRAIN.",
+    "device": "Capture-off bank and ridge tripwires pass under load on native Metal and hardware Chrome WebGPU for the retained pin. The measured preload allocations match independent pin sizing on each target. Full-display refresh is not qualified by TERRAIN.",
     "evidence": "../../.orchestrate/evidence/TERRAIN/WP1/README.md"
   },
   "game_sdk": {
