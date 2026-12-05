@@ -154,7 +154,7 @@ fn metadata_command(cargo_metadata: &Path, messages: &Path, replay: bool) -> Tas
         command.env(REPLAY, "1");
     } else {
         // Leave CPU headroom for the read-only test batch and isolated check lane.
-        command.args(["--jobs", "8"]);
+        command.args(["--build-jobs", "8"]);
     }
     Ok(command)
 }
