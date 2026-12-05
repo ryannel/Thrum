@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9"
@@ -35,8 +35,8 @@
           "id": "WP1.3",
           "statement": "The Mac Metal and hardware Chrome records compare geometry and cutouts in the same backlit stand of staggered, overlapping specimen crowns. Both identify the selected path and report viewport, placements, draw count, shaded coverage, overdraw, foliage and shadow cost, enabled/disabled whole-frame time and host load. Record: layered stand comparison on each target, failing on a missing measurement or collapse.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP1/stand.json",
           "verdict": "",
           "review": "",
           "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py stand"

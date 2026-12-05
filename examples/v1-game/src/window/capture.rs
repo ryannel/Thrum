@@ -831,6 +831,7 @@ fn prepare_parameters(
             .parameters(r#"{"world.paused":true}"#)
             .map_err(|error| error.to_string())?;
     }
+    settle_vegetation_capture(driver)?;
     warmup_checkpoint(driver, parity_checkpoint)?;
     let settle_weather = mode != "realtime"
         || (scenario == "clouds-placed" && placement.as_deref() == Ok("library-mixed"));
@@ -842,6 +843,29 @@ fn prepare_parameters(
             .map_err(|error| error.to_string())?;
     }
     Ok((preset_requested, preset_accepted))
+}
+
+fn settle_vegetation_capture(driver: &mut Offscreen<HostedGame<WindowGame>>) -> Result<(), String> {
+    let Some(stats) = driver.game().0.vegetation_content.clone() else {
+        return Ok(());
+    };
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        {
+            let stats = stats.lock().map_err(|error| error.to_string())?;
+            if stats.drawn.is_some() {
+                return Ok(());
+            }
+        }
+        if Instant::now() >= deadline {
+            return Err(
+                "the cooked vegetation stand did not become resident before capture".into(),
+            );
+        }
+        driver.step().map_err(|error| error.to_string())?;
+        while driver.completed()?.is_some() {}
+        std::thread::sleep(Duration::from_millis(4));
+    }
 }
 
 fn rain_camera(host: &mut crate::host::Runtime, name: &str) -> Result<(), String> {

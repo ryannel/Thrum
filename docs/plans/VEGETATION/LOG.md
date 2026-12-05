@@ -34,3 +34,18 @@ baked from the same outlines. A separate GPU raster replay measures projected co
 Capture-off measurements attribute the enabled/disabled difference in the shared forward and Sun depth passes.
 The proof is limited to the walking-height stand. Production family delivery, distant selection, reflection-only
 crowns, live weather integration and final display cadence are outside WP1.
+
+## 2026-12-05 WP1 target checkpoint
+
+The capture-off tripwire passed on Mac Metal and hardware Chrome. The portable cutout path used a
+29.36 ms median GPU span on Metal and 32.64 ms on Chrome, against 48.98 and 54.53 ms for explicit
+geometry. These were loaded-host measurements at 1280 × 720, not display cadence. Chrome occasionally
+reports equal, quantized pass endpoints. The checker accepts those measured zero samples only when the
+pass median is resolved, and still rejects a missing query or a nonpositive whole-frame span.
+[Target receipts and visual studies](../../../.orchestrate/evidence/VEGETATION/WP1/index.md)
+
+Both target captures reached the rooted stand. Visual qualification remains open. On the sculpted
+candidate, two independent readings found that broad planar sprays still lacked the dense, uneven
+silhouette of the Mount Shann conifers. The follow-up studies contrast filled envelopes with a bake of
+fine individual needles along the supporting twigs, adapting the production technique of baking whole
+twig clusters. No external model or image is used. [SpeedTree cluster technique](https://docs.unity.com/en-us/speedtree-modeler/10/clusters).

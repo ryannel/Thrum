@@ -4,6 +4,14 @@
   "as_of": "2026-11-06",
   "contract_revision": "C4",
   "scope_note": "6 Nov 11:15 owner policy: foundation by best practice, regression/visible tripwires, later performance tuning. Numeric targets are retired; correctness, lifecycle, oracle tolerance and visuals remain. Historical device facts are unchanged.",
+  "vegetation_wp1": {
+    "scope": "A walking-height fixture stand, not the production tree family, range-dependent detail, reflected crowns or display cadence.",
+    "implementation": "The V1 proving ground places cooked, cell-batched conifers and understory on the fixture surface. Portable indexed draws and Sun casters share the wind mask and evaluator. The current Sun cascade volume bounds cascade submissions independently of the camera.",
+    "correctness": "The mask is sampled at cooked UV0 and base mip. CPU tests cover distinct planting phases and presented-tick wind sampling. The target receipts compare the same placement and camera with geometry, cutouts, and vegetation disabled.",
+    "visuals": "Fixed and elapsed T2 submissions exist on Mac and hardware Chrome. The visual checkpoint is open because the sculpted specimen's planar sprays do not yet have the reference conifers' irregular, dense crowns.",
+    "device": "The sculpted specimen's matched 1280 × 720 comparison passes the loaded-host tripwire on M3 Max Metal and hardware Chrome. Selected cutouts measured 29.36 ms and 32.64 ms median GPU spans, respectively. These are capture-off tripwire observations, not panel cadence.",
+    "evidence": "../../.orchestrate/evidence/VEGETATION/WP1/index.md"
+  },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",
     "implementation": "The SDK resolves linked prefab declarations and variants before play. Structural edits land between rules. The tentative world carries hierarchy and disable state through commit and rewind, with prefab origin stored on spawned entities.",
