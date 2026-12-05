@@ -1368,6 +1368,7 @@ checkpoint. The held sunsets at that same digest supply the starting comparison 
   read the shape. Record a mature tick in the zero-wind lapse when a lower shoulder is visible above the
   ridge. Restart that generation at the recorded tick for the wind replay and follow the shoulder's
   horizontal drift while it is still visible.
+- **WP37 closeout.** In the selected tick-zero noon view the left and middle billows overlap above a shaded base on both targets. The lead judged the Metal whole sky plausible at the shipped-game bar. Inspect the two targets for the owner’s reported blocky, dithered or darkly blotched patches, banks reduced to flat strips, and whole-bank bobbing. A local stretch of level underside is compatible with a full, overlapping bank. WP40 owns the blunt right face, the long lower outline and the sunlit lobes that merge there. Use the archived sequences and keyed controls for motion. [Selected player views and takes](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/README.md)
 - **Shape and sampling (WP37–38).** Regional coverage selects connected banks and clear corridors. Offset
   crowns of different widths overlap across neighbouring sites. Use a graded macro profile with a protected
   dense interior. Displace its billows in 3D, then erode chiefly where optical thickness is falling, with
@@ -1421,6 +1422,12 @@ and C09 world-position/time, scale, fidelity and validity of queries. Preserve f
 composition under C04. The visible erosion can be finer than a query at its declared scale. Represent support
 conservatively and keep visible and Sun material consistent at resolved footprints. All proposed work fits
 these interfaces. WP27 retains the existing owner decision on the finished sunset.
+
+#### The fair bank’s lower shoulder (WP40)
+
+The anchored-front checkpoint already shows two contributing banks along the same player ray. At the right shoulder their combined optical mass still makes one broad sunlit face. Build the change into the shared, reusable 3D profile. Stagger a forward updraft and a shorter rear updraft in depth, leaving a recess between their lower flanks. Keep a connected interior behind the recess. The forward crown can then occlude part of the rear shoulder while the recess interrupts the visible base and separates the lit faces. Shape the material above the fixed 1,600 m condensation plane, within each original site and its existing conservative reach. Preserve the keyed growth and retreat, XZ wind and common representation read by the view, Sun path and headless queries. Bake the arrangement into the profile to keep the runtime sampling budget. [Depth and erosion controls](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/README.md)
+
+Start with the incoming build in WP37’s prescribed noon view. If it already shows the three cues, qualify that build. Otherwise compare one changed arrangement against it with matched weather, camera, light and reconstruction. Inspect same-key unlit optical mass and player-visible sunlight together at tagged maturity and through decline. Judge the unmarked tick-zero noon view separately on each target. Allow one further structural revision only if the paired views locate a missing overlap or recess. If the cues still fail, retain the incoming playable field, record which cue failed and return the evidence to the planner. The earlier controls already exhausted jitter, opacity, erosion strength and march spacing for this cue.
 
 #### Fair-weather renderer repair (WP28 and WP29)
 

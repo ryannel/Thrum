@@ -100,7 +100,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP37 A fair bank grows over the ridge without bobbing
 
-Deliver the owner’s away-facing bank in ordinary play on Mac and Chrome. The unmarked noon hold, time-lapse and wind replay show a steady base and locally growing crowns. [Field design](DESIGN.md#the-forest-valley-cloudscape)
+Resume `build/clouds-2c1eedc9` at documentation checkpoint `7e08bcc80`, runtime `85e9219e1`. Review the selected Metal and portable Chrome builds at player size using the revised WP37.1–2. Credit the matching stills, 1× holds, zero-wind lapses, frozen refresh replays, wind replays and dense Metal control. The wind replays start from the tagged shoulder at Metal tick 799 and Chrome tick 798. Carry forward WP37.3’s regression and keyed witnesses. Complete the outstanding package check and independent review on this checkpoint. Give the lead the checksummed playable archive, launch recipes and unmarked takes for the owner as soon as WP37 closes. [Checkpoint and receipts](../../../.orchestrate/evidence/CLOUDS/WP37/anchored-front/README.md) · [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP37-handoff.md)
 
 ## WP38 Banks, clearings and wisps keep their shape as the player turns and walks
 
@@ -110,9 +110,13 @@ Walk and turn past the ridge on both targets. Inspect the near and distant banks
 
 Carry the selected field through a day. Deliver the same playable noon-to-sunset passage on both targets. Include the land under the sky.
 
+## WP40 The fair bank’s lower shoulder recedes between overlapping sunlit billows
+
+Use the WP37 noon stills to locate the long lower line and merged sunlit lobes. Compare a bounded change to the updraft arrangement against the incoming field at the same camera, weather keys and lighting on both targets. Carry the selected form into WP29’s gameplay qualification. [Macro bank form](DESIGN.md#the-fair-banks-lower-shoulder-wp40)
+
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Measure the running sky from WP37–39. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+Measure the running sky from WP37–40. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 

@@ -2155,12 +2155,12 @@
       "id": "WP37",
       "name": "A fair bank grows over the ridge without bobbing",
       "status": "blocked",
-      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
+      "quality_bar": "Plausible fair-weather cumulus at shipped-game quality in the unmarked player view. The selected anchored-front noon stills show the intended billow overlap and shaded base. The owner\u2019s 5 December crop locates the former patch artifacts. Judge the running sky in words. WP40 owns the central bank\u2019s blunt right face, level lower outline and merged sunlit lobes.",
       "items": [
         {
           "id": "WP37.1",
-          "statement": "The noon bank in the reported valley sightline has connected, sunlit billows and a steady condensation base on Mac",
-          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. Use the 40 m away view, seed 39, noon, 3\u00b0 pitch, zero wind, procedural fair weather and normal reconstruction. Hold at 1\u00d7 and accelerate through the tagged bank\u2019s growth and decay. For the wind replay, restart at a recorded mature tick of that generation with its lower shoulder visible above the ridge. Enable wind and follow the shoulder while the bank is still live. (1) Is the bank readable as overlapping cloud with a shaded base, soft thin fringe and coherent sunward relief? (2) Do lower features stay at their world altitude while individual tops build and the margins dissolve? (3) Does horizontal drift carry that mass continuously past the ridge? (4) In a paused hold spanning the entire refresh pattern, does the contour stay still with no checker crawl? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "statement": "On Mac Metal the fair noon sky reads as overlapping billows above the ridge, free of blocky patches, dithering, dark blotches and flat strips. The bank grows and drifts without bobbing.",
+          "inspect": "At player size, does the whole unmarked noon sky read as plausible fair-weather cumulus in a shipped game? Record yes or no and the first visible giveaway on a no. Independently launch the selected checkpoint in the cooked valley at 40 m, yaw \u2212180\u00b0, pitch 3\u00b0, seed 39, noon, tick zero, zero wind, procedural fair weather and normal reconstruction. (1) Can you see overlapping sunlit billows, a shaded body and soft fringe above the ridge, free of blocky or dithered patches, dark blotches and banks that read as flat strips? (2) In the 1\u00d7 hold and accelerated zero-wind lapse, do lower features stay anchored against the ridge while individual tops grow and margins dissolve, without whole-bank bobbing? (3) From this target\u2019s recorded mature tick, does wind carry the same live shoulder continuously past the ridge? (4) With weather frozen across the full refresh pattern, does the contour stay still without checker crawl? Use the archived unmarked T2 takes, submission times, original-size detail, loaded artifact hashes and launch settings for this checkpoint.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2169,8 +2169,8 @@
         },
         {
           "id": "WP37.2",
-          "statement": "The noon bank in the reported valley sightline has connected, sunlit billows and a steady condensation base on portable Chrome WebGPU",
-          "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. Use the 40 m away view, seed 39, noon, 3\u00b0 pitch, zero wind, procedural fair weather and normal reconstruction. Hold at 1\u00d7 and accelerate through the tagged bank\u2019s growth and decay. For the wind replay, restart at a recorded mature tick of that generation with its lower shoulder visible above the ridge. Enable wind and follow the shoulder while the bank is still live. (1) Is the bank readable as overlapping cloud with a shaded base, soft thin fringe and coherent sunward relief? (2) Do lower features stay at their world altitude while individual tops build and the margins dissolve? (3) Does horizontal drift carry that mass continuously past the ridge? (4) In a paused hold spanning the entire refresh pattern, does the contour stay still with no checker crawl? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
+          "statement": "On portable Chrome WebGPU the fair noon sky reads as overlapping billows above the ridge, free of blocky patches, dithering, dark blotches and flat strips. The bank grows and drifts without bobbing.",
+          "inspect": "At player size, does the whole unmarked noon sky read as plausible fair-weather cumulus in a shipped game? Record yes or no and the first visible giveaway on a no. Independently launch the selected checkpoint in the cooked valley at 40 m, yaw \u2212180\u00b0, pitch 3\u00b0, seed 39, noon, tick zero, zero wind, procedural fair weather and normal reconstruction. (1) Can you see overlapping sunlit billows, a shaded body and soft fringe above the ridge, free of blocky or dithered patches, dark blotches and banks that read as flat strips? (2) In the 1\u00d7 hold and accelerated zero-wind lapse, do lower features stay anchored against the ridge while individual tops grow and margins dissolve, without whole-bank bobbing? (3) From this target\u2019s recorded mature tick, does wind carry the same live shoulder continuously past the ridge? (4) With weather frozen across the full refresh pattern, does the contour stay still without checker crawl? Use the archived unmarked T2 takes, submission times, original-size detail, loaded artifact hashes and launch settings for this checkpoint.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2280,6 +2280,44 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP40",
+      "name": "The fair bank\u2019s lower shoulder recedes between overlapping sunlit billows",
+      "status": "not_started",
+      "quality_bar": "At player size the connected fair bank has visible depth through its lower right shoulder. Compare with the WP37 anchored-front noon view to locate the local improvement. Judge the whole running scene on each target at shipped-game quality.",
+      "items": [
+        {
+          "id": "WP40.1",
+          "statement": "On Mac Metal the central bank\u2019s lower right shoulder recedes in depth, breaking the level outline and separating the sunlit lobes while the bank stays connected.",
+          "inspect": "Does the whole unmarked sky still read as plausible fair-weather cumulus at player size? Independently run the WP37 fixed noon recipe on this target and compare the central bank with its anchored-front still. (1) Does a nearer updraft overlap a recessed lower shoulder, making a visible break in the long level outline? (2) Can you distinguish the adjacent sunlit crowns across the middle and right while tracing them into one shaded body, free of blocky patches, dithering, dark blotches and flat strips? (3) Follow the tagged bank at its recorded maturity into decline. As material thins, does the shoulder retain depth while visible, with surviving features anchored against the ridge? Retain the unmarked noon frame and lifecycle take with original-size detail. Pair the ordinary lit view with the same-key unlit optical mass at maturity and in decline to locate the source of the relief.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP40.2",
+          "statement": "On portable Chrome WebGPU the central bank\u2019s lower right shoulder recedes in depth, breaking the level outline and separating the sunlit lobes while the bank stays connected.",
+          "inspect": "Does the whole unmarked sky still read as plausible fair-weather cumulus at player size? Independently run the WP37 fixed noon recipe on this target and compare the central bank with its anchored-front still. (1) Does a nearer updraft overlap a recessed lower shoulder, making a visible break in the long level outline? (2) Can you distinguish the adjacent sunlit crowns across the middle and right while tracing them into one shaded body, free of blocky patches, dithering, dark blotches and flat strips? (3) Follow the tagged bank at its recorded maturity into decline. As material thins, does the shoulder retain depth while visible, with surviving features anchored against the ridge? Retain the unmarked noon frame and lifecycle take with original-size detail. Pair the ordinary lit view with the same-key unlit optical mass at maturity and in decline to locate the source of the relief.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP40.3",
+          "statement": "The changed macro profile preserves WP37\u2019s fixed supports, keyed life, wind and stable reconstruction.",
+          "ask": "Does the bounded profile stay inside the original generating sites and conservative search reach? On the selected build, inspect WP37.3\u2019s tagged source regression, submitted view and Sun witness, camera and history controls, and dense Metal trace. Do the view, shade and committed queries still follow one keyed field? On both targets, do the WP37 frozen hold and live-bank wind replay still show a stable contour and continuous horizontal drift from this build\u2019s recorded maturity?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP29",
