@@ -2,6 +2,7 @@
 """Prove the installed SDK from an isolated game and a Git copy of the candidate."""
 import argparse
 from contextlib import contextmanager
+import errno
 import hashlib
 import json
 import os
@@ -92,7 +93,9 @@ def installed(folder, log):
         run(log, ["git", "clone", "--bare", "--shared", ROOT, staged], folder)
         try:
             staged.rename(mirror)
-        except FileExistsError:
+        except OSError as error:
+            if error.errno not in (errno.EEXIST, errno.ENOTEMPTY) or not mirror.is_dir():
+                raise
             shutil.rmtree(staged)
     source = mirror.as_uri()
     home = folder / "installed"
