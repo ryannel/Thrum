@@ -279,11 +279,11 @@
   },
   "mac_unattended_launch": {
     "scope": "PLATFORM-RUNTIME-MAC WP6 background windows and display routing",
-    "implementation": "The Mac shell resolves the AppKit display before opening an accessory window and orders it behind ordinary windows. Automated browser routes use owned headless profiles or return the tools URL. The Match launcher checks native occlusion independently of surface callbacks.",
-    "correctness": "Live name and index routing and pre-window refusal passed on the active single display. A two-screen CPU fixture covers negative origin, differing scale and duplicate names. Overlapping game and controls windows were observed below a nonactivating witness without becoming key or active, but the game surfaces were fully covered.",
-    "visuals": "No image-quality claim. Drawing during overlapping launches and a complete exposed windowed match remain to be demonstrated.",
-    "device": "Built-in Retina Display on the development Mac, display ID 1. No refresh, performance or additional physical display claim.",
-    "evidence": "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/displays/20261205-125049/result.json"
+    "implementation": "Repository native window checks and captures create a temporary extended display and pass its name to accessory AppKit windows. A supervised lease drains those children before releasing the display. Browser automation uses owned headless profiles or returns the tools URL. Physical-panel qualification remains attended.",
+    "correctness": "Live Mac proofs cover name and index routing, Metal submissions during overlapping launches behind a covered physical panel, a client-only match deferral, the full exposed match, and ordered cleanup on launcher SIGKILL. API and mode failures refuse before opening windows.",
+    "visuals": "No image-quality claim. The covered-panel and match proofs observe real Metal submissions without desktop recording.",
+    "device": "Apple M3 Max, macOS 26.6.2. The temporary display mode simulates refresh. No physical cadence or smoothness claim.",
+    "evidence": "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/README.md"
   },
   "execution_plan": {
     "milestone": "V1: one beautiful single-player 10k scene on this Mac at 120 Hz with physical sky, cooked assets, shadows, MetalFX and EDR; Chrome portable at showcase quality; demo controls; headless multiplayer fitness; labelled iPhone proxies, physical iPhone pending",

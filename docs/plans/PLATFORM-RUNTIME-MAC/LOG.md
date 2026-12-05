@@ -252,3 +252,10 @@ loss after the present call. Times are relative to the measured arm's start.
   to identify a live game window before SIGKILL, verify the run's windows are gone while its display
   ID is still listed, and then witness removal of that ID. Releasing the display first fails the
   check even if every process exits within the timeout.
+
+- 2026-12-05 WP6 builder. Repository window tools now lease a temporary extended display and pass
+  its exact name to the native children. The launcher-death witness saw windows disappear before
+  the display ID while another run retained its screen. Both Metal games submitted behind the
+  built-in panel cover. The exposed match checked all 3,600 committed ticks per peer and 120 equal
+  digest pairs. The virtual-display runs do not qualify physical cadence.
+  [WP6 proof index](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/README.md)
