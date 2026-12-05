@@ -832,22 +832,29 @@ async fn submitted_depths(
             })
         };
         let initial_keys = stamps();
-        host.continuous_source_mut().view = aimed_view(55.0);
-        host.invalidate_history();
-        assert!(
-            host.drive(
-                Duration::from_millis(17),
-                Some(&SurfaceOutput {
-                    view: &target,
-                    extent
-                })
-            )
-            .expect("submit a new view on the same weather publication")
-            .submitted
-        );
-        assert!(!input.sky_products().expect("cut trace").history_valid);
-        assert_eq!(stamps(), initial_keys);
-        assert_eq!(sample(), committed);
+        for (millis, reset) in [(17, true), (34, false)] {
+            if reset {
+                host.invalidate_history();
+            } else {
+                host.continuous_source_mut().view = aimed_view(55.0);
+            }
+            assert!(
+                host.drive(
+                    Duration::from_millis(millis),
+                    Some(&SurfaceOutput {
+                        view: &target,
+                        extent
+                    })
+                )
+                .expect("submit a new view on the same weather publication")
+                .submitted
+            );
+            if reset {
+                assert!(!input.sky_products().expect("reset trace").history_valid);
+            }
+            assert_eq!(stamps(), initial_keys);
+            assert_eq!(sample(), committed);
+        }
     }
     (transmission, sun)
 }
