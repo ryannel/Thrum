@@ -30,7 +30,8 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
     };
     await fs.writeFile(path.join(output, `${mode}.json`), JSON.stringify(record, null, 2));
     const expectedFixtures = mode === 'taau-reveal'
-      ? ['broad', '2x2', 'upright', 'beam', 'diagonal-forward', 'diagonal-back', 'inclined-1:4', 'adjacent-post']
+      ? ['broad', '2x2', 'upright', 'beam', 'diagonal-forward', 'diagonal-back', 'inclined-1:4', 'adjacent-post',
+        'bright-upright', 'bright-beam', 'bright-incline']
       : ['flat', 'incline', 'step', 'warm-corner', 'cool-corner'];
     const expected = expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
       ['spatial', 'stock', 'selected-spatial', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
@@ -71,7 +72,10 @@ async function runFixtures(code, reveal) {
     ['diagonal-back', 'abs(p.x+p.y-33.) < .5 && abs(p.y-16.) < 10.'],
     ['inclined-1:4', 'abs(p.x-(16.5+.25*(p.y-16.5))) < .5 && p.y>5. && p.y<27.'],
     ['adjacent-post', 'abs(p.x-16.5) < .5 && abs(p.y-16.) < 10.'],
-  ].map(([name, shape]) => ({ name, shape })) : [
+    ['bright-upright', 'abs(p.x-16.5) < .5 && abs(p.y-16.) < 10.', [.6, .6, .6], [.03, .03, .03]],
+    ['bright-beam', 'abs(p.y-16.5) < .5 && abs(p.x-16.) < 10.', [.9, .8, .65], [.12, .12, .12]],
+    ['bright-incline', 'abs(p.x-(16.5+.25*(p.y-16.5))) < .5 && p.y>5. && p.y<27.', [.4, .45, .6], [.05, .06, .08]],
+  ].map(([name, shape, bright, wall]) => ({ name, shape, bright, wall })) : [
     { name: 'flat', depth: '.30', tint: '.85,.055,.01' },
     { name: 'incline', depth: '.30 + dot(p/32.-.5,vec2f(.26,-.16))', tint: '.85,.055,.01' },
     { name: 'step', depth: 'select(.30,.45,p.x < 16.5)', tint: '.85,.055,.01' },
@@ -97,11 +101,18 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
   const runs = [], failures = [];
   try {
     for (const fixture of cases) {
+      const wall = fixture.wall ?? [0, 0, 1];
+      const foreground = fixture.bright ?? [1, 0, 0];
+      const luminance = ([r, g, b]) => (r + 2 * g + b) / 4;
+      const wallLuminance = luminance(wall);
+      const contrast = luminance(foreground) - wallLuminance;
       const field = reveal ? `
         let removed = frame.z != 0. && (${fixture.shape});
         let post = ${fixture.name === 'adjacent-post'
           ? 'abs(p.x-17.5) < .5 && abs(p.y-16.) < 12.' : 'false'};
-        return Surface(vec4f(select(vec3f(0,0,1),vec3f(1,0,0),removed),1.), select(.2,.8,removed || post));
+        let wall = vec3f(${wall.map(x => x.toFixed(3))});
+        let foreground = vec3f(${foreground.map(x => x.toFixed(3))});
+        return Surface(vec4f(select(wall,foreground,removed),1.), select(.2,.8,removed || post));
       ` : `
         let lamp = vec2f(frame.z,16.5);
         let light = 1.-smoothstep(4.,8.,distance(p,lamp));
@@ -153,14 +164,15 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         });
         const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
         const inverse = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0];
-        const reset = reveal ? 48 : 27;
+        const revealFrame = fixture.bright ? 64 : 39;
+        const reset = reveal ? revealFrame + 9 : 27;
         const frames = [];
         const everLit = new Uint8Array(side * side);
         for (let i = 0; i <= reset; i++) {
           const valid = i > 0 && i < reset && useHistory;
           const jitter = phases[i % 32], previous = phases[(i + 31) % 32];
           const lamp = 16.5 + Math.max(0, i - 2) * 2;
-          d.queue.writeBuffer(frame, 0, new Float32Array([...jitter, reveal ? Number(i < 39) : lamp, 0]));
+          d.queue.writeBuffer(frame, 0, new Float32Array([...jitter, reveal ? Number(i < revealFrame) : lamp, 0]));
           d.queue.writeBuffer(params, 0, new Float32Array([
             ...inverse, ...I, ...I, Number(valid), 1, draw, draw, ...jitter, ...previous, draw, draw, 0, 0,
           ]));
@@ -194,11 +206,13 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           for (let k = 0; k < side * side; k++) {
             const r = pixels[4 * k], g = pixels[4 * k + 1], b = pixels[4 * k + 2];
             if (![r, g, b].every(Number.isFinite)) throw new Error('Non-finite TAAU readback');
-            const err = reveal ? Math.max(r, g, Math.abs(b - 1)) :
+            const err = reveal ? Math.max(Math.abs(r - wall[0]), Math.abs(g - wall[1]), Math.abs(b - wall[2])) :
               Math.max(Math.abs(r - .15), Math.abs(g - .15), Math.abs(b - .15));
             if (reveal) {
-              if (i < 39 && r > .08) lit++;
-              if (i >= 39) assessed++;
+              if (i < revealFrame) {
+                if (r - wall[0] > .08) lit++;
+                if (fixture.bright) peak = Math.max(peak, (r + 2 * g + b) / 4 - wallLuminance);
+              } else assessed++;
             } else {
               const x = (k % side + .5) * draw / side, y = (Math.floor(k / side) + .5) * draw / side;
               const distance = Math.hypot(x - lamp, y - 16.5);
@@ -231,7 +245,7 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
               if (!inSupport) { assessed++; vacated += everLit[k]; }
               else continue;
             }
-            if (!reveal || i >= 39) { maxError = Math.max(maxError, err); if (err > .001) wrong++; }
+            if (!reveal || i >= revealFrame) { maxError = Math.max(maxError, err); if (err > .001) wrong++; }
           }
           read.unmap();
           if (arm === 'selected-spatial') selectedSpatial.set(key, spatialNeutral);
@@ -248,19 +262,29 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           'missing sequence or non-current forced-reset control');
         check(frames.slice(1, reset).every(f => f.valid === useHistory), 'history admission differs from the arm');
         if (reveal) {
-          check(new Set(frames.slice(0, 39).map(f => f.jitter.join(','))).size === 32
-            && frames.slice(0, 39).every(f => f.lit > 0), 'foreground or jitter warmup missing');
+          check(new Set(frames.slice(0, revealFrame).map(f => f.jitter.join(','))).size === 32
+            && frames.slice(0, revealFrame).every(f => f.lit > 0), 'foreground or jitter warmup missing');
+          if (fixture.bright && arm === 'selected') {
+            // Validate contrast on a second whole jitter cycle with valid
+            // history. A one-draw-pixel feature covers multiple output
+            // pixels at half scale, even after the positive filter attenuates
+            // its peak. A surviving outline must not have wall radiance.
+            const peaks = frames.slice(revealFrame - 32, revealFrame).map(f => f.peak);
+            check(Math.min(...peaks) >= .35 * contrast, 'held bright detail lost its contrast');
+            check(Math.max(...peaks) - Math.min(...peaks) <= .25 * contrast,
+              'held bright detail pulses across jitter phases');
+          }
           if (postDepth) {
             // In this inverse projection linear depth is 1/raster depth.
             // Verify the blue post actually remains at the removed red
             // pole's original depth, rather than a second patch of wall.
             const atDepth = (z, expected) => Math.abs(z - expected) < .001;
-            check(frames.slice(0, 39).every(f => f.depth.every(z => atDepth(z, 1.25)))
-              && frames.slice(39).every(f => atDepth(f.depth[0], 5) && atDepth(f.depth[1], 1.25)),
+            check(frames.slice(0, revealFrame).every(f => f.depth.every(z => atDepth(z, 1.25)))
+              && frames.slice(revealFrame).every(f => atDepth(f.depth[0], 5) && atDepth(f.depth[1], 1.25)),
             'adjacent post missing or at the wrong depth');
           }
-          check(frames.slice(39, 48).every(f => f.assessed === side * side && f.wrong === 0),
-            'exposed wall contains stale colour on ' + frames.slice(39, 48).filter(f => f.wrong).map(f => `${f.i} (${f.wrong})`).join(','));
+          check(frames.slice(revealFrame, reset).every(f => f.assessed === side * side && f.wrong === 0),
+            'exposed wall contains stale colour on ' + frames.slice(revealFrame, reset).filter(f => f.wrong).map(f => `${f.i} (${f.wrong})`).join(','));
         } else {
           check(frames.slice(2, 9).every(f => f.lit > 0), 'current lit footprint missing');
           check(frames.slice(5, 10).some(f => f.vacated > 0 && f.lit > 0), 'no vacated pixels while light is moving');
