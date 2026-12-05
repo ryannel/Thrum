@@ -478,7 +478,8 @@ impl Pipelines {
             .cull
             .as_ref()
             .filter(|_| {
-                set.meshes.iter().any(|(mesh, _)| {
+                set.meshes.iter().any(|placed| {
+                    let mesh = &placed.mesh;
                     mesh.ranges.is_some()
                         && (self.stage_layout.is_none() || mesh.mesh_stage_streams.is_none())
                 })
@@ -499,13 +500,21 @@ impl Pipelines {
             .iter()
             .zip(placements)
             .enumerate()
-            .map(|(placement_index, ((mesh, texture), placement))| {
+            .map(|(placement_index, (placed, placement))| {
                 #[cfg(not(feature = "draw-probe"))]
                 let _ = placement_index;
-                let base = texture.texture.create_view(&wgpu::TextureViewDescriptor {
-                    dimension: Some(wgpu::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
+                let mesh = &placed.mesh;
+                let base = placed
+                    .base_colour
+                    .texture
+                    .create_view(&wgpu::TextureViewDescriptor {
+                        dimension: Some(wgpu::TextureViewDimension::D2Array),
+                        ..Default::default()
+                    });
+                let normal = placed
+                    .detail
+                    .as_ref()
+                    .map_or(&self.defaults[0], |detail| &detail.array_view);
                 let material_buffer = self.buffer(
                     "cooked material",
                     thrum_render::abi::MATERIAL_BYTES as u64,
@@ -530,7 +539,7 @@ impl Pipelines {
                         },
                         wgpu::BindGroupEntry {
                             binding: 2,
-                            resource: wgpu::BindingResource::TextureView(&self.defaults[0]),
+                            resource: wgpu::BindingResource::TextureView(normal),
                         },
                         wgpu::BindGroupEntry {
                             binding: 3,
@@ -655,7 +664,7 @@ impl Pipelines {
             .volume
             .as_ref()
             .zip(volume)
-            .map(|(texture, placement)| self.bind_volume(texture, placement));
+            .map(|((_, texture), placement)| self.bind_volume(texture, placement));
         Bound {
             meshes,
             shadow_bounds,
@@ -862,8 +871,14 @@ impl Pipelines {
             .defaults
             .iter()
             .map(wgpu::TextureView::texture)
-            .chain(set.meshes.iter().map(|(_, texture)| &texture.texture))
-            .chain(set.volume.iter().map(|volume| &volume.texture))
+            .chain(set.meshes.iter().map(|placed| &placed.base_colour.texture))
+            .chain(
+                set.meshes
+                    .iter()
+                    .filter_map(|placed| placed.detail.as_ref())
+                    .map(|detail| &detail.texture.texture),
+            )
+            .chain(set.volume.iter().map(|(_, volume)| &volume.texture))
             .collect::<std::collections::HashSet<_>>()
             .into_iter()
             .map(crate::draw_probe::texture_bytes)

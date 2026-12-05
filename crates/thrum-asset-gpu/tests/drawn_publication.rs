@@ -48,6 +48,18 @@ fn host(
     device: &Opened,
     source: impl Into<CookedSource>,
 ) -> (FrameHost<World, Source>, Arc<Mutex<CookedStats>>) {
+    let mut config = CookedConfig::new(
+        source,
+        vec![MeshPlacement::new("meshes/rock", "textures/white").on_ground()],
+    );
+    config.draw_path = CookedDrawPath::Direct;
+    configured_host(device, config)
+}
+
+pub(super) fn configured_host(
+    device: &Opened,
+    cooked: CookedConfig,
+) -> (FrameHost<World, Source>, Arc<Mutex<CookedStats>>) {
     let extent = [target::SIZE; 2];
     let view = SyntheticView::perspective(
         [0.4, 1.7, 5.0],
@@ -79,12 +91,7 @@ fn host(
         1.0,
     ))
     .expect("host");
-    let mut config = CookedConfig::new(
-        source,
-        vec![MeshPlacement::new("meshes/rock", "textures/white").on_ground()],
-    );
-    config.draw_path = CookedDrawPath::Direct;
-    let assets = CookedAssets::new(config).expect("assets");
+    let assets = CookedAssets::new(cooked).expect("assets");
     let stats = assets.stats();
     host.set_scene_contribution(Box::new(assets))
         .expect("attach");
@@ -186,7 +193,7 @@ fn stores_report_their_own_roots_and_a_reload_switches_on_submit() {
 
 // Serve the cooked fixture bytes through the real client and its verification,
 // without starting a server or opening a network connection.
-struct FixtureFetch(AssetStore);
+pub(super) struct FixtureFetch(pub(super) AssetStore);
 
 impl Fetch for FixtureFetch {
     fn get(&self, url: &str) -> impl Future<Output = Result<FetchReply, AssetError>> + use<> {
@@ -194,7 +201,12 @@ impl Fetch for FixtureFetch {
             let hash = ContentHash::from_hex(hash).expect("content address");
             self.0.product_path(&hash)
         } else {
-            assert!(url.ends_with("/head"), "unexpected URL {url}");
+            assert!(
+                url.split('?')
+                    .next()
+                    .is_some_and(|url| url.ends_with("/head")),
+                "unexpected URL {url}"
+            );
             self.0.head_path()
         };
         let bytes = fs::read(path).expect("fixture bytes");

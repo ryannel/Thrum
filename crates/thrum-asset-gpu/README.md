@@ -1,3 +1,16 @@
 # thrum-asset-gpu
 
 An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
+
+A cooked mesh placement can opt into a shared detail normal with
+`MeshPlacement::new("meshes/rock", "textures/rock").detail_normal("textures/rock_detail")`.
+Author `textures/rock_detail.linear.png` in the cook source. The texture must encode linear
+tangent-space directions in RGB, with green increasing along positive V and blue pointing
+out of the surface. The loader selects a supported profile with the mesh and base colour
+from one publication. A missing product or a texture without a complete mip chain refuses
+that publication. Without a requested detail normal, the normal slot keeps its default.
+
+`CookedStats::drawn_placements` reports the detail product hash and selected profile in
+placement order once the publication is submitted. The binding itself does not change
+shading. The projection scale, relief and lighting are part of the
+[cooked draw](../../docs/plans/COOKED-DRAW/DESIGN.md#wp2-shading-normals-on-cooked-rock).

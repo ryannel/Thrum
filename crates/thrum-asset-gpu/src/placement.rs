@@ -17,9 +17,9 @@ const SCALE_RANGE: std::ops::RangeInclusive<f32> = 1e-4..=1e4;
 /// a conservative range, since `f32` world positions lose precision with distance.
 const MAX_DISTANCE: f64 = 1e6;
 
-/// A cooked mesh, its base-colour texture and where it stands in the world.
+/// A cooked mesh, its textures and where it stands in the world.
 ///
-/// Build one with [`MeshPlacement::new`] and the placement methods, which only turn, scale
+/// Build one with [`MeshPlacement::new`] and the placement transform methods, which only turn, scale
 /// uniformly and move. Finite inputs still have to pass the bounds and rigidity checks below, and
 /// a turn that names no rotation is refused by name:
 ///
@@ -48,6 +48,8 @@ pub struct MeshPlacement {
     /// Manifest name of its base-colour texture, such as `textures/white` for
     /// `assets/textures/white.png`.
     pub texture: String,
+    /// Optional manifest name for the linear RGB detail normal in this mesh's publication.
+    pub detail_normal: Option<String>,
     /// Column-major object-to-world transform: rotation, one uniform positive scale and
     /// translation, in metres.
     pub transform: [[f32; 4]; 4],
@@ -72,12 +74,22 @@ impl MeshPlacement {
         Self {
             mesh: mesh.into(),
             texture: texture.into(),
+            detail_normal: None,
             transform: glam::Mat4::IDENTITY.to_cols_array_2d(),
             material: CookedMaterial::default(),
             rest_on_ground: false,
             casts_shadows: true,
             refused_turn: None,
         }
+    }
+
+    /// Bind a named linear 2D RGB detail normal with a full mip chain to the normal slot.
+    /// If this product cannot be resolved and prepared, the entire publication is refused.
+    /// Source RGB encodes tangent-space direction, with +Y along +V and +Z out of the surface.
+    #[must_use]
+    pub fn detail_normal(mut self, name: impl Into<String>) -> Self {
+        self.detail_normal = Some(name.into());
+        self
     }
 
     /// Put the mesh's origin at `position`, in metres. Rotation and scale are kept.

@@ -1,6 +1,6 @@
 //! Loader thread: watch `HEAD`, map and validate products, create destinations, stage bytes.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::Receiver;
@@ -23,7 +23,11 @@ use crate::mesh_upload::MeshUpload;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::staging::Progress;
 use crate::staging::{Bytes, Filler, StagedUpload, StagingPlan, StagingRing};
-use crate::{CookedConfig, CookedStats, wgpu_format};
+use crate::{CookedConfig, CookedStats, PlacementProducts, wgpu_format};
+
+mod placement;
+
+use placement::OpenedPlacement;
 
 /// Product bytes from a mapped store or a fetched generation.
 #[derive(Clone, Copy)]
@@ -117,11 +121,24 @@ pub(crate) struct ResidentSet {
     pub(crate) font_scale: u32,
     pub(crate) leased: Vec<(ContentHash, ContentHash, Profile, Arc<GpuTexture>)>,
     pub(crate) generation: u64,
-    pub(crate) meshes: Vec<(Arc<GpuMesh>, Arc<GpuTexture>)>,
-    pub(crate) volume: Option<Arc<GpuTexture>>,
+    pub(crate) meshes: Vec<ResidentPlacement>,
+    pub(crate) volume: Option<(ContentHash, Arc<GpuTexture>)>,
     pub(crate) texture_profile: Option<Profile>,
     pub(crate) volume_profile: Option<Profile>,
-    pub(crate) products: Vec<ContentHash>,
+}
+
+#[derive(Clone)]
+pub(crate) struct ResidentPlacement {
+    products: PlacementProducts,
+    pub(crate) mesh: Arc<GpuMesh>,
+    pub(crate) base_colour: Arc<GpuTexture>,
+    pub(crate) detail: Option<ResidentDetail>,
+}
+
+#[derive(Clone)]
+pub(crate) struct ResidentDetail {
+    pub(crate) texture: Arc<GpuTexture>,
+    pub(crate) array_view: wgpu::TextureView,
 }
 
 #[derive(Clone)]
@@ -137,7 +154,8 @@ impl ResidentSet {
     pub(crate) fn without_ray_meshes(&self) -> Self {
         let mut set = self.clone();
         let mut raster_meshes = HashMap::new();
-        for (mesh, _) in &mut set.meshes {
+        for placed in &mut set.meshes {
+            let mesh = &mut placed.mesh;
             if mesh.ray_mesh.is_some() {
                 *mesh = Arc::clone(raster_meshes.entry(Arc::as_ptr(mesh)).or_insert_with(|| {
                     Arc::new(GpuMesh {
@@ -161,8 +179,9 @@ impl ResidentSet {
         stats.mesh_stage_vertex_streams = 0;
         #[cfg(feature = "draw-probe")]
         stats.ray_mesh_storage.clear();
-        let mut counted = std::collections::HashSet::new();
-        for ((mesh, _), placement) in self.meshes.iter().zip(placements) {
+        let mut counted = HashSet::new();
+        for (placed, placement) in self.meshes.iter().zip(placements) {
+            let mesh = &placed.mesh;
             if !counted.insert(Arc::as_ptr(mesh)) {
                 continue;
             }
@@ -199,6 +218,21 @@ impl ResidentSet {
                 + mesh.bounds.as_ref().map_or(0, wgpu::Buffer::size)
                 + stage_bytes;
         }
+    }
+
+    pub(crate) fn report_placement_products(&self, stats: &mut CookedStats) {
+        stats.drawn_placements.clear();
+        stats
+            .drawn_placements
+            .extend(self.meshes.iter().map(|placed| placed.products));
+        let mut counted = HashSet::new();
+        stats.resident_detail_bytes = self
+            .meshes
+            .iter()
+            .filter_map(|placed| placed.detail.as_ref())
+            .filter(|detail| counted.insert(Arc::as_ptr(&detail.texture)))
+            .map(|detail| detail.texture.bytes)
+            .sum();
     }
 }
 
@@ -249,6 +283,7 @@ pub(crate) struct Confirmed {
     row_base_colours: HashMap<ContentHash, RowBaseColour>,
     meshes: HashMap<ContentHash, Arc<GpuMesh>>,
     textures: HashMap<ContentHash, Arc<GpuTexture>>,
+    details: HashMap<ContentHash, ResidentDetail>,
 }
 
 pub(crate) struct Loader {
@@ -269,12 +304,8 @@ pub(crate) struct Loader {
 /// Products a set needs, before upload.
 struct Opened {
     leased: Vec<(ContentHash, ContentHash, Profile, Option<OpenedTexture>)>,
-    meshes: Vec<(
-        ContentHash,
-        Option<MeshProduct>,
-        ContentHash,
-        Option<OpenedTexture>,
-    )>,
+    meshes: Vec<OpenedPlacement>,
+    details: HashMap<ContentHash, Option<Ktx2>>,
     volume: Option<(ContentHash, Option<OpenedTexture>)>,
 }
 
@@ -537,14 +568,18 @@ impl Loader {
             font_scale: set.font_scale,
             ..Confirmed::default()
         };
-        let mut products = set.products.iter();
-        for (mesh, texture) in &set.meshes {
-            if let (Some(mesh_hash), Some(texture_hash)) = (products.next(), products.next()) {
-                next.meshes.insert(*mesh_hash, Arc::clone(mesh));
-                next.textures.insert(*texture_hash, Arc::clone(texture));
+        for placed in &set.meshes {
+            next.meshes
+                .insert(placed.products.mesh, Arc::clone(&placed.mesh));
+            next.textures
+                .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
+            if let (Some((hash, _)), Some(detail)) = (placed.products.detail_normal, &placed.detail)
+            {
+                next.textures.insert(hash, Arc::clone(&detail.texture));
+                next.details.insert(hash, detail.clone());
             }
         }
-        if let (Some(volume), Some(hash)) = (&set.volume, products.next()) {
+        if let Some((hash, volume)) = &set.volume {
             next.textures.insert(*hash, Arc::clone(volume));
         }
         for binding in set.row_base_colours.iter().flatten() {
@@ -590,7 +625,7 @@ impl Loader {
         } else {
             OpenedTexture::Image(Ktx2::open(bytes)?)
         };
-        self.check_texture(&opened, volume, sheet)?;
+        self.check_texture(opened.texture(), volume, sheet)?;
         Ok(Some(opened))
     }
 
@@ -621,18 +656,12 @@ impl Loader {
             )))
         })?;
         let opened = OpenedTexture::Font(font, sheet);
-        self.check_texture(&opened, false, true)?;
+        self.check_texture(opened.texture(), false, true)?;
         Ok(Some(opened))
     }
 
-    fn check_texture(
-        &self,
-        opened: &OpenedTexture,
-        volume: bool,
-        sheet: bool,
-    ) -> Result<(), AssetError> {
+    fn check_texture(&self, product: &Ktx2, volume: bool, sheet: bool) -> Result<(), AssetError> {
         let wrong_kind = || AssetError::Malformed("texture dimension does not match its use");
-        let product = opened.texture();
         if product.is_3d() != volume || (!sheet && product.array_layers() > 1) {
             return Err(wrong_kind());
         }
@@ -675,6 +704,7 @@ impl Loader {
         let mut opened = Opened {
             leased: Vec::new(),
             meshes: Vec::new(),
+            details: HashMap::new(),
             volume: None,
         };
         let mut texture_profile = None;
@@ -695,9 +725,27 @@ impl Loader {
             };
             let texture_product =
                 self.open_texture(source, confirmed, &texture.product, ProductKind::Texture)?;
-            opened
-                .meshes
-                .push((mesh, mesh_product, texture.product, texture_product));
+            let detail_normal = placement
+                .detail_normal
+                .as_deref()
+                .map(|name| {
+                    self.open_detail(source, name, confirmed, &mut opened.details)
+                        .map_err(|error| {
+                            AssetError::Io(std::io::Error::other(format!(
+                                "detail normal {name}: {error}"
+                            )))
+                        })
+                })
+                .transpose()?;
+            opened.meshes.push(OpenedPlacement {
+                products: PlacementProducts {
+                    mesh,
+                    base_colour: texture.product,
+                    detail_normal,
+                },
+                mesh: mesh_product,
+                base_colour: texture_product,
+            });
         }
         let mut volume_profile = None;
         if let Some(placement) = &self.config.volume {
@@ -790,7 +838,6 @@ impl Loader {
             volume: None,
             texture_profile,
             volume_profile,
-            products: Vec::new(),
         };
         if let Some(rows) = &self.config.rows {
             let shown = rows
@@ -831,49 +878,20 @@ impl Loader {
                 set.rows.push((hash, geometry));
             }
         }
-        let mut staged = HashMap::new();
-        for ((mesh_hash, mesh, texture_hash, texture), placement) in
-            opened.meshes.into_iter().zip(&self.config.meshes)
-        {
-            let gpu_mesh = if let Some(mesh) = confirmed
-                .meshes
-                .get(&mesh_hash)
-                .or_else(|| staged.get(&mesh_hash))
-            {
-                Arc::clone(mesh)
-            } else {
-                let mesh = Arc::new(mesh.ok_or("lost mesh")?);
-                let gpu = Arc::new(
-                    self.stage_mesh(&mut plan, &mesh)
-                        .map_err(|error| error.to_string())?,
-                );
-                if gpu.ray_mesh.is_some() {
-                    plan.ray_mesh(Arc::clone(&gpu), &placement.mesh);
-                    staged.insert(mesh_hash, Arc::clone(&gpu));
-                }
-                gpu
-            };
-            let gpu_texture = match texture {
-                Some(texture) => Arc::new(self.stage_texture(&mut plan, texture)),
-                None => Arc::clone(
-                    confirmed
-                        .textures
-                        .get(&texture_hash)
-                        .ok_or("lost texture")?,
-                ),
-            };
-            set.products.extend([mesh_hash, texture_hash]);
-            set.meshes.push((gpu_mesh, gpu_texture));
-        }
+        let mut textures = HashMap::new();
+        set.meshes = self.stage_placements(
+            &mut plan,
+            confirmed,
+            opened.meshes,
+            opened.details,
+            &mut textures,
+        )?;
         if let Some((hash, product)) = opened.volume {
-            set.volume = Some(match product {
-                Some(volume) => Arc::new(self.stage_texture(&mut plan, volume)),
-                None => Arc::clone(confirmed.textures.get(&hash).ok_or("lost volume")?),
-            });
-            set.products.push(hash);
+            let volume =
+                self.resident_texture(&mut plan, confirmed, &mut textures, hash, product)?;
+            set.volume = Some((hash, volume));
         }
         // Reuse placement textures and repeated lease names within this publication too.
-        let mut textures = Self::confirm(&set).textures;
         for ((hash, portable_hash, profile, product), request) in
             opened.leased.into_iter().zip(&self.config.leased)
         {
@@ -998,7 +1016,7 @@ impl Loader {
             } else {
                 Ktx2::open(source.map(&hash)?)?
             });
-            self.check_texture(&opened, false, false)?;
+            self.check_texture(opened.texture(), false, false)?;
             Arc::new(self.stage_texture(plan, opened))
         };
         let gpu = &texture.texture;

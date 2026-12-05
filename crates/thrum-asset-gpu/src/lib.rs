@@ -439,6 +439,17 @@ impl CookedDrawPath {
     }
 }
 
+/// Products bound for a placement in a submitted cooked publication.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlacementProducts {
+    /// Content address of the cooked geometry.
+    pub mesh: ContentHash,
+    /// Content address of the base-colour texture.
+    pub base_colour: ContentHash,
+    /// Content address and resolved profile of the detail normal. None uses the default slot.
+    pub detail_normal: Option<(ContentHash, Profile)>,
+}
+
 /// Shared observations, readable while the contribution belongs to the frame host.
 #[derive(Debug, Default)]
 pub struct CookedStats {
@@ -476,6 +487,11 @@ pub struct CookedStats {
     pub drawn: Option<u64>,
     /// Manifest hash from the same publication as [`Self::drawn`], committed on submission.
     pub drawn_manifest_hash: Option<ContentHash>,
+    /// Submitted products in placement order, committed with the drawn manifest.
+    pub drawn_placements: Vec<PlacementProducts>,
+    /// Logical mip bytes of distinct detail images in the submitted placement set.
+    /// This is a subtotal, not additional to the draw's sampled texture bytes.
+    pub resident_detail_bytes: u64,
     /// Bytes of the committed font sheet textures, including their mips.
     pub resident_font_bytes: u64,
     /// Device generation on which the drawn content was submitted.
@@ -1188,6 +1204,8 @@ impl CookedAssets {
                 }
                 if let Ok(mut stats) = self.stats.lock() {
                     (stats.drawn, stats.drawn_manifest_hash) = (None, None);
+                    stats.drawn_placements.clear();
+                    stats.resident_detail_bytes = 0;
                     stats.resident_font_bytes = 0;
                     stats.drawn_device_generation = None;
                     stats.last_frame_history = None;
@@ -1408,6 +1426,8 @@ impl SceneContribution for CookedAssets {
         self.live = None;
         if let Ok(mut stats) = self.stats.lock() {
             (stats.drawn, stats.drawn_manifest_hash) = (None, None);
+            stats.drawn_placements.clear();
+            stats.resident_detail_bytes = 0;
             stats.resident_font_bytes = 0;
             stats.drawn_device_generation = None;
             stats.draw_path = None;
@@ -1816,6 +1836,7 @@ impl SceneContribution for CookedAssets {
                 }
                 (stats.drawn, stats.drawn_manifest_hash) =
                     (Some(set.head.generation), Some(set.head.manifest));
+                set.report_placement_products(&mut stats);
                 stats.resident_font_bytes = set
                     .leased
                     .iter()
@@ -1825,11 +1846,14 @@ impl SceneContribution for CookedAssets {
                 set.report_mesh_storage(&self.config.meshes, &mut stats);
                 stats.drawn_device_generation = Some(live.generation);
                 stats.swaps.push(SwapRecord {
-                    mapped: set
-                        .meshes
-                        .iter()
-                        .all(|(mesh, texture)| mesh.mapped && texture.mapped)
-                        && set.volume.as_ref().is_none_or(|volume| volume.mapped)
+                    mapped: set.meshes.iter().all(|placed| {
+                        placed.mesh.mapped
+                            && placed.base_colour.mapped
+                            && placed
+                                .detail
+                                .as_ref()
+                                .is_none_or(|detail| detail.texture.mapped)
+                    }) && set.volume.as_ref().is_none_or(|(_, volume)| volume.mapped)
                         && set.leased.iter().all(|(_, _, _, texture)| texture.mapped)
                         && set
                             .row_base_colours
