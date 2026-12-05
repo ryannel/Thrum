@@ -228,6 +228,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="thrum-wp13-", dir=root) as work:
         work = Path(work)
         tool, revision, env, wasm = installed(work, log)
+        # A rule probe links the Cargo artifacts from its own game after Cargo
+        # releases its lock. Keep another case from replacing those artifacts.
+        case_build = Path(env["CARGO_TARGET_DIR"]).parent / case
+        env["CARGO_TARGET_DIR"] = str(case_build / "target")
+        env["CARGO_BUILD_BUILD_DIR"] = str(case_build / "intermediates")
         (output / "revision.txt").write_text(revision + "\n")
         env["THRUM_SAVE_DIR"] = str(work / "native-slots")
         if wasm:

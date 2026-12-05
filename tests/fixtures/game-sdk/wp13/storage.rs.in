@@ -2,7 +2,7 @@ use thrum::prelude::*;
 
 fn main() -> Result { game().run() }
 
-fn game() -> Game {
+pub fn game() -> Game {
     Game::new("Chrome rowboat")
         .add(rules_module!(crate::rules))
         .profile::<rules::Best>(Slot::new("personal"))
