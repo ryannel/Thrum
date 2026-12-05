@@ -204,7 +204,12 @@ def needles(seed, hanging, variant, volume=None):
             footprint = 1-(x*x+side*side)/.17**2
             sky = np.clip(footprint, 0, 1)*np.clip(up/.06, 0, 1)*np.clip(1-up/.39, 0, 1)
             density = sky[index != i].sum(axis=(0, 1)).mean()
-            shade = .115-.25*(1-math.exp(-.27*density))
+            axial = .5*(origin[0]+tip[0])
+            # Keep the older body behind a coherent lighter terminal fringe.
+            # It should read as overlapping sources of depth at arm's length,
+            # not as independent needle-sized dark flecks.
+            young_edge = max(0., min(1., (axial-.58)/.38))
+            shade = .067+.25*young_edge-.28*(1-math.exp(-.27*density))
             updated.append((origin, tip, tuple(Needle(n.corners, n.normal, n.shade + shade)
                                               for n in brush)))
         return [leaf for _, _, brush in updated for leaf in brush], updated
@@ -492,6 +497,7 @@ def paint(folder, name, master):
     height = master['height']
     lx, lz = master['lean']
     rng = random.Random(master['seed'])
+    heavy_boughs = {tuple(bough) for bough in master.get('heavy_boughs', ())}
 
     def stem(y):
         t = y/height
@@ -539,12 +545,19 @@ def paint(folder, name, master):
             side = (-heading[2], 0., heading[0])
             arch = (.28 if name == 'close-spruce' else .18)*rng.uniform(.66, 1.23)
             elbow = rng.uniform(-.14, .17)
+            prominent = (tier, j) in heavy_boughs
 
             def branch(s, w, v):
                 if name == 'close-spruce':
                     # Throw older boughs out from the trunk, then let the
                     # terminal tips and hanging shoots decide their outline.
                     y = reach*(pitch*.54*s-arch*math.sin(math.pi*s)*.26+v*breadth)
+                    if prominent:
+                        body = math.sin(math.pi*max(0., min(1., s)))**1.5
+                        # The underside drops and expands around the
+                        # supporting axis. The distal sprouts remain fine.
+                        y += reach*body*(.71*min(0., v)-.035)
+                        w *= 1+.17*body
                 else:
                     y = reach*(pitch*.38*s-arch*math.sin(math.pi*s)*.56+v*breadth)
                 turn = reach*(w*breadth+elbow*s*s)
