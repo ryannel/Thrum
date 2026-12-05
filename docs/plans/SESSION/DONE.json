@@ -860,9 +860,9 @@
     },
     {
       "id": "WP9",
-      "name": "A host refuses a new player at the game’s limit and keeps a returning player’s slot",
+      "name": "A host refuses a new player at the game\u2019s limit and keeps a returning player\u2019s slot",
       "status": "not_started",
-      "quality_bar": "Mechanism 9’s existing negotiation and reconnect behavior, exercised through the host and client in virtual time.",
+      "quality_bar": "Mechanism 9\u2019s existing negotiation and reconnect behavior, exercised through the host and client in virtual time.",
       "items": [
         {
           "id": "WP9.1",
@@ -881,7 +881,9 @@
           "evidence": "",
           "ask": "Does host construction admit only limits from one to four, with existing callers defaulting to four? Trace Hello through slot selection and refusal. Does the limit apply only to the free-slot search, using the existing owner table, token and grace rules, link cap and four-slot wire format?"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

@@ -21,7 +21,10 @@
       "output": 3216,
       "turns": 1
     },
-    "at": "2026-11-25T19:42:52Z"
+    "at": "2026-11-25T19:42:52Z",
+    "items_owed": [
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1271,6 +1274,16 @@
         "checked": "ac00513a21d8b96ca6f47b9cb17c0ca16cc912b7",
         "at": "2026-11-24T00:17:53Z"
       }
+    },
+    "WP9": {
+      "definitions": "9bf2f2a3200df273decc32cb880db2c06f7bd30c78eb548e692b2b6f0da63df3",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "GAME-SDK WP5 needs something no plan provides yet. The builder wrote: SESSION needs a planner-approved seat limit at the",
+        "at": "2026-12-05T07:08:06Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1317,11 +1330,15 @@
     {
       "task": "The design review of SESSION at .orchestrate/evidence/SESSION/design-review.md asked for changes, with its Must Fix findings.",
       "at": "2026-11-25T19:40:31Z"
+    },
+    {
+      "task": "GAME-SDK WP5 needs something no plan provides yet. The builder wrote: SESSION needs a planner-approved seat limit at the handshake so it can refuse a third player before assigning a seat in a two-seat match. The builder's handoff, .orchestrate/evidence/GAME-SDK/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/game-sdk at e322f7618ec7, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GAME-SDK WP5: builder: <where the plan provides it>`.",
+      "at": "2026-12-05T07:08:06Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-25T19:40:31Z"
+    "host": "codex",
+    "at": "2026-12-05T07:08:06Z"
   },
   "design_history": [
     {

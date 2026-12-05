@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "blocked",
+      "status": "not_started",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1588,17 +1588,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "SESSION needs a planner-approved seat limit at the handshake so it can refuse a third player before assigning a seat in a two-seat match.",
-        "work": {
-          "commit": "e322f7618ec701a45e7805cf07f11933471c8dd9",
-          "branch": "build/game-sdk",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/GAME-SDK/WP5-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
