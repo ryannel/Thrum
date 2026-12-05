@@ -360,8 +360,10 @@ def paint(folder, name, master):
             reach = length*rng.uniform(.79, 1.19)
             root = stem(base_height)
             heading = (math.cos(azimuth), 0., math.sin(azimuth))
-            if name == 'close-spruce' and math.sin(azimuth) < -.47:
-                reach *= (.77, .87, .83)[(tier+j)%3]
+            broken_shoulder = name == 'close-spruce' and math.sin(azimuth) < -.46
+            if broken_shoulder:
+                # A natural gap left by shortened boughs on one side of the tree.
+                reach *= (.60, .76, .68)[(tier+j)%3]
             side = (-heading[2], 0., heading[0])
             arch = (.28 if name == 'close-spruce' else .18)*rng.uniform(.66, 1.23)
             elbow = rng.uniform(-.14, .17)
@@ -400,7 +402,8 @@ def paint(folder, name, master):
             # Give the near spruce a second, shorter tuft on selected lower
             # boughs. These diverge from the trunk-bound shoot rather than
             # repeating an entire fan at another height.
-            if name == 'close-spruce' and tier < 11 and (tier*3+j)%7 not in (0, 3):
+            if (name == 'close-spruce' and tier < 11 and not (broken_shoulder and 3 <= tier <= 8)
+                    and (tier*3+j)%7 not in (0, 3)):
                 hand = -1. if (tier+j)%2 else 1.
                 start = .24+.14*rng.random()
                 turn = hand*rng.uniform(.36, .72)
