@@ -101,14 +101,14 @@ def check_stack(log, receipts):
     return expected
 
 
-def check_game(log, pid, *, controls=False, draw=True, multiple=False):
+def check_game(log, pid, *, controls=False, draw=True, settled=True, multiple=False):
     rows = log.read()
     if multiple:
         rows = [row for row in rows if row["pid"] == pid]
     assert rows and all(row["pid"] == pid for row in rows), rows
     def events(event):
         return [row for row in rows if row["event"] == event]
-    kinds = ("game", "settled", "first_submission") if draw else ("game", "settled")
+    kinds = ["game"] + (["settled"] if settled else []) + (["first_submission"] if draw else [])
     assert all(events(kind) for kind in kinds), rows
     assert not any(row["active"] or row["key"] or row["event"] == "became_key" or row["policy"] != 1
                    for row in rows), rows
@@ -383,7 +383,10 @@ def launchers(stage, output, observer, physical):
             time.sleep(0.3)
             check_no_activation(log, pids)
         for child in (observed[0], restart):
-            windows = check_game(sockets.Log(sdk / "window.jsonl"), child["pid"], multiple=True)
+            # A replacement is stopped once its first real submission has
+            # proven placement. It need not outlive the later occlusion timer.
+            windows = check_game(sockets.Log(sdk / "window.jsonl"), child["pid"],
+                                 settled=child is observed[0], multiple=True)
             assert windows[0]["display"] == screen["id"], windows
         mcp_windows = check_game(sockets.Log(sdk / "mcp-window.jsonl"), mcp["pid"], draw=False)
         assert mcp_windows[0]["display"] == screen["id"], mcp_windows
@@ -394,6 +397,10 @@ def launchers(stage, output, observer, physical):
         result = {"screen": screen, "lease": lease, "launch_services": launch_args, "sdk_children": [*observed, restart, mcp],
                 "sdk_input": "sdk/background-input.json", "owner": "interactive",
                 "attended": {"THRUM_BACKGROUND": "0", "THRUM_REQUIRE_BUILTIN_DISPLAY": "1"}}
+    return {**result, "entrypoints": window_entrypoints(stage, output)}
+
+
+def window_entrypoints(stage, output):
     entries = [
         ("window-check", "game_ui.py", ["window", "--target", "mac-metal"], "summary.json"),
         ("window-capture", "apple_presentation.py", ["transition-capture", "--target", "mac-metal"],
@@ -434,7 +441,7 @@ def launchers(stage, output, observer, physical):
             shutil.copytree(path, output / label)
         outputs[label] = {"command": list(map(str, command)), "display": ready, "summary": summary, "overrides": settings}
     assert outputs["window-check"]["display"]["name"] != outputs["window-capture"]["display"]["name"]
-    return {**result, "entrypoints": outputs}
+    return outputs
 
 
 def live_pid(pid):
