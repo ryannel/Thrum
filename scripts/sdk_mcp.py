@@ -275,9 +275,9 @@ def main():
     args = parser.parse_args()
     output = EVIDENCE / args.target
     output.mkdir(parents=True, exist_ok=True)
-    scratch = ROOT / "tmp" / "sdk-mcp"
-    scratch.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=scratch) as work:
+    # Native build diagnostics may embed the build directory. Keep it
+    # outside the source checkout, as the installed tool proof requires.
+    with tempfile.TemporaryDirectory(prefix="thrum-sdk-mcp-", dir="/private/tmp") as work:
         work = Path(work)
         build_log = output / "build.log"
         tool, revision, env, wasm = installed(work, build_log)
@@ -286,8 +286,6 @@ def main():
         env["PATH"] += os.pathsep + os.pathsep.join(
             item for item in (str(Path(wasm).parent), "/usr/bin", "/bin") if item
         )
-        # Cargo can share compiled dependencies, but each running game needs
-        # its own cooked store and isolated rule/check project in that target.
         game = work / f"starboard-{os.getpid()}"
         run(build_log, [tool, "new", game, "--template", "2d"], work, env)
         for stem in ("lib", "rules"):

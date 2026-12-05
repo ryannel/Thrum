@@ -47,7 +47,7 @@ members!((A,B,C,D,E,F); A 0,B 1,C 2,D 3,E 4,F 5);
 
 #[doc(hidden)]
 /// Relates a prefab’s required components to the kept field’s components.
-/// ```
+/// ```standalone_crate
 /// use thrum::prelude::*;
 /// prefabs! { const COIN: Prefab = "coin"; }
 /// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
@@ -73,7 +73,7 @@ requirements!(A Ia, B Ib, C Ic, D Id, E Ie, F If);
 
 /// A prefab or tuple of prefabs accepted by a kept field.
 #[doc(hidden)]
-/// ```
+/// ```standalone_crate
 /// use thrum::prelude::*;
 /// prefabs! { const COIN: Prefab = "coin"; }
 /// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
@@ -81,7 +81,7 @@ requirements!(A Ia, B Ib, C Ic, D Id, E Ie, F If);
 pub trait KeptPrefabs<N, I> {
     #[doc(hidden)]
     /// Resolve the portable names of the prefabs selected by a capture.
-    /// ```
+    /// ```standalone_crate
     /// use thrum::prelude::*;
     /// prefabs! { const COIN: Prefab = "coin"; }
     /// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
@@ -175,7 +175,7 @@ impl<N> Kept<N> {
 
     /// Rename a kept prefab during a save version conversion.
     ///
-    /// ```
+    /// ```standalone_crate
     /// use thrum::prelude::*;
     /// prefabs! { const HUSK: Prefab = "husk"; }
     /// let _next = Kept::<Transform2d>::none().renamed("warden", HUSK);
@@ -386,7 +386,7 @@ impl<N: Data + Fields> Kept<N> {
 
 /// Read the prefab roots a capture may keep.
 ///
-/// ```
+/// ```standalone_crate
 /// use thrum::prelude::*;
 /// prefabs! { const COIN: Prefab = "coin"; }
 /// fn capture(keep: Keep) -> Kept<Transform2d> { keep.all(COIN) }
@@ -396,7 +396,7 @@ pub struct Keep<'a>(&'a KeepState);
 impl Keep<'_> {
     /// Capture the named prefab roots that exist at the committed tick.
     ///
-    /// ```
+    /// ```standalone_crate
     /// use thrum::prelude::*;
     /// #[derive(Component)] struct Rock(u32);
     /// prefabs! { const STONE: Prefab<Rock> = "stone"; }
@@ -493,7 +493,7 @@ components!(A, B, C, D, E, F);
 #[doc(hidden)]
 #[derive(Default)]
 /// Scratch for reading a world through a capture’s `Keep` parameter.
-/// ```
+/// ```standalone_crate
 /// use thrum::prelude::*;
 /// prefabs! { const COIN: Prefab = "coin"; }
 /// fn capture(keep: Keep<'_>) -> Kept<Transform2d> { keep.all(COIN) }
