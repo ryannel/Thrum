@@ -9,13 +9,13 @@
         "CULLING:WP3",
         "CONTENT-LOOP:WP9"
       ],
-      "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
+      "quality_bar": "Red Dead Redemption 2's on-foot forest approach to Mount Shann in evening light (linked in DESIGN.md). At walking distance judge the motion of fine branches against planted trunks and the shadows they cast.",
       "items": [
         {
           "id": "WP1.1",
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the stand have the grounded weight and layered silhouette of live plants? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, does the backlit stand have the weight and layered silhouette of the Mount Shann forest? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -25,7 +25,7 @@
           "id": "WP1.2",
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the stand have the grounded weight and layered silhouette of live plants? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, does the backlit stand have the weight and layered silhouette of the Mount Shann forest? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -33,13 +33,13 @@
         },
         {
           "id": "WP1.3",
-          "statement": "The selected wind and foliage paths have bounded cost at canopy density.",
+          "statement": "The Mac Metal and hardware Chrome records compare geometry and cutouts in the same backlit stand of staggered, overlapping specimen crowns. Both identify the selected path and report viewport, placements, draw count, shaded coverage, overdraw, foliage and shadow cost, enabled/disabled whole-frame time and host load. Record: layered stand comparison on each target, failing on a missing measurement or collapse.",
           "target": "mac-metal",
-          "ask": "Compare geometry and cutout coverage at matched density in the test stand. Do draw counts, shaded coverage, shadow and whole-frame times explain the selection on both targets?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py stand"
         }
       ],
       "failed_reviews": 0,
@@ -58,9 +58,9 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "Move from the bank through varied mature and young conifers and understory, cross the detail boundaries in both directions and look down from the ridge.",
+          "statement": "Mature and young crowns retain their form through the bank-to-ridge detail changes. The planted stand follows committed wind and Sun changes, and the pool shows the crown selected by the reflected eye.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Does the forest read as a varied, wind-exposed stand at all three distances? 2. Do crowns keep volume, gaps, lighting and ground contact across geometry and impostor handoffs? 3. Does distant cover hold steady against the sunset without swivelling cards, pulsing density or excessive shimmer?",
+          "inspect": "On Mac Metal, inspect T2 fixed and realtime views at normal size. 1. Does the walk from the bank through the understory to the ridge read like the reference forest? 2. On approach, retreat and orbit, do crowns retain volume, gaps and ground contact through crossover and hold a steady skyline at sunset? 3. From the fixed overlook, reverse the committed wind and trace its effective tick to the foliage sample. Do branch tips settle downwind with roots held? With wind then held, change sunset to morning. Does the lit side move with the Sun on the same near tree and far crown? 4. At the pool, frame an asymmetric far crown outside the direct frustum. Compare its reflection to the same tree rendered from the reflected eye at the same sample. Do the distinctive gap, facing and sway match?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -68,9 +68,9 @@
         },
         {
           "id": "WP2.2",
-          "statement": "Move from the bank through varied mature and young conifers and understory, cross the detail boundaries in both directions and look down from the ridge.",
+          "statement": "Mature and young crowns retain their form through the bank-to-ridge detail changes. The planted stand follows committed wind and Sun changes, and the pool shows the crown selected by the reflected eye.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Does the forest read as a varied, wind-exposed stand at all three distances? 2. Do crowns keep volume, gaps, lighting and ground contact across geometry and impostor handoffs? 3. Does distant cover hold steady against the sunset without swivelling cards, pulsing density or excessive shimmer?",
+          "inspect": "On hardware Chrome, inspect T2 fixed and realtime views at normal size. 1. Does the walk from the bank through the understory to the ridge read like the reference forest? 2. On approach, retreat and orbit, do crowns retain volume, gaps and ground contact through crossover and hold a steady skyline at sunset? 3. From the fixed overlook, reverse the committed wind and trace its effective tick to the foliage sample. Do branch tips settle downwind with roots held? With wind then held, change sunset to morning. Does the lit side move with the Sun on the same near tree and far crown? 4. At the pool, frame an asymmetric far crown outside the direct frustum. Compare its reflection to the same tree rendered from the reflected eye at the same sample. Do the distinctive gap, facing and sway match?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -78,13 +78,53 @@
         },
         {
           "id": "WP2.3",
-          "statement": "Stable placements and conservative wind bounds survive view, shadow and distance selection.",
+          "statement": "Wind-expanded selection preserves a bent tip at the camera edge and its shadow at the caster edge.",
           "target": "mac-metal",
-          "ask": "Trace one tree on a cell edge and one at the impostor crossover. Do their identities and wind phases persist and do the near and far measurements include masked overdraw, overlap and resident atlas bytes?",
+          "ask": "Use a single cell-edge tree at a fixed wind phase. In the first pose the rest crown misses the frustum and the bent tip enters it. In the second the rest crown misses the low-Sun caster volume and the bent tip shadows visible ground. With the same deformation and culling bypassed, confirm that both witnesses are visible. Does normal selection reproduce the same tip and shadow coverage?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "Motion uses the retained image for this view across one skipped acquisition and marks unmatched coverage invalid at the geometry-to-impostor exchange.",
+          "target": "mac-metal",
+          "ask": "Observe the C07 output for one identifiable moving tip at a fixed camera. Keep image A as history, skip acquisition at B and submit C with distinct tip positions at all three times. Does the valid vector from C reproject to A, or does the provider explicitly signal invalid correspondence? Next cross the detail boundary and inspect a newly covered impostor pixel with no matching prior point. Does V2 receive invalid correspondence there while the planted identity and wind phase persist?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "The same bank seed produces rooted trees and living ground cover only on permitted ground before and after a sightline opens.",
+          "target": "mac-metal",
+          "ask": "Start with both kinds planted on a sloping bank. Clear a strip in the terrain planting mask and an adjoining strip using a scene exclusion band, preserving the seed and height field. After deriving placements again, are both previously occupied strips clear? Do a surviving tree on a cell edge and a surviving ground-cover plant retain their identities, phases and root heights at the sampled terrain surface?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.6",
+          "statement": "The delivered cooked family preserves its authored branch response and directional crown.",
+          "target": "mac-metal",
+          "ask": "Load the target pin from FOREST-ASSETS WP2. Trace the master's two marked tips to their cooked UV0 mask samples and compare their motion over a sway cycle in the same crosswind. Does the flexible tip move farther relative to its supporting branch than the stiff tip, with the root held? At equal projected size, alternate full geometry and the delivered atlas from the side and above, then move between those views. Do the gap and front bough match the geometry, and does reversing the Sun move the highlight to the same side of both crowns?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.7",
+          "statement": "Mac Metal and hardware Chrome record the inside-stand, crossover, grazing ridge and reflected pool workloads. For each, the record includes viewport and host load, cells and instances by requested view, shadow and foliage draws and costs, masked overdraw, transition overlap, resident atlas bytes and vegetation-enabled/disabled whole-frame time. Record: complete measurements on both targets with the pool reflection active on the pool view, failing on a missing measurement or collapse.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py ridge"
         }
       ],
       "failed_reviews": 0,

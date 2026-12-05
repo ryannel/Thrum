@@ -3,3 +3,15 @@
 - 2026-12-05 The [owner’s forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) asks for “something properly beautiful with high end assets” Added WP1, WP2 for the running forest.
 
 - 2026-12-05 FOREST-ASSETS design review, Must Fix 1 and 2. VEGETATION consumes the delivered octahedral views for stand transitions and reads the family's paired linear wind mask through each deforming mesh's first UV set. The same channel meanings apply to the WP1 specimen and the WP2 delivery.
+
+## 2026-12-05 forest design review
+
+1. WP2.1–2 now compare a reflection-only asymmetric crown to the same tree observed from the reflected eye on each target. The design specifies selection, projected size and atlas direction per requested view.
+2. FOREST-ASSETS WP2 defines and bakes the pinned family. The cooked UV0 preserves each branch's wind-mask address through welding and reordering. The family supplies each atlas tile's direction, orientation, depth scale and normal encoding. FOREST-ASSETS WP2.3 checks the restore against the master. VEGETATION WP2.6 follows the same branches and crown views through the renderer.
+3. WP2.1–2 trace a committed wind reversal to the stand and relight the same near and far crowns from sunset to morning.
+4. WP2.3 compares the deformed tip and its low-Sun shadow with culling bypassed at their respective selection boundaries.
+5. WP2.4 observes C07 motion or explicit invalidity after a skipped acquisition and invalidity for newly covered impostor pixels without prior correspondence.
+6. WP2.5 opens a sightline through a terrain planting mask and an adjoining scene exclusion band, and checks tree and ground-cover roots and identities on the surviving slope.
+7. WP1.3 compares repeated, overlapping crowns at walking height. WP2.7 records inside-stand, crossover, grazing ridge and reflected pool workloads on both targets, including host load and whole-frame cost. SHOWCASE WP17 retains cadence qualification.
+
+Took the close-range reference suggestion. The evening walk towards Mount Shann in Red Dead Redemption 2 puts trunks, branches and shadows at the specimen's viewing distance. The trail-to-skyline reference remains in WP2.

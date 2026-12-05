@@ -73,9 +73,9 @@
         },
         {
           "id": "WP2.3",
-          "statement": "Restoring the licensed plant family reproduces the selected cooked crowns, understory and readable wind weights for both targets.",
+          "statement": "A clean restore reproduces both target deliveries and preserves the selected master's wind weights and crown views through cooking.",
           "target": "mac-metal",
-          "ask": "Trace the old and selected pins, source licences and a clean restore of the selected masters through the Blender recipe and cook. Do the resulting native and web products match the family pins for the full and reduced crowns, impostor views (base colour, coverage, depth and normals), understory and paired masks, with the authored root, trunk or stem, and tip weights readable at the corresponding cooked mesh UVs?",
+          "ask": "Trace the old and selected pins, licences and restored masters through the Blender recipe and cook. Do the full and reduced crowns, understory, paired masks, two atlases and view table match each target's family pins? On the reordered cooked mesh, sample the root, stem and two identified branch tips through their UV0 addresses. Do the values reproduce the authored sway and distinct tip weights? For the side and overhead tiles, decode a covered bough texel using the recorded frame and depth range. Does it land on the visible bough with its outward normal, with zero coverage in the marked gap where the master shows sky?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
