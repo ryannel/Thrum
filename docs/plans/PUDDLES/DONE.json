@@ -905,8 +905,8 @@
           "statement": "The creator docs say how a game declares a hollows body and its ground classes, gives the triangles that shelter, keeps and steps a rain state, sets the rain and the drying rate, names the capabilities in its profile and posts a footfall, with what is refused and why.",
           "ask": "Could an agent that has read only the public docs add a yard with puddles and a roof to a scene that already has water? Do the docs say that puddles stand only inside a hollows body and that ground elsewhere only wets?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
           "verdict": "",
           "review": ""
         },
