@@ -157,7 +157,9 @@ if (args['route-file']) {
 const cloudView = args['cloud-view'] ? await fs.readFile(path.resolve(args['cloud-view'])) : undefined;
 const cloudMotion = cloudView && args.mode === 'realtime';
 const cloudSpool = cloudMotion && args.clouds === 'world-light-local-volumes';
-const downloadSpool = spriteField || cloudSpool;
+const forestSpool = forest && args.mode === 'realtime' && args.control === 'ordinary' && args.source === 'sdr';
+const routeSpool = cloudSpool || forestSpool;
+const downloadSpool = spriteField || routeSpool;
 async function admitFile(collection, url, file, type = 'application/octet-stream') {
   const bytes = await fs.readFile(file);
   collection.set(url, { bytes, type, sha256: sha(bytes) });
@@ -195,7 +197,7 @@ for (const file of sourceFiles) {
 const route = JSON.parse(captureRoute ?? files.movingRoute);
 const extent = spriteField ? [1920, 1080] : cloudView ? JSON.parse(cloudView).extent : route.render_extent;
 const frameBytes = extent[0] * extent[1] * (args.source === 'scene-linear' ? 8 : 4);
-const spoolRaw = !cloudSpool && args.mode === 'realtime' && args.control === 'ordinary' &&
+const spoolRaw = !routeSpool && args.mode === 'realtime' && args.control === 'ordinary' &&
   (governed || args.scene === 'exit' || forest || args.witness !== 'off' || args.clouds !== 'off' || args.atmosphere !== 'off' || chartTake !== 'off');
 const manifest = { complete: false, target: 'chrome-webgpu', source: args.source, scene: args.scene, reconstruction: args.reconstruction, witness: args.witness, diagnostic_clouds: args['diagnostic-clouds'], overlay: args.overlay, mode: args.mode, control: args.control, records: [], export_peak: 0, export_working_byte_cap: 32 * frameBytes, output_allowance: 16 * 1024 ** 3,
   source_revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), dirty_diff_sha256: sha(execFileSync('git', ['diff', 'HEAD'])),
@@ -211,7 +213,7 @@ if (downloadSpool || args.scene === 'exit' || spoolRaw) {
   // bounded backlog without increasing the larger or fixed capture profiles.
   manifest.export_slots = spriteField ? 32 : spoolRaw && frameBytes <= 1280 * 720 * 4
     ? (args.atmosphere !== 'off' || chartTake !== 'off' || cloudMotion ? 128 : 64)
-    : cloudSpool ? 64 : 24;
+    : routeSpool ? 64 : 24;
   if (spriteField) manifest.admission_policy = 'wait';
   manifest.export_working_byte_cap = 4 * manifest.export_slots * frameBytes;
 }
@@ -445,7 +447,7 @@ try {
   if ((args.witness !== 'off' || args.atmosphere !== 'off') && (record.initial_report?.reconstruction !== (args.reconstruction === 'taau' ? 'Taau' : 'Off') || record.final_report?.reconstruction !== record.initial_report?.reconstruction)) throw new Error('Prepared reconstruction provider did not match the capture arm');
   await Promise.all(pending);
   if (downloadSpool && record.complete) {
-    const file = path.join(output, spriteField ? 'sprites-field.rgba' : 'cloud-view.rgba');
+    const file = path.join(output, spriteField ? 'sprites-field.rgba' : forestSpool ? 'forest-route.rgba' : 'cloud-view.rgba');
     await waitFor(async () => (await fs.stat(file).catch(error => {
       if (error.code !== 'ENOENT') throw error;
     }))?.size === record.spool_bytes, 600000, 'sealed capture download');
@@ -514,9 +516,9 @@ try {
             row.file = path.basename(spoolPath);
             row.offset = i * frameBytes;
             row.bytes = frameBytes;
-          } else if (spoolRaw || cloudSpool) {
+          } else if (spoolRaw || routeSpool) {
             const encoded = await compress(raw, { level: 1 });
-            if (cloudSpool) {
+            if (routeSpool) {
               row.file = `frames/${String(i).padStart(6, '0')}.rgba.gz`;
               delete row.offset;
             }
@@ -567,7 +569,7 @@ try {
         try { await file.sync(); } finally { await file.close(); }
       }
       manifest.final_sync_ms = performance.now() - syncStart;
-      if ((spoolRaw || cloudSpool) && !retainRaw) await fs.unlink(spoolPath);
+      if ((spoolRaw || routeSpool) && !retainRaw) await fs.unlink(spoolPath);
       manifest.complete = true;
     }
   }
@@ -581,7 +583,7 @@ finally {
   const drainLargeCapture = forest || downloadSpool || Boolean(args.haze) || (spoolRaw && (args.atmosphere !== 'off' || chartTake !== 'off'));
   manifest.encoding = { stage: 'final SDR engine output after history/tone/engine overlay, before canvas presentation', channel_order: 'RGBA8', colour: 'sRGB', row_stride: extent[0] * 4, extent };
   manifest.spool_encoding = spriteField ? 'browser File download, raw RGBA8'
-    : cloudSpool ? 'browser File download, raw RGBA8 with deferred gzip'
+    : routeSpool ? 'browser File download, raw RGBA8 with deferred gzip'
     : retainRaw ? 'raw' : spoolRaw ? 'raw with deferred gzip' : 'live gzip';
   await finalizeBrowserCapture({
     output, control, cdp, manifest,

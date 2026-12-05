@@ -31,6 +31,8 @@ const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
 const clouds = query.get('clouds') ?? 'off';
 const cloudView = query.has('cloud-view');
 const cloudSpool = cloudView && clouds === 'world-light-local-volumes' && mode === 'realtime';
+const forestSpool = forest && mode === 'realtime' && control === 'ordinary' && source === 'sdr';
+const routeSpool = cloudSpool || forestSpool;
 const configuredExportSlots = Number(query.get('export-slots'));
 const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
 const exportSlots = (governed || spriteField || scene === 'exit' || forest || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
@@ -77,7 +79,7 @@ function drain() {
       reusablePixels.push(reply.pixels);
       if (reply.retries.length) (record.export_retries ??= []).push(...reply.retries);
       if (reply.error) throw new Error(reply.error);
-      if (spriteField || cloudSpool) metadata.rgba_sha256 = reply.rgba_sha256;
+      if (spriteField || routeSpool) metadata.rgba_sha256 = reply.rgba_sha256;
     }) : uploadCapture(ordinal, image, retry => (record.export_retries ??= []).push(retry));
     const task = upload
       .catch(error => { exportError = String(error); }).finally(() => inflight.delete(task));
@@ -110,7 +112,7 @@ async function runCapture() {
   record.effective_route = route;
   record.scene = scene;
   if (useUploadWorker) {
-    uploadWorker = await startCaptureUploadWorker({ spool: cloudSpool });
+    uploadWorker = await startCaptureUploadWorker({ spool: routeSpool });
     const bytes = route.render_extent[0] * route.render_extent[1] * (source === 'scene-linear' ? 8 : 4);
     for (let index = 0; index < exportSlots; index++) reusablePixels.push(new Uint8Array(bytes));
   }
@@ -480,6 +482,7 @@ async function runCapture() {
   }
   if (atmosphere === 'cost') record.haze_cost = JSON.parse(game.haze_cost());
   if (record.renderer_omissions || record.export_omissions || exportError) fail(`incomplete capture: renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);
+  if (forestSpool) await downloadSubmittedSpool(route.render_extent, 'forest-route.rgba');
   record.complete = true;
 }
 
