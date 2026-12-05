@@ -861,8 +861,8 @@
           "statement": "From dawn to night the puddles and the wet ground are lit only by the engine's sky: at a waterline their light joins the ground's, wet paving glares toward a low Sun and nowhere else, and at night nothing glows.",
           "inspect": "`fixed` stills of the soaked yard at dawn, noon, sunset and night, toward the Sun and away from it, each whole and cropped at native size at a waterline and on the film.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp75-lighting-across-the-day",
           "verdict": "",
           "review": ""
         },
