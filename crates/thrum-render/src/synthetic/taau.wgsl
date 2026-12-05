@@ -203,7 +203,9 @@ fn shown_fraction(stable: f32, coarse: f32, age: u32, hits: u32) -> f32 {
     // At first sight use the wider positive spatial estimate. Restore
     // local detail as the foreground is seen over the jitter cycle.
     let continuity = smoothstep(12.0,30.0,f32(age));
-    let spatial = smoothstep(1.0,3.0,f32(hits));
+    // Two newly hit taps can still be the same sporadic subpixel return.
+    // Narrow the aperture only with wider spatial or repeated phase support.
+    let spatial = smoothstep(2.0,4.0,f32(hits));
     return mix(min(stable,coarse),stable,max(continuity,spatial));
 }
 fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f32> {

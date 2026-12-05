@@ -31,7 +31,7 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
     await fs.writeFile(path.join(output, `${mode}.json`), JSON.stringify(record, null, 2));
     const expectedFixtures = mode === 'taau-reveal'
       ? ['broad', '2x2', 'upright', 'beam', 'diagonal-forward', 'diagonal-back', 'inclined-1:4', 'adjacent-post',
-        'bright-upright', 'bright-beam', 'bright-incline']
+        'bright-upright', 'bright-beam', 'bright-incline', 'bright-dot']
       : ['flat', 'incline', 'step', 'warm-corner', 'cool-corner'];
     const expected = expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
       ['spatial', 'stock', 'selected-spatial', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
@@ -75,6 +75,9 @@ async function runFixtures(code, reveal) {
     ['bright-upright', 'abs(p.x-16.5) < .5 && abs(p.y-16.) < 10.', [.6, .6, .6], [.03, .03, .03]],
     ['bright-beam', 'abs(p.y-16.5) < .5 && abs(p.x-16.) < 10.', [.9, .8, .65], [.12, .12, .12]],
     ['bright-incline', 'abs(p.x-(16.5+.25*(p.y-16.5))) < .5 && p.y>5. && p.y<27.', [.4, .45, .6], [.05, .06, .08]],
+    // One foreground texel in every phase. This has temporal support
+    // but no group of simultaneous taps to bypass coverage warmup.
+    ['bright-dot', 'all(abs(p-vec2f(16.5)) < vec2f(.5))', [.68, .68, .68], [.04, .04, .04]],
   ].map(([name, shape, bright, wall]) => ({ name, shape, bright, wall })) : [
     { name: 'flat', depth: '.30', tint: '.85,.055,.01' },
     { name: 'incline', depth: '.30 + dot(p/32.-.5,vec2f(.26,-.16))', tint: '.85,.055,.01' },
