@@ -3462,6 +3462,13 @@
         "device": "Apple M3 Max Metal, 67% AppleTile TAAU. The warmed weather and shade group averaged 0.781 and 0.773 ms across the fresh shared-load release bracket, against 3.799 ms landed. Integrated cloud frame cost remains assigned to WP29.",
         "record": "../../.orchestrate/evidence/CLOUDS/WP28/fix-round/README.md"
       },
+      "anchored_bank_evidence": {
+        "implementation": "The WP37 worktree anchors a seeded heaped generation at its condensation base and evolves density inside the same support. One published weather key drives view and shade.",
+        "correctness": "The tagged-generation source regression and the submitted Metal view and Sun witness pass. Independent camera and history changes preserve the committed column and point samples.",
+        "visuals": "Dense fresh valley footage shows local growth without the old rigid lift. The whole-view noon quality bar is not met on either target. The central bank still reads as a flattened strip in the independent inspections.",
+        "device": "Apple M3 Max Metal and hardware Chrome WebGPU. These trials retain exact submitted images and clocks, not a 120 Hz physical-display qualification.",
+        "record": "../../.orchestrate/evidence/CLOUDS/WP37-handoff.md"
+      },
       "weather_shade_evidence": {
         "implementation": "CLOUDS M1/M13 CPU model and M2 Weather/Shade contribution",
         "correctness": "Mac Metal weather, integer cell, Sun-path, continuity and game integration probes; display-phase prediction through ramps matches real ticks, and submitted GPU mapping follows consumed targets without repeated-tick product writes; measured approximation limits are recorded separately",
