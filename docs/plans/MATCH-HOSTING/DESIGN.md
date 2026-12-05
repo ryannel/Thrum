@@ -32,8 +32,8 @@ where that host is. `TRANSPORT`'s plan says so: "A short code a player could typ
 which is not built." That program, how it is run on a rented machine, and the proof that a host on Linux steps
 what its players step, are this module.
 
-**When it is built.** Beside the rest, and never ahead of a V1 work package for a builder. WP1 and WP2 wait for
-no open work package of another module.
+**When it is built.** The owner has put building on hold. Only the owner can release it. After release, V1
+work packages retain priority for builders.
 
 ## Purpose and scope
 
@@ -81,7 +81,7 @@ Each behaviour has its range, and the wrong substitute that would look right.
 | **H3 The right host or none.** A player who joins by code is connected to the host that code's match started, checked by its certificate's hash | A host reached at another address than the one it bound; a second host on the same machine; a stranger's host answering on the port | Trust in the address alone. Rejected by a ticket whose hash is another host's, which every client must refuse |
 | **H4 Back after a drop.** A player whose link drops, or whose page reloads, returns to their seat within the match's grace period | A drop of a few seconds; a reload of the page's tab in Chrome; a drop by the only player connected, with an empty time shorter than the grace; the same code used again while the match lives | A new seat for the returning player. Rejected by the seat's number before and after, and by the client's own row that says the token it kept was used and matched. A host that counts itself empty while a seat is still kept for someone away. Rejected by the lone player's return. Rejoining is `SESSION`'s token, which this module must not get in the way of: resolving a live code again always gives the same ticket |
 | **H5 It cleans up.** A host that ends frees its code and its port, a host nobody is in ends, and no host outlives its service | A match that ends; a host that crashes; a host nobody ever joins; the service stopped with matches running; the service killed with a match occupied; a service started again while an old host still holds a port | Ports and processes that pile up until the machine is full. Rejected by counting processes and ports after each case. A new service that counts from zero beside hosts an old one left. Rejected by the port it finds held. A host that falls over on the first line it cannot write once its service has died, so its players see a lost link and no reason. Rejected by what a connected player is told after the service is killed |
-| **H6 A stranger cannot spend the machine.** Whatever is asked of the service, it runs no more than its configured matches and answers no more than its configured rate | Requests to start matches without end, two at once for the last place included; guesses at codes; a request body of any size; a slow request, and as many slow requests at once as one client can open, directly or through the operator's proxy; a request that names another address as its own; a page from another origin that asks while the service is busy | No bound, or a bound on one of them. Rejected by a named refusal at each bound, and by a reviewer's account of what each bound covers. A count kept against an address the asker chose. Rejected by the header ignored from any connection but the operator's proxy. A count of unfinished requests kept against the proxy alone, behind which one client fills the service. Rejected by a second client's resolve, answered through the proxy while the first holds its limit |
+| **H6 A stranger cannot spend the machine.** Whatever is asked of the service, it runs no more than its configured matches and answers no more than its configured rate | Requests to start matches without end, two at once for the last place included; guesses at codes; a request body of any size; a slow request, and as many slow requests at once as one client can open, directly or through the operator's proxy; a request that names another address as its own; a page from another origin that asks while the service is busy | No bound, or a bound on one of them. Rejected by a named refusal at each bound, and by a reviewer's account of what each bound covers. A count kept against an address the asker chose. Rejected by the header ignored from any connection but the operator's proxy. A count of unfinished requests kept against the proxy alone, behind which one client fills the service. Rejected by a second client's ticket while the first client's allowance is in use and its excess requests are still at the proxy |
 | **H7 The same game on Linux.** A host built for Linux steps the world its Mac, Chrome and simulator players step | The rules profile's conformance vectors; every fold and checkpoint `SIM-2D` retains, the reference crowd of 10,000 over its 36,000 ticks among them; `SIM-3D`'s vectors and walk; a match of a Linux host with a Mac and a Chrome player | Digests compared between a client and the host it joined, on one architecture. Rejected by the retained Mac values, which the Linux run must give |
 | **H8 One recipe.** An operator brings the service and its hosts up on a Linux machine from one file, and reads how in one guide | The recipe run in a container on this Mac, standing in for a rented machine, from [the operator's package](#6-the-recipe-the-operators-package-and-a-host-on-linux) copied to a folder outside the engine's checkout | A recipe that builds from the engine's checkout, or a guide that names commands from it. Rejected by running the recipe from a folder that holds only the package: this module's part, and a host in the place a game's exported host takes |
 
@@ -275,7 +275,7 @@ default, and refuses with its own reason:
 | Creates from one address in a minute | One client asking for match after match |
 | Wrong codes from one address in a minute, ten by default | Guessing at codes. Past it, every resolve from that address is refused as too many requests for the rest of the minute, a right code included |
 | The size of a request, and how long one may take to arrive | A body or a slow sender holding one connection |
-| Requests unfinished at once, in all and from one client's address | Many slow senders together. A connection carries one request: the service answers it and closes it, so a connection that waits is always a request unfinished. Past the total, a new request is refused as busy at once, before any of it is read, so what is pending never grows past the total. Past one client's limit, a new request of that client's is refused as busy: before any of it is read when the service is reached directly, and once its head is read when it comes through the operator's proxy, as below. The limit for one client is below the total, so in both forms a client that fills its own leaves the service answering others |
+| Requests unfinished at once, in all and from one client's address | Many slow senders together. A connection carries one request: the service answers it and closes it, so a connection that waits is always a request unfinished. Past the total, a new request is refused as busy at once, before any of it is read, so what is pending never grows past the total. The per-client limit is smaller than the total. Direct admission checks the connection address before reading. In proxy mode the proxy enforces the same allowance before forwarding, as below. Each refuses excess requests as busy |
 | How long a host may stand empty, and how long any match may run | A match nobody joins, and one nobody ends. Both are given to the host, which keeps them ([mechanism 2](#2-the-launch-contract)) |
 
 **Whose address is counted** is one rule, set by how the operator says the service is reached:
@@ -286,24 +286,22 @@ default, and refuses with its own reason:
   the last one in it: the one the proxy wrote, whatever the client put before it. A connection from any other
   address is counted by its own address, header or no header. A header named with no proxy address is refused
   when the service starts, with the reason.
-- **Unfinished requests behind a proxy: one rule, kept in two places.** Every request arrives on a
-  connection of the proxy's, so the connecting address cannot tell one client from another, and a limit on
-  how long a request may take does not limit how many one client has pending.
-  - *The proxy's part*, three things the guide asks of it. It writes the address header itself. It passes a
-    request to the service only once it holds the request's whole head. And it limits how long a head may
-    take to arrive. So a client that sends heads slowly waits at the proxy and holds nothing of the
-    service. nginx, Caddy and HAProxy pass a request on this way as they come, and each has a setting for
-    the third.
-  - *The service's part.* A connection from the proxy is held to the total alone until its request's head
-    is read, which is at once, since the proxy sends a head whole. From then until it is answered the
-    request is counted against the client's address the header gives, and it is refused as busy if that
-    client already has its limit unfinished.
-
-  So through the proxy one client, over however many connections or streams it opens to the proxy, holds
-  no more of the service than it could directly, and another client's resolve is answered while the total
-  has room. A busy refusal made this way comes after the head is read, so a page reads its word when it
-  falls on the request, and not when it falls on the preflight before it. How many connections the proxy
-  itself will hold open is the proxy's own setting, and the guide says so.
+- **Unfinished requests behind a proxy.** The operator configures the HTTPS proxy to write the client address
+  itself, collect the whole request head and enforce a deadline for receiving it. Before opening an upstream
+  connection, the proxy reserves one place against the original connection address. The allowance equals
+  the service's unfinished-request limit per client and is shared across the proxy's workers, connections
+  and streams for this service. Each forwarded request holds its place until its upstream request finishes.
+  Concurrent admissions for that address share one count. At the limit the proxy answers HTTP 503 with
+  `{"reason":"busy"}` locally. For a request from a configured origin it gives the same read permission as
+  the service. A refused preflight still appears to the page as a failed request.
+- **The service checks the total on every connection**, including one from the proxy, before reading.
+  Once it reads a trusted forwarded head it also checks the per-client count using the address the proxy
+  wrote. The proxy reservation covers the interval before the service can read that address. With room
+  in the total, a friend's resolve can therefore use a free slot even while the proxy handles another
+  client's excess requests. When admitted requests from several clients fill the total, the service
+  immediately refuses a new connection as busy, including one forwarded for a client with room in its
+  allowance. This early refusal carries no origin permission. The proxy passes service responses through
+  with their existing origin permissions.
 
 So no client chooses the address it is counted against in either form. What stays uncovered is said plainly:
 strangers at many addresses, each inside every limit, can still fill the machine's matches. Accounts are the
@@ -355,8 +353,10 @@ rented machine of another architecture runs the same two commands first, as the 
 **The guide** for an operator is one page, `docs/MATCH-HOSTING.md`: what the package holds and where a game's
 host goes, running the service beside a host on one machine, the recipe, the three requests with their
 refusals and which of those a web page cannot read, every bound with its default, the launch contract, the
-two ways the service is reached with the three things a proxy must do, the ports to open, and what players
-see when a host ends and when the service stops or dies, on a bare machine and in the container.
+direct and proxied configurations, and the ports to open. For proxy mode the guide shows how to configure
+[mechanism 5](#5-what-a-stranger-can-ask), including the matching per-client allowance before forwarding.
+It distinguishes a readable refusal from the lobby's retry message and gives the player outcomes for a host
+ending, an orderly service stop, a bare-machine service kill and a container kill.
 It links to nothing under `docs/plans` or `docs/design`.
 
 ## The system as it runs
@@ -370,7 +370,8 @@ It links to nothing under `docs/plans` or `docs/design`.
 | Which matches are running: code, ticket, identity, process, port, start time | **The match service**, in memory | The one authority. Gone when the service ends, as its matches are |
 | How many seats a match has, and who is admitted to one | `GAME-SDK`, in the game's host, over `SESSION`'s slots | None. The service is told no seat count and passes none |
 | Whether a host is empty | The host, from `SESSION`'s roster: no player connected and none away inside the grace | Gives the empty time and the longest time, and reads the host's exit |
-| The counts behind each bound | The match service, in memory | Reset on a restart |
+| The service's bounds | The match service, in memory | Counts direct and forwarded requests. Its counts reset on restart |
+| Concurrent requests the HTTPS proxy forwards per client | The operator's proxy | Reserves from that client's allowance before forwarding to the service |
 | The lobby a player sees, the link, the address of the game's page it is made from, the code on screen, the game's choice of service | `GAME-SDK` | None |
 | What a match saves | `GAME-SDK`, in the game's host process, for that match alone | None. The contract asks that a host reads no earlier host's file and leaves none |
 | A game's host program, as the package's `host/` folder | `GAME-SDK`'s `thrum export --server` | States the launch contract it must keep and where the folder goes. The image and the file that makes it are this module's |
@@ -455,8 +456,8 @@ an operator can size a machine from. Nothing here is a budget.
 
 - **Correctness**, where a fault is silent and costly: the service's requests, refusals and bounds, whose
   address is counted, a second client answered through the proxy's connections while a first holds its
-  limit, which answers a page from another origin may read, and what the service does when a host fails,
-  hangs or outlives it, in CPU tests with a stand-in host program; a ticket's hash through re-addressing,
+  limit and its excess requests are still at the proxy, genuine global overload, which answers a page from
+  another origin may read, and what the service does when a host fails, hangs or outlives it, in CPU tests with a stand-in host program; a ticket's hash through re-addressing,
   with a real connection and a real refusal.
 - **The real thing**: the engine's proof host started under the launch contract, bound where the launcher
   said: two matches at once, joined by a Mac program and a Chrome page by code, with every player's digests
@@ -479,7 +480,7 @@ items of the first two.
 | WP1 | Mechanisms 1 to 5 on this Mac: the service, the launcher that runs hosts beside it, codes, the re-addressed ticket and the bounds, with the engine's proof host started under the launch contract | `SESSION:WP7` and `TRANSPORT:WP2`, both Done |
 | WP2 | Mechanism 6: the profile proved on Linux, the operator's package with the proof host in the game's place, the image and the recipe run from a copy of it, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
 | WP3 | An SDK game end to end under the recipe: its exported host started by the service, its exported website joined by the invite link its lobby copies, and two matches of it that save to one slot name and share nothing | `GAME-SDK`'s hosted-play and export work packages |
-| WP4 | The recipe on a rented machine, behind the proxy that serves HTTPS for it, with friends on other networks in one match, and one client held at its limit of unfinished requests through that proxy while another's resolve is answered. It opens with the conformance runs on that machine's architecture. **The owner's step**: it needs the owner's choice of provider, an account, payment and a name | WP3, and the owner |
+| WP4 | The recipe on a rented machine, behind the proxy that serves HTTPS for it, with friends on other networks in one match, using the guide's proxy settings. Repeat WP1.2's two admission cases through that proxy. Verify the friend's ticket arrives while the first client's allowance is in use and its excess requests are still being handled locally. Record the peak upstream count for that client and the service's busy refusal when admitted requests from distinct clients fill the total. It opens with the conformance runs on that machine's architecture. **The owner's step**: it needs the owner's choice of provider, an account, payment and a name | WP3, and the owner |
 | WP5 | A launcher that asks a provider for a host near the players, with matches that carry on while the service restarts | WP4, and the provider the owner chose |
 
 ## Open questions

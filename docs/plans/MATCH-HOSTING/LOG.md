@@ -24,14 +24,7 @@
 - 2026-12-02 Suggestion taken: WP1.4 shows the certificate as the cause by the second host accepting its own ticket and refusing the first's, with the close reason the adapter already has, because it asks for no new public reason.
 - 2026-12-02 Assumptions added in [the plan](PLAN.md#open-for-the-user): a web build at a busy service is told only to try again; one player's pending requests are bounded behind a proxy that passes requests on whole, tried with a real proxy first in WP4. No name proposed.
 - 2026-12-02 WP1 implements the match service, local launcher and the transport ticket's re-addressing seam.
-  The service uses the standard library's bounded, one-request HTTP/1.x listener, existing `serde_json`,
-  `getrandom` and `libc`, and the default (non-native) `thrum-transport` ticket type. No new outside crate
-  and no game, renderer or QUIC runtime link into the service. TLS belongs to the proxy.
-  The SDK can send `POST /create` with `rule_set` and `POST /resolve` with `code` and `rule_set` (the
-  identity is 64 lowercase hex characters). Create answers with `code` and `ticket`, resolve with
-  `ticket`, and `GET /health` with `in_use` and `allowed`. Refusals have just a `reason` field.
-  `Config` owns the defaults and the binary reads the operator environment at startup. The launch contract and hosted proof use the actual
-  pinned transport and session, without changing the existing `socket-host` mode.
+  See the [implementation notes](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/implementation.md) for the HTTP interface, dependencies and configuration.
 - 2026-12-02 WP1 builder proof on Mac and Chrome: all seven item checks passed. Three independent host ports
   and pins, 600 consecutive matching digests per player across two matches, and the same seats and saved
   tokens after a Chrome tab reload and a native drop. A service kill delivered the session's stopped reason
@@ -43,3 +36,5 @@
   complete rows independently of the log writer, and a report is judged by when the reader got its complete
   line, not when the supervisor checked its queue. A broken or stalled log destination cannot hold the host
   or service open. See [the review-fix proof](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/review-fix.md).
+- 2026-12-05 [Design review 3](../../../.orchestrate/evidence/MATCH-HOSTING/design-review.md), Must Fix 1. Mechanism 5 assigns the trusted proxy a shared per-client allowance before forwarding. WP1.2 requires the friend's ticket while the first client's excess refusals are still pending, and a service refusal in a separate case with all three slots in use. WP4 repeats the distinction through the configured HTTPS proxy.
+- 2026-12-05 Design review 3, Must Fix 2. Mechanism 6 and WP2.3 require the guide to show the operator's proxy configuration. WP2.3 retains the table and link check and adds a reviewer question answered from the guide about admission, browser refusals and player outcomes on shutdown. Both findings fit the agreed scope. Independent design approval is due and the owner's build hold continues.
