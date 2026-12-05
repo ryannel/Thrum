@@ -2942,7 +2942,7 @@
         {
           "verdict": "fail",
           "commit": "eb22c27c27a7de1427f9ba23e4e7da5d5e00b801",
-          "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP26-review-1.md",
           "items": {
             "WP26.1": "pass",
             "WP26.2": "pass",
@@ -2971,6 +2971,33 @@
             "turns": 1
           },
           "at": "2026-12-05T07:05:27Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a2f96a40f43b423047cffd805f62bd083a750408",
+          "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass",
+            "WP26.3": "pass"
+          },
+          "summary": "WP26 passes all three items. On the Mac, workspace Clippy compiled while SDK fixture setup held its own Cargo build directory, and failures on either side reached the check verdict. The three historical replay pairs preserved the selected cases and saved 83.260 seconds overall, including 29.926 seconds on the broad rebuild.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 90046,
+            "cached": 1628160,
+            "output": 8937,
+            "turns": 1
+          },
+          "at": "2026-12-05T18:32:23Z"
         }
       ],
       "authorised": {
@@ -3007,6 +3034,13 @@
           "output": 330209,
           "turns": 13
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a2f96a40f43b423047cffd805f62bd083a750408",
+        "review": ".orchestrate/evidence/GATE-TIME/WP26-review.md",
+        "checked": "1fadf15b0b0ce279d6d5e9ac45f29f185f70f427",
+        "at": "2026-12-05T18:32:23Z"
       }
     }
   },

@@ -1213,7 +1213,7 @@
     {
       "id": "WP26",
       "name": "Selected tests start while the remaining workspace test binaries build",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP26.1",
@@ -1249,13 +1249,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "SDK fixture setup and workspace Clippy contend for the same Cargo build directory",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
