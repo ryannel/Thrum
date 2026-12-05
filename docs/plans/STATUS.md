@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-19 of 46 modules done · 21 in progress · 6 to come
+19 of 46 modules done · 22 in progress · 5 to come
 
 ### Needs you now
 
@@ -366,7 +366,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed: Blocked: Needs Dependency: Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals. A planner adds it to the module that owns it
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): In Progress · [plan](ENVIRONMENT/PLAN.md)
 - See an articulated animal walk in a lit clearing (FAUNA WP1): Not Started · [plan](FAUNA/PLAN.md)
-- See a close spruce and a distinct mid-distance crown from the forest floor (FOREST-ASSETS WP4): Not Started · [plan](FOREST-ASSETS/PLAN.md)
+- FOREST-ASSETS WP4 See a close spruce and a distinct mid-distance crown from the forest floor: Blocked: Needs Context: WP4.1 and WP4.2 need a close-spruce bough design whose shaded undersides remain distinct through the late walk on both targets. The lead finds the missing fact, or asks you for it
 
 ### Recently done
 
@@ -464,7 +464,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Under water the Sun casts a moving net of light on the bed and plays on the hull, shafts of light stand in the water, and the picture stays readable as the camera goes down (WATERS WP16), 28 Nov · review `.orchestrate/evidence/WATERS/WP16-review.md` (cleared)
 - The long tests on main pass every run: each test behind a Cargo feature runs in a process of its own, as tests do before a merge (GATE-TIME WP16), 28 Nov · review `.orchestrate/evidence/GATE-TIME/WP16-review.md` (cleared)
 - A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play (GAME-SDK WP11), 28 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
-- A busy Mac can verify a merge when fast tests time out on their first attempt (GATE-TIME WP17), 28 Nov · review `.orchestrate/evidence/GATE-TIME/WP17-review.md` (cleared)
 
 ## All modules
 
@@ -514,5 +513,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, FOREST-ASSETS:WP4 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · Not Started |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP4 of 4 · Not Started |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP4 of 4 · Blocked: Needs Context |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
