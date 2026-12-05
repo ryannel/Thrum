@@ -567,10 +567,7 @@ impl Program {
         } else {
             crate::prefab::staging::Staging::new(&columns, capacity)
         };
-        let mut registry = ComponentRegistry::default();
-        for &column in &columns {
-            column.register(&mut registry)?;
-        }
+        let registry = Self::registry_for(&columns)?;
 
         Self::validate_command_budgets(&main)?;
         let mut command_readers = Vec::new();
@@ -674,22 +671,7 @@ impl Program {
                     }
                 }
             }
-            let mut declared = Signature::accesses(&accesses);
-            if writes_structure {
-                declared.push(Access {
-                    key: AccessKey::External(STRUCTURE),
-                    mode: AccessMode::Write,
-                });
-            }
-            systems.push(RegisteredSystem::direct(
-                SystemSpec {
-                    id: SystemId(id),
-                    stage: Stage::Simulate,
-                    accesses: declared,
-                    after: id.checked_sub(1).map(SystemId).into_iter().collect(),
-                },
-                dispatch,
-            ));
+            systems.push(Self::registered_system(id, &accesses, writes_structure));
             slots.push(Slot {
                 step: Mutex::new(step),
                 columns: accesses,
@@ -699,6 +681,49 @@ impl Program {
             });
         }
         Ok((slots, systems, rule_names))
+    }
+
+    fn registry_for(columns: &[Column]) -> Result<ComponentRegistry> {
+        let mut registry = ComponentRegistry::default();
+        for &column in columns {
+            column.register(&mut registry)?;
+        }
+        Ok(registry)
+    }
+
+    fn registered_system(
+        id: u32,
+        columns: &[(Column, AccessMode)],
+        writes_structure: bool,
+    ) -> RegisteredSystem<Authority> {
+        let mut accesses = Signature::accesses(columns);
+        if writes_structure {
+            accesses.push(Access {
+                key: AccessKey::External(STRUCTURE),
+                mode: AccessMode::Write,
+            });
+        }
+        RegisteredSystem::direct(
+            SystemSpec {
+                id: SystemId(id),
+                stage: Stage::Simulate,
+                accesses,
+                after: id.checked_sub(1).map(SystemId).into_iter().collect(),
+            },
+            dispatch,
+        )
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_runtime_parts(
+        &self,
+    ) -> Result<(ComponentRegistry, Vec<RegisteredSystem<Authority>>)> {
+        let registry = Self::registry_for(&self.columns)?;
+        let systems = (0_u32..)
+            .zip(&self.slots)
+            .map(|(id, slot)| Self::registered_system(id, &slot.columns, slot.permit.is_some()))
+            .collect();
+        Ok((registry, systems))
     }
 
     pub(crate) fn bind(&mut self, runtime: &GameRuntime<Authority>) {

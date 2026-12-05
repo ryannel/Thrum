@@ -48,7 +48,6 @@ fn game() -> Game {
 fn world(role: Role) -> MatchWorld {
     MatchWorld::new(
         game().test().unwrap(),
-        game,
         RuleSetIdentity([123; 32]),
         Settings::default().image_limit as usize,
         role,
@@ -150,7 +149,6 @@ fn a_windowless_recording_replays_without_creating_a_solo_player() {
     let settings = Settings::default();
     let mut world = MatchWorld::headless(
         game(),
-        game,
         RuleSetIdentity([123; 32]),
         0,
         settings.image_limit as usize,

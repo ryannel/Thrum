@@ -107,7 +107,7 @@ fn live_match_worlds_expose_committed_dev_reads_without_accepting_writes() {
         }
     }
 
-    assert!(client.world().epoch.0 >= 1);
+    assert!(client.world().epoch().0 >= 1);
     assert!(host.take_divergence().is_none());
     responses(&mut home_tools);
     responses(&mut guest_tools);

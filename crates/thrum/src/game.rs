@@ -265,14 +265,7 @@ impl Game {
         history_ticks: NonZeroUsize,
         entry: &restart::Entry,
     ) -> Result<TestGame> {
-        self.boot(
-            value,
-            seed,
-            history_ticks,
-            entry,
-            #[cfg(feature = "multiplayer")]
-            None,
-        )
+        self.boot(value, seed, history_ticks, entry)
     }
 
     #[expect(
@@ -285,7 +278,6 @@ impl Game {
         seed: u64,
         history_ticks: NonZeroUsize,
         entry: &restart::Entry,
-        #[cfg(feature = "multiplayer")] baseline: Option<multiplayer::Baseline<'_>>,
     ) -> Result<TestGame> {
         let Description {
             name,
@@ -424,25 +416,10 @@ impl Game {
             rules_module,
         )?;
         if visible {
-            let pose = Column::of::<crate::Transform2d>();
-            (pose.publish)(&mut registry, true)?;
-            let mut selected = vec![pose.key];
-            for column in frame_columns.into_iter().chain([
-                Column::of::<crate::Shape2d>(),
-                Column::of::<crate::Sprite>(),
-            ]) {
-                if !selected.contains(&column.key) {
-                    let temporal = column.key == Column::of::<crate::Transform3d>().key;
-                    (column.publish)(&mut registry, temporal)?;
-                    selected.push(column.key);
-                }
-            }
+            register_picture_columns(&mut registry, frame_columns)?;
         }
-        let epoch = WorldEpoch(0);
-        #[cfg(feature = "multiplayer")]
-        let epoch = baseline.as_ref().map_or(epoch, |baseline| baseline.epoch);
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
-            epoch,
+            WorldEpoch(0),
             capacity as usize,
             registry,
             systems,
@@ -471,25 +448,15 @@ impl Game {
             inputs: TickInputs::default(),
         };
         let mut candidate = Candidate::default();
-        let installed = false;
-        #[cfg(feature = "multiplayer")]
-        let installed = if let Some(baseline) = baseline {
-            baseline.install(&mut runtime, &mut authority, capacity as usize)?;
-            true
-        } else {
-            installed
-        };
         runtime.publish_initial(&mut authority, &mut candidate);
-        if !installed {
-            runtime
-                .edit_current(&mut authority, &mut candidate)
-                .map_err(operation_result)?;
-            assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
-            if let Some(events) = &mut events {
-                events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
-            }
-            authority.events.collect(&mut candidate.events);
+        runtime
+            .edit_current(&mut authority, &mut candidate)
+            .map_err(operation_result)?;
+        assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
+        if let Some(events) = &mut events {
+            events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
         }
+        authority.events.collect(&mut candidate.events);
         *authority.operation.get_mut().expect("operation") = Operation::Tick;
         let history = RuntimeHistory::new(&runtime, &authority, history_ticks);
         let sampler = input::Sampler::new(authority.program.input.clone());
@@ -538,11 +505,7 @@ impl Game {
             #[cfg(feature = "dev")]
             dev_link: None,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
-            dev_access: if installed {
-                dev::Access::MatchReadOnly
-            } else {
-                dev::Access::Solo
-            },
+            dev_access: dev::Access::Solo,
             #[cfg(feature = "dev")]
             dev_key,
         };
@@ -554,6 +517,26 @@ impl Game {
         }
         Ok(game)
     }
+}
+
+fn register_picture_columns(
+    registry: &mut thrum_core::sim::ComponentRegistry,
+    frame_columns: impl IntoIterator<Item = Column>,
+) -> Result {
+    let pose = Column::of::<crate::Transform2d>();
+    (pose.publish)(registry, true)?;
+    let mut selected = vec![pose.key];
+    for column in frame_columns.into_iter().chain([
+        Column::of::<crate::Shape2d>(),
+        Column::of::<crate::Sprite>(),
+    ]) {
+        if !selected.contains(&column.key) {
+            let temporal = column.key == Column::of::<crate::Transform3d>().key;
+            (column.publish)(registry, temporal)?;
+            selected.push(column.key);
+        }
+    }
+    Ok(())
 }
 
 #[doc = example!("A scene whose type can supply the game's starting value.", "# use thrum::__derive::FirstScene;", "# #[derive(Scene, Default)] struct Play;", "let _: Play = Play::first_value();")]

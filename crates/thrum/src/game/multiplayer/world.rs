@@ -1,7 +1,7 @@
 use thrum_core::{
     WorldEpoch,
     profile::{StateBytes, StateDecodeError},
-    sim::{GameRuntime, InputFrame, RuleSetIdentity},
+    sim::{ExecutionMode, GameRuntime, InputFrame, RuleSetIdentity, RuntimeHistory},
 };
 use thrum_network::session::{Host, RosterEvents, SLOTS, Settings, World};
 
@@ -9,25 +9,24 @@ use super::{Game, Result};
 use crate::{
     Error, TestGame,
     input::frame::session::{Sample, Wire},
-    runtime::Authority,
+    runtime::{Authority, Candidate, State},
     save::params::ScreenSaveRole,
 };
 
-pub(in crate::game) struct Baseline<'a> {
-    pub(super) identity: RuleSetIdentity,
-    pub(super) expected: u64,
-    pub(in crate::game) epoch: WorldEpoch,
-    pub(super) bytes: &'a [u8],
-    pub(super) limit: usize,
+struct Baseline<'a> {
+    identity: RuleSetIdentity,
+    expected: u64,
+    bytes: &'a [u8],
+    limit: usize,
 }
 
 impl Baseline<'_> {
-    pub(in crate::game) fn install(
+    fn decode(
         self,
         runtime: &mut GameRuntime<Authority>,
-        authority: &mut Authority,
+        authority: &Authority,
         capacity: usize,
-    ) -> Result {
+    ) -> Result<State> {
         let state = runtime
             .restore_world_image_with(self.identity, self.bytes, self.limit, |tick, reader| {
                 if tick != self.expected {
@@ -81,8 +80,7 @@ impl Baseline<'_> {
                 ));
             }
         }
-        authority.state = state;
-        Ok(())
+        Ok(state)
     }
 }
 
@@ -95,10 +93,8 @@ impl Baseline<'_> {
 )]
 pub(super) struct MatchWorld {
     pub(super) game: TestGame,
-    pub(super) factory: fn() -> Game,
     pub(super) identity: RuleSetIdentity,
     pub(super) limit: usize,
-    pub(super) epoch: WorldEpoch,
     role: Role,
 }
 
@@ -150,6 +146,11 @@ impl Role {
     )
 )]
 impl MatchWorld {
+    #[cfg(test)]
+    pub(super) fn epoch(&self) -> WorldEpoch {
+        self.game.runtime.epoch()
+    }
+
     pub(super) fn host(
         self,
         mut settings: Settings,
@@ -192,7 +193,6 @@ impl MatchWorld {
 
     pub(super) fn headless(
         game: Game,
-        factory: fn() -> Game,
         identity: RuleSetIdentity,
         seed: u64,
         limit: usize,
@@ -205,22 +205,14 @@ impl MatchWorld {
             crate::game::DEFAULT_HISTORY,
             &crate::game::restart::Entry::HeadlessMatch,
         )?;
-        Ok(Self::new(game, factory, identity, limit, Role::Headless))
+        Ok(Self::new(game, identity, limit, Role::Headless))
     }
 
-    pub(super) fn new(
-        game: TestGame,
-        factory: fn() -> Game,
-        identity: RuleSetIdentity,
-        limit: usize,
-        role: Role,
-    ) -> Self {
+    pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {
         let mut world = Self {
             game,
-            factory,
             identity,
             limit,
-            epoch: WorldEpoch(0),
             role,
         };
         world.game.screen.match_saves.role = role.screen_saves();
@@ -229,6 +221,31 @@ impl MatchWorld {
             world.game.dev_access = crate::game::dev::Access::MatchReadOnly;
         }
         world
+    }
+}
+
+impl TestGame {
+    fn reset_match_screen(&mut self, baseline_tick: u64) {
+        if let Some(events) = &mut self.frames_events {
+            *events = crate::frame::EventRing::default();
+            let baseline = events.counts_through(None);
+            for callback in self.frames.iter_mut().flatten() {
+                callback.rewind(baseline_tick, &baseline, true);
+            }
+        }
+        self.shown_scene = None;
+        self.input_scene = None;
+        self.inputs = Default::default();
+        self.restore = None;
+        self.pending_commands.clear();
+        self.screen.outbox.get_mut().clear();
+        self.screen.replies.get_mut().clear();
+        self.screen.requested_pause.take();
+        self.screen.requested_restore.get_mut().take();
+        self.screen.last_page = None;
+        self.screen.reset_pose_cuts();
+        self.sampler.resume(&self.authority.state.input);
+        self.sync_input_state();
     }
 }
 
@@ -295,46 +312,52 @@ impl World for MatchWorld {
     }
 
     fn restore(&mut self, tick: u64, image: &[u8]) -> Result {
-        let game = (self.factory)();
-        let initial = (game.first)();
+        let game = &mut self.game;
         let epoch = WorldEpoch(
-            self.epoch
+            game.runtime
+                .epoch()
                 .0
                 .checked_add(1)
                 .ok_or_else(|| Error::invalid("match baseline", "world epochs exhausted"))?,
         );
-        let mut replica = game.boot(
-            initial,
-            0,
-            self.game.history_ticks,
-            &crate::game::restart::Entry::Ordinary,
-            Some(Baseline {
-                identity: self.identity,
-                expected: tick,
-                epoch,
-                bytes: image,
-                limit: self.limit,
-            }),
-        )?;
-        // The image replaces deterministic state, never the machine's slots or screen authority.
-        replica.storage = std::mem::take(&mut self.game.storage);
-        replica.screen.match_saves.role = self.role.screen_saves();
-        #[cfg(feature = "dev")]
-        {
-            replica.dev_link = self.game.dev_link.take();
-            if replica
-                .dev_link
-                .as_ref()
-                .is_some_and(|link| !link.profiles.is_empty())
-            {
-                let mut profile =
-                    crate::dev::Profile::new(replica.authority.program.profile_slots());
-                profile.active = true;
-                replica.authority.profile = Some(profile);
-            }
+        let capacity = game.runtime.read().capacity();
+        let (mut registry, systems) = game.authority.program.match_runtime_parts()?;
+        if game.authority.state.presentation {
+            crate::game::register_picture_columns(
+                &mut registry,
+                game.frames
+                    .iter()
+                    .flatten()
+                    .flat_map(|callback| callback.columns.iter().copied()),
+            )?;
         }
-        self.game = replica;
-        self.epoch = epoch;
+        let mut runtime =
+            GameRuntime::new_published_with_rule_boundaries(epoch, capacity, registry, systems)
+                .map_err(|why| Error::invalid("match baseline", why.to_string()))?;
+        let state = Baseline {
+            identity: self.identity,
+            expected: tick,
+            bytes: image,
+            limit: self.limit,
+        }
+        .decode(&mut runtime, &game.authority, capacity)?;
+
+        // Change no live state until the fresh runtime and every reference
+        // into it have been validated. Keep the existing compiled game,
+        // local screen values, settings backend, slots and dev connection.
+        runtime.set_execution_mode(ExecutionMode::Rayon);
+        game.authority.program.bind(&runtime);
+        game.authority.state = state;
+        game.authority.events.clear();
+        game.authority.inputs = Default::default();
+        game.candidate = Candidate {
+            attempt: game.candidate.attempt,
+            ..Candidate::default()
+        };
+        runtime.publish_initial(&mut game.authority, &mut game.candidate);
+        game.history = RuntimeHistory::new(&runtime, &game.authority, game.history_ticks);
+        game.runtime = runtime;
+        game.reset_match_screen(tick);
         Ok(())
     }
 }
