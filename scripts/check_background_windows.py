@@ -2,7 +2,7 @@
 """Prove the unattended launch policy using actual AppKit windows and submitted Metal frames."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 import os
 import plistlib
@@ -121,53 +121,52 @@ def check_game(log, pid, *, controls=False, draw=True, multiple=False):
     return events("game") + panels
 
 
-def copy_window_records(match, output):
-    for peer, log in match.windows.items():
-        if log.path.exists():
-            shutil.copyfile(log.path, output / f"{peer}.window.jsonl")
-
-
 def native(stage, output, observer, program, screen):
-    class NativeProbe(session_windowed.WindowMatch):
-        def launch_native(self, peer, arguments, stderr):
-            proc = super().launch_native(peer, arguments, stderr)
-            self.launch_times[peer] = time.monotonic()
-            return proc
-
-    runner = NativeProbe(stage / "overlap", {sockets.MAC: program}, 2_000, 3600, listen=True)
-    runner.capture = False
-    runner.launch_times = {}
-    out = output / "workspace.jsonl"
-    log = sockets.Log(out)
-    with process([observer, "witness", screen["index"]], out):
+    workspace = output / "workspace.jsonl"
+    log = sockets.Log(workspace)
+    game_logs = {}
+    starts = {}
+    env = clean_env(ORCHESTRATE_ROLE="build", THRUM_DISPLAY=str(screen["index"]),
+                    THRUM_BACKGROUND_CONTROLS="1", THRUM_FRAMES="360")
+    with process([observer, "witness", screen["index"]], workspace):
         await_observer(log)
-        try:
-            runner.launch_host()
-            runner.launch(sockets.MAC)
-            for journal in runner.windows.values():
-                runner.wait("game Metal submission and controls window",
-                            lambda: journal.events("first_submission") and journal.events("controls"))
-            assert all(child.poll() is None for child, _ in runner.processes), "launches did not overlap"
-            receipts = [row for peer, journal in runner.windows.items()
-                        for row in check_game(journal, runner.launches[peer], controls=True)]
+        with ExitStack() as children:
+            pids = []
+            for name, x in (("left", 32), ("right", 400)):
+                journal = output / f"{name}.window.jsonl"
+                game_logs[name] = sockets.Log(journal)
+                arguments = [program, "window-host", stage / f"{name}.session.jsonl",
+                             stage / f"{name}.control", 3600, x]
+                child = children.enter_context(process(arguments, output / f"{name}.log",
+                                                       env=dict(env, THRUM_WINDOW_REPORT=str(journal))))
+                pids.append(child)
+                starts[name] = child.pid
+            receipts = []
+            for (name, journal), child in zip(game_logs.items(), pids, strict=True):
+                wait(lambda: journal.events("controls") and journal.events("settled"),
+                     f"{name} native window and its ordinary-level controls")
+                receipts.extend(check_game(journal, child.pid, controls=True, draw=False))
             assert all(row["wants_focus"] and row["wants_top"] for row in receipts
                        if row["event"] == "game"), receipts
             wait(lambda: any(
-                {row["pid"] for row in stack["windows"]} >= set(runner.launches.values())
+                {row["pid"] for row in stack["windows"]} >= set(starts.values())
                 for stack in log.events("stack")), "both game PIDs ordered concurrently")
-            for child, stderr in runner.processes:
-                if child.pid in runner.launches.values():
-                    assert child.wait(timeout=45) == 0, stderr
-            receipts = [row for peer, journal in runner.windows.items()
-                        for row in check_game(journal, runner.launches[peer], controls=True)]
-        finally:
-            runner.close()
-            copy_window_records(runner, output)
+            check_stack(log, receipts)
+            covered = [journal.events("settled")[0] for journal in game_logs.values()
+                       if not journal.events("settled")[0]["visible"]]
+            if not covered:
+                for child in pids:
+                    assert child.wait(timeout=45) == 0, child.pid
         time.sleep(0.3)
-        check_no_activation(log, list(runner.launches.values()))
+        check_no_activation(log, list(starts.values()))
         check_stack(log, receipts)
-    return {"pids": runner.launches, "spawn_monotonic": runner.launch_times,
-            "windows": receipts, "screen": screen}
+        for journal, child in zip(game_logs.values(), pids, strict=True):
+            check_game(journal, child.pid, controls=True, draw=not covered)
+    if covered:
+        (output / "covered.json").write_text(json.dumps(covered, indent=2))
+        raise RuntimeError(f"Native windows were correctly ordered but fully covered on display {screen['id']}. "
+                           f"Metal submissions are not qualified; see {output / 'covered.json'}")
+    return {"pids": starts, "windows": receipts, "screen": screen}
 
 
 def displays(output, observer, program, screen, all_screens):
@@ -373,9 +372,6 @@ def main():
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
         with awake(observer, output):
             if args.arm == "native":
-                # WindowMatch uses the same direct child-launch path as the normal windowed command.
-                os.environ.update(THRUM_BACKGROUND="1", THRUM_DISPLAY=str(screen["index"]),
-                                  THRUM_BACKGROUND_CONTROLS="1", THRUM_FRAMES="360")
                 result = native(stage, output, observer, program, screen)
             elif args.arm == "displays":
                 result = displays(output, observer, program, screen, all_screens)

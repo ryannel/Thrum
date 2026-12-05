@@ -5,7 +5,7 @@ mod browser;
 #[cfg(target_os = "macos")]
 mod native;
 #[cfg(target_os = "macos")]
-pub use native::{client, host};
+pub use native::{client, host, host_at};
 
 use std::{num::NonZeroU32, sync::Arc, time::Duration};
 

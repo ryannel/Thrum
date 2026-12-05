@@ -14,6 +14,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ticks.parse()?,
                 )?);
             }
+            ["window-host", output, control, ticks, x] => {
+                return Ok(match_proof::windowed::host_at(
+                    Path::new(output),
+                    PathBuf::from(control),
+                    ticks.parse()?,
+                    x.parse()?,
+                )?);
+            }
             ["window-client", ticket, output, capture] => {
                 let capture = (*capture != "-").then(|| PathBuf::from(capture));
                 return Ok(match_proof::windowed::client(
