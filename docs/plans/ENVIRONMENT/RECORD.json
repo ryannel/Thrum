@@ -31,6 +31,32 @@
         "by": "plan",
         "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Mus",
         "at": "2026-12-05T08:51:16Z"
+      },
+      "ready_for_review": {
+        "commit": "669c36c81aa40bd8c9035ed145a653076d3e96db",
+        "checked": "669c36c81aa40bd8c9035ed145a653076d3e96db",
+        "at": "2026-12-05T20:40:50Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1824118,
+          "cached": 272939520,
+          "output": 364501,
+          "turns": 8
+        },
+        "session_usage": {
+          "input": 1824118,
+          "cached": 272939520,
+          "output": 364501,
+          "turns": 8
+        }
       }
     },
     "WP2": {

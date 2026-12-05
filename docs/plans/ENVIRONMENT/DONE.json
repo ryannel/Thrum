@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22"
