@@ -866,8 +866,8 @@ impl GameSetup {
             // detailed cumulus profile. Keep the ground's joint fog trace
             // and reduce work in the separate upper-cloud march.
             return Some(thrum_clouds::SkyProfile {
-                step: 30.0,
-                light_samples: 1,
+                step: 22.5,
+                light_samples: 2,
                 ..sky
             });
         }
