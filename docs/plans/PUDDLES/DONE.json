@@ -883,8 +883,8 @@
           "check": "node scripts/check_water_browser.mjs --case rain-all",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-chrome-4dac09079/all/run.json",
           "verdict": "",
           "review": ""
         },
