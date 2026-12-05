@@ -117,3 +117,8 @@
 - 2026-12-05 Planner, WP3. A late packet from the previous client redirected the replacement host's reply.
   WP3 fixes the test forwarder's return route and preserves the four-second product timeouts.
   [Failure records and loopback probe](../../../.orchestrate/evidence/TRANSPORT/WP3-ticket-forwarder.md)
+- 2026-12-05 Builder, WP3. The loopback forwarder keeps a separate upstream socket and host for each client.
+  Verified on the shared Mac at `5c51dcb20`: WP3.1 delivered the replacement reply to the new client and the old
+  forwarder sent it to the previous client. WP3.2 passed 20 consecutive native pin runs with both 4,000 ms defaults
+  unchanged. MATCH-HOSTING WP1.4's selector still passes.
+  [WP3 proof](../../../.orchestrate/evidence/TRANSPORT/WP3/README.md)
