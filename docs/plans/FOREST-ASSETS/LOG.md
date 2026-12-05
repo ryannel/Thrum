@@ -9,3 +9,5 @@
 - 2026-12-05 Must Fix 3. WP1 delivers the rock and deadwood in metres with a common contact plane. Both target inspections place the restored props using that convention. Adopted the WP1.3 suggestion so each publication refusal starts from a valid kit and can be judged independently.
 
 - 2026-12-05 VEGETATION design review, Must Fix 2. WP2 now specifies the pinned plant family shared with VEGETATION. The mesh and UV0 mask pairing survives welding and reordering. Each atlas tile declares its camera frame, extent and depth range, with object-space normals for relighting. WP2.3 checks the restored delivery against authored branch and view landmarks that VEGETATION WP2.6 also follows in the renderer.
+
+- 2026-12-05 VEGETATION WP1 stopped after the foreground sprays retained a radial silhouette and the rear ranks merged in backlight. WP4 now supplies a pinned close spruce and a separately authored mid-distance form before the bank kit. WP2 extends the plant family to the skyline and overlook. [Walking stand inspection](../../../.orchestrate/evidence/VEGETATION/WP1/window-stand-inspection.md)

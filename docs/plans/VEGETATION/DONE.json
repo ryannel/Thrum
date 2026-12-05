@@ -7,15 +7,17 @@
       "status": "blocked",
       "depends_on": [
         "CULLING:WP3",
-        "CONTENT-LOOP:WP9"
+        "CONTENT-LOOP:WP9",
+        "FOREST-ASSETS:WP4"
       ],
+      "alone": true,
       "quality_bar": "Red Dead Redemption 2's on-foot forest approach to Mount Shann in evening light (linked in DESIGN.md). At walking distance judge the motion of fine branches against planted trunks and the shadows they cast.",
       "items": [
         {
           "id": "WP1.1",
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "mac-metal",
-          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, does the backlit stand have the weight and layered silhouette of the Mount Shann forest? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
+          "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -25,7 +27,7 @@
           "id": "WP1.2",
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "chrome-webgpu",
-          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, does the backlit stand have the weight and layered silhouette of the Mount Shann forest? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
+          "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -33,13 +35,13 @@
         },
         {
           "id": "WP1.3",
-          "statement": "The Mac Metal and hardware Chrome records compare geometry and cutouts in the same backlit stand of staggered, overlapping specimen crowns. Both identify the selected path and report viewport, placements, draw count, shaded coverage, overdraw, foliage and shadow cost, enabled/disabled whole-frame time and host load. Record: layered stand comparison on each target, failing on a missing measurement or collapse.",
+          "statement": "The reserved capture-off comparison on Mac Metal and hardware Chrome measures the same FOREST-ASSETS WP4 stand accepted in the visual takes. Each target identifies the selected path and compares vegetation off, cutouts and geometry at the same placements, viewport and light, with matched crown coverage between the two enabled arms. Record: the checker binds both target records to the inspected delivery, build and plantings, reports draws, coverage, overdraw, foliage, shadow and whole-frame costs and host load, and rejects missing measurements or collapse under the existing stand tripwire.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py stand"
+          "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py stand --record .orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json"
         }
       ],
       "failed_reviews": 0,
