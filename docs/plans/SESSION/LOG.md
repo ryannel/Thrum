@@ -331,3 +331,12 @@
   and the underrun cut leaves time to show sustained recovery. Mac Metal and Chrome WebGPU each matched
   120 digests through tick 3,600. The Mac relay capture showed a buffered burst, a hold followed by
   1.100× recovery, and named skips. [Target evidence](../../../.orchestrate/evidence/SESSION/WP7/due-time/README.md)
+
+## WP9 Player limit
+
+- 2026-12-05 Host construction now accepts one to four players and defaults to four. Hello searches
+  only the eligible slots for newcomers, while reconnect uses the existing token and grace rules.
+  The Mac virtual-time checks verified refusal with a present or away guest, the same character
+  returning with a new epoch, and overlapping joins reserving both slots. Both regressions failed with
+  the limit removed from the slot search. No new socket or performance result is claimed.
+  [Target checks and builder trace](../../../.orchestrate/evidence/SESSION/WP9/README.md)

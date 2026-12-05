@@ -861,7 +861,7 @@
     {
       "id": "WP9",
       "name": "A host refuses a new player at the game\u2019s limit and keeps a returning player\u2019s slot",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Mechanism 9\u2019s existing negotiation and reconnect behavior, exercised through the host and client in virtual time.",
       "items": [
         {
@@ -869,16 +869,16 @@
           "statement": "On a two-player listen host with one guest, a third player receives Refusal::Full with no slot or token both while the guest is present and while their slot is away within grace. Neither attempt produces a committed roster event. The guest then presents the original token and receives the same slot with a new epoch and a back event. Guard: a virtual-time negotiation test in the merge tier.",
           "check": "cargo nextest run --locked --offline -p thrum-network --test it -E 'test(=negotiation::two_player_limit_preserves_the_returning_guest)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SESSION/WP9/item-checks.json"
         },
         {
           "id": "WP9.2",
           "statement": "On a host with no local player and a limit of two, two overlapping joins reserve the eligible slots. A third receives Refusal::Full while those joins are still synchronising, and the first two finish in slots zero and one. With default host construction four remote players join and a fifth receives Refusal::Full. Guard: a virtual-time negotiation test in the merge tier.",
           "check": "cargo nextest run --locked --offline -p thrum-network --test it -E 'test(=negotiation::pending_joins_count_toward_the_host_limit)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SESSION/WP9/README.md",
           "ask": "Does host construction admit only limits from one to four, with existing callers defaulting to four? Trace Hello through slot selection and refusal. Does the limit apply only to the free-slot search, using the existing owner table, token and grace rules, link cap and four-slot wire format?"
         }
       ],
