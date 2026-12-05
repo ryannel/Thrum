@@ -207,6 +207,17 @@ def bake_view(pieces, palette, angle):
         window[keep] = front[keep]
         value = piece.shade + (.16 if angle > 0 else -.03) + .20*piece.normal[2]
         pixels[y0:y1, x0:x1][keep] = (*shade_rgb(palette, value), 255)
+    # When subpixel needles in a cluster lie half a texel apart, a binary
+    # cutout can break the shoot into beads. Raster a conservative one-texel
+    # support from its nearest 3D blade. Preserve the larger authored openings.
+    covered = pixels[:, :, 3] != 0
+    source = pixels.copy()
+    for dy, dx in ((0,1),(1,0),(0,-1),(-1,0),(1,1),(1,-1),(-1,1),(-1,-1)):
+        shifted = np.roll(source, (dy,dx), axis=(0,1))
+        fill = (~covered) & (shifted[:, :, 3] == 255)
+        pixels[fill] = shifted[fill]
+        pixels[fill, :3] = np.rint(.93*pixels[fill, :3]).astype(np.uint8)
+        covered[fill] = True
     return pixels, lo, hi
 
 
@@ -360,26 +371,31 @@ def paint(folder, name, master):
                 b = min(x1, x0+int(support[1].max())+5)
                 top = max(0, int(support[0].min())-5)
                 bottom = min(TILE, int(support[0].max())+6)
-                contours = ((a, bottom), (b, bottom), (b, top), (a, top))
-                coords = []
-                for x, y in contours:
-                    s = float((hi[0]-lo[0])*x/TILE+lo[0])
-                    q = float(hi[1]-(hi[1]-lo[1])*y/TILE)
-                    angle = angles[profile]
-                    sin, cos = math.sin(angle), math.cos(angle)
-                    folded = -.18*abs(q)+.025*math.sin(2.7*s)
-                    p = branch(s, q*sin+folded*cos, q*cos-folded*sin)
-                    # Keep vertex wind loads away from integer texel boundaries after cooking.
-                    uv = ((variant*TILE+x+.5)/(COLS*TILE),
-                          (profile*TILE+y+.5)/(ROWS*TILE))
-                    coords.append((p, uv))
-                for tri in ((0, 1, 2), (0, 2, 3)):
-                    p, uv = zip(*(coords[k] for k in tri))
-                    # The checkpoint's two-sided BRDF rejects N dot V <= 0.
-                    # Keep the actual curved surface orientation on both faces,
-                    # and put the small-scale canopy shading into the bake.
-                    n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
-                    cutout.tri(p, uv, [n]*3)
+                middle = (top+bottom)//2
+                bands = ((top, middle), (middle, bottom)) if middle > top else ((top, bottom),)
+                for low, high in bands:
+                    contours = ((a, high), (b, high), (b, low), (a, low))
+                    coords = []
+                    for x, y in contours:
+                        s = float((hi[0]-lo[0])*x/TILE+lo[0])
+                        q = float(hi[1]-(hi[1]-lo[1])*y/TILE)
+                        angle = angles[profile]
+                        sin, cos = math.sin(angle), math.cos(angle)
+                        t = y/TILE
+                        camber = float((hi[1]-lo[1])*.27*math.sin(math.pi*t)
+                                       *math.sin(math.pi*max(0., min(1., s))))
+                        folded = camber-.21*abs(q)+.025*math.sin(2.7*s)
+                        p = branch(s, q*sin+folded*cos, q*cos-folded*sin)
+                        # Keep vertex wind loads away from integer texel boundaries after cooking.
+                        uv = ((variant*TILE+x+.5)/(COLS*TILE),
+                              (profile*TILE+y+.5)/(ROWS*TILE))
+                        coords.append((p, uv))
+                    for tri in ((0, 1, 2), (0, 2, 3)):
+                        p, uv = zip(*(coords[k] for k in tri))
+                        # Match the geometric normal on both faces. The smaller
+                        # leaf orientation and occlusion are already in the bake.
+                        n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
+                        cutout.tri(p, uv, [n]*3)
 
 
     landmarks = {}
