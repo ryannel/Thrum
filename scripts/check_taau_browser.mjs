@@ -29,6 +29,15 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
       ...reply.result.value,
     };
     await fs.writeFile(path.join(output, `${mode}.json`), JSON.stringify(record, null, 2));
+    const expectedFixtures = mode === 'taau-reveal'
+      ? ['broad', '2x2', 'upright', 'beam', 'diagonal-forward', 'diagonal-back', 'inclined-1:4', 'adjacent-post']
+      : ['flat', 'incline', 'step', 'warm-corner', 'cool-corner'];
+    const expected = expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
+      ['spatial', 'stock', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
+    const ran = record.runs.map(r => `${r.fixture}/${r.output}/${r.arm}`);
+    if (ran.length !== expected.length || expected.some(key => !ran.includes(key))) {
+      throw new Error(`Incomplete hardware fixture matrix (see ${output})`);
+    }
     if (record.failures.length) throw new Error(`${record.failures.join('; ')} (see ${output})`);
     return { case: mode, target: record.target, commit: record.commit, shader: record.shader, runs: record.runs.length };
   } finally { await cdp.call('Target.closeTarget', { targetId }); }
@@ -210,7 +219,9 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           frames.push({ i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth });
         }
         const check = (condition, name) => { if (!condition) failures.push(`${fixture.name}/${side}/${arm}: ${name}`); };
-        check(frames.length === reset + 1 && !frames[reset].valid, 'missing sequence/reset');
+        check(frames.length === reset + 1 && !frames[reset].valid && frames[reset].wrong === 0,
+          'missing sequence or non-current forced-reset control');
+        check(frames.slice(1, reset).every(f => f.valid === (arm !== 'spatial')), 'history admission differs from the arm');
         if (reveal) {
           check(new Set(frames.slice(0, 39).map(f => f.jitter.join(','))).size === 32
             && frames.slice(0, 39).every(f => f.lit > 0), 'foreground or jitter warmup missing');
