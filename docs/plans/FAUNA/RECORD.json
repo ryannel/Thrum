@@ -1,10 +1,10 @@
 {
   "module": "FAUNA",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/FAUNA/design-review.md",
-    "commit": "1001d0e7cdca957311a4328180d4c6d19796e385",
-    "hash": "33c2bd9fff2ca3cb41882bb2a0fc9eddc5c7d43ce5851efee8f0e59ebe679293",
+    "commit": "27de37deae26a4367432926cfae264c43e3cbfe6",
+    "hash": "9cac3ee7200d2fbc9564dc2f041b01ebb28e94ea3475b263cb6e714459fd2adb",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 70090,
-      "cached": 860288,
-      "output": 5089,
+      "input": 38410,
+      "cached": 217472,
+      "output": 1676,
       "turns": 1
     },
-    "at": "2026-12-05T08:55:07Z"
+    "at": "2026-12-05T09:32:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -85,6 +85,29 @@
         "turns": 1
       },
       "at": "2026-12-05T08:45:11Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/FAUNA/design-review-2.md",
+      "commit": "1001d0e7cdca957311a4328180d4c6d19796e385",
+      "hash": "33c2bd9fff2ca3cb41882bb2a0fc9eddc5c7d43ce5851efee8f0e59ebe679293",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 70090,
+        "cached": 860288,
+        "output": 5089,
+        "turns": 1
+      },
+      "at": "2026-12-05T08:55:07Z"
     }
   ]
 }
