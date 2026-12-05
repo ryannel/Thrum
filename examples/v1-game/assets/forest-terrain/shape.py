@@ -110,18 +110,14 @@ def elevation(x, z):
     shoulder += 3.8 * exp(-((x - shoulder_x + 3) / 11) ** 2 - ((z + 29) / 8) ** 2)
     crease = z + 15 - (x - shoulder_x) * .54
     shoulder -= 3.4 * exp(-(crease / 3.8) ** 2 - ((x - shoulder_x) / 15) ** 2)
-    # Joint-bounded ledges return into the shoulder, rather than forming
-    # a single convex ramp. Two oblique clefts expose steep, discontinuous
-    # risers. The skirt blends into the same fine grid as the bank.
-    across = x - shoulder_x
-    bedding = z + .78 * across + 2.8 * noise(x, z, 17)
-    shoulder_spread = exp(-((across + 1) / 14) ** 2 - ((z + 18) / 21) ** 2)
+    # Exposed ribs interrupt the long, convex shoulder face. Toward the
+    # bank the ribs taper into the talus instead of turning into stripes.
+    shoulder_spread = exp(-((x - shoulder_x + 4) / 16) ** 2 - ((z + 21) / 23) ** 2)
+    bedding = z + .68 * (x - shoulder_x) + 2.2 * noise(x, z, 17)
     shoulder += shoulder_spread * (
-        7.5 * (smooth(-19, -14, bedding) - smooth(-10, -1, bedding))
-        + 6.7 * (smooth(-9, -5, bedding) - smooth(2, 11, bedding))
-        - 4.7 * exp(-((bedding + 10) / 2.6) ** 2)
-        - 3.2 * exp(-((bedding - 1) / 2.4) ** 2)
-        + 3.2 * noise(x - .19 * z, z + .68 * x, 8.5)
+        3.9 * exp(-((bedding + 12) / 3.3) ** 2)
+        - 2.5 * exp(-((bedding + 4) / 2.8) ** 2)
+        + 2.1 * exp(-((bedding - 1) / 5.2) ** 2)
     )
     spur = 18 * exp(-((x - 154) / 67) ** 2 - ((z + 48) / 71) ** 2)
     talus = smooth(8, 19, banks + walls + shoulder)
