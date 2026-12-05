@@ -112,43 +112,109 @@ fn world_at(p: vec2<i32>, depth_value: f32) -> vec4<f32> {
     return world_h/max(abs(world_h.w),1e-20)*sign(world_h.w);
 }
 
+// Bits 1..3 of rows 1..3 are the reconstruction footprint. Its guard
+// ring lets an end cap see the rest of a thin occluder. Reject only a
+// connected three-tap pattern that touches the reconstruction footprint.
+fn coherent_loss(rows: array<u32,5>) -> bool {
+    for (var y = 1; y <= 3; y++) {
+        let a = rows[y-1];
+        let b = rows[y];
+        let c = rows[y+1];
+        let straight = ((b << 1u) & (b >> 1u)) | (a & c)
+            | ((a << 1u) & (c >> 1u)) | ((a >> 1u) & (c << 1u));
+        if (b & straight & 14u) != 0u { return true; }
+    }
+    for (var y = 0; y < 4; y++) {
+        let a = rows[y];
+        let b = rows[y+1];
+        let a_right = a >> 1u;
+        let b_right = b >> 1u;
+        let three = (a & a_right & (b | b_right)) | (b & b_right & (a | a_right));
+        let inner = (a & select(14u,0u,y == 0)) | (b & select(14u,0u,y == 3));
+        if (three & (inner | (inner >> 1u))) != 0u { return true; }
+    }
+    return false;
+}
+
+fn lost_depth(at: vec2<i32>, extent: vec2<u32>, new_front: f32) -> bool {
+    if any(at < vec2(0)) || any(at >= vec2<i32>(extent)) { return false; }
+    let z = textureLoad(previous_depth,at,0).r;
+    return z > 0.0 && z < new_front;
+}
+
+fn lost_line_end(p: vec2<i32>, extent: vec2<u32>, front: f32, rows: array<u32,5>) -> bool {
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            if (rows[y+2] & (1u << u32(x+2))) == 0u { continue; }
+            // The ring already checks lines with their centre in the
+            // footprint. Follow a connected pair out through each end cap.
+            for (var dy = -1; dy <= 1; dy++) {
+                for (var dx = -1; dx <= 1; dx++) {
+                    let middle = vec2(x+dx,y+dy);
+                    if max(abs(middle.x),abs(middle.y)) != 2 { continue; }
+                    if (rows[middle.y+2] & (1u << u32(middle.x+2))) != 0u
+                        && lost_depth(p+middle+vec2(dx,dy),extent,front) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
 // A jittered centre can alternate between opaque layers of an unchanged
-// footprint. Match the back surface and require each frame's majority depth
-// to still be represented in the other footprint. A thin hit may come and
-// go with jitter. Losing coherent foreground coverage rejects its history.
+// footprint. Match the back surface and look for loss of the old
+// foreground. A sparse hit can come and go with jitter. Losing coherent
+// foreground coverage rejects its history.
 fn same_opaque_footprint(p: vec2<i32>, extent: vec2<u32>, current: vec3<f32>) -> bool {
     var taps: array<vec3<f32>,3>;
-    var near = 1e30;
+    var lost: array<u32,5>;
+    let new_front = current.x-max(0.01,0.01*current.x);
     var far = 0.0;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
-            let at = bounded(p+vec2(x,y),extent);
-            let z = textureLoad(previous_depth,at,0).r;
+            let at = p+vec2(x,y);
+            let z = textureLoad(previous_depth,bounded(at,extent),0).r;
             if z == 0.0 { return false; }
             taps[y+1][x+1] = z;
-            near = min(near,z);
+            let inside = all(at >= vec2(0)) && all(at < vec2<i32>(extent));
+            lost[y+2] |= select(0u,1u << u32(x+2),inside && z < new_front);
             far = max(far,z);
         }
     }
     let median = median9(taps[0],taps[1],taps[2]);
     let back_matches = abs(current.z-far) <= max(0.01,0.01*current.z);
-    // A coherent old foreground can cover the output ray while occupying
-    // less than half of the 3x3 footprint. Reject a lost depth layer that
-    // spans both axes of a 2x2 quad (three or more taps).
-    let new_front = vec3(current.x-max(0.01,0.01*current.x));
-    let lost = array<vec3<u32>,3>(
-        select(vec3(0u),vec3(1u),taps[0] < new_front),
-        select(vec3(0u),vec3(1u),taps[1] < new_front),
-        select(vec3(0u),vec3(1u),taps[2] < new_front));
-    let rows = lost[0]+lost[1];
-    let last_rows = lost[1]+lost[2];
-    let covered = max(max(rows.x+rows.y,rows.y+rows.z),
-        max(last_rows.x+last_rows.y,last_rows.y+last_rows.z));
     let current_tolerance = max(0.01,0.01*current.y);
     let previous_tolerance = max(0.01,0.01*median);
-    return back_matches && covered < 3u
-        && current.y >= near-current_tolerance && current.y <= far+current_tolerance
-        && median >= current.x-previous_tolerance && median <= current.z+previous_tolerance;
+    // A newly sampled foreground is not a disocclusion. It leaves the
+    // back surface and the old median in range, even if it now has a majority.
+    if !back_matches || current.y > far+current_tolerance
+        || median < current.x-previous_tolerance || median > current.z+previous_tolerance {
+        return false;
+    }
+    if (lost[1] | lost[2] | lost[3]) == 0u { return true; }
+    if coherent_loss(lost) { return false; }
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            if max(abs(x),abs(y)) != 2 { continue; }
+            // Do not turn a single edge texel into a line by repeating it.
+            lost[y+2] |= select(0u,1u << u32(x+2),lost_depth(p+vec2(x,y),extent,new_front));
+        }
+    }
+    return !coherent_loss(lost) && !lost_line_end(p,extent,new_front,lost);
+}
+
+fn curved_depth(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, front: f32,
+    p: vec2<i32>, extent: vec2<u32>) -> bool {
+    // Raster depth is affine over a projected plane. A planar slope by
+    // itself must not opt a continuous receiver into coverage history.
+    let second = vec3(dot(a,vec3(1.0,-2.0,1.0)),dot(b,vec3(1.0,-2.0,1.0)),dot(c,vec3(1.0,-2.0,1.0)));
+    let tolerance = 0.005*front;
+    let interior_x = p.x > 0 && p.x+1 < i32(extent.x);
+    let interior_y = p.y > 0 && p.y+1 < i32(extent.y);
+    return (interior_x && any(abs(second) > vec3(tolerance)))
+        || (interior_y && any(abs(a-2.0*b+c) > vec3(tolerance)));
 }
 
 @compute @workgroup_size(RECONSTRUCTION_WORKGROUP_EDGE, RECONSTRUCTION_WORKGROUP_EDGE)
@@ -233,49 +299,64 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let nominal_history_weight = 0.97;
     let disocclusion = textureLoad(reactive,p,0).r;
     var weight = nominal_history_weight*support*(1.0-disocclusion);
-    // Store the local illumination reference alongside stationary coverage.
-    // The median ignores isolated foreground hits in the jittered footprint.
-    // Its ratio transports the slowly accumulated coverage to current lighting.
+    // Only depth edges need coverage accumulation. On a continuous receiver
+    // the usual colour bounds follow translating lights and shadows instead.
+    // An isolated edge may miss the raster this phase, so its existing
+    // coverage can survive if the two depth footprints still support it.
     var anchor = 0.0;
-    var still_history = false;
-    var retained: vec4<f32>;
-    if STATIONARY_COVERAGE != 0u && params.state.y != 0.0 && !has_sky_tap
-        && disocclusion == 0.0 && all(abs(velocity) < vec2(1.0/64.0))
-        && all(abs(textureLoad(motion,p,0).xy) < vec2(1.0/64.0)) {
-        anchor = max(median9(local_luma[0],local_luma[1],local_luma[2]),0.001*luminance_scale);
-        retained = textureLoad(history,vec2<i32>(id.xy),0);
-        if params.state.x != 0.0 && retained.a < 0.0 {
+    var coverage_blend = 0.0;
+    var relit = vec3(0.0);
+    var rejected_coverage = false;
+    if STATIONARY_COVERAGE != 0u && params.state.y != 0.0 && !has_sky_tap && disocclusion == 0.0 {
+        let motion_bound = max(abs(velocity),abs(textureLoad(motion,p,0).xy))/render_per_output;
+        // Motion is over the accepted submission interval, not one tick.
+        // Keep subpixel coverage through cadence variation and gradually
+        // hand it back to reprojection before a contour moves a quarter pixel.
+        let stability = 1.0-smoothstep(1.0/8.0,1.0/4.0,max(motion_bound.x,motion_bound.y));
+        if stability > 0.0 {
+            let retained = textureLoad(history,vec2<i32>(id.xy),0);
             let near = abs((params.previous_view*world_at(nearest,front)).z);
-            let median_z = median9(local_depth[0],local_depth[1],local_depth[2]);
-            let median = abs((params.previous_view*world_at(p,median_z)).z);
             let far = abs((params.previous_view*world_at(furthest,back)).z);
-            still_history = same_opaque_footprint(p,extent,vec3(near,median,far));
+            var supported = false;
+            if params.state.x != 0.0 && retained.a < 0.0 {
+                let median_z = median9(local_depth[0],local_depth[1],local_depth[2]);
+                let median = abs((params.previous_view*world_at(p,median_z)).z);
+                supported = same_opaque_footprint(p,extent,vec3(near,median,far));
+                rejected_coverage = !supported;
+            }
+            if supported || (far-near > max(0.01,0.01*far)
+                && curved_depth(local_depth[0],local_depth[1],local_depth[2],front,p,extent)) {
+                anchor = max(median9(local_luma[0],local_luma[1],local_luma[2]),0.001*luminance_scale);
+            }
+            if supported {
+                coverage_blend = stability;
+                relit = retained.rgb*(anchor/-retained.a);
+            }
         }
     }
-    if still_history {
-        weight = nominal_history_weight;
-    } else {
-        retained = history_at(previous);
-    }
-    if params.state.x == 0.0 || (!still_history && (any(previous < vec2(0.0)) || any(previous > vec2<f32>(output_extent)-vec2(1.0)))) {
+    if params.state.x == 0.0 || rejected_coverage
+        || any(previous < vec2(0.0)) || any(previous > vec2<f32>(output_extent)-vec2(1.0)) {
         weight = 0.0;
     }
     // With usable history, retain the raw jittered sample for the temporal box
     // estimate. Spatial reconstruction supplies pixels without that support;
     // applying it again to converged history broadens the reference footprint.
     let current = mix(bounded_spatial,centre,select(0.0,weight/nominal_history_weight,same_grid));
-    let rescaled = retained.rgb*(exposure.values.x/max(previous_exposure.values.x,1e-20));
-    let retained_ycocg = ycocg(rescaled);
-    let bounded_ycocg = clamp(retained_ycocg,low,high);
-    // Preserve the exact value when clipping is unnecessary. A YCoCg round trip
-    // and weighted sum can otherwise lose a half-precision ULP on every frame.
-    let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
-    let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
-    let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
-    var resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
-    if still_history {
-        let relit = retained.rgb*(anchor/-retained.a);
-        resolved = max(vec3(0.0),mix(current,relit,weight));
+    var resolved = current;
+    if coverage_blend < 1.0 && (STATIONARY_COVERAGE == 0u || weight > 0.0) {
+        let rescaled = history_at(previous).rgb*(exposure.values.x/max(previous_exposure.values.x,1e-20));
+        let retained_ycocg = ycocg(rescaled);
+        let bounded_ycocg = clamp(retained_ycocg,low,high);
+        // Preserve the exact value when clipping is unnecessary. A YCoCg round trip
+        // and weighted sum can otherwise lose a half-precision ULP on every frame.
+        let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
+        let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
+        let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
+        resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
+    }
+    if coverage_blend > 0.0 {
+        let covered = mix(current,relit,nominal_history_weight);
+        resolved = max(vec3(0.0),mix(resolved,covered,coverage_blend));
     }
     textureStore(output,vec2<i32>(id.xy),vec4(resolved,1.0));
     let seed = id.x+id.y*output_extent.x+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
