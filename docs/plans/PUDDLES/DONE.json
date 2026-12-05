@@ -915,8 +915,8 @@
           "statement": "The ledger's `E1.rain` row, the provenance file and the log are current, and the log lists what this module does not build: rain in the air and its splashes, slanted rain, runoff seen running, rain that feeds other water, tracks, and drying that knows shade.",
           "ask": "Does the ledger claim no more than the items proved, with visuals and device apart? Does the log name each thing not built?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
           "verdict": "",
           "review": ""
         }

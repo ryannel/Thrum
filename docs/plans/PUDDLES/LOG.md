@@ -385,3 +385,10 @@
   hollows heights already sent to the GPU, so the band plane does not race a filling puddle.
   Rain in the air and its splashes, slanted rain, visible running runoff, rain that feeds
   other water, tracks, and shade-dependent drying remain out of scope.
+
+- 2026-12-05 WP7 target verification. Metal checked the post foot and wall against the independent
+  geometry oracle, the unchanged mirror tests, the shadow term, and the omission matrix. Metal
+  and Chrome TAAU show the walking yard, filling waterline, grazing film and cut with no capture
+  omissions. A small angular edge remains visible on one frame sequence without alternating across
+  adjacent frames. Both games loaded their typed rain parameter files and resumed new drops only
+  after the stop ran out. [Current target evidence](../../../.orchestrate/evidence/PUDDLES/WP7/current-notes.md)

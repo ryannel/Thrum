@@ -34,4 +34,6 @@ boulder and standing-rock meshes at every shipped rock placement.
 
 WP7 uses the repository's existing secondary-view projection, screen-space optics and lent Sun
 visibility. The hollows-band selection, standing-film integration and live controls were written
-in Thrum. No external files or assets were added.
+in Thrum and recovered from the earlier unmerged WP7 checkout. Mirror ranking also borrows the
+displayed level table already used by the GPU map and puddle tiles. The new target receipts use
+the checked-in yard and V1 valley patch. No external files or assets were added.
