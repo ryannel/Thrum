@@ -403,6 +403,15 @@ impl<G: Game> Offscreen<G> {
         self.drive(self.origin.elapsed())
     }
 
+    /// Advance the ordinary world clock without extracting or submitting a picture.
+    /// # Errors
+    /// Returns an authoritative world or clock failure.
+    pub fn skip_draw(&mut self) -> Result<DriveReport, OffscreenError> {
+        self.host
+            .advance_without_rendering(self.origin.elapsed())
+            .map_err(OffscreenError::Frame)
+    }
+
     /// Consume a clock target using the native render actor's lead policy.
     /// Expired targets have zero lead; controls/render delay is included.
     /// # Errors

@@ -10,6 +10,7 @@ const control = query.get('control');
 const source = query.get('source') ?? 'sdr';
 const governed = query.get('governor') === 'on';
 const exitRecord = query.get('exit-record');
+const forestDay = query.get('forest-day') === 'on';
 const solarWindow = query.has('solar-window') ? JSON.parse(query.get('solar-window')) : null;
 const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
@@ -114,7 +115,11 @@ async function runCapture() {
   }
   record.diagnostic_clouds = query.get('diagnostic-clouds') === 'on';
   if (clouds !== 'off') record.clouds = clouds;
-  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, view ? JSON.stringify({preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time, placed_origin: query.get("cloud-store") ?? undefined, placement: view.placement}) : undefined);
+  const cloudWeather = forestDay ? {forest_day: true} : view ? {
+    preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
+    placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
+  } : undefined;
+  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather));
   if (detailedRecord) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();
@@ -315,6 +320,8 @@ async function runCapture() {
   let released = false;
   let lastRaf;
   let lastPresented;
+  let forestPause;
+  let skippedJump = false;
   while (atmosphere === 'checkpoint' ? ordinal < 1 : atmosphere === 'cost' ? ordinal < 96 :
     (atmosphereMotion || chartProof) ? performance.now() - start < duration :
     witness !== 'off' ? ordinal < 270 : mode === 'fixed' ? ordinal < route.keys.at(-1).tick + 121 :
@@ -400,8 +407,34 @@ async function runCapture() {
       released = true;
     }
     if (performance.now() - start > (mode === 'fixed' ? 120000 : Math.max(20000, duration + 6000))) fail('scenario deadline');
-    game.frame(timestamp);
+    const before = game.committed_tick();
+    if (forestDay && released && mode === 'realtime') {
+      if (forestPause === undefined && before >= 165 && before < 200) {
+        game.set_paused(true, timestamp);
+        forestPause = timestamp + 350;
+        record.actions.push({kind: 'forest F1 pause', tick: before, timestamp});
+      } else if (forestPause !== undefined && timestamp >= forestPause) {
+        game.set_paused(false, timestamp);
+        forestPause = Infinity;
+        record.actions.push({kind: 'forest F1 resume', tick: before, timestamp});
+      }
+    }
+    const forestSkip = forestDay && mode === 'realtime' && !skippedJump && before >= 374 && before < 380;
+    const previousPresented = forestDay ? Number(game.presented()) : null;
+    if (forestSkip) {
+      game.skip_forest_draw(timestamp);
+      skippedJump = game.committed_tick() >= 380;
+    } else {
+      game.frame(timestamp);
+    }
     const opportunity = { ordinal, requested_ms: requested, frame_ms: timestamp, returned_ms: performance.now(), tick: game.committed_tick() };
+    if (forestDay) {
+      opportunity.presented = Number(game.presented());
+      opportunity.submitted = opportunity.presented > previousPresented;
+      opportunity.forest = JSON.parse(game.forest_endpoint());
+      opportunity.intentional_no_draw = forestSkip;
+      opportunity.forest_f1_hold = Number.isFinite(forestPause);
+    }
     if (chartProof) {
       opportunity.presented = Number(game.presented());
       opportunity.committed_solar_hours = game.time_of_day() * 24;

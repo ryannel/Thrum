@@ -19,6 +19,8 @@ pub mod cooked;
 pub mod effect;
 mod exit_scene;
 #[cfg(feature = "proving")]
+mod forest_day;
+#[cfg(feature = "proving")]
 pub use exit_scene::SunProofGeometry;
 mod field_meshes;
 #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]

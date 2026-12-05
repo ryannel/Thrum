@@ -228,3 +228,75 @@ fn cooling_uses_the_committed_held_or_running_sun() {
         }
     }
 }
+
+#[cfg(feature = "proving")]
+#[test]
+fn forest_edit_replays_through_a_refused_world_transaction() {
+    use thrum_cloud_model::{DayChange, DayEdit, DayRate};
+
+    let config = SimConfig {
+        tick_hz: NonZeroU32::new(60).expect("tick rate"),
+        entity_capacity: 1,
+        peer_capacity: 0,
+        actions_per_frame: 8,
+        movement_speed: 6.0,
+    };
+    let mut sim =
+        Simulation::new_clouded(WorldEpoch(99), config).expect("valid forest replay fixture");
+    let ground = crate::clouds::ground::for_content(
+        crate::GroundWeather::DawnMist,
+        crate::GameContent::Exit,
+    )
+    .expect("valid forest replay fixture");
+    sim.seed_weather(Some(
+        crate::forest_day::weather(&ground.fog).expect("valid forest replay fixture"),
+    ))
+    .expect("valid forest replay fixture");
+    let initial = sim.published_page().expect("valid forest replay fixture");
+    let checkpoint = sim.capture();
+    let edit = |tick, change| Command::EditForestDay(DayEdit { tick, change });
+    let changes = [
+        edit(1, DayChange::Jump(0.25)),
+        edit(1, DayChange::Rate(DayRate::Fastest)),
+    ];
+    assert!(
+        sim.step(&[changes[0], edit(2, DayChange::Hold(true))])
+            .is_err()
+    );
+    let refused = sim.published_page().expect("valid forest replay fixture");
+    assert_eq!(refused.id(), initial.id());
+    assert_eq!(refused.forest_phase(), initial.forest_phase());
+    assert_eq!(refused.weather(), initial.weather());
+    sim.step(&changes).expect("valid forest replay fixture");
+    let jumped = sim.published_page().expect("valid forest replay fixture");
+    assert_eq!(
+        jumped
+            .forest_phase()
+            .expect("valid forest replay fixture")
+            .cut_epoch(),
+        1
+    );
+    sim.step(&[]).expect("valid forest replay fixture");
+    let after_skipped_draw = sim.published_page().expect("valid forest replay fixture");
+    assert_eq!(
+        after_skipped_draw
+            .forest_phase()
+            .expect("valid forest replay fixture")
+            .cut_epoch(),
+        1
+    );
+    assert_eq!(
+        jumped
+            .weather()
+            .expect("valid forest replay fixture")
+            .tick(),
+        1
+    );
+    sim.restore(&checkpoint)
+        .expect("valid forest replay fixture");
+    sim.step(&changes).expect("valid forest replay fixture");
+    sim.step(&[]).expect("valid forest replay fixture");
+    let replayed = sim.published_page().expect("valid forest replay fixture");
+    assert_eq!(after_skipped_draw.forest_phase(), replayed.forest_phase());
+    assert_eq!(after_skipped_draw.weather(), replayed.weather());
+}

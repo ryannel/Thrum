@@ -833,6 +833,12 @@ pub async fn create_route_game(
             #[cfg(feature = "proving")]
             cloud_initial_time: weather.initial_time.unwrap_or(0.0),
             #[cfg(feature = "proving")]
+            cloud_sequence: if weather.forest_day {
+                crate::clouds::WeatherSequence::ForestDay
+            } else {
+                crate::clouds::WeatherSequence::Held
+            },
+            #[cfg(feature = "proving")]
             haze: crate::host::haze_selection(haze.as_deref()).map_err(js_error)?,
             #[cfg(feature = "proving")]
             test_bank: haze.as_deref() == Some(crate::host::scene_source::test_bank::SELECTION),
@@ -850,6 +856,8 @@ pub async fn create_route_game(
 #[derive(Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CaptureWeather {
+    #[serde(default)]
+    forest_day: bool,
     preset: Option<String>,
     rate: Option<f64>,
     wind: Option<f64>,
@@ -950,6 +958,20 @@ impl BrowserGame {
         )]
         let tick = game::committed_tick(&self.page.shell) as f64;
         tick
+    }
+
+    /// Commit authority without a draw in the forest's proving take.
+    /// # Errors
+    /// Returns the ordinary page clock or authoritative world error.
+    #[cfg(feature = "proving")]
+    pub fn skip_forest_draw(&mut self, timestamp_ms: f64) -> Result<(), JsValue> {
+        self.page.shell.skip_draw(timestamp_ms).map_err(js_error)
+    }
+
+    /// Recorded snapshot of committed environment inputs, not an interpolated view.
+    #[cfg(feature = "proving")]
+    pub fn forest_endpoint(&mut self) -> String {
+        crate::forest_day::observe(self.page.shell.world_mut()).to_string()
     }
 
     /// The next route step's page time in milliseconds from the clock origin:

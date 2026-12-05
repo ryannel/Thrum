@@ -2,6 +2,7 @@ use super::{Rules, SimError, Simulation, WEATHER};
 #[cfg(feature = "proving")]
 use crate::clouds::WeatherSequence;
 use std::sync::Arc;
+use thrum_cloud_model::{DayChange, DayEdit, DayPhase, ForestDay};
 use thrum_core::{
     Handle, StableId,
     sim::{
@@ -12,11 +13,17 @@ use thrum_core::{
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct Weather {
-    pub(super) state: Arc<thrum_cloud_model::State>,
+    model: WeatherModel,
     demo: Option<crate::clouds::PlacementDemo>,
-    ground: Option<GroundDay>,
     #[cfg(feature = "proving")]
     sequence: Option<(WeatherSequence, thrum_cloud_model::Parameters)>,
+}
+
+#[derive(Clone, PartialEq)]
+enum WeatherModel {
+    Legacy(Arc<thrum_cloud_model::State>, Option<GroundDay>),
+    #[cfg_attr(not(feature = "proving"), allow(dead_code))]
+    Forest(ForestDay, Arc<thrum_cloud_model::Ground>),
 }
 
 impl Weather {
@@ -25,25 +32,57 @@ impl Weather {
         demo: Option<crate::clouds::PlacementDemo>,
     ) -> Self {
         Self {
-            state: Arc::new(state),
+            model: WeatherModel::Legacy(Arc::new(state), None),
             demo,
-            ground: None,
             #[cfg(feature = "proving")]
             sequence: None,
         }
     }
 
     pub(crate) fn with_ground(mut self, fog: Arc<thrum_cloud_model::Ground>) -> Self {
-        self.ground = Some(GroundDay {
-            fog,
-            solar: SolarTime::default(),
-            held: false,
-        });
+        if let WeatherModel::Legacy(_, ground) = &mut self.model {
+            *ground = Some(GroundDay {
+                fog,
+                solar: SolarTime::default(),
+                held: false,
+            });
+        }
         self
     }
 
+    #[cfg(feature = "proving")]
+    pub(crate) fn forest(
+        state: thrum_cloud_model::State,
+        fog: Arc<thrum_cloud_model::Ground>,
+        phase: f64,
+    ) -> Result<Self, thrum_cloud_model::Error> {
+        Ok(Self {
+            model: WeatherModel::Forest(ForestDay::new(state, phase)?, fog),
+            demo: None,
+            #[cfg(feature = "proving")]
+            sequence: None,
+        })
+    }
+
+    pub(super) fn clouds(&self) -> &Arc<thrum_cloud_model::State> {
+        match &self.model {
+            WeatherModel::Forest(day, _) => day.clouds(),
+            WeatherModel::Legacy(state, _) => state,
+        }
+    }
+
+    pub(crate) fn forest_phase(&self) -> Option<DayPhase> {
+        match &self.model {
+            WeatherModel::Forest(day, _) => Some(day.phase()),
+            WeatherModel::Legacy(..) => None,
+        }
+    }
+
     pub(crate) fn solar(&self) -> Option<SolarTime> {
-        self.ground.as_ref().map(|ground| ground.solar)
+        match &self.model {
+            WeatherModel::Legacy(_, ground) => ground.as_ref().map(|ground| ground.solar),
+            WeatherModel::Forest(..) => None,
+        }
     }
 
     #[cfg(feature = "proving")]
@@ -133,7 +172,55 @@ impl Permits {
         let mut value = world
             .with(&self.read, handle, Clone::clone)
             .map_err(|_| SimError::InvalidHandle)?;
-        let state = Arc::make_mut(&mut value.state);
+        if let WeatherModel::Forest(day, ground) = &mut value.model {
+            let mut edits = Vec::new();
+            for command in commands {
+                match *command {
+                    super::Command::EditForestDay(edit) => edits.push(edit),
+                    super::Command::SetWeather(target) => {
+                        edits.push(DayEdit {
+                            tick,
+                            change: DayChange::Sky(target),
+                        });
+                    }
+                    super::Command::SetGroundWeather(target) => {
+                        edits.push(DayEdit {
+                            tick,
+                            change: DayChange::LowMist(target.amounts[0] > 0.0),
+                        });
+                    }
+                    super::Command::SetWeatherSolarTime { phase, held } => {
+                        edits.push(DayEdit {
+                            tick,
+                            change: DayChange::Jump(f64::from(phase)),
+                        });
+                        edits.push(DayEdit {
+                            tick,
+                            change: DayChange::Hold(held),
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            day.step(tick, dt, &edits, Some(ground.as_ref()), |phase| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "matches the renderer's normalized Sun phase"
+                )]
+                let phase = phase as f32;
+                let sun = crate::clouds::ground::sun(phase, tick, 1.0);
+                f64::from(sun.toward_sun[1].asin().to_degrees())
+            })
+            .map_err(|_| SimError::InvalidConfig)?;
+            return world
+                .put(&self.write, handle, value)
+                .map(|_| ())
+                .map_err(|_| SimError::InvalidHandle);
+        }
+        let WeatherModel::Legacy(state, ground_day) = &mut value.model else {
+            unreachable!()
+        };
+        let state = Arc::make_mut(state);
         let mut solar_edit = None;
         for command in commands {
             match *command {
@@ -147,7 +234,7 @@ impl Permits {
                     }
                 }
                 super::Command::SetGroundWeather(target) => {
-                    if value.ground.is_none() {
+                    if ground_day.is_none() {
                         return Err(SimError::InvalidConfig);
                     }
                     target
@@ -157,6 +244,7 @@ impl Permits {
                 super::Command::SetWeatherSolarTime { phase, held } => {
                     solar_edit = Some((phase, held));
                 }
+                super::Command::EditForestDay(_) => return Err(SimError::InvalidConfig),
                 _ => {}
             }
         }
@@ -179,7 +267,7 @@ impl Permits {
             demo.step(state).map_err(|_| SimError::InvalidConfig)?;
         }
         state.step(tick, dt).map_err(|_| SimError::NonFinite)?;
-        if let Some(ground) = &mut value.ground {
+        if let Some(ground) = ground_day {
             // At 1× the valley's authored day lasts five minutes. The cooling
             // model consumes hours of solar time while wind consumes game seconds.
             let radiative = state.ground().radiative_day();

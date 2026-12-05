@@ -139,7 +139,8 @@ allowed_workspace_dependencies = []
 [packages.thrum-cloud-model]
 manifest = "crates/thrum-cloud-model/Cargo.toml"
 # Deterministic CPU weather authority and optics oracle, independent of graphics.
-allowed_workspace_dependencies = []
+# thrum-core is used only by the F1 pause and replay guard.
+allowed_workspace_dependencies = ["thrum-core"]
 
 [packages.thrum-sea]
 manifest = "crates/thrum-sea/Cargo.toml"

@@ -306,6 +306,8 @@ pub(super) struct GameRules {
     admitted_axes: [f32; 3],
     input_sequence: u64,
     weather_edits: Option<super::WeatherEdits>,
+    #[cfg(feature = "proving")]
+    forest_day: bool,
     rain: Option<crate::rain::ValleyRain>,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     menu: Option<crate::interface_menu::MenuView>,
@@ -356,6 +358,10 @@ impl WorldDriver {
         let mut driver = Self::create_for_setup(setup, clouds)?;
         let game = driver.world.game_mut();
         game.weather_edits = weather_edits;
+        #[cfg(feature = "proving")]
+        {
+            game.forest_day = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay;
+        }
         game.rain = rain;
         Ok(driver)
     }
@@ -393,6 +399,8 @@ impl WorldDriver {
             admitted_axes: [0.0; 3],
             input_sequence: 1,
             weather_edits: None,
+            #[cfg(feature = "proving")]
+            forest_day: false,
             rain: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             menu: None,
@@ -615,6 +623,10 @@ impl WorldGame for GameRules {
         if self.route_overlay == scene::RouteOverlay::Reconstruction && self.sim.tick() == 59 {
             commands =
                 scene::reconstruction_spawn(&self.sim).map_err(GameWorldError::Reconstruction)?;
+        }
+        #[cfg(feature = "proving")]
+        if self.forest_day {
+            crate::forest_day::edits(self.sim.tick().saturating_add(1), &mut commands);
         }
         let weather = self
             .weather_edits

@@ -87,6 +87,7 @@ pub(super) fn run(
             | "checkpoint"
             | "clouds-route"
             | "exit-route"
+            | "forest-day"
             | "exit-drift"
             | "exit-stop"
             | "rain-shower"
@@ -661,7 +662,10 @@ fn requested_route(scenario: &str) -> Result<Option<Value>, String> {
 }
 
 fn is_route(scenario: &str) -> bool {
-    matches!(scenario, "route" | "clouds-route" | "exit-route")
+    matches!(
+        scenario,
+        "route" | "clouds-route" | "exit-route" | "forest-day"
+    )
 }
 
 fn world_moves(scenario: &str) -> bool {
@@ -1084,6 +1088,9 @@ async fn record(
         OpportunityClock::new(origin, requested_hz, timebase).map_err(|error| error.to_string())?;
     let mut menu_take =
         (scenario == "sprites-menu" && mode == "realtime").then(menu::Take::default);
+    let forest = scenario == "forest-day";
+    let mut forest_pause = None;
+    let mut forest_skipped_jump = false;
     let mut running = false;
     let mut night_variant = false;
     let mut stalled = false;
@@ -1161,6 +1168,18 @@ async fn record(
             trace.world_state(&mut driver, true, origin)?;
             running = false;
         }
+        let tick_before = driver.host().world().tick();
+        if forest && running {
+            if let Some(resume) = forest_pause {
+                if tick_before < 200 && t >= resume {
+                    trace.world_state(&mut driver, false, origin)?;
+                    forest_pause = Some(f64::INFINITY);
+                }
+            } else if (165..200).contains(&tick_before) {
+                trace.world_state(&mut driver, true, origin)?;
+                forest_pause = Some(t + 0.35);
+            }
+        }
         lighting_edits(
             &mut driver,
             scenario,
@@ -1231,7 +1250,12 @@ async fn record(
         let step = WorkClock::start().map_err(|e| e.to_string())?;
         let admission_usage = driver.capture_usage();
         let omissions_before = driver.omissions();
-        let report = if elapsed_observation {
+        let forest_skip = forest && !forest_skipped_jump && (374..380).contains(&tick_before);
+        let report = if forest_skip {
+            let report = driver.skip_draw().map_err(|error| error.to_string())?;
+            forest_skipped_jump = report.tick >= 380;
+            report
+        } else if elapsed_observation {
             // The elapsed-time capture has no future display to target.
             driver.step().map_err(|error| error.to_string())?
         } else {
@@ -1291,6 +1315,11 @@ async fn record(
             "submitted":report.submitted,"tick":report.tick,"dropped_view":report.dropped_view,
             "admission_usage":admission_usage,"ring_omissions":driver.omissions()-omissions_before,
             "submission_id":if report.submitted {driver.last_submission()} else {None},"capture_usage":driver.capture_usage()});
+        if forest {
+            record["forest"] = crate::forest_day::observe(driver.host_mut().world_mut());
+            record["intentional_no_draw"] = json!(forest_skip);
+            record["forest_f1_hold"] = json!(forest_pause.is_some_and(f64::is_finite));
+        }
         if cloud_take.is_some() {
             record["cloud_edit"] = json!(cloud_edit);
             if report.submitted {
@@ -1472,6 +1501,7 @@ fn is_motion_capture(scenario: &str) -> bool {
         || matches!(
             scenario,
             "exit-route"
+                | "forest-day"
                 | "rain-shower"
                 | "sprites-status"
                 | "sprites-menu"
@@ -1509,7 +1539,7 @@ fn capture_game(
     let preview = (scenario == "content-edits").then(super::ContentPreviewCapture::default);
     cooked.preview.clone_from(&preview);
     let mut game = super::capture_game_with_route_limit(
-        matches!(scenario, "clouds-route" | "exit-route"),
+        matches!(scenario, "clouds-route" | "exit-route" | "forest-day"),
         Some(cooked),
     )?;
     if scenario == "sprites-menu" {
@@ -1853,6 +1883,7 @@ fn scenario_bounds(scenario: &str, recovery: super::NativeRecovery) -> (f64, f64
         "clouds-dusk" => (14.5, 14.0, f64::INFINITY),
         "clouds-route" => (34.5, 0.0, f64::INFINITY),
         "exit-route" => (32.0, 0.0, f64::INFINITY),
+        "forest-day" => (20.0, 0.0, f64::INFINITY),
         "sun-settle" | "sun-cut" | "sun-motion" => (5.0, 4.0, 4.0),
         "exit-drift" | "sprites-field" => (25.0, 23.0, 23.0),
         "content-edits" => (13.0, 12.0, 12.0),
@@ -1906,6 +1937,7 @@ fn capture_mode(scenario: &str) -> Result<String, String> {
                     | "clouds-drift"
                     | "clouds-dusk"
                     | "exit-route"
+                    | "forest-day"
                     | "exit-drift"
                     | "sprites-field"
                     | "sprites-field-cost"

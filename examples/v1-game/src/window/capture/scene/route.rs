@@ -107,6 +107,13 @@ pub(super) fn record(
     } else {
         CameraRoute::parse(text, camera, tick_hz)
     }?;
+    let forest =
+        crate::selected_setup()?.cloud_sequence == crate::clouds::WeatherSequence::ForestDay;
+    if forest {
+        driver
+            .host_mut()
+            .set_scene_camera(camera.at_route_key(route.keys[0])?)?;
+    }
     if cooked_generation != Some(route.cooked_generation) {
         return Err(format!(
             "cooked generation {cooked_generation:?} is not the route's {}",
@@ -338,6 +345,9 @@ pub(super) fn record(
             "gpu_pass_ns":sample.gpu_pass_ns.as_ref().map(thrum_render::timing::SceneGpuTimings::values),
             "checkpoint": checkpoint,
         });
+        if forest {
+            row["forest"] = crate::forest_day::observe(host.world_mut());
+        }
         if let Some(segment) = &sample.native_segment {
             row["native_segment"] = serde_json::json!({
                 "pass": segment.pass_name(), "submission": segment.submission,

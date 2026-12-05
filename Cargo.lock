@@ -3459,6 +3459,9 @@ dependencies = [
 [[package]]
 name = "thrum-cloud-model"
 version = "0.1.0"
+dependencies = [
+ "thrum-core",
+]
 
 [[package]]
 name = "thrum-clouds"

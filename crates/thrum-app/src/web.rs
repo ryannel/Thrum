@@ -416,6 +416,26 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         self.frame_with_edits(timestamp_ms, |_, _| Ok(()))
     }
 
+    /// Observe the ordinary page clock without extracting or submitting a picture.
+    /// # Errors
+    /// Returns a timestamp, clock or authoritative world failure.
+    pub fn skip_draw(&mut self, timestamp_ms: f64) -> Result<(), WebHostError> {
+        let now = self
+            .clock
+            .now(timestamp_ms)
+            .map_err(WebHostError::Timestamp)?;
+        if !self.clock.visible() {
+            return Ok(());
+        }
+        self.callbacks += 1;
+        self.clock.mark(now);
+        let report = self
+            .host
+            .advance_without_rendering(now)
+            .map_err(WebHostError::Frame)?;
+        self.observe_world(report, now)
+    }
+
     fn frame_with_edits(
         &mut self,
         timestamp_ms: f64,

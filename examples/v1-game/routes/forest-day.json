@@ -1,0 +1,30 @@
+{
+  "format": "thrum-v1-moving-route",
+  "version": 1,
+  "cooked_root": "3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08",
+  "cooked_generation": 1,
+  "tick_hz": 60,
+  "phase": [1, 2],
+  "origin_tick": 31,
+  "start": {"solar_hours": 16.4},
+  "render_extent": [1280, 720],
+  "keys": [
+    {"tick": 0, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
+    {"tick": 89, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
+    {"tick": 233, "eye": [0, 249, -2], "yaw_degrees": -45, "pitch_degrees": 2},
+    {"tick": 435, "eye": [0, 249, -2], "yaw_degrees": -45, "pitch_degrees": 2}
+  ],
+  "cuts": [],
+  "checkpoints": [
+    {"tick": 9, "name": "clear"},
+    {"tick": 84, "name": "sun-turns"},
+    {"tick": 115, "name": "held-sunset"},
+    {"tick": 232, "name": "held-sunset-pan-end"},
+    {"tick": 270, "name": "nightfall"},
+    {"tick": 325, "name": "before-midnight"},
+    {"tick": 326, "name": "after-midnight"},
+    {"tick": 349, "name": "dawn-cut"},
+    {"tick": 430, "name": "ordinary-dawn"}
+  ],
+  "overlay": "off"
+}

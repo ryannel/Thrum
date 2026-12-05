@@ -268,12 +268,13 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
     let cloud_sequence = match launch_value("THRUM_CLOUD_SEQUENCE").as_deref() {
         Err(std::env::VarError::NotPresent) => crate::clouds::WeatherSequence::Held,
         Ok("coverage-sweep") => crate::clouds::WeatherSequence::CoverageSweep,
+        Ok("forest-day") => crate::clouds::WeatherSequence::ForestDay,
         Ok("mist-sweep") => crate::clouds::WeatherSequence::MistSweep,
         Ok("presets") => crate::clouds::WeatherSequence::Presets,
         Ok("wind-turn") => crate::clouds::WeatherSequence::WindTurn,
         _ => {
             return Err(
-                "THRUM_CLOUD_SEQUENCE must be presets, coverage-sweep, mist-sweep or wind-turn"
+                "THRUM_CLOUD_SEQUENCE must be presets, coverage-sweep, mist-sweep, forest-day or wind-turn"
                     .into(),
             );
         }

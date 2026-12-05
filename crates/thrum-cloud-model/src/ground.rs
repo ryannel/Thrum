@@ -445,6 +445,7 @@ pub struct GroundState {
     angstrom_exponent: f64,
     angstrom_target: f64,
     radiative_day: bool,
+    authored_mist: bool,
 }
 
 impl Default for GroundState {
@@ -460,6 +461,7 @@ impl Default for GroundState {
             angstrom_exponent: 0.0,
             angstrom_target: 0.0,
             radiative_day: true,
+            authored_mist: false,
         }
     }
 }
@@ -512,7 +514,11 @@ impl GroundState {
 
     /// Current row amount; missing controls are absent.
     pub fn amount(&self, row: usize, radiative: bool) -> f64 {
-        if radiative && self.radiative_day {
+        if radiative && self.authored_mist {
+            // The authored selection supplies low mist at sunset. Continuous
+            // radiative cooling can deepen it, without turning a clear target into fog.
+            self.amounts.get(row).copied().unwrap_or(0.0) * (0.32 + 0.68 * self.cooling)
+        } else if radiative && self.radiative_day {
             // Even saturated air needs finite cooling to condense. Warming
             // approaches zero asymptotically, so a zero threshold would leave
             // a positive amount throughout every clear saturated afternoon.
@@ -529,6 +535,11 @@ impl GroundState {
     /// Enable the radiative response of rows marked radiative.
     pub fn set_radiative_day(&mut self, enabled: bool) {
         self.radiative_day = enabled;
+    }
+
+    pub(crate) fn enable_authored_mist(&mut self) {
+        self.authored_mist = true;
+        self.radiative_day = true;
     }
 
     /// Integrated ground cooling in 0..=1.

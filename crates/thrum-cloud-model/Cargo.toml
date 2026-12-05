@@ -6,6 +6,9 @@ rust-version.workspace = true
 publish.workspace = true
 autotests = false
 
+[dev-dependencies]
+thrum-core = { path = "../thrum-core" }
+
 [lints]
 workspace = true
 

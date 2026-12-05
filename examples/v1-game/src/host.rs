@@ -947,6 +947,18 @@ fn clouded_weather(
     #[cfg(not(feature = "proving"))]
     let initial = setup.cloud_weather;
     let initial = setup.clouds.weather(initial);
+    #[cfg(feature = "proving")]
+    if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
+        let ground =
+            ground
+                .filter(|_| shapes.is_none())
+                .ok_or(runtime::FrameError::InvalidState(
+                    "forest day needs the ground cloud profile",
+                ))?;
+        return crate::forest_day::weather(&ground.fog)
+            .map(Some)
+            .map_err(|error| runtime::FrameError::World(error.to_string()));
+    }
     let state = shapes.map_or_else(
         || thrum_cloud_model::State::new(initial, 5.0, 0),
         |placed| placed.state(initial),

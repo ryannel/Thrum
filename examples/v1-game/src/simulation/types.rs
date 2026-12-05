@@ -82,6 +82,8 @@ pub enum Command {
         /// Keep the Sun at this phase on subsequent ticks.
         held: bool,
     },
+    /// Apply an ordered forest day edit on its named world tick.
+    EditForestDay(thrum_cloud_model::DayEdit),
     /// Spawn a registered bundle after the current simulation step.
     Spawn(ComponentEntity),
     /// Retire a checked handle after the current simulation step.

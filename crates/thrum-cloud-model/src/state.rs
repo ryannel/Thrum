@@ -1,7 +1,7 @@
 use crate::{Error, Footprint, HashedShapes, PlacedLibrary, ShapeSource, unit};
 use std::sync::Arc;
 
-/// Game-supplied weather controls. Wind is horizontal X/Z metres per weather second.
+/// Game-supplied weather controls. Wind is horizontal X/Z metres per world second in the forest profile.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Parameters {
     /// Fractional weather coverage.
@@ -56,6 +56,7 @@ pub struct State {
     parameters: Parameters,
     target: Parameters,
     response: f64,
+    world_transport: bool,
     travel: [f64; 2],
     previous: [f64; 2],
     time: f64,
@@ -81,6 +82,7 @@ impl State {
             parameters,
             target: parameters,
             response,
+            world_transport: false,
             travel: [0.0; 2],
             previous: [0.0; 2],
             time: 0.0,
@@ -125,19 +127,34 @@ impl State {
     /// # Errors
     /// Rejects nonconsecutive ticks, invalid duration and arithmetic overflow.
     pub fn step(&mut self, tick: u64, dt: f64) -> Result<(), Error> {
+        self.advance(tick, dt, None)
+    }
+
+    pub(crate) fn enable_world_transport(&mut self) {
+        self.world_transport = true;
+        self.parameters.time_scale = 1.0;
+    }
+
+    pub(crate) fn step_forest(&mut self, tick: u64, dt: f64, scale: f64) -> Result<(), Error> {
+        self.advance(tick, dt, Some(scale))
+    }
+
+    fn advance(&mut self, tick: u64, dt: f64, exact_scale: Option<f64>) -> Result<(), Error> {
         if self.tick.checked_add(1) != Some(tick) {
             return Err(Error::Tick);
         }
         if !dt.is_finite() || dt <= 0.0 {
             return Err(Error::Invalid);
         }
-        let rate = dt * self.parameters.time_scale / self.response;
-        let parameters = self.parameters_toward_target(self.parameters, dt);
+        let rate = dt * exact_scale.unwrap_or(self.parameters.time_scale) / self.response;
+        let parameters = self.parameters_toward_target(self.parameters, dt, exact_scale);
         let elapsed = dt * parameters.time_scale;
-        let travel = std::array::from_fn(|i| self.travel[i] + parameters.wind[i] * elapsed);
+        let travel_seconds = if exact_scale.is_some() { dt } else { elapsed };
+        let travel = std::array::from_fn(|i| self.travel[i] + parameters.wind[i] * travel_seconds);
         if !travel.iter().all(|x| x.is_finite()) || !(self.time + elapsed).is_finite() {
             return Err(Error::Invalid);
         }
+        self.world_transport = exact_scale.is_some();
         self.previous = self.travel;
         self.travel = travel;
         self.time += elapsed;
@@ -252,8 +269,13 @@ impl State {
         let mut travel = self.travel;
         let mut parameters = self.parameters;
         while remaining > 0.0 {
-            parameters = self.parameters_toward_target(parameters, dt);
-            let elapsed = dt * parameters.time_scale;
+            let scale = self.world_transport.then_some(self.parameters.time_scale);
+            parameters = self.parameters_toward_target(parameters, dt, scale);
+            let elapsed = if self.world_transport {
+                dt
+            } else {
+                dt * parameters.time_scale
+            };
             let next = std::array::from_fn::<_, 2, _>(|i| travel[i] + parameters.wind[i] * elapsed);
             let fraction = remaining.min(1.0);
             travel = if fraction >= 1.0 {
@@ -266,14 +288,25 @@ impl State {
         travel
     }
 
-    fn parameters_toward_target(&self, p: Parameters, dt: f64) -> Parameters {
-        let rate = dt * p.time_scale / self.response;
+    fn parameters_toward_target(
+        &self,
+        p: Parameters,
+        dt: f64,
+        exact_scale: Option<f64>,
+    ) -> Parameters {
+        let rate = dt * exact_scale.unwrap_or(p.time_scale) / self.response;
+        let wind_rate = if exact_scale.is_some() {
+            dt / self.response
+        } else {
+            rate
+        };
         let t = self.target;
         Parameters {
             coverage: approach(p.coverage, t.coverage, rate),
             kind: approach(p.kind, t.kind, rate),
-            wind: std::array::from_fn(|i| approach(p.wind[i], t.wind[i], 40.0 * rate)),
-            time_scale: approach(p.time_scale, t.time_scale, 59.0 * rate),
+            wind: std::array::from_fn(|i| approach(p.wind[i], t.wind[i], 40.0 * wind_rate)),
+            time_scale: exact_scale
+                .unwrap_or_else(|| approach(p.time_scale, t.time_scale, 59.0 * rate)),
         }
     }
     /// World horizontal point to the current air frame.

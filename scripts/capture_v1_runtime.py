@@ -443,7 +443,7 @@ def run(args):
     for option, variable in [('reconstruction','THRUM_RECONSTRUCTION'),('overlay','THRUM_ROUTE_OVERLAY'),('recipe','THRUM_RECIPE')]:
         if getattr(args,option,None) is not None:
             environment[variable] = getattr(args,option)
-    if args.case in ('route','clouds-route','exit-route'):
+    if args.case in ('route','clouds-route','exit-route','forest-day'):
         if args.route is None:
             raise ValueError('--case route requires --route')
         route = json.loads(args.route.read_text())
@@ -463,10 +463,12 @@ def run(args):
         environment['THRUM_CAPTURE_CLOUD_TAKE'] = str(args.cloud_take.resolve())
         manifest['cloud_take_sha256'] = digest(args.cloud_take.resolve())
     if store:
-        scene = getattr(args, "scene", None) or ("exit" if args.case.startswith("exit-") else "valley")
+        scene = getattr(args, "scene", None) or ("exit" if args.case.startswith("exit-") or args.case == 'forest-day' else "valley")
         environment.update(THRUM_ASSET_STORE=str(store), THRUM_SCENE=scene)
         if scene == "interface":
             environment["THRUM_INTERFACE_BACKGROUND"] = "valley"
+    if args.case == 'forest-day':
+        environment.update(THRUM_CLOUD_SEQUENCE='forest-day', THRUM_CLOUDS='dawn-mist')
     manifest["environment"] = {key: value for key, value in environment.items() if key.startswith("THRUM_")}
     records = []
     process = None
@@ -633,7 +635,7 @@ if __name__ == "__main__":
         "reconstruction-pan", "content-edits", "reconstruction-stars", "reconstruction-scrub",
         "atmosphere-scrub", "atmosphere-ground-pan", "clouds-inspect", "clouds-drift", "clouds-wind", "clouds-life-fast",
         *LONG_WEATHER_CASES, "clouds-placed", "clouds-dusk", "clouds-still", "checkpoint", "clouds-route",
-        "exit-route", "exit-drift", "exit-stop", "rain-shower", "rain-cost", "sun-settle", "sun-cut", "sun-set", "sun-motion",
+        "forest-day", "exit-route", "exit-drift", "exit-stop", "rain-shower", "rain-cost", "sun-settle", "sun-cut", "sun-set", "sun-motion",
         "sprites-field", "sprites-field-cost", "sprites-scroll", "sprites-sheets", "sprites-status", "sprites-menu",
     ], default="pan")
     parser.add_argument("--defer", action="store_true", help="record pending evidence; finalize after consecutive sessions")

@@ -497,6 +497,7 @@ pub struct GameScene {
     valley_stars: bool,
     pub(super) day_phase_offset: f32,
     ground_solar: std::cell::Cell<Option<crate::simulation::SolarTime>>,
+    pub(super) forest_phase: std::cell::Cell<Option<thrum_cloud_model::DayPhase>>,
     ground_aerosol: std::cell::Cell<Option<thrum_render::atmosphere::Aerosol>>,
     #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
     pub(crate) solar_sweep: Option<SolarSweep>,
@@ -572,7 +573,14 @@ impl GameScene {
         self.rain.as_ref().map(|rain| rain.borrow().observation())
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the normalized phase fits the Sun sampler"
+    )]
     pub(super) fn ground_time_of_day(&self, alpha: f32) -> Option<f32> {
+        if let Some(phase) = self.forest_phase.get() {
+            return Some(phase.sample(f64::from(alpha)) as f32);
+        }
         let solar = self.ground_solar.get()?;
         if let Some((time, _)) = self
             .weather_edits
@@ -696,10 +704,12 @@ impl GameScene {
             ));
         }
         route.check_start(camera, self.camera_pitch, self.camera_yaw)?;
-        self.day_phase_offset =
-            DayCycle::offset_for_time(route.origin_tick, route.solar_hours / 24.0)
-                .ok_or("route solar hour is outside the day")?;
-        super::queue_ground_sun(self, route.solar_hours / 24.0, route.hold_solar);
+        if self.forest_phase.get().is_none() {
+            self.day_phase_offset =
+                DayCycle::offset_for_time(route.origin_tick, route.solar_hours / 24.0)
+                    .ok_or("route solar hour is outside the day")?;
+            super::queue_ground_sun(self, route.solar_hours / 24.0, route.hold_solar);
+        }
         self.route = Some(route);
         Ok(())
     }
@@ -860,6 +870,7 @@ impl GameScene {
             exit_entities: setup.exit_entities,
             valley_stars: !setup.content.is_field() && setup.valley_stars,
             day_phase_offset: 0.0,
+            forest_phase: std::cell::Cell::default(),
             ground_solar: std::cell::Cell::new(
                 matches!(setup.clouds, crate::CloudSelection::Ground(_)).then(Default::default),
             ),
@@ -1169,7 +1180,8 @@ impl SceneSource<PublishedPage> for GameScene {
             && let Some(state) = page.weather()
         {
             self.ground_solar.set(page.weather_solar());
-            if self.ground_solar.get().is_some() {
+            self.forest_phase.set(page.forest_phase());
+            if self.ground_solar.get().is_some() || self.forest_phase.get().is_some() {
                 let ground = state.ground();
                 self.ground_aerosol.set(Some(aerosol(
                     ground.visual_range(),
@@ -1214,6 +1226,10 @@ impl SceneSource<PublishedPage> for GameScene {
         };
         let field = self.content.is_field() && self.camera.is_none();
         let routed = self.route.as_ref().zip(self.camera);
+        let cut_epoch = self
+            .forest_phase
+            .get()
+            .map_or(0, thrum_cloud_model::DayPhase::cut_epoch);
         let view = match routed {
             Some((route, camera)) => {
                 let pose = route.pose(source.tick, alpha);
@@ -1222,7 +1238,7 @@ impl SceneSource<PublishedPage> for GameScene {
                     .map_err(FrameError::Scene)?
                     .view(extent, pose.pitch, pose.yaw)?
                     .with_sdr_tone_map(SdrToneMap::NeutralHighlights)
-                    .with_history_epoch(pose.epoch)
+                    .with_history_epoch(pose.epoch.wrapping_add(cut_epoch))
             }
             #[cfg(feature = "proving")]
             None if field => field_view(source.tick, alpha, extent, self.camera_pitch, yaw)?,
@@ -1233,8 +1249,10 @@ impl SceneSource<PublishedPage> for GameScene {
                 self.camera_pitch,
                 yaw,
                 self.camera,
-            )?,
+            )?
+            .with_history_epoch(cut_epoch),
         }
+        .with_celestial_epoch(cut_epoch)
         .with_native_witness(self.native_witness)
         .with_low_sun_continuity(matches!(
             self.low_sun_continuity,
@@ -1282,7 +1300,7 @@ impl SceneSource<PublishedPage> for GameScene {
             .map_or(sun, |(sample, _)| sample);
         let sun = if let Some(tick) = self
             .held_solar_tick()
-            .filter(|_| self.ground_solar.get().is_none())
+            .filter(|_| self.ground_solar.get().is_none() && self.forest_phase.get().is_none())
         {
             crate::environment::SunSample {
                 simulation_time_seconds: sun.simulation_time_seconds,
@@ -1315,9 +1333,9 @@ impl SceneSource<PublishedPage> for GameScene {
             && matches!(lighting, FrameLighting::Atmosphere(_))
         {
             #[cfg(feature = "proving")]
-            let view = view.with_celestial_epoch(u64::from(
+            let view = view.with_celestial_epoch(cut_epoch.wrapping_add(u64::from(
                 self.temporal_inputs && source.tick >= self.temporal_star_edit,
-            ));
+            )));
             view.with_celestial_basis(sun.equatorial_to_world)?
         } else {
             view
@@ -1646,6 +1664,7 @@ mod tests {
             exit_entities: crate::ExitEntities::Draw,
             valley_stars: true,
             day_phase_offset: 0.1,
+            forest_phase: std::cell::Cell::default(),
             ground_solar: std::cell::Cell::default(),
             ground_aerosol: std::cell::Cell::default(),
             #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]

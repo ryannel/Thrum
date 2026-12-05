@@ -59,7 +59,12 @@ impl PublishedPage {
     /// Weather from this exact committed page, absent when clouds are disabled.
     pub fn weather(&self) -> Option<Arc<thrum_cloud_model::State>> {
         self.weather_component()
-            .map(|weather| Arc::clone(&weather.state))
+            .map(|weather| Arc::clone(weather.clouds()))
+    }
+
+    /// The forest solar endpoint and accepted controls in this world publication.
+    pub fn forest_phase(&self) -> Option<thrum_cloud_model::DayPhase> {
+        self.weather_component()?.forest_phase()
     }
 
     pub(crate) fn weather_solar(&self) -> Option<super::weather::SolarTime> {

@@ -3,6 +3,7 @@
 //! Distances are metres, time is weather seconds, extinction is m⁻¹ and optical
 //! depth is dimensionless. The game supplies all type and placement data.
 mod field;
+mod forest;
 mod ground;
 mod library;
 mod medium;
@@ -28,6 +29,7 @@ pub use field::{
     Cell, Column, Conformance, Density, Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE,
     HeapedForm, HeapedPlume, HeapedPuff, ProceduralColumn, Profile, Sample, Type,
 };
+pub use forest::{DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay};
 pub use ground::{Affinity, Fog, Ground, GroundProfile, GroundState, Surface, SurfacePoint};
 pub use library::{HashedShapes, PlacedLibrary, PlacedSlab, ShapeSource};
 pub use medium::{Coefficients, Handover, Light};

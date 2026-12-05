@@ -850,6 +850,11 @@ fn validate_commands(
                     return Err(SimError::ConflictingCommands);
                 }
             }
+            Command::EditForestDay(_) => {
+                if weather.is_none() {
+                    return Err(SimError::InvalidConfig);
+                }
+            }
             Command::Spawn(entity) => {
                 if !finite(entity.position.0) || !finite(entity.velocity.0) {
                     return Err(SimError::NonFinite);
@@ -917,7 +922,8 @@ fn command_target(command: &Command) -> Option<(Handle, u8)> {
         Command::Spawn(_)
         | Command::SetWeather(_)
         | Command::SetGroundWeather(_)
-        | Command::SetWeatherSolarTime { .. } => None,
+        | Command::SetWeatherSolarTime { .. }
+        | Command::EditForestDay(_) => None,
         Command::Despawn(handle) => Some((*handle, 0)),
         Command::SetPosition(handle, _) => Some((*handle, 1)),
         Command::SetVelocity(handle, _) => Some((*handle, 2)),
