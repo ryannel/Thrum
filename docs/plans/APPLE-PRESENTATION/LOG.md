@@ -946,3 +946,11 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Hardware Chrome timing reaches the existing pass with no added resources. The shipping selection
   and exact references stay with APPLE-TILE WP18.
   [Target proofs and handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/README.md)
+
+- 2026-12-05 WP25 review repair compares the opaque depth footprints before
+  carrying stationary coverage, and relates retained colour to present local
+  illumination. The matched Chrome 3 × 3 contrast reversal peaked at 4.7 luma
+  codes, down from 19.2 below the ridge. Authored Chrome and both Portable
+  Metal rows retained the scatter groups and clean balloon edges. Four hardware
+  Chrome disocclusions exposed pure background on the first frame.
+  [Repair evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/review-repair/README.md)
