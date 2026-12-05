@@ -1559,3 +1559,10 @@
   `scripts/sdk_crowd_match.py`, with its logs and captures still under WP5's evidence directory. Git cannot
   track the current executable path because `.orchestrate/evidence` is a link to the shared working folder.
   Keep the targets and assertions unchanged. [Path probe](../../../.orchestrate/evidence/GAME-SDK/WP5/proof-driver-path.log)
+- WP5 roster and pause rehearsals. The two-seat fixture counts `PlayerJoined` and sees no additional
+  event on either refusal or the token return. A full table replaces its lowest bot, retires its character,
+  and leaves its shot pointing at the departed stay. The host, replica and replay agree on the roster,
+  characters and digests at their common endpoints. A solo run and replay agree at every commit. Live
+  listen play reaches the same rule count, resources and transform three commits later, after three
+  additional empty paused ticks. Neither rehearsal proves the public `TestMatch` and lobby cases.
+  [Mac rehearsal evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/checkpoint-sdk.log)
