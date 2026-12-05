@@ -20,14 +20,16 @@ The TIFF SHA-256 was `5016393fefe15e93c7bd8ea376ef478eca413ae4c7f70f5290cdda5238
 The checked-in relief is the retainable source, so cooking needs no network or TIFF tool.
 Its SHA-256 is `07e7f614896c76771124a44a3b8d4ca83e494967bc664eade9c359a5d551e60b`.
 It stores zlib-compressed little-endian unsigned 16-bit heights at 1/16 authored metre.
-The import sampled the TIFF at the authored 2 m grid, with 15° heading north of east,
-5.1 survey metres per authored metre, and origin easting 268500 / northing 4178470.
+For each authored 2 m grid point `(x,z)`, the import sampled easting
+`268500 + 5.1 × (sin(15°) × x − cos(15°) × z)` and northing
+`4178470 − 5.1 × (cos(15°) × x + sin(15°) × z)`.
 It used pixel-centred bilinear interpolation, clamping the input border. Heights subtract
 1200 survey metres, clamp at zero, divide by 5.1 and round to the nearest 1/16 authored metre.
 The source blend fades the survey into the local, authored riverbed and shoulder.
 
 The surface keeps the cooked tile's broad colour variation and adds world-space variation
-at two walking scales, tapered by pixel footprint. This follows the production distinction
+at two walking scales and a broader cliff-only mineral band, tapered by pixel footprint.
+This follows the production distinction
 between ground composition and walking-scale surface detail in
 [Horizon Forbidden West's terrain materials](https://tomjacobs101.artstation.com/projects/PeBY5Z).
 [Far Cry 5's terrain rendering talk](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=96)

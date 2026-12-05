@@ -24,14 +24,34 @@ fn stone_grain(p: vec3<f32>) -> f32 {
 fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
     var out = surface;
     let footprint = max(length(dpdx(at.world)), length(dpdy(at.world)));
-    let chip_weight = 1.0 - smoothstep(0.018, 0.075, footprint);
-    let bed_weight = 1.0 - smoothstep(0.095, 0.32, footprint);
-    let chips = stone_grain(at.world * vec3(17.0, 19.0, 16.0));
-    let rock = stone_grain(at.world * vec3(2.8, 6.7, 3.1));
-    let veins = smoothstep(0.08, 0.29, abs(rock - 0.52));
-    let grit = mix(0.63, 1.0, smoothstep(0.23, 0.71, chips));
-    let relief = mix(0.76, 1.0, veins);
-    let colour = mix(1.0, grit, chip_weight) * mix(1.0, relief, bed_weight);
+    let up = clamp(at.normal.y, 0.0, 1.0);
+    let cliff = 1.0 - smoothstep(0.42, 0.85, up);
+    let p = vec3(at.world.x + 0.49 * at.world.z,
+                 at.world.y + 0.37 * at.world.x - 0.22 * at.world.z,
+                 at.world.z - 0.49 * at.world.x);
+    let bed_weight = (1.0 - smoothstep(0.36, 1.45, footprint)) * cliff;
+    let chip_weight = 1.0 - smoothstep(0.045, 0.25, footprint);
+    let seam_weight = 1.0 - smoothstep(0.12, 0.52, footprint);
+    var colour = vec3(1.0);
+    // Broad mineral beds remain legible on the middle slope after the two
+    // walking scales are below the pixel footprint. Only the finer scales
+    // affect rumply flats. There is no texture lookup in any of these bands.
+    if bed_weight > 0.0 {
+        let bed = stone_grain(p * vec3(0.29, 0.78, 0.32));
+        let seam = smoothstep(0.025, 0.17, abs(bed - 0.59));
+        let oxide = mix(vec3(0.66, 0.59, 0.52), vec3(1.0, 0.99, 0.97), seam);
+        colour *= mix(vec3(1.0), oxide, bed_weight);
+    }
+    if seam_weight > 0.0 {
+        let stone = stone_grain(p * vec3(1.13, 1.80, 1.27));
+        let splits = smoothstep(0.04, 0.20, abs(stone - 0.40));
+        colour *= mix(1.0, mix(0.62, 1.0, splits), seam_weight);
+    }
+    if chip_weight > 0.0 {
+        let chips = stone_grain(p * vec3(5.1, 6.2, 5.5));
+        let grit = mix(0.53, 1.0, smoothstep(0.29, 0.74, chips));
+        colour *= mix(1.0, grit, chip_weight);
+    }
     out.base_colour = vec4(surface.base_colour.rgb * colour, surface.base_colour.a);
     return out;
 }
