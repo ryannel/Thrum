@@ -2182,7 +2182,7 @@
           "statement": "The seeded field and its view and shadow readers share the anchored life on a published weather key.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP37/source-proof/README.md",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP37/horizon/source-proof.md",
           "verdict": "",
           "review": "",
           "ask": "At site (0,2) follow the same generation through growth, maturity and decay with wind zero. Does an automated regression distinguish a fixed base and locally changing density from translating the whole profile by its life envelope? Does the submitted view use those keys, does the shade come from the same material, and do committed headless samples stay identical when the camera or history alone changes? Inspect the before/after aligned to the ridge, labelled source altitude and view settings, including a dense fresh trace as the control for apparent motion."
