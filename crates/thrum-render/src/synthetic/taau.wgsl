@@ -97,10 +97,46 @@ fn history_round(value: f32, seed: u32) -> f32 {
     let random = f32(hash >> 8u)*(1.0/16777216.0);
     return select(lower,upper,random < (bounded_value-lower)/(upper-lower));
 }
+fn median3(v: vec3<f32>) -> f32 {
+    return max(min(v.x,v.y),min(max(v.x,v.y),v.z));
+}
+fn median9(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> f32 {
+    let mins = vec3(min(a.x,min(a.y,a.z)),min(b.x,min(b.y,b.z)),min(c.x,min(c.y,c.z)));
+    let maxes = vec3(max(a.x,max(a.y,a.z)),max(b.x,max(b.y,b.z)),max(c.x,max(c.y,c.z)));
+    return median3(vec3(max(mins.x,max(mins.y,mins.z)),
+        median3(vec3(median3(a),median3(b),median3(c))),min(maxes.x,min(maxes.y,maxes.z))));
+}
 fn world_at(p: vec2<i32>, depth_value: f32) -> vec4<f32> {
     let uv = (vec2<f32>(p)+vec2(0.5)-params.jitter.xy)/params.state.zw;
     let world_h = params.inverse*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),depth_value,1.0);
     return world_h/max(abs(world_h.w),1e-20)*sign(world_h.w);
+}
+
+// A jittered centre can alternate between opaque layers of an unchanged
+// footprint. Match the back surface and require each frame's majority depth
+// to still be represented in the other footprint. A thin hit may come and
+// go with jitter. Losing coherent foreground coverage rejects its history.
+fn same_opaque_footprint(p: vec2<i32>, extent: vec2<u32>, current: vec3<f32>) -> bool {
+    var taps: array<vec3<f32>,3>;
+    var near = 1e30;
+    var far = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let at = bounded(p+vec2(x,y),extent);
+            let z = textureLoad(previous_depth,at,0).r;
+            if z == 0.0 { return false; }
+            taps[y+1][x+1] = z;
+            near = min(near,z);
+            far = max(far,z);
+        }
+    }
+    let median = median9(taps[0],taps[1],taps[2]);
+    let back_matches = abs(current.z-far) <= max(0.01,0.01*current.z);
+    let current_tolerance = max(0.01,0.01*current.y);
+    let previous_tolerance = max(0.01,0.01*median);
+    return back_matches
+        && current.y >= near-current_tolerance && current.y <= far+current_tolerance
+        && median >= current.x-previous_tolerance && median <= current.z+previous_tolerance;
 }
 
 @compute @workgroup_size(RECONSTRUCTION_WORKGROUP_EDGE, RECONSTRUCTION_WORKGROUP_EDGE)
@@ -116,12 +152,16 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let phase_offset = input_pixel-vec2<f32>(p);
     var nearest = p;
     var front = textureLoad(depth,p,0);
+    var back = front;
+    var furthest = p;
     var low = vec3(1e30);
     var high = vec3(-1e30);
     let centre = textureLoad(colour,p,0).rgb;
     var lower_rgb = vec3(1e30);
     var upper_rgb = vec3(-1e30);
     var has_sky_tap = false;
+    var local_luma: array<vec3<f32>,3>;
+    var local_depth: array<vec3<f32>,3>;
     var source = vec3(0.0);
     var source_weight = 0.0;
     for (var y = -1; y <= 1; y++) {
@@ -131,6 +171,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             if z > front { front = z; nearest = at; }
             let sample = textureLoad(colour,at,0).rgb;
             if STATIONARY_COVERAGE != 0u {
+                if z < back { back = z; furthest = at; }
                 lower_rgb = min(lower_rgb,sample);
                 upper_rgb = max(upper_rgb,sample);
                 has_sky_tap = has_sky_tap || z == 0.0;
@@ -141,6 +182,10 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             source_weight += filter_weight;
             let c = ycocg(sample);
             low = min(low,c); high = max(high,c);
+            if STATIONARY_COVERAGE != 0u {
+                local_luma[y+1][x+1] = c.x;
+                local_depth[y+1][x+1] = z;
+            }
         }
     }
     // The jittered raster samples p-jitter. Reconstruct at the output pixel
@@ -176,23 +221,27 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let nominal_history_weight = 0.97;
     let disocclusion = textureLoad(reactive,p,0).r;
     var weight = nominal_history_weight*support*(1.0-disocclusion);
-    // On an unchanged undersampled camera, alternating winners from the same
-    // subpixel footprint do not imply a newly exposed surface. Retain the
-    // pixel's coverage estimate only across two stationary opaque supports.
-    // Motion, a reactive sample, a cut, or a scale change uses normal rejection.
-    var still_support = false;
+    // Store the local illumination reference alongside stationary coverage.
+    // The median ignores isolated foreground hits in the jittered footprint.
+    // Its ratio transports the slowly accumulated coverage to current lighting.
+    var anchor = 0.0;
     var still_history = false;
     var retained: vec4<f32>;
-    if STATIONARY_COVERAGE != 0u && params.state.y != 0.0 && front > 0.0
+    if STATIONARY_COVERAGE != 0u && params.state.y != 0.0 && !has_sky_tap
         && disocclusion == 0.0 && all(abs(velocity) < vec2(1.0/64.0))
         && all(abs(textureLoad(motion,p,0).xy) < vec2(1.0/64.0)) {
-        still_support = true;
+        anchor = max(median9(local_luma[0],local_luma[1],local_luma[2]),0.001*luminance_scale);
         retained = textureLoad(history,vec2<i32>(id.xy),0);
-        still_history = retained.a < 0.0 && params.state.x != 0.0;
+        if params.state.x != 0.0 && retained.a < 0.0 {
+            let near = abs((params.previous_view*world_at(nearest,front)).z);
+            let median_z = median9(local_depth[0],local_depth[1],local_depth[2]);
+            let median = abs((params.previous_view*world_at(p,median_z)).z);
+            let far = abs((params.previous_view*world_at(furthest,back)).z);
+            still_history = same_opaque_footprint(p,extent,vec3(near,median,far));
+        }
     }
     if still_history {
-        // A bounded temporal response follows real illumination changes.
-        weight = 0.84;
+        weight = nominal_history_weight;
     } else {
         retained = history_at(previous);
     }
@@ -208,22 +257,18 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let bounded_ycocg = clamp(retained_ycocg,low,high);
     // Preserve the exact value when clipping is unnecessary. A YCoCg round trip
     // and weighted sum can otherwise lose a half-precision ULP on every frame.
-    var clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
-    if still_history {
-        // A modest allowance outside the current footprint keeps thin
-        // coverage when one jitter phase misses it. A fast change of irradiance
-        // must still bound history, without changing its chromaticity.
-        let luma = retained_ycocg.x;
-        let limited = clamp(luma,0.8*low.x,1.15*high.x);
-        clipped = rescaled*(limited/max(luma,1e-20));
-    }
+    let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
     let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
     let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
-    let resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
+    var resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
+    if still_history {
+        let relit = retained.rgb*(anchor/-retained.a);
+        resolved = max(vec3(0.0),mix(current,relit,weight));
+    }
     textureStore(output,vec2<i32>(id.xy),vec4(resolved,1.0));
     let seed = id.x+id.y*output_extent.x+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
     let retained_colour = vec3(history_round(resolved.r,seed),history_round(resolved.g,seed+374761393u),history_round(resolved.b,seed+668265263u));
-    textureStore(next_colour,vec2<i32>(id.xy),vec4(retained_colour,select(exposure.values.x,-1.0,still_support)));
+    textureStore(next_colour,vec2<i32>(id.xy),vec4(retained_colour,select(exposure.values.x,-anchor,anchor > 0.0)));
     // Each invocation owns one output pixel and, inside the input rectangle,
     // one depth texel. The rest of the retained depth allocation is unreadable.
     if all(id.xy < extent) {
