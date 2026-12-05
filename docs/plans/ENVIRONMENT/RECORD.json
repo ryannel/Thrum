@@ -1,6 +1,28 @@
 {
   "module": "ENVIRONMENT",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/ENVIRONMENT/design-review.md",
+    "commit": "11ade97a4a1142bd5c2c06f0c5e97c3fb5e9872e",
+    "hash": "cdcafcf39ce7734c635d191b3a455ff3ee9f9e0bd9303eed81da9394afd8f58f",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 98112,
+      "cached": 1246080,
+      "output": 6082,
+      "turns": 1
+    },
+    "at": "2026-12-05T08:45:35Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "8033df7033195c031aa4c94fba199a02eff219d5b14afe006180e1e7c9562221",
