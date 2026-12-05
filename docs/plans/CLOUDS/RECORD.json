@@ -3674,7 +3674,47 @@
     },
     "WP37": {
       "definitions": "95f2d933acbf31f3b16bbbb8c2de089bb13cf5ca53215bb1a0e69c8fcadaa3d3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f10ee4f5e2a7a0a025ecdc6d3945890601a2676d",
+          "review": ".orchestrate/evidence/CLOUDS/WP37-review.md",
+          "items": {
+            "WP37.1": "pass",
+            "WP37.2": "pass",
+            "WP37.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Fine erosion shifts between the view and Sun sampling origins",
+              "item": "WP37.3",
+              "repeat": false
+            },
+            {
+              "name": "Headless and GPU plume erosion return different density for identical material inputs",
+              "item": "WP37.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP37 passes both player-view inspections. The left crown overlaps the middle of the bank, the lower shoulder holds against the ridge as the tops develop, and wind carries that shoulder sideways on both targets. WP37.3 fails because the view and Sun window can assign different densities to the same point in the same generation, and the headless reader applies a different erosion response even with identical inputs.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 184589,
+            "cached": 12770688,
+            "output": 25558,
+            "turns": 1
+          },
+          "at": "2026-12-05T18:54:42Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP37 (\"A fair bank grows over the ridge without bobbing\") is Blocked after the design's repeat-attempt limit on o",
