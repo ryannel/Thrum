@@ -43,14 +43,14 @@ fn weather_firm(profile: f32, threshold: f32) -> f32 {
     // The local profile already supplies the broad body. Sculpt the
     // exposed margins without applying a second cut through dense saddles.
     let edge = select(threshold,
-        threshold * (0.80 - 0.42 * smoothstep(0.12, 0.57, profile)),
+        threshold * (0.97 - 0.65 * smoothstep(0.14, 0.56, profile)),
         WEATHER_SHARED_KEYS);
     let surviving = clamp((profile - edge) / (1.0 - edge), 0.0, 1.0);
     if WEATHER_SHARED_KEYS && threshold > 0.0 {
         // Keep a dim, optically thin transition around the eroded shell.
         // Fade it to zero with the profile rather than hardening it at
         // the noise threshold. It can never exceed the uneroded bound.
-        return max(pow(surviving, 0.84), 0.045 * profile * profile);
+        return max(pow(surviving, 0.77), 0.027 * profile * profile);
     }
     return pow(surviving, 0.6);
 }

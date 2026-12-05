@@ -104,13 +104,13 @@ fn cloud_daylight_source(solar: vec3<f32>, depth: f32, extinction: f32) -> vec3<
     // A compact approximation for daylight away from the narrow forward
     // lobe. The shorter band picks out exposed shoulders while successive
     // scattering carries some light farther into the recessed billows.
-    let response = 0.0014 + 0.016 * exp(-0.027 * depth)
-        + 0.014 * exp(-0.12 * depth) + 0.042 * exp(-0.47 * depth);
+    let response = 0.0014 + 0.012 * exp(-0.027 * depth)
+        + 0.016 * exp(-0.12 * depth) + 0.030 * exp(-0.51 * depth);
     // The local heaped form has no analytic deck column from which to
     // estimate diffuse escape. Grade the sky fill by its material instead:
     // denser cores are sheltered, and the thin fringe sees more sky.
     let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
-    let fill = mix(0.57, 0.11, smoothstep(0.035, 0.65, profile));
+    let fill = mix(0.44, 0.11, smoothstep(0.035, 0.65, profile));
     return solar * response + fill * (cloud_ambient[0].rgb + cloud_ambient[1].rgb);
 }
 
