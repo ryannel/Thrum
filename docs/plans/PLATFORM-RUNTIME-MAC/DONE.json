@@ -272,8 +272,8 @@
           "target": "mac-metal",
           "check": "python3 scripts/check_background_windows.py match",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/match/20261205-142323/adjudication.json",
           "verdict": "",
           "review": ""
         },
