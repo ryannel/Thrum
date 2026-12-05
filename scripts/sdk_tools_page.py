@@ -20,6 +20,16 @@ EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP29"
 FIXTURE = ROOT / "tests/fixtures/game-sdk/tools-page"
 
 
+def stop_game(tool, generation, env):
+    if background_launch.display_metadata(env):
+        # The tool and its children remain in the display's group. Shut down the
+        # exact game, not the group that also owns this proof and the lease.
+        os.kill(int(game_pid(tool, generation)), signal.SIGTERM)
+    else:
+        os.killpg(tool.pid, signal.SIGINT)
+    tool.wait(timeout=10)
+
+
 def wait_for(fn, label, launched=None, seconds=480):
     end = time.monotonic() + seconds
     while time.monotonic() < end and (launched is None or launched.poll() is None):
@@ -91,7 +101,8 @@ def proof_key_bindings(tool, opener, game, env, output, log):
         script = work / "input.json"
         record = native_steps(script, inputs)
         with process(log, [tool, "run", "--proof-window", work, "--window-interface-proof", script], game,
-                     dict(env, THRUM_WP29_KEY=binding)) as game_tool:
+                     dict(env, THRUM_WP29_KEY=binding),
+                     own_session=not background_launch.display_metadata(env)) as game_tool:
             wait_for(record.is_file, "native key sequence through the game window handlers", game_tool)
             marker = (game / "target/.thrum-tools").read_text() + "/"
             expected = [marker for key in inputs if key == opens_with]
@@ -105,8 +116,7 @@ def proof_key_bindings(tool, opener, game, env, output, log):
             (work / "ready.rgba").unlink(missing_ok=True)
             with log.open("a") as sink:
                 sink.write(f"binding={binding}, expected presses={opens_with}, observed opens={opened}\n")
-            os.killpg(game_tool.pid, signal.SIGINT)
-            game_tool.wait(timeout=10)
+            stop_game(game_tool, 0, env)
 
 
 def smoke_mcp(tool, game, env, output):
@@ -117,9 +127,10 @@ def smoke_mcp(tool, game, env, output):
     child_env = dict(env, THRUM_WINDOW_REPORT=str(journal))
     for key in ("THRUM_BACKGROUND", "ORCHESTRATE_ROLE", "THRUM_BROWSER"):
         child_env.pop(key, None)
+    owned = background_launch.VIRTUAL_ID in child_env
     with (output / "mcp-stderr.log").open("w") as stderr, (output / "mcp.jsonl").open("w") as ledger:
         child = subprocess.Popen([tool, "mcp"], cwd=game, env=child_env, stdout=subprocess.PIPE,
-                                 stderr=stderr, stdin=subprocess.PIPE, start_new_session=True)
+                                 stderr=stderr, stdin=subprocess.PIPE, start_new_session=not owned)
         try:
             mcp = Mcp(child, ledger)
             mcp.request("initialize", {"protocolVersion": "2025-11-25",
@@ -140,7 +151,7 @@ def smoke_mcp(tool, game, env, output):
             assert child.wait(timeout=10) == 0
         finally:
             if child.poll() is None:
-                os.killpg(child.pid, signal.SIGTERM)
+                (os.kill if owned else os.killpg)(child.pid, signal.SIGTERM)
                 child.wait(timeout=10)
 
 
@@ -209,7 +220,8 @@ def proof(target, output, folder, keys_only, *, smoke=False):
         if keys_only:
             proof_key_bindings(tool, opener, game, env, output, log)
             return
-        with process(launch_log, [tool, "run", *capture_args], game, launch_env) as launched:
+        with process(launch_log, [tool, "run", *capture_args], game, launch_env,
+                     own_session=not background_launch.display_metadata(launch_env)) as launched:
             wait_for(marker.is_file, "the loopback tools server", launched)
             url = marker.read_text() + "/"
             if target == "mac-metal":
@@ -280,8 +292,7 @@ def proof(target, output, folder, keys_only, *, smoke=False):
                 (output / "restart.json").write_text(json.dumps({"pid": replacement, "args": args,
                                                                   "receipt": resumed}, indent=2))
             if launched.poll() is None:
-                os.killpg(launched.pid, signal.SIGINT)
-                launched.wait(timeout=10)
+                stop_game(launched, int(smoke and target == "mac-metal"), launch_env)
         if smoke and target == "mac-metal":
             smoke_mcp(tool, game, env, output)
 
@@ -299,7 +310,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     # The installed tool embeds its temporary Git source URL. Keep that mirror
     # outside the worktree so the no-checkout-path assertion remains meaningful.
-    with tempfile.TemporaryDirectory(prefix="thrum-wp29-", dir="/private/tmp") as directory:
+    with background_launch.native_entry(existing=args.target != "mac-metal"), \
+            tempfile.TemporaryDirectory(prefix="thrum-wp29-", dir="/private/tmp") as directory:
         proof(args.target, output, Path(directory), args.key_bindings_only, smoke=args.background_smoke)
 
 

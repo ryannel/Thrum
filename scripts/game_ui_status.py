@@ -95,8 +95,11 @@ def windows(root, destination, scratch, revision, environment):
                    THRUM_MAC_EXTENT_WINDOW=label, THRUM_V1_FRAMES="100")
         if resized:
             env["THRUM_MAC_EXTENT_RESIZE"] = "x".join(map(str, resized))
-        # This proof checks the built-in panel's point/backing map, not its cadence.
-        env = background_launch.built_in_display(background_launch.environment(env))
+        env = background_launch.environment(env)
+        if background_launch.display_metadata(env):
+            env["THRUM_WINDOW_REPORT"] = str(directory / "window.jsonl")
+        else:
+            env = background_launch.built_in_display(env)
         with (directory / "run.log").open("wb") as log:
             subprocess.run(["/usr/bin/caffeinate", "-d", "-i", "-u", game],
                            cwd=root, env=env, check=True, timeout=40, stdout=log, stderr=log)
@@ -104,7 +107,7 @@ def windows(root, destination, scratch, revision, environment):
         if window["points"] != points or window["scale"] != 2 or len(window["insets"]) != 4:
             raise ValueError(f"unexpected AppKit window record: {window}")
         if window["monitor_backing"] != [3456, 2234]:
-            raise ValueError(f"status window is not on the built-in display: {window}")
+            raise ValueError(f"status window does not have the reference screen extent: {window}")
         samples = []
         for stem, expected in [("submitted", points)] + ([("resized", resized)] if resized else []):
             sample = json.loads((directory / f"{stem}.json").read_text())
@@ -113,7 +116,8 @@ def windows(root, destination, scratch, revision, environment):
             samples.append(compare_window(sample, window, directory, stem, oracle, store))
             (directory / f"{stem}.rgba").unlink()
         arms.append({"window": window, "directory": label, "samples": samples})
-    return {"target": "mac-metal", "commit": revision, "console_before": console_before,
+    return {"target": "mac-metal", "commit": revision, **background_launch.display_metadata(environment),
+            "console_before": console_before,
             "console_at_launch": console_at_launch, "console_after": console_observation()[0],
             "mode": "submitted engine still", "arms": arms}
 

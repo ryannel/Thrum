@@ -463,6 +463,11 @@ def window(log, name, game, scratch):
         command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", activator], ROOT)
     else:
         activator = None
+    with background_launch.native_entry(existing=bool(activator)):
+        run_window_attempts(log, name, game, activator)
+
+
+def run_window_attempts(log, name, game, activator):
     for attempt in range(3):
         if window_take(log, name, game, activator):
             return
@@ -481,6 +486,7 @@ def window_take(log, name, game, activator):
     environment = background_launch.attended(base) if activator else background_launch.environment(base)
     environment.update(CARGO_INCREMENTAL="0", THRUM_FRAMES=str(frame_budget), THRUM_REPORT="1")
     output = EVIDENCE / f"window-{name}.log"
+    owned = bool(background_launch.display_metadata(environment))
     witness_flag = "--window-pointer-proof" if name == "skylark" else "--window-witness"
     before, at_launch = wake_window_display()
     with log.open("a") as stream:
@@ -488,7 +494,7 @@ def window_take(log, name, game, activator):
     with output.open("w") as sink:
         player = subprocess.Popen(["caffeinate", "-d", "-i", "cargo", "play", witness_flag, witness],
                                   cwd=game, env=environment, stdout=sink, stderr=subprocess.STDOUT,
-                                  start_new_session=True)
+                                  start_new_session=not owned)
         try:
             deadline = time.monotonic() + 180
             while (not witness.is_file() or not witness.stat().st_size) and player.poll() is None:
@@ -533,7 +539,7 @@ def window_take(log, name, game, activator):
                     stream.write(f"{name} presented {presented} frames before occlusion ({occluded} callbacks).\n")
         finally:
             if player.poll() is None:
-                os.killpg(player.pid, signal.SIGTERM)
+                (os.kill if owned else os.killpg)(player.pid, signal.SIGTERM)
                 player.wait(timeout=10)
     if name == "skylark":
         pointer = [line for line in witness.read_text().splitlines()

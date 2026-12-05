@@ -43,18 +43,18 @@ def snapshot(folder):
 
 
 @contextmanager
-def process(log, command, folder, env):
+def process(log, command, folder, env, *, own_session=True):
     command = list(map(str, command))
     with log.open("a") as stream:
         stream.write(f"\n$ {subprocess.list2cmdline(command)}\n")
         stream.flush()
         process = subprocess.Popen(command, cwd=folder, env=env, stdout=stream,
-                                   stderr=subprocess.STDOUT, start_new_session=True)
+                                   stderr=subprocess.STDOUT, start_new_session=own_session)
         try:
             yield process
         finally:
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+                (os.killpg if own_session else os.kill)(process.pid, signal.SIGTERM)
                 process.wait(timeout=10)
 
 

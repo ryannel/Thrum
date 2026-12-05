@@ -17,12 +17,14 @@ let displays = screens.enumerated().map { index, screen in
     ["index": index + 1, "id": screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32,
      "name": screen.localizedName, "frame": bounds(screen.frame), "visible": bounds(screen.visibleFrame),
      "scale": screen.backingScaleFactor,
-     "builtin": CGDisplayIsBuiltin(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32) != 0] as [String: Any]
+     "builtin": CGDisplayIsBuiltin(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32) == 1,
+     "main": CGMainDisplayID() == (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32)] as [String: Any]
 }
 if arguments.count == 2 && arguments.first == "settings" {
     let inputs = ProcessInfo.processInfo.environment
     let row = ["THRUM_BACKGROUND": inputs["THRUM_BACKGROUND"] ?? "",
                "THRUM_DISPLAY": inputs["THRUM_DISPLAY"] ?? "",
+               "THRUM_VIRTUAL_DISPLAY_ID": inputs["THRUM_VIRTUAL_DISPLAY_ID"] ?? "",
                "pid": String(ProcessInfo.processInfo.processIdentifier)]
     try! JSONSerialization.data(withJSONObject: row).write(to: URL(fileURLWithPath: arguments[1]))
     // Allow open -W to register its exit observer before this tiny bundle exits.
@@ -39,7 +41,7 @@ if arguments == ["console"] {
     emit(["event": "console", "awake": !locked && session?["kCGSSessionOnConsoleKey"] as? Bool == true])
     exit(0)
 }
-guard let mode = arguments.first, ["witness", "cover", "observe"].contains(mode),
+guard let mode = arguments.first, ["witness", "cover", "observe", "physical-cover", "lifetime"].contains(mode),
       let index = arguments.dropFirst().first.flatMap(Int.init),
       screens.indices.contains(index - 1) else {
     fatalError("usage: observer screens | console | (witness | cover | observe) display-index [width height]")
@@ -55,8 +57,34 @@ let token = workspace.notificationCenter.addObserver(forName: NSWorkspace.didAct
 }
 let screen = screens[index - 1]
 let visible = screen.visibleFrame
+func overlay(_ area: NSRect) -> NSPanel {
+    let panel = NSPanel(contentRect: area, styleMask: [.borderless, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+    panel.backgroundColor = NSColor(white: 0.25, alpha: 1)
+    panel.isOpaque = true
+    panel.hasShadow = false
+    panel.ignoresMouseEvents = true
+    panel.hidesOnDeactivate = false
+    panel.isFloatingPanel = false
+    panel.level = .normal
+    return panel
+}
+var physicalCover: NSPanel?
+var physicalProbe: NSPanel?
+if mode == "physical-cover" {
+    let physical = screens.first {
+        let id = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32
+        return CGDisplayIsBuiltin(id) == 1
+    }!
+    let probe = overlay(physical.frame.insetBy(dx: 20, dy: 45))
+    let cover = overlay(physical.frame)
+    probe.order(.below, relativeTo: 0)
+    cover.order(.above, relativeTo: probe.windowNumber)
+    physicalProbe = probe
+    physicalCover = cover
+}
 let panel: NSPanel?
-if mode == "observe" {
+if mode == "observe" || mode == "lifetime" {
     panel = nil
 } else {
     let area: NSRect
@@ -71,34 +99,36 @@ if mode == "observe" {
     } else {
         area = NSRect(x: visible.midX - 60, y: visible.midY - 40, width: 120, height: 80)
     }
-    let overlay = NSPanel(contentRect: area, styleMask: [.borderless, .nonactivatingPanel],
-                          backing: .buffered, defer: false)
-    overlay.backgroundColor = NSColor(white: 0.25, alpha: 1)
-    overlay.isOpaque = true
-    overlay.hasShadow = false
-    overlay.ignoresMouseEvents = true
-    overlay.hidesOnDeactivate = false
-    overlay.isFloatingPanel = false
-    overlay.level = .normal
-    overlay.order(.below, relativeTo: 0)
-    panel = overlay
+    let witness = overlay(area)
+    witness.order(.below, relativeTo: 0)
+    panel = witness
 }
+
 emit(["event": "ready", "pid": ProcessInfo.processInfo.processIdentifier,
       "front": workspace.frontmostApplication?.processIdentifier ?? 0,
       "number": panel?.windowNumber ?? 0, "frame": bounds(panel?.frame ?? .zero),
-      "time": clock(), "displays": displays])
+      "time": clock(), "displays": displays,
+      "physical_probe": physicalProbe?.windowNumber ?? 0,
+      "physical_cover": physicalCover?.windowNumber ?? 0])
 
 // Keep changes, not repeated desktop snapshots. Frontmost polling backs up the
 // workspace notification in case it arrives after the process has terminated.
 var previous: Data?
 let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
-    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+    let options: CGWindowListOption = mode == "lifetime" ? [.excludeDesktopElements] :
+        [.optionOnScreenOnly, .excludeDesktopElements]
+    let list = CGWindowListCopyWindowInfo(options,
                                          kCGNullWindowID) as? [[String: Any]] ?? []
     let windows = list.map { w in
         ["pid": w[kCGWindowOwnerPID as String], "number": w[kCGWindowNumber as String],
          "layer": w[kCGWindowLayer as String], "bounds": w[kCGWindowBounds as String]]
     }.map { $0.compactMapValues { $0 } }
-    let row: [String: Any] = ["event": "stack", "front": workspace.frontmostApplication?.processIdentifier ?? 0,
+    var ids = [CGDirectDisplayID](repeating: 0, count: 128)
+    var count: UInt32 = 0
+    precondition(CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success)
+    let row: [String: Any] = ["event": "stack", "online": Array(ids.prefix(Int(count))).sorted(), "main": CGMainDisplayID(),
+                               "cover_key": physicalCover?.isKeyWindow ?? false,
+                               "probe_key": physicalProbe?.isKeyWindow ?? false, "front": workspace.frontmostApplication?.processIdentifier ?? 0,
                                "witness_key": panel?.isKeyWindow ?? false, "windows": windows]
     let bytes = try! JSONSerialization.data(withJSONObject: row, options: [.sortedKeys])
     if bytes != previous {
@@ -108,4 +138,4 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
         previous = bytes
     }
 }
-withExtendedLifetime((token, panel, timer)) { RunLoop.main.run() }
+withExtendedLifetime((token, panel, physicalProbe, physicalCover, timer)) { RunLoop.main.run() }

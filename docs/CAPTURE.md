@@ -31,17 +31,24 @@ Engine captures that already run offscreen stay offscreen. When a check needs th
 window and surface, run it without taking over the desktop:
 
 ```sh
-THRUM_BACKGROUND=1 THRUM_DISPLAY='Thrum Capture' thrum run
-THRUM_BACKGROUND=1 THRUM_DISPLAY=2 cargo run --locked -p v1-game
+python3 scripts/background_launch.py -- cargo run --locked -p v1-game
+python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum run'
 ```
 
-With no selector, the background window uses the primary display. Display numbering is 1-based
-in AppKit order. To list the numbers, exact names and IDs, run
-`THRUM_BACKGROUND=1 THRUM_DISPLAY=0 thrum run` from a game. It refuses to open a window and prints the choices.
-A run reports `THRUM_WINDOW_DISPLAY` from its AppKit window. For an existing extended BetterDisplay
-screen, choose its exact name or number. No additional display is needed. A fully covered proof window can
-stop receiving drawables. The unattended Mac windowed match defers without a passing record if either required
-window is fully covered. Retry when the windows have some visible area or select an existing extended display.
+The wrapper and standalone unattended native check/capture entry points create a temporary extended
+display, route native children and watch replacements to it, and remove it when the run ends.
+When driving the native MCP server from a repository proof, start it under the same wrapper. No
+owner display or extra app is needed. A private API setup failure exits 75 before opening game UI
+and reports the operation, macOS version and how to retry. Receipts identify the display and label
+its refresh timing simulated.
+
+To use an existing screen explicitly, run
+`THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- cargo run --locked -p v1-game`.
+Display numbering is 1-based in AppKit order. Use an exact macOS name in place of the number. To list
+the available numbers, names and IDs, set `THRUM_DISPLAY=0` with `--existing`. It refuses the launch
+before opening a window. An unwrapped background window with no selector uses the primary display.
+A window reports its actual `THRUM_WINDOW_DISPLAY` ID. The unattended Mac windowed match defers without
+a passing record if either required window is fully covered, even on a virtual display.
 
 Background windows have no Dock icon, do not become key, and open behind ordinary windows. They do
 not grab the system cursor, float above your work, or switch Spaces. Unattended Chrome tests run in an
@@ -50,10 +57,11 @@ owned headless profile. Automated tools-page opens without an explicit browser d
 manual playtests and the G5 manual browser opening keep their interactive defaults.
 
 For the attended built-in ProMotion cadence, fullscreen/Spaces or 1× panel smoothness sitting, use
-`env -u THRUM_DISPLAY THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …` with the named qualification command.
+`env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …` with the named qualification command.
 The native shell places the attended window on the built-in panel and verifies its actual display before
 qualifying it. Prefer the corresponding dedicated proof script, which sets these options itself. The
-built-in panel must be awake and active. A virtual display can prove placement, rendering and capture
+built-in panel must be awake and active. To check a native display ID without starting a recording, run
+`python3 scripts/qualify_mac_m2.py --preflight-display ID --output tmp/panel-preflight`. A virtual display can prove placement, rendering and capture
 function, but its simulated cadence is not a measurement of the built-in panel. The separate native
 Skylark cursor-lock proof also requires an attended foreground window and refuses to start as an
 unattended run.

@@ -43,7 +43,7 @@ def check_pixels(raw, extent):
 def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
     env = {key: value for key, value in os.environ.items() if not key.startswith("THRUM_")}
     env.update(CARGO_TARGET_DIR=str(ROOT / "target"), RUSTC_WRAPPER="")
-    env.update({key: os.environ[key] for key in ("THRUM_BACKGROUND", "THRUM_DISPLAY") if key in os.environ})
+    env.update({key: os.environ[key] for key in ("THRUM_BACKGROUND", "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ})
     env = background_launch.environment(env)
     env.update(build_env or {})
     package = "crowd-2d-view" if crowd else "v1-game"
@@ -105,6 +105,8 @@ def run_mac_arm(output, binary, env, recipe, name, frames, capture):
     arm.mkdir()
     launch = dict(env, THRUM_RECIPE=recipe, THRUM_V1_FRAMES=str(frames),
                   THRUM_MAC_TRANSITION=str(arm), THRUM_MAC_TRANSITION_ARM=name)
+    if background_launch.display_metadata(launch):
+        launch["THRUM_WINDOW_REPORT"] = str(arm / "window.jsonl")
     if capture:
         launch.update(THRUM_MAC_TRANSITION_TAP=str(arm), THRUM_MAC_TAP="on")
     with (arm / "game.log").open("w") as log:
@@ -802,7 +804,13 @@ def main():
     if check is None:
         parser.error(f"{args.check} is unavailable on {args.target}")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    report = check(output)
+    windowed = args.target == "mac-metal" and args.check in {
+        "extent", "transition", "configure-fault", "transition-capture",
+        "edr", "edr-modes", "edr-headroom", "edr-route",
+    }
+    with background_launch.native_entry(existing=not windowed):
+        report = check(output)
+        report.update(background_launch.display_metadata())
     report["commit"] = commit
     report_path = output / f"{args.check}.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n")

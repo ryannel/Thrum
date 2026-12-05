@@ -507,7 +507,10 @@ def main():
         if (args.target == "ios-sim" or args.scenario not in (None, "playout")
                 or (args.scenario == "playout" and args.target != "mac-metal")):
             parser.error("windowed supports Mac and Chrome, with relay playout cuts on Mac")
-        proof(args.target, args.scenario, args.output, args.motion)
+        import background_launch
+
+        with background_launch.native_entry():
+            proof(args.target, args.scenario, args.output, args.motion)
         return
     if args.action == "sockets":
         import session_sockets

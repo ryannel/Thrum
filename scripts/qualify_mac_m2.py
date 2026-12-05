@@ -115,12 +115,22 @@ def bounded(command, log, seconds, environment=None, observe=None, finalization_
                     process.wait(timeout=3)
 
 
-def panel_witness(output):
+def physical_display(display=None):
+    """Eligibility shared by the before-recording CLI and the live panel witness."""
     panel = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
     for function in ('CGDisplayIsActive', 'CGDisplayIsAsleep', 'CGDisplayIsBuiltin'):
         getattr(panel, function).argtypes = [ctypes.c_uint32]
-        getattr(panel, function).restype = ctypes.c_uint32
+        getattr(panel, function).restype = ctypes.c_int32
     panel.CGMainDisplayID.restype = ctypes.c_uint32
+    display = panel.CGMainDisplayID() if display is None else display
+    result = {'display_id': display, 'builtin': panel.CGDisplayIsBuiltin(display) == 1,
+              'active': panel.CGDisplayIsActive(display) == 1,
+              'asleep': panel.CGDisplayIsAsleep(display) != 0}
+    result['eligible'] = result['builtin'] and result['active'] and not result['asleep']
+    return result
+
+
+def panel_witness(output):
     last_panel_observation = 0.0
     def observe():
         nonlocal last_panel_observation
@@ -130,15 +140,10 @@ def panel_witness(output):
             locked = re.search(r'^\s*"IOConsoleLocked"\s*=\s*(Yes|No)\s*$', raw, re.MULTILINE)
             screen_locked = re.search(r'"CGSSessionScreenIsLocked"\s*=\s*Yes', raw)
             console_locked = True if screen_locked else (locked[1] == 'Yes' if locked else None)
-            display = panel.CGMainDisplayID()
-            state = {'unix_ns': time.time_ns(), 'display_id': display,
-                     'console_locked': console_locked,
-                     'builtin': bool(panel.CGDisplayIsBuiltin(display)),
-                     'active': bool(panel.CGDisplayIsActive(display)),
-                     'asleep': bool(panel.CGDisplayIsAsleep(display))}
+            state = {'unix_ns': time.time_ns(), 'console_locked': console_locked, **physical_display()}
             with (output / 'panel-witness.jsonl').open('a') as witness:
                 witness.write(json.dumps(state) + '\n')
-            if state['console_locked'] is not False or not state['builtin'] or not state['active'] or state['asleep']:
+            if state['console_locked'] is not False or not state['eligible']:
                 raise RuntimeError('BLOCKED: local console unlock and awake active built-in panel required; owned recording stopped')
     return observe
 
@@ -280,7 +285,14 @@ def main():
     parser.add_argument('--presented-deferred', action='store_true', help='omit --window; installed Blank template has windowLimit=0')
     parser.add_argument('--presented-minimal', action='store_true', help='Blank template plus Metal Application, Display and Points of Interest; fewer system-wide sources')
     parser.add_argument('--presented-arm', choices=['on-traced', 'off-traced', 'on-untraced'], help='11 November reviewed presented-time commission; one arm per invocation')
+    parser.add_argument('--preflight-display', type=int, help='check this native display ID and exit before opening windows or recording')
     args = parser.parse_args()
+    if args.preflight_display is not None:
+        record = physical_display(args.preflight_display)
+        args.output.mkdir(parents=True, exist_ok=True)
+        save(args.output / 'display-eligibility.json', record)
+        print(json.dumps(record))
+        return 0 if record['eligible'] else 75
     if args.post_apple_tile_m3 and not (args.presented_arm and args.presented_minimal and args.presented_deferred):
         parser.error('--post-apple-tile-m3 requires a presented arm and the qualified minimal/deferred configuration')
     output = args.output.resolve()

@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import time
 
+import background_launch
 import game_ui_status
 import game_ui_menu
 
@@ -273,7 +274,8 @@ def main():
     if args.mode == "second-app":
         import game_ui_crowd
         destination = args.output or ROOT / ".orchestrate/evidence/GAME-UI/WP6" / args.target / str(time.time_ns())
-        game_ui_crowd.run(ROOT, args.target, destination.resolve(), revision)
+        with background_launch.native_entry(existing=args.target != "mac-metal"):
+            game_ui_crowd.run(ROOT, args.target, destination.resolve(), revision)
         return
     if args.fonts and args.target != "mac-metal":
         parser.error("--fonts requires --target mac-metal")
@@ -290,12 +292,15 @@ def main():
     destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     target = ROOT / "target"
-    with tempfile.TemporaryDirectory(prefix="cost-", dir=scratch) as work:
+    with background_launch.native_entry(existing=not (menu or args.mode == "window")), \
+            tempfile.TemporaryDirectory(prefix="cost-", dir=scratch) as work:
+        env = {**FIXED_ENV, **{key: os.environ[key] for key in
+               ("THRUM_BACKGROUND", "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ}}
         if menu:
-            record = game_ui_menu.run(ROOT, destination, Path(work), revision, FIXED_ENV,
+            record = game_ui_menu.run(ROOT, destination, Path(work), revision, env,
                                       args.mode, load, digest)
         elif args.mode == "window":
-            record = game_ui_status.windows(ROOT, destination, Path(work), revision, FIXED_ENV)
+            record = game_ui_status.windows(ROOT, destination, Path(work), revision, env)
         elif args.layout:
             record = game_ui_status.costs(ROOT, destination, Path(work), revision, FIXED_ENV,
                                           args.target, load, digest)
@@ -305,6 +310,7 @@ def main():
             record = costs_native(destination, revision, Path(work))
         else:
             record = costs_chrome(destination, revision, target, Path(work))
+        record.update(background_launch.display_metadata())
     write(destination / "summary.json", record)
     print(destination / "summary.json")
 

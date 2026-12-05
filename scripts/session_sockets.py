@@ -107,15 +107,15 @@ class Match:
         self.host = Log(directory / "host.jsonl")
         self.config = None
 
-    def process(self, command, stderr, stdout=None, *, append=False, env=None):
+    def process(self, command, stderr, stdout=None, *, append=False, env=None, own_session=True):
         with stderr.open("a" if append else "w") as errors:
             if stdout is None:
                 process = subprocess.Popen([str(x) for x in command], cwd=ROOT, stderr=errors,
-                                           stdout=errors, start_new_session=True, env=env)
+                                           stdout=errors, start_new_session=own_session, env=env)
             else:
                 with stdout.open("a" if append else "w") as output:
                     process = subprocess.Popen([str(x) for x in command], cwd=ROOT, stderr=errors,
-                                               stdout=output, start_new_session=True, env=env)
+                                               stdout=output, start_new_session=own_session, env=env)
         self.processes.append((process, stderr))
         return process
 

@@ -69,7 +69,8 @@ class WindowMatch(sockets.Match):
             env["THRUM_WINDOW_REPORT"] = str(path)
             self.windows[peer] = sockets.Log(path)
         # caffeinate is scoped to the complete proof, not another foreground app.
-        process = self.process([self.programs[sockets.MAC], *arguments], stderr, env=env)
+        process = self.process([self.programs[sockets.MAC], *arguments], stderr, env=env,
+                               own_session=not background_launch.display_metadata(env))
         self.launches[peer] = process.pid
         return process
 
@@ -121,7 +122,8 @@ class WindowMatch(sockets.Match):
                        peer.output / "control", peer.output / "page", peer.ticket,
                        self.config["bodies"], "seeded", "windowed"]
             peer.process = self.process(command, peer.output / "peer.stderr",
-                                        env=background_launch.environment())
+                                        env=background_launch.environment(),
+                                        own_session=not background_launch.display_metadata())
         else:
             capture = peer.output / "control" if self.capture else "-"
             peer.process = self.launch_native("client", ["window-client", peer.ticket, peer.log.path, capture],
@@ -198,7 +200,7 @@ def proof(target, scenario, output, motion):
         row["standalone"] = reference_motion(target, stage, evidence.parent / "standalone")
     evidence.parent.mkdir(parents=True, exist_ok=True)
     records = retain_records(evidence, match, peer) if output else match.output
-    summary = {**provenance, **row, "target": target, "scenario": scenario or "steady", "result": "pass",
+    summary = {**provenance, **background_launch.display_metadata(), **row, "target": target, "scenario": scenario or "steady", "result": "pass",
                "release_artifact_sha256": hashes, "raw_records": os.path.relpath(records, ROOT)}
     evidence.write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"result": "pass", "record": str(evidence)}))
