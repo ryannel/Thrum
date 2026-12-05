@@ -360,7 +360,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A fair bank grows over the ridge without bobbing (CLOUDS WP37): Not Started · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7): Not Started · [plan](PUDDLES/PLAN.md)
-- TRANSPORT's design: Design Ready for Review · [design](TRANSPORT/DESIGN.md) · [plan](TRANSPORT/PLAN.md)
+- A readdressed join ticket still checks the host's identity when packets from the previous client arrive late (TRANSPORT WP3): Not Started · [plan](TRANSPORT/PLAN.md)
 - Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 - GAME-SDK WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed: Blocked: Needs Dependency: Land a SESSION contract for owned prediction snapshots with exact comparison, and approve a test-tier placement for the SDK rehearsals. A planner adds it to the module that owns it
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): In Progress · [plan](ENVIRONMENT/PLAN.md)
@@ -492,7 +492,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 13 · Blocked: Needs Context |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | WP7 of 8 · Not Started |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
-| 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Design Ready for Review |
+| 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | WP3 of 3 · Not Started |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 5 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
