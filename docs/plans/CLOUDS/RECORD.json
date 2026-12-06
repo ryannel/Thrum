@@ -3806,6 +3806,32 @@
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
         "at": "2026-12-05T17:17:20Z"
+      },
+      "ready_for_review": {
+        "commit": "52bae0d9f9fb0d9d555cc326dbbad175ddcc0352",
+        "checked": "e32848b6809f89bffdd44b357cbda7d308acd5ae",
+        "at": "2026-12-06T05:04:11Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 530606,
+          "cached": 51107712,
+          "output": 78305,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 530606,
+          "cached": 51107712,
+          "output": 78305,
+          "turns": 2
+        }
       }
     }
   },
