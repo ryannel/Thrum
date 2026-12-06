@@ -137,7 +137,7 @@
     {
       "id": "WP2",
       "name": "The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "A host on Linux is held as SIM-2D holds the other three targets: every retained fold and checkpoint, equal. The recipe is as plain to run as a Fly.io or Docker Compose quick start: one folder, one file, one command, and a guide that names every setting. No reference game is named for a look, because nothing here is drawn.",
       "items": [
         {
@@ -147,8 +147,8 @@
           "target": "stand_in:linux-host",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/linux-review.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md"
         },
         {
           "id": "WP2.2",
@@ -159,8 +159,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/verification.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md"
         },
         {
           "id": "WP2.3",
@@ -173,15 +173,22 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/guide-review.md",
-          "verdict": "",
-          "review": "",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md",
           "ask": "From the delivered guide, cite the settings or passages an operator would use. Which address counts in direct and proxied operation? How does the proxy establish that address, collect the head by its deadline and cap concurrent upstream requests per client before forwarding? How is that cap set relative to the service's per-client limit, and where does the service enforce its per-client and total limits? What does a configured cross-origin lobby show for a readable busy answer, an early refusal without origin permission and a refused preflight? What do connected players see on host exit, orderly service stop, abrupt service death on a bare machine and abrupt service death in the container?"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The guide omits the 65,536-address limit that returns too_many_requests",
+          "item": "WP2.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP6",

@@ -224,7 +224,42 @@
     },
     "WP2": {
       "definitions": "491fcafc5eecc1054b328a691fbd6648fd2bf7496fb6399b069a3b589d4cc46e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2876182f10877924d47cd46a425aacb7c6d7a604",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "The guide omits the 65,536-address limit that returns too_many_requests",
+              "item": "WP2.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails its operator-guide item. Linux matched the retained simulation results, and all three Mac and Chrome players matched their hosts for 600 consecutive ticks and received the stopped reason. The guide omits a service-wide rate-accounting limit that can refuse even a client's first request.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 118523,
+            "cached": 4940160,
+            "output": 20370,
+            "turns": 1
+          },
+          "at": "2026-12-06T19:24:20Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Revise MATCH-HOSTING's design for its outstanding design review (.orchestrate/evidence/MATCH-HOSTING/design-review.md); ",
