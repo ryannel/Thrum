@@ -4,7 +4,7 @@
     {
       "id": "WP3",
       "name": "The mist in the hollow follows the dusk light on repeat runs",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22"

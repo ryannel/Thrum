@@ -101,6 +101,32 @@
         "by": "plan",
         "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable ne",
         "at": "2026-12-06T10:52:35Z"
+      },
+      "ready_for_review": {
+        "commit": "85983a02f22d2cec7fe475bdb17f58b5f24dd336",
+        "checked": "85983a02f22d2cec7fe475bdb17f58b5f24dd336",
+        "at": "2026-12-06T16:36:30Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 313494,
+          "cached": 90031104,
+          "output": 62947,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 313494,
+          "cached": 90031104,
+          "output": 62947,
+          "turns": 2
+        }
       }
     }
   },
