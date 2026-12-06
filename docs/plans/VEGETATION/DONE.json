@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",
@@ -18,34 +18,56 @@
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "mac-metal",
           "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md"
         },
         {
           "id": "WP1.2",
           "statement": "Orbit the near tree and understory stand in still air and a steady crosswind, then view them backlit.",
           "target": "chrome-webgpu",
           "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md"
         },
         {
           "id": "WP1.3",
           "statement": "On each target, the selected timing arm uses the crown representation that rendered every accepted fixed and realtime take (WP1.1 on Mac Metal, WP1.2 on hardware Chrome). Record: the stand checker matches the reserved capture-off geometry, cutout and off runs to the inspected WP4 delivery, build and plantings. It rejects a missing take receipt or a missing or mismatched runtime crown representation. It reports draws, coverage, overdraw, foliage, shadow and whole-frame costs and host load for the matched comparison, and fails on missing measurements or a breach of the stand\u2019s coverage or selected-arm timing limits.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json",
-          "verdict": "",
-          "review": "",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md",
           "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py stand --record .orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The backlit shoulder fir and rear rank lose crown depth on Metal",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "The backlit shoulder fir and rear rank lose crown depth on Chrome",
+          "item": "WP1.2",
+          "repeat": false
+        },
+        {
+          "name": "Missing Sun pass timings reduce the reported shadow cost and still pass",
+          "item": "WP1.3",
+          "repeat": false
+        },
+        {
+          "name": "A still-air receipt substitutes for a missing crosswind take",
+          "item": "WP1.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
