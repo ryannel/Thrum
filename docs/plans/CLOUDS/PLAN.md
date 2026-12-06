@@ -110,13 +110,17 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 Start from `build/session` at `29a66d4675a9`. Qualify the seed-39 fair 40 m owner and opposite noon holds on Metal and portable Chrome. Give WP38 the qualified commit, both playable builds and their held-view recipes. [Noon trial and revision limit](DESIGN.md#noon-light-on-the-retained-banks-wp41) · [Retained playable and recipes](../../../.orchestrate/evidence/CLOUDS/WP38/noon-relief/playable/README.md)
 
+## WP42 The cloud bank keeps its depth as dusk crosses the forest hollow
+
+Bring forward WP39’s low-Sun shaping and lighting for the upper bank on the forest ground-medium path. Try WP41’s qualified result first on the dusk passage. For proof, combine the CLOUDS candidate with a copy of the unmerged ENVIRONMENT checkpoint `build/environment-c6691ca5` at `79aba7dc5903` and replay its `examples/v1-game/routes/forest-day.json`. Give ENVIRONMENT the CLOUDS revision it can integrate directly, the combined playable revision used for proof, and the settings that select the cloud profile on both targets. [Low-Sun bank design](DESIGN.md#low-sun-bank-over-the-forest-hollow-wp42) · [Frozen route and target recipes](../../../.orchestrate/evidence/ENVIRONMENT/WP1/tempered-bank/record.sh)
+
 ## WP38 Banks, clearings and wisps keep their shape as the player turns and walks
 
 Integrate WP41’s qualified field, lighting and reconstruction with the current tree. On Metal and portable Chrome, replay the broken 40 m dense-current/production pair, the fair and broken pans at 2 m and 40 m, and the translating turn/cut/return in both weather states. Keep the first submitted frame and history receipt at each cut. Use Chrome takes free of overload and timestamp clamps. Refresh the affected keyed, work and GPU measurements on both targets, including lighting cost. Merge after all three WP38 items pass. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md) · [Replay recipes](../../../.orchestrate/evidence/CLOUDS/WP38/noon-relief/playable/README.md)
 
 ## WP39 Sunlight picks out crowns, rims and sheltered cores over the valley
 
-Carry WP41’s noon lighting on the WP38-qualified field through low Sun and sunset. Noon opens the integrated daylight replay. WP39 owns the 10° hold, descent, terrain response and shared optical-path inspection. Deliver the same playable passage on both targets.
+Carry WP41’s noon lighting and WP42’s low-Sun result through the full fair and broken daylight replay on the WP38-qualified field. WP39 owns the 10° hold, descent, terrain response and shared optical-path inspection. Deliver the same playable passage on both targets.
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 

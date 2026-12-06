@@ -7,7 +7,8 @@
       "status": "blocked",
       "depends_on": [
         "CLOUDS:WP16",
-        "ATMOSPHERE:WP22"
+        "ATMOSPHERE:WP22",
+        "CLOUDS:WP42"
       ],
       "quality_bar": "At normal size and playback speed, the changing light, clouds and low mist on the proving ground are plausible together at the quality of a shipped high-end game. Red Dead Redemption 2's mountain weather illustrates that level of quality. Its images are diagnostic.",
       "items": [

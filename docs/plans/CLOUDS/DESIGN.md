@@ -1441,6 +1441,12 @@ At the opposite upper-left overhang, follow dense-current view extinction from t
 
 Judge the revised playable in both holds on both targets. If the held scenes still fail, retain the best local playable and report the first visible giveaway and the stage at which it appears. WP38 owns the full replay matrix and the combined runtime merge. WP39 owns the rest of the day.
 
+#### Low-Sun bank over the forest hollow (WP42)
+
+The retained forest-ground selection follows the local sky extent with a ground medium attached. Its upper bank still shows nearly parallel underside contours after the hollow enters shade. WP41 exercises the heaped field at noon. Check how its qualified profile and light response carry through the forest path with the route, exposure, weather progression and ground medium fixed. [Paired dusk observations](../../../.orchestrate/evidence/ENVIRONMENT/WP1/tempered-bank/visual-assessment.md)
+
+If the bank still flattens, follow an exposed fringe and the neighbouring shaded body through the existing view extinction, cloud light before air, and final display. Where the contours already occur in optical mass, shape the shared profile so the view and Sun see the same irregular, connected volume thinning at its fringe. Where optical mass shows depth, use the local Sun path and thickness-dependent sky fill to preserve it as direct light falls away. Reuse the occupied-field sampling and shared Sun product described above. The forest ground medium continues to receive the same committed weather and light. WP42 delivers this renderer/profile result to ENVIRONMENT for the frozen route. WP39 qualifies the wider range of bearings, weather and solar elevations.
+
 #### Fair-weather renderer repair (WP28 and WP29)
 
 Keep seed 39, the replay cameras and the published field semantics. Apply the written forest-valley inspection to the current sky. The four November pans record an earlier decision. The merged source at `b7da1313a` has review fixes for placed

@@ -2262,6 +2262,36 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP42",
+      "name": "The cloud bank keeps its depth as dusk crosses the forest hollow",
+      "status": "not_started",
+      "quality_bar": "At 1280×720 and recorded speed, the upper cloud, ground light and mist in the hollow read together as one plausible mountain evening at shipped high-end game quality. Red Dead Redemption 2's mountain weather and the earlier route captures are diagnostic references.",
+      "items": [
+        {
+          "id": "WP42.1",
+          "statement": "On Mac Metal the forest ground-medium path shows a transmitting cloud fringe and a shaded body with visible depth as the bank loses direct light.",
+          "inspect": "Do the cloud, ground light and hollow mist read as one plausible mountain evening? Independently run the playable CLOUDS renderer/profile checkpoint with the frozen ENVIRONMENT WP1 forest-day route and forest-ground selection. Watch the unmarked 1280×720 T2 realtime dusk passage at recorded speed. (1) In the last direct light, does light pass through the thin fringe while the thicker body stays shaded? (2) Across adjacent actual submissions into blue hour, does the bank retain depth without repeated parallel contours flattening its underside? The earlier Metal take showed the bands at ticks 273–293. Use fixed ticks 225, 238, 246, 275 and 282 to locate a giveaway. Record the whole-scene verdict, playable revisions, launch settings and timestamped take.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP42.2",
+          "statement": "On hardware Chrome WebGPU the forest ground-medium path shows a transmitting cloud fringe and a shaded body with visible depth as the bank loses direct light.",
+          "inspect": "Do the cloud, ground light and hollow mist read as one plausible mountain evening? Independently run the playable CLOUDS renderer/profile checkpoint with the frozen ENVIRONMENT WP1 forest-day route and forest-ground selection. Watch the unmarked 1280×720 T2 realtime dusk passage at recorded speed. (1) In the last direct light, does light pass through the thin fringe while the thicker body stays shaded? (2) Across adjacent actual submissions into blue hour, does the bank retain depth without repeated parallel contours flattening its underside? The earlier Chrome take showed the bands at ticks 265–297. Use fixed ticks 225, 238, 246, 275 and 282 to locate a giveaway. Record the whole-scene verdict, playable revisions, launch settings and timestamped take.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
       "status": "not_started",
