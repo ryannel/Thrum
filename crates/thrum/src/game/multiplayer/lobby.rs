@@ -363,7 +363,7 @@ impl TestGame {
     pub(in crate::game) fn return_to_solo_lobby(&mut self) {
         self.match_screen = None;
         self.screen.player = self.players().iter().next();
-        self.screen.match_saves = Default::default();
+        self.screen.match_saves = crate::save::params::ScreenSaveAccess::default();
         self.screen.set_value(Panel::default());
         #[cfg(feature = "dev")]
         {

@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use thrum_core::sim::RuleSetIdentity;
 use thrum_network::session::{ClientState, Host, Settings};
 use thrum_transport::memory::{Conditioner, Memory};
@@ -46,7 +48,7 @@ fn the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay() {
             peer,
             0,
         )),
-        ordered: Default::default(),
+        ordered: VecDeque::new(),
         returning: None,
         retry_at: 0,
     };

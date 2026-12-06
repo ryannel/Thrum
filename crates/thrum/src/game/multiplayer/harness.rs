@@ -480,6 +480,7 @@ impl TestMatch {
     ///     table.spawn((Transform2d::at(1, 2),))
     /// }
     /// ```
+    #[expect(clippy::needless_pass_by_value, reason = "matches TestGame::spawn")]
     pub fn spawn(&mut self, bundle: impl crate::Spawn + Clone) -> Result<crate::Entity> {
         self.edit_table(|game| game.spawn(bundle.clone()))
     }
@@ -500,7 +501,7 @@ impl TestMatch {
         entity: crate::Entity,
         value: T,
     ) -> Result {
-        self.edit_table(|game| game.set(entity, value.clone()))
+        self.edit_table(|game| game.set(entity, value))
     }
 
     /// Run a copy of the same rule on every connected machine between ticks.
@@ -512,6 +513,7 @@ impl TestMatch {
     /// use thrum::prelude::*;
     /// fn apply(table: &mut TestMatch) -> Result<u32> { table.run(|| 3) }
     /// ```
+    #[expect(clippy::needless_pass_by_value, reason = "matches TestGame::run")]
     pub fn run<M, O: Send + 'static>(
         &mut self,
         rule: impl crate::rule::RuleFunction<M, O> + Clone,

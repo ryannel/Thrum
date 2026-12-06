@@ -93,6 +93,10 @@ struct EditRate(u32);
 #[derive(Resource, Default)]
 struct EditTotal(u32);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
 fn accumulate(rate: Res<'_, EditRate>, mut total: ResMut<'_, EditTotal>) {
     total.0 += rate.0;
 }
@@ -110,10 +114,6 @@ fn edited_game() -> Game {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "the named rehearsal records its readback"
-)]
 fn table_edits_share_one_boundary_with_a_delayed_peer() {
     let mut table = TestMatch::fixture(edited_game).unwrap();
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();

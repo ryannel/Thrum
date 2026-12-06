@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use thrum_network::session::{ClientState, Controls, Host, PredictionEvent, SessionError};
 
-use super::{MatchScreen, Result, world::MatchWorld};
+use super::{MatchScreen, Result, SessionState, world::MatchWorld};
 use crate::{
     Error, TestGame,
     input::frame::session::{Sample, Wire, controls},
@@ -88,7 +88,6 @@ pub(super) fn advance_replica(
         replica.state(),
         ClientState::Playing | ClientState::Behind | ClientState::Ended(..)
     );
-    use super::SessionState;
     let status = match replica.state() {
         ClientState::Refused(reason) => SessionState::Closed {
             reason: super::lobby::refusal_message(*reason).into(),

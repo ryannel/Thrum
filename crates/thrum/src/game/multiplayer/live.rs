@@ -172,7 +172,7 @@ impl RunningGame {
     ) -> Result<Self> {
         let link = guest_link(&ticket.carrier)?;
         game.save_session_home(mode_identity(identity, ticket.windowed))?;
-        Self::join_link(game, identity, ticket, link, 0)
+        Ok(Self::join_link(game, identity, ticket, link, 0))
     }
 
     #[cfg(feature = "play")]
@@ -182,7 +182,7 @@ impl RunningGame {
         ticket: &MatchTicket,
         link: thrum_transport::Link,
         now: u64,
-    ) -> Result<Self> {
+    ) -> Self {
         let mode = if ticket.windowed { "listen" } else { "serve" };
         game.screen.session.last_ticket = Some(format!("{mode}/{}", ticket.carrier));
         let world = MatchWorld::new(
@@ -194,13 +194,13 @@ impl RunningGame {
             },
         );
         let session = super::prediction::connect(world, link, now);
-        Ok(Self::Guest(Box::new(Guest {
+        Self::Guest(Box::new(Guest {
             session: Some(session),
             ticket: ticket.carrier.clone(),
             ordered: VecDeque::new(),
             returning: None,
             retry_at: 0,
-        })))
+        }))
     }
 
     pub(in crate::game) fn advance_match(&mut self, now: Duration) -> Result<Option<u32>> {

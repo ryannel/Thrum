@@ -38,7 +38,7 @@ impl RunningGame {
                 self.return_home(now)?;
                 if let Some(identity) = self.screen.session.identity {
                     self.save_session_home(mode_identity(identity, ticket.windowed))?;
-                    *self = Self::join_link(self.take_solo(), identity, &ticket, link, now)?;
+                    *self = Self::join_link(self.take_solo(), identity, &ticket, link, now);
                 }
             }
             Err(error) => {
