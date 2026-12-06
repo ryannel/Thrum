@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "f008079f32f55a0912e5d88224eb1c5703ca75e4",
-          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -69,6 +69,33 @@
             "turns": 1
           },
           "at": "2026-12-06T01:52:02Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f93ca8e8b1464556f46e0d959d0eff7f32b6befc",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass"
+          },
+          "summary": "WP1 passes all three items. At walking distance on Metal and hardware Chrome, grazing light picks out loose litter between the seated boulder and forked deadwood. The publisher also refused all three invalid replacements and each damaged retained store, keeping both targets on a readable pin.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 147240,
+            "cached": 14793728,
+            "output": 26154,
+            "turns": 1
+          },
+          "at": "2026-12-06T05:07:43Z"
         }
       ],
       "authorised": {
@@ -101,6 +128,13 @@
           "output": 208869,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f93ca8e8b1464556f46e0d959d0eff7f32b6befc",
+        "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md",
+        "checked": "3e7215e4cb0672fd83ebaca3f3aa1b5a9e973b22",
+        "at": "2026-12-06T05:07:43Z"
       }
     },
     "WP2": {
