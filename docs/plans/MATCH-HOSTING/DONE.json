@@ -191,7 +191,7 @@
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Run the operator guide\u2019s HTTPS proxy configuration and the Linux recipe locally. With the service total set to three and the proxy allowance to two per client, one client holds two forwarded requests open. While the proxy is handling two additional requests from that client and the original requests remain held, a friend resolves a live code. Both excess responses come from the proxy and name busy. The peak forwarded for the first client is two. With three admitted requests held by distinct clients, the next resolve receives the service\u2019s early busy response. Once the slots are released, the same resolve gets the original ticket. Record: the proxy configuration, client address counts, upstream admissions and responses from each side of the proxy.",
+          "statement": "Through the guide\u2019s HTTPS proxy and local Linux recipe, use resolve requests with the configured game Origin after a successful preflight. With a service total of three and a proxy allowance of two per client, one client holds two forwarded requests open. A friend gets the original ticket while both held requests and two excess requests from that client are still pending. The first client peaks at two upstream requests. Both excess requests receive the proxy\u2019s HTTP 503 with JSON reason busy and Access-Control-Allow-Origin matching the game origin. With three admitted requests held by distinct clients, a client with room receives the service\u2019s early HTTP 503 with JSON reason busy through the same proxy. Its client-facing response has no Access-Control-Allow-Origin header. After release the same resolve gets the original ticket. Record: the configuration, client address counts, upstream admissions and the status, headers and body on each responding side.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP6/check.py proxy-admission",
           "target": "stand_in:linux-host",
           "builder_result": "open",
@@ -220,6 +220,22 @@
           "statement": "At a limit of one match, a native client joins the proof host started by the local Google Cloud stand-in. Kill the service and start a fresh service process while the host and stand-in keep running. The connected client exchanges match traffic across the restart, the original code resolves to the same pinned ticket, and a new create receives full. When the host ends, its code receives no-such-match, the instance is released and a new create succeeds. Record: the selected zone, instance and host identities, client and host tick digests across the restart, resolves, capacity and final instance inventory.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py surviving-match",
           "ask": "Which process owns the host\u2019s input during the restart, which private record restores the invite, and which local endpoints received the adapter\u2019s requests?",
+          "target": "stand_in:google-cloud",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "At a one-match limit, the local stand-in accepts an insert and withholds its reply. Kill the service before it records the operation or issues an invite. Start a fresh service on the same directory with the insert still unresolved. A second create returns full. The stand-in\u2019s request history identifies one allocation in the original zone, with the original instance name and request ID on any retry. Let the original start wait expire and the insert finish with an instance. While deletion is pending, a create still returns full. Once the stand-in confirms deletion, its inventory is empty and the next create succeeds. Record: the admission results, operation history and inventory at each transition.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py pending-allocation",
+          "target": "stand_in:google-cloud",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "At a one-match limit, resolve an issued code to its pinned ticket, then kill the service. While it is down, let the proof host reach its longest time and exit. Keep the supervisor, its first report and the running instance available. Start a fresh service on the same directory. With instance deletion held pending, the first resolve of the old code returns the existing no-such-match refusal (HTTP 404 with JSON reason no_such_match) and a create returns full. After the stand-in confirms deletion, its inventory is empty and a new create succeeds. Record: the supervisor\u2019s status for the original host, the instance inventory and both service outcomes.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py ended-during-restart",
           "target": "stand_in:google-cloud",
           "builder_result": "open",
           "evidence": ""

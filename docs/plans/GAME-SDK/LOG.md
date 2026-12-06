@@ -1553,3 +1553,5 @@
 - 2026-12-05 WP5 builder unblock at `152d30ef68ab`. R6 takes the game factory for both match starts so each world registers its own mutable callbacks, as the checkpoint's seat rehearsal does. WP5.10–WP5.12 now name a driver to track under `scripts/`. The shared evidence directory holds its output.
 
 - 2026-12-05 WP5 now depends on SESSION WP10 for the complete owned controller snapshot used by both the live guest and TestMatch. WP5.13 approves main-tier admission for the multiplayer/dev library tests and the corresponding guard version change. The named CPU rehearsals and the three-process acceptance proofs keep their existing entry points.
+
+- 2026-12-06 [MATCH-HOSTING design review](../../../.orchestrate/evidence/MATCH-HOSTING/design-review.md), Must Fix 3. The hosted lobby design identifies the proxy’s readable per-client refusal as `busy` and the service’s unreadable early refusal as the unreachable-service message. MATCH-HOSTING WP6.1 checks the headers on the configured proxy.

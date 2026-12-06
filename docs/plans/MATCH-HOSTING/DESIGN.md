@@ -298,7 +298,8 @@ default, and refuses with its own reason:
   client's excess requests. When admitted requests from several clients fill the total, the service
   immediately refuses a new connection as busy, including one forwarded for a client with room in its
   allowance. This early refusal carries no origin permission. The proxy passes service responses through
-  with their existing origin permissions.
+  with their existing origin permissions. WP6 checks the client-facing HTTPS headers for the configured
+  game origin on both the proxy's own busy response and the service's early busy response.
 
 So no client chooses the address it is counted against in either form. What stays uncovered is said plainly:
 strangers at many addresses, each inside every limit, can still fill the machine's matches. Accounts are the
@@ -363,26 +364,31 @@ at create time. The operator maps the client address established by mechanism 5 
 default zone for an unmapped address. Two fixture localities can therefore exercise different placement
 decisions on this Mac. Round-trip time and reachability from other networks need the hosted run.
 
-The launcher reserves one place before requesting an instance in the chosen zone. Google Cloud Compute
-Engine models instance creation and deletion as zonal operations. Retry an uncertain allocation with the same
-instance name and request ID. Keep its place reserved until the outcome and any cleanup are known. Poll an
-outstanding operation within the configured start wait. On expiry refuse the create and reconcile the
-allocation. Operation completion and host readiness are separate events.
+Before sending an insert, the launcher durably reserves one place with the zone, instance name, request ID
+and start deadline. Compute Engine represents inserts and deletes as zonal operations. Save the operation
+identity when it arrives. After a lost reply or service restart, poll the known operation or reconcile the
+uncertain insert using the reserved identity and the same request ID. The pending launch counts toward the
+match limit throughout recovery. If its original start deadline expires, the service refuses the launch,
+cleans up any instance the insert produced and releases the place once it confirms the insert has settled
+and the instance is absent. Operation completion and host readiness are separate events.
 [Compute Engine insert](https://docs.cloud.google.com/compute/docs/reference/rest/v1/instances/insert) ·
 [zonal operation](https://docs.cloud.google.com/compute/docs/reference/rest/v1/zoneOperations/get).
 
 An independent supervisor on the instance starts the game under mechanism 2, owns its standard input, drains
-its output and makes its first report available privately to the launcher. Instance inspection supplies the
+its output and makes its first report available privately to the launcher. The supervisor also answers
+a private status query for that launch. It observes its own child and retains the child's exit status for
+the lifetime of the instance, including exits while the service was down. Instance inspection supplies the
 reachable address. Before answering create, the service checks the reported rule set and re-addresses the
 ticket with its hash intact. Players then talk directly to that host.
 
 In this mode the service owns a private, restartable directory of launch reservations and live invite
-mappings. Record the reservation and stable instance identity before requesting a host and the checked
-ticket before giving out the code. Google Cloud’s instance inventory and the supervisor’s host report tell
-the service which entries still live. On restart it reconciles them before admitting new creates. A live
-match retains its code and counts against capacity. A dead host retires its code, and its allocated place
-is reusable after the instance is released. The directory holds no game saves, seat tokens or private
-certificate keys. A service restart leaves the supervisor running. The host still enforces the empty and
+mappings. Save the code and checked ticket before giving them to the creator. On restart, count the saved
+reservations before admitting creates. Restore a saved invite for resolution only after the instance inventory
+and its supervisor confirm that the original host is still running. While its status is unknown, withhold
+the ticket and keep the place reserved. A surviving host keeps its code and pinned ticket. If the supervisor
+reports that the host exited, retire its code immediately. Resolve then returns the existing no-such-match refusal (JSON reason `no_such_match`).
+The place becomes reusable once the launcher confirms instance release. The directory holds no game saves,
+seat tokens or private certificate keys. A service restart leaves the supervisor running. The host still enforces the empty and
 longest times. The independent supervisor handles a host that ignores its stop.
 
 WP7 runs the adapter against a loopback Compute Engine stand-in using fixture project and zone identifiers.
@@ -498,7 +504,9 @@ an operator can size a machine from. Nothing here is a budget.
   a busy service, reads no word, and joins on its next try.
 - **Linux**: the retained values, then a match of a Linux host with Mac and Chrome players, run from the
   operator's package in a folder outside the checkout.
-- **Local Google Cloud launcher**: the adapter’s requests and refusals against the stand-in, then the original invite, pinned ticket, live client and released allocation across a service restart.
+- **Local Google Cloud launcher** tests use the stand-in to distinguish three restarts at a one-match limit.
+  An accepted insert with a lost reply holds the place through expiry and cleanup. An occupied host keeps
+  its client and ticket. A host that exits during downtime loses its code even while its instance is running.
 - **The stranger**: a reviewer's question on what each bound covers, in WP1.
 - **Cost**: tripwire records.
 

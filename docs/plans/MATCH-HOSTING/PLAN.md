@@ -58,15 +58,19 @@ the item. The package's layout is [the design's](DESIGN.md#6-the-recipe-the-oper
 ## WP6 A friend can resolve an invite through the operator’s HTTPS proxy on this Mac while another client is at its limit
 
 WP2 supplies the guide’s admission rules and the Linux recipe. WP6 supplies a runnable configuration for
-a real HTTPS proxy that follows those rules, with a test certificate trusted by the local clients. WP1’s proxy test double and service tests supply the
-comparison. Keep the public-network run in WP4.
+a real HTTPS proxy that follows those rules, with a test certificate trusted by the local clients. Read
+the headers at the HTTPS client to establish which busy response the configured game origin can read.
+WP1’s proxy test double and service tests supply the comparison. Keep the public-network run in WP4.
 
 ## WP7 A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud
 
 The current launcher owns a child in `crates/thrum-matches/src/launcher.rs`. The independent process that
 keeps the host alive and the Google Cloud adapter meet at the boundary in
 [mechanism 7](DESIGN.md#7-the-google-cloud-launcher-on-this-mac). The stand-in owns the simulated instances
-and runs the proof host. Give the adapter only loopback endpoints and fixture identifiers.
+and runs the proof host. Give the adapter only loopback endpoints and fixture identifiers. At a limit of
+one, recover the service with an insert pending, with an occupied host still playing, and with an issued
+invite whose host exited during downtime. Keep instance release under the stand-in’s control so a create
+can observe when the place becomes reusable.
 
 ## WP3 A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link
 

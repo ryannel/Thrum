@@ -4008,8 +4008,10 @@ hosts:
   a failed request and no word, and a refused preflight does the same before the request is ever sent. So
   the Chrome build's lobby is never promised the busy word, and shows this line where a Mac or the
   simulator, which read every refusal's word, show the line for busy. Both say to try again shortly.
-  Where the page can read the word, as when the service refuses one client's request after answering
-  its preflight, the Chrome lobby shows the line for busy as the others do.
+  After a successful preflight, the operator’s HTTPS proxy gives the configured game origin permission
+  to read its own per-client refusal. Chrome reads `busy` and the lobby shows its busy line. When the
+  service reaches its total limit, the proxy forwards the early refusal without origin permission and
+  the same lobby shows the unreachable-service line.
 - **Join.** A code reaches the join screen as a ticket does: by a link that opened the game, a launch
   argument or a paste, through [GAME-UI's text drop](../GAME-UI/DESIGN.md#9-text-drops-and-the-clipboard).
   The game asks the service for the code's ticket and joins by it. A code for a match of another build of
