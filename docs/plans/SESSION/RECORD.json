@@ -1344,7 +1344,34 @@
     },
     "WP10": {
       "definitions": "d9979046497fc452c3a217dd0823279731095bb342de7efe77566d1fd5a6d326",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "7d31ec31f60256eb2d07801f63c0a5f106a066a3",
+          "review": ".orchestrate/evidence/SESSION/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass"
+          },
+          "summary": "WP10 passes both items. A resource change corrected a stationary character at the tick of the change, and replay reached the independently calculated position at the original horizon. The existing crowd guard found identical authority digests and replica publication records with prediction enabled and disabled.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 79611,
+            "cached": 2597248,
+            "output": 9664,
+            "turns": 1
+          },
+          "at": "2026-12-06T01:41:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner (5 Dec) released every hold: \"Let's get everything out of held, now's the time to get stuff done.\" GAME-SDK WP5 (c",
@@ -1373,6 +1400,13 @@
           "output": 35505,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "7d31ec31f60256eb2d07801f63c0a5f106a066a3",
+        "review": ".orchestrate/evidence/SESSION/WP10-review.md",
+        "checked": "48c237a1857bff0bfbdc879fab814a4fe058c21b",
+        "at": "2026-12-06T01:41:32Z"
       }
     }
   },

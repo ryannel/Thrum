@@ -892,7 +892,7 @@
     {
       "id": "WP10",
       "name": "A change to what a stationary character reads corrects its predicted steps",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The prediction-enabled client detects a change in a declared read at the same tick as an exact comparison of the complete values. Replaying from that tick produces the same endpoint as the authoritative rule.",
       "items": [
         {
@@ -903,8 +903,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SESSION/WP10/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SESSION/WP10-review.md"
         },
         {
           "id": "WP10.2",
@@ -913,8 +913,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SESSION/WP10/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SESSION/WP10-review.md"
         }
       ],
       "failed_reviews": 0,
