@@ -415,3 +415,10 @@
   shelf out, and admits it when the supplying stores wet it. The prepared index still
   reuses its membership through camera motion.
   [Metal controls and retained proofs](../../../.orchestrate/evidence/PUDDLES/WP7/review-2/README.md)
+
+- 2026-12-06 WP7 mixed-body review repair. Mirror ranking uses the fine hollows bed inside its
+  rectangles and the coarse bed outside them for every receiver. On Metal, raising the fine ridge
+  gives the only view to the foreground puddle whether the hidden lake is present or absent.
+  Lowering the ridge returns the view to the larger lake, even with a coarse ridge underneath the
+  fine bed. The ranking still estimates authored-bed visibility from equal-area screen rays.
+  [Metal controls and carried proofs](../../../.orchestrate/evidence/PUDDLES/WP7/review-3/README.md)
