@@ -18,7 +18,22 @@ pub(in crate::game::multiplayer) struct Arrivals(pub(in crate::game::multiplayer
 #[derive(Command)]
 struct DeliveryProbe;
 
-fn delivery_probe(mut ui: Ui<'_>, mut outbox: Outbox<'_>, mut refused: Screen<'_, bool>) {
+fn delivery_probe(
+    mut ui: Ui<'_>,
+    mut session: Session<'_>,
+    mut outbox: Outbox<'_>,
+    mut refused: Screen<'_, bool>,
+) {
+    if let SessionState::Closed { reason } = session.state() {
+        ui.text(reason.as_str());
+        if ui.button("Return to lobby").clicked() {
+            session.leave();
+        }
+    } else if let Some(ticket) = session.dropped_ticket() {
+        session.join(ticket);
+    } else if session.can_host() && ui.button("Host a match").clicked() {
+        session.host();
+    }
     if ui.button("Send command").clicked() {
         *refused = outbox.send(DeliveryProbe) == Delivery::Closed;
     }

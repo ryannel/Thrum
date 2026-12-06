@@ -4,7 +4,7 @@ use thrum_transport::memory::{Conditioner, Memory};
 
 use super::{Guest, MatchWorld, Profile, Role, Wire, drive};
 use crate::{
-    game::multiplayer::{SessionState, prediction, tests::seats::two_seats},
+    game::multiplayer::{prediction, tests::seats::two_seats},
     prelude::*,
 };
 
@@ -98,14 +98,11 @@ fn the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay() {
         pulse(&mut guest, &mut host, &mut memory);
     }
     let screen = &guest.session().world().game.screen;
-    assert!(
-        matches!(&screen.session.state, SessionState::Closed { reason }
-        if reason == "The host ended the match.")
-    );
     assert!(screen.outbox_closed);
     assert!(screen.outbox.borrow().is_empty());
     let game = &mut guest.session.as_mut().unwrap().world_mut().game;
     game.screen().click("Send command").unwrap();
+    assert!(game.screen().has_text("The host ended the match."));
     assert!(game.screen().has_text("Command closed"));
     assert!(game.screen.outbox.borrow().is_empty());
 }
