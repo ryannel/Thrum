@@ -79,6 +79,9 @@ if test -n "${FIXTURE_PRODUCTS-}"; then
     chmod +x "$unit/out/it-0123456789abcdef"
   fi
 fi
+if test -n "${FIXTURE_CACHE_DRIVER-}"; then
+  exec "$FIXTURE_PYTHON" "$FIXTURE_CACHE_DRIVER"
+fi
 if test -n "${FIXTURE_READY-}"; then
   : > "$FIXTURE_READY"
   while ! test -f "$FIXTURE_RELEASE"; do sleep 0.03; done
@@ -108,7 +111,7 @@ fi
     def git(self, *args, root=None):
         return subprocess.check_output(["git", *args], cwd=root or self.root, env=self.env, text=True).strip()
 
-    def run_check(self, *, root=None, cargo_layout=False, river_products=None, cache_directory=None, **env):
+    def check_command(self, *, cargo_layout=False, river_products=None, cache_directory=None):
         runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
                   " v.FREE_FLOOR = v.BUILD_HEADROOM = 0;"
                   " v.CAP = int(v.os.environ.get('FIXTURE_CAP', v.CAP));")
@@ -118,8 +121,11 @@ fi
             runner += f" v.LEGACY_RIVER_PRODUCTS = {river_products!r};"
         if cache_directory is not None:
             runner += f" v.CACHE_DIRECTORY = {cache_directory!r};"
-        return subprocess.run([sys.executable, "-c", runner + " sys.exit(v.check())",
-                               str(Path(verify.__file__).parent)],
+        return [sys.executable, "-c", runner + " sys.exit(v.check())", str(Path(verify.__file__).parent)]
+
+    def run_check(self, *, root=None, cargo_layout=False, river_products=None, cache_directory=None, **env):
+        return subprocess.run(self.check_command(cargo_layout=cargo_layout, river_products=river_products,
+                                                 cache_directory=cache_directory),
                               cwd=root or self.root, text=True,
                               capture_output=True, env=self.env | env, timeout=FIXTURE_TIMEOUT)
 
@@ -133,6 +139,65 @@ fi
         self.assert_check(self.run_check(), 0, f"check cwd={self.checkout}", f"merge capacity {directory}")
         self.assert_check(self.run_check(THRUM_MERGE_CACHE="0"), 0, f"check cwd={self.root}",
                           f"merge capacity {directory}")
+
+    def test_detached_worker_keeps_cache_checkout_after_driver_loss(self):
+        scratch = self.root.parent
+        worker, driver, release, events = (scratch / name for name in ("worker", "driver", "release", "events"))
+        worker.write_text("""import json, os, time
+from pathlib import Path
+def mark(event):
+ with Path(os.environ["FIXTURE_EVENTS"]).open("a") as stream:
+  stream.write(json.dumps([event, time.monotonic(), os.getpid(), os.getcwd()]) + "\\n")
+mark("worker-start")
+while not Path(os.environ["FIXTURE_RELEASE"]).exists():
+ time.sleep(.01)
+mark("worker-exit")
+""")
+        driver.write_text("""import os, signal, subprocess, sys
+fd = int(os.environ["THRUM_MERGE_CACHE_FD"])
+assert os.path.samestat(os.fstat(fd), os.stat(os.environ["THRUM_MERGE_CACHE_LEASE"]))
+subprocess.Popen([sys.executable, os.environ["FIXTURE_CACHE_WORKER"]], pass_fds=(fd,),
+                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+os.kill(os.getppid(), signal.SIGKILL)
+""")
+        first = subprocess.Popen(self.check_command(), cwd=self.root, env=self.env | {
+            "FIXTURE_CACHE_DRIVER": str(driver), "FIXTURE_CACHE_WORKER": str(worker),
+            "FIXTURE_PYTHON": sys.executable, "FIXTURE_RELEASE": str(release), "FIXTURE_EVENTS": str(events),
+        }, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            stdout, stderr = first.communicate(timeout=FIXTURE_TIMEOUT)
+            self.assertEqual(-signal.SIGKILL, first.returncode, stdout + stderr)
+            limit = time.monotonic() + FIXTURE_TIMEOUT
+            while not events.exists():
+                self.assertLess(time.monotonic(), limit)
+                time.sleep(.01)
+            (self.root / "input").write_text("new candidate\n")
+            self.git("commit", "-qam", "contender")
+            self.assert_check(self.run_check(), 0, "(busy)", f"check cwd={self.root}")
+            self.assertEqual(self.git("rev-parse", "HEAD", root=self.checkout), self.base)
+            during = [json.loads(row) for row in events.read_text().splitlines()]
+            self.assertEqual([row[0] for row in during], ["worker-start"])
+            self.assertEqual(Path(during[0][3]), self.checkout)
+            release.touch()
+            with (self.cache / "lock").open("rb") as lease:
+                while True:
+                    try:
+                        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        self.assertLess(time.monotonic(), limit)
+                        time.sleep(.01)
+            reused = self.run_check()
+            self.assert_check(reused, 0, "reset (interrupted check or maintenance)", f"check cwd={self.checkout}")
+            self.assertEqual(self.git("rev-parse", "HEAD", root=self.checkout), self.git("rev-parse", "HEAD"))
+            final = [json.loads(row) for row in events.read_text().splitlines()]
+            self.assertEqual([row[0] for row in final], ["worker-start", "worker-exit"])
+            print(f"cache checkout driver loss: {final}, reset completed at {time.monotonic()}", flush=True)
+        finally:
+            release.touch()
+            if first.poll() is None:
+                first.kill()
+                first.communicate(timeout=FIXTURE_TIMEOUT)
 
     def test_old_cache_maintenance_leaves_new_test_outputs(self):
         relative = Path("target/debug/build/common/0123456789abcdef")

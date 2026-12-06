@@ -228,9 +228,9 @@ def run(command, label=COMMAND):
         with contextlib.suppress(FileExistsError):
             (archive / "opened").touch(exist_ok=False)
         record = start_record(root)
-        record["started_s"] = began
         record["command"] = label
         record["admission"] = archive_admission_info()
+        record["started_s"] = record["admission"].get("asked_s", began)
         directory = archive / f".{record['id']}.partial"
         directory.mkdir()
         write_json(directory / "record.json", record)

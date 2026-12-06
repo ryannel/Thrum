@@ -134,20 +134,26 @@ def relocate_legacy_rivers(root):
     return True
 
 
+def ignored_output(root, common, path):
+    """WP15 exclusions shared by cache equivalence and queued caller identity."""
+    full = root / path
+    if path.parts[0] in ("target", "tmp") and not (root / path.parts[0]).is_symlink():
+        return True
+    if "__pycache__" in path.parts and not full.is_symlink():
+        return True
+    return (path == Path(".orchestrate/evidence") and full.is_symlink()
+            and full.resolve() == common / "orchestrate/evidence")
+
+
 def revision(root, common, *, relocate_water=False):
     entries = git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z",
                   "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none")
-    evidence = root / ".orchestrate/evidence"
     legacy = False
     for entry in filter(None, entries.split(b"\0")):
         if not entry.startswith(b"!! "):
             raise Unavailable("staged, unstaged or untracked caller changes")
         path = Path(os.fsdecode(entry[3:]))
-        if path.parts[0] in ("target", "tmp") and not (root / path.parts[0]).is_symlink():
-            continue
-        if "__pycache__" in path.parts and not (root / path).is_symlink():
-            continue
-        if path == Path(".orchestrate/evidence") and evidence.is_symlink() and evidence.resolve() == common / "orchestrate/evidence":
+        if ignored_output(root, common, path):
             continue
         if relocate_water and path == LEGACY_WATER_TARGET:
             legacy = True
@@ -525,7 +531,9 @@ def cached_check(root, env, common):
         # next caller still cannot clean up while the check is running.
         if MERGE_BUILD_OVERLAP:
             env["THRUM_MERGE_BUILD_OVERLAP"] = "1"
-        child = subprocess.Popen(COMMAND, cwd=checkout, env=verification_environment(checkout, env),
+        cache_env = env | {"THRUM_MERGE_CACHE_FD": str(lease.fileno()),
+                           "THRUM_MERGE_CACHE_LEASE": str(cache / "lock")}
+        child = subprocess.Popen(COMMAND, cwd=checkout, env=verification_environment(checkout, cache_env),
                                  pass_fds=lease_fds)
         try:
             status = child.wait()

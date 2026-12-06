@@ -235,11 +235,14 @@ merge doesn't wait for any of them.
 `cargo test -p <package> --test it <file>::` also runs one file's tests, but in one process on several threads,
 not side by side as the check runs them.
 
-On this Mac, broad `./dev check` and `./dev check-all` commands share one FIFO admission slot
-before Cargo bootstrap and cache selection. The slot stays owned until delegated tests finish.
-Waiting is recorded separately from execution and does not consume a test's runtime limit. Focused
-replays keep their existing scheduling. A checkout changed while waiting is not checked as its
-earlier candidate; the command returns an unjudged result so its caller can submit the current work.
+On this Mac, broad `./dev check` and `./dev check-all` commands queue in arrival order within each
+caller worktree, before Cargo bootstrap. Checks in independent worktrees can overlap, including a
+configured merge and the hourly whole-workspace check. The detached Cargo cache has its own exclusive
+lease. A configured merge that finds it busy checks in its caller worktree, and both configured merges
+share the same 14 units of test capacity. A checkout stays leased through its last delegated test,
+even if the driver exits. Admission time counts toward the command's elapsed time, not a test's
+execution limit. If a queued checkout's inputs change or cannot be verified, the command returns 75
+without starting the check. Focused replays keep their existing scheduling.
 
 **Reading the times the check prints.** The exact-baseline guard and repository guards run first, so a failed guard stops before
 the expensive lanes start. Script suites run beside the workspace Cargo steps. The external game rules suite runs in parallel

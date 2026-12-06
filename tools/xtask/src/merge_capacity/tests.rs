@@ -79,7 +79,7 @@ fn merge_test_capacity_lease_survives_the_wrapper_until_the_worker_stops() {
         .args(["-c", "/bin/sleep 30 & echo ready; wait"])
         .stdout(Stdio::piped())
         .process_group(0);
-    inherit_lease(&mut command, &lease);
+    inherit_lease(&mut command, lease.as_raw_fd());
     let mut worker = command.spawn().expect("launch worker");
     let mut stdout = BufReader::new(worker.stdout.take().expect("worker stdout"));
     let mut ready = String::new();

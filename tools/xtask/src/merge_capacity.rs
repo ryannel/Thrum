@@ -6,8 +6,11 @@ use std::{
     fs::{self, File, OpenOptions, TryLockError},
     io::{self, Write},
     os::{
-        fd::AsRawFd,
-        unix::process::{CommandExt, ExitStatusExt},
+        fd::{AsRawFd, BorrowedFd, RawFd},
+        unix::{
+            fs::MetadataExt,
+            process::{CommandExt, ExitStatusExt},
+        },
     },
     path::PathBuf,
     process::{Child, Command},
@@ -219,8 +222,7 @@ fn cancel_supervisor(child: &Child) -> io::Result<()> {
     unsafe_code,
     reason = "the test must retain the capacity lease if the supervisor dies"
 )]
-fn inherit_lease(command: &mut Command, lease: &File) {
-    let fd = lease.as_raw_fd();
+fn inherit_lease(command: &mut Command, fd: RawFd) {
     let inherit = move || {
         // SAFETY: the caller holds this descriptor through spawn. fcntl changes
         // the inherited descriptor only in the forked child, before its exec.
@@ -231,6 +233,39 @@ fn inherit_lease(command: &mut Command, lease: &File) {
     };
     // SAFETY: the closure calls only async-signal-safe operations.
     unsafe { command.pre_exec(inherit) };
+}
+
+/// The detached cache owns an exclusive flock. Reopening its path would
+/// contend with that ownership, so retain the original open file description.
+#[expect(
+    unsafe_code,
+    reason = "validate and borrow the cache handoff descriptor"
+)]
+fn inherit_cache_lease(command: &mut Command) -> io::Result<()> {
+    let Some(path) = std::env::var_os("THRUM_MERGE_CACHE_LEASE") else {
+        return Ok(());
+    };
+    let fd = std::env::var("THRUM_MERGE_CACHE_FD")
+        .ok()
+        .and_then(|fd| fd.parse::<RawFd>().ok())
+        .filter(|&fd| fd >= 3)
+        .ok_or_else(|| io::Error::other("missing detached verification cache descriptor"))?;
+    // SAFETY: this wrapper is single-threaded and never closes the inherited
+    // descriptor. F_GETFD checks it is open before constructing the borrow.
+    if unsafe { libc::fcntl(fd, libc::F_GETFD) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the open inherited descriptor was checked above and remains open.
+    let actual = unsafe { BorrowedFd::borrow_raw(fd) };
+    let actual = File::from(actual.try_clone_to_owned()?).metadata()?;
+    let expected = fs::metadata(path)?;
+    if (actual.dev(), actual.ino()) != (expected.dev(), expected.ino()) {
+        return Err(io::Error::other(
+            "detached verification cache lease identity changed",
+        ));
+    }
+    inherit_lease(command, fd);
+    Ok(())
 }
 
 fn timestamp() -> io::Result<u128> {
@@ -289,8 +324,9 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     let ownership = verification_leases()?;
     let mut supervisor = Command::new(std::env::current_exe()?);
     for lease in &ownership {
-        inherit_lease(&mut supervisor, lease);
+        inherit_lease(&mut supervisor, lease.as_raw_fd());
     }
+    inherit_cache_lease(&mut supervisor)?;
     let mut supervisor = supervisor
         .args(["__merge-first", "--supervise"])
         .arg(std::process::id().to_string())
@@ -377,10 +413,11 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
             command.env(key, value);
         }
     }
-    inherit_lease(&mut command, &lease);
+    inherit_lease(&mut command, lease.as_raw_fd());
     for owner in &ownership {
-        inherit_lease(&mut command, owner);
+        inherit_lease(&mut command, owner.as_raw_fd());
     }
+    inherit_cache_lease(&mut command)?;
     if interrupted(wrapper) {
         return Err(format!("{case}: test wrapper exited before execution").into());
     }

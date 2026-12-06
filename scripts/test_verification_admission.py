@@ -4,7 +4,6 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import tempfile
@@ -39,17 +38,27 @@ import json, os, time
 from pathlib import Path
 def event(kind):
  with Path(os.environ['EVENTS']).open('a') as f:
-  f.write(json.dumps([kind, time.monotonic(), os.getpid()])+'\\n')
+  f.write(json.dumps([kind, time.monotonic(), os.getpid(), os.getcwd()])+'\\n')
+def wait_for_holder():
+ if 'HOLDER' in os.environ:
+  while not Path(os.environ['HOLDER']).exists():
+   time.sleep(.01)
 {body}
 ''')
         (self.root / "dev").chmod(0o755)
         self.git("add", "dev")
         self.git("commit", "-qm", "fixture")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
-    def launch(self):
-        process = subprocess.Popen([sys.executable, str(self.script), "check"], cwd=self.root, env=self.env,
+    def launch(self, *, root=None, **overrides):
+        process = subprocess.Popen([sys.executable, str(self.script), "check"],
+                                   cwd=root or self.root, env=self.env | overrides,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.addCleanup(lambda: process.poll() is None and (process.kill(), process.wait()))
+        def cleanup():
+            if process.poll() is None:
+                process.kill()
+            process.communicate(timeout=10)
+        self.addCleanup(cleanup)
         return process
 
     def wait(self, predicate):
@@ -80,7 +89,7 @@ def event(kind):
         first = self.launch()
         self.wait(lambda: self.rows())
         second = self.launch()
-        tickets = self.root / ".git/orchestrate/verification-admission"
+        tickets = admission.queue_folder(self.root)
         self.wait(lambda: list(tickets.glob("*.ticket")))
         (self.root / "new-input").write_text("changed")
         first.communicate(timeout=10)
@@ -106,22 +115,128 @@ event('nested')''')
             self.assertEqual(admission.live_tickets(folder), [path])
         self.assertEqual(admission.live_tickets(folder), [])
 
-    def test_detached_descendant_retains_capacity_after_driver_dies(self):
-        child = "import time; time.sleep(.4)"
-        self.program(f'''import subprocess, sys
-subprocess.Popen([sys.executable, '-c', {child!r}], start_new_session=True,
- pass_fds=(int(os.environ['THRUM_VERIFICATION_FD']),))
-event('begin'); time.sleep(.1); event('end')''')
-        first = self.launch()
+    def gated_pair(self, program):
+        self.program(program)
+        gate = self.root.parent / (self.root.name + "-release")
+        self.addCleanup(lambda: gate.unlink(missing_ok=True))
+        first = self.launch(HOLDER=str(gate))
         self.wait(lambda: self.rows())
-        began = self.rows()[0][1]
+        second = self.launch()
+        self.wait(lambda: list(admission.queue_folder(self.root).glob("*.ticket")))
+        return first, second, gate
+
+    def test_independent_worktrees_have_independent_admission(self):
+        self.program("event('begin'); wait_for_holder(); event('end')")
+        with tempfile.TemporaryDirectory() as scratch:
+            other = Path(scratch) / "other"
+            gate = Path(scratch) / "release"
+            self.git("worktree", "add", "--detach", str(other), "HEAD")
+            first = self.launch(HOLDER=str(gate))
+            self.wait(lambda: self.rows())
+            second = self.launch(root=other)
+            self.assertEqual(second.communicate(timeout=10), (b"", b""))
+            self.assertEqual(second.returncode, 0)
+            self.assertIsNone(first.poll())
+            gate.touch()
+            first.communicate(timeout=10)
+        self.assertEqual(first.returncode, 0)
+        self.assertEqual([row[0] for row in self.rows()], ["begin", "begin", "end", "end"])
+
+    def test_queued_ignored_inputs_distinguish_changed_unchanged_unreadable(self):
+        for mode, expected in (("changed", 75), ("unchanged", 37), ("unreadable", 75)):
+            with self.subTest(mode=mode):
+                self.events.unlink(missing_ok=True)
+                config = self.root / "local.cfg"
+                config.unlink(missing_ok=True)
+                (self.root / ".gitignore").write_text("/local.cfg\n")
+                # Every subcase uses the same revision and ignored path.
+                if mode == "changed":
+                    self.git("add", ".gitignore")
+                    body = """event('begin')
+wait_for_holder()
+if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
+ raise SystemExit(37)
+"""
+                    self.program(body)
+                config.write_text("fail")
+                gate = self.root.parent / (self.root.name + "-release-" + mode)
+                self.addCleanup(lambda gate=gate: gate.unlink(missing_ok=True))
+                first = self.launch(HOLDER=str(gate))
+                self.wait(lambda: self.rows())
+                second = self.launch()
+                self.wait(lambda: list(admission.queue_folder(self.root).glob("*.ticket")))
+                head = self.git("rev-parse", "HEAD")
+                ignored = self.git("ls-files", "--others", "--ignored", "--exclude-standard")
+                if mode == "changed":
+                    config.write_text("pass")
+                elif mode == "unreadable":
+                    config.unlink()
+                    config.symlink_to("missing-config")
+                self.assertEqual(self.git("rev-parse", "HEAD"), head)
+                self.assertEqual(self.git("ls-files", "--others", "--ignored", "--exclude-standard"), ignored)
+                gate.touch()
+                first.communicate(timeout=10)
+                out, err = second.communicate(timeout=10)
+                self.assertEqual(first.returncode, 0)
+                self.assertEqual(second.returncode, expected, (out, err))
+                queued = self.rows()[1:]
+                self.assertEqual(len(queued), int(mode == "unchanged"))
+                if queued:
+                    self.assertEqual(Path(queued[0][3]).resolve(), self.root.resolve())
+                if mode == "changed":
+                    self.assertIn(b"checkout changed", err)
+                elif mode == "unreadable":
+                    self.assertIn(b"cannot revalidate", err)
+                print(f"queued ignored input {mode}: HEAD={head.decode().strip()} "
+                      f"path={ignored.decode().strip()} exit={expected} child starts={queued} "
+                      f"stderr={err.decode().strip()}", flush=True)
+
+    def test_merge_base_moves_without_changing_caller_head(self):
+        # The request sees HEAD as the base, then origin/main backs up one commit.
+        self.program()
+        previous = self.git("rev-parse", "HEAD").decode().strip()
+        first, second, gate = self.gated_pair("event('begin'); wait_for_holder()")
+        self.git("update-ref", "refs/remotes/origin/main", previous)
+        gate.touch()
+        first.communicate(timeout=10)
+        _, err = second.communicate(timeout=10)
+        self.assertEqual(second.returncode, 75, err)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_detached_descendant_retains_capacity_after_driver_dies(self):
+        payload = """
+event('worker-start')
+while not Path(os.environ['WORKER_RELEASE']).exists(): time.sleep(.01)
+event('worker-exit')
+"""
+        common = """import json, os, time
+from pathlib import Path
+def event(kind):
+ with Path(os.environ['EVENTS']).open('a') as f:
+  f.write(json.dumps([kind, time.monotonic(), os.getpid(), os.getcwd()]) + '\\n')
+"""
+        self.program(f"""import subprocess, sys
+if 'WORKER_RELEASE' in os.environ:
+ subprocess.Popen([sys.executable, '-c', {common + payload!r}], start_new_session=True,
+  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+  pass_fds=(int(os.environ['THRUM_VERIFICATION_FD']),))
+else:
+ event('contender-start')""")
+        release = self.root.parent / (self.root.name + "-worker-release")
+        self.addCleanup(lambda: release.unlink(missing_ok=True))
+        self.addCleanup(release.touch)
+        first = self.launch(WORKER_RELEASE=str(release))
+        self.wait(lambda: self.rows())
         first.kill()
         first.communicate(timeout=10)
         second = self.launch()
+        self.wait(lambda: list(admission.queue_folder(self.root).glob("*.ticket")))
+        self.assertEqual([row[0] for row in self.rows()], ["worker-start"])
+        release.touch()
         out, err = second.communicate(timeout=10)
         self.assertEqual(second.returncode, 0, (out, err))
-        starts = [row[1] for row in self.rows() if row[0] == "begin"]
-        self.assertGreater(starts[1] - began, .35)
+        self.assertEqual([row[0] for row in self.rows()], ["worker-start", "worker-exit", "contender-start"])
+        print(f"caller checkout driver loss: {self.rows()}", flush=True)
 
 
 if __name__ == "__main__":
