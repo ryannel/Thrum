@@ -32,3 +32,11 @@
   replacement refusals left the same accepted selectors and complete stores usable. The audition does not qualify
   the dressed river, performance or platform cadence.
   [Capture and restore record](../../../.orchestrate/evidence/FOREST-ASSETS/WP1/index.md)
+
+- 2026-12-06 WP1 review repair. Added authored millimetre-to-centimetre litter and fine gravel to the
+  close floor. The two-target fixed and walking takes preserve both unit-scale contacts and all 42
+  previous product identities. A matched buried-mesh control isolates the new visible relief without
+  a renderer change. Fresh and retained deliveries now pass the runtime HEAD and manifest reader
+  before the selector switches. The three invalid inputs and four corrupted retained publications
+  left both selectors readable at their prior pins. This does not qualify the integrated river or cadence.
+  [Target inspections and publication proof](../../../.orchestrate/evidence/FOREST-ASSETS/WP1/relief/index.md)
