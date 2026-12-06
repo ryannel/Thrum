@@ -108,7 +108,9 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP42 The cloud bank keeps its depth as dusk crosses the forest hollow
 
-After ENVIRONMENT WP3 delivers the repaired checkpoint, resume the CLOUDS renderer at `50b1c7332` on `build/clouds-63be004e` (handoff commit `8388e1d53625`). Use the WP3 checkpoint with that renderer for both target inspections on the frozen forest-day route. The handoff identifies the retained bank and the remaining read of its hanging lobes and lower roll. Give ENVIRONMENT WP1 the qualified CLOUDS revision, combined playable revision and launch settings. [WP42 handoff and replay recipe](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md) · [Low-Sun bank design](DESIGN.md#low-sun-bank-over-the-forest-hollow-wp42)
+Resume from `build/clouds-35c3c214` at `27216d22f118`. Its exact combined playable, `3118ae27e5dd`, includes the existing ENVIRONMENT WP3 repair. Start with that playable and its recorded target takes. Keep the route, exposure, weather and ground medium fixed. [Playable bundle, takes and replay recipe](../../../.orchestrate/evidence/CLOUDS/WP42/PROTECTED-SHOULDER.md)
+
+Judge the bank in the full dusk passage on Mac Metal and hardware Chrome WebGPU. Look for the warm transmitting fringe against the darker body, then follow the bank into blue hour for depth and any defect in the cloud itself. Give ENVIRONMENT WP1 the qualified CLOUDS and playable revisions, launch settings and target takes. WP1 owns the whole-scene judgement, including stepped ground and mist contact with the hollow. [WP42 handoff](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md) · [ENVIRONMENT WP1](../ENVIRONMENT/PLAN.md#wp1-hold-a-sunset-change-the-weather-and-watch-midnight-pass)
 
 ## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them
 
