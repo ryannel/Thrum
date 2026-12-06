@@ -26,7 +26,51 @@
   "work_packages": {
     "WP1": {
       "definitions": "ae4602a6ebf787f3188c0123975662bc12648c134b29ee3def0b9143a78ebcd2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f008079f32f55a0912e5d88224eb1c5703ca75e4",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Publication selects a retained store with an invalid HEAD",
+              "repeat": false
+            },
+            {
+              "name": "Foreground litter reads as a flat print under grazing light on Metal",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Foreground litter reads as a flat print under grazing light on Chrome",
+              "item": "WP1.2",
+              "repeat": false
+            }
+          ],
+          "summary": "Publication can switch both targets from a working kit to a retained store with a damaged HEAD, even though the clean restore and all three required replacement refusals pass. Mac Metal and hardware Chrome also miss the riverbank quality bar. The boulder and deadwood sit convincingly at the specified contact plane, but the needles, leaves and fine gravel between them read as a flat colour pattern through the walk.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 172870,
+            "cached": 14200960,
+            "output": 27183,
+            "turns": 1
+          },
+          "at": "2026-12-06T01:52:02Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 3",

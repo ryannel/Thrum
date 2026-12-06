@@ -47,7 +47,7 @@
     {
       "id": "WP1",
       "name": "Restore and view a licensed riverbank asset kit",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -58,20 +58,20 @@
           "statement": "In the restored CC0 bank kit, the rock and deadwood sit naturally on the forest-floor material when placed using the kit's scale and contact plane.",
           "target": "mac-metal",
           "inspect": "Run the cleanly staged kit on Mac at walking distance. Place the rock and deadwood at unit scale with local y = 0 on the bank surface, using only the kit convention. Inspect T2 fixed and realtime views in morning and grazing light. 1. Do the floor, rock and deadwood read as one forest bank? 2. Do both props sit naturally against the soil at that placement? 3. Do the restored forms, roughness and texture scale match the accepted kit?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP1/mac-metal/inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md"
         },
         {
           "id": "WP1.2",
           "statement": "In the restored CC0 bank kit, the rock and deadwood sit naturally on the forest-floor material when placed using the kit's scale and contact plane.",
           "target": "chrome-webgpu",
           "inspect": "Run the cleanly staged kit on hardware Chrome at walking distance. Place the rock and deadwood at unit scale with local y = 0 on the bank surface, using only the kit convention. Inspect T2 fixed and realtime views in morning and grazing light. 1. Do the floor, rock and deadwood read as one forest bank? 2. Do both props sit naturally against the soil at that placement? 3. Do the restored forms, roughness and texture scale match the accepted kit?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP1/chrome-webgpu/inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -80,12 +80,28 @@
           "ask": "Start each case from a valid, restored kit. For a missing dependency, substituted bytes under the recorded hash, and a source with insufficient redistribution rights, does publication refuse that case and keep the accepted pin usable on both targets?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP1/publication.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Publication selects a retained store with an invalid HEAD",
+          "repeat": false
+        },
+        {
+          "name": "Foreground litter reads as a flat print under grazing light on Metal",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "Foreground litter reads as a flat print under grazing light on Chrome",
+          "item": "WP1.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
