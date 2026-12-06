@@ -431,6 +431,15 @@ fn a_ridge_keeps_hidden_water_out_of_the_only_mirror_view() {
 }
 
 thrum_test_support::macos_gpu_test! {
+fn mirror_ranking_uses_the_same_terrain_for_a_puddle_and_a_lake() {
+    let Some(gpu) = thrum_test_support::gpu("mixed-body mirror occlusion", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    visibility::check_lake(&gpu);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
 fn a_dry_shelf_cannot_set_the_plane_inside_a_served_band() {
     let Some(gpu) = thrum_test_support::gpu("rain dry shelf plane", Some(wgpu::Backend::Metal)) else {
         return;
@@ -634,8 +643,9 @@ mod shelf {
 #[cfg(target_os = "macos")]
 mod visibility {
     //! An independent screen-area count compared with a submitted Metal slot.
-    use glam::{DVec4, Mat4, Vec3};
+    use glam::{DVec3, DVec4, Mat4, Vec3};
     use std::sync::{Arc, Mutex};
+    use thrum_render::synthetic::SyntheticView;
     use thrum_water::{Optics, Profile, Water};
     use thrum_water_model::{Bed, Body, BodyKind, Hollows, Map, NO_HOLLOW, Stage};
 
@@ -706,8 +716,13 @@ mod visibility {
         .expect("pool map")
     }
 
-    fn visible_pixels(inverse: glam::DMat4, top: f32, far_wet: bool) -> [u32; 2] {
-        let eye = Vec3::from_array(EYE).as_dvec3();
+    fn visible_pixels(
+        eye: [f32; 3],
+        inverse: glam::DMat4,
+        top: f32,
+        witnesses: impl Fn(usize, DVec3, DVec3) -> bool,
+    ) -> [u32; 2] {
+        let eye = Vec3::from_array(eye).as_dvec3();
         let mut pixels = [0, 0];
         for y in 0..EXTENT[1] {
             for x in 0..EXTENT[0] {
@@ -725,12 +740,8 @@ mod visibility {
                 for (id, level) in [NEAR, FAR].into_iter().enumerate() {
                     let t = (level - eye.y) / dir.y;
                     let p = eye + dir * t;
-                    let in_pool = if id == 0 {
-                        (-0.50..0.50).contains(&p.x) && (-0.30..0.20).contains(&p.z)
-                    } else {
-                        far_wet && p.x.abs() < 2.0 && (1.0..3.0).contains(&p.z)
-                    };
-                    if !in_pool {
+                    let grade = eye + dir * ((0.02 - eye.y) / dir.y);
+                    if !witnesses(id, p, grade) {
                         continue;
                     }
                     let t_lip = (0.50 - eye.z) / dir.z;
@@ -742,6 +753,61 @@ mod visibility {
             }
         }
         pixels
+    }
+
+    fn submitted_plane(
+        gpu: &thrum_test_support::Gpu,
+        map: Map,
+        view: &SyntheticView,
+        top: f32,
+    ) -> f64 {
+        let water = Water::mapped(
+            Arc::new(Mutex::new(map)),
+            thrum_sea_model::Spectrum::still(),
+            Profile {
+                omit_waves: true,
+                scene_mirror: true,
+                optics: Some(Optics::default()),
+                ..Profile::default()
+            },
+        )
+        .expect("water fixture");
+        let report = water.report();
+        let panels = [
+            Panel {
+                centre: [0.0, -0.32, 1.75],
+                half_size: [3.0, 0.02, 2.75],
+                radiant: false,
+            },
+            Panel {
+                centre: [0.0, (top - 0.31) * 0.5, 0.7],
+                half_size: [3.0, f32::midpoint(top, 0.31), 0.2],
+                radiant: false,
+            },
+        ];
+        let mut rig = Rig::with_scene(
+            device(&gpu.fresh_adapter()),
+            view,
+            sun(1.0, 0.0),
+            &panels,
+            None,
+            EXTENT,
+            |_| {},
+        );
+        rig.host
+            .set_scene_contribution(Box::new(water))
+            .expect("fixture contribution");
+        rig.host
+            .set_quality_knob("water.mirror_view_count", 1)
+            .expect("one view");
+        drop(rig.scene_colour());
+        let draws = report
+            .lock()
+            .expect("water report")
+            .submitted_mirrors
+            .expect("submitted mirrors");
+        assert!(draws[1].is_none());
+        f64::from(draws[0].expect("selected view").level)
     }
 
     #[expect(
@@ -757,54 +823,15 @@ mod visibility {
         for (ridge, far_wet, expected) in
             [(false, true, FAR), (true, true, NEAR), (true, false, NEAR)]
         {
-            let water = Water::mapped(
-                Arc::new(Mutex::new(pools(ridge, far_wet))),
-                thrum_sea_model::Spectrum::still(),
-                Profile {
-                    omit_waves: true,
-                    scene_mirror: true,
-                    optics: Some(Optics::default()),
-                    ..Profile::default()
-                },
-            )
-            .expect("water fixture");
-            let report = water.report();
             let top = if ridge { 1.45 } else { 0.02 };
-            let panels = [
-                Panel {
-                    centre: [0.0, -0.32, 1.0],
-                    half_size: [2.0, 0.02, 2.0],
-                    radiant: false,
-                },
-                Panel {
-                    centre: [0.0, (top - 0.31) * 0.5, 0.7],
-                    half_size: [3.0, f32::midpoint(top, 0.31), 0.2],
-                    radiant: false,
-                },
-            ];
-            let mut rig = Rig::with_scene(
-                device(&gpu.fresh_adapter()),
-                &view,
-                sun(1.0, 0.0),
-                &panels,
-                None,
-                EXTENT,
-                |_| {},
-            );
-            rig.host
-                .set_scene_contribution(Box::new(water))
-                .expect("fixture contribution");
-            rig.host
-                .set_quality_knob("water.mirror_view_count", 1)
-                .expect("one view");
-            drop(rig.scene_colour());
-            let draws = report
-                .lock()
-                .expect("water report")
-                .submitted_mirrors
-                .expect("submitted mirrors");
-            let plane = f64::from(draws[0].expect("selected view").level);
-            let pixels = visible_pixels(inverse, top, far_wet);
+            let plane = submitted_plane(gpu, pools(ridge, far_wet), &view, top);
+            let pixels = visible_pixels(EYE, inverse, top, |id, p, _| {
+                if id == 0 {
+                    (-0.50..0.50).contains(&p.x) && (-0.30..0.20).contains(&p.z)
+                } else {
+                    far_wet && p.x.abs() < 2.0 && (1.0..3.0).contains(&p.z)
+                }
+            });
             eprintln!(
                 "ridge={ridge} far_wet={far_wet}, independent areas: {pixels:?}, Metal plane: {plane:.3}"
             );
@@ -815,7 +842,124 @@ mod visibility {
                 assert!(pixels[1] > pixels[0] && pixels[0] > 100, "{pixels:?}");
             }
             assert!((plane - expected).abs() < 1e-6);
-            assert!(draws[1].is_none());
         }
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Ridge {
+        None,
+        Fine,
+        Buried,
+    }
+
+    fn lake(ridge: Ridge, far_wet: bool) -> Map {
+        // The fine rectangle ends at z=0.9. Only the coarse bed carries
+        // the basin, which begins across a dry strip beyond the rectangle.
+        let coarse = (0..81 * 81)
+            .map(|i| {
+                let x = -4.0 + f64::from(i % 81) * 0.1;
+                let row = i / 81;
+                if x.abs() < 2.1 && (34..=64).contains(&row) {
+                    -0.30
+                } else if ridge == Ridge::Buried && x.abs() < 1.6 && (26..=27).contains(&row) {
+                    1.45
+                } else {
+                    0.02
+                }
+            })
+            .collect();
+        let bed = Bed::new([-4.0, -2.0], 0.1, [81; 2], coarse).expect("coarse basin");
+        let (heights, labels) = (0..40 * 19)
+            .map(|i| {
+                terrain(
+                    -1.95 + f64::from(i % 40) * 0.1,
+                    -0.95 + f64::from(i / 40) * 0.1,
+                    ridge == Ridge::Fine,
+                )
+            })
+            .unzip();
+        let hollow = Hollows::new([-2.0, -1.0], 0.1, [40, 19], heights, labels, vec![NEAR])
+            .expect("fine yard");
+        let body = |kind, name: &str, level| Body {
+            kind,
+            name: name.into(),
+            level,
+            stage: Stage {
+                min: 0.0,
+                max: 0.0,
+                value: 0.0,
+            },
+            fetch: 1.0,
+            gains: [0.0; 4],
+        };
+        let mut bodies = vec![body(BodyKind::Hollows(hollow), "pothole", 0.0)];
+        if far_wet {
+            bodies.push(body(BodyKind::Basin { seed: [0.0, 2.0] }, "lake", FAR));
+        }
+        Map::prepare(
+            bed,
+            bodies,
+            thrum_water_model::Profile {
+                margin_height: 0.0,
+                swash_ratio: 0.0,
+            },
+        )
+        .expect("mixed-body map")
+    }
+
+    #[expect(
+        clippy::print_stderr,
+        reason = "report Metal plane and independent areas"
+    )]
+    pub(super) fn check_lake(gpu: &thrum_test_support::Gpu) {
+        let eye = [0.0, 1.7, EYE[2]];
+        let view = camera(eye, TARGET, 0.86, 1.0 / 16_000.0);
+        let inverse = Mat4::from_cols_array_2d(&view.view_proj_columns())
+            .as_dmat4()
+            .inverse();
+        let planes = [
+            (Ridge::None, true, FAR),
+            (Ridge::Fine, true, NEAR),
+            (Ridge::Fine, false, NEAR),
+            (Ridge::Buried, true, FAR),
+        ].map(|(ridge, far_wet, expected)| {
+            let top = if ridge == Ridge::Fine { 1.45 } else { 0.02 };
+            let pixels = visible_pixels(eye, inverse, top, |id, p, grade| {
+                if id == 0 {
+                    [p, grade]
+                        .iter()
+                        .all(|q| (-0.50..0.50).contains(&q.x) && (-0.30..0.20).contains(&q.z))
+                } else {
+                    // Count only lake rays well within the seeded floor, away
+                    // from bilinear banks. No production map or selector reads.
+                    far_wet
+                        && [p, grade]
+                            .iter()
+                            .all(|q| q.x.abs() < 1.9 && (1.5..4.3).contains(&q.z))
+                }
+            });
+            let plane = submitted_plane(
+                gpu,
+                lake(ridge, far_wet),
+                &view,
+                top,
+            );
+            eprintln!(
+                "ridge={ridge:?}, lake={far_wet}, independent areas: {pixels:?}, Metal plane: {plane:.3}"
+            );
+            assert!(pixels[0] > 100, "{pixels:?}");
+            if ridge == Ridge::Fine {
+                assert_eq!(pixels[1], 0);
+            } else {
+                assert!(pixels[1] > pixels[0], "{pixels:?}");
+            }
+            (plane, expected)
+        });
+        assert!(
+            planes
+                .iter()
+                .all(|(plane, expected)| (plane - expected).abs() < 1e-6),
+            "submitted and expected planes, by arm: {planes:?}"
+        );
     }
 }
