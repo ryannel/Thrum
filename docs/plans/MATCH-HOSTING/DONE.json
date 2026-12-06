@@ -30,7 +30,7 @@
     {
       "id": "WP1",
       "name": "Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SESSION:WP7",
         "TRANSPORT:WP2"
