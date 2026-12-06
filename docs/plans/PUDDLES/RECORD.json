@@ -1330,9 +1330,17 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "52bae0d9f9fb0d9d555cc326dbbad175ddcc0352",
-        "checked": "59254297b6b1b0551f86129cf5529591f58033c6",
-        "at": "2026-12-06T04:49:30Z",
+        "commit": "7fd12f8f5e3f8981e1b7fa561bd57a0b0099192a",
+        "checked": "7fd12f8f5e3f8981e1b7fa561bd57a0b0099192a",
+        "at": "2026-12-06T11:20:48Z",
+        "reused": [
+          "WP7.1",
+          "WP7.12",
+          "WP7.3",
+          "WP7.6",
+          "WP7.7",
+          "WP7.8"
+        ],
         "host": "codex",
         "model": "gpt-6.2-sol",
         "effort": "medium",
@@ -1340,19 +1348,19 @@
           "model": "gpt-6.2-sol",
           "effort": "medium"
         },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "cli": "codex-cli 0.173.0-alpha.4.1",
         "path": "headless",
         "usage": {
-          "input": 946869,
-          "cached": 119092096,
-          "output": 171755,
-          "turns": 4
+          "input": 444773,
+          "cached": 61359232,
+          "output": 65302,
+          "turns": 3
         },
         "session_usage": {
-          "input": 2097029,
-          "cached": 266956672,
-          "output": 311451,
-          "turns": 8
+          "input": 2541802,
+          "cached": 328315904,
+          "output": 376753,
+          "turns": 11
         }
       }
     },
