@@ -102,8 +102,8 @@ def linux_checkout(image, scratch):
     cid = docker("create", "--platform", "linux/arm64", "--workdir", "/source", image, "sleep", "infinity")
     try:
         # BSD tar otherwise includes Mac metadata unsupported by the Linux filesystem.
-        with subprocess.Popen(["tar", "--no-xattrs", "-cf", "-", "-C", source, "."],
-                              stdout=subprocess.PIPE) as archive:
+        with subprocess.Popen(["tar", "--no-xattrs", "--no-acls", "--no-fflags", "-cf", "-", "-C", source, "."],
+                              env=os.environ | {"COPYFILE_DISABLE": "1"}, stdout=subprocess.PIPE) as archive:
             try:
                 run("docker", "cp", "-", f"{cid}:/source", stdin=archive.stdout)
             finally:
@@ -112,7 +112,8 @@ def linux_checkout(image, scratch):
         docker("start", cid)
         docker("exec", cid, "git", "config", "--global", "--add", "safe.directory", "/source")
         assert docker("exec", cid, "git", "rev-parse", "HEAD") == revision()
-        assert not docker("exec", cid, "git", "status", "--porcelain")
+        status = docker("exec", cid, "git", "status", "--porcelain")
+        assert not status, status
         yield cid
     finally:
         docker("rm", "-f", cid)
