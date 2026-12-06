@@ -263,3 +263,10 @@ loss after the present call. Times are relative to the measured arm's start.
   The headless tools page reacted to F1 and a CDP click. Separate clean window-check and window-only
   capture commands each allocated and released their own screen and retained checked outputs.
   The eligibility preflight rejected the virtual ID without opening a recording.
+
+- 2026-12-06 WP6 review repair. Physical-proof commands now require an explicit attended launch.
+  Standalone native MCP owns a display lease, the extent capture reads geometry after selection,
+  and the leased match keeps its relay with the native peers through teardown. Live Mac checks
+  validated the 1× pixel grid, five SDK pictures and outside observation of relay and peer exit
+  after launcher SIGKILL. No new physical cadence measurement was taken.
+  [Repair proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/repair/README.md)
