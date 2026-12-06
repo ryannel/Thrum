@@ -31,7 +31,8 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
     await fs.writeFile(path.join(output, `${mode}.json`), JSON.stringify(record, null, 2));
     const expectedFixtures = mode === 'taau-reveal'
       ? ['broad', '2x2', 'upright', 'beam', 'diagonal-forward', 'diagonal-back', 'inclined-1:4', 'adjacent-post',
-        'bright-upright', 'bright-beam', 'bright-incline', 'bright-dot']
+        'bright-upright', 'bright-beam', 'bright-incline', 'bright-dot',
+        'beam-crosses-post', 'beam-already-across-post', 'close-beam-crosses-bar', 'close-beam-already-across-bar']
       : ['flat', 'incline', 'step', 'warm-corner', 'cool-corner'];
     const expected = expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
       ['spatial', 'stock', 'selected-spatial', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
@@ -85,6 +86,17 @@ async function runFixtures(code, reveal) {
     { name: 'warm-corner', depth: '.30+.025*abs(p.x-16.5)', tint: '.85,.055,.01' },
     { name: 'cool-corner', depth: '.30+.025*abs(p.x-16.5)', tint: '.015,.15,.85' },
   ];
+  if (reveal) {
+    // A three-texel opaque beam covers a one-texel background upright.
+    // The transposed case reverses motion and narrows the depth separation.
+    for (const transpose of [false, true]) for (const moving of [true, false]) {
+      cases.push({
+        name: transpose ? `close-beam-${moving ? 'crosses' : 'already-across'}-bar`
+          : `beam-${moving ? 'crosses' : 'already-across'}-post`,
+        crossing: { transpose, moving },
+      });
+    }
+  }
   const texture = (n, format, usage) => d.createTexture({ size: [n, n], format, usage });
   const uniform = size => d.createBuffer({ size, usage: B.UNIFORM | B.COPY_DST });
   const module = async src => {
@@ -109,7 +121,15 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
       const luminance = ([r, g, b]) => (r + 2 * g + b) / 4;
       const wallLuminance = luminance(wall);
       const contrast = luminance(foreground) - wallLuminance;
-      const field = reveal ? `
+      const crossing = fixture.crossing;
+      const field = crossing ? `
+        let xy = ${crossing.transpose ? 'p.yx' : 'p'};
+        let post = abs(xy.x - 16.5) < .5 && abs(xy.y - 16.) < 10.;
+        if abs(xy.y - frame.z) < 1.5 {
+          return Surface(vec4f(.03,.60,.03,1.), ${crossing.transpose ? '.84' : '.95'});
+        }
+        return Surface(vec4f(vec3f(select(.03,.60,post)),1.),select(.20,.80,post));
+      ` : reveal ? `
         let removed = frame.z != 0. && (${fixture.shape});
         let post = ${fixture.name === 'adjacent-post'
           ? 'abs(p.x-17.5) < .5 && abs(p.y-16.) < 12.' : 'false'};
@@ -144,7 +164,7 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         const pipe = pipelines[Number(selected)];
         const col = texture(draw, 'rgba16float', T.RENDER_ATTACHMENT | T.TEXTURE_BINDING);
         const z = texture(draw, 'depth32float', T.RENDER_ATTACHMENT | T.TEXTURE_BINDING);
-        const motion = texture(draw, 'rg16float', T.TEXTURE_BINDING);
+        const motion = texture(draw, 'rg16float', T.TEXTURE_BINDING | T.COPY_DST);
         const reactive = texture(draw, 'r8unorm', T.TEXTURE_BINDING);
         const out = texture(side, 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
         const pair = (n, format) => [0, 1].map(() => texture(n, format, T.STORAGE_BINDING | T.TEXTURE_BINDING));
@@ -168,14 +188,29 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
         const inverse = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0];
         const revealFrame = fixture.bright ? 64 : 39;
-        const reset = reveal ? revealFrame + 9 : 27;
+        const reset = crossing ? 100 : reveal ? revealFrame + 9 : 27;
+        const motionValues = crossing ? new Float16Array(draw * draw * 2) : null;
         const frames = [];
         const everLit = new Uint8Array(side * side);
+        const beamAt = n => !crossing.moving ? 16
+          : 16 + (crossing.transpose ? 1 : -1) * Math.max(0, 11 - Math.max(0, n - 43));
         for (let i = 0; i <= reset; i++) {
           const valid = i > 0 && i < reset && useHistory;
           const jitter = phases[i % 32], previous = phases[(i + 31) % 32];
           const lamp = 16.5 + Math.max(0, i - 2) * 2;
-          d.queue.writeBuffer(frame, 0, new Float32Array([...jitter, reveal ? Number(i < revealFrame) : lamp, 0]));
+          const beam = crossing ? beamAt(i) : 0;
+          if (crossing) {
+            motionValues.fill(0);
+            const axis = crossing.transpose ? 0 : 1;
+            const delta = i > 0 ? beamAt(i - 1) - beam : 0;
+            for (let y = 0; y < draw; y++) for (let x = 0; x < draw; x++) {
+              const along = (axis === 0 ? x : y) + .5 - jitter[axis];
+              if (Math.abs(along - beam) < 1.5) motionValues[(y * draw + x) * 2 + axis] = delta;
+            }
+            d.queue.writeTexture({ texture: motion }, motionValues, { bytesPerRow: draw * 4 }, [draw, draw, 1]);
+          }
+          const sceneValue = crossing ? beam : reveal ? Number(i < revealFrame) : lamp;
+          d.queue.writeBuffer(frame, 0, new Float32Array([...jitter, sceneValue, 0]));
           d.queue.writeBuffer(params, 0, new Float32Array([
             ...inverse, ...I, ...I, Number(valid), 1, draw, draw, ...jitter, ...previous, draw, draw, 0, 0,
           ]));
@@ -203,12 +238,27 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           const pixels = new Float16Array(read.getMappedRange());
           let lit = 0, assessed = 0, vacated = 0, wrong = 0, maxError = 0, peak = 0;
           let extraFilterPixels = 0;
+          let crossingPixels = 0, crossingWrong = 0, minGreenMargin = 1, postPeak = 0;
           const key = side * 100 + i;
           const spatialNeutral = arm === 'selected-spatial'
             ? new Uint8Array(side * side) : selectedSpatial.get(key);
           for (let k = 0; k < side * side; k++) {
             const r = pixels[4 * k], g = pixels[4 * k + 1], b = pixels[4 * k + 2];
             if (![r, g, b].every(Number.isFinite)) throw new Error('Non-finite TAAU readback');
+            if (crossing) {
+              const x = (k % side + .5) * draw / side, y = (Math.floor(k / side) + .5) * draw / side;
+              const [across, along] = crossing.transpose ? [y, x] : [x, y];
+              if (Math.abs(across - 16.5) <= .75 && Math.abs(along - beam) <= .75) {
+                crossingPixels++;
+                const greenMargin = g - Math.max(r, b);
+                minGreenMargin = Math.min(minGreenMargin, greenMargin);
+                if (greenMargin < .36 || g < .44 || Math.abs(r - b) > .005) crossingWrong++;
+              }
+              if (Math.abs(across - 16.5) <= .75 && Math.abs(along - 16.) <= 1.) {
+                postPeak = Math.max(postPeak, Math.min(r, g, b));
+              }
+              continue;
+            }
             const err = reveal ? Math.max(Math.abs(r - wall[0]), Math.abs(g - wall[1]), Math.abs(b - wall[2])) :
               Math.max(Math.abs(r - .15), Math.abs(g - .15), Math.abs(b - .15));
             if (reveal) {
@@ -261,13 +311,26 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
             depth = Array.from(new Float32Array(postDepth.getMappedRange()));
             postDepth.unmap();
           }
-          frames.push({ i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth, extraFilterPixels });
+          frames.push(crossing
+            ? { i, valid, jitter, beam, crossingPixels, crossingWrong, minGreenMargin, postPeak }
+            : { i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth, extraFilterPixels });
         }
         const check = (condition, name) => { if (!condition) failures.push(`${fixture.name}/${side}/${arm}: ${name}`); };
-        check(frames.length === reset + 1 && !frames[reset].valid && frames[reset].wrong === 0,
+        check(frames.length === reset + 1 && !frames[reset].valid && (crossing ? frames[reset].crossingWrong === 0 : frames[reset].wrong === 0),
           'missing sequence or non-current forced-reset control');
         check(frames.slice(1, reset).every(f => f.valid === useHistory), 'history admission differs from the arm');
-        if (reveal) {
+        if (crossing) {
+          if (crossing.moving) {
+            check(frames.slice(12, 44).every(f => f.postPeak > .20), 'upright absent in the 32-phase warmup');
+          }
+          // Score the fully covered intersection from the final moving
+          // submission through a further cycle, without a forced reset.
+          // Current-only and already-in-place controls use exactly this core.
+          const overlap = frames.slice(54, reset);
+          check(overlap.every(f => f.crossingPixels > 0 && f.crossingWrong === 0),
+            'near opaque beam lost its colour on ' +
+              overlap.filter(f => f.crossingWrong || !f.crossingPixels).map(f => f.i).join(','));
+        } else if (reveal) {
           check(new Set(frames.slice(0, revealFrame).map(f => f.jitter.join(','))).size === 32
             && frames.slice(0, revealFrame).every(f => f.lit > 0), 'foreground or jitter warmup missing');
           if (fixture.bright && arm === 'selected') {

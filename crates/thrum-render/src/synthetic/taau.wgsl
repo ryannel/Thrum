@@ -199,14 +199,14 @@ fn fine_age(alpha: f32) -> u32 {
 fn pack_fine(fraction: f32, age: u32) -> f32 {
     return unpack2x16float(FINE_FIRST+128u*age+u32(round(127.0*clamp(fraction,0.0,1.0)))).x;
 }
-fn shown_fraction(stable: f32, coarse: f32, age: u32, hits: u32) -> f32 {
-    // At first sight use the wider positive spatial estimate. Restore
-    // local detail as the foreground is seen over the jitter cycle.
-    let continuity = smoothstep(12.0,30.0,f32(age));
-    // Two newly hit taps can still be the same sporadic subpixel return.
-    // Narrow the aperture only with wider spatial or repeated phase support.
-    let spatial = smoothstep(2.0,4.0,f32(hits));
-    return mix(min(stable,coarse),stable,max(continuity,spatial));
+fn shown_fraction(stable: f32, coarse: f32, age: u32) -> f32 {
+    // When the raster only occasionally sees a layer, do not emit its
+    // instantaneous high-resolution peak. Wait for phase continuity or
+    // for the current footprint to have substantial area support.
+    let continuity = smoothstep(12.0,28.0,f32(age));
+    let area = smoothstep(0.20,0.42,coarse);
+    let supported = min(stable,mix(0.62,1.0,area)*coarse);
+    return mix(supported,stable,max(continuity,area));
 }
 fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f32> {
     if !history_position(p,extent) { return vec4(0.0); }
@@ -294,14 +294,40 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     local_colour: array<vec3<f32>,9>, local_depth: array<vec3<f32>,3>) -> CoverageMatch {
     var layers: array<vec4<f32>,2>;
     var broad_mass = vec2(0.0);
-    var hits = 0u;
+    var wide_colour: array<vec3<f32>,2>;
     var min_y = vec2(1e30);
     var max_y = vec2(-1e30);
     var errors = vec2(1e30);
     var support: array<vec2<i32>,2>;
     var depths = vec2(0.0);
     let sought = vec2(tag_depth(prior.r),tag_depth(prior.g));
-    let tolerance = max(vec2(0.01),0.025*sought);
+    let exact_tolerance = max(vec2(0.01),0.025*sought);
+    // Gather nearby facets of the same thin layer across phases, but
+    // keep foreground and background depth windows disjoint.
+    let tolerance = max(exact_tolerance,min(0.06*sought,vec2(0.125*(sought.y-sought.x))));
+
+    // A third, nearer layer must not disappear just because it has no
+    // retained tag. Test the current centre cell before gathering either
+    // historic layer. A fully covering face vetoes even inside the wider
+    // facet search band.
+    let lower = vec2<i32>(floor(phase));
+    let offset = fract(phase);
+    var fully_in_front = true;
+    for (var y = 0; y <= 1; y++) {
+        for (var x = 0; x <= 1; x++) {
+            let w = mix(1.0-offset.x,offset.x,f32(x))*mix(1.0-offset.y,offset.y,f32(y));
+            if w == 0.0 { continue; }
+            let r = lower+vec2(x,y);
+            let at = bounded(p+r,extent);
+            let d = local_depth[r.y+1][r.x+1];
+            let z = abs((params.previous_view*world_at(at,d)).z);
+            fully_in_front = fully_in_front && d > 0.0 && z < sought.x-exact_tolerance.x;
+            if d > 0.0 && z < sought.x-tolerance.x {
+                return CoverageMatch(vec3(0.0),vec4(0.0));
+            }
+        }
+    }
+    if fully_in_front { return CoverageMatch(vec3(0.0),vec4(0.0)); }
     let lo = vec2<i32>(floor(phase+0.5))-2;
     for (var y = 0; y < 5; y++) {
         for (var x = 0; x < 5; x++) {
@@ -326,7 +352,7 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
             else { rgb_sample = textureLoad(colour,at,0).rgb; }
             layers[layer] += w*vec4(rgb_sample,1.0);
             broad_mass[layer] += broad;
-            if layer == 0u && broad > .2 { hits++; }
+            wide_colour[layer] += broad*rgb_sample;
             let yy = ycocg(rgb_sample).x;
             min_y[layer] = min(min_y[layer],yy);
             max_y[layer] = max(max_y[layer],yy);
@@ -343,27 +369,34 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     let vf = textureLoad(motion,support[0],0).xy/render_per_output;
     let vb = textureLoad(motion,support[1],0).xy/render_per_output;
     let held = params.state.y != 0.0;
-    // In a held camera, give moving objects the ordinary edge path.
-    // The fractional guide is only for slow camera motion shared by both layers.
+    // A held camera does not mean zero motion. Reproject very small
+    // accepted displacements, but give independently moving edges the
+    // ordinary resolve before the wide guide could pull them out of place.
     let outside = select(any(max(abs(vf),abs(vb)) > vec2(0.0625)),
-        any((abs(vf)+abs(vb))*render_per_output > vec2(0.001)),held);
+        max(length(vf),length(vb)) > 1.0/128.0,held);
     if outside { return CoverageMatch(vec3(0.0),vec4(0.0)); }
     let reaction = max(invalid,max(textureLoad(reactive,support[0],0).r,textureLoad(reactive,support[1],0).r));
     if reaction >= 1.0 { return CoverageMatch(vec3(0.0),vec4(0.0)); }
     let current = layers[0].a/(layers[0].a+layers[1].a);
     let shift = mix(vb,vf,current);
     var old = vec4(fine_fraction(prior.a),1.0,unpack_ratio(prior.b));
-    if !held && any(shift != vec2(0.0)) {
-        old = layer_history(output_pixel+shift,depths,output_extent);
+    if any(shift != vec2(0.0)) {
+        old = layer_history(output_pixel+shift,sought,output_extent);
     }
     let fraction = mix(current,old.x/max(old.y,1e-20),0.95*old.y*(1.0-reaction));
     let age = select(0u,min(31u,fine_age(prior.a)+1u),old.y >= 0.75);
-    let shown = shown_fraction(fraction,broad_mass.x/(broad_mass.x+broad_mass.y),age,hits);
-    let fg = layers[0].rgb/layers[0].a;
-    let bg = layers[1].rgb/layers[1].a;
+    let shown = shown_fraction(fraction,broad_mass.x/(broad_mass.x+broad_mass.y),age);
+    // Stable coverage alone cannot steady shading when the narrow tap
+    // alternates between bright and dark facets. Gather current colour
+    // within each validated depth band before clipping the old luminance.
+    let fg = mix(layers[0].rgb/layers[0].a,wide_colour[0]/broad_mass.x,0.72);
+    let bg = mix(layers[1].rgb/layers[1].a,wide_colour[1]/broad_mass.y,0.55);
     let current_y = vec2(ycocg(fg).x,ycocg(bg).x);
     let bounded_y = clamp(anchor*old.zw/max(old.y,1e-20),min_y,max_y);
-    let evidence = 3.0*abs(current_y-vec2(anchor));
+    // Contrast inside a layer is also current evidence. Without it, a
+    // single tap matching the ambient anchor would reject a legitimate
+    // brightness range. A uniform neutral footprint still has zero range.
+    let evidence = 3.0*max(abs(current_y-vec2(anchor)),0.5*(max_y-min_y));
     let correction = clamp(bounded_y-current_y,-evidence,evidence)*(.95*old.y*(1.0-reaction));
     let colour_value = mix(max(vec3(0.0),bg+vec3(correction.y)),max(vec3(0.0),fg+vec3(correction.x)),shown);
     var current_depths = depths;
@@ -579,8 +612,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         var front_mask = 0u;
         var back_mask = 0u;
         var broad_mass = vec2(0.0);
-        var hits = 0u;
-        for (var i = 0; i < side*side; i++) {
+            for (var i = 0; i < side*side; i++) {
             let w = tap_weights[i];
             if w > 0.0 {
                 let sample = taps[i].rgb;
@@ -594,7 +626,6 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                 if taps[i].a > split {
                     f += tap;
                     broad_mass.x += broad;
-                    if broad > .2 { hits++; }
                     front_mask |= 1u << u32(i);
                     bounds.x = min(bounds.x,yy);
                     bounds.y = max(bounds.y,yy);
@@ -663,7 +694,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let y = current_y+correction*(0.95*old.y*coherence*(1.0-invalid));
             ratio = y/anchor;
             let coarse = broad_mass.x/max(broad_mass.x+broad_mass.y,1e-20);
-            let shown = select(fraction,mix(fraction,shown_fraction(fraction,coarse,age,hits),slow),fine_edge);
+            let shown = select(fraction,mix(fraction,shown_fraction(fraction,coarse,age),slow),fine_edge);
             resolved = mix(max(vec3(0.0),b_rgb+vec3(y.y-current_y.y)),
                 max(vec3(0.0),f_rgb+vec3(y.x-current_y.x)),shown);
         } else {
