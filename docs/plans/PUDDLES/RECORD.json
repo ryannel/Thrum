@@ -1368,7 +1368,7 @@
         {
           "verdict": "fail",
           "commit": "f263693ff44e7c8da02a1f0772d979b8a2c11415",
-          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review-4.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "pass",
@@ -1407,6 +1407,41 @@
             "turns": 1
           },
           "at": "2026-12-06T13:57:46Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "5410ae43d7447d3947cec89f9af04efbde27798d",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.12": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass"
+          },
+          "summary": "WP7 passes all eleven items. Metal recovers the reflection down to the post\u2019s foot and places the wall seam within one mirror texel, and the yard\u2019s reflections and growing waterlines hold up under reconstruction on Metal and Chrome. The revised plan assigns the remaining hidden-lake allocation defect to WP9.1.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 156201,
+            "cached": 11234816,
+            "output": 25163,
+            "turns": 1
+          },
+          "at": "2026-12-06T18:51:57Z"
         }
       ],
       "authorised": {
@@ -1446,6 +1481,13 @@
           "output": 70107,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5410ae43d7447d3947cec89f9af04efbde27798d",
+        "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+        "checked": "8ffb3e26b7d507c1ac06ddb5f15c71c1b5809d77",
+        "at": "2026-12-06T18:51:57Z"
       }
     },
     "WP8": {
