@@ -321,6 +321,10 @@ pub struct FrameContext<'a> {
     pub(crate) committed_tick: u64,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
     pub(crate) alpha: f32,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) predicted_events: &'a crate::game::multiplayer::prediction::ScreenEmissions,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) prediction: &'a crate::game::multiplayer::prediction::Presentation,
     pub(crate) pose_cuts: &'a std::collections::HashSet<crate::Entity>,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
@@ -578,6 +582,8 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
 /// ```
 pub struct FrameEvents<E> {
     events: Vec<E>,
+    #[cfg(feature = "multiplayer")]
+    predicted_through: u64,
     tick: Option<u64>,
     read: u64,
     branch: u64,
@@ -587,6 +593,8 @@ impl<E> Default for FrameEvents<E> {
     fn default() -> Self {
         Self {
             events: Vec::new(),
+            #[cfg(feature = "multiplayer")]
+            predicted_through: 0,
             tick: None,
             read: 0,
             branch: 0,
@@ -617,6 +625,10 @@ impl<E: Event> FrameArgument for Events<'_, E> {
         let missed = context
             .events
             .read(cursor.last_tick, context.committed_tick, scratch);
+        #[cfg(feature = "multiplayer")]
+        context
+            .predicted_events
+            .append(&mut scratch.predicted_through, &mut scratch.events);
         Ok(Events(&scratch.events, missed))
     }
 }
@@ -827,6 +839,10 @@ pub(crate) struct ScreenState {
     pub(crate) seconds: f32,
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) predicted_events: crate::game::multiplayer::prediction::ScreenEmissions,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) prediction: crate::game::multiplayer::prediction::Presentation,
     pub(crate) pending_pose_cuts: std::collections::HashSet<crate::Entity>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) observed: std::time::Duration,
@@ -927,6 +943,10 @@ impl ScreenState {
                 committed_tick: tick,
                 page,
                 alpha,
+                #[cfg(feature = "multiplayer")]
+                predicted_events: &self.predicted_events,
+                #[cfg(feature = "multiplayer")]
+                prediction: &self.prediction,
                 pose_cuts: &self.pending_pose_cuts,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,

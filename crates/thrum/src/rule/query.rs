@@ -575,6 +575,8 @@ fn journal_component<T: Component, R>(
         unsafe {
             context
                 .world
+                .as_mut()
+                .expect("query world")
                 .apply_rule_column(permit, writes, StateEncode::is_finite)
         }
     } else {
@@ -582,6 +584,8 @@ fn journal_component<T: Component, R>(
         unsafe {
             context
                 .world
+                .as_mut()
+                .expect("query world")
                 .journal_rule_column(permit, writes, StateEncode::is_finite)
         }
     };
@@ -1081,7 +1085,7 @@ impl ReadProjection for () {
 }
 
 macro_rules! screen_pose {
-    ($pose:ident, $transform:ident) => {
+    ($pose:ident, $transform:ident, $prediction:ident) => {
         impl QueryData for &$pose {
             type RowData = $pose;
             type Read<'a> = &'a $pose;
@@ -1124,6 +1128,10 @@ macro_rules! screen_pose {
             fn bind_frame(_: &PublicationPage) {}
 
             fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<$pose> {
+                #[cfg(feature = "multiplayer")]
+                if let Some(pose) = context.prediction.$prediction(entity) {
+                    return Some(pose);
+                }
                 let at = context.page.component::<Stored<$transform>>(handle)?.0;
                 let before = context
                     .page
@@ -1140,8 +1148,8 @@ macro_rules! screen_pose {
     };
 }
 
-screen_pose!(Pose2d, Transform2d);
-screen_pose!(Pose3d, Transform3d);
+screen_pose!(Pose2d, Transform2d, pose2d);
+screen_pose!(Pose3d, Transform3d, pose3d);
 
 fn frame_columns<D: ReadProjection, F: Filter>(columns: &mut Vec<Column>) {
     let mut projection = Projection::default();

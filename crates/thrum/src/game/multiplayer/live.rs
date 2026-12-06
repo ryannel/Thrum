@@ -10,9 +10,9 @@ use std::{
 };
 
 use thrum_core::sim::RuleSetIdentity;
-use thrum_network::session::Settings;
 #[cfg(feature = "play")]
-use thrum_network::session::{Client, Playout};
+use thrum_network::session::Playout;
+use thrum_network::session::Settings;
 #[cfg(target_os = "macos")]
 use thrum_network::session::{Host, World};
 use thrum_transport::Profile;
@@ -72,7 +72,7 @@ pub(in crate::game) struct Listen {
 
 #[cfg(feature = "play")]
 pub(in crate::game) struct Guest {
-    session: Client<MatchWorld, Wire>,
+    session: super::prediction::Replica,
     ordered: VecDeque<Sample>,
 }
 
@@ -157,8 +157,7 @@ impl RunningGame {
                 windowed_host: ticket.windowed,
             },
         );
-        let wire = world.wire();
-        let session = Client::adaptive(world, wire, link, 0);
+        let session = super::prediction::connect(world, link, 0);
         Ok(Self::Guest(Box::new(Guest {
             session,
             ordered: VecDeque::new(),
@@ -174,12 +173,15 @@ impl RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(host) => host.advance(now)?,
             #[cfg(feature = "play")]
-            Self::Guest(peer) => drive::advance_replica(
-                &mut peer.session,
-                &mut peer.ordered,
-                now,
-                Settings::default().catch_up,
-            )?,
+            Self::Guest(peer) => {
+                drive::advance_replica(
+                    &mut peer.session,
+                    &mut peer.ordered,
+                    now,
+                    Settings::default().catch_up,
+                    |_| {},
+                )?;
+            }
         }
         Ok(Some(
             u32::try_from(self.committed_tick().saturating_sub(before)).unwrap_or(u32::MAX),

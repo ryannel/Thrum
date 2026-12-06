@@ -168,6 +168,10 @@ impl Retained {
                 shape_row(shape, at),
                 previous.map(|at| SpritePose::from(shape_row(shape, at))),
             );
+            #[cfg(feature = "multiplayer")]
+            if game.my_character().ok() == Some(entity) && game.match_screen.is_some() {
+                sink.allow_picture_transform(slot);
+            }
             Some(())
         });
         if shape.is_none() {
@@ -210,17 +214,36 @@ impl Retained {
         game: &'a TestGame,
         looks: &'a Looks,
     ) -> impl Iterator<Item = PictureSprite> + 'a {
+        let local = game.my_character().ok().filter(|entity| {
+            #[cfg(feature = "multiplayer")]
+            {
+                game.screen.prediction.pose2d(*entity).is_some()
+                    && !looks.dressing.contains_key(entity)
+            }
+            #[cfg(not(feature = "multiplayer"))]
+            {
+                let _ = entity;
+                false
+            }
+        });
         self.clips
             .iter()
             .filter_map(|&slot| self.sprites[slot as usize])
-            .chain(looks.dressing.keys().filter_map(|entity| {
-                let handle = game.runtime.handle(entity.stable())?;
-                self.sprites
-                    .get(handle.slot as usize)
+            .chain(
+                looks
+                    .dressing
+                    .keys()
                     .copied()
-                    .flatten()
-                    .filter(|sprite| sprite.clip.is_none())
-            }))
+                    .chain(local)
+                    .filter_map(|entity| {
+                        let handle = game.runtime.handle(entity.stable())?;
+                        self.sprites
+                            .get(handle.slot as usize)
+                            .copied()
+                            .flatten()
+                            .filter(|sprite| sprite.clip.is_none())
+                    }),
+            )
     }
 }
 

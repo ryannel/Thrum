@@ -1,6 +1,6 @@
 use std::{collections::VecDeque, num::NonZeroUsize, sync::Arc};
 
-use thrum_network::session::{Client, ClientState, Host, PlayerToken, Refusal, Settings, World};
+use thrum_network::session::{ClientState, Host, PlayerToken, Refusal, Settings, World};
 use thrum_transport::memory::{Conditioner, Memory};
 
 use super::{
@@ -274,7 +274,7 @@ pub struct TestMatch {
     refused: Option<Guest>,
 }
 
-type Replica = Client<MatchWorld, Wire>;
+type Replica = super::prediction::Replica;
 
 struct Guest {
     replica: Replica,
@@ -284,6 +284,8 @@ struct Guest {
     conditions: Link,
     endpoints: VecDeque<(u64, u64)>,
     ordered: VecDeque<Sample>,
+    observations: Vec<thrum_network::session::PredictionEvent<super::prediction::Snapshot>>,
+    authored: Option<u64>,
 }
 
 impl TestMatch {
@@ -486,8 +488,7 @@ impl TestMatch {
         self.host
             .connect(host_link, self.now)
             .map_err(session_error)?;
-        let wire = world.wire();
-        let mut replica = Client::adaptive(world, wire, link.clone(), self.now);
+        let mut replica = super::prediction::connect(world, link.clone(), self.now);
         if let Some(token) = token {
             replica = replica.with_token(token);
         }
@@ -499,6 +500,8 @@ impl TestMatch {
             conditions,
             endpoints: VecDeque::new(),
             ordered: VecDeque::new(),
+            observations: Vec::new(),
+            authored: None,
         })
     }
 
@@ -556,7 +559,11 @@ impl TestMatch {
 
 impl Guest {
     fn advance(&mut self, now: u64) -> Result {
-        drive::advance_replica(&mut self.replica, &mut self.ordered, now, 1)?;
+        self.observations.clear();
+        self.authored =
+            drive::advance_replica(&mut self.replica, &mut self.ordered, now, 1, |event| {
+                self.observations.push(event);
+            })?;
         let world = self.replica.world();
         if world.game.my_player().is_ok() {
             retain(&mut self.endpoints, world);

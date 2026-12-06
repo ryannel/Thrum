@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use thrum_network::session::{Client, ClientState, Controls, Host, SessionError};
+use thrum_network::session::{ClientState, Controls, Host, PredictionEvent, SessionError};
 
 use super::{MatchScreen, Result, world::MatchWorld};
 use crate::{
@@ -20,11 +20,12 @@ pub(super) fn stage(host: &mut Host<MatchWorld, Wire>, tick: u64) -> Result {
 }
 
 pub(super) fn advance_replica(
-    replica: &mut Client<MatchWorld, Wire>,
+    replica: &mut super::prediction::Replica,
     ordered: &mut VecDeque<Sample>,
     now: u64,
     budget: u8,
-) -> Result {
+    mut observe: impl FnMut(PredictionEvent<super::prediction::Snapshot>),
+) -> Result<Option<u64>> {
     let slot = replica.slot();
     if let Some(slot) = slot
         && let Some(piece) = replica.world_mut().profile_piece(slot)
@@ -49,16 +50,26 @@ pub(super) fn advance_replica(
     }
     let playing = slot.filter(|_| replica.world().game.my_player().is_ok());
     let sample = local_controls(replica.world_mut(), playing);
-    let mut sampled = false;
+    let mut corrected = false;
+    let mut authored = None;
     replica
-        .advance_with_step_budget(now, budget, |_| {
-            sampled = true;
-            Controls {
-                axes: sample.axes,
-                actions: sample.actions.clone(),
-            }
-        })
+        .advance_with_prediction_events(
+            now,
+            budget,
+            |tick| {
+                authored = Some(tick);
+                Controls {
+                    axes: sample.axes,
+                    actions: sample.actions.clone(),
+                }
+            },
+            |event| {
+                corrected |= matches!(event, PredictionEvent::Corrected(_));
+                observe(event);
+            },
+        )
         .map_err(link_error)?;
+    let view = replica.controller(now);
     let slot = replica.slot();
     let refusal = if let ClientState::Refused(reason) = replica.state() {
         Some(*reason)
@@ -66,7 +77,21 @@ pub(super) fn advance_replica(
         None
     };
     let world = replica.world_mut();
-    if sampled {
+    if let Some(view) = &view
+        && view.predicted
+        && !view.current.failed
+    {
+        view.current.emissions.display(
+            &mut world.game.screen.predicted_events,
+            world.game.runtime.tick(),
+        );
+    }
+    world
+        .game
+        .screen
+        .prediction
+        .update(view.as_ref(), corrected);
+    if authored.is_some() {
         world.game.sampler.finish();
     }
     let player = world.bind_local(slot);
@@ -79,7 +104,7 @@ pub(super) fn advance_replica(
         world.game.lobby_refused(reason);
     }
     while replica.result().is_some() {}
-    Ok(())
+    Ok(authored)
 }
 
 pub(super) fn link_error(error: impl std::fmt::Display) -> Error {

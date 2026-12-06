@@ -541,6 +541,14 @@ impl Signature {
     }
 
     #[cfg(feature = "multiplayer")]
+    pub(crate) fn prediction_resources(&self) -> impl Iterator<Item = TypeId> + '_ {
+        self.0.iter().filter_map(|parameter| match parameter {
+            Parameter::Exclusive(_, access) if access.kind == Kind::Resource => Some(access.id),
+            _ => None,
+        })
+    }
+
+    #[cfg(feature = "multiplayer")]
     pub(crate) fn validate_prediction(&self, rule: &str) -> Result {
         for parameter in &self.0 {
             let name = match parameter {

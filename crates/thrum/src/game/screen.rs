@@ -167,6 +167,8 @@ impl TestGame {
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;
+        #[cfg(feature = "multiplayer")]
+        screen.prediction.draw(dt);
         screen
             .looks
             .get_mut()

@@ -48,7 +48,8 @@ pub use game::{
 };
 #[cfg(feature = "multiplayer")]
 pub use game::{
-    HostPanel, Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, StandardLobby, TestMatch,
+    TestMatchSetup,
 };
 pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{

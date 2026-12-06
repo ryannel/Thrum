@@ -321,6 +321,9 @@ pub struct SpriteAppearanceChange {
     pub tint: Option<[f32; 4]>,
     /// Replacement straight linear flash RGB and mix amount. `None` uses the extracted flash.
     pub flash: Option<[f32; 4]>,
+    /// A sampled pose that replaces both endpoints for this picture.
+    /// Requires the row to allow picture transforms.
+    pub pose: Option<SpritePose>,
     /// Local X and Y scale multipliers about the interpolated pivot. Defaults to one.
     /// Requires the row to allow picture transforms.
     pub scale_multiplier: Option<[f32; 2]>,

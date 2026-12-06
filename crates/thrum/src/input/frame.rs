@@ -279,6 +279,29 @@ impl PartialEq for Maps {
 }
 
 impl Maps {
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn controller(&self, player: Player) -> Self {
+        let seat = player.seat();
+        let mut result = self.clone();
+        for other in 0..SEAT_COUNT {
+            if other != seat {
+                result.reset_seat(other, None);
+            }
+        }
+        result
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn controller_matches(&self, other: &Self, seat: usize) -> bool {
+        self.players[seat] == other.players[seat]
+            && self.maps.len() == other.maps.len()
+            && self
+                .maps
+                .iter()
+                .zip(&other.maps)
+                .all(|((_, this), (_, that))| this.seat_matches(that.as_ref(), seat))
+    }
+
     pub(crate) fn capture_bindings(&self) -> impl Iterator<Item = (Option<InputContext>, bool)> {
         self.maps.iter().map(|(map, _)| map.capture)
     }
@@ -527,6 +550,8 @@ trait MapValues: Send + Sync {
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
     fn copy_from(&mut self, source: &dyn MapValues);
+    #[cfg(feature = "multiplayer")]
+    fn seat_matches(&self, other: &dyn MapValues, seat: usize) -> bool;
     fn equals(&self, other: &dyn MapValues) -> bool;
     fn pack(&self, seat: usize, has_sample: bool, cursor: &mut Cursor<'_>);
     fn admit(&mut self, seat: usize, cursor: &mut Cursor<'_>, admission: Admission, bot: bool);
@@ -594,6 +619,14 @@ impl<A: Actions> MapValues for Values<A> {
             .any()
             .downcast_ref::<Self>()
             .is_some_and(|other| self == other)
+    }
+    #[cfg(feature = "multiplayer")]
+    fn seat_matches(&self, other: &dyn MapValues, seat: usize) -> bool {
+        other.any().downcast_ref::<Self>().is_some_and(|other| {
+            self.admitted[seat].same_encoding(&other.admitted[seat])
+                && self.last[seat].same_encoding(&other.last[seat])
+                && self.bot_entry[seat].same_encoding(&other.bot_entry[seat])
+        })
     }
     fn pack(&self, seat: usize, has_sample: bool, cursor: &mut Cursor<'_>) {
         if has_sample {

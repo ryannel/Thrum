@@ -16,6 +16,8 @@ mod players;
 mod program;
 pub use phase::{Phase, PhaseMut, PhaseRequests, SceneRequests, Scenes};
 pub use players::{PlayerLine, PlayerSpawn, SpawnCallback};
+#[cfg(feature = "multiplayer")]
+pub(crate) use program::ControllerRules;
 pub(crate) use program::Program;
 
 macro_rules! example {

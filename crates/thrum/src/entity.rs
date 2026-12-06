@@ -894,7 +894,7 @@ unsafe impl Param for Entities<'_> {
         if let Some(error) = state.error.take() {
             return Err(error);
         }
-        let world = context.world.read();
+        let world = context.world.as_ref().expect("authoritative rule").read();
         state.apply_family(context.candidate, &world, context.bindings)?;
         state.family_edits.clear();
         context

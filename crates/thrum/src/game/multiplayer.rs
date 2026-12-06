@@ -9,10 +9,12 @@ mod identity;
 #[cfg(any(target_os = "macos", all(feature = "play", target_arch = "wasm32")))]
 pub(super) mod live;
 pub(crate) mod lobby;
+pub(crate) mod prediction;
 mod world;
 
 pub use harness::{Link, Peer, TestMatch, TestMatchSetup};
 pub use lobby::{HostPanel, Lobby, StandardLobby};
+pub use prediction::MatchPose;
 
 /// Which players may ask to pause a match.
 ///
@@ -168,6 +170,21 @@ pub(super) enum MatchScreen {
 }
 
 impl super::TestGame {
+    /// Read the local picture pose. The replica uses SESSION's controller
+    /// endpoints for its own character and the committed endpoints otherwise.
+    ///
+    /// # Errors
+    /// The entity has no transform of the requested dimension.
+    ///
+    /// ```
+    /// fn pose(game: &thrum::TestGame, hero: thrum::Entity) -> thrum::Result<thrum::Pose3d> {
+    ///     game.shown(hero)
+    /// }
+    /// ```
+    pub fn shown<P: MatchPose>(&self, entity: crate::Entity) -> Result<P> {
+        P::read(self, entity)
+    }
+
     /// Return the local player, even while the seat has no character.
     ///
     /// # Errors
@@ -467,6 +484,7 @@ pub(super) mod tests {
         let error = error.to_string();
         assert!(error.contains("Query"), "{error}");
         assert!(error.contains(".unpredicted()"), "{error}");
+        println!("Match refused Query with an explicit opt-out: {error}");
         illegal()
             .test()
             .expect("this declaration can still play alone");

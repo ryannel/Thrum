@@ -28,6 +28,11 @@ use crate::{
 
 use super::{Definition, Duration, Expiry, Landing, Names, SpawnCallback};
 
+#[cfg(feature = "multiplayer")]
+mod prediction;
+#[cfg(feature = "multiplayer")]
+pub(crate) use prediction::ControllerRules;
+
 const STRUCTURE: u64 = 1;
 
 pub(crate) struct Program {
@@ -69,7 +74,7 @@ struct ScenePlan {
 }
 
 struct Slot {
-    step: Mutex<Step>,
+    step: Arc<Mutex<Step>>,
     columns: Vec<(Column, AccessMode)>,
     bindings: Bindings,
     permit: Option<StructuralPermit>,
@@ -196,6 +201,26 @@ impl Step {
             | Self::Deal(scene, ..) => Some(*scene),
             _ => None,
         }
+    }
+}
+
+impl Rule {
+    fn active(&self, names: &Names, state: &State, elapsed: u64, rate: u32) -> bool {
+        if !self.phases.is_empty() {
+            let active = state
+                .phase
+                .map(|index| &names.0[state.scene].phase_values[index]);
+            if active.is_none_or(|phase| {
+                self.phases
+                    .iter()
+                    .any(|selection| !selection.has(phase.any()))
+            }) {
+                return false;
+            }
+        }
+        self.cadence.is_none_or(|interval| {
+            elapsed != 0 && elapsed.is_multiple_of(interval.ticks(rate).max(1))
+        })
     }
 }
 
@@ -685,7 +710,7 @@ impl Program {
             }
             systems.push(Self::registered_system(id, &accesses, writes_structure));
             slots.push(Slot {
-                step: Mutex::new(step),
+                step: Arc::new(Mutex::new(step)),
                 columns: accesses,
                 bindings: Bindings::default(),
                 permit: None,
@@ -887,7 +912,9 @@ impl Program {
             read_answers: call.read_answers(),
         };
         let mut context = Context {
-            world: call.world,
+            world: Some(call.world),
+            #[cfg(feature = "multiplayer")]
+            controller: None,
             bindings: &call.slot.bindings,
             candidate: call.candidate,
             columns: &self.columns,
@@ -971,7 +998,9 @@ impl Program {
             .prepare(entities, &candidate.state.tree);
         changes.prepare_player_edits(candidate, entities, call.world.read().capacity());
         let mut context = Context {
-            world: call.world,
+            world: Some(call.world),
+            #[cfg(feature = "multiplayer")]
+            controller: None,
             bindings: &call.slot.bindings,
             candidate,
             columns: &self.columns,
@@ -1101,7 +1130,9 @@ impl Program {
             }
         }
         let mut context = Context {
-            world: call.world,
+            world: Some(call.world),
+            #[cfg(feature = "multiplayer")]
+            controller: None,
             bindings: &call.slot.bindings,
             candidate: call.candidate,
             columns: &self.columns,
@@ -1118,22 +1149,7 @@ impl Program {
         elapsed: u64,
         call: &mut Call<'_, '_, '_>,
     ) -> Result {
-        if !rule.phases.is_empty() {
-            let state = &call.candidate.state;
-            let active = state
-                .phase
-                .map(|index| &self.names.0[state.scene].phase_values[index]);
-            if active.is_none_or(|phase| {
-                rule.phases
-                    .iter()
-                    .any(|selection| !selection.has(phase.any()))
-            }) {
-                return Ok(());
-            }
-        }
-        if let Some(interval) = rule.cadence
-            && (elapsed == 0 || !elapsed.is_multiple_of(interval.ticks(self.rate).max(1)))
-        {
+        if !rule.active(&self.names, &call.candidate.state, elapsed, self.rate) {
             return Ok(());
         }
         for condition in &rule.conditions {
@@ -1754,7 +1770,25 @@ impl Program {
                                 crate::Players(&call.candidate.state.roster).character(player)
                             {
                                 call.player = Some((player, Some(character)));
+                                #[cfg(feature = "multiplayer")]
+                                let before =
+                                    call.candidate.control_emissions.as_ref().map(|_| {
+                                        call.candidate.events.lengths().collect::<Vec<_>>()
+                                    });
                                 self.rule(rule, Landing::Rules, elapsed, call)?;
+                                #[cfg(feature = "multiplayer")]
+                                if let Some((before, ranges)) = before
+                                    .as_ref()
+                                    .zip(call.candidate.control_emissions.as_mut())
+                                {
+                                    crate::game::multiplayer::prediction::EmissionRange::record(
+                                        ranges,
+                                        player,
+                                        call.world.system_id().0 as usize,
+                                        before,
+                                        &call.candidate.events,
+                                    );
+                                }
                             }
                         }
                         call.player = None;

@@ -1,0 +1,255 @@
+mod emissions;
+pub(crate) use emissions::{Range as EmissionRange, ScreenEmissions};
+mod presentation;
+pub(crate) use presentation::Presentation;
+
+use std::{any::TypeId, collections::VecDeque, sync::Arc};
+
+use thrum_network::session::{Client, ControllerInput, PredictedController, World};
+
+use super::world::MatchWorld;
+use crate::{
+    Data, Entity, Player, PlayerStatus,
+    input::frame::session::{Sample, Wire, admitted},
+    runtime::{State, ValueRef},
+    scene::ControllerRules,
+};
+
+#[derive(Clone, Default)]
+pub(crate) struct Columns(Vec<(TypeId, Option<ValueRef>)>);
+
+impl Columns {
+    pub(crate) fn get<T: Data>(&self) -> Option<&T> {
+        self.0
+            .iter()
+            .find_map(|(_, column)| column.as_ref()?.any().downcast_ref())
+    }
+
+    pub(crate) fn set<T: Data>(&mut self, value: T) {
+        let (_, column) = self
+            .0
+            .iter_mut()
+            .find(|(kind, _)| *kind == TypeId::of::<T>())
+            .expect("declared controller column");
+        *column = Some(Arc::new(value));
+    }
+
+    fn matches(&self, other: &Self) -> bool {
+        self.0.len() == other.0.len()
+            && self
+                .0
+                .iter()
+                .zip(&other.0)
+                .all(|((first, a), (second, b))| {
+                    first == second
+                        && match (a, b) {
+                            (Some(a), Some(b)) => a.equals(b.as_ref()),
+                            (None, None) => true,
+                            _ => false,
+                        }
+                })
+    }
+}
+
+/// One local character and the read state of its registered control lines.
+/// It cannot reach the authoritative world, its slots, or its other rows.
+#[derive(Clone)]
+pub(crate) struct Snapshot {
+    pub(crate) tick: u64,
+    pub(crate) entity: Entity,
+    pub(crate) player: Player,
+    pub(crate) state: State,
+    pub(crate) columns: Columns,
+    pub(super) failed: bool,
+    pub(crate) emissions: EventHistory,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct EventHistory(VecDeque<Arc<emissions::Batch>>);
+
+impl EventHistory {
+    pub(super) fn display(&self, screen: &mut ScreenEmissions, confirmed: u64) {
+        screen.predict(&self.0, confirmed);
+    }
+
+    pub(crate) fn record(
+        &mut self,
+        tick: u64,
+        events: crate::runtime::EventBuffers,
+        ranges: Vec<EmissionRange>,
+    ) {
+        self.0.retain(|batch| {
+            batch
+                .tick
+                .saturating_add(thrum_network::session::PREDICTION_TICKS as u64)
+                > tick
+        });
+        if !ranges.is_empty() {
+            self.0.push_back(Arc::new(emissions::Batch {
+                tick,
+                events,
+                ranges,
+            }));
+        }
+    }
+}
+
+pub(super) enum Controller {}
+
+pub(super) type Replica = Client<MatchWorld, Wire, Controller>;
+
+pub(super) fn connect(world: MatchWorld, link: thrum_transport::Link, now: u64) -> Replica {
+    let wire = world.wire();
+    let rules = Arc::clone(&world.controller_rules);
+    let enabled = rules.enabled();
+    Replica::with_controller(world, wire, link, now, None, enabled.then_some(rules))
+}
+
+impl PredictedController<MatchWorld> for Controller {
+    type State = Snapshot;
+    type Rules = Arc<ControllerRules>;
+
+    fn read(world: &MatchWorld, slot: usize) -> Option<Snapshot> {
+        let game = &world.game;
+        let confirmed = &game.authority.state;
+        let occupant = confirmed.roster.occupant(slot)?;
+        let entity = occupant
+            .character
+            .filter(|_| occupant.status == PlayerStatus::Here)?;
+        let handle = game.runtime.handle(entity.stable())?;
+        let reads = world.controller_rules.reads(confirmed.scene);
+        let bindings = game.authority.program.bindings();
+        let view = game.runtime.read();
+        let columns = Columns(
+            reads
+                .columns
+                .iter()
+                .map(|column| (column.type_id, (column.keep)(bindings, &view, handle)))
+                .collect(),
+        );
+        let mut state = State {
+            scene: confirmed.scene,
+            scene_entry: confirmed.scene_entry,
+            scene_entered: confirmed.scene_entered,
+            scene_value: confirmed.scene_value.clone(),
+            phase: confirmed.phase,
+            phase_clock: confirmed.phase_clock,
+            pause: confirmed.pause.clone(),
+            level: Arc::clone(&confirmed.level),
+            level_built: confirmed.level_built.clone(),
+            seed: confirmed.seed,
+            input: confirmed.input.controller(occupant.player),
+            presentation: true,
+            cuts: confirmed
+                .cuts
+                .iter()
+                .copied()
+                .filter(|cut| *cut == entity)
+                .collect(),
+            ..State::default()
+        };
+        for kind in &reads.resources {
+            if let Some(value) = confirmed.resources.value(*kind) {
+                state.resources.install(value, false);
+            }
+        }
+        let player = occupant.player;
+        Some(Snapshot {
+            tick: world.tick(),
+            entity,
+            player,
+            state,
+            columns,
+            failed: false,
+            emissions: EventHistory::default(),
+        })
+    }
+
+    fn step(
+        mut snapshot: Snapshot,
+        input: ControllerInput<'_, Sample>,
+        rules: &Self::Rules,
+    ) -> Snapshot {
+        snapshot.tick += 1;
+        snapshot.state.cuts.clear();
+        snapshot.state.random_runs.clear();
+        if !snapshot.state.paused() {
+            if let Some(pause) = &mut snapshot.state.pause {
+                pause.game_tick += 1;
+            }
+            if snapshot.state.phase.is_some() {
+                snapshot.state.phase_clock.advance();
+            }
+            snapshot.state.input.admit(
+                snapshot.player,
+                &admitted(input.axes, input.actions),
+                false,
+            );
+        }
+        if !snapshot.failed {
+            snapshot.failed = rules.step(&mut snapshot).is_err();
+        }
+        snapshot
+    }
+
+    fn same_bits(first: &Snapshot, second: &Snapshot) -> bool {
+        let a = &first.state;
+        let b = &second.state;
+        !first.failed
+            && !second.failed
+            && first.tick == second.tick
+            && first.player == second.player
+            && first.entity == second.entity
+            && first.columns.matches(&second.columns)
+            && a.scene == b.scene
+            && a.scene_value == b.scene_value
+            && a.scene_entry == b.scene_entry
+            && a.scene_entered == b.scene_entered
+            && a.phase == b.phase
+            && a.phase_clock.same_encoding(&b.phase_clock)
+            && a.pause == b.pause
+            && a.seed == b.seed
+            && a.resources == b.resources
+            && a.input.controller_matches(&b.input, first.player.seat())
+            && (Arc::ptr_eq(&a.level, &b.level) || a.level.same_recipe(&b.level))
+    }
+}
+
+mod sealed {
+    pub trait Pose {}
+    impl Pose for crate::Pose2d {}
+    impl Pose for crate::Pose3d {}
+}
+
+/// A 2D or 3D pose read from a match picture.
+pub trait MatchPose: sealed::Pose + Sized {
+    /// Read the shown endpoint of this entity.
+    ///
+    /// # Errors
+    /// The entity does not have a transform of the requested dimension.
+    ///
+    /// ```
+    /// use thrum::{Entity, MatchPose, Pose2d, TestGame};
+    /// fn pose(game: &TestGame, hero: Entity) -> thrum::Result<Pose2d> {
+    ///     Pose2d::read(game, hero)
+    /// }
+    /// ```
+    fn read(game: &crate::TestGame, entity: Entity) -> crate::Result<Self>;
+}
+
+macro_rules! shown_pose {
+    ($pose:ident, $transform:ident, $predicted:ident) => {
+        impl MatchPose for crate::$pose {
+            fn read(game: &crate::TestGame, entity: Entity) -> crate::Result<Self> {
+                if let Some(pose) = game.screen.prediction.$predicted(entity) {
+                    return Ok(pose);
+                }
+                let at = game.get::<crate::$transform>(entity)?;
+                Ok(Self::sample(at, None, 1.0, false, false))
+            }
+        }
+    };
+}
+
+shown_pose!(Pose2d, Transform2d, pose2d);
+shown_pose!(Pose3d, Transform3d, pose3d);

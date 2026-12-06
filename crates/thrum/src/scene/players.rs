@@ -206,7 +206,12 @@ impl SpawnCallback {
                 context.changes.prepare_player_edits(
                     context.candidate,
                     parts.entities,
-                    context.world.read().capacity(),
+                    context
+                        .world
+                        .as_ref()
+                        .expect("authoritative rule")
+                        .read()
+                        .capacity(),
                 );
                 if let Some(old) = old {
                     context.changes.retire(old);

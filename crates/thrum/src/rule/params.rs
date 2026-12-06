@@ -99,6 +99,8 @@ impl ParameterList {
 pub struct ReadContext<'a> {
     pub(crate) world: Option<&'a WorldRead<'a>>,
     pub(crate) loans: Option<&'a Loans>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) controller: Option<&'a crate::game::multiplayer::prediction::Columns>,
     pub(crate) columns: &'a [super::access::Column],
     pub(crate) bindings: &'a Bindings,
     pub(crate) entities: &'a LiveDirectory,
@@ -140,6 +142,15 @@ impl ReadContext<'_> {
 
     pub(crate) fn character_component<T: Data>(&self) -> Result<T> {
         let (_, entity) = self.player.ok_or_else(|| character_only(self.name))?;
+        #[cfg(feature = "multiplayer")]
+        if let Some(columns) = self.controller {
+            return columns.get::<T>().cloned().ok_or_else(|| {
+                Error::invalid(
+                    self.name,
+                    format!("the character lacks {}", type_name::<T>()),
+                )
+            });
+        }
         let world = self.world.expect("reading control parameter");
         entity
             .and_then(|entity| world.handle(entity.stable()))
@@ -179,7 +190,9 @@ pub(crate) fn character_only(name: &str) -> Error {
 /// ```
 #[doc(hidden)]
 pub struct Context<'a, 'w> {
-    pub(crate) world: &'a mut WorldTxn<'w>,
+    pub(crate) world: Option<&'a mut WorldTxn<'w>>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) controller: Option<&'a mut crate::game::multiplayer::prediction::Columns>,
     pub(crate) bindings: &'a Bindings,
     pub(crate) candidate: &'a mut Candidate,
     pub(crate) columns: &'a [super::access::Column],
@@ -316,7 +329,7 @@ unsafe impl<T: Data> Param for &T {
 // SAFETY: This is a private scratch copy until the only exclusive write is journaled.
 #[expect(unsafe_code, reason = "trusted SDK control adapter")]
 unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
-    type State = Option<(Entity, thrum_core::Handle, T)>;
+    type State = Option<(Entity, Option<thrum_core::Handle>, T)>;
     type Item<'t> = &'t mut T;
     fn describe(name: &str, list: &mut ParameterList) {
         list.character::<T>(name, true);
@@ -329,9 +342,7 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
             .expect("prepared character");
         let handle = context
             .world
-            .expect("control world")
-            .handle(entity.stable())
-            .expect("live character");
+            .map(|world| world.handle(entity.stable()).expect("live character"));
         *state = Some((entity, handle, value));
         Ok(())
     }
@@ -350,15 +361,25 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
             crate::space::path::submit(value, *entity, context.candidate);
         }
         let (_, handle, value) = state.take().expect("prepared control component");
+        #[cfg(feature = "multiplayer")]
+        if let Some(columns) = &mut context.controller {
+            crate::runtime::check_value(&value)?;
+            columns.set(value);
+            return Ok(());
+        }
         let permit = context.bindings.write::<T>();
         // SAFETY: The registered control projection exclusively owns this character
         // row, and all references to the world from the rule have ended.
         unsafe {
-            context.world.apply_rule_column(
-                permit,
-                std::iter::once((handle, crate::data::Stored(value))),
-                thrum_core::profile::StateEncode::is_finite,
-            )
+            context
+                .world
+                .as_mut()
+                .expect("control world")
+                .apply_rule_column(
+                    permit,
+                    std::iter::once((handle.expect("live character"), crate::data::Stored(value))),
+                    thrum_core::profile::StateEncode::is_finite,
+                )
         }
         .map_err(|error| Error::invalid(context.name, error.to_string()))
     }

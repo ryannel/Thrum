@@ -116,6 +116,17 @@ impl DrawnLayer<'_> {
 }
 
 impl Recipe {
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn same_recipe(&self, other: &Self) -> bool {
+        self.next == other.next
+            && self.pieces.len() == other.pieces.len()
+            && self.pieces.iter().zip(&other.pieces).all(|(left, right)| {
+                left.id == right.id
+                    && left.sheet == right.sheet
+                    && left.solid.same_encoding(&right.solid)
+            })
+    }
+
     pub(crate) fn encode(&self, writer: &mut DataWriter<'_, '_>) {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);

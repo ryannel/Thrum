@@ -1,0 +1,196 @@
+use super::*;
+use crate::game::multiplayer::prediction::Snapshot;
+
+#[derive(Default)]
+pub(crate) struct Reads {
+    pub(crate) columns: Vec<Column>,
+    pub(crate) resources: Vec<TypeId>,
+}
+
+pub(crate) struct ControllerRules {
+    scenes: Vec<Vec<(usize, Arc<Mutex<Step>>)>>,
+    reads: Vec<Reads>,
+    names: Arc<Names>,
+    content: Arc<crate::content::Catalog>,
+    rate: u32,
+}
+
+impl Program {
+    pub(crate) fn controller_rules(&self) -> ControllerRules {
+        let mut scenes = vec![Vec::new(); self.scenes.len()];
+        let mut reads: Vec<_> = (0..scenes.len()).map(|_| Reads::default()).collect();
+        for (id, slot) in self.slots.iter().enumerate() {
+            let step = slot.step.lock().expect("registered step");
+            let Step::Main(scene, _, rule) = &*step else {
+                continue;
+            };
+            if !rule.control || rule.unpredicted {
+                continue;
+            }
+            scenes[*scene].push((id, Arc::clone(&slot.step)));
+            let reads = &mut reads[*scene];
+            for signature in std::iter::once(&rule.invoke.signature)
+                .chain(rule.conditions.iter().map(|condition| &condition.signature))
+            {
+                for (column, _) in signature.columns() {
+                    if !reads.columns.iter().any(|entry| entry.key == column.key) {
+                        reads.columns.push(column);
+                    }
+                }
+                for kind in signature.prediction_resources() {
+                    if !reads.resources.contains(&kind) {
+                        reads.resources.push(kind);
+                    }
+                }
+            }
+        }
+        ControllerRules {
+            scenes,
+            reads,
+            names: Arc::clone(&self.names),
+            content: Arc::clone(&self.content),
+            rate: self.rate,
+        }
+    }
+}
+
+impl ControllerRules {
+    pub(crate) fn reads(&self, scene: usize) -> &Reads {
+        &self.reads[scene]
+    }
+
+    pub(crate) fn enabled(&self) -> bool {
+        self.scenes.iter().any(|scene| !scene.is_empty())
+    }
+
+    pub(crate) fn step(&self, snapshot: &mut Snapshot) -> Result {
+        let state = std::mem::take(&mut snapshot.state);
+        let mut candidate = Candidate {
+            state,
+            content: Arc::clone(&self.content),
+            control_emissions: Some(Vec::new()),
+            ..Candidate::default()
+        };
+        let result = if candidate.state.paused() {
+            Ok(())
+        } else {
+            self.run(snapshot, &mut candidate)
+        };
+        snapshot.state = candidate.state;
+        if result.is_ok() {
+            snapshot.emissions.record(
+                snapshot.tick,
+                candidate.events,
+                candidate.control_emissions.expect("predicted emissions"),
+            );
+        }
+        result
+    }
+
+    fn run(&self, snapshot: &mut Snapshot, candidate: &mut Candidate) -> Result {
+        let scene = candidate.state.scene;
+        let phase = candidate.state.phase;
+        let mut changes = Changes::default();
+        for (id, slot) in &self.scenes[scene] {
+            let mut slot = slot.lock().expect("registered control step");
+            let Step::Main(_, when_phase, rule) = &mut *slot else {
+                unreachable!("controller schedule holds only control steps");
+            };
+            if when_phase.is_some() && *when_phase != phase {
+                continue;
+            }
+            let state = &candidate.state;
+            let elapsed = if when_phase.is_some() {
+                state.phase_clock.elapsed
+            } else {
+                state
+                    .tick_number(snapshot.tick)
+                    .saturating_sub(state.scene_entered)
+            };
+            if !rule.active(&self.names, state, elapsed, self.rate) {
+                continue;
+            }
+
+            let before = candidate.events.lengths().collect::<Vec<_>>();
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                for condition in &rule.conditions {
+                    if !condition.predict(|invocation| {
+                        self.invoke(invocation, snapshot, candidate, &mut changes)
+                    })? {
+                        return Ok(());
+                    }
+                }
+                self.invoke(&mut rule.invoke, snapshot, candidate, &mut changes)
+            }));
+            result.unwrap_or_else(|_| {
+                Err(Error::invalid(rule.invoke.name, "predicted rule panicked"))
+            })?;
+            crate::game::multiplayer::prediction::EmissionRange::record(
+                candidate
+                    .control_emissions
+                    .as_mut()
+                    .expect("predicted emissions"),
+                snapshot.player,
+                *id,
+                &before,
+                &candidate.events,
+            );
+        }
+        if candidate.state.phase_clock.remaining == Some(0) {
+            candidate.state.phase_clock.remaining = None;
+        }
+        Ok(())
+    }
+
+    fn invoke<O>(
+        &self,
+        invocation: &mut Invocation<O>,
+        snapshot: &mut Snapshot,
+        candidate: &mut Candidate,
+        changes: &mut Changes,
+    ) -> Result<O> {
+        let state = &mut candidate.state;
+        let run = if invocation.signature.random_parameter().is_some() {
+            state.count_random_run(invocation.name)
+        } else {
+            0
+        };
+        let parts = ReadContextParts {
+            entities: &Arc::default(),
+            executor: Executor::serial(),
+            tick: Tick {
+                number: TickNumber(state.tick_number(snapshot.tick)),
+                rate: self.rate,
+                scene_entered: TickNumber(state.scene_entered),
+                phase_time: state.phase_clock.time(self.rate),
+            },
+            seed: state.seed,
+            stage: Landing::Rules,
+            stream: invocation.stream,
+            run,
+            names: &self.names,
+            read_answers: crate::input::offer::ReadAnswers::None,
+            player: Some((snapshot.player, Some(snapshot.entity))),
+        };
+        let mut context = Context {
+            world: None,
+            controller: Some(&mut snapshot.columns),
+            bindings: &Bindings::default(),
+            candidate,
+            columns: &[],
+            changes,
+            name: invocation.name,
+        };
+        let output = invocation.call(&mut context, &parts)?;
+        if let Some(error) = candidate
+            .requests
+            .lock()
+            .expect("prediction requests")
+            .error
+            .take()
+        {
+            return Err(error);
+        }
+        Ok(output)
+    }
+}

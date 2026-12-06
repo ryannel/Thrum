@@ -1551,7 +1551,7 @@ impl Source {
                 .authority
                 .state
                 .roster
-                .get(Player::FIRST)
+                .get(game.screen.player.unwrap_or(Player::FIRST))
                 .and_then(|entry| entry.character),
             Target::Entity(entity) => Some(entity),
         };
@@ -1562,7 +1562,11 @@ impl Source {
         {
             let previous = page.previous_component::<Stored<Transform2d>>(handle);
             let cut = game.authority.state.cuts.contains(&target);
-            let p = crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, false);
+            let p = || crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, false);
+            #[cfg(feature = "multiplayer")]
+            let p = game.screen.prediction.pose2d(target).unwrap_or_else(p);
+            #[cfg(not(feature = "multiplayer"))]
+            let p = p();
             if matches!(camera.target, Target::Character) {
                 followed_character = Some(target);
             }
@@ -1614,9 +1618,49 @@ impl Source {
         .num()
         .float();
         let mut changes = std::mem::take(&mut self.changes);
+        #[cfg(feature = "multiplayer")]
+        if let Ok(entity) = game.my_character()
+            && let Some(pose) = game.screen.prediction.pose2d(entity)
+            && !state.tree.is_disabled(entity)
+            && let Some(handle) = game.runtime.handle(entity.stable())
+            && let Some(shape) = page.component::<Stored<Shape2d>>(handle)
+        {
+            changes.push(SpriteAppearanceChange {
+                slot: handle.slot,
+                generation: handle.generation,
+                identity: entity.0,
+                frame: None,
+                tint: None,
+                flash: None,
+                pose: Some(SpritePose {
+                    position: pose.position.map(f64::from),
+                    rotation: pose.turn,
+                    scale: [
+                        shape.0.size.x.float() * pose.scale,
+                        shape.0.size.y.float() * pose.scale,
+                    ],
+                }),
+                scale_multiplier: None,
+                pivot_offset: None,
+                flip_x: false,
+                hidden: false,
+            });
+        }
         for sprite in self.retained.borrow().picture_sprites(&game, &looks) {
             let dressing = looks.dressing.get(&sprite.entity);
-            if dressing.is_none() && sprite.clip.is_none() {
+            #[cfg(feature = "multiplayer")]
+            let pose = game
+                .screen
+                .prediction
+                .pose2d(sprite.entity)
+                .map(|pose| SpritePose {
+                    position: pose.position.map(f64::from),
+                    rotation: pose.turn,
+                    scale: [pose.scale; 2],
+                });
+            #[cfg(not(feature = "multiplayer"))]
+            let pose = None;
+            if pose.is_none() && dressing.is_none() && sprite.clip.is_none() {
                 continue;
             }
             let frame = if let Some(playing) = dressing.and_then(|value| value.playing) {
@@ -1632,6 +1676,7 @@ impl Source {
                 generation: sprite.generation,
                 identity: sprite.entity.0,
                 frame,
+                pose,
                 tint: dressing
                     .and_then(|value| value.tint)
                     .map(|color| color.0.map(crate::Num::float)),

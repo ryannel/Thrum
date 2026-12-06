@@ -36,7 +36,8 @@ mod input;
 pub(crate) mod multiplayer;
 #[cfg(feature = "multiplayer")]
 pub use multiplayer::{
-    HostPanel, Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, StandardLobby, TestMatch,
+    TestMatchSetup,
 };
 pub(crate) mod recording;
 pub use recording::Recording;
@@ -1345,25 +1346,31 @@ impl TestGame {
                 callback.enter_scene(tick, &before);
             }
         }
-        events.push(
-            tick,
-            self.authority.program.rate() as usize,
-            &self.candidate.events,
-            |kind| {
-                if entering {
-                    // This tick contains outgoing rules as well as scene entry.
-                    self.candidate
-                        .outgoing_events
-                        .iter()
-                        .find(|(outgoing, _)| *outgoing == kind)
-                        .map_or(0, |(_, count)| *count)
-                } else if kind == TypeId::of::<crate::CharacterSpawned>() {
-                    self.candidate.carried_arrivals
-                } else {
-                    0
-                }
-            },
-        );
+        let skip = |kind| {
+            if entering {
+                // This tick contains outgoing rules as well as scene entry.
+                self.candidate
+                    .outgoing_events
+                    .iter()
+                    .find(|(outgoing, _)| *outgoing == kind)
+                    .map_or(0, |(_, count)| *count)
+            } else if kind == TypeId::of::<crate::CharacterSpawned>() {
+                self.candidate.carried_arrivals
+            } else {
+                0
+            }
+        };
+        let capacity = self.authority.program.rate() as usize;
+        #[cfg(feature = "multiplayer")]
+        if let Some(ranges) = &self.candidate.control_emissions {
+            let confirmed =
+                self.screen
+                    .predicted_events
+                    .confirmed(tick, &self.candidate.events, ranges, skip);
+            events.push(tick, capacity, &confirmed, |_| 0);
+            return;
+        }
+        events.push(tick, capacity, &self.candidate.events, skip);
     }
 
     #[doc = harness_example!("Advance the game by the requested number of ticks.", "game.step_ticks(3).unwrap();", "assert_eq!(game.events::<Point>().len(), 3);")]

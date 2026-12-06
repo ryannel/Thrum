@@ -83,6 +83,7 @@ pub(super) struct MatchWorld {
     pub(super) game: TestGame,
     pub(super) identity: RuleSetIdentity,
     pub(super) limit: usize,
+    pub(super) controller_rules: std::sync::Arc<crate::scene::ControllerRules>,
     role: Role,
     local_stay: Option<crate::Player>,
     profile_send: Option<(Vec<u8>, usize)>,
@@ -160,8 +161,10 @@ impl MatchWorld {
     }
 
     pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {
+        let controller_rules = std::sync::Arc::new(game.authority.program.controller_rules());
         let mut world = Self {
             game,
+            controller_rules,
             identity,
             limit,
             role,
@@ -174,6 +177,9 @@ impl MatchWorld {
             Role::Replica { .. } => super::MatchScreen::Loading,
         });
         world.game.screen.match_saves.role = role.screen_saves();
+        if matches!(role, Role::Replica { .. }) && world.controller_rules.enabled() {
+            world.game.candidate.control_emissions = Some(Vec::new());
+        }
         #[cfg(feature = "dev")]
         {
             world.game.dev_access = crate::game::dev::Access::MatchReadOnly;
@@ -259,6 +265,8 @@ impl TestGame {
         self.screen.requested_restore.get_mut().take();
         self.screen.last_page = None;
         self.screen.reset_pose_cuts();
+        self.screen.prediction = Default::default();
+        self.screen.predicted_events.reset();
         self.sampler.resume(&self.authority.state.input);
         self.sync_input_state();
     }
@@ -368,6 +376,7 @@ impl MatchWorld {
         game.authority.inputs = TickInputs::default();
         game.candidate = Candidate {
             attempt: game.candidate.attempt,
+            control_emissions: game.candidate.control_emissions.take(),
             ..Candidate::default()
         };
         runtime.publish_initial(&mut game.authority, &mut game.candidate);

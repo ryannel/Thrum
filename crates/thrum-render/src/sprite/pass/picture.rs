@@ -25,13 +25,14 @@ struct PictureRow {
 pub(super) struct WorldArt {
     pub(super) input: Result<FrameInput, Missing>,
     row: SpriteRow,
+    pose: Option<SpritePose>,
     scale: [f32; 2],
     offset: [f32; 2],
 }
 
 impl WorldArt {
     pub(super) fn pack(self, previous: SpritePose) -> Option<GpuRow> {
-        let mut gpu = pack(self.input.ok()?, self.row, previous);
+        let mut gpu = pack(self.input.ok()?, self.row, self.pose.unwrap_or(previous));
         gpu.picture_scale = self.scale;
         gpu.picture_offset = self.offset;
         Some(gpu)
@@ -51,6 +52,7 @@ impl SpritePass {
         Some(WorldArt {
             input: self.resolve(scene, row.current),
             row: row.current,
+            pose: None,
             scale: [1.0; 2],
             offset: [0.0; 2],
         })
@@ -75,6 +77,11 @@ impl SpritePass {
             let Some(base) = world.appearance_target(change).filter(|_| {
                 change.tint.is_none_or(valid_colour)
                     && change.flash.is_none_or(valid_colour)
+                    && change.pose.is_none_or(|pose| {
+                        pose.position.iter().all(|axis| axis.is_finite())
+                            && pose.scale.into_iter().all(f32::is_finite)
+                            && pose.rotation.is_finite()
+                    })
                     && change
                         .scale_multiplier
                         .into_iter()
@@ -103,6 +110,11 @@ impl SpritePass {
             }
             let art = (!change.hidden).then(|| {
                 let mut row = base.current;
+                if let Some(pose) = change.pose {
+                    row.position = pose.position;
+                    row.scale = pose.scale;
+                    row.rotation = pose.rotation;
+                }
                 if let Some(frame) = change.frame {
                     row.sheet = frame.sheet;
                     row.frame = frame.frame;
@@ -120,6 +132,7 @@ impl SpritePass {
                 WorldArt {
                     input: self.resolve(scene, row),
                     row,
+                    pose: change.pose,
                     scale,
                     offset: change.pivot_offset.unwrap_or([0.0; 2]),
                 }

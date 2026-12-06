@@ -242,6 +242,8 @@ macro_rules! functions {
                         let read = ReadContext {
                             world: None,
                             loans: None,
+                            #[cfg(feature = "multiplayer")]
+                            controller: context.controller.as_deref(),
                             columns: context.columns,
                             bindings: context.bindings,
                             candidate: context.candidate,
@@ -258,11 +260,13 @@ macro_rules! functions {
                             read_answers: parts.read_answers,
                         };
                         {
-                            let world = context.world.read();
-                            let preparing = ReadContext { world: Some(&world), ..read };
+                            let world = context.world.as_deref().map(thrum_core::sim::WorldTxn::read);
+                            let preparing = ReadContext { world: world.as_ref(), ..read };
                             $($parameter::read(&mut state.$index, &preparing)?;)*
                         }
-                        context.bindings.prepare_loans(context.world, &loan_types, &mut loans);
+                        if let Some(world) = &mut context.world {
+                            context.bindings.prepare_loans(world, &loan_types, &mut loans);
+                        }
                         let read = ReadContext { loans: Some(&loans), ..read };
                         let tracks_paths = writes_paths && (read.candidate.state.space_cell.is_some() || read.candidate.state.presentation);
                         let output = catch_unwind(AssertUnwindSafe(|| {
@@ -405,6 +409,14 @@ impl Condition {
             state.invocation.check_module(module, "condition")?;
         }
         names.register(&state.invocation, origin)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn predict(
+        &self,
+        invoke: impl FnOnce(&mut Invocation<bool>) -> Result<bool>,
+    ) -> Result<bool> {
+        invoke(&mut self.state.lock().expect("condition scratch").invocation)
     }
 
     pub(crate) fn evaluate(

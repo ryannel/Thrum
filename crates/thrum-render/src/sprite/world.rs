@@ -441,7 +441,9 @@ impl SpriteWorld {
                 && row.generation == change.generation
                 && row.ordered.key.identity == change.identity
                 && (row.ordered.picture == PictureAllowance::Transform
-                    || (change.scale_multiplier.is_none() && change.pivot_offset.is_none()))
+                    || (change.pose.is_none()
+                        && change.scale_multiplier.is_none()
+                        && change.pivot_offset.is_none()))
         })
     }
 

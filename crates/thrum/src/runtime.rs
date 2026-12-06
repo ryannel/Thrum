@@ -309,6 +309,8 @@ trait EventsBuffer: Send + Sync {
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn append(&mut self, other: &mut dyn EventsBuffer);
     fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize);
+    #[cfg(feature = "multiplayer")]
+    fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer>;
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer>;
 }
 
@@ -332,6 +334,16 @@ impl<E: Event> EventsBuffer for Vec<E> {
             .expect("same event type");
         events[skip..].clone_into(self);
     }
+    #[cfg(feature = "multiplayer")]
+    fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer> {
+        Box::new(
+            self.iter()
+                .enumerate()
+                .filter(|(index, _)| keep(*index))
+                .map(|(_, event)| event.clone())
+                .collect::<Vec<_>>(),
+        )
+    }
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer> {
         Box::new(self[skip..].to_vec())
     }
@@ -349,6 +361,16 @@ impl<E: Event> EventsBuffer for Vec<E> {
 pub(crate) struct EventBuffers(Vec<(TypeId, Box<dyn EventsBuffer>)>);
 
 impl EventBuffers {
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn select(&self, mut keep: impl FnMut(TypeId, usize) -> bool) -> Self {
+        Self(
+            self.0
+                .iter()
+                .map(|(kind, events)| (*kind, events.select(&mut |index| keep(*kind, index))))
+                .collect(),
+        )
+    }
+
     pub(crate) fn lengths(&self) -> impl Iterator<Item = (TypeId, usize)> + '_ {
         self.0.iter().map(|(kind, events)| (*kind, events.len()))
     }
@@ -734,6 +756,8 @@ pub(crate) struct Candidate {
     pub(crate) asked: Option<crate::Asked>,
     pub(crate) deal_names: Arc<[(&'static str, TypeId)]>,
     pub(crate) events: EventBuffers,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) control_emissions: Option<Vec<crate::game::multiplayer::prediction::EmissionRange>>,
     pub(crate) carried_arrivals: usize,
     pub(crate) outgoing_events: Vec<(TypeId, usize)>,
     pub(crate) offer_notices: Vec<crate::input::offer::OfferNotice>,
@@ -803,6 +827,10 @@ impl TickGame for Authority {
     fn reset_candidate(&self, candidate: &mut Candidate) {
         candidate.attempt = candidate.attempt.wrapping_add(1);
         candidate.state.clone_from(&self.state);
+        #[cfg(feature = "multiplayer")]
+        if let Some(emissions) = &mut candidate.control_emissions {
+            emissions.clear();
+        }
         candidate.end_motion();
         let (tiles, level_limit) = self.program.level(candidate.state.scene);
         candidate.tiles.clone_from(tiles);

@@ -17,3 +17,6 @@ mod named_commands;
 mod templates;
 mod tools_page;
 mod version_match;
+
+mod match_prediction;
+mod match_prediction_3d;

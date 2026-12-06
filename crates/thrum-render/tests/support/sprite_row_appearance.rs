@@ -162,6 +162,7 @@ fn base_change() -> SpriteAppearanceChange {
         tint: None,
         flash: None,
         scale_multiplier: None,
+        pose: None,
         pivot_offset: None,
         flip_x: false,
         hidden: false,
@@ -365,6 +366,7 @@ fn check_order_and_reuse(host: &mut Host, device: &wgpu::Device, recipe: &str) {
         let change = if transformable {
             SpriteAppearanceChange {
                 scale_multiplier: Some([2.0; 2]),
+                pose: None,
                 pivot_offset: Some([24.0, 0.0]),
                 ..clip
             }
