@@ -3870,12 +3870,12 @@
       }
     },
     "WP41": {
-      "definitions": "e710323d8f89209595529668359273039196a46394dc00c2a11a0460bd8dabb6",
+      "definitions": "49ea986711dea5be21965e521917cf269c2c667122394d1235f14783c7fbe729",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP38 needs something no plan provides yet. The builder wrote: Bring WP39\u2019s noon directional-light and thin-edge w",
-        "at": "2026-12-06T07:39:20Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-06T07:49:31Z"
       }
     }
   },
@@ -4175,11 +4175,15 @@
     {
       "task": "CLOUDS WP38 needs something no plan provides yet. The builder wrote: Bring WP39\u2019s noon directional-light and thin-edge work forward, then rerun WP38\u2019s unchanged whole-sky inspection on both targets. The builder's handoff, .orchestrate/evidence/CLOUDS/WP38-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/session at 29a66d4675a9, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP CLOUDS WP38: builder: <where the plan provides it>`.\n\nLead's direction: the bar is a plausible whole-sky look at shipped-game level, judged as a whole scene; references diagnose, never gate. Reordering WP39's noon directional-light and thin-edge work ahead of WP38 is within approved scope. Keep the moved work bounded with a clear done-when, and don't widen WP38's items.",
       "at": "2026-12-06T07:39:20Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-06T07:49:31Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T07:39:20Z"
+    "at": "2026-12-06T07:49:31Z"
   },
   "design_history": [
     {
