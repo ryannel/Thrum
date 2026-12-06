@@ -6,7 +6,8 @@ with no matches or codes. The service holds neither seats nor saves.
 
 ## The operator's package
 
-Build the service part on Linux arm64 or amd64 with Rust and Python 3. From an engine checkout, run
+Build the service part on Linux arm64 or amd64 with Rust, Python 3 and a Debian 12-compatible build system.
+From an engine checkout, run
 `python3 scripts/package_match_hosting.py ./operator-package`. It builds the locked release binary and creates
 a new directory with this layout.
 
@@ -31,9 +32,9 @@ locate its game files relative to its executable, since the service's working di
 ### Run in a container
 
 From the package directory, edit `.env` for the reachable address, ports and game origin, then run
-`docker compose up --build -d`. The build reads the two program paths from the package and pulls its runtime
-base image if needed. It has no compiler, build inputs, credentials or engine checkout in its context or
-runtime. The match service is PID 1 and runs as UID and GID 65532, as do the hosts it starts. Run
+`docker compose up --build -d`. The build reads the two program paths from the package and pulls the pinned
+distroless Debian 12 runtime if needed. Neither the build context nor the image contains credentials,
+compilation inputs from the engine checkout, or a compiler. The match service is PID 1 and runs as UID and GID 65532, as do the hosts it starts. Run
 `docker compose stop` for an orderly stop and `docker compose logs matches` for diagnostics.
 
 The Compose file fixes the service listener to `0.0.0.0:8080` and the hosts' bind IP to `0.0.0.0` inside the
