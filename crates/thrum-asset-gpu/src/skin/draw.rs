@@ -165,7 +165,7 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         secondary: Option<usize>,
-        cascade: SecondaryShadowCascade,
+        cascade: Option<SecondaryShadowCascade>,
     ) -> usize {
         let pipeline = match secondary {
             None => self.shadow.as_ref(),
@@ -178,7 +178,7 @@ impl Pipelines {
                 instance
                     .caster
                     .get()
-                    .is_some_and(|bounds| cascade.overlaps(bounds))
+                    .is_some_and(|bounds| cascade.is_none_or(|view| view.overlaps(bounds)))
             })
             .peekable();
         if selected.peek().is_none() {

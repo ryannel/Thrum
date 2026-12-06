@@ -1338,6 +1338,27 @@ fn offer_leases(
     lease.offer(set.generation, products, font_stamp(set));
 }
 
+impl CookedAssets {
+    fn draw_sun_casters(
+        &self,
+        cascade: Option<SecondaryShadowCascade>,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        if let Some(live) = &self.live
+            && let Some(bound) = live.drawn()
+        {
+            let draws = live.draw_pipelines().draw_shadow(bound, pass)
+                + live.draw_pipelines().skin.as_ref().map_or(0, |skin| {
+                    skin.draw_shadow(&bound.skins, pass, None, cascade)
+                });
+            #[cfg(not(feature = "draw-probe"))]
+            let _ = draws;
+            #[cfg(feature = "draw-probe")]
+            live.sun_caster_draws.borrow_mut().push(draws);
+        }
+    }
+}
+
 impl SceneContribution for CookedAssets {
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
@@ -1407,7 +1428,7 @@ impl SceneContribution for CookedAssets {
             live.draw_pipelines()
                 .draw_view_shadow(bound, pass, index, cascade);
             if let Some(skin) = &live.draw_pipelines().skin {
-                skin.draw_shadow(&bound.skins, pass, Some(index), cascade);
+                skin.draw_shadow(&bound.skins, pass, Some(index), Some(cascade));
             }
         }
     }
@@ -1811,19 +1832,12 @@ impl SceneContribution for CookedAssets {
             })
     }
 
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw_sun_casters(None, pass);
+    }
+
     fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(live) = &self.live
-            && let Some(bound) = live.drawn()
-        {
-            let draws = live.draw_pipelines().draw_shadow(bound, pass)
-                + live.draw_pipelines().skin.as_ref().map_or(0, |skin| {
-                    skin.draw_shadow(&bound.skins, pass, None, cascade)
-                });
-            #[cfg(not(feature = "draw-probe"))]
-            let _ = draws;
-            #[cfg(feature = "draw-probe")]
-            live.sun_caster_draws.borrow_mut().push(draws);
-        }
+        self.draw_sun_casters(Some(cascade), pass);
     }
 
     fn submitted(&mut self, history_advanced: bool) {
