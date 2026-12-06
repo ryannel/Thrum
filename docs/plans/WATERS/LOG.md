@@ -2798,3 +2798,17 @@
   visible and still lets real shallow ground show through. The fixed
   MetalFX pair removes the stripe, and all 33 gather and lens tests passed.
   [Connected island proof](../../../.orchestrate/evidence/WATERS/WP11/connected-island-review.md).
+
+- 2026-12-06 WP11 added the water route's accepted speed to the qualified Mac
+  presented-time join without changing clock conversion. Eleven witness tests
+  and eleven CLOUDS cadence tests passed. The stable Wasm lint replays the
+  contour normalization that blocked the previous merge. The ordinary loop
+  divides the same offsets in the same order.
+  [WP11 evidence](../../../.orchestrate/evidence/WATERS/WP11/).
+
+- 2026-12-06 WP11 measured the portable release Gale route with capture off on the
+  built-in panel. The OS witness joined all 953 marked submissions and counted
+  1,450 missing nominal refresh opportunities in 20 seconds. Frame-slot
+  pressure is established in the request ledger. The split between GPU
+  completion and compositor scheduling remains unmeasured.
+  [Portable witness and investigation](../../../.orchestrate/evidence/WATERS/WP11/attended-127af39/portable/diagnosis.md).

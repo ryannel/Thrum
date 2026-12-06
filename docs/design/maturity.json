@@ -3808,10 +3808,10 @@
       "name": "Water regions and dynamics",
       "waters_apple_presentation": {
         "implementation": "partial",
-        "scope": "WATERS WP11 selects MetalFX on the Apple tile recipe and TAAU on the portable recipe. The water and wave kernels remain portable WGSL. The shared governor can step eligible water budgets; the manual mesh-density edit still resets view history.",
-        "correctness": "Apple recipe selection and MetalFX are checked independently of visual or display cadence. No retirement of earlier portable correctness evidence.",
+        "scope": "WATERS WP11 selects MetalFX on the Apple tile recipe and TAAU on the portable recipe. The water and wave kernels remain portable WGSL. The shared governor steps eligible water budgets, including outer mesh density with water-local history invalidation.",
+        "correctness": "Apple recipe and MetalFX resolution are checked independently of visual or display cadence. The MetalFX governor proof uses GPU timings to lower and recover both tiers, with unchanged complete body-point answers. Earlier portable correctness evidence remains in scope.",
         "visuals": "The finished Apple visual matrix is not qualified. The WP20 beach curl and WP30 Gale crest and spray work are parked, and the WP27 light and shadow spike is diagnostic evidence, not a feature claim.",
-        "device": "Apple M3 Max Metal, offscreen engine submission only at this stage. Built-in display cadence on both Mac recipes is owed in the attended WP11.6 sitting. No iPhone, simulator or other native GPU claim.",
+        "device": "Apple M3 Max Metal. The capture-off portable release Gale route joined all 953 marked submissions to OS-reported times on the built-in panel at the reported 120 Hz mode. It missed 1,450 nominal refresh opportunities in 20 seconds. Apple MetalFX cadence and completion-to-presentation attribution remain open. No scan-out, iPhone, simulator or other native GPU claim.",
         "evidence": "../../.orchestrate/evidence/WATERS/WP11/"
       },
       "waters_open_sea": {
