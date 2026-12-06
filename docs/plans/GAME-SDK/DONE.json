@@ -1594,8 +1594,8 @@
           "check": "rg -x 'thrum-engine features=multiplayer,dev lib' .config/long-tests.txt && ./dev check-docs",
           "ask": "Does the landing admit just the named feature line with its rule version increment? Do the named CLI rehearsals use simulated time and the smallest CPU worlds their assertions require, with each merge case within the roughly ten-second budget?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/feature-tier-proof.md",
           "verdict": "",
           "review": ""
         }
