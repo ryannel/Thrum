@@ -1666,7 +1666,33 @@
         "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix fi",
         "at": "2026-12-06T15:30:13Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "054c62cab877e45464cd4661c590b4619f3396bc",
+        "checked": "054c62cab877e45464cd4661c590b4619f3396bc",
+        "at": "2026-12-06T23:43:27Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 267009,
+          "cached": 62089088,
+          "output": 72764,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 267009,
+          "cached": 62089088,
+          "output": 72764,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
