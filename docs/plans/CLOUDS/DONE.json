@@ -2194,7 +2194,7 @@
     {
       "id": "WP40",
       "name": "The fair bank\u2019s lower shoulder recedes between overlapping sunlit billows",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "At player size the connected fair bank has visible depth through its lower right shoulder. Compare with the WP37 anchored-front noon view to locate the local improvement. Judge the whole running scene on each target at shipped-game quality.",
       "items": [
         {
@@ -2202,8 +2202,8 @@
           "statement": "On Mac Metal the central bank\u2019s lower right shoulder recedes in depth, breaking the level outline and separating the sunlit lobes while the bank stays connected.",
           "inspect": "Does the whole unmarked sky still read as plausible fair-weather cumulus at player size? Independently run the WP37 fixed noon recipe on this target and compare the central bank with its anchored-front still. (1) Does a nearer updraft overlap a recessed lower shoulder, making a visible break in the long level outline? (2) Can you distinguish the adjacent sunlit crowns across the middle and right while tracing them into one shaded body, free of blocky patches, dithering, dark blotches and flat strips? (3) Follow the tagged bank at its recorded maturity into decline. As material thins, does the shoulder retain depth while visible, with surviving features anchored against the ridge? Retain the unmarked noon frame and lifecycle take with original-size detail. Pair the ordinary lit view with the same-key unlit optical mass at maturity and in decline to locate the source of the relief.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP40/WP40.1.md",
           "verdict": "",
           "review": ""
         },
@@ -2212,8 +2212,8 @@
           "statement": "On portable Chrome WebGPU the central bank\u2019s lower right shoulder recedes in depth, breaking the level outline and separating the sunlit lobes while the bank stays connected.",
           "inspect": "Does the whole unmarked sky still read as plausible fair-weather cumulus at player size? Independently run the WP37 fixed noon recipe on this target and compare the central bank with its anchored-front still. (1) Does a nearer updraft overlap a recessed lower shoulder, making a visible break in the long level outline? (2) Can you distinguish the adjacent sunlit crowns across the middle and right while tracing them into one shaded body, free of blocky patches, dithering, dark blotches and flat strips? (3) Follow the tagged bank at its recorded maturity into decline. As material thins, does the shoulder retain depth while visible, with surviving features anchored against the ridge? Retain the unmarked noon frame and lifecycle take with original-size detail. Pair the ordinary lit view with the same-key unlit optical mass at maturity and in decline to locate the source of the relief.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP40/WP40.2.md",
           "verdict": "",
           "review": ""
         },
@@ -2222,8 +2222,8 @@
           "statement": "The selected formation keeps its origin in its generating site and its full profile within the existing conservative search reach. It preserves WP37\u2019s keyed life, wind and stable reconstruction.",
           "ask": "On the selected build, is each formation\u2019s origin inside its generating site? Can density extend into a neighbouring site while the full profile stays within the existing conservative search reach? Inspect WP37.3\u2019s tagged source regression, submitted view and Sun witness, camera and history controls, and dense Metal trace. Do the view, shade and committed queries still follow one keyed field? On both targets, do the WP37 frozen hold and live-bank wind replay still show a stable contour and continuous horizontal drift from this build\u2019s recorded maturity?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP40/WP40.3.md",
           "verdict": "",
           "review": ""
         }
