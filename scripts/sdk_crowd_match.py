@@ -178,7 +178,9 @@ def dev_reads(url, output):
 
     try:
         wait_for(ready, "live match dev read and refused edit", timeout=10)
-        assert answers[1]["result"] and answers[1]["tick"] > 0, answers
+        assert answers[1]["tick"] > 0, answers
+        damage = sorted(row["components"]["Hero"]["damage"] for row in answers[1]["result"])
+        assert damage == [1, 1, 2], answers
         assert "read-only in a match" in answers[2]["error"], answers
     finally:
         poll(close=True)
