@@ -2257,12 +2257,14 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
-      "status": "blocked",
+      "status": "not_started",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2301,17 +2303,7 @@
       "depends_on": [
         "CLOUDS:WP40",
         "CLOUDS:WP41"
-      ],
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "Bring WP39\u2019s noon directional-light and thin-edge work forward, then rerun WP38\u2019s unchanged whole-sky inspection on both targets.",
-        "work": {
-          "commit": "29a66d4675a97880ec86372e9768dc642d62f58d",
-          "branch": "build/session",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/CLOUDS/WP38-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP39",
