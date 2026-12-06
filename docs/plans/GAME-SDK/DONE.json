@@ -1470,8 +1470,8 @@
           "statement": "The SDK\u2019s multiplayer feature admits the network dependency and a solo build without it excludes it. In TestMatch a late join installs the host\u2019s world, including a rule-added wall and the tile sheet the scene selected. The peer meets the wall and draws the selected tiles. A rule-set mismatch is refused before play. With identical input, post-baseline gameplay traffic stays independent of whether the world holds zero or 700 enemies. A divergent peer recovers the confirmed state. Read back the roster, entity fields and digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
@@ -1501,8 +1501,8 @@
           "statement": "In a game declaring Multiplayer::players(1..=2), a newcomer tries to join a listen host while its guest is present and again while that guest is away within grace. On each attempt SESSION answers Hello with Refusal::Full, TestMatch::join returns the match-full error, and the newcomer's standard lobby says the match is full. Neither attempt produces a join event or a character. The guest returns with their token within grace to the same seat, character and open offer. At a full table, a person replaces a bot. Host, joiner and replay agree on seats and characters, and the bot's earlier shot names nobody. Between wreck and relaunch, my_player() returns the seated player. Setting a resource through TestMatch changes it on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
