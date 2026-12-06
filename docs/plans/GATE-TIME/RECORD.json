@@ -3042,6 +3042,15 @@
         "checked": "1fadf15b0b0ce279d6d5e9ac45f29f185f70f427",
         "at": "2026-12-05T18:32:23Z"
       }
+    },
+    "WP27": {
+      "definitions": "933d2b751a62195df8cee65398119d98e79631059c1f378a0e80fa23c284b78a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fi",
+        "at": "2026-12-06T02:28:58Z"
+      }
     }
   },
   "tasks": [
@@ -3180,11 +3189,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes; the lead accepts both Must Fix findings. (1) WP26.2: the paired replays establish a whole-command saving under comparable builder load; do not require two of the three replays under an absolute 300 s, and keep the absolute five-minute bounds for the first 20 ordinary landings in WP5.1. (2) No item check may read an untracked .orchestrate/evidence path: track the compact input a check reads under tests/fixtures/gate-time/, or judge the one-time comparison from logs at review. Also remove the remaining reference to the deleted .orchestrate/evidence/GATE-TIME/WP18/verify_window.py in the dec02-frozen item check (use scripts/verify_merge_window.py and tracked fixtures).",
       "at": "2026-12-04T20:44:31Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-06T02:28:58Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T20:44:31Z"
+    "at": "2026-12-06T02:28:58Z"
   },
   "design_history": [
     {
