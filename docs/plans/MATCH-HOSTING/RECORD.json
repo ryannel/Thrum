@@ -76,7 +76,7 @@
         {
           "verdict": "fail",
           "commit": "48c7dd97dfd84c43427e74ea2e81ad151fa05194",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review-2.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -113,6 +113,43 @@
             "turns": 1
           },
           "at": "2026-12-02T18:52:28Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "5192e096b9651976897fa8c00a5ac30563ca6cb4",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "A writable service log discards complete host diagnostics above 64 KiB",
+              "repeat": false
+            }
+          ],
+          "summary": "All seven WP1 items pass. Native and Chrome players joined the correct matches, recovered their seats and received the session's stopped reason. WP1 fails the launch contract because a writable service log discarded a complete 94,632-byte host diagnostic, even though the entire run's output fit comfortably inside the service's log budget.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 111978,
+            "cached": 4133504,
+            "output": 15648,
+            "turns": 1
+          },
+          "at": "2026-12-06T04:50:01Z"
         }
       ],
       "authorised": {
