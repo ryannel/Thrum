@@ -1,17 +1,19 @@
-use std::collections::VecDeque;
-
-use thrum_core::sim::RuleSetIdentity;
-use thrum_network::session::{ClientState, Host, Settings};
-use thrum_transport::memory::{Conditioner, Memory};
-
-use super::{Guest, MatchWorld, Profile, Role, Wire, drive};
-use crate::{
-    game::multiplayer::{prediction, tests::seats::two_seats},
-    prelude::*,
-};
-
+#[cfg(all(feature = "play", target_os = "macos"))]
 #[test]
 fn the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay() {
+    use thrum_core::sim::RuleSetIdentity;
+    use thrum_network::session::{ClientState, Host, Settings};
+    use thrum_transport::memory::{Conditioner, Memory};
+
+    use super::super::{
+        drive,
+        live::Guest,
+        prediction,
+        world::{MatchWorld, Role},
+    };
+    use super::seats::two_seats;
+    use crate::{input::frame::session::Wire, prelude::*};
+
     let identity = RuleSetIdentity([19; 32]);
     let settings = Settings::default();
     let world = |role| {
@@ -25,9 +27,9 @@ fn the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay() {
     let mut host = world(Role::Listen).host(settings, [31; 16], 0).unwrap();
     host.start(0);
     let mut memory = Memory::new(
-        Profile {
+        thrum_transport::Profile {
             idle_ms: 150,
-            ..Profile::default()
+            ..thrum_transport::Profile::default()
         },
         Conditioner {
             delay_ms: 0,
@@ -39,19 +41,16 @@ fn the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay() {
     .unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();
-    let mut guest = Guest {
-        ticket: memory.ticket(),
-        session: Some(prediction::connect(
+    let mut guest = Guest::new(
+        prediction::connect(
             world(Role::Replica {
                 windowed_host: true,
             }),
             peer,
             0,
-        )),
-        ordered: VecDeque::new(),
-        returning: None,
-        retry_at: 0,
-    };
+        ),
+        memory.ticket(),
+    );
     let mut now = 0;
     let mut pulse = |guest: &mut Guest, host: &mut Host<MatchWorld, Wire>, memory: &mut Memory| {
         now += u64::from(settings.tick_us);
@@ -102,7 +101,7 @@ fn the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay() {
     let screen = &guest.session().world().game.screen;
     assert!(screen.outbox_closed);
     assert!(screen.outbox.borrow().is_empty());
-    let game = &mut guest.session.as_mut().unwrap().world_mut().game;
+    let game = &mut guest.session_mut().world_mut().game;
     game.screen().click("Send command").unwrap();
     assert!(game.screen().has_text("The host ended the match."));
     assert!(game.screen().has_text("Command closed"));

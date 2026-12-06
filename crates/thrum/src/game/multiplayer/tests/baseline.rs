@@ -1,3 +1,4 @@
+use crate::game::multiplayer::tests::fixture_game;
 use thrum_core::{
     WorldEpoch,
     profile::StateBytes,
@@ -80,6 +81,13 @@ fn tick(
     }
 }
 
+fn character(joined: Joined) -> impl Spawn {
+    (
+        Transform2d::at(joined.player.index(), 1),
+        Hero { health: 80 },
+    )
+}
+
 fn game() -> Game {
     let mut game = Game::new("Match baseline")
         .max_entities(8)
@@ -89,15 +97,7 @@ fn game() -> Game {
         .settings::<Feel>()
         .scene(|scene: &mut Scene| {
             scene.tiles(Tileset::new("cobble").solid('#', WALL).draws('#', "wall"));
-            scene
-                .players()
-                .spawn(|joined: Joined| {
-                    (
-                        Transform2d::at(joined.player.index(), 1),
-                        Hero { health: 80 },
-                    )
-                })
-                .control(hop);
+            scene.players().spawn(character).control(hop);
             scene.rules((tick, commanded));
         });
     game.description.fixtures.push(crate::content::Fixture::of(
@@ -122,7 +122,7 @@ pub(super) fn world(role: Role) -> MatchWorld {
 fn a_test_match_late_join_steers_into_the_host_wall_and_draws_the_selected_tile() {
     use super::super::{Link, TestMatch};
 
-    let mut table = TestMatch::fixture(game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(game())).unwrap();
     table.step_for(seconds(0.25)).unwrap();
     let peer = table.join(Link::default()).unwrap();
     table.step_for(seconds(0.6)).unwrap();

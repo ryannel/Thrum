@@ -1,3 +1,4 @@
+use crate::game::multiplayer::tests::fixture_game;
 use crate::prelude::*;
 
 #[derive(Content)]
@@ -124,7 +125,7 @@ fn ready_and_setup_travel_with_the_match_and_everyone_returns() {
     solo.step().unwrap();
     assert_eq!(solo.scene::<RegionB>().unwrap().0, 8);
 
-    let mut table = TestMatch::fixture_setup(routes)
+    let mut table = TestMatch::setup(|| fixture_game(routes()))
         .with_content("cave", MapChoice { number: 8 })
         .with_content("forest", MapChoice { number: 4 })
         .with_save(Slot::AUTO, Checkpoint(24))
@@ -173,13 +174,13 @@ fn continue_selects_the_saved_region_and_refuses_an_outside_selector() {
     fn invalid() -> Game {
         describe(Lobby::standard().continues_with(Slot::AUTO, outside))
     }
-    let Err(error) = TestMatch::fixture(invalid) else {
+    let Err(error) = TestMatch::new(|| fixture_game(invalid())) else {
         panic!("the selector must be in the rules module")
     };
     assert_eq!(error.code(), "T0208");
     assert!(error.to_string().contains("outside"));
 
-    let mut table = TestMatch::fixture_setup(routes)
+    let mut table = TestMatch::setup(|| fixture_game(routes()))
         .with_save(Slot::AUTO, Checkpoint(24))
         .start_match()
         .unwrap();
@@ -207,7 +208,7 @@ fn continue_restores_the_host_checkpoint_in_the_starting_scene() {
     use super::super::{Link, TestMatch};
 
     for (resume, expected) in [(true, 23), (false, 1)] {
-        let mut table = TestMatch::fixture_setup(super::journey)
+        let mut table = TestMatch::setup(|| fixture_game(super::journey()))
             .with_save(Slot::AUTO, super::Checkpoint(23))
             .start_match()
             .unwrap();

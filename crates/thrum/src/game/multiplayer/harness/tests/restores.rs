@@ -1,3 +1,4 @@
+use crate::game::multiplayer::tests::fixture_game;
 use crate::prelude::*;
 
 use super::super::{Link, TestMatch};
@@ -77,7 +78,7 @@ fn the_host_transfers_a_near_limit_save_through_live_ticks() {
         if damage {
             *checkpoint.last_mut().unwrap() ^= 1;
         }
-        let mut setup = TestMatch::fixture_setup(running);
+        let mut setup = TestMatch::setup(|| fixture_game(running()));
         setup.host = setup.host.with_save_bytes(Slot::AUTO, checkpoint);
         let mut table = setup.start_match().unwrap();
         let peer = table.join(Link::default()).unwrap();

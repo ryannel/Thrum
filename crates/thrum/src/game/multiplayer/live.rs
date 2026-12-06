@@ -30,8 +30,6 @@ use crate::input::frame::session::Sample;
 
 #[cfg(feature = "play")]
 mod screen;
-#[cfg(all(test, feature = "play", target_os = "macos"))]
-mod tests;
 
 #[cfg(feature = "play")]
 pub(in crate::game) struct MatchTicket {
@@ -111,14 +109,7 @@ impl DerefMut for RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(host) => &mut host.session.world_mut().game,
             #[cfg(feature = "play")]
-            Self::Guest(peer) => {
-                &mut peer
-                    .session
-                    .as_mut()
-                    .expect("guest session")
-                    .world_mut()
-                    .game
-            }
+            Self::Guest(peer) => &mut peer.session_mut().world_mut().game,
             #[cfg(feature = "play")]
             Self::Switching => unreachable!("match role is being replaced"),
         }
@@ -194,13 +185,7 @@ impl RunningGame {
             },
         );
         let session = super::prediction::connect(world, link, now);
-        Self::Guest(Box::new(Guest {
-            session: Some(session),
-            ticket: ticket.carrier.clone(),
-            ordered: VecDeque::new(),
-            returning: None,
-            retry_at: 0,
-        }))
+        Self::Guest(Box::new(Guest::new(session, ticket.carrier.clone())))
     }
 
     pub(in crate::game) fn advance_match(&mut self, now: Duration) -> Result<Option<u32>> {
@@ -252,15 +237,29 @@ fn guest_link(ticket: &Ticket) -> Result<thrum_transport::Link> {
 
 #[cfg(feature = "play")]
 impl Guest {
-    fn session(&self) -> &super::prediction::Replica {
+    pub(super) fn new(session: super::prediction::Replica, ticket: Ticket) -> Self {
+        Self {
+            session: Some(session),
+            ticket,
+            ordered: VecDeque::new(),
+            returning: None,
+            retry_at: 0,
+        }
+    }
+
+    pub(super) fn session(&self) -> &super::prediction::Replica {
         self.session.as_ref().expect("guest session")
+    }
+
+    pub(super) fn session_mut(&mut self) -> &mut super::prediction::Replica {
+        self.session.as_mut().expect("guest session")
     }
 
     fn advance(&mut self, now: u64) -> Result {
         self.advance_with_link(now, guest_link)
     }
 
-    fn advance_with_link(
+    pub(super) fn advance_with_link(
         &mut self,
         now: u64,
         connect: impl FnOnce(&Ticket) -> Result<thrum_transport::Link>,

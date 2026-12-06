@@ -1,3 +1,4 @@
+use crate::game::multiplayer::tests::fixture_game;
 use thrum_network::session::{CorrectionCause, PredictionEvent};
 
 use super::super::{Link, Peer, TestMatch};
@@ -156,7 +157,7 @@ fn dust_on(table: &mut TestMatch, peer: Peer) -> Vec<(Player, Vec2, bool)> {
 
 #[test]
 fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() -> Result {
-    let mut table = TestMatch::fixture(game)?;
+    let mut table = TestMatch::new(|| fixture_game(game()))?;
     table.step_for(seconds(0.25))?;
     table.host().start()?;
     table.step_for(seconds(0.25))?;
@@ -280,7 +281,7 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
 
 #[test]
 fn two_players_predict_own_dust_and_only_unseen_emissions_confirm() -> Result {
-    let mut table = TestMatch::fixture(game)?;
+    let mut table = TestMatch::new(|| fixture_game(game()))?;
     table.host().start()?;
     table.step_for(seconds(0.2))?;
     let a = table.join(Link::delayed(seconds(0.06)))?;

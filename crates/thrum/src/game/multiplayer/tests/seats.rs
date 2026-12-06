@@ -82,15 +82,17 @@ fn offer_to_joiners(
     }
 }
 
+fn seated_character(joined: Joined) -> impl Spawn {
+    (Transform2d::at(joined.player.index(), 1),)
+}
+
 pub(in crate::game::multiplayer) fn two_seats() -> Game {
     Game::new("Two seats")
         .max_entities(4)
         .multiplayer(Multiplayer::players(1..=2))
         .resource(Arrivals::default())
         .scene(|scene: &mut Scene| {
-            scene
-                .players()
-                .spawn(|joined: Joined| (Transform2d::at(joined.player.index(), 1),));
+            scene.players().spawn(seated_character);
             scene.rules(offer_to_joiners);
             scene.each_frame(delivery_probe);
         })
@@ -100,9 +102,7 @@ pub(in crate::game::multiplayer) fn add_two_seat_rules<S: crate::SceneType>(game
     game.resource(Arrivals::default())
         .resource(Award::default())
         .scene(|scene: &mut Scene<S>| {
-            scene
-                .players()
-                .spawn(|joined: Joined| (Transform2d::at(joined.player.index(), 1),));
+            scene.players().spawn(seated_character);
             scene.rules((offer_to_joiners, award_offers));
             scene.each_frame(show_offers);
         })

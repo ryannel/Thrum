@@ -89,8 +89,6 @@ pub struct TestMatchSetup {
     factory: fn() -> Game,
     host: TestSetup,
     scene: Option<ValueRef>,
-    #[cfg(test)]
-    synthetic: bool,
 }
 
 impl TestMatchSetup {
@@ -216,12 +214,7 @@ impl TestMatchSetup {
     fn boot(self, headless: bool) -> Result<TestMatch> {
         let game = self.host.game;
         game.check_multiplayer()?;
-        #[cfg(not(test))]
         game.require_rules_module()?;
-        #[cfg(test)]
-        if !self.synthetic {
-            game.require_rules_module()?;
-        }
         let identity = identity::describe(&game)?;
         let rate = game.description.rate;
         let value = self.scene.unwrap_or_else(game.first);
@@ -259,8 +252,6 @@ impl TestMatchSetup {
             history_ticks: self.host.history_ticks,
             endpoints: VecDeque::new(),
             refused: None,
-            #[cfg(test)]
-            synthetic: self.synthetic,
         })
     }
 }
@@ -285,8 +276,6 @@ pub struct TestMatch {
     history_ticks: NonZeroUsize,
     endpoints: VecDeque<(u64, u64)>,
     refused: Option<Guest>,
-    #[cfg(test)]
-    synthetic: bool,
 }
 
 type Replica = super::prediction::Replica;
@@ -331,22 +320,7 @@ impl TestMatch {
             factory,
             host: factory().test_setup(),
             scene: None,
-            #[cfg(test)]
-            synthetic: false,
         }
-    }
-
-    #[cfg(test)]
-    pub(super) fn fixture_setup(factory: fn() -> Game) -> TestMatchSetup {
-        TestMatchSetup {
-            synthetic: true,
-            ..Self::setup(factory)
-        }
-    }
-
-    #[cfg(test)]
-    pub(super) fn fixture(factory: fn() -> Game) -> Result<Self> {
-        Self::fixture_setup(factory).start_match()
     }
 
     /// Work with the host's game and, for a listen host, its local screen.
@@ -582,12 +556,7 @@ impl TestMatch {
         }
         let game = setup.game;
         game.check_multiplayer()?;
-        #[cfg(not(test))]
         game.require_rules_module()?;
-        #[cfg(test)]
-        if !self.synthetic {
-            game.require_rules_module()?;
-        }
         let identity = identity::describe(&game)?;
         let value = (game.first)();
         let content = Arc::clone(&self.host.world().game.authority.program.content);

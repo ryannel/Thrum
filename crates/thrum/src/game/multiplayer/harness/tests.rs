@@ -1,3 +1,4 @@
+use crate::game::multiplayer::tests::fixture_game;
 use thrum_network::session::{ClientState, Refusal};
 
 use super::super::tests::seats::{Arrivals, Award, two_seats};
@@ -72,7 +73,7 @@ fn an_ordinary_scene_request_is_admitted_from_the_listen_host_only() {
     solo.step().unwrap();
     assert!(solo.in_scene::<Arena>());
 
-    let mut table = TestMatch::fixture(menu_game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(menu_game())).unwrap();
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
     table.step_for(seconds(1)).unwrap();
     table.peer(peer).screen().click("Enter arena").unwrap();
@@ -115,7 +116,7 @@ fn edited_game() -> Game {
 
 #[test]
 fn table_edits_share_one_boundary_with_a_delayed_peer() {
-    let mut table = TestMatch::fixture(edited_game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(edited_game())).unwrap();
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
     table.step_for(seconds(1)).unwrap();
     let tick = table.host().committed_tick();
@@ -169,7 +170,7 @@ fn picture_game() -> Game {
 
 #[test]
 fn host_and_guest_register_independent_frame_callbacks() {
-    let mut table = TestMatch::fixture(picture_game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(picture_game())).unwrap();
     assert!(table.host().screen().has_text("Picture 1"));
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
     assert!(table.peer(peer).my_player().is_err());
@@ -192,7 +193,7 @@ fn lobby_game() -> Game {
 
 #[test]
 fn public_match_join_reports_full_and_token_resumes_the_same_stay() {
-    let mut table = TestMatch::fixture(lobby_game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(lobby_game())).unwrap();
     table.host().start().unwrap();
     table.step_for(seconds(0.25)).unwrap();
     assert!(table.host().in_scene::<Arena>());
@@ -270,7 +271,7 @@ fn unmodified_solo_rules_run_without_session_from_the_same_lobby() {
     assert_eq!(solo.players().count(), 1);
     assert!(solo.my_character().is_ok());
     // The seat rehearsal does not require the standard lobby to start a game.
-    let mut table = TestMatch::fixture(two_seats).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(two_seats())).unwrap();
     assert_eq!(table.host().players().count(), 1);
 }
 
@@ -352,7 +353,7 @@ fn journey() -> Game {
 #[test]
 fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
     for (resume, expected) in [(true, 23), (false, 1)] {
-        let mut table = TestMatch::fixture_setup(journey)
+        let mut table = TestMatch::setup(|| fixture_game(journey()))
             .with_save(Slot::AUTO, Checkpoint(23))
             .start_match_with_no_window()
             .unwrap();
@@ -457,7 +458,7 @@ fn lose_datagrams(table: &mut TestMatch, peer: Peer, lose: bool) {
 
 #[test]
 fn a_late_press_and_one_across_neutral_are_each_admitted_once() {
-    let mut table = TestMatch::fixture(press_game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(press_game())).unwrap();
     let peer = table.join(Link::default()).unwrap();
     table.step_for(seconds(1)).unwrap();
     for (count, outage) in [(1, seconds(0.1)), (2, seconds(0.65))] {
@@ -476,7 +477,7 @@ fn a_late_press_and_one_across_neutral_are_each_admitted_once() {
 
 #[test]
 fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
-    let mut table = TestMatch::fixture(press_game).unwrap();
+    let mut table = TestMatch::new(|| fixture_game(press_game())).unwrap();
     let peer = table.join(Link::default()).unwrap();
     table.step_for(seconds(1)).unwrap();
     for _ in 0..5 {

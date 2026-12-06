@@ -423,10 +423,24 @@ pub(super) mod tests {
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
     mod dev_reads;
     mod listen;
+    mod live;
     mod pause;
     mod saves;
     pub(super) mod seats;
     use crate::prelude::*;
+
+    pub(super) fn fixture_game(game: Game) -> Game {
+        if game.description.rules_module.is_some() {
+            return game;
+        }
+        game.add(crate::RulesModule::declared(
+            module_path!(),
+            "crate::game::multiplayer",
+            None,
+            None,
+            (None, None, "thrum-engine", None),
+        ))
+    }
 
     fn headless(
         game: Game,
@@ -499,7 +513,7 @@ pub(super) mod tests {
                     scene.players().control(reads_crowd).unpredicted();
                 })
         }
-        let Err(error) = TestMatch::fixture(illegal) else {
+        let Err(error) = TestMatch::new(|| fixture_game(illegal())) else {
             panic!("a match cannot predict through Query");
         };
         let error = error.to_string();
@@ -510,7 +524,7 @@ pub(super) mod tests {
             .test()
             .expect("this declaration can still play alone");
 
-        TestMatch::fixture(opt_out).expect("match starts with the explicit opt-out");
+        TestMatch::new(|| fixture_game(opt_out())).expect("match starts with the explicit opt-out");
 
         let reads_events = Game::new("Arena")
             .multiplayer(Multiplayer::players(1..=4))
