@@ -21,7 +21,10 @@
       "output": 4603,
       "turns": 1
     },
-    "at": "2026-12-02T06:04:09Z"
+    "at": "2026-12-02T06:04:09Z",
+    "items_owed": [
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1210,7 +1213,7 @@
       }
     },
     "WP7": {
-      "definitions": "b9e81a451ed627144c5505d82bc5d793def6c172fd564665068fea55d03e5001",
+      "definitions": "eba20e692da690000d5b5c445da0b9a282ebf58035caee074b36a25519c73864",
       "reviews": [
         {
           "verdict": "fail",
@@ -1411,35 +1414,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-12-02T05:53:01Z"
-      },
-      "ends_stretch": true,
-      "ready_for_review": {
-        "commit": "e676bb2cebe5a4298c38bc99602020be07693568",
-        "checked": "e676bb2cebe5a4298c38bc99602020be07693568",
-        "at": "2026-12-06T13:32:18Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.173.0-alpha.4.1",
-        "path": "headless",
-        "usage": {
-          "input": 264189,
-          "cached": 54483712,
-          "output": 54404,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 264189,
-          "cached": 54483712,
-          "output": 54404,
-          "turns": 1
-        }
+        "task": "Diagnose PUDDLES WP7. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so t",
+        "at": "2026-12-06T14:51:06Z"
       }
     },
     "WP8": {
@@ -1609,6 +1585,16 @@
         "checked": "317829c8d41bf4a92d75bc6a5ffb42659147615d",
         "at": "2026-11-27T02:51:29Z"
       }
+    },
+    "WP9": {
+      "definitions": "0334f50544151f907383db6650163cfca6a8fd594d8280c313b44c4aa99843d9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Diagnose PUDDLES WP7. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so t",
+        "at": "2026-12-06T14:51:06Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1663,11 +1649,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix findings. Revise WATERS and PUDDLES wherever those findings call for a plan change.",
       "at": "2026-12-02T05:53:01Z"
+    },
+    {
+      "task": "Diagnose PUDDLES WP7. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/PUDDLES/WP7-review-1.md, .orchestrate/evidence/PUDDLES/WP7-review-2.md, .orchestrate/evidence/PUDDLES/WP7-review-3.md, .orchestrate/evidence/PUDDLES/WP7-review.md. What failed in each review: review 1 (2026-12-05): Dry sheltered paving displaces a visible puddle from its mirror view (WP7.12), new; Standing-height pothole reflection is unreadable with the post top off screen (WP7.2), new; The growing puddle exposes a moving sawtooth edge in Metal TAAU (WP7.4), new; The combined yard cost pair never activates a footfall or stone impulse (WP7.8), new; Mirror ranking rebuilds and sorts the entire wet ground lattice on every frame (outside the items), new | review 2 (2026-12-06): A puddle hidden behind a ridge takes the visible puddle\u2019s mirror view (WP7.12), new; Dry ground sets a served puddle\u2019s mirror plane below its water (WP7.12), new | review 3 (2026-12-06): A lake hidden behind a hollows ridge takes the visible puddle\u2019s mirror view (WP7.12), new | review 4 (2026-12-06): A lake behind an opaque wall takes a visible puddle\u2019s mirror view (WP7.12), new. A plan you keep ends with `KEEP PUDDLES WP7: ...`.\n\nLead's direction: WP7 passes ten of eleven items; only WP7.12 (an opaque wall hiding a lake on flat ground, with its allocation failure) keeps failing. Bar is a plausible look at shipped-game level, proof proportional to risk. Judge whether WP7.12 is a defect a player would see in the forest showcase or the racer. If not, or if its fix is a separate piece of work, move it to its own later bounded work package so WP7 can close on its ten passing items. Don't widen the other items.",
+      "at": "2026-12-06T14:51:06Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-02T05:53:01Z"
+    "host": "codex",
+    "at": "2026-12-06T14:51:06Z"
   },
   "design_history": [
     {
