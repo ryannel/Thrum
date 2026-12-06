@@ -442,7 +442,41 @@
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
         "at": "2026-12-05T13:00:22Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "52bae0d9f9fb0d9d555cc326dbbad175ddcc0352",
+        "checked": "029b09147882b6a2f027ae12cc2bc18edc891592",
+        "at": "2026-12-06T04:47:02Z",
+        "reused": [
+          "WP6.1",
+          "WP6.2",
+          "WP6.3",
+          "WP6.4",
+          "WP6.5",
+          "WP6.6"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 884264,
+          "cached": 112175488,
+          "output": 164309,
+          "turns": 5
+        },
+        "session_usage": {
+          "input": 884264,
+          "cached": 112175488,
+          "output": 164309,
+          "turns": 5
+        }
+      }
     }
   },
   "tasks": [
