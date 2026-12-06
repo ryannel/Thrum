@@ -101,6 +101,15 @@ def channel_height(x, z):
     return ground + weight * (cut - ground)
 
 
+def channel_island_height(x, z):
+    """Raise the far ridge where the 40 m hill view can see it in the lake."""
+    ground = channel_height(x, z)
+    # Keep the stage range, the wet bank and the outlet cut in the original ground.
+    dry = smoothstep((ground - 15) / 3)
+    ridge = 18 * exp(-((x - 248) / 20) ** 2 - ((z + 28) / 10) ** 2)
+    return ground + dry * ridge
+
+
 def river_height(x, z):
     """A spring valley entering the lake from the north."""
     ground = channel_height(x, z)
@@ -170,7 +179,7 @@ def main():
     if selection.river:
         name, terrain = 'river-island', river_height
     elif selection.channel:
-        name, terrain = 'channel-island', channel_height
+        name, terrain = 'channel-island', channel_island_height
     else:
         name, terrain = 'island', height
     # Keep the denser triangles local to the pond. The wider island uses the
