@@ -195,7 +195,9 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP6/check.py proxy-admission",
           "target": "stand_in:linux-host",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -213,7 +215,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^google_cloud::/)' --no-tests=fail",
           "target": "stand_in:google-cloud",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.2",
@@ -222,7 +226,9 @@
           "ask": "Which process owns the host\u2019s input during the restart, which private record restores the invite, and which local endpoints received the adapter\u2019s requests?",
           "target": "stand_in:google-cloud",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.3",
@@ -230,7 +236,9 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py pending-allocation",
           "target": "stand_in:google-cloud",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.4",
@@ -238,7 +246,9 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py ended-during-restart",
           "target": "stand_in:google-cloud",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

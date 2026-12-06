@@ -274,21 +274,21 @@
       }
     },
     "WP6": {
-      "definitions": "73dccfa0169807fee4082090285b219dfeb27bd30d4ce0e322f20244ec4889cd",
+      "definitions": "f9b67424671f358181c5df488955f35522da454afa6bc313d8949421d9b8bf17",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module MATCH-HOSTING, replacing the earlier NEEDS_CONTEXT stop about the hosting provider",
-        "at": "2026-12-06T15:56:37Z"
+        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
+        "at": "2026-12-06T16:57:58Z"
       }
     },
     "WP7": {
-      "definitions": "949a23c994f17b6a4cc46721a891fac1705e0e5643e70a27c2e56a548370d441",
+      "definitions": "515bf55d07fa4ea06ded1b8088d14adf70091ba432f3f0141f9793459a48a580",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module MATCH-HOSTING, replacing the earlier NEEDS_CONTEXT stop about the hosting provider",
-        "at": "2026-12-06T15:56:37Z"
+        "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
+        "at": "2026-12-06T16:57:58Z"
       }
     },
     "WP4": {
@@ -335,11 +335,15 @@
     {
       "task": "Plan the next work packages of module MATCH-HOSTING, replacing the earlier NEEDS_CONTEXT stop about the hosting provider. The owner answered in chat on 6 Dec: \"On match hosting let's use Google cloud, but I think we should park this one. Let's do as much locally as possible but not get anything actually setup on a hosting platform.\" So the provider is Google Cloud, and MATCH-HOSTING is parked at its hosted edge. Plan the remaining work local-first: everything that can be built and proved on this Mac (local Linux container or VM, local service, local launcher against a local stand-in for the provider) stays plannable. Name Google Cloud wherever a provider is named, and write any Google Cloud-specific adapter only to the point it can be tested locally without an account. Any work package that would create, rent or deploy anything on a hosting platform, or spend money, must be marked parked and is not built until the owner un-parks it. Say in the plan which work packages that covers. Don't widen the work packages that are already planned.",
       "at": "2026-12-06T15:56:37Z"
+    },
+    {
+      "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3 Must Fix findings. Revise MATCH-HOSTING and GAME-SDK wherever those findings call for a plan change.",
+      "at": "2026-12-06T16:57:58Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T15:56:37Z"
+    "at": "2026-12-06T16:57:58Z"
   },
   "design_history": [
     {
