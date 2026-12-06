@@ -1,4 +1,8 @@
-"""Bake the second walking delivery, keeping the WP4 spruce and bark byte-exact."""
+"""Bake the second walking delivery, keeping the WP4 spruce and bark byte-exact.
+
+Reuse the first recipe's bough, projection and mesh helpers. Keep its crown
+assembly intact so the WP4 and skyline recipes retain their source hashes.
+"""
 import json
 import math
 from pathlib import Path
@@ -45,15 +49,18 @@ def fir(folder, retained, master):
                  for i, hanging in enumerate((.52, .69, .58, .77))]
     templates.extend(bake.needles(retained['seed']+902, 0., i, fork[limb['clusters']])
                      for i, limb in enumerate(fork['limbs']))
+    templates.extend(bake.needles(retained['seed']+511, 0., i, master['hanging_clusters'])
+                     for i in (2, 3))
+    hanging_boughs = {tuple(bough) for bough in master['hanging_boughs']}
 
     def weights(packet, axial):
         phase = min(1., max(0., axial/.86))
-        if packet >= 4:
+        if packet in (4, 5):
             tier, bough = fork['bough']
             base = weights((tier+3*bough)%4, fork['attachment'])
             raw = bake.add(base, bake.sub((.78, (.42, .87)[packet-4]), base), phase)
         else:
-            raw = (.36+.42*phase, (.42, .62, .76, .9)[packet]*(.24+.76*phase))
+            raw = (.36+.42*phase, (.42, .62, .76, .9)[packet%4]*(.24+.76*phase))
         return tuple(round(15*w)/15 for w in raw)
 
     rgba, wind, cards = bake.mini_packets(templates, palette, weights, True)
@@ -137,7 +144,7 @@ def fir(folder, retained, master):
             arch = rng.uniform(.055, .15)
             elbow = rng.uniform(-.21, .19)
             branch = bend(stem(base_height), heading(azimuth), reach, pitch, arch, breadth, elbow)
-            packet = (tier+3*j)%4
+            packet = (6+(tier+j)%2 if (tier, j) in hanging_boughs else (tier+3*j)%4)
             basal = (.88*(base_height/height)**1.3, 0.)
 
             def branch_weights(t):

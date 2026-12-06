@@ -44,17 +44,45 @@ def inspect_fork(store, table, generated, fir):
         require(min(math.dist(v, p) for v in wood) < .12, f'missing wood near fork {p}')
 
     foliage = {part: positions(part) for part in ('geometry', 'cutout')}
+    compared = {}
     for label, limb in fork['limbs'].items():
         vertices = [fir['samples'][label][part]['cooked_point_m'] for part in foliage]
-        require(math.dist(*vertices) < .26, f'{label} is displaced between representations')
+        distance = math.dist(*vertices)
+        require(distance < .26, f'{label} is displaced between representations')
         # Tip samples can sit outside the central woody axis. Also check that
         # both foliage streams actually surround two stations along that axis.
+        samples = []
         for point in limb['stations_m']:
-            for part, stream in foliage.items():
-                require(min(math.dist(v, point) for v in stream) < .23,
-                        f'{label}: {part} misses bough station {point}')
-    require(math.dist(*(limb['end_m'] for limb in fork['limbs'].values())) > 1., 'limbs no longer separate in space')
-    return fork
+            offsets = {part: min(math.dist(v, point) for v in stream)
+                       for part, stream in foliage.items()}
+            for part, offset in offsets.items():
+                require(offset < .23, f'{label}: {part} misses bough station {point}')
+            samples.append(offsets)
+        compared[label] = {'tip_pair_separation_m': distance, 'station_offsets_m': samples}
+    require(math.dist(*(limb['end_m'] for limb in fork['limbs'].values())) > 1.,
+            'limbs no longer separate in space')
+    bounds = fir['bounds_m']
+    extent_difference = max(abs(a-b)
+                            for c, g in zip(bounds['cutout'], bounds['geometry'])
+                            for a, b in zip(c, g))
+    require(extent_difference < .35, 'cutout and geometry occupy different crown extents')
+    return {'axes_m': fork, 'measured_m': compared, 'bounds_max_difference_m': extent_difference}
+
+
+def audit_publication(store, generated, target, grove):
+    receipt = audit(store, generated, target)
+    # Normalize tuples from the packed mesh reader to the JSON pin shape.
+    receipt = json.loads(json.dumps(receipt))
+    _, table = entries(store)
+    old = json.loads((HERE/'walking-crown-pins.json').read_text())['portable_delivery']
+    require(receipt['crowns']['close-spruce'] == old['crowns']['close-spruce'],
+            'WP4 close spruce or shared bark changed')
+    fir = receipt['crowns']['shoulder-fir']
+    receipt['fork'] = inspect_fork(store, table, generated, fir)
+    receipt['editable_sources'] = {name: sha(HERE/name) for name in SOURCES}
+    receipt['grove'] = {'revision': GROVE, 'input_sha256': grove}
+    receipt['publication'] = inventory(store, table, table)
+    return receipt
 
 
 def restore(args):
@@ -66,16 +94,8 @@ def restore(args):
                     '--python-exit-code', '1', '--python', HERE/'bake_walk_v2.py', '--', generated],
                    check=True, env=os.environ | {'PYTHONDONTWRITEBYTECODE': '1'})
     store = cook_delivery(folder, generated, args.checkpoint, args.cooker)
-    receipt = audit(store, generated, args.target)
-    root, table = entries(store)
-    old = json.loads((HERE/'walking-crown-pins.json').read_text())['portable_delivery']
-    require(receipt['crowns']['close-spruce'] == old['crowns']['close-spruce'],
-            'WP4 close spruce or shared bark changed')
-    fir = receipt['crowns']['shoulder-fir']
-    receipt['fork'] = inspect_fork(store, table, generated, fir)
-    receipt['editable_sources'] = {name: sha(HERE/name) for name in SOURCES}
-    receipt['grove'] = {'revision': GROVE, 'input_sha256': inputs}
-    receipt['publication'] = inventory(store, table, table)
+    receipt = audit_publication(store, generated, args.target, inputs)
+    root = receipt['audition_generation_1']
     if not args.candidate:
         pins = json.loads((HERE/'walking-crown-v2-pins.json').read_text())
         require(receipt == {'target': args.target, **pins['targets'][args.target],
