@@ -1584,12 +1584,12 @@
       }
     },
     "WP9": {
-      "definitions": "0334f50544151f907383db6650163cfca6a8fd594d8280c313b44c4aa99843d9",
+      "definitions": "3cba8cba11780b009953805711693e799ffd6095c4a5dae39a205332bc6b5e5c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Diagnose PUDDLES WP7. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so t",
-        "at": "2026-12-06T14:51:06Z"
+        "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix fi",
+        "at": "2026-12-06T15:30:13Z"
       },
       "ends_stretch": true
     }
@@ -1650,11 +1650,15 @@
     {
       "task": "Diagnose PUDDLES WP7. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/PUDDLES/WP7-review-1.md, .orchestrate/evidence/PUDDLES/WP7-review-2.md, .orchestrate/evidence/PUDDLES/WP7-review-3.md, .orchestrate/evidence/PUDDLES/WP7-review.md. What failed in each review: review 1 (2026-12-05): Dry sheltered paving displaces a visible puddle from its mirror view (WP7.12), new; Standing-height pothole reflection is unreadable with the post top off screen (WP7.2), new; The growing puddle exposes a moving sawtooth edge in Metal TAAU (WP7.4), new; The combined yard cost pair never activates a footfall or stone impulse (WP7.8), new; Mirror ranking rebuilds and sorts the entire wet ground lattice on every frame (outside the items), new | review 2 (2026-12-06): A puddle hidden behind a ridge takes the visible puddle\u2019s mirror view (WP7.12), new; Dry ground sets a served puddle\u2019s mirror plane below its water (WP7.12), new | review 3 (2026-12-06): A lake hidden behind a hollows ridge takes the visible puddle\u2019s mirror view (WP7.12), new | review 4 (2026-12-06): A lake behind an opaque wall takes a visible puddle\u2019s mirror view (WP7.12), new. A plan you keep ends with `KEEP PUDDLES WP7: ...`.\n\nLead's direction: WP7 passes ten of eleven items; only WP7.12 (an opaque wall hiding a lake on flat ground, with its allocation failure) keeps failing. Bar is a plausible look at shipped-game level, proof proportional to risk. Judge whether WP7.12 is a defect a player would see in the forest showcase or the racer. If not, or if its fix is a separate piece of work, move it to its own later bounded work package so WP7 can close on its ten passing items. Don't widen the other items.",
       "at": "2026-12-06T14:51:06Z"
+    },
+    {
+      "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-06T15:30:13Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T14:51:06Z"
+    "at": "2026-12-06T15:30:13Z"
   },
   "design_history": [
     {
