@@ -47,7 +47,9 @@
     // Infinite final edge: clamp reverse-Z to the far plane, preserving the horizon.
     let horizon = sea && max(abs(vertex.x), abs(vertex.y)) >= 524288.0;
     if horizon {world=vec3(anchor.x+vertex.x*100.0,row.level,anchor.y+vertex.y*100.0);}
-    if has_history { before.y += accepted_wake_height(rest); }
+    var previous_wake_height = 0.0;
+    if has_history { previous_wake_height = accepted_wake_height(rest); }
+    before.y += previous_wake_height;
     var old_world = vec3(rest.x, row.previous_level, rest.y) + before;
     if horizon {
         old_world = vec3(world.x, row.previous_level, world.z);
@@ -55,14 +57,19 @@
     var crest_map = vec3(1.0,0.0,1.0);
     var crest_slope = vec2(0.0);
     let basin = is_basin(body);
-    if water.crest_now.anchor_gain.w > 0.0 {
-        let support = crest_support(rest, row, water.crest_now);
+    if !SURF_CACHE_ENABLED && water.crest_now.anchor_gain.w > 0.0 {
+        let contact = crest_contact(wake.x);
+        let support = crest_support(rest, row.level - row.bed, row.gains.x, water.crest_now, contact);
         crest_map = crest_map_differential(world.xz, water.crest_now, support);
-        crest_slope = crest_height_gradient(rest, f.displacement.y, f.slope.xy, row, water.crest_now, support, basin);
-        world += crest_shift(world, rest, row, row.level, water.crest_now, basin);
+        crest_slope = crest_height_gradient(rest, f.displacement.y, f.slope.xy, row, water.crest_now, support, contact, basin);
+        world += crest_shift(world, rest, row, row.level, water.crest_now, support, contact, basin);
     }
-    if water.crest_before.anchor_gain.w > 0.0 {
-        old_world += crest_shift(old_world, rest, row, row.previous_level, water.crest_before, basin);
+    if !SURF_CACHE_ENABLED && has_history && water.crest_before.anchor_gain.w > 0.0 {
+        // A passing wake can change the crest mask between accepted frames.
+        // Recreate the prior position using its own wake and water level.
+        let contact = crest_contact(previous_wake_height);
+        let support = crest_support(rest, row.previous_level - row.bed, row.gains.x, water.crest_before, contact);
+        old_world += crest_shift(old_world, rest, row, row.previous_level, water.crest_before, support, contact, basin);
     }
     var clip=view.view_proj*vec4(world,1.0);clip.z=max(clip.z,0.0000001);
     let current=view.unjittered_view_proj*vec4(world,1.0);
