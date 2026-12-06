@@ -1,11 +1,15 @@
 # VEGETATION plan
 
-The [design](DESIGN.md) goes through independent design review before WP1. Each work package ends in the running scene on native Mac and hardware Chrome.
+The [design](DESIGN.md) goes through independent design review before WP1. WP1 and WP2 end in the running scene on native Mac and hardware Chrome.
+
+## WP3 Reject incomplete shadow timings and substituted wind takes
+
+While FOREST-ASSETS builds the fir, land the checker and capture-receipt repairs from `f14e6a816` and their device-free regression tests from `115bb9c5e`. Carry the checker, receipt writer and tests from those commits independently of the planting trials. The [historical replay](../../../.orchestrate/evidence/VEGETATION/WP1/review-repair/historical-replay-controls.log) exercises both target formats. The retained grove and store at `34c61cd0c62e` are available to rehearse the fixed and elapsed still-air and crosswind runs on both targets while WP5 is in production. WP1 owns the fresh visual takes and reserved measurements.
 
 ## WP1 Walk around a wind-bent conifer and through its understory
 
-Resume the stand from `build/vegetation` at `d8f9af0579a8`. The [handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md) identifies the working cook, colour and caster paths, terrain contact audit and retained target identities. Replace the specimen crowns with FOREST-ASSETS WP4’s target pins. Inspect the pair first in the fixed walking view and at the held end of the orbit. Once the stand reads at normal size, freeze its delivery, compiled planting list and proving builds for the fixed, elapsed and cost records.
+Resume from `build/vegetation-75c760b1` at `34c61cd0c62e`. Keep the grove, rooted placements, wind and caster paths and both targets’ capture setup. The [handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md) locates those artifacts and the receipt controls.
 
-Build, cook, capture and tune alongside the other builders. Arrange the short measurement window with the lead once both target binaries and their staged assets are ready. Run the prepared capture-off comparisons sequentially under orchestrate’s foreground `lock quiet`, and release it as soon as the measurements finish. If it cannot drain, rebook the prepared comparison. Keep the old sculpted pass and failed window-stand record as history. WP1.3 reads the fresh production-stand record.
+Once FOREST-ASSETS WP5 passes, bind its accepted walking publication for each target, including the WP4 spruce and revised shoulder fir. Use that target’s exact pin in the capture and cost checker. Reinspect the turn and held view, root motion and ground shadows. Freeze the accepted publication, compiled plantings and target builds for all four takes per target. Measure the prepared geometry, cutout and off arms sequentially under the short foreground `lock quiet` reservation. WP1.3 reads the fresh matched production record. Keep the prior measurements as history.
 
 ## WP2 Travel from the forest floor to an unbroken distant canopy

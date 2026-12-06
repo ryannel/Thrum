@@ -40,3 +40,5 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   on Chrome WebGPU, with the same projected coverage ratios.
   [Target inspection](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md)
   · [Timing record](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json)
+
+- 2026-12-06 WP1 now depends on FOREST-ASSETS WP5 for the shoulder fir. WP3 can land the receipt and timing repairs from the retained builder branch before the new stand is ready. [Builder handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md)

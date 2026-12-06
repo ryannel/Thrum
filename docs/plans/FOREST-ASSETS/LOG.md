@@ -49,3 +49,5 @@
   Holding full-crown Sun occlusion common brings the baked highlight reversal into agreement
   with geometry. The test does not qualify production impostor transitions, casters or cadence.
   [Target captures and clean restores](../../../.orchestrate/evidence/FOREST-ASSETS/WP2/index.md)
+
+- 2026-12-06 WP5 takes the shallow shoulder fir found in VEGETATION’s backlit grove through a walking audition and strict restore on both targets. WP2 keeps its skyline and overlook delivery. [Builder handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md)

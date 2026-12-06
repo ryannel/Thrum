@@ -2,13 +2,33 @@
   "module": "VEGETATION",
   "work_packages": [
     {
+      "id": "WP3",
+      "name": "Reject incomplete shadow timings and substituted wind takes",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Replaying complete stand receipts reproduces the measured Sun cost. Removing a measured pass or substituting a wind take visibly fails the same checker used for WP1.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "For both target formats, the stand checker accepts complete sample timings and distinct wind receipts, and refuses an absent or null Sun pass timestamp or a still-air take reused as crosswind in either capture mode.",
+          "target": "mac-metal",
+          "check": "python3 scripts/test_vegetation_cost.py",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
       "status": "blocked",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",
-        "FOREST-ASSETS:WP4"
+        "FOREST-ASSETS:WP4",
+        "FOREST-ASSETS:WP5"
       ],
       "alone": true,
       "quality_bar": "Red Dead Redemption 2's on-foot forest approach to Mount Shann in evening light (linked in DESIGN.md). At walking distance judge the motion of fine branches against planted trunks and the shadows they cast.",
@@ -35,7 +55,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "On each target, the selected timing arm uses the crown representation that rendered every accepted fixed and realtime take (WP1.1 on Mac Metal, WP1.2 on hardware Chrome). Record: the stand checker matches the reserved capture-off geometry, cutout and off runs to the inspected WP4 delivery, build and plantings. It rejects a missing take receipt or a missing or mismatched runtime crown representation. It reports draws, coverage, overdraw, foliage, shadow and whole-frame costs and host load for the matched comparison, and fails on missing measurements or a breach of the stand\u2019s coverage or selected-arm timing limits.",
+          "statement": "On each target, the selected timing arm uses the crown representation that rendered every accepted fixed and realtime take (WP1.1 on Mac Metal, WP1.2 on hardware Chrome). Record: the stand checker matches the reserved capture-off geometry, cutout and off runs to the inspected walking delivery (WP4 close spruce and WP5 shoulder fir), build and plantings. It rejects a missing take receipt or a missing or mismatched runtime crown representation. It reports draws, coverage, overdraw, foliage, shadow and whole-frame costs and host load for the matched comparison, and fails on missing measurements or a breach of the stand\u2019s coverage or selected-arm timing limits.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
