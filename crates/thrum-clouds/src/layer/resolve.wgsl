@@ -119,7 +119,8 @@ fn ground_sky_reactive(texel: vec2<u32>, transmittance: f32, front: f32) -> f32 
     let old_uv = clip.xy / clip.w * vec2(0.5, -0.5) + 0.5;
     if clip.w <= 0.0 || any(old_uv < vec2(0.0)) || any(old_uv > vec2(1.0)) { return opacity; }
 
-    let old = cloud_ground_sky(previous, previous_front, old_uv);
+    var ignored_front = vec4(0.0);
+    let old = cloud_ground_sky(previous, previous_front, old_uv, &ignored_front);
     if old.a < 0.0 { return opacity; }
     return opacity * abs(transmittance - old.a);
 }

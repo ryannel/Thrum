@@ -213,27 +213,31 @@ impl CloudSelection {
             }
         }
         if self == Self::Ground(GroundWeather::ForestMist) {
-            // The proving ground spans a valley, not the existing cloud
-            // stress scene's 410 km weather window. Rebuild a bounded
-            // local set of geometry bins while the day rate changes.
-            config.weather.size = 128;
-            config.weather.texels = vec![40.0, 120.0, 360.0, 900.0];
+            // Give the connected plume shoulders room to taper under
+            // the bank rather than joining them with a low sheet.
+            config.volume.size = 192;
+            config.weather.size = 64;
+            config.weather.texels = vec![64.0, 128.0, 208.0, 280.0];
             config.sun.size = 96;
-            // Separate heaped banks last through the warm and cool parts of
-            // dusk. A dominant deck crossed its regional threshold too
-            // steeply to read as the same weather as the Sun went down.
-            config.seed = 30;
+            // The ground mist also uses this seed. Preserve the frozen valley.
+            config.seed = 39;
             config.model.period = 160.0;
-            config.model.pitch = 3600.0;
+            config.model.pitch = 2850.0;
+            config.model.puff_fade = 940.0;
+            config.model.puff_erosion = 0.62;
+            config.model.erosion = 0.67;
             for (ty, (depth, deck)) in config.types.iter_mut().zip([
-                ([365.0, 480.0], 0.15),
-                ([730.0, 1550.0], 0.10),
-                ([800.0, 1750.0], 0.0),
+                ([460.0, 800.0], 0.0),
+                ([620.0, 1020.0], 0.0),
+                ([1850.0, 3700.0], 0.0),
             ]) {
-                ty.base = 1200.0;
+                ty.base = 1320.0;
                 ty.depth = depth;
                 ty.deck = deck;
-                ty.liquid_water *= 0.54;
+                ty.profile = [0.65, 0.35];
+                // Overlapping plumes contribute on the same sightline. Size
+                // extinction for the entire broken bank, not one plume.
+                ty.liquid_water *= 0.12;
             }
         }
         if self == Self::Ground(GroundWeather::LowDeck) {
@@ -291,9 +295,17 @@ impl CloudSelection {
     }
 
     pub(crate) fn sky_profile(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
+        let forest = self == Self::Ground(GroundWeather::ForestMist);
         (self == Self::Sky || self.world_light()).then_some(thrum_clouds::SkyProfile {
             extent,
-            step: if self.local_volumes() { 42.0 } else { 15.0 },
+            // The broad plume profile is filtered at the march footprint.
+            step: if forest {
+                72.0
+            } else if self.local_volumes() {
+                42.0
+            } else {
+                15.0
+            },
             light_samples: if self.local_volumes() { 0 } else { 3 },
             refresh_stride: if self.local_volumes() { 2 } else { 1 },
         })
@@ -346,13 +358,15 @@ pub(crate) fn prepare_shade(
     ground: Option<&thrum_clouds::GroundConfig>,
 ) -> Result<thrum_clouds::Shade, thrum_clouds::Error> {
     let shade = thrum_clouds::Shade::new(selection.profile(shapes))?;
-    let shade = if selection.local_volumes() {
+    let follow_extent =
+        selection.local_volumes() || selection == CloudSelection::Ground(GroundWeather::ForestMist);
+    let shade = if follow_extent {
         shade.with_heaped_form(HEAPED_FORM)
     } else {
         shade
     };
     let shade = match sky {
-        Some(profile) if selection.local_volumes() => shade.with_sky_following_extent(profile)?,
+        Some(profile) if follow_extent => shade.with_sky_following_extent(profile)?,
         Some(profile) => shade.with_sky(profile)?,
         None => shade,
     };

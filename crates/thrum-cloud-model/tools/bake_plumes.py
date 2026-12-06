@@ -35,11 +35,18 @@ BANKS = (
         ((-.50, .35, .02), (.31, .27, .35)),
     ),
     (
-        ((.05, .28, -.10), (.79, .29, .63)),
-        ((-.32, .47, .15), (.48, .36, .51)),
-        ((.35, .51, -.18), (.45, .42, .48)),
-        ((-.43, .30, -.35), (.38, .25, .33)),
-        ((.27, .34, .32), (.41, .32, .40)),
+        # Unequal rolled shoulders connected diagonally above the feet.
+        # The connecting saddle is not a slab the same depth as the towers.
+        ((-.36, .51, .19), (.40, .37, .44)),
+        ((-.51, .35, .28), (.26, .24, .33)),
+        ((-.62, .31, .12), (.24, .17, .29)),
+        ((-.29, .33, .24), (.25, .16, .29)),
+        ((-.39, .38, -.26), (.22, .21, .29)),
+        ((-.03, .44, -.02), (.32, .20, .33)),
+        ((.30, .52, -.29), (.39, .42, .34)),
+        ((.51, .38, -.38), (.25, .19, .23)),
+        ((.22, .36, -.22), (.23, .18, .27)),
+        ((.37, .34, .18), (.32, .17, .28)),
     ),
     (
         # A taller leading updraft and a shorter rear updraft overlap in
@@ -53,6 +60,23 @@ BANKS = (
         ((.49, .43, -.5), (.22, .21, .27)),
         ((.06, .37, -.02), (.52, .16, .43)),
     ),
+)
+
+
+# The leeward shoulder rolls away from the rising field while the
+# leading pair keeps the original join and recess. The roll transitions
+# across the two updrafts, not in a horizontal plane.
+LEEWARDS = (
+        ((-.50, .23, -.22), (.30, .17, .31)),
+        ((-.37, .35, -.11), (.34, .23, .44)),
+        ((-.17, .25, .44), (.30, .17, .32)),
+        ((-.15, .41, .18), (.32, .18, .31)),
+        ((.22, .50, .26), (.37, .34, .42)),
+        ((.23, .67, .24), (.26, .28, .29)),
+        ((.45, .34, .41), (.28, .21, .26)),
+        ((.38, .44, -.25), (.27, .29, .31)),
+        ((.52, .48, -.51), (.24, .20, .24)),
+        ((.13, .47, -.11), (.36, .15, .34)),
 )
 
 
@@ -99,17 +123,17 @@ def voxel(profile, x, y, z):
     return round(255 * min(1.0, max(0.0, min(depth, border) / .34)))
 
 
-def rolled_bank_voxel():
-    """The connected profile used by the occupied-view interval comparison."""
+def smooth(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def lattice_noise():
     rng = Random(625_108)
     lattice = [rng.uniform(-1.0, 1.0) for _ in range(32**3)]
 
     def mix(a, b, t):
         return a + (b - a) * t
-
-    def smooth(t):
-        t = min(1.0, max(0.0, t))
-        return t * t * (3.0 - 2.0 * t)
 
     def noise(x, y, z):
         i, j, k = floor(x), floor(y), floor(z)
@@ -127,6 +151,27 @@ def rolled_bank_voxel():
 
         return mix(plane(0), plane(1), c)
 
+    return noise
+
+
+def folded_underside(noise, x, y, z, index):
+    # Receding pockets change across the depth as well as along the
+    # flank. Bending parallel ridges makes them persist through blue
+    # hour, even when the light march resolves the full cloud.
+    u = .81 * x + .59 * z
+    v = .81 * z - .59 * x
+    offset = 4.1 * index
+    body = noise(4.0 * u + offset, 6.0 * y + 3.7, 4.4 * v)
+    detail = noise(10.3 * u + offset, 12.0 * y + 4.3, 10.1 * v + 5.2)
+    variation = .74 * body + .26 * detail
+    low = smooth(y / .16) * (1.0 - smooth((y - .38) / .31))
+    edge = smooth((u + .27 + .44 * body) / .85)
+    opening = smooth((1.0 + noise(3.0 * v + 8.0, 5.6 * u, 7.3 * y + offset)) / 1.65)
+    return y + low * (.23 * variation - .32 * edge * opening)
+
+
+def rolled_bank_voxel(noise):
+    # The connected profile used by the occupied-view interval comparison.
     def warp(x, y, z, offset):
         a, b = .83 * x + .55 * z, .83 * z - .55 * x
         return (.66 * noise(4.0 * a + offset, 3.8 * y, 4.0 * b)
@@ -169,12 +214,29 @@ def connected_body(volume):
 
 def bake():
     atlas = bytearray()
-    rolled_bank = rolled_bank_voxel()
+    noise = lattice_noise()
+    rolled_bank = rolled_bank_voxel(noise)
+    leewards = plume_buds(LEEWARDS, 3)
     for index, bank in enumerate(BANKS):
-        sample = rolled_bank if index == 0 else voxel
+        # Shape the lower flanks in the grid shared by view and Sun.
+        sample = rolled_bank if index in (0, 2) else voxel
         profile = plume_buds(bank, index)
+        def at(x, y, z):
+            folded = folded_underside(noise, x, y, z, index)
+            if index == 3:
+                # Preserve the leading shoulder's two feet and the saddle
+                # that joins them. Turn the fold in across the lee, where
+                # the lower margin is free to move without breaking the join.
+                folded = y + (folded - y) * (1.0 - smooth((x + .10) / .42))
+            y = folded
+            base = sample(profile, x, y, z)
+            if index != 3:
+                return base
+            share = 1.0 - smooth((x + .16) / .48)
+            return round(base * (1.0 - share) + share * rolled_bank(leewards, x, y, z))
+
         volume = bytearray(
-            sample(profile, 2 * i / (SIDE - 1) - 1, j / (SIDE - 1), 2 * k / (SIDE - 1) - 1)
+            at(2 * i / (SIDE - 1) - 1, j / (SIDE - 1), 2 * k / (SIDE - 1) - 1)
             for j in range(SIDE)
             for k in range(SIDE)
             for i in range(SIDE)

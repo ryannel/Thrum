@@ -23,8 +23,105 @@ fn cloud_full_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     return cloud_column(point, footprint, detail, true);
 }
 
+// A short cone toward the brighter sky hemisphere. Take its broad sample
+// beyond the first local interval so overlapping lobes can shelter each
+// other. Both samples describe the same condensate as the view integral.
+fn cloud_plume_sky_depths(point: vec3<f32>, footprint: f32, sigma: f32, twilight: f32) -> vec2<f32> {
+    let toward = mapping.path_border.xyz;
+    let rise = normalize(vec3(toward.x, mix(2.27, 0.66, twilight), toward.z));
+    let reach = min(mix(940.0, 1260.0, twilight), max(0.0, cloud.heights.y - point.y) / rise.y);
+    let front = min(180.0, reach);
+    let tail = reach - front;
+    let far_point = point + rise * (front + 0.5 * tail);
+    let far_footprint = max(footprint, 0.22 * tail);
+    let far = cloud_coarse_column(far_point, far_footprint).x
+        + cloud_placed(far_point, far_footprint).x;
+    let below = min(180.0, max(0.0, point.y - cloud.heights.x));
+    return vec2(sigma * front + far * tail, sigma * below);
+}
+
+// A second incident direction distinguishes lateral horizon light from
+// the higher sky. A shoulder can see one of them while the next lobe
+// blocks the other. Resolve its local wall instead of scaling a single
+// brightness value for the entire underside.
+fn cloud_plume_high_sky(point: vec3<f32>, footprint: f32, sigma: f32, rise: vec3<f32>) -> f32 {
+    let reach = min(680.0, max(0.0, cloud.heights.y - point.y) / rise.y);
+    let front = min(85.0, reach);
+    let rest = reach - front;
+    let tap = point + rise * (front + 0.5 * rest);
+    let spread = max(footprint, 0.22 * rest);
+    let overhead = cloud_coarse_column(tap, spread).x + cloud_placed(tap, spread).x;
+    let optical_depth = sigma * front + overhead * rest;
+    let slope = (sigma - overhead) / max(sigma, 0.10 * cloud.physical.x);
+    let shoulder = smoothstep(-0.28, 0.83, slope);
+    return exp(-0.15 * optical_depth) * mix(0.42, 1.0, shoulder);
+}
+
+fn cloud_plume_ambient(depth: vec2<f32>, high_sky: f32, horizon: vec4<f32>, high_sky_light: vec3<f32>) -> vec3<f32> {
+    let open = exp(-0.22 * depth.x);
+    let hemispheric = cloud_ambient[0].rgb;
+    // The thin horizon contributes to exposed sides. Cap its luminance
+    // against the upper-sky integral to avoid a new apparent light source.
+    let luminance = vec3(0.2126, 0.7152, 0.0722);
+    let low_sky = 0.12 * horizon.rgb;
+    let cap = 1.6 * dot(luminance, hemispheric);
+    let side = low_sky * min(1.0, cap / max(dot(luminance, low_sky), 1e-8));
+    // The high blue sky is still visible to some exposed surfaces when
+    // the horizon stops lighting the foot of the bank. Use the same
+    // direction as the upper-cloud depth probe. Its weight is limited
+    // to the projected solid angle of the open patch.
+    let upper = mix(1.30 * hemispheric, max(1.30 * hemispheric, 0.80 * high_sky_light), horizon.w);
+    let sky = 0.22 * hemispheric + high_sky * upper
+        + open * mix(0.26 * hemispheric, side, horizon.w);
+    let lower = cloud_ambient[1].rgb * (0.19 / (1.0 + depth.y));
+    return sky + lower;
+}
+
 fn cloud_sun_depths(world:vec3<f32>,start_height:f32)->vec3<f32> {
     return cloud_window_depths(world,start_height,cloud.heights.xy);
+}
+
+// Replace one bounded interval on the committed Sun ray. The cache
+// supplies the remaining ray from its endpoint and the thickness behind
+// the view sample. The filtered taps avoid relighting microstructure.
+fn cloud_plume_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32, twilight: f32, refine: f32) -> vec2<f32> {
+    let path = mapping.path_border.xyz;
+    let local = (1.0 - smoothstep(15000.0, 28000.0, distance)) * refine;
+    let extent = max(0.0, cloud.heights.y - point.y);
+    let reach = local * min(mix(420.0, 1520.0, twilight), extent / path.y);
+    var front = 0.0;
+    if reach > 0.0 {
+        // At grazing Sun the first bank spans much more of the light ray.
+        // Spend the same three taps there, retaining the smallest material
+        // footprint next to the view sample and widening the two rear taps.
+        let bounds = mix(vec4(0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0),
+                         vec4(0.0, 0.13, 0.42, 1.0), twilight) * reach;
+        for (var tap = 0u; tap < 3u; tap++) {
+            let step = bounds[tap + 1u] - bounds[tap];
+            let at = point + path * (bounds[tap] + 0.5 * step);
+            let tap_footprint = max(footprint, 0.5 * step);
+            front += step * (cloud_coarse_column(at, tap_footprint).x + cloud_placed(at, tap_footprint).x);
+        }
+    }
+    let end = world + path * reach;
+    var tail = cloud_sun_depths(end, world.y);
+    // At low Sun, a vertical shift projects far across the key plane
+    // and samples unrelated banks. Filter the projected footprint of
+    // this sample at the same two heights along neighbouring Sun rays.
+    let filtered = twilight * refine;
+    if filtered > 0.0 {
+        let forward = normalize(path.xz);
+        let across = vec2(-forward.y, forward.x);
+        let key_interval = mapping.middle.z / f32(textureDimensions(sun_middle).x);
+        let radius = max(footprint, 0.57 * key_interval) * filtered;
+        let diagonal = radius * (0.85 * forward + 0.53 * across);
+        let offset = vec3(diagonal.x, 0.0, diagonal.y);
+        let lower = cloud_sun_depths(end - offset, world.y);
+        let upper = cloud_sun_depths(end + offset, world.y);
+        tail = mix(tail, 0.5 * (lower + upper), 0.72 * filtered);
+    }
+    let toward = front + tail.x;
+    return vec2(toward, toward + max(0.0, tail.y - tail.z));
 }
 
 // Six balanced offsets in the plane across the Sun ray.

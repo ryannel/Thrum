@@ -38,27 +38,37 @@ fn cloud_block_depths(depth: texture_depth_2d, texel: vec2<u32>) -> vec4<f32> {
 
 // Only a whole-ray stop can contribute to the sky's spatial or history filter.
 fn cloud_sky_tap(field: texture_2d_array<f32>, metadata: texture_2d_array<f32>,
-                 texel: vec2<i32>, weight: f32, total_weight: ptr<function, f32>) -> vec4<f32> {
+                 texel: vec2<i32>, weight: f32, total_weight: ptr<function, f32>,
+                 moments: ptr<function, vec3<f32>>) -> vec4<f32> {
     let at = clamp(texel, vec2(0), vec2<i32>(cloud.active_extent) - 1);
     for (var slot = 0; slot < 4; slot++) {
-        if textureLoad(metadata, at, slot, 0).w <= 0.0 {
+        let front = textureLoad(metadata, at, slot, 0);
+        if front.w <= 0.0 {
+            let transport = textureLoad(field, at, slot, 0);
+            let coverage = weight * (1.0 - transport.a);
             *total_weight += weight;
-            return textureLoad(field, at, slot, 0) * weight;
+            *moments += vec3(front.x * coverage, coverage, front.z * weight);
+            return transport * weight;
         }
     }
     return vec4(0.0);
 }
 
 fn cloud_ground_sky(field: texture_2d_array<f32>, metadata: texture_2d_array<f32>,
-                    uv: vec2<f32>) -> vec4<f32> {
+                    uv: vec2<f32>, filtered_front: ptr<function, vec4<f32>>) -> vec4<f32> {
     let grid = cloud_ground_grid(uv);
     let base = vec2<i32>(floor(grid));
     let f = fract(grid);
     var weight = 0.0;
-    let a = cloud_sky_tap(field, metadata, base, (1.0 - f.x) * (1.0 - f.y), &weight);
-    let b = cloud_sky_tap(field, metadata, base + vec2(1, 0), f.x * (1.0 - f.y), &weight);
-    let c = cloud_sky_tap(field, metadata, base + vec2(0, 1), (1.0 - f.x) * f.y, &weight);
-    let d = cloud_sky_tap(field, metadata, base + vec2(1), f.x * f.y, &weight);
+    var moments = vec3(0.0);
+    let a = cloud_sky_tap(field, metadata, base, (1.0 - f.x) * (1.0 - f.y), &weight, &moments);
+    let b = cloud_sky_tap(field, metadata, base + vec2(1, 0), f.x * (1.0 - f.y), &weight, &moments);
+    let c = cloud_sky_tap(field, metadata, base + vec2(0, 1), (1.0 - f.x) * f.y, &weight, &moments);
+    let d = cloud_sky_tap(field, metadata, base + vec2(1), f.x * f.y, &weight, &moments);
+    // Match the footprint of motion and reactivity to the filtered sky
+    // colour. Clear rays contribute transport but have no cloud front.
+    let support = max(weight, 1e-8);
+    *filtered_front = vec4(moments.x / max(moments.y, 1e-8), moments.yz / support, 0.0);
     // The caller uses its fresh opacity if no history tap was eligible.
-    return select(vec4(0.0, 0.0, 0.0, -1.0), (a + b + c + d) / max(weight, 1e-8), weight > 0.0);
+    return select(vec4(0.0, 0.0, 0.0, -1.0), (a + b + c + d) / support, weight > 0.0);
 }

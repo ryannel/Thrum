@@ -78,11 +78,11 @@ fn surface_transport(pixel: vec2<u32>, uv: vec2<f32>, distance: f32, own: vec4<f
     let at = vec2<i32>(select(legacy_texel, pixel / 2u, per_pixel));
     var slot = select(0, cloud_stop_slot(pixel), per_pixel);
     if cloud.sparse_stops != 0u && textureLoad(front, at, 0, 0).w < 0.0 { slot = 0; }
-    let front_value = textureLoad(front, at, slot, 0);
+    var front_value = textureLoad(front, at, slot, 0);
     var layer: vec4<f32>;
     if filter_sky {
         if per_pixel {
-            layer = cloud_ground_sky(transport, front, uv);
+            layer = cloud_ground_sky(transport, front, uv, &front_value);
         } else {
             layer = sky_transport(uv);
         }

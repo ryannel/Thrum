@@ -106,6 +106,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let ground_sky = ground_sky_limit(ray, atmosphere.sun_lux.xyz);
     let light_angles=cloud_light_angles(-ray);
     let sun_alignment=dot(ray,mapping.path_border.xyz);
+    let twilight = 1.0 - smoothstep(0.045, 0.22, atmosphere.sun_lux.y);
     // The sky behind the layer includes the high radiance of the solar disc.
     // Within its filtered footprint use the full transmission range of RGBA16F.
     let solar_margin = cloud.sun_angular_radius + 4.0 / f32(size.y);
@@ -113,6 +114,22 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let transmission_floor = select(0.001, 1e-8, covers_disc);
     let sun_base=sun_irradiance(vec3(camera.x,cloud.heights.x,camera.z));
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
+    let ground_plume_path = WEATHER_SHARED_KEYS && per_pixel && !sparse_stops
+        && cloud.density_profile.y == 0.0
+        && weather_volume.far_index.x != 0u
+        && max(cloud.bank_noise.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0;
+    // Keep an incident horizon direction for the side of the plume after
+    // the direct beam sets. The ground recipe already publishes this sky.
+    let toward = mapping.path_border.xyz;
+    let upper_direction = normalize(vec3(-toward.x, 1.65, -toward.z));
+    var horizon_light = vec4(0.0);
+    var high_sky_light = vec3(0.0);
+    if ground_plume_path && atmosphere.sun_lux.y < 0.0 {
+        let horizon = ground_sky_limit(toward, atmosphere.sun_lux.xyz);
+        let afterglow = 1.0 - smoothstep(-0.09, 0.0, atmosphere.sun_lux.y);
+        horizon_light = vec4(horizon.rgb, afterglow * horizon.w);
+        high_sky_light = environment_sky_radiance(upper_direction);
+    }
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
     let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
@@ -154,6 +171,11 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
             step = min(occupied_until - distance, min(step, max(42.0, distance * 0.0018)));
         }
         if in_ground {
+            // Increasing the upper plume stride must not change the
+            // quadrature of the separately lent ground medium.
+            if ground_plume_path {
+                step = min(step, max(15.0, distance * 0.003));
+            }
             step=min(step,min(fog_interval.y-distance,max(5.0,distance*0.012)));
         } else if distance<fog_interval.x && fog_interval.x<fog_interval.y {
             step=min(step,fog_interval.x-distance);
@@ -232,7 +254,12 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         solar *= ground.x;
                         fog_depth = ground.y;
                     }
+                    let ground_plume = ground_plume_path && placed.x == 0.0;
                     let sunlit=any(solar>vec3(0.0));
+                    // Keep the expensive lighting probes in the view-visible
+                    // part of the bank. The shared cache still lights the
+                    // small residual contribution deeper on that ray.
+                    let refine_light = smoothstep(0.012, 0.08, transmission);
                     var sun_depths=vec2(0.0);
                     var diffuse=vec3(0.0,0.0,1.0);
                     if sunlit && daylight < 1.0 {
@@ -240,6 +267,9 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                             let bank_sun = cloud_bank_sun(point, world, material_footprint, at);
                             sun_depths = vec2(bank_sun.beam_depth, bank_sun.bank_depths.y);
                             diffuse = vec3(bank_sun.bank_depths, 1.0);
+                        } else if ground_plume {
+                            sun_depths = cloud_plume_sun(point, world, material_footprint, at, twilight, refine_light);
+                            diffuse = vec3(sun_depths, 1.0);
                         } else {
                             sun_depths=cloud_local_sun(point,world,at,footprint,sun_alignment,placed.x>0.0);
                             diffuse=vec3(sun_depths,1.0);
@@ -252,11 +282,39 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                             diffuse = vec3(diffuse.xy + vec2(fog_depth), diffuse.z);
                         }
                     }
-                    let vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
+                    var vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
+                    var sky_depths = vec2(0.0);
+                    if ground_plume {
+                        sky_depths = cloud_plume_sky_depths(point, material_footprint, upper_sigma, twilight);
+                        vertical = sky_depths * vec2(2.2, 1.0);
+                        // Warm indirect light should not erase the difference
+                        // between a transmitting rim and the recessed body.
+                        let escape = exp(-mix(0.15, 0.35, twilight) * max(sky_depths.x, 0.25 * sun_depths.x));
+                        diffuse.z *= mix(mix(0.42, 0.19, twilight), 1.0, escape);
+                        // Warm direct scatter is strongest at thin exposed
+                        // walls. Do not spread it across a thick shoulder
+                        // merely because the far Sun cache remains open.
+                        let shelter = 0.16 * sky_depths.x + 0.09 * sun_depths.x;
+                        // Limit the unattenuated forward scatter at very
+                        // thin, grazing walls. Background transmission
+                        // still comes from the same material extinction.
+                        let exposed_fringe = exp(-1.6 * sun_depths.x) * transmission;
+                        solar *= mix(1.0, exp(-shelter) * (1.0 - 0.24 * exposed_fringe), twilight);
+                    }
                     var source = vec3(0.0);
                     if daylight < 1.0 || !sunlit {
-                        source = cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
-                            vertical,light_angles,at,transmission);
+                        source = cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,
+                            diffuse.z,vertical,light_angles,at,transmission);
+                        if ground_plume && twilight > 0.0 {
+                            // Replace only the deck-model ambient. The direct Sun
+                            // still uses the shared optical path and phase function.
+                            var high_sky = 0.0;
+                            if transmission > 0.012 {
+                                high_sky = cloud_plume_high_sky(point, material_footprint, upper_sigma, upper_direction);
+                            }
+                            let ambient = cloud_plume_ambient(sky_depths, high_sky, horizon_light, high_sky_light);
+                            source += twilight * (ambient - cloud_ambient_light(vertical));
+                        }
                         if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
                             let high_sun = smoothstep(0.28, 0.65, mapping.path_border.y);
                             let open = exp(-0.095 * sun_depths.x);
