@@ -1254,7 +1254,7 @@
     {
       "id": "WP27",
       "name": "Independent checkouts can verify concurrently and a queued check judges its requested inputs",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP27.1",
