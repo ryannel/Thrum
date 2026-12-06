@@ -829,10 +829,10 @@
           "lock": "gpu",
           "ask": "Is the expected reflection worked out on the CPU from the scene's geometry, as part 7 of the design proof `revision_proof.py` does, which is in the module's evidence folder under `design-proof/`, without the lookup under test? Does the test show the mean-ground plane losing the foot? Was any mirror test of `WATERS` edited?",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-3/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
-          "builder_result": "open"
+          "builder_result": "pass"
         },
         {
           "id": "WP7.3",
