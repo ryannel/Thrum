@@ -118,11 +118,16 @@ try {
       await game.key(config.start, false);
     }
     let intermission = false;
+    let firstWave;
     const initial = await waitFor(async () => {
       const row = await paced();
       if (!row.match?.scene_type.endsWith('::Arena')
         || !row.ui_text.some(text => text.startsWith('Wave '))) return null;
       if (!config.upgrade) return row;
+      if (!firstWave) {
+        firstWave = row;
+        await save('chrome-late-join.json', firstWave);
+      }
       // Start the three movement inputs with a complete wave ahead. A guest
       // can arrive just before a modal locks movement in the current wave.
       intermission ||= row.ui_text.some(text => text.endsWith('/ 0 followers'));

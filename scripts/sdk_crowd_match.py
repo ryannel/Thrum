@@ -244,7 +244,8 @@ def windowed(tool, game, work, env, output, url):
         assert [row["local_seat"] for row in match] == [2, 0, 1]
         assert trace[0]["match"]["scene_type"].endswith("::Arena")
         native_trace = state_rows(peer_folder)
-        for rows in (trace, (native_trace[tick] for tick in sorted(native_trace))):
+        chrome_late = read_json(output / "chrome-late-join.json")
+        for rows in ([chrome_late], (native_trace[tick] for tick in sorted(native_trace))):
             assert first_drawn_wave(rows) >= 2, "the late joiner drew the opening wave"
         before = {hero["seat"]: hero["position"] for hero in trace[0]["match"]["roster"]}
         after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
