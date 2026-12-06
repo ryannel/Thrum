@@ -136,12 +136,12 @@ fn ready_and_setup_travel_with_the_match_and_everyone_returns() {
     table.peer(peer).screen().click("Ready").unwrap();
     table.host().screen().click("Map 8").unwrap();
     table.step_for(seconds(0.5)).unwrap();
-    assert!(table.host().screen().has_text("Player 2 · Here · Ready"));
+    assert!(table.host().screen().has_text("Player 2 / Here / Ready"));
     assert!(
         table
             .peer(peer)
             .screen()
-            .has_text("Player 1 · Here · Ready")
+            .has_text("Player 1 / Here / Ready")
     );
     assert_eq!(table.peer(peer).resource::<Setup>().unwrap().0, 8);
 
