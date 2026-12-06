@@ -230,7 +230,38 @@
         "task": "Revise MATCH-HOSTING's design for its outstanding design review (.orchestrate/evidence/MATCH-HOSTING/design-review.md); ",
         "at": "2026-12-05T13:58:20Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "764cefd48c0737c404b93ffcd1e259287cd1d4cc",
+        "checked": "d5c2d8c1d58e522596cae843e102c4fa785c21ca",
+        "at": "2026-12-06T19:13:20Z",
+        "reused": [
+          "WP2.1",
+          "WP2.2",
+          "WP2.3"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 672316,
+          "cached": 62031616,
+          "output": 114725,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 672316,
+          "cached": 62031616,
+          "output": 114725,
+          "turns": 3
+        }
+      }
     },
     "WP0": {
       "definitions": "f15d9766cca30f836925c0235c33080bc7aa7fae3e0e9467ccf92e3ddf07153f",
