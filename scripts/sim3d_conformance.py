@@ -8,6 +8,7 @@ import json
 import math
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,7 @@ MOVE_RETAINED = FIXTURES / "move-vectors.txt"
 WALK_RETAINED = FIXTURES / "walk-digests.txt"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
-TARGETS = ("mac-metal", *TRIPLES)
+TARGETS = ("mac-metal", *TRIPLES, "linux-host")
 
 
 def cargo_environment():
@@ -72,7 +73,7 @@ def build(target, profile, *, costs=False):
 
 def execute(target, artifact, scratch, method="vectors", *args):
     invocation = [artifact, method, *args] if method != "browser_costs" else [artifact, scratch]
-    if target == "mac-metal":
+    if target in {"mac-metal", "linux-host"}:
         return command(invocation), {}
     if target == "ios-sim":
         lifecycle = scratch / "simulator.jsonl"
@@ -449,6 +450,8 @@ def main():
     cost_parser.add_argument("--target", required=True, choices=TARGETS[:2])
     cost_parser.add_argument("--previous", type=Path, help="compare with a prior same-target cost record")
     args = parser.parse_args()
+    if getattr(args, "target", None) == "linux-host" and sys.platform != "linux":
+        parser.error("linux-host must run on Linux")
     try:
         if args.command == "retain":
             report = retain()
@@ -463,6 +466,8 @@ def main():
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)
         return 1
+    if getattr(args, "target", None) == "linux-host":
+        report.update(platform=sys.platform, architecture=platform.machine())
     print(json.dumps(report, indent=2))
     return 0
 

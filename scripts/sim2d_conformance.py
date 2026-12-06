@@ -554,9 +554,11 @@ def main():
     parser.add_argument("--trace", help="registered trace to record")
     parser.add_argument("--parallel", action="store_true")
     parser.add_argument("--package", default="crowd-2d", help="registered deterministic rule package")
-    parser.add_argument("--target", choices=["mac-metal", "chrome-webgpu", "ios-sim"], default="mac-metal")
+    parser.add_argument("--target", choices=["mac-metal", "chrome-webgpu", "ios-sim", "linux-host"], default="mac-metal")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.target == "linux-host" and (sys.platform != "linux" or args.action != "run"):
+        parser.error("linux-host is for running conformance on Linux")
     PACKAGE = args.package
     config = registration()
     RUNNER = config["runner"]
@@ -570,6 +572,8 @@ def main():
         print(json.dumps(record_trace(args.trace, args.output)))
         return
     record = {"action": args.action, "target": args.target, "package": PACKAGE, **identity()}
+    if args.target == "linux-host":
+        record.update(platform=sys.platform, architecture=platform.machine())
     protected = [PRIOR_COSTS / f"{kind}costs-{target}.json"
                  for kind in ["prior-", ""] for target in ["mac-metal", "chrome-webgpu"]]
     if args.action != "measure" and args.output and args.output.resolve() in protected:
