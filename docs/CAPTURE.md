@@ -63,8 +63,8 @@ For the attended built-in ProMotion cadence, fullscreen/Spaces or 1× panel smoo
 `env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …` with the named
 qualification command. The native shell places the attended window on the built-in panel and verifies its actual display before
 qualifying it. The full Mac `extent`, `output-scale`, `output-scale-mode` and `fullscreen-motion`
-checks require explicit `THRUM_BACKGROUND=0` outside a temporary-display lease, and otherwise
-defer before creating UI.
+checks, native showcase cost routes and the built-in panel qualification all require explicit
+`THRUM_BACKGROUND=0` outside a temporary-display lease, and otherwise defer before creating UI.
 The built-in panel must be awake and active. To check a native display ID without starting a recording, run
 `python3 scripts/qualify_mac_m2.py --preflight-display ID --output tmp/panel-preflight`. A virtual display can
 prove placement, rendering and capture function, but its simulated cadence is not a measurement of the built-in panel. The separate native

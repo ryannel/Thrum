@@ -212,6 +212,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
             pair_attempt=None, locks_held=False, cooker=None, capture_source=None, match_host=False):
     from apple_governor_proof import awake_display
 
+    if recipe != 'chrome':
+        background_launch.physical_panel('V1 native frame cost')
     if arm not in ('control', 'detailed', 'fixed'):
         raise ValueError(f'Unknown frame cost arm: {arm}')
     if arm == 'fixed' and (not web_root if recipe == 'chrome' else not binary):
@@ -243,8 +245,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         switches = None
     else:
         (output / 'display').mkdir()
-        switches = background_launch.attended(
-            showcase.native_exit_environment(stores / scene / 'store', row), built_in=True)
+        switches = background_launch.physical_panel(
+            'V1 native frame cost', showcase.native_exit_environment(stores / scene / 'store', row))
         switches.update(THRUM_SCENE=scene, THRUM_GOVERNOR_ROUTE=str(route_file),
                         THRUM_ROUTE_OVERLAY=route['overlay'], THRUM_GOVERNOR_RECORD=(
                             'observed' if detailed else 'cadence-only'),
@@ -459,6 +461,13 @@ def main():
     if args.stage_build:
         stage_build(SCRATCH / args.name)
         return
+    requested_row = args.one or args.row
+    if requested_row is None or requested_row[0] != 'chrome':
+        try:
+            background_launch.physical_panel('V1 native frame cost')
+        except background_launch.DisplayDeferred as failure:
+            print(f'deferred: {failure}', file=sys.stderr)
+            raise SystemExit(75) from failure
     if pair_paths:
         pair = tuple(zip(('parent', 'candidate'), (path.resolve() for path in pair_paths)))
         capture_sources = dict(zip(('parent', 'candidate'), (path.resolve() for path in args.capture_sources or ())))

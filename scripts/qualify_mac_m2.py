@@ -19,6 +19,7 @@ import shutil
 import signal
 import re
 import subprocess
+import sys
 import time
 
 from capture_v1_runtime import digest
@@ -149,6 +150,7 @@ def panel_witness(output):
 
 
 def collect(args, output, name, tap, replace=False, grid=False, traced=False, include_os_logs=False, presented=False):
+    policy = background_launch.physical_panel('Mac built-in panel qualification')
     if shutil.disk_usage(output).free < 16 * 1024**3:
         raise RuntimeError('less than 16 GiB free before this arm; no attempt consumed')
     ledger_path = ROOT / 'tmp/mac-m2/presented-commission-20261111.json' if presented else LEDGER
@@ -176,8 +178,8 @@ def collect(args, output, name, tap, replace=False, grid=False, traced=False, in
             raise RuntimeError('BLOCKED: unchanged failed recording configuration; change it before another attempt')
     arm = output / name
     arm.mkdir()
-    env = background_launch.attended(
-        {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}, built_in=True)
+    env = {key: value for key, value in policy.items() if not key.startswith('THRUM_')}
+    env.update({key: policy[key] for key in ('THRUM_BACKGROUND', 'THRUM_REQUIRE_BUILTIN_DISPLAY')})
     env.update(THRUM_MAC_QUALIFY=str(arm), THRUM_MAC_TAP=tap, THRUM_MAC_EDR='sdr', THRUM_V1_FRAMES='10000',
                THRUM_PARAMS=str(ROOT / 'examples/v1-game/params/showcase-noon.params.json'))
     if not grid:
@@ -293,6 +295,11 @@ def main():
         save(args.output / 'display-eligibility.json', record)
         print(json.dumps(record))
         return 0 if record['eligible'] else 75
+    try:
+        background_launch.physical_panel('Mac built-in panel qualification')
+    except background_launch.DisplayDeferred as failure:
+        print(f'deferred: {failure}', file=sys.stderr)
+        return 75
     if args.post_apple_tile_m3 and not (args.presented_arm and args.presented_minimal and args.presented_deferred):
         parser.error('--post-apple-tile-m3 requires a presented arm and the qualified minimal/deferred configuration')
     output = args.output.resolve()
