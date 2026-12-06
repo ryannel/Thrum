@@ -1001,3 +1001,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   area coverage. Slow camera motion reprojects the same aperture. Verified the matched
   Chrome stages, both governed days, Portable Metal and pan controls, and both hardware
   fixture matrices. [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/radiance/README.md)
+
+- 2026-12-06 WP25 review repair. Current visibility vetoes a nearer opaque face before guided coverage.
+  The resolve reprojects very small motion, clips shading within each layer, and gives unmatched current taps
+  their own spatial share. Verified on hardware Chrome across reveal, crossing and moving-light controls,
+  matched stage pairs, two governed days and both draw scales. Portable Metal confirms the held day and
+  flythrough. Capture-off timing is under recorded shared load. WP18 still owns activation.
+  [Target proofs and diagnosis](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/footprint/README.md)
