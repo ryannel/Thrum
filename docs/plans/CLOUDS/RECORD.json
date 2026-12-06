@@ -3801,7 +3801,35 @@
     },
     "WP40": {
       "definitions": "d1d164c7cf65f4274530e716199e2ee4a0e27caedd7e867708a06d314dd6bdeb",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "e1cf1d4cfe2e4abe1d1a9b87cd0cea2df52638dc",
+          "review": ".orchestrate/evidence/CLOUDS/WP40-review.md",
+          "items": {
+            "WP40.1": "pass",
+            "WP40.2": "pass",
+            "WP40.3": "pass"
+          },
+          "summary": "WP40 passes on Mac Metal and portable Chrome WebGPU. The shaded front billow now hangs below the right shoulder, with open sky beneath the rear crowns where WP37 had a nearly level base. The relief is visible at player size, survives a dense fresh trace, and thins in place as the tagged bank declines.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 196418,
+            "cached": 26203648,
+            "output": 39535,
+            "turns": 1
+          },
+          "at": "2026-12-06T05:41:01Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
@@ -3832,6 +3860,13 @@
           "output": 78305,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e1cf1d4cfe2e4abe1d1a9b87cd0cea2df52638dc",
+        "review": ".orchestrate/evidence/CLOUDS/WP40-review.md",
+        "checked": "e32848b6809f89bffdd44b357cbda7d308acd5ae",
+        "at": "2026-12-06T05:41:01Z"
       }
     }
   },

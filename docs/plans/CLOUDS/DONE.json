@@ -2194,7 +2194,7 @@
     {
       "id": "WP40",
       "name": "The fair bank\u2019s lower shoulder recedes between overlapping sunlit billows",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "At player size the connected fair bank has visible depth through its lower right shoulder. Compare with the WP37 anchored-front noon view to locate the local improvement. Judge the whole running scene on each target at shipped-game quality.",
       "items": [
         {
@@ -2204,8 +2204,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP40/WP40.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP40-review.md"
         },
         {
           "id": "WP40.2",
@@ -2214,8 +2214,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP40/WP40.2.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP40-review.md"
         },
         {
           "id": "WP40.3",
@@ -2224,8 +2224,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP40/WP40.3.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP40-review.md"
         }
       ],
       "failed_reviews": 0,
