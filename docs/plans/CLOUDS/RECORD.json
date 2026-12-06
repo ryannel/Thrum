@@ -3879,12 +3879,12 @@
       }
     },
     "WP42": {
-      "definitions": "7707b367fcf06898f6ab4e3368b5bb365ad8d7ab848c54ada77b2d3429c6b698",
+      "definitions": "b9e7d8abef5e27a895c327e723950c11d92bc3f6c06620a6a9664f95e2f0bbfc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-12-06T08:18:47Z"
+        "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable ne",
+        "at": "2026-12-06T10:52:34Z"
       }
     }
   },
@@ -4196,11 +4196,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-06T08:18:47Z"
+    },
+    {
+      "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable near-medium history so WP42 can rerun both target inspections. The builder's handoff, .orchestrate/evidence/CLOUDS/WP42-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/clouds-63be004e at 8388e1d53625, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP CLOUDS WP42: builder: <where the plan provides it>`.\n\nLead's direction: this is a bounded ENVIRONMENT defect, not another look experiment. The view volume's near-medium history blend keeps stale coefficients when absolute incident light changes, so the same build gives different mist brightness depending on Sun step size. The handoff's current-medium diagnostic proves it on Metal and Chrome. Add one small ENVIRONMENT fix work package: keep near-medium coefficients current as incident light changes, without discarding unrelated history or masking it with exposure or authored mist edits, proved by two repeat realtime takes of the same build agreeing. Order it before CLOUDS WP42, and keep ENVIRONMENT WP1 waiting on WP42. This planner may edit both ENVIRONMENT and CLOUDS plans. Don't widen WP42's or WP1's items.",
+      "at": "2026-12-06T10:52:34Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T08:18:47Z"
+    "at": "2026-12-06T10:52:34Z"
   },
   "design_history": [
     {

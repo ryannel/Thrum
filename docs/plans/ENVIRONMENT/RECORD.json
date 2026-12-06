@@ -21,7 +21,10 @@
       "output": 2914,
       "turns": 1
     },
-    "at": "2026-12-06T02:35:55Z"
+    "at": "2026-12-06T02:35:55Z",
+    "items_owed": [
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -93,6 +96,15 @@
         "at": "2026-12-05T08:51:16Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "dbbf39f6b497e20087d74eb051ce5914a92801702c7fd60113195ab5c001d632",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable ne",
+        "at": "2026-12-06T10:52:35Z"
+      }
     }
   },
   "tasks": [
@@ -115,11 +127,15 @@
     {
       "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: Bring forward the low-Sun cloud shaping and lighting from CLOUDS WP39, then rerun the unchanged WP1 route on both targets. The builder's handoff, .orchestrate/evidence/ENVIRONMENT/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/environment-c6691ca5 at 79aba7dc5903, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ENVIRONMENT WP1: builder: <where the plan provides it>`.\n\nLead's direction: this is Environment WP1's third stop on the same low-Sun cloud cue, so no more Environment-side experiments on it. CLOUDS just gained WP41 (noon directional light and thin edges, moved ahead of WP38) and is building it now. Decide whether the low-Sun shaping and lighting Environment needs is inside WP41, needs a bounded slice of WP39 moved ahead too, or should be a new bounded Clouds work package. Then make Environment WP1 wait on exactly that, with a clear done-when, keeping the plausible whole-scene bar (references diagnose, never gate). Don't widen Environment WP1's items.\n\nA planner limited to ENVIRONMENT stopped. The end of its report:\nP41 and before WP38. WP41 qualifies two fair-weather noon views. The remaining failure appears during dusk on both targets, when the cloud underside forms repeated parallel bands and loses depth. WP39 can retain its full daylight-to-sunset replay and shared optical-path inspection. [CLOUDS plan](docs/plans/CLOUDS/PLAN.md) \u00b7 [Builder\u2019s handoff](.orchestrate/evidence/ENVIRONMENT/WP1-handoff.md)\n\n**WP42 is done when** CLOUDS delivers a playable renderer/profile checkpoint usable by the forest ground-medium path on Mac Metal and hardware Chrome WebGPU. On each target, watch adjacent actual dusk submissions from the frozen WP1 route at 1280\u00d7720 and recorded speed. The cloud, ground light and hollow mist must read as one plausible mountain evening at shipped-game quality. As the light falls, the thin fringe transmits light, the shaded body retains depth, and repeated parallel contours no longer flatten the bank. Use fixed ticks 225, 238, 246, 275 and 282 to locate a failure. Reference images serve only to diagnose it.\n\nThe project planner should add `CLOUDS:WP42` as ENVIRONMENT WP1\u2019s sole new dependency. Once it lands, the builder can integrate it at the retained `79aba7dc5903` checkpoint, rerun the same route on both targets and refresh the paired committed trace under the existing four items.\n\nI left the plan files untouched. Creating the producer package requires CLOUDS plan edits, which this ENVIRONMENT-only session assigns to the project planner.\n\nBLOCKED: needs CLOUDS's files",
       "at": "2026-12-06T07:59:14Z"
+    },
+    {
+      "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable near-medium history so WP42 can rerun both target inspections. The builder's handoff, .orchestrate/evidence/CLOUDS/WP42-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/clouds-63be004e at 8388e1d53625, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP CLOUDS WP42: builder: <where the plan provides it>`.\n\nLead's direction: this is a bounded ENVIRONMENT defect, not another look experiment. The view volume's near-medium history blend keeps stale coefficients when absolute incident light changes, so the same build gives different mist brightness depending on Sun step size. The handoff's current-medium diagnostic proves it on Metal and Chrome. Add one small ENVIRONMENT fix work package: keep near-medium coefficients current as incident light changes, without discarding unrelated history or masking it with exposure or authored mist edits, proved by two repeat realtime takes of the same build agreeing. Order it before CLOUDS WP42, and keep ENVIRONMENT WP1 waiting on WP42. This planner may edit both ENVIRONMENT and CLOUDS plans. Don't widen WP42's or WP1's items.",
+      "at": "2026-12-06T10:52:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T07:59:14Z"
+    "at": "2026-12-06T10:52:35Z"
   },
   "design_history": [
     {
