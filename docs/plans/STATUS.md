@@ -365,7 +365,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it (MATCH-HOSTING WP2): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP2-review.md)
 - Reject incomplete shadow timings and substituted wind takes (VEGETATION WP3): Not Started · [plan](VEGETATION/PLAN.md)
-- See an articulated animal walk in a lit clearing (FAUNA WP1): In Progress · [plan](FAUNA/PLAN.md) · [latest review](../../.orchestrate/evidence/FAUNA/WP1-review.md)
+- See an articulated animal walk in a lit clearing (FAUNA WP1): Ready for Review · [plan](FAUNA/PLAN.md) · [latest review](../../.orchestrate/evidence/FAUNA/WP1-review.md)
 - FOREST-ASSETS's design: Design Ready for Review · [design](FOREST-ASSETS/DESIGN.md) · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
@@ -450,7 +450,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Horizon reuse earns its scoped saving or the shipped frame redraws the layer (V1-FRAME-COST WP3), 30 Nov · review `.orchestrate/evidence/V1-FRAME-COST/WP3-review.md` (cleared)
 - The required guards, script suites and lints take less of a landing’s wall time (GATE-TIME WP20), 29 Nov · review `.orchestrate/evidence/GATE-TIME/WP20-review.md` (cleared)
 - A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return (V1-FRAME-COST WP6), 29 Nov · review `.orchestrate/evidence/V1-FRAME-COST/WP6-review.md` (cleared)
-- One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel (WATERS WP27), 29 Nov · review `.orchestrate/evidence/WATERS/WP27-review.md` (cleared)
 
 ## All modules
 
@@ -499,6 +498,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Waiting: On Dependency, CLOUDS:WP42 |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP3 of 3 · Not Started |
-| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · In Progress |
+| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · Ready for Review |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Design Ready for Review |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
