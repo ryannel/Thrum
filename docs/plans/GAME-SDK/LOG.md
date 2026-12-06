@@ -1573,3 +1573,9 @@
   sprite lookup now compiles only with multiplayer enabled. Solo extraction still uses the
   same clip and dressing rows. This does not change match rules or prediction.
   [Feature-boundary checks](../../../.orchestrate/evidence/GAME-SDK/WP5/solo-feature-boundary.log)
+
+### WP5 review repair
+
+- Match identity includes the effective scene rule schedule. The two-seat cap covers bots and people. Table-wide edits land at one confirmed tick, and a reconnecting live guest recovers the same stay and its pending offer. The public Session screen receives refusal and termination state, and a closed Outbox cannot queue a command.
+- The standard Mac lobby hosts and joins by ticket. The crowd uses the same combat and upgrade rules alone and together. On the Mac host, Chrome and a second Mac, the guest's choice applied once and both T2 pictures were submitted at confirmed tick 8828. The installed Mac development links read the upgraded Hero and refused a resource edit.
+- The windowless host passed the valid, empty and newer save journeys using `--port`. The fresh outside template supplied a cooked ship sprite and passed its build and tests without a copied lockfile. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/review-repair.md)
