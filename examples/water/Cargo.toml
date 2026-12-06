@@ -48,6 +48,10 @@ name = "controls"
 [[test]]
 name = "knobs_gpu"
 
+# WATERS WP11.3 runs the Apple governor proof on Metal.
+[[test]]
+name = "governor_gpu"
+
 # WATERS WP10.12 names the capability opt-out proof.
 [[test]]
 name = "capabilities_gpu"

@@ -54,7 +54,7 @@ pub(crate) fn quality() -> QualitySettings {
             value: 2,
             range: 0..=2,
             invalidation: QualityInvalidation::None,
-            governor_steps: None,
+            governor_steps: Some([2, 1, 0]),
         },
         QualityKnob {
             name: "water.mirror_view_extent".into(),
@@ -62,7 +62,7 @@ pub(crate) fn quality() -> QualitySettings {
             value: 50,
             range: 25..=50,
             invalidation: QualityInvalidation::None,
-            governor_steps: None,
+            governor_steps: Some([50, 37, 25]),
         },
     ])
     .expect("water mirror quality declarations")

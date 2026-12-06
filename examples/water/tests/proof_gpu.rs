@@ -166,7 +166,13 @@ fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedRepor
             (game, scene.report)
         }
         Settings::Channel(wind) => {
-            let scene = water_scene::channel::build(wind, water, true).expect("channel scene");
+            let scene =
+                if std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("connected-island") {
+                    water_scene::channel::build_connected(wind, water)
+                } else {
+                    water_scene::channel::build(wind, water, true)
+                }
+                .expect("channel scene");
             (scene.game, scene.report)
         }
         Settings::Surf(wind) => {
@@ -425,17 +431,22 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     } else {
         None
     };
+    let extent = if mode == "gale-recipe-cost" {
+        [1280, 720]
+    } else {
+        [2560, 1440]
+    };
     let mut yard_map = None;
     let mut fixture = if let Settings::RainYard(wind) = settings() {
         let (game, report, map, _) =
             water_scene::island::build_rain_yard(wind, true).expect("rain yard");
         yard_map = Some(map);
-        let mut fixture = support::Fixture::from_game(gpu, [2560, 1440], game, report);
+        let mut fixture = support::Fixture::from_game(gpu, extent, game, report);
         fixture.warm_cooked();
         fixture
     } else if let Some(floating) = floating() {
         let scene = floating_game(floating, true, true, whitewater());
-        support::Fixture::from_game(gpu, [2560, 1440], scene.game, scene.report)
+        support::Fixture::from_game(gpu, extent, scene.game, scene.report)
     } else if channel_route()
         || river_route()
         || island_wind().is_some()
@@ -453,15 +464,15 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         } else {
             game
         };
-        let mut fixture = support::Fixture::from_game(gpu, [2560, 1440], game, report);
+        let mut fixture = support::Fixture::from_game(gpu, extent, game, report);
         if std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some() {
             fixture.warm_cooked();
         }
         fixture
     } else if std::env::var("THRUM_WATER_RECIPE").is_ok_and(|v| v == "portable") {
-        support::Fixture::antialiased(gpu, [2560, 1440])
+        support::Fixture::antialiased(gpu, extent)
     } else {
-        support::Fixture::new(gpu, [2560, 1440])
+        support::Fixture::new(gpu, extent)
     };
     if river_route() {
         fixture.parameters(&format!(r#"{{"camera.river":{}}}"#, river_cost_view()));
@@ -520,16 +531,24 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     if !channel_route() && !river_route() {
         result["camera"] = json!({"focus_xz":water_scene::CAMERA_FOCUS,"eye_at_2m_along_wind":water_scene::camera_position(2.0,90.0),"vertical_fov_degrees":water_scene::CAMERA_FOV_DEGREES,"look_drop_over_100_m":water_scene::CAMERA_LOOK_DROP,"orbit_radius":"24m at 2m height, 40m at 40m height; bearing orbits the focus"});
     }
+    if std::env::var("THRUM_WATER_PRESENTATION").as_deref() == Ok("recipe") {
+        support::require_recipe(&fixture.host);
+        result["water_kernels"] = json!(report.kernel_path);
+        result["resolved_recipe"] = json!(format!("{:?}", fixture.caps.recipe().expect("recipe")));
+        result["reconstruction"] = json!(format!("{:?}", fixture.host.reconstruction()));
+    }
     result["commit"] = json!(
         std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_| "working tree diagnostic".into())
     );
     match mode.as_str() {
-        "cost" | "gale-cost" => {
+        "cost" | "gale-cost" | "gale-recipe-cost" => {
             let mut arms = Vec::new();
             let wake = wake_route();
             let whitewater = whitewater();
             let beach = island_wind().is_some();
-            let gale = mode == "gale-cost";
+            let gale = mode != "cost";
+            let recipe_cost = mode == "gale-recipe-cost";
+            drop(fixture);
             let variants: &[(bool, bool, bool)] = if gale {
                 assert!(wake && whitewater && !beach, "gale craft cost route");
                 &[(true, true, true), (false, false, false)]
@@ -554,7 +573,7 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     // dry control. Only its water contribution is removed.
                     let scene = floating_game(floating, present, interaction || gale, foam || gale);
                     let mut fixture =
-                        support::Fixture::from_game(gpu, [2560, 1440], scene.game, scene.report);
+                        support::Fixture::from_game(gpu, extent, scene.game, scene.report);
                     if (foam || gale) && std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some()
                     {
                         fixture.warm_cooked();
@@ -580,6 +599,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 } else {
                     support::Fixture::paired(gpu, [2560, 1440], present)
                 };
+                if recipe_cost {
+                    support::require_recipe(&fixture.host);
+                }
                 for index in 0..8 {
                     fixture.frame(f64::from(index) / 120.0);
                 }
@@ -588,6 +610,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     let start = 1.0;
                     let sample = fixture.frame(start + f64::from(index) / 120.0);
                     if index >= 8 {
+                        if recipe_cost {
+                            assert_eq!(sample.render_extent, extent);
+                        }
                         let mut record = sample_json(&sample);
                         record["completion_upper_ms"] =
                             json!(fixture.last_elapsed.as_secs_f64() * 1000.0);
@@ -607,7 +632,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                         frames.push(record);
                     }
                 }
-                let pixels = if present {
+                let pixels = if recipe_cost {
+                    0 // This measurement pass takes no image or pixel readback.
+                } else if present {
                     fixture
                         .witness()
                         .iter()
@@ -630,6 +657,14 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     let counts = island_pixels(&fixture);
                     assert_eq!(counts.iter().sum::<usize>(), pixels);
                     arm["body_pixels"] = json!(counts);
+                }
+                if recipe_cost {
+                    arm.as_object_mut()
+                        .expect("timing arm")
+                        .remove("water_pixels_shaded");
+                    arm.as_object_mut()
+                        .expect("timing arm")
+                        .remove("pixel_count_method");
                 }
                 arms.push(arm);
             }

@@ -44,6 +44,25 @@ pub(crate) fn device_restricted(
     let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
     (device, queue, caps)
 }
+/// WP11 asks for a real recipe and refuses the reconstructor's fallback.
+pub(crate) fn require_recipe(host: &Host) {
+    use thrum_render::synthetic::Reconstruction;
+    let expected = match std::env::var("THRUM_RECIPE").as_deref() {
+        Ok("apple-tile") => Reconstruction::MetalFx,
+        Ok("portable") => Reconstruction::Taau,
+        _ => panic!("a recipe proof must select apple-tile or portable"),
+    };
+    assert_eq!(host.reconstruction(), expected);
+}
+
+pub(crate) fn proof_presentation(game: SkyGame) -> SkyGame {
+    if std::env::var("THRUM_WATER_PRESENTATION").as_deref() == Ok("recipe") {
+        game.with_recipe_temporal_sampling()
+    } else {
+        game
+    }
+}
+
 pub(crate) struct Fixture {
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
@@ -125,7 +144,12 @@ impl Fixture {
         game: SkyGame,
         report: water_scene::SharedReport,
     ) -> Self {
-        Self::prepare(device(&gpu.fresh_adapter()), extent, game, report)
+        Self::prepare(
+            device(&gpu.fresh_adapter()),
+            extent,
+            proof_presentation(game),
+            report,
+        )
     }
 
     pub(crate) fn portable_from_game(
@@ -143,7 +167,7 @@ impl Fixture {
         Self::prepare((device, queue, caps), extent, game, report)
     }
 
-    fn prepare(
+    pub(crate) fn prepare(
         (device, queue, caps): (wgpu::Device, wgpu::Queue, DeviceCapabilities),
         extent: [u32; 2],
         mut game: SkyGame,

@@ -79,13 +79,13 @@ fn main() {
     let weather = weather();
     let clouds_enabled = clouds_enabled();
     let draw_float = draw_float(settings);
-    thrum_app::sky::run(
+    run_water(
         thrum_app::Config::new("water-scene", "Thrum water"),
         move || {
             if let Some(selection) = weather {
                 return selection
                     .build(draw_float, clouds_enabled)
-                    .map(|scene| scene.game)
+                    .map(|scene| presentation(scene.game))
                     .map_err(thrum_app::sky::SkyBuildError::Scene);
             }
             let built = match settings {
@@ -164,9 +164,52 @@ fn main() {
                     water_scene::build_with_report(draw_float).map(|(game, _)| game)
                 }
             };
-            built.map_err(thrum_app::sky::SkyBuildError::Scene)
+            built
+                .map(presentation)
+                .map_err(thrum_app::sky::SkyBuildError::Scene)
         },
     );
+}
+
+fn run_water(
+    config: thrum_app::Config,
+    game: impl FnOnce() -> Result<thrum_app::sky::SkyGame, thrum_app::sky::SkyBuildError>,
+) {
+    #[cfg(target_os = "macos")]
+    if let Some(output) = std::env::var_os("THRUM_WATER_CADENCE") {
+        assert!(
+            std::env::var_os("THRUM_CAPTURE_PNG").is_none(),
+            "cadence is capture-off"
+        );
+        let qualification = thrum_app::WindowQualification {
+            output: output.into(),
+            control: "craft.speed",
+            control_column: "speed_mps",
+            // Observe 20 s of the held 12 m/s route, with time either side for matching.
+            boundaries: [0.25, 1.0, 21.0, 22.0],
+            refresh_measurement: Some(std::time::Duration::from_secs(20)),
+            sample: None,
+            accepted: f64::from,
+            capture: false,
+            gpu_timestamps: false,
+            replace_surface: false,
+        };
+        let mut config = config;
+        config.mac_frame_rate = Some(thrum_app::MacFrameRate::Full);
+        thrum_app::run_with_qualification(config, qualification, game);
+        return;
+    }
+    thrum_app::sky::run(config, game);
+}
+
+fn presentation(game: thrum_app::sky::SkyGame) -> thrum_app::sky::SkyGame {
+    #[cfg(target_os = "macos")]
+    if std::env::var("THRUM_WATER_PRESENTATION").as_deref() == Ok("recipe") {
+        return game
+            .with_recipe_temporal_sampling()
+            .with_apple_quality_governor();
+    }
+    game
 }
 
 #[cfg(not(target_arch = "wasm32"))]

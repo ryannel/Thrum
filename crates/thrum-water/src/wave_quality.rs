@@ -8,7 +8,11 @@ pub(super) fn settings() -> QualitySettings {
             value: thrum_sea::LEVELS,
             range: thrum_sea::MIN_ACTIVE_CACHE_LEVELS..=thrum_sea::LEVELS,
             invalidation: QualityInvalidation::EffectHistory,
-            governor_steps: None,
+            governor_steps: Some([
+                thrum_sea::LEVELS,
+                thrum_sea::LEVELS - 1,
+                thrum_sea::MIN_ACTIVE_CACHE_LEVELS,
+            ]),
         },
         cadence(
             "water.field_cache_cadence",
@@ -24,6 +28,7 @@ pub(super) fn settings() -> QualitySettings {
             value: 2,
             range: 1..=2,
             invalidation: QualityInvalidation::ViewHistory,
+            // A topology change resets view history. The governor may only reset effect history.
             governor_steps: None,
         },
     ])
@@ -37,7 +42,7 @@ fn cadence(name: &str, effect: &'static str) -> QualityKnob {
         value: 1,
         range: 1..=2,
         invalidation: QualityInvalidation::EffectHistory,
-        governor_steps: None,
+        governor_steps: Some([1, 2, 2]),
     }
 }
 

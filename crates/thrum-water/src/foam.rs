@@ -35,7 +35,7 @@ pub(super) fn quality() -> thrum_render::contribution::QualitySettings {
             value: gpu::SIDE,
             range: 128..=gpu::SIDE,
             invalidation: QualityInvalidation::EffectHistory,
-            governor_steps: None,
+            governor_steps: Some([gpu::SIDE, 192, 128]),
         },
         QualityKnob {
             name: "water.foam_cadence".into(),
@@ -43,7 +43,7 @@ pub(super) fn quality() -> thrum_render::contribution::QualitySettings {
             value: 1,
             range: 1..=2,
             invalidation: QualityInvalidation::Age,
-            governor_steps: None,
+            governor_steps: Some([1, 2, 2]),
         },
     ])
     .expect("foam quality declaration")

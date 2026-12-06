@@ -14,3 +14,5 @@ You need Rust and the Thrum tool. You do not need a checkout of the engine.
 10. [Look into a running game with an agent](agent.md)
 
 For a platformer's maps, see [Levels and character moves in 2D](levels.md).
+
+For the engine-crate 3D examples, see [Put water in a 3D scene](water.md).

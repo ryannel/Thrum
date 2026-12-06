@@ -128,6 +128,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let rain_film_pan = rain_mirrors && route == "rain-mirror-film-pan";
     let rain_fill = rain_mirrors && route == "rain-mirror-fill";
     let rain_cut = rain_mirrors && route == "rain-mirror-cut";
+    let finished_gale = route == "finished-gale" && floating.is_some();
     let mirror = matches!(super::settings(), super::Settings::Mirror(_));
     let mirror_pan = mirror && route == "mirror-pan";
     let mirror_wind = mirror && route == "mirror-wind";
@@ -271,7 +272,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let temporal_pan = temporal && route == "optics-pan" && floating.is_some();
     let temporal_craft = temporal && route == "craft-pass" && floating.is_some();
     let temporal_crossing = temporal && dive && route == "lens-crossing";
-    let temporal_walk = temporal && channel && route == "shore-walk";
+    let connected_island = channel && route == "connected-island";
+    let temporal_walk = temporal && channel && (route == "shore-walk" || connected_island);
     let temporal_beach = temporal && surf && route == "beach-stability";
     let (extent, interval, opportunities, max_submissions) = if wind_sweep {
         ([2560, 1440], 33.0, 24.0, 800)
@@ -287,6 +289,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         ([2560, 1440], 7.0, 45.0, 315)
     } else if history_transitions {
         ([2560, 1440], 1.75, 120.0, DIVE_SUBMISSIONS)
+    } else if finished_gale {
+        ([2560, 1440], 5.0, 90.0, DIVE_SUBMISSIONS)
     } else if temporal_pan || temporal_craft {
         // Offer a submission on each display opportunity to observe motion
         // across the source ticks that the renderer can actually submit.
@@ -373,6 +377,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     } else {
         game
     };
+    let game = super::support::proof_presentation(game);
     let mut runtime =
         Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game runtime");
     if temporal {
@@ -392,11 +397,18 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             .expect("portable TAAU render scale");
     }
     let reconstruction = runtime.host().reconstruction();
-    if temporal {
+    if std::env::var("THRUM_WATER_PRESENTATION").as_deref() == Ok("recipe") {
+        super::support::require_recipe(runtime.host());
+    } else if temporal {
         assert_eq!(
             reconstruction,
             thrum_render::synthetic::Reconstruction::Taau
         );
+    }
+    if finished_gale {
+        runtime
+            .parameters(r#"{"sun.elevation":6}"#)
+            .expect("low Sun above the finished Gale route");
     }
     if let Some((_, site)) = dive_site {
         let (depth, pitch) = held_dive.unwrap_or((
@@ -978,7 +990,13 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 ))
                 .expect("channel stages");
         }
-        if temporal_walk {
+        if connected_island {
+            let progress = (elapsed / interval).clamp(0.0, 1.0);
+            let pan = 28.0 * (progress - 0.5);
+            runtime
+                .parameters(&format!(r#"{{"camera.channel_pan":{pan:.5}}}"#))
+                .expect("connected island pan");
+        } else if temporal_walk {
             let progress = (elapsed / interval).clamp(0.0, 1.0);
             runtime
                 .parameters(&format!(r#"{{"camera.channel_walk":{progress:.5}}}"#))
@@ -1368,6 +1386,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         record
     });
     let mut receipt = json!({"schema":1,"target":"mac-metal","mode":"realtime","reconstruction":format!("{reconstruction:?}"),"commit":std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_|"working tree diagnostic".into()),"extent":extent,"vertices":prepared.vertices,"resources":prepared.resources,"wind":island.or(floating.map(|f| f.wind)).or(dive_site.map(|(wind,_)| wind)).map(|w| format!("{w:?}")),"dive_site":dive_site.map(|(_,site)|site.name()),"dive_camera":dive_camera,"island_view":(yard || island.is_some()).then_some(&island_view),"weather_edits":weather_edits,"sweep_revisions":sweep_revisions,"ground_route":(wet_yard || shore_ebb || rain_mirrors).then_some(&route),"footfall_route":footfall.then_some(&route),"footfall_sun":footfall_sun,"footfall_steps":footfall_steps,"yard_levels":yard_levels,"camera_cut":cut,"channel_view":channel.then_some(channel_view),"channel_route":channel.then_some(&route),"river_view":river.then_some(river_view),"river_inspection":river_inspection.map(|shot| json!({"name":shot.name,"start":river_start.unwrap_or(shot.start),"continuous":river_warmup.is_some(),"preroll_submissions":river_preroll_submissions,"position":shot.camera.position,"target":shot.camera.target})),"river_route":river.then_some(&route),"floating_view":floating.map(|f| f.wake.map_or_else(|| if f.chase {"chase".into()} else {String::new()}, |wake| format!("{:?}", wake.view).to_lowercase())),"craft_speed":floating.map(|f| f.speed),"clock":if late_channel {"ordinary submits at 60 seconds plus actual elapsed time"} else if footfall {"ordinary submits on monotonic elapsed time after the dry yard preroll"} else {"ordinary Offscreen::step on actual monotonic world time; asynchronous in-flight frames"},"opportunities_hz":opportunities,"frames":frames,"hashes":written.frame_hashes,"encoding":format!("{encoding:?}"),"omissions":runtime.omissions(),"capture_limits":{"interval_seconds":interval,"max_submissions":max_submissions,"gpu_staging_slots":6,"cpu_image_leases":cpu_leases,"pixel_byte_allowance":PIXEL_ALLOWANCE,"writer_queue":writer_queue,"raw_spool_allowance":6_u64*1024*1024*1024},"writer_seconds":written.write_time.as_secs_f64(),"body_tick_poses":poses,"query":fleet.map(|(_,mailbox)|format!("{:?}",mailbox.stats())), "wake_route": (wake || whitewater).then_some(route), "interaction":prepared.interaction.map(|wake| format!("{wake:?}")), "foam":prepared.foam.map(|foam| format!("{foam:?}")), "foam_pattern":prepared.foam_pattern});
+    receipt["water_kernels"] = json!(prepared.kernel_path);
+    receipt["recipe"] = json!(format!("{:?}", caps.recipe().expect("recipe")));
     if let super::Settings::OpticsSea(wind) = super::settings() {
         receipt["wind"] = json!(format!("{wind:?}"));
         if sea_vista {

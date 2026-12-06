@@ -163,6 +163,8 @@ pub struct MirrorViewDraw {
 /// Preparation facts read by diagnostics without retaining GPU resources.
 #[derive(Clone, Debug, Default)]
 pub struct WaterReport {
+    /// Resolved water and wave kernel path. No value before successful preparation.
+    pub kernel_path: Option<&'static str>,
     /// Prepared vertices, including the horizon skirt.
     pub vertices: u32,
     /// Prepared vertices by water body, in declaration order.
@@ -971,6 +973,7 @@ impl SceneContribution for Water {
             .map_err(thrum_render::runtime::FrameError::Scene)?,
         );
         *self.report.lock().expect("water report") = WaterReport {
+            kernel_path: Some("portable-wgsl"),
             vertices: self.vertices(),
             hollow_surface_vertices: 0,
             bodies: self.prepared.as_ref().expect("prepared").bodies.clone(),

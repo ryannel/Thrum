@@ -480,6 +480,92 @@ def measure_gale(action):
     print(f'PASS paired 1440p Metal gale cost record: {path.relative_to(ROOT)}')
 
 
+def showcase_gale_extent():
+    routes = ROOT / 'examples/v1-game/routes'
+    extents = {tuple(json.loads((routes / route).read_text())['render_extent'])
+               for route in ['exit-flythrough.json', 'exit-held.json', 'exit-fast-yaw.json']}
+    assert len(extents) == 1, 'Showcase Mac routes do not share an extent'
+    return list(extents.pop())
+
+
+def showcase_gale_pair(take, extent, resolved):
+    assert take['target'] == 'mac-metal' and take['capture'] is False
+    assert take['extent'] == extent
+    assert (take['resolved_recipe'], take['reconstruction']) == resolved
+    assert take['water_kernels'] == 'portable-wgsl'
+    full, dry = take['arms']
+    def chronology(arm):
+        return [(row['tick'], row['alpha'], row['tick_frame']) for row in arm['frames']]
+    assert chronology(full) == chronology(dry)
+    assert (full['water'], full['wake'], full['foam']) == (True, True, True)
+    assert (dry['water'], dry['wake'], dry['foam']) == (False, False, False)
+    assert full['water_resources'] and not dry['water_resources']
+    assert all(row['foam']['pattern'] is not None and bool(row['interaction']['endpoints'])
+               for row in full['frames'])
+    arms = {name: wake_summary(arm['frames']) for name, arm in (('full', full), ('absent', dry))}
+    for phase in ('step', 'repeat'):
+        wet, absent = (arms[name][phase] for name in ('full', 'absent'))
+        for row in (wet, absent):
+            assert row['timestamped_samples'] == row['samples'] > 0, (resolved, phase, row)
+        assert 'water surface' in wet['passes_ms'] and 'water surface' not in absent['passes_ms']
+    investigations = []
+    for phase in ('step', 'repeat'):
+        wet, absent = (arms[name][phase] for name in ('full', 'absent'))
+        for label, row in (('full', wet), ('absent', absent)):
+            if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
+                hot = sorted(row['passes_ms'].items(), key=lambda pair: pair[1], reverse=True)[:5]
+                investigations.append({
+                    'tripwire': 'one 120 Hz interval', 'phase': phase, 'arm': label,
+                    'largest_passes_ms': dict(hot),
+                    'wet_minus_absent_gpu_ms': wet['gpu_ms'] - absent['gpu_ms'],
+                    'absent_is_over_on_gpu': absent['gpu_ms'] > 1000 / 120,
+                    'disposition': ('Use the named pass timings and the same-recipe dry control to '
+                                    'separate water from scene cost. The host completion bracket also '
+                                    'includes polling and is not panel cadence. Whole-frame tuning is '
+                                    'owed after WATERS, without lowering the authored profile.'),
+                })
+    return {'phases': arms, 'investigations': investigations, 'submitted': take}
+
+
+def measure_showcase_gale():
+    extent = showcase_gale_extent()
+    commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+
+    def load():
+        return run(['uptime'], capture_output=True, text=True).stdout.strip()
+
+    record = dict(commit=commit, extent=extent, target='mac-metal', capture=False,
+                  host=platform.platform(), load_before=load(), recipes={},
+                  route={'wind': 'gale', 'view': 'overhead', 'speed_mps': 12})
+    scratch = ROOT / 'tmp/waters-wp11'
+    scratch.mkdir(parents=True, exist_ok=True)
+    env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_WATER_')}
+    env.update(THRUM_WATER_PROOF='gale-recipe-cost', THRUM_WATER_COMMIT=commit,
+               THRUM_REQUIRE_GPU='1', THRUM_WATER_PRESENTATION='recipe', THRUM_WATER_FOAM='gale',
+               THRUM_WATER_VIEW='overhead', THRUM_WATER_SPEED='12', THRUM_WATER_LOCATION='sea')
+    with tempfile.TemporaryDirectory(prefix='gale-showcase-', dir=scratch) as out:
+        staging = Path(out)
+        store = staging / 'store'
+        run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
+             'cook', 'examples/water/assets', str(store)])
+        for device, alias, resolved in [('apple-tile', 'native', ('AppleTile', 'MetalFx')),
+                                        ('portable', 'portable', ('Portable', 'Taau'))]:
+            before = load()
+            run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
+                 '--test', 'proof_gpu'], env=dict(env, THRUM_RECIPE=device,
+                 THRUM_WATER_RECIPE=alias, THRUM_ASSET_STORE=store, THRUM_WATER_OUTPUT=staging))
+            take = json.loads((staging / 'gale-recipe-cost.json').read_text())
+            assert take['commit'] == commit
+            record['recipes'][device] = dict(showcase_gale_pair(take, extent, resolved),
+                                             load_before=before, load_after=load())
+    record['load_after'] = load()
+    destination = WORKING / 'WP11'
+    destination.mkdir(parents=True, exist_ok=True)
+    path = destination / f'gale-showcase-{commit[:12]}.json'
+    path.write_text(json.dumps(record, indent=2) + '\n')
+    print(f'PASS both recipes at Showcase extent: {path.relative_to(ROOT)}')
+
+
 def wake_view(record, prior):
     summaries = {}
     reference = [(f['tick'], f['alpha'], f['tick_frame']) for f in record['arms'][0]['frames']]
@@ -2093,7 +2179,14 @@ def main():
     parser.add_argument('action', choices=['record', 'check', 'running'])
     parser.add_argument('--scene', choices=list(RECORDS), required=True)
     parser.add_argument('--arm', choices=['open-water'])
+    parser.add_argument('--extent', choices=['showcase'])
+    parser.add_argument('--recipes', action='store_true')
     args = parser.parse_args()
+    if args.extent or args.recipes:
+        if (args.scene, args.extent, args.recipes, args.arm) != ('gale', 'showcase', True, None) or args.action == 'running':
+            parser.error('--extent showcase --recipes selects the paired Gale record')
+        measure_showcase_gale()
+        return
     if args.arm and args.action != 'running':
         parser.error('--arm is only available for a running proof')
     if args.action == 'running':

@@ -8,13 +8,13 @@ pub(crate) const STEPS: &str = "water.shaft_steps";
 pub(crate) const RESOLUTION: &str = "water.shaft_resolution_divisor";
 
 pub(crate) fn settings(shafts: bool) -> QualitySettings {
-    let knob = |name: &str, effect, value, range, invalidation| QualityKnob {
+    let knob = |name: &str, effect, value, range, invalidation, steps| QualityKnob {
         name: name.into(),
         effect,
         value,
         range,
         invalidation,
-        governor_steps: None,
+        governor_steps: Some(steps),
     };
     let reset = QualityInvalidation::EffectHistory;
     let mut knobs = vec![
@@ -24,6 +24,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             18,
             12..=24,
             reset,
+            [18, 15, 12],
         ),
         knob(
             CELL,
@@ -31,6 +32,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             1,
             1..=3,
             reset,
+            [1, 2, 3],
         ),
         knob(
             RUNGS,
@@ -38,6 +40,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             13,
             5..=13,
             reset,
+            [13, 9, 5],
         ),
         knob(
             CADENCE,
@@ -45,6 +48,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
             1,
             1..=4,
             reset,
+            [1, 2, 4],
         ),
     ];
     if shafts {
@@ -55,6 +59,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
                 16,
                 0..=32,
                 QualityInvalidation::None,
+                [16, 12, 8],
             ),
             knob(
                 RESOLUTION,
@@ -62,6 +67,7 @@ pub(crate) fn settings(shafts: bool) -> QualitySettings {
                 2,
                 2..=4,
                 QualityInvalidation::None,
+                [2, 3, 4],
             ),
         ]);
     }

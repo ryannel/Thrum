@@ -42,7 +42,7 @@ def xml(path):
     return root, resolve
 
 
-def calibration(arm, measured_interval=False):
+def calibration(arm, measured_interval=False, process_name="v1-game"):
     pid = int(re.search(r'^pid=(\d+)$', (arm / 'window.txt').read_text(), re.M)[1])
     root, resolve = xml(arm / 'signposts.xml')
     points = {}
@@ -50,7 +50,7 @@ def calibration(arm, measured_interval=False):
         f = {e.tag: resolve(e) for e in row}
         if f.get('signpost-name') is None or f.get('process') is None:
             continue
-        if f['process'].get('fmt') != f'v1-game ({pid})':
+        if f['process'].get('fmt') != f'{process_name} ({pid})':
             continue
         name = f['signpost-name'].text
         if name not in ('MacM2Whole', 'MacM2Pan') or 'event-type' not in f:
@@ -87,7 +87,7 @@ def calibration(arm, measured_interval=False):
     return pid, low, high, [start, start, end, end]
 
 
-def presented_rows(path, pid):
+def presented_rows(path, pid, process_name="v1-game"):
     if path.suffix != '.xml' and path.suffixes[-2:] != ['.xml', '.gz']:
         return table(path)
     root, resolve = xml(path)
@@ -99,14 +99,14 @@ def presented_rows(path, pid):
         names = [c.findtext('mnemonic') for c in schema.findall('col')]
         for row in node.findall('row'):
             f = dict(zip(names, [resolve(e) for e in row], strict=True))
-            if f['process'].get('fmt') != f'v1-game ({pid})':
+            if f['process'].get('fmt') != f'{process_name} ({pid})':
                 continue
             rows.append({'drawable_id': f['drawable-id'].text, 'handler_trace_ns': f['timestamp'].text,
                          'status': f['status'].text, 'requested_time_raw': f['at-time'].text, 'delta_ns': f['delta'].text})
     return rows
 
 
-def replay_origin_shift(path, pid, rows):
+def replay_origin_shift(path, pid, rows, process_name="v1-game"):
     """Pair the same handler events before and after Apple's offline modeling."""
     root, resolve = xml(path)
     live = {}
@@ -127,7 +127,7 @@ def replay_origin_shift(path, pid, rows):
             if f['class'].text != '49' or f['subclass'].text != '202' or f['code'].text != '81':
                 continue
             process = f['thread'].find('process')
-            if process is None or resolve(process).get('fmt') != f'v1-game ({pid})':
+            if process is None or resolve(process).get('fmt') != f'{process_name} ({pid})':
                 continue
             key = f['arg1'].text, f['arg2'].text
             if key in live:
@@ -252,6 +252,7 @@ def main():
     p.add_argument('--input',type=Path,required=True,help='trace bundle, exported XML, or retained TSV.gz')
     p.add_argument('--arm',type=Path,required=True,help='game surface/requests/markers/window records')
     p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--process-name', default='v1-game', help='expected executable name of the recorded app')
     p.add_argument('--refresh-hz',type=float,help='override only with separately retained display-mode evidence')
     p.add_argument('--measured-interval',action='store_true',
                    help='use the exact interval in refresh-interval.tsv with same-process trace calibration')
@@ -264,16 +265,16 @@ def main():
     if source.suffix=='.trace':
         source=a.output.with_suffix('.presented.xml')
         subprocess.run(['xcrun','xctrace','export','--input',str(a.input),'--output',str(source),'--xpath','/trace-toc/run/data/table[@schema="ca-client-presented-handler"]'],check=True,timeout=30)
-    pid,low,high,markers=calibration(a.arm,a.measured_interval)
+    pid,low,high,markers=calibration(a.arm,a.measured_interval,a.process_name)
     numer,denom=timebase()
     mode = re.search(r'Some\((\d+)\)\)\)', (a.arm/'window.txt').read_text())
     hz = a.refresh_hz if a.refresh_hz is not None else int(mode[1])/1000 if mode else None
     if not hz or hz<=0:
         raise ValueError('reported display refresh unavailable; supply retained mode evidence')
-    rows = presented_rows(source, pid)
+    rows = presented_rows(source, pid, a.process_name)
     replay = None
     if a.source_events:
-        shift, matched = replay_origin_shift(a.source_events, pid, rows)
+        shift, matched = replay_origin_shift(a.source_events, pid, rows, a.process_name)
         low += shift
         high += shift
         markers = [marker - shift for marker in markers]

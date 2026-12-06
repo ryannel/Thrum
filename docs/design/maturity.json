@@ -3806,6 +3806,14 @@
     {
       "id": "E1.water",
       "name": "Water regions and dynamics",
+      "waters_apple_presentation": {
+        "implementation": "partial",
+        "scope": "WATERS WP11 selects MetalFX on the Apple tile recipe and TAAU on the portable recipe. The water and wave kernels remain portable WGSL. The shared governor can step eligible water budgets; the manual mesh-density edit still resets view history.",
+        "correctness": "Apple recipe selection and MetalFX are checked independently of visual or display cadence. No retirement of earlier portable correctness evidence.",
+        "visuals": "The finished Apple visual matrix is not qualified. The WP20 beach curl and WP30 Gale crest and spray work are parked, and the WP27 light and shadow spike is diagnostic evidence, not a feature claim.",
+        "device": "Apple M3 Max Metal, offscreen engine submission only at this stage. Built-in display cadence on both Mac recipes is owed in the attended WP11.6 sitting. No iPhone, simulator or other native GPU claim.",
+        "evidence": "../../.orchestrate/evidence/WATERS/WP11/"
+      },
       "waters_open_sea": {
         "implementation": "partial",
         "functional_validation": "passed",

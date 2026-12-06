@@ -338,7 +338,7 @@ pub(crate) fn map_profile(surf: bool) -> Profile {
 /// The long island swell steepens on its shoreward face before it throws.
 /// Ramp the skew in before the throw so the pitching rows share one height
 /// curve and blend as a single monotone shear.
-fn island_breaker_section() -> Result<BreakerSection, Box<dyn Error>> {
+pub(crate) fn island_breaker_section() -> Result<BreakerSection, Box<dyn Error>> {
     const BORE: f64 = 2.0;
     const SAMPLES: u32 = 256;
     let indices = vec![

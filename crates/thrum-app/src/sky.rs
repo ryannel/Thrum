@@ -531,6 +531,7 @@ pub struct SkyScene {
     nightglow: bool,
     overlay_medium: Option<thrum_render::atmosphere::Aerosol>,
     temporal_sampling: bool,
+    metalfx: bool,
     overlay: DisplayOverlay,
 }
 
@@ -591,7 +592,9 @@ impl SceneSource<SourceTick> for SkyScene {
             .view(extent)?
             .with_history_epoch(self.sky.camera_epoch)
             .with_temporal_inputs(self.sky.temporal_inputs || self.temporal_sampling);
-        let view = if self.temporal_sampling {
+        let view = if self.metalfx {
+            view.with_metalfx().with_jitter_sequence(0, extent)
+        } else if self.temporal_sampling {
             view.with_reconstruction(true)
                 .with_jitter_sequence(0, extent)
         } else {
@@ -709,6 +712,8 @@ pub struct SkyGame {
     presentation_camera: Option<PresentationCamera>,
     meter_medium: Option<MeterMedium>,
     temporal_sampling: bool,
+    recipe_temporal_sampling: bool,
+    apple_quality_governor: bool,
     nightglow: bool,
     overlay: DisplayOverlay,
     sky_overlay: bool,
@@ -816,6 +821,8 @@ impl SkyGame {
             presentation_camera: None,
             meter_medium: None,
             temporal_sampling: false,
+            recipe_temporal_sampling: false,
+            apple_quality_governor: false,
             nightglow: false,
             overlay: DisplayOverlay::Off,
             sky_overlay: false,
@@ -893,6 +900,23 @@ impl SkyGame {
         self.temporal_sampling = enabled;
         self
     }
+    /// Prepare jittered temporal reconstruction using MetalFX on the Apple tile
+    /// recipe and TAAU on the portable recipe. Unsupported native providers
+    /// resolve through the renderer's prepared TAAU twin.
+    #[must_use]
+    pub fn with_recipe_temporal_sampling(mut self) -> Self {
+        self.temporal_sampling = true;
+        self.recipe_temporal_sampling = true;
+        self
+    }
+
+    /// Enable the governor on the Apple recipe when preparing this scene.
+    #[must_use]
+    pub fn with_apple_quality_governor(mut self) -> Self {
+        self.apple_quality_governor = true;
+        self
+    }
+
     /// Prepare a renderer diagnostic overlay, including the read-only temporal
     /// input witness. Exposure zones selected by the controls take precedence.
     #[must_use]
@@ -1470,6 +1494,9 @@ impl SkyGame {
                 nightglow: self.nightglow,
                 overlay_medium: self.overlay_medium,
                 temporal_sampling: self.temporal_sampling,
+                metalfx: self.temporal_sampling
+                    && self.recipe_temporal_sampling
+                    && capabilities.recipe() == Ok(thrum_render::capabilities::Recipe::AppleTile),
                 overlay: self.overlay,
             },
             scene,
@@ -1478,6 +1505,17 @@ impl SkyGame {
         .await?;
         if let Some(contribution) = self.contribution.take() {
             host.set_scene_contribution(contribution)?;
+        }
+        if self.apple_quality_governor
+            && capabilities.recipe() == Ok(thrum_render::capabilities::Recipe::AppleTile)
+            && !host.enable_governor(thrum_render::governor::DisplayRecord {
+                interval: Duration::from_secs_f64(1.0 / 60.0),
+                thermal: thrum_render::governor::ThermalState::Nominal,
+            })
+        {
+            return Err(GameError::InvalidScene(
+                "the Apple quality governor needs temporal render-scale support".into(),
+            ));
         }
         Ok(host)
     }

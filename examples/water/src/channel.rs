@@ -141,6 +141,14 @@ pub const VIEWS: [Camera; 10] = [
     Camera::look_at([183.0, 52.0, 5.0], [198.0, 11.2, 27.0], 64.0),
 ];
 
+/// The same island with breakers, the lake mirror and the two outlet joins.
+pub const CONNECTED_VIEWS: [Camera; 4] = [
+    Camera::look_at([243.0, 52.0, 83.0], [281.0, 5.0, 5.0], 91.0),
+    VIEWS[0],
+    VIEWS[3],
+    island::CAMERAS[0],
+];
+
 /// The authored channel and its live float, with diagnostics for submitted foam.
 pub struct Scene {
     /// The game on the shared sky shell.
@@ -164,11 +172,39 @@ pub struct Scene {
 /// # Panics
 /// The scene's callbacks panic if the shared map lock has been poisoned.
 pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<dyn Error>> {
+    build_scene(wind, draw_water, running, false)
+}
+
+/// Prepare the outlet, beach surf and scenery mirror together for closeout.
+/// # Errors
+/// Returns invalid authored water, mesh, camera or controls.
+/// # Panics
+/// The scene's callbacks panic if the shared map lock has been poisoned.
+pub fn build_connected(wind: Wind, draw_water: bool) -> Result<Scene, Box<dyn Error>> {
+    build_scene(wind, draw_water, true, true)
+}
+
+fn build_scene(
+    wind: Wind,
+    draw_water: bool,
+    running: bool,
+    connected: bool,
+) -> Result<Scene, Box<dyn Error>> {
     let forcing = forcing(wind);
     let spectrum = Spectrum::build(&forcing)?;
-    let map = Arc::new(Mutex::new(map(&forcing, running)?));
+    let mut prepared_map = map(&forcing, running)?;
+    if connected {
+        prepared_map
+            .enable_surf(thrum_water_model::SurfProfile {
+                section: island::island_breaker_section()?,
+                ..Default::default()
+            })
+            .map_err(|error| error.to_string())?;
+    }
+    let map = Arc::new(Mutex::new(prepared_map));
     let mut profile = crate::wind_inspection_profile(&spectrum);
     profile.optics = Some(thrum_water::Optics::default());
+    profile.scene_mirror = connected;
     profile.query = Some(thrum_water::query::QueryLimits {
         points: 24,
         max_age: 8,
@@ -186,10 +222,16 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     let selection = thrum_water::OverlaySelection::default();
     water = water.with_field_overlay(selection.clone());
     let overlay = crate::live_wind::OverlayControl::new(&mut controls, selection)?;
+    let views: &[Camera] = if connected { &CONNECTED_VIEWS } else { &VIEWS };
+    let default_view = if connected { 0.0 } else { 2.0 };
     let camera = controls
-        .slider("camera.channel", "Channel and lake view", 0.0..=9.0)
+        .slider(
+            "camera.channel",
+            "Channel and lake view",
+            0.0..=if connected { 3.0 } else { 9.0 },
+        )
         .step(1.0)
-        .default(2.0)
+        .default(default_view)
         .add()?;
     let vertical = controls
         .slider("camera.vertical_offset", "Camera offset (m)", -8.0..=8.0)
@@ -204,6 +246,19 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         .slider("camera.channel_walk", "Shore walk progress", 0.0..=1.0)
         .default(0.0)
         .add()?;
+    let pan = connected
+        .then(|| {
+            controls
+                .slider(
+                    "camera.channel_pan",
+                    "Inspection pan (degrees)",
+                    -20.0..=20.0,
+                )
+                .step(0.1)
+                .default(0.0)
+                .add()
+        })
+        .transpose()?;
     let lake = controls
         .slider("lake.stage", "Lake stage (m)", 0.0..=1.0)
         .step(0.01)
@@ -215,52 +270,63 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         .add()?;
     let sun = controls
         .slider("sun.elevation", "Sun elevation", -25.0..=80.0)
-        .default(48.0)
+        .default(if connected { 6.0 } else { 48.0 })
         .display(Display::plain(1, "°"))
         .add()?;
     let solar_time = crate::settings::solar_time(&mut controls)?;
     let stage_map = Arc::clone(&map);
     let pending_stages = Arc::new(Mutex::new(None));
     let requested_stages = Arc::clone(&pending_stages);
-    let game = SkyGame::new(controls, VIEWS[2], move |c, sky| {
-        overlay.apply(c);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "bounded camera selector"
-        )]
-        let index = c.get(camera).round() as usize;
-        sky.camera = VIEWS[index];
-        let progress = c.get(walk);
-        let travel = if index >= 6 {
-            [7.0, 0.0, -5.0]
-        } else {
-            [8.0, -0.45, 0.0]
-        };
-        for ((eye, aim), distance) in sky
-            .camera
-            .position
-            .iter_mut()
-            .zip(&mut sky.camera.target)
-            .zip(travel)
-        {
-            let offset = progress * distance;
-            *eye += offset;
-            *aim += offset;
-        }
-        let offset = c.get(vertical);
-        sky.camera.position[1] += offset;
-        sky.camera.target[1] += offset;
-        if c.get(down) > 0.5 {
-            let [x, y, z] = sky.camera.position;
-            sky.camera.target = [x + 0.0002, y - 1.0, z];
-        }
-        sky.sun_elevation_degrees = c.get(sun);
-        sky.sun_azimuth_degrees = 165.0;
-        solar_time(c, sky);
-        sky.exposure_compensation_ev = 0.3;
-        sky.temporal_inputs = true;
-    })
+    let game = SkyGame::new(
+        controls,
+        views[if connected { 0 } else { 2 }],
+        move |c, sky| {
+            overlay.apply(c);
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "bounded camera selector"
+            )]
+            let index = c.get(camera).round() as usize;
+            sky.camera = views[index];
+            let progress = c.get(walk);
+            let travel = if index >= 6 {
+                [7.0, 0.0, -5.0]
+            } else {
+                [8.0, -0.45, 0.0]
+            };
+            for ((eye, aim), distance) in sky
+                .camera
+                .position
+                .iter_mut()
+                .zip(&mut sky.camera.target)
+                .zip(travel)
+            {
+                let offset = progress * distance;
+                *eye += offset;
+                *aim += offset;
+            }
+            let offset = c.get(vertical);
+            sky.camera.position[1] += offset;
+            sky.camera.target[1] += offset;
+            if c.get(down) > 0.5 {
+                let [x, y, z] = sky.camera.position;
+                sky.camera.target = [x + 0.0002, y - 1.0, z];
+            }
+            if let Some(pan) = pan {
+                let [x, _, z] = sky.camera.position;
+                let [tx, _, tz] = sky.camera.target;
+                let (sin, cos) = c.get(pan).to_radians().sin_cos();
+                sky.camera.target[0] = (tx - x).mul_add(cos, -(tz - z) * sin) + x;
+                sky.camera.target[2] = (tz - z).mul_add(cos, (tx - x) * sin) + z;
+            }
+            sky.sun_elevation_degrees = c.get(sun);
+            sky.sun_azimuth_degrees = 165.0;
+            solar_time(c, sky);
+            sky.exposure_compensation_ev = 0.3;
+            sky.temporal_inputs = true;
+        },
+    )
     .with_scene_controls(&["sea.stage", "lake.stage"], move |edit, _| {
         let tide = edit.number(tide).expect("registered tide");
         let lake = edit.number(lake).expect("registered lake stage");
@@ -331,11 +397,18 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
             );
         }
     }
-    let (game, _) = game.with_meshes_and_texture_lease(
+    let (game, lease) = game.with_meshes_and_texture_lease(
         meshes,
         Some(("water island", &island::island_material(0.0))),
-        &[],
+        if connected {
+            &["textures/foam-rank"]
+        } else {
+            &[]
+        },
     )?;
+    if connected {
+        water.lend_foam_pattern(lease);
+    }
     let (game, float) = crate::floating::install_channel_float(
         game,
         Arc::clone(&map),
