@@ -87,7 +87,35 @@
         "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 2 Mus",
         "at": "2026-12-05T14:04:11Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "0d4ec70e0672266293373ff14aef0ce2ad0920ed",
+        "checked": "1a6341f6c4be37f46c3e6a18bafe0e03264ffbc4",
+        "at": "2026-12-06T17:52:23Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 1418178,
+          "cached": 187379456,
+          "output": 226254,
+          "turns": 12,
+          "incomplete_turns": 4
+        },
+        "session_usage": {
+          "input": 1418178,
+          "cached": 187379456,
+          "output": 226254,
+          "turns": 12,
+          "incomplete_turns": 4
+        }
+      }
     }
   },
   "tasks": [
