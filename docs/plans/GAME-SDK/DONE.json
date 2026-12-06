@@ -1471,7 +1471,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1482,7 +1482,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/prediction-trace.md",
           "verdict": "",
           "review": ""
         },
@@ -1492,7 +1492,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction_3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1502,7 +1502,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1512,7 +1512,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_pause::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1522,7 +1522,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_lobby::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1532,7 +1532,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_saves::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1542,7 +1542,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_profiles::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1552,7 +1552,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_reads::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
