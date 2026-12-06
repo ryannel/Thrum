@@ -199,7 +199,7 @@ fn build_scene(
                 section: island::island_breaker_section()?,
                 ..Default::default()
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| format!("{}: {}", error.name, error.reason))?;
     }
     let map = Arc::new(Mutex::new(prepared_map));
     let mut profile = crate::wind_inspection_profile(&spectrum);
