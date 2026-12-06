@@ -789,9 +789,9 @@
     {
       "id": "WP7",
       "name": "A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
+      "status": "in_progress",
+      "failed_reviews": 4,
+      "failed_reviews_with_repeat": 3,
       "diagnoses": 0,
       "depends_on": [
         "WATERS:WP10",
@@ -829,10 +829,10 @@
           "lock": "gpu",
           "ask": "Is the expected reflection worked out on the CPU from the scene's geometry, as part 7 of the design proof `revision_proof.py` does, which is in the module's evidence folder under `design-proof/`, without the lookup under test? Does the test show the mean-ground plane losing the foot? Was any mirror test of `WATERS` edited?",
           "target": "mac-metal",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-3/README.md",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
-          "builder_result": "pass"
+          "builder_result": "open"
         },
         {
           "id": "WP7.3",
@@ -923,9 +923,9 @@
       ],
       "findings": [
         {
-          "name": "A lake hidden behind a hollows ridge takes the visible puddle\u2019s mirror view",
+          "name": "A lake behind an opaque wall takes a visible puddle\u2019s mirror view",
           "item": "WP7.12",
-          "different": "The repaired two-puddle case tests fine-bed occlusion for a hollows receiver. A lake in a separate basin takes the ordinary-body branch, which skips the intervening fine bed. The dry-shelf case concerns the plane height after a band wins.",
+          "different": "The earlier lake failure used a ridge in the authored fine bed. That ridge now hides the lake correctly. Here a separate opaque wall over flat ground hides the basin, and the basin still takes a view from a visible puddle with either one or two slots.",
           "repeat": false
         }
       ]

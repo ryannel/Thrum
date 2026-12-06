@@ -1325,7 +1325,7 @@
         {
           "verdict": "fail",
           "commit": "2924ea6dffd0434e473a9a9c415a7746e96c9236",
-          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review-3.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "pass",
@@ -1364,6 +1364,49 @@
             "turns": 1
           },
           "at": "2026-12-06T11:38:27Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "f263693ff44e7c8da02a1f0772d979b8a2c11415",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.12": "fail",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "A lake behind an opaque wall takes a visible puddle\u2019s mirror view",
+              "item": "WP7.12",
+              "different": "The earlier lake failure used a ridge in the authored fine bed. That ridge now hides the lake correctly. Here a separate opaque wall over flat ground hides the basin, and the basin still takes a view from a visible puddle with either one or two slots.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 passes ten of eleven items. The fine-bed ridge now hides the lake correctly, and the yard\u2019s reflections, rain transitions and reconstructed motion hold up on Metal and Chrome. WP7.12 still fails when an opaque wall hides a lake on flat ground. Even with the default two views, Metal spends a view on the hidden lake while a visible puddle loses its off-screen reflection source.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 144241,
+            "cached": 7338624,
+            "output": 24715,
+            "turns": 1
+          },
+          "at": "2026-12-06T13:57:46Z"
         }
       ],
       "authorised": {
