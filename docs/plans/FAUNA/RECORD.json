@@ -90,7 +90,7 @@
         {
           "verdict": "fail",
           "commit": "c436e38a734831bf88435db8054673421bb460c6",
-          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review-2.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -126,6 +126,50 @@
             "turns": 1
           },
           "at": "2026-12-06T18:00:48Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1549e5e6c503e8a0cb84c22310391ad57976ae7b",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Grounded hooves slide when the deer start and stop on Metal",
+              "item": "WP1.1",
+              "different": "The earlier forehoof gap during the steady walk is resolved. A supporting hoof now slides along the floor during the blend between idle and walk.",
+              "repeat": false
+            },
+            {
+              "name": "Grounded hooves slide when the deer start and stop on Chrome",
+              "item": "WP1.2",
+              "different": "The earlier forehoof gap during the steady walk is resolved. A supporting hoof now slides along the floor during the blend between idle and walk.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on Mac Metal and hardware Chrome because the deer slide their supporting hooves when they start and stop. The steady four-beat walk, independent poses, shadows and reflection hold up on both targets. Both defects from the last review are resolved, and WP1.3 through WP1.6 pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 137460,
+            "cached": 5177216,
+            "output": 16871,
+            "turns": 1
+          },
+          "at": "2026-12-06T23:13:00Z"
         }
       ],
       "authorised": {

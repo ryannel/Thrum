@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "See an articulated animal walk in a lit clearing",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "COOKED-DRAW:WP1",
         "CONTENT-LOOP:WP9"
@@ -16,9 +16,9 @@
           "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "mac-metal",
           "inspect": "Run the clearing on Mac. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FAUNA/WP1/round3/metal-inspection.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         },
         {
@@ -26,9 +26,9 @@
           "statement": "Two phase-offset instances idle and walk in the clearing. A flexing instance remains animated when only its reflection is visible.",
           "target": "chrome-webgpu",
           "inspect": "Run the clearing on hardware Chrome. Inspect T2 fixed and realtime sequences at normal size from the side, in silhouette and looking down into the mirror. 1. Do the animals move with the weight of the wildlife reference? 2. Do knees and shoulders bend continuously through the loop, with distinct poses and matching shadows as the animals approach the view edge? 3. With the flexing instance outside the main view and its shadow casting disabled, does its reflected limb complete the same extension and bend seen from the side?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FAUNA/WP1/round3/chrome-inspection.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         },
         {
@@ -74,15 +74,19 @@
           "review": ".orchestrate/evidence/FAUNA/WP1-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Rigid detail shading prevents skinned scenes from drawing",
+          "name": "Grounded hooves slide when the deer start and stop on Metal",
+          "item": "WP1.1",
+          "different": "The earlier forehoof gap during the steady walk is resolved. A supporting hoof now slides along the floor during the blend between idle and walk.",
           "repeat": false
         },
         {
-          "name": "Blending an in-place clip introduces root heading",
+          "name": "Grounded hooves slide when the deer start and stop on Chrome",
+          "item": "WP1.2",
+          "different": "The earlier forehoof gap during the steady walk is resolved. A supporting hoof now slides along the floor during the blend between idle and walk.",
           "repeat": false
         }
       ]
