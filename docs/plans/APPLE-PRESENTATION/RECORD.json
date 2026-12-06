@@ -3005,7 +3005,7 @@
         {
           "verdict": "fail",
           "commit": "d876f59dfe48ee8b818541f212d50f7cc5b818e9",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review-5.md",
           "items": {
             "WP25.1": "fail",
             "WP25.2": "fail",
@@ -3043,6 +3043,52 @@
             "turns": 1
           },
           "at": "2026-12-05T22:06:05Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "c2cc8ab9cb37ccc5646934c71ebf1e204562d763",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "fail",
+            "WP25.3": "pass",
+            "WP25.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "A nearer opaque beam disappears where it crosses a previously visible post",
+              "repeat": false
+            },
+            {
+              "name": "The matched reconstruction control leaves a recurring ridge pulse",
+              "item": "WP25.1",
+              "different": "The previously reported steady suppression of a continuously sampled upright is repaired. Pale points now flare and return to hillside brightness across matched jitter phases, as in review 4.",
+              "repeat": true
+            },
+            {
+              "name": "Distant scatter still flashes in the authored Chrome held day",
+              "item": "WP25.2",
+              "different": "The steady loss of the pale groups and the camera start/stop change in review 5 are repaired. A pale square repeatedly changes visibility on consecutive governed submissions, as in review 4.",
+              "repeat": true
+            }
+          ],
+          "summary": "WP25 fails because a pale point still flashes on the held Chrome ridge at half draw. The selected resolve also draws a previously visible post through a nearer opaque beam, even 45 submissions after the beam stops. The bright-upright repair and the wall-reveal and translating-light checks hold.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 281516,
+            "cached": 23166080,
+            "output": 47789,
+            "turns": 1
+          },
+          "at": "2026-12-06T02:04:24Z"
         }
       ],
       "authorised": {
