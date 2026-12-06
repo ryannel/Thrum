@@ -329,7 +329,7 @@ fn picture(
         if session.can_host() && ui.button("Host").pressed_by(LobbyKeys::HOST).clicked() {
             session.host();
         }
-        if ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
+        if session.can_join() && ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
             panel.paste_prompt = true;
         }
         if panel.paste_prompt {

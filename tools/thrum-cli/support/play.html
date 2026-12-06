@@ -120,6 +120,10 @@ function releaseInput() {
     window.thrum?.focusLost();
 }
 addEventListener("blur", releaseInput);
+addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text/plain");
+    if (text && window.thrum?.pasteTicket?.(text)) event.preventDefault();
+});
 canvas.addEventListener("mousedown", (event) => {
     if (window.thrum?.toolsPointer?.(event.button, true)) {
         event.preventDefault();

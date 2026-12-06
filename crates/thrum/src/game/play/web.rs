@@ -285,6 +285,25 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         state.borrow_mut().game.pointer_event(event);
     });
     set(&api, "pointer", &pointer.into_js_value());
+    #[cfg(all(feature = "ui", feature = "multiplayer"))]
+    {
+        let state = Rc::clone(&page);
+        let paste = Closure::<dyn FnMut(String) -> bool>::new(move |text: String| {
+            let ticket = text.trim();
+            if !ticket.starts_with("listen/") && !ticket.starts_with("serve/") {
+                return false;
+            }
+            state
+                .borrow_mut()
+                .game
+                .interface_input(
+                    thrum_ui::Event::Text(ticket.to_owned(), thrum_ui::TextSource::Paste),
+                    std::time::Duration::ZERO,
+                )
+                .is_ok()
+        });
+        set(&api, "pasteTicket", &paste.into_js_value());
+    }
     #[cfg(feature = "ui")]
     {
         let state = Rc::clone(&page);

@@ -98,17 +98,20 @@ impl Session<'_> {
     /// fn connect(mut session: thrum::Session<'_>, ticket: &str) { session.join(ticket); }
     /// ```
     pub fn join(&mut self, ticket: impl Into<String>) {
-        if self.0.enabled
-            && matches!(
-                self.state(),
-                SessionState::Alone | SessionState::Closed { .. }
-            )
-        {
+        if self.can_join() {
             self.0
                 .intent
                 .borrow_mut()
                 .get_or_insert_with(|| Intent::Join(ticket.into()));
         }
+    }
+
+    pub(super) fn can_join(&self) -> bool {
+        self.0.enabled
+            && matches!(
+                self.state(),
+                SessionState::Alone | SessionState::Closed { .. }
+            )
     }
 
     /// Leave the current match and return to solo play.
