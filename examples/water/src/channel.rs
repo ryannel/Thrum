@@ -145,7 +145,7 @@ pub const VIEWS: [Camera; 10] = [
 pub const CONNECTED_VIEWS: [Camera; 4] = [
     // At 40 m above the southwest hill, look along the outlet to keep
     // the lake, its far ridge and the mouth in the same view.
-    Camera::look_at([142.0, 56.5, 53.0], [229.0, 8.0, 5.0], 66.0),
+    Camera::look_at([52.0, 57.42, 62.0], [235.0, 10.0, 4.0], 38.0),
     VIEWS[0],
     // From 2 m above the tide, look across the mouth and back up the cut.
     Camera::look_at([357.0, 2.45, 20.0], [338.0, 0.1, 5.0], 69.0),
