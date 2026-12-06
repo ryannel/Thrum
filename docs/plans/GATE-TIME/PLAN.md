@@ -116,6 +116,13 @@ broad rebuild with its paired control.
 Prepare retention before enabling the qualified runner. Record the enabling main push and UTC time in
 `WP5/post-WP26/activation.json` and check them against the live collector.
 
+## WP27 Independent checkouts can verify concurrently and a queued check judges its requested inputs
+
+Use the ordinary Mac launcher for the two overlap trials. Keep the command logs on one clock so the
+reviewer can compare admission, case execution and exit across worktrees. Exercise checkout reuse and
+queued caller inputs in the admission fixtures. Update the contributor guide's FIFO paragraph with the
+[checkout and capacity rules](DESIGN.md#broad-verification-admission-and-early-guards).
+
 ## WP5 The first 20 Rust landings after WP26 meet the five-minute target
 
 Resume the contributor guide from `a17c1f9d3d78`.

@@ -514,3 +514,11 @@
   independently failed the probe. The cache keeps these optional outputs within
   its existing cap and evicts them ahead of native test links.
   [Repair proof](../../../.orchestrate/evidence/GATE-TIME/WP26/review-repair/runner-proof.md)
+
+- 2026-12-06 Design review, Must Fix 1. WP27 gives each caller worktree its own admission queue and
+  keeps the detached cache lease through the last worker. WP27.1 requires ordinary Mac command runs
+  showing a targeted merge testing during the hourly run and two merges sharing WP21 capacity,
+  with admission included in elapsed time. WP27.2 covers checkout reuse after driver loss.
+- 2026-12-06 Design review, Must Fix 2. WP27 binds a queued request to the check's effective inputs,
+  including ignored caller configuration. WP27.3 distinguishes changed or unverifiable inputs
+  (unjudged before execution) from an unchanged configuration that produces the caller's own verdict.

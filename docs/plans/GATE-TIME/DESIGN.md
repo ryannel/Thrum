@@ -970,15 +970,24 @@ The exact-baseline reference guard and repository guards finish before the expen
 Their failure rejects the candidate without compiling or running tests that cannot change that verdict.
 Successful checks still run every selected guard, lint, feature build and test with the existing limits.
 
-On the Mac, broad `./dev check` and `./dev check-all` commands share one FIFO admission slot across the
-repository's worktrees, before Cargo bootstrap and cache selection. Focused replay keeps its existing
-scheduling. Admission records waiting separately from execution. A checkout changed while waiting or
-an exhausted wait is unjudged; waiting cannot establish a test failure or spend its runtime allowance.
+WP27 admits Mac `./dev check` and `./dev check-all` commands per caller worktree before Cargo bootstrap.
+Two such commands on the same worktree queue in arrival order. The hourly `./dev check-all` owns its
+main-check worktree, so a merge in another worktree can run its guards and selected tests during that run.
+The detached Cargo cache keeps its own exclusive lease. A second eligible merge that finds it busy
+runs in its own worktree. Both merge checks draw test capacity from the same
+[WP21 scheduler](#wp21-share-test-capacity-between-overlapping-merge-checks).
+The launcher, cache wrapper and delegated workers retain the leases for the checkouts they use.
+After loss of the driver, reuse or reset waits for the last worker using that checkout to exit.
 
-The launcher, cache wrapper and detached Rust test supervisors retain admission and verification-checkout
-ownership while delegated tests can still use them. A lost outer driver therefore cannot make the
-checkout available for reset while its tests are alive. The existing per-test capacity and retry rules
-continue to apply inside the admitted command.
+At request time, bind the queued command to its caller, candidate revision, merge base, selection inputs
+and effective check inputs. Use WP15's caller-equivalence rules to identify local inputs on the fallback
+route. Fingerprint local input paths and their effective contents, including staged, unstaged and
+untracked inputs and ignored caller configuration. Build products excluded by those rules need no content scan.
+Revalidate that identity under the worktree lease before starting the check or choosing the cache route.
+If the inputs changed, either identity cannot be established, or admission times out, return 75
+(unjudged) before starting the check. Matching local inputs take the ordinary caller route when the
+detached checkout cannot represent them. Record waiting separately and include it in the configured
+command's dispatch-to-exit wall time. Each test's execution allowance starts when it runs.
 
 ## Cargo cache for merge verification
 
@@ -1479,7 +1488,8 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table, the paragraph **What `./dev check` runs** and the sentences of **How it selects** about script suites; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
 | WP25 | `scripts/merge_verify.py`, `scripts/merge_check_archive.py` and `scripts/verify_merge_window.py` with their suites, the cache's size and location, and the Mac records and `WP5/post-WP25/activation.json` in the working folder | WP24 | The retained cache grows from 8 GiB to about what one whole-workspace check builds, 14 GB in the frozen window, so the lead checks free disk first. Checkouts that predate the landing keep the earlier launcher until they rebase. The running collector must pin the new window at this landing's push |
 | WP26 | The merge test runner, scheduling, reports and tests in `tools/xtask/src/`, merge-first weights in `.config/nextest.toml` if needed, and the WP18 collector, reader and window tests in `scripts/` | WP25 | The configured command, package selection, whole-workspace build and main checks retain their contracts. The collector records the enabling push |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | WP26 and `DEAD-TOOLS` WP2 | Collection starts at WP26's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP27 | Mac admission in `dev`, the admission, merge-cache and archive helpers and their tests in `scripts/`, checkout lease propagation in the xtask test supervisor, and the admission paragraph in `CONTRIBUTING.md` | WP26 | The hourly and merge entry points exercise the existing WP15 cache and WP21 test capacity |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | WP27 and `DEAD-TOOLS` WP2 | Collection starts at WP26's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 
