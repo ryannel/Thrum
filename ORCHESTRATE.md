@@ -80,7 +80,11 @@ Rules for when a proof runs ([why](docs/plans/ARCHITECTURE.md#proofs-run-once-on
   The `locks` command lists only the runs that took a lock. The GPU tests inside `./dev check`, a builder's or a
   merge's, take none, so the GPU can be busy while `gpu` reads free. That is expected, and nothing to report.
 - **Nothing waits for a person under a lock.** Before an attended run, check that the console is unlocked and the
-  panel awake, and only then take the lock. If they aren't, end `BLOCKED needs_access` at once.
+  panel awake, and only then take the lock. If they aren't, end `BLOCKED needs_access` at once. A measurement on
+  the built-in panel in the quiet window runs as `python3 scripts/panel_sitting.py --record <evidence folder> --
+  <command>`, never as a bare `lock quiet`: it refuses with exit 75 before asking for the window when the panel
+  can't be used, and again once the window opens. *(lead, 6 Dec 2026: `WATERS` WP11 queued a sitting after an
+  ineligible preflight, and seven builders waited 35 minutes for a measurement that then refused)*
 - **Timing is a tripwire, in a module's last work package too.** It is taken while other builders work, under the
   lock its run needs, records the load, and fails only on a collapse or a missing measurement. Nobody is paused
   for a timing, and no builder ends `BLOCKED` asking for a quiet machine. The evidence and the maturity ledger
