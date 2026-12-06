@@ -659,6 +659,7 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     arm["body_pixels"] = json!(counts);
                 }
                 if recipe_cost {
+                    arm["timing_outcomes"] = json!(format!("{:?}", fixture.host.timing_stats()));
                     arm.as_object_mut()
                         .expect("timing arm")
                         .remove("water_pixels_shaded");

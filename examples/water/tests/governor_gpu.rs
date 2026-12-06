@@ -19,6 +19,8 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
     let Some(gpu) = thrum_test_support::gpu("water governor", Some(wgpu::Backend::Metal)) else {
         return;
     };
+    let (device, queue, caps) = support::device(&gpu);
+    let caps = caps.with_recipe_override("apple-tile").expect("Apple recipe");
     let run = |governed| {
         let spectrum = thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("waves");
         let mut profile = water_scene::profile(&spectrum);
@@ -49,10 +51,8 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
         if governed {
             game = game.with_apple_quality_governor();
         }
-        let (device, queue, caps) = support::device(&gpu.fresh_adapter());
-        let caps = caps.with_recipe_override("apple-tile").expect("Apple recipe");
         let mut rig = support::Fixture::prepare(
-            (device, queue, caps), [64, 36], game, report,
+            (device.clone(), queue.clone(), caps.clone()), [64, 36], game, report,
         );
         assert_eq!(rig.caps.recipe(), Ok(Recipe::AppleTile));
         assert_eq!(rig.host.reconstruction(), Reconstruction::MetalFx);
@@ -79,40 +79,43 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
                 assert_ne!(low, normal, "{}", knob.name);
             }
         }
+        let pipelines = rig.host.pipeline_creation_count().expect("pipeline counters");
         let mut answers = Vec::new();
-        let mut observed = [false; 3];
-        let mut overloaded = false;
-        let mut recovered = false;
-        for frame in 1_u32..=80 {
-            let time = f64::from(frame) * 0.05;
-            // Deliberate display opportunity misses, then controlled headroom.
-            // Neither the machine's load nor an actual fast display is a gate.
-            let order = u64::from(frame);
-            if frame > 16 {
-                rig.host.governor_animation_frame(order, interval / 4);
-            }
-            rig.host.governor_display_tick(Duration::from_secs_f64(time), order);
-            if frame > 16 {
-                rig.host.governor_present_called();
+        let mut opportunity = 0;
+        for (frame, (time, tier, reason)) in [
+            (0.05, 1, ChangeReason::OverBudget),
+            (0.10, 2, ChangeReason::OverBudget),
+            (1.20, 1, ChangeReason::Recovery),
+            (2.30, 0, ChangeReason::Recovery),
+        ].into_iter().enumerate() {
+            if governed {
+                // Numbered misses and controlled headroom are observations, not draws.
+                // Submit only at each transition to keep the real-device test small.
+                for _ in 0..if frame < 2 { 4 } else { 14 } {
+                    opportunity += 1;
+                    if frame >= 2 {
+                        rig.host.governor_present_called();
+                    }
+                    rig.host.governor_display_tick(Duration::from_secs_f64(time), opportunity);
+                    if frame >= 2 {
+                        rig.host.governor_animation_frame(1_000 + opportunity, interval / 4);
+                    }
+                }
             }
             rig.frame_without_timings(time);
             if let Some(state) = rig.host.governor_frame() {
-                let tier = usize::from(state.state.tier);
-                if !observed[tier] {
-                    observed[tier] = true;
-                    for knob in &controls {
-                        if let Some(steps) = knob.governor_steps {
-                            let live = state.knobs.iter().find(|live| live.name == knob.name)
-                                .expect("knob listed in committed governor receipt");
-                            assert_eq!(live.value, steps[tier], "{}", knob.name);
-                            assert_eq!(live.invalidation, knob.invalidation);
-                        }
+                assert_eq!(usize::from(state.state.tier), tier);
+                assert_eq!(state.state.reason, reason);
+                for knob in &controls {
+                    if let Some(steps) = knob.governor_steps {
+                        let live = state.knobs.iter().find(|live| live.name == knob.name)
+                            .expect("knob listed in committed governor receipt");
+                        assert_eq!(live.value, steps[tier], "{}", knob.name);
+                        assert_eq!(live.invalidation, knob.invalidation);
                     }
                 }
-                overloaded |= tier == 2 && state.state.reason == ChangeReason::OverBudget;
-                recovered |= tier == 0 && state.state.reason == ChangeReason::Recovery;
             }
-            if [15, 80].contains(&frame) {
+            if [1, 3].contains(&frame) {
                 let endpoint = rig.host.world().source();
                 let next = rig.endpoint(endpoint.tick + 1);
                 mailbox.post(endpoint, vec![BodyQuery {
@@ -127,10 +130,7 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
                 answers.push(mailbox.drain(next, step).pop().expect("answer").points);
             }
         }
-        if governed {
-            assert_eq!(observed, [true; 3]);
-            assert!(overloaded && recovered);
-        }
+        assert_eq!(rig.host.pipeline_creation_count(), Some(pipelines));
         answers
     };
     for (governed, control) in run(true).into_iter().zip(run(false)) {

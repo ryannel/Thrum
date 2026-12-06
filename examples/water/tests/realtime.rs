@@ -475,6 +475,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 r#"{{"camera.channel":{channel_view},"sea.stage":{}}}"#,
                 if matches!(route.as_str(), "tide" | "tide-cycle" | "low-tide") {
                     -0.5
+                } else if connected_island {
+                    0.45
                 } else {
                     0.0
                 }

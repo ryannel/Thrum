@@ -543,6 +543,9 @@ def measure_showcase_gale():
     env.update(THRUM_WATER_PROOF='gale-recipe-cost', THRUM_WATER_COMMIT=commit,
                THRUM_REQUIRE_GPU='1', THRUM_WATER_PRESENTATION='recipe', THRUM_WATER_FOAM='gale',
                THRUM_WATER_VIEW='overhead', THRUM_WATER_SPEED='12', THRUM_WATER_LOCATION='sea')
+    destination = WORKING / 'WP11'
+    destination.mkdir(parents=True, exist_ok=True)
+    incomplete = {}
     with tempfile.TemporaryDirectory(prefix='gale-showcase-', dir=scratch) as out:
         staging = Path(out)
         store = staging / 'store'
@@ -556,13 +559,20 @@ def measure_showcase_gale():
                  THRUM_WATER_RECIPE=alias, THRUM_ASSET_STORE=store, THRUM_WATER_OUTPUT=staging))
             take = json.loads((staging / 'gale-recipe-cost.json').read_text())
             assert take['commit'] == commit
-            record['recipes'][device] = dict(showcase_gale_pair(take, extent, resolved),
-                                             load_before=before, load_after=load())
+            raw = destination / f'gale-showcase-{commit[:12]}-{device}.json'
+            raw.write_text(json.dumps(take, indent=2) + '\n')
+            try:
+                pair = showcase_gale_pair(take, extent, resolved)
+            except AssertionError as error:
+                # A refusal is retained on its own target and does not erase the other recipe.
+                incomplete[device] = str(error) or 'scene or timing receipt did not validate'
+                pair = {'submitted': take, 'unqualified': incomplete[device]}
+            record['recipes'][device] = dict(pair, load_before=before, load_after=load())
     record['load_after'] = load()
-    destination = WORKING / 'WP11'
-    destination.mkdir(parents=True, exist_ok=True)
     path = destination / f'gale-showcase-{commit[:12]}.json'
     path.write_text(json.dumps(record, indent=2) + '\n')
+    if incomplete:
+        raise SystemExit(f'Unqualified paired recipe record at {path.relative_to(ROOT)}: {incomplete}')
     print(f'PASS both recipes at Showcase extent: {path.relative_to(ROOT)}')
 
 

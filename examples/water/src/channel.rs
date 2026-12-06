@@ -143,7 +143,7 @@ pub const VIEWS: [Camera; 10] = [
 
 /// The same island with breakers, the lake mirror and the two outlet joins.
 pub const CONNECTED_VIEWS: [Camera; 4] = [
-    Camera::look_at([243.0, 52.0, 83.0], [281.0, 5.0, 5.0], 91.0),
+    Camera::look_at([241.0, 52.0, 71.0], [246.0, 5.0, 2.0], 94.0),
     VIEWS[0],
     VIEWS[3],
     island::CAMERAS[0],
@@ -199,6 +199,9 @@ fn build_scene(
                 section: island::island_breaker_section()?,
                 ..Default::default()
             })
+            .map_err(|error| format!("{}: {}", error.name, error.reason))?;
+        prepared_map
+            .set_wave_gains(1, [0.0; 4])
             .map_err(|error| format!("{}: {}", error.name, error.reason))?;
     }
     let map = Arc::new(Mutex::new(prepared_map));
@@ -266,7 +269,7 @@ fn build_scene(
     let tide = controls
         .slider("sea.stage", "Tide (m)", -0.5..=0.5)
         .step(0.01)
-        .default(0.0)
+        .default(if connected { 0.45 } else { 0.0 })
         .add()?;
     let sun = controls
         .slider("sun.elevation", "Sun elevation", -25.0..=80.0)
