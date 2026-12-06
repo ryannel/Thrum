@@ -81,7 +81,47 @@
     },
     "WP2": {
       "definitions": "c517c57805804d47cc511d8f951098a88c3c7749346665718578f0075030abec",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "4fd5ca2ef2222e5ec64ad7bed2caa72ee6e597ec",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The lower cliff reads as combed streaks beneath layered shelves on Metal",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "The lower cliff reads as combed streaks beneath layered shelves on Chrome",
+              "item": "WP2.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails its visual inspection on Mac Metal and hardware Chrome. The authored controls change ridge spacing and directional shading as intended, but at walking distance the lit shoulder shows parallel streaks beneath smooth, evenly stacked shelves. Shared lighting and neutral compatibility pass, including all eight full-frame comparisons with the pre-change renderer.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 144687,
+            "cached": 8198016,
+            "output": 23025,
+            "turns": 1
+          },
+          "at": "2026-12-06T18:40:10Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 2 Mus",
