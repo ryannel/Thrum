@@ -579,7 +579,7 @@ os.kill(os.getppid(), signal.SIGKILL)
         self.assert_check(self.run_check(), 0, "cold", f"check cwd={self.checkout}")
         (self.root / "input").write_bytes(b"pass\r\n")
         self.git("add", "input")
-        self.assertEqual(self.git("status", "--porcelain"), b"")
+        self.assertEqual(self.git("status", "--porcelain"), "")
         self.assert_check(self.run_check(), 0, "caller and cache working bytes differ",
                           f"check cwd={self.root}")
 
