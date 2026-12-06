@@ -4847,6 +4847,32 @@
         "by": "plan",
         "task": "WATERS WP14.6 failed again (WP14-review.md, 1 Dec 15:12) only on the numeric crop allowance the lead added earlier today",
         "at": "2026-12-01T14:25:22Z"
+      },
+      "ready_for_review": {
+        "commit": "52bae0d9f9fb0d9d555cc326dbbad175ddcc0352",
+        "checked": "52bae0d9f9fb0d9d555cc326dbbad175ddcc0352",
+        "at": "2026-12-06T04:38:10Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 936319,
+          "cached": 58808704,
+          "output": 67070,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 936319,
+          "cached": 58808704,
+          "output": 67070,
+          "turns": 3
+        }
       }
     },
     "WP33": {
