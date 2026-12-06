@@ -25,7 +25,7 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "7c810197bed1e8633892571f4692ad0394fa5188597ce63cd2b45b63b6bef92d",
+      "definitions": "119a5a0cafaf89b00448f8bdc1fc1ddb084d9694cc20f3dc5657cb86280f50e1",
       "reviews": [
         {
           "verdict": "fail",
@@ -80,8 +80,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: Bring forward the low-Sun cloud shaping and lig",
-        "at": "2026-12-06T07:59:14Z"
+        "task": "Unblock CLOUDS WP42. The builder wrote: Should WP42 wait for a revised ENVIRONMENT checkpoint, or should ENVIRONMENT WP1",
+        "at": "2026-12-06T19:54:14Z"
       }
     },
     "WP2": {
@@ -189,11 +189,15 @@
     {
       "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable near-medium history so WP42 can rerun both target inspections. The builder's handoff, .orchestrate/evidence/CLOUDS/WP42-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/clouds-63be004e at 8388e1d53625, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP CLOUDS WP42: builder: <where the plan provides it>`.\n\nLead's direction: this is a bounded ENVIRONMENT defect, not another look experiment. The view volume's near-medium history blend keeps stale coefficients when absolute incident light changes, so the same build gives different mist brightness depending on Sun step size. The handoff's current-medium diagnostic proves it on Metal and Chrome. Add one small ENVIRONMENT fix work package: keep near-medium coefficients current as incident light changes, without discarding unrelated history or masking it with exposure or authored mist edits, proved by two repeat realtime takes of the same build agreeing. Order it before CLOUDS WP42, and keep ENVIRONMENT WP1 waiting on WP42. This planner may edit both ENVIRONMENT and CLOUDS plans. Don't widen WP42's or WP1's items.",
       "at": "2026-12-06T10:52:35Z"
+    },
+    {
+      "task": "Unblock CLOUDS WP42. The builder wrote: Should WP42 wait for a revised ENVIRONMENT checkpoint, or should ENVIRONMENT WP1 own the whole-scene check while WP42 qualifies the cloud cues? The builder's handoff, .orchestrate/evidence/CLOUDS/WP42-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/clouds-35c3c214 at 27216d22f118, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP CLOUDS WP42: builder: <where the plan provides it>`. Lead decision: ENVIRONMENT WP1 owns the whole-scene judgement; don't wait for another ENVIRONMENT checkpoint (ENVIRONMENT WP3's repair is on main). Revise WP42's items so it qualifies the cloud cues on both targets (warm transmitting fringe with a darker body, blue-hour depth, no stacked ledges, bands or repeated grooves in the cloud itself) plus a whole-look read that finds no cloud-owned defect. Move the stepped-ground and mist-to-hollow contact findings to ENVIRONMENT WP1 (or the module that owns that ground) as items there, so ENVIRONMENT WP1's whole-scene check covers them. Bar: plausible shipped high-end game look, judged in play.\n\nA planner limited to CLOUDS stopped. The end of its report:\nENVIRONMENT WP3\u2019s repair is on main. The builder\u2019s handoff reports that the warm fringe, darker body and blue-hour depth held on both targets at playable `3118ae27e5dd`. The stepped ground and weak mist contact held back the whole-scene verdict. [WP42 handoff](.orchestrate/evidence/CLOUDS/WP42-handoff.md)\n\nThis session is limited to CLOUDS. The ownership transfer requires a whole-project planner because ENVIRONMENT WP1\u2019s current items do not explicitly test either finding. No files changed.\n\nBLOCKED: needs ENVIRONMENT's files. Revise CLOUDS WP42.1\u20132 to judge the warm transmitting fringe, darker body and blue-hour depth on Mac Metal and hardware Chrome WebGPU, then watch the full dusk passage in play for stacked ledges, bands, repeated grooves or another cloud-owned defect. Add explicit checks to ENVIRONMENT WP1 on both targets that the ground reads without visible steps and the mist visibly settles into the hollow. WP1 owns the whole-scene verdict at plausible shipped high-end game quality. WP42 can use the existing WP3 repair.",
+      "at": "2026-12-06T19:54:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T10:52:35Z"
+    "at": "2026-12-06T19:54:14Z"
   },
   "design_history": [
     {
