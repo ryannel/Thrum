@@ -48,8 +48,7 @@ impl History {
         clippy::cast_precision_loss,
         reason = "bounded wind clock does not store unbounded time"
     )]
-    fn new(frame: &ContributionFrame, wind: [f32; 2]) -> Self {
-        let clock = frame.time;
+    fn new(clock: EffectTime, wind: [f32; 2]) -> Self {
         // Wave rates in WGSL are rational multiples of 0.01 radians/sec. Only wrap at a
         // common period for all three waves (including 2.8 * 1.65 = 4.62).
         let period = std::f64::consts::TAU * 100.0;
@@ -476,7 +475,7 @@ impl Batch {
         let visible = self
             .bounds
             .is_none_or(|bounds| bounds.overlaps_clip(frame.view_proj));
-        let current = History::new(frame, self.wind);
+        let current = History::new(frame.time, self.wind);
         let previous = self
             .retained
             .get()
@@ -525,38 +524,27 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    fn frame(tick: u64, alpha: f32, timeline: u64) -> ContributionFrame {
-        ContributionFrame {
-            time: EffectTime {
-                epoch: 1,
-                timeline,
-                tick,
-                tick_duration: Duration::from_millis(10),
-                alpha,
-                display_phase: alpha,
-                capture: false,
-            },
-            exposure_side: 0,
-            environment: None,
-            view_proj: Mat4::IDENTITY.to_cols_array_2d(),
-            render_extent: [1, 1],
-            view_uniform_offset: 0,
-            camera: [0.; 3],
-            sun_casters: None,
-            generation: 1,
-            history_reset: false,
+    fn clock(tick: u64, alpha: f32, timeline: u64) -> EffectTime {
+        EffectTime {
+            epoch: 1,
+            timeline,
+            tick,
+            tick_duration: Duration::from_millis(10),
+            alpha,
+            display_phase: alpha,
+            capture: false,
         }
     }
 
     #[test]
     fn wind_samples_the_committed_interval_and_rejects_a_different_timeline() {
-        let start = History::new(&frame(11, 0.0, 3), [4., 1.]);
-        let middle = History::new(&frame(11, 0.5, 3), [4., 1.]);
-        let end = History::new(&frame(11, 1.0, 3), [4., 1.]);
+        let start = History::new(clock(11, 0.0, 3), [4., 1.]);
+        let middle = History::new(clock(11, 0.5, 3), [4., 1.]);
+        let end = History::new(clock(11, 1.0, 3), [4., 1.]);
         assert!((middle.value[2] - 0.105).abs() < 1e-6);
         assert!(start.value[2] < middle.value[2] && middle.value[2] < end.value[2]);
         assert!(start.same_timeline(end));
-        assert!(!end.same_timeline(History::new(&frame(11, 1., 4), [4., 1.])));
+        assert!(!end.same_timeline(History::new(clock(11, 1., 4), [4., 1.])));
     }
 
     #[test]
