@@ -119,8 +119,7 @@ def wait_for_rows(folder, output, child, label, predicate, timeout):
         for row in rows.values():
             if predicate(row):
                 return True
-            for why in ("The match is full.", "This game uses a different rule set.",
-                        "This match uses a different protocol."):
+            for why in ("The match is full.", "Different rule set.", "Different match protocol."):
                 if why in row["ui_text"]:
                     raise RuntimeError(f"{label}: {why}")
         return False
@@ -219,9 +218,9 @@ def windowed(tool, game, work, env, output, url):
         peer_tools = tools_marker.read_text().strip()
         assert host_tools != peer_tools
         tap(peer_folder, "J")
-        lobby_picture(peer_folder, peer, output, "paste-ticket-lobby", "Paste the host's ticket to join.")
+        lobby_picture(peer_folder, peer, output, "paste-ticket-lobby", "Paste the host's ticket.")
         key(peer_folder, f"paste serve/{ticket.split('/', 1)[1]}")
-        refused = lobby_picture(peer_folder, peer, output, "refused-lobby", "This game uses a different rule set.",
+        refused = lobby_picture(peer_folder, peer, output, "refused-lobby", "Different rule set.",
                                 "Try again", "Back")
         assert refused["world"]["match"]["local_seat"] is None
         tap(peer_folder, "B")

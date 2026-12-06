@@ -333,7 +333,7 @@ fn picture(
             panel.paste_prompt = true;
         }
         if panel.paste_prompt {
-            ui.text("Paste the host's ticket to join.");
+            ui.text("Paste the host's ticket.");
         }
         if ui
             .button("Play alone")
@@ -353,8 +353,8 @@ fn picture(
 pub(super) const fn refusal_message(reason: Refusal) -> &'static str {
     match reason {
         Refusal::Full => "The match is full.",
-        Refusal::RuleSet => "This game uses a different rule set.",
-        Refusal::Protocol => "This match uses a different protocol.",
+        Refusal::RuleSet => "Different rule set.",
+        Refusal::Protocol => "Different match protocol.",
     }
 }
 
