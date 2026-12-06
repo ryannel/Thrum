@@ -1413,6 +1413,39 @@
         "by": "plan",
         "task": "Diagnose PUDDLES WP7. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so t",
         "at": "2026-12-06T14:51:06Z"
+      },
+      "ready_for_review": {
+        "commit": "764cefd48c0737c404b93ffcd1e259287cd1d4cc",
+        "checked": "8ffb3e26b7d507c1ac06ddb5f15c71c1b5809d77",
+        "at": "2026-12-06T18:35:41Z",
+        "reused": [
+          "WP7.1",
+          "WP7.3",
+          "WP7.6",
+          "WP7.7",
+          "WP7.8"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 380561,
+          "cached": 10964096,
+          "output": 15703,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 644750,
+          "cached": 65447808,
+          "output": 70107,
+          "turns": 3
+        }
       }
     },
     "WP8": {
