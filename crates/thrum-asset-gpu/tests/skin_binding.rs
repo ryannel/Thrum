@@ -6,7 +6,9 @@ use thrum_asset::{
     AssetStore, ContentHash, Head, Profile,
     layout::{ContainerHeader, ManifestMeta, ManifestRecord, Section, manifest_tag},
 };
-use thrum_asset_gpu::{AnimationSample, CookedStats, Drawn, await_drawn, draw_endpoint};
+use thrum_asset_gpu::{
+    AnimationSample, CookedMaterial, CookedStats, Drawn, await_drawn, draw_endpoint,
+};
 use thrum_cook::{Cas, Durability};
 use thrum_test_support::{Scratch, wait};
 
@@ -131,7 +133,7 @@ fn rigid_relief_draws_with_independently_posed_skins() {
     fixture::cook(&scratch, &fixture::source());
     thrum_cook::demo::write_checker_png(
         &scratch.join("assets/normal.linear.png"),
-        4,
+        1,
         [42, 153, 216],
     )
     .expect("linear normal");
@@ -154,6 +156,13 @@ fn rigid_relief_draws_with_independently_posed_skins() {
     ];
     let capture = |strength| {
         let floor = fixture::ground()
+            .scale(0.3)
+            .at([-0.45, -0.65, 0.0])
+            .material(CookedMaterial {
+                base_colour: [0.06, 0.05, 0.04, 1.0],
+                roughness: 1.0,
+                metalness: 0.0,
+            })
             .detail_normal("normal")
             .detail_relief(1.0, strength);
         let (mut host, stats) = fixture::host_with_mesh(
@@ -174,10 +183,8 @@ fn rigid_relief_draws_with_independently_posed_skins() {
     };
     let neutral = capture(0.0);
     let detailed = capture(1.0);
-    assert_ne!(
-        neutral, detailed,
-        "the rigid placement still shades its detail"
-    );
+    let floor = fixture::pixel(glam::Vec3::new(-0.45, -0.65, 0.0));
+    assert_ne!(pixel(&neutral, floor), pixel(&detailed, floor));
     for point in [
         glam::Vec3::new(0.10, 0.51, 0.0),
         glam::Vec3::new(0.632, 0.102, 0.0),

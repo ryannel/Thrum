@@ -490,15 +490,17 @@ impl SkinnedProduct {
             // A whole-quaternion interpolation can add yaw even when both
             // ends face the same way. Interpolate root tilt at fixed heading
             // both between keys (including wrap) and from the rest pose.
-            if index == 0
-                && blend > 0.0
-                && (start.rotation != joint.rest.rotation || end.rotation != joint.rest.rotation)
-            {
-                let tilt = |pose: JointTransform| RootTilt::new(self.root_heading, pose.rotation);
-                let animated = tilt(start).interpolate(tilt(end), fraction);
-                local.rotation = tilt(joint.rest)
-                    .interpolate(animated, blend)
-                    .rotation(self.root_heading);
+            if index == 0 && blend > 0.0 {
+                let bits = |pose: JointTransform| pose.rotation.map(f32::to_bits);
+                let rest = bits(joint.rest);
+                if bits(start) != rest || bits(end) != rest {
+                    let tilt =
+                        |pose: JointTransform| RootTilt::new(self.root_heading, pose.rotation);
+                    let animated = tilt(start).interpolate(tilt(end), fraction);
+                    local.rotation = tilt(joint.rest)
+                        .interpolate(animated, blend)
+                        .rotation(self.root_heading);
+                }
             }
             let world = global
                 .get(joint.parent as usize)
