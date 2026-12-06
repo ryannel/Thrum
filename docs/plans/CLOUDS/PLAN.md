@@ -106,13 +106,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP40-review.md)
 
-## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them
-
-Start from `build/session` at `29a66d4675a9`. Qualify the seed-39 fair 40 m owner and opposite noon holds on Metal and portable Chrome. Give WP38 the qualified commit, both playable builds and their held-view recipes. [Noon trial and revision limit](DESIGN.md#noon-light-on-the-retained-banks-wp41) · [Retained playable and recipes](../../../.orchestrate/evidence/CLOUDS/WP38/noon-relief/playable/README.md)
-
 ## WP42 The cloud bank keeps its depth as dusk crosses the forest hollow
 
-Bring forward WP39’s low-Sun shaping and lighting for the upper bank on the forest ground-medium path. Try WP41’s qualified result first on the dusk passage. For proof, combine the CLOUDS candidate with a copy of the unmerged ENVIRONMENT checkpoint `build/environment-c6691ca5` at `79aba7dc5903` and replay its `examples/v1-game/routes/forest-day.json`. Give ENVIRONMENT the CLOUDS revision it can integrate directly, the combined playable revision used for proof, and the settings that select the cloud profile on both targets. [Low-Sun bank design](DESIGN.md#low-sun-bank-over-the-forest-hollow-wp42) · [Frozen route and target recipes](../../../.orchestrate/evidence/ENVIRONMENT/WP1/tempered-bank/record.sh)
+Bring forward WP39’s low-Sun shaping and lighting for the upper bank on the forest ground-medium path. Start from the retained WP41 candidate `36828e7ec` while its two noon inspections remain open. For proof, combine the renderer with a copy of the unmerged ENVIRONMENT checkpoint `build/environment-c6691ca5` at `79aba7dc5903` and replay its `examples/v1-game/routes/forest-day.json`. Give ENVIRONMENT the CLOUDS revision it can integrate directly, the combined playable revision used for proof, and the settings that select the cloud profile on both targets. [Low-Sun bank design](DESIGN.md#low-sun-bank-over-the-forest-hollow-wp42) · [Frozen route and target recipes](../../../.orchestrate/evidence/ENVIRONMENT/WP1/tempered-bank/record.sh)
+
+## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them
+
+The trial on the seed-39 fair 40 m owner and opposite noon holds reached its revision limit at `36828e7ec`. Both target inspections remain open. WP38 still needs a qualified noon commit, both playable builds and their held-view recipes. [Noon trial and revision limit](DESIGN.md#noon-light-on-the-retained-banks-wp41) · [Trial handoff](../../../.orchestrate/evidence/CLOUDS/WP41-handoff.md)
 
 ## WP38 Banks, clearings and wisps keep their shape as the player turns and walks
 
