@@ -2812,3 +2812,14 @@
   pressure is established in the request ledger. The split between GPU
   completion and compositor scheduling remains unmeasured.
   [Portable witness and investigation](../../../.orchestrate/evidence/WATERS/WP11/attended-127af39/portable/diagnosis.md).
+
+- 2026-12-06 WP11 retook the connected island with the authored backshore
+  ridge. The 40 m Apple MetalFX view shows the inverted ridge and the outlet.
+  At the 2 m sea join, the pale slivers vanish with the water draw, but stay
+  when surface foam and crest spray are suppressed. Disabling the planar
+  mirror removes a separate dark band and leaves the slivers. The Gale retake
+  still shows folded blades and a narrow wake. No Apple cadence was measured:
+  the wake preflight listed only the Screen Sharing display.
+  [Island controls](../../../.orchestrate/evidence/WATERS/WP11/connected-low-sun-control/production-ridge-review.md)
+  · [Gale retake](../../../.orchestrate/evidence/WATERS/WP11/closeout-current-gale.md)
+  · [Panel admission](../../../.orchestrate/evidence/WATERS/WP11/panel-preflight-current.json).
