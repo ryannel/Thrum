@@ -3045,7 +3045,45 @@
     },
     "WP27": {
       "definitions": "933d2b751a62195df8cee65398119d98e79631059c1f378a0e80fa23c284b78a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ebcb777d0801638feab704ddfdf3c2e8684ba9a3",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md",
+          "items": {
+            "WP27.1": "pass",
+            "WP27.2": "pass",
+            "WP27.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Queued checks accept changed contract bytes when Git normalizes line endings",
+              "repeat": false
+            },
+            {
+              "name": "Queued checks omit a linker selected from an ignored directory",
+              "repeat": false
+            }
+          ],
+          "summary": "WP27 fails because a queued Mac check can report success after an input that made the requested check fail has changed. I reproduced this with the repository\u2019s design-hash guard and with a Cargo linker selected by the caller. All three written items pass, including the 14-unit concurrency limit, worker lease retention and the specified ignored `local.cfg` cases.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 107586,
+            "cached": 4010240,
+            "output": 16291,
+            "turns": 1
+          },
+          "at": "2026-12-06T17:58:22Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fi",

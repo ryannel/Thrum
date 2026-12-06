@@ -1254,17 +1254,17 @@
     {
       "id": "WP27",
       "name": "Independent checkouts can verify concurrently and a queued check judges its requested inputs",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP27.1",
           "statement": "On the Mac, a one-package configured merge starts after the hourly whole-workspace check starts and executes a selected case before the hourly check exits. In a second trial, two configured merges in separate worktrees execute first-pass cases concurrently, with one using the busy-cache fallback. Their combined active weight stays within 14 and B's weight-eight case starts while A still has cases queued. Both trials time each merge from dispatch through exit, including admission.",
           "ask": "From the ordinary ./dev check-all and THRUM_MERGE_VERIFY=1 ./dev check logs, verify the first trial's selection, overlapping case and passing exits. For the merge pair, identify the cache routes, passing exits, overlapping case intervals, peak combined weight and A's remaining queue when B's weight-eight case starts. Do the recorded merge durations include the wait before execution?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP27/WP27.1.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md"
         },
         {
           "id": "WP27.2",
@@ -1272,10 +1272,10 @@
           "check": "cd scripts && python3 -m unittest test_verification_admission test_merge_verify",
           "ask": "For the caller worktree and the detached cache checkout, trace the lease from the launcher to the surviving worker. Does the contender's first use of the same checkout occur after worker exit in each fixture?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP27/WP27.2.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md"
         },
         {
           "id": "WP27.3",
@@ -1283,14 +1283,24 @@
           "check": "cd scripts && python3 -m unittest test_verification_admission",
           "ask": "In the queued caller fixture, compare request and admission with identical HEAD and ignored path names. Do the file contents, child-start events, execution directory and exit codes distinguish the changed, unchanged and unverifiable inputs?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP27/WP27.3.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Queued checks accept changed contract bytes when Git normalizes line endings",
+          "repeat": false
+        },
+        {
+          "name": "Queued checks omit a linker selected from an ignored directory",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP5",
