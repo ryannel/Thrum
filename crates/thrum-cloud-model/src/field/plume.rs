@@ -476,19 +476,6 @@ mod tests {
     }
 
     #[test]
-    fn staggered_updrafts_join_above_the_lower_recess() {
-        let body = &HEAPED_PLUME_PROFILES[3 * PROFILE_VOXELS..];
-        let at = |x, y, z| body[(y * HEAPED_PLUME_SIDE + z) * HEAPED_PLUME_SIDE + x];
-        // Along one local depth slice, both feet contain condensate but the
-        // space between them fills only higher up, inside the shared bank.
-        assert!(at(22, 8, 20) > 160 && at(22, 8, 10) > 160);
-        assert!(at(22, 8, 16) < 32);
-        assert!((10..=20).all(|z| at(22, 12, z) > 160));
-        // The leading crown continues above the shorter rear shoulder.
-        assert!(at(22, 21, 20) > 160 && at(22, 21, 10) < 32);
-    }
-
-    #[test]
     fn fair_bank_grows_and_erodes_at_fixed_world_altitudes() {
         let field = weather();
         let parameters = Parameters {
@@ -598,20 +585,10 @@ mod tests {
             let [x, _, z] = bank.origin;
             assert!((i as f64 * pitch..(i + 1) as f64 * pitch).contains(&x));
             assert!((j as f64 * pitch..(j + 1) as f64 * pitch).contains(&z));
-            let [half_x, half_z] = bank.half_width;
-            assert!(half_x.hypot(half_z) <= field.heaped_bank_reach());
             bank
         });
         assert!(far.origin[2] - near.origin[2] > 0.30 * pitch);
         assert_eq!(near.origin[1].to_bits(), far.origin[1].to_bits());
-        // The front bank occupies the negative-X neighbour without moving
-        // its origin out of site (0, 2).
-        assert!(
-            near.column([-100.0, 9700.0])
-                .expect("cross-site support")
-                .at(2200.0)
-                > 0.1
-        );
     }
 
     #[test]

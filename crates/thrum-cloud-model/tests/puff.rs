@@ -1,6 +1,9 @@
-//! Behaviour of the puff form through the game's public query.
+//! Behaviour of the heaped forms through the game's public query.
 use crate::support::{close, parameters};
-use thrum_cloud_model::{Column, Density, Field, Parameters, Profile, State, Type};
+use thrum_cloud_model::{
+    Column, Density, Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedForm, Parameters,
+    Profile, State, Type,
+};
 
 const BASE: f64 = 700.0;
 const PITCH: f64 = 1300.0;
@@ -522,10 +525,12 @@ fn puff_cluster_cache_distinguishes_fade_lengths() {
     assert_eq!(small.query(sample, &state), expected);
 }
 
+const REVIEW_PITCH: f64 = 4600.0;
+
 fn review_field(depth: [f64; 2]) -> Field {
     // Local constants for the recorded fair and broken weather witnesses.
     let weather = Profile {
-        pitch: 4600.0,
+        pitch: REVIEW_PITCH,
         puff_fade: 300.0,
         puff_erosion: 0.85,
         period: 1800.0,
@@ -559,6 +564,54 @@ fn review_field(depth: [f64; 2]) -> Field {
         },
     ];
     Field::new(39, weather, types).expect("valid weather witness field")
+}
+
+fn plume_voxel(profile: usize, [x, y, z]: [usize; 3]) -> u8 {
+    let side = HEAPED_PLUME_SIDE;
+    HEAPED_PLUME_PROFILES[((profile * side + y) * side + z) * side + x]
+}
+
+#[test]
+fn staggered_updrafts_join_above_the_lower_recess() {
+    let at = |x, y, z| plume_voxel(3, [x, y, z]);
+    // Along one local depth slice, both feet contain condensate but the
+    // space between them fills only higher up, inside the shared bank.
+    assert!(at(22, 8, 20) > 160 && at(22, 8, 10) > 160);
+    assert!(at(22, 8, 16) < 32);
+    assert!((10..=20).all(|z| at(22, 12, z) > 160));
+    // The leading crown continues above the shorter rear shoulder.
+    assert!(at(22, 21, 20) > 160 && at(22, 21, 10) < 32);
+}
+
+#[test]
+fn tagged_plume_can_cross_its_site_without_leaving_the_search_reach() {
+    let field = review_field([1450.0, 3800.0]).with_heaped_form(HeapedForm::Plumes);
+    let weather = parameters(0.5, 1.0);
+    let pitch = REVIEW_PITCH;
+    let [near, _rear] = [([0, 2], 0.0), ([-1, 2], -pitch)].map(|(site, min_x)| {
+        let mut found = None;
+        field.visit_heaped_plumes(site, 0.0, weather, 1.0, |bank| {
+            assert!(found.replace(bank).is_none());
+        });
+        let bank = found.expect("tagged bank in the fair noon weather");
+        let [x, _, z] = bank.origin;
+        assert!((min_x..min_x + pitch).contains(&x));
+        assert!((2.0 * pitch..3.0 * pitch).contains(&z));
+        let [half_x, half_z] = bank.half_width;
+        assert!(half_x.hypot(half_z) <= field.heaped_bank_reach());
+        bank
+    });
+
+    // Profile knot [13, 11, 13] holds the front bank's lower material.
+    // The rotated knot falls across the X site boundary in the air frame.
+    assert!(plume_voxel(near.profile, [13, 11, 13]) > 160);
+    let [cos, sin] = near.heading;
+    let [u, v] = near.half_width.map(|w| -3.0 * w / 16.0);
+    let [x, y, z] = near.origin;
+    let across = x + cos * u - sin * v;
+    assert!((-pitch..0.0).contains(&across));
+    let point = [across, y + 11.0 * near.height / 32.0, z + sin * u + cos * v];
+    assert!(density_at(&field, &at(0.0, weather), point, Density::Coarse) > 0.0);
 }
 
 #[test]
