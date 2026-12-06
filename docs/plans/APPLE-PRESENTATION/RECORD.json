@@ -3047,7 +3047,7 @@
         {
           "verdict": "fail",
           "commit": "c2cc8ab9cb37ccc5646934c71ebf1e204562d763",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review-6.md",
           "items": {
             "WP25.1": "fail",
             "WP25.2": "fail",
@@ -3089,6 +3089,50 @@
             "turns": 1
           },
           "at": "2026-12-06T02:04:24Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "845ac63e865826eb6f823be58f8a946e069a10d7",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md",
+          "items": {
+            "WP25.1": "fail",
+            "WP25.2": "fail",
+            "WP25.3": "pass",
+            "WP25.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "A nearer opaque beam disappears where it crosses a previously visible post",
+              "repeat": true
+            },
+            {
+              "name": "The matched reconstruction control leaves a recurring ridge pulse",
+              "item": "WP25.1",
+              "repeat": true
+            },
+            {
+              "name": "Distant scatter still flashes in the authored Chrome held day",
+              "item": "WP25.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP25 fails. At half draw, a pale square just right of centre still flashes as the hillside darkens, and the selected resolve still draws a previously visible post through a nearer opaque beam when the two surfaces are close in depth. The wall-reveal and translating-light checks pass at both draw scales.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 183056,
+            "cached": 12206592,
+            "output": 29400,
+            "turns": 1
+          },
+          "at": "2026-12-06T16:53:50Z"
         }
       ],
       "authorised": {

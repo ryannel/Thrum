@@ -1526,7 +1526,7 @@
     {
       "id": "WP25",
       "name": "Distant scatter stays steady in the held Chrome view",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP22"
       ],
@@ -1537,8 +1537,8 @@
           "statement": "The selectable portable resolve corrects the undersampled ridge at reconstruction and follows the WP22 dawn and dusk inputs. Record: matched Chrome stages and a capture-off cost pair.",
           "target": "chrome-webgpu",
           "ask": "On identical scene input at the central and right ridge groups, do current and spatial-only samples show jitter variation, and do candidate-off/on reconstructions and submitted SDR locate the correction before display? Match extent, jitter, exposure and accepted predecessor at ticks 964 and 968 using the established shell records. Do consecutive dawn and dusk input/output pairs follow WP22 lighting? Does the paired record identify the candidate, pass and whole-frame cost under the recorded load?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/footprint/WP25.1.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
@@ -1547,8 +1547,8 @@
           "statement": "Distant scatter keeps its silhouette across the held Chrome ridge as the authored light moves. Record: two hardware Chrome T2 realtime held days, Portable Metal controls and the moving-camera excerpt on both targets.",
           "target": "chrome-webgpu",
           "inspect": "1. At player size and recorded 1\u00d7 speed, would the whole held-day landscape pass for the stable distant detail in Red Dead Redemption 2? 2. In both takes, do the central and far-right groups stay distinct from the hillside without a square flaring, fading away and returning across consecutive submissions at ticks 954\u2013981, including 964 and 968? Inspect native crops at half and native draw scales, using the matched controls. 3. On Portable Metal do the same groups dim with the terrain, and in both flythroughs at ticks 1109\u20131120 do the balloons keep a single contour and attached basket?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/footprint/WP25.2.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
@@ -1575,23 +1575,21 @@
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
+      "failed_reviews": 4,
+      "failed_reviews_with_repeat": 3,
       "findings": [
         {
           "name": "A nearer opaque beam disappears where it crosses a previously visible post",
-          "repeat": false
+          "repeat": true
         },
         {
           "name": "The matched reconstruction control leaves a recurring ridge pulse",
           "item": "WP25.1",
-          "different": "The previously reported steady suppression of a continuously sampled upright is repaired. Pale points now flare and return to hillside brightness across matched jitter phases, as in review 4.",
           "repeat": true
         },
         {
           "name": "Distant scatter still flashes in the authored Chrome held day",
           "item": "WP25.2",
-          "different": "The steady loss of the pale groups and the camera start/stop change in review 5 are repaired. A pale square repeatedly changes visibility on consecutive governed submissions, as in review 4.",
           "repeat": true
         }
       ]
