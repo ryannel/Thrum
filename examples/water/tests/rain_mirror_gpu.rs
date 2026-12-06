@@ -974,5 +974,4 @@ fn opaque_wall_mirror_allocation() {
 }
 
 #[cfg(target_os = "macos")]
-#[path = "rain_mirror_gpu/opaque_wall.rs"]
 mod opaque_wall;
