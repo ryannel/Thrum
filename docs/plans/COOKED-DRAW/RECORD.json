@@ -85,7 +85,7 @@
         {
           "verdict": "fail",
           "commit": "4fd5ca2ef2222e5ec64ad7bed2caa72ee6e597ec",
-          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -120,6 +120,39 @@
             "turns": 1
           },
           "at": "2026-12-06T18:40:10Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d063bfa81e349db9f654f40fac4e61168c120526",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The documented Chrome walk can exhaust its capture allowance under the second Sun",
+              "repeat": false
+            }
+          ],
+          "summary": "The cooked cliff passes all three items. At walking distance on Metal and hardware Chrome, the lower shoulder breaks into weathered faces, with fine fractures that change sides under the second Sun and stay attached through the tile join. WP2 fails on one separate defect in the documented Chrome capture command, which can run out of storage allowance before it saves the second-Sun walk.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 133169,
+            "cached": 7233280,
+            "output": 21637,
+            "turns": 1
+          },
+          "at": "2026-12-06T22:41:01Z"
         }
       ],
       "authorised": {
