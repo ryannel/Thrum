@@ -112,6 +112,7 @@ pub(super) fn advance_replica(
     world.game.screen.outbox_closed = closed;
     if closed {
         world.game.screen.outbox.get_mut().clear();
+        world.game.pending_commands.clear();
         ordered.clear();
     }
     if let Some(view) = &view

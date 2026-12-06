@@ -407,7 +407,7 @@ impl TestGame {
         }
         let mut panel = self.screen.setting_clone::<Panel>().unwrap_or_default();
         panel.solo_start = if self.match_screen.is_none() {
-            self.choose_start(None)
+            self.choose_start(panel.setup_requested.as_slice())
         } else {
             None
         };
@@ -547,12 +547,14 @@ impl TestGame {
         }
     }
 
-    fn choose_start(&self, input: Option<&crate::player::TickInputs>) -> Option<ValueRef> {
+    fn choose_start(&self, setups: &[ValueRef]) -> Option<ValueRef> {
         if let Some(selector) = &self.lobby_selector {
             let kind = selector.setup.kind;
             let state = &self.authority.state;
-            let staged = input
-                .and_then(|input| input.settings.iter().rev().find(|value| value.id() == kind))
+            let staged = setups
+                .iter()
+                .rev()
+                .find(|value| value.id() == kind)
                 .map(Arc::as_ref);
             return selector.pick(staged.or_else(|| state.resources.value(kind))?);
         }
@@ -621,7 +623,7 @@ impl TestGame {
             .filter(|&player| players.status(player) == crate::PlayerStatus::Here)
             .count();
         (count >= required)
-            .then(|| self.choose_start(Some(input)))
+            .then(|| self.choose_start(&input.settings))
             .flatten()
     }
 }

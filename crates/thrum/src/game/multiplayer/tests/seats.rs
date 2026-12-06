@@ -15,6 +15,18 @@ const IDENTITY: RuleSetIdentity = RuleSetIdentity([91; 32]);
 #[derive(Resource, Default)]
 pub(in crate::game::multiplayer) struct Arrivals(pub(in crate::game::multiplayer) u32);
 
+#[derive(Command)]
+struct DeliveryProbe;
+
+fn delivery_probe(mut ui: Ui<'_>, mut outbox: Outbox<'_>, mut refused: Screen<'_, bool>) {
+    if ui.button("Send command").clicked() {
+        *refused = outbox.send(DeliveryProbe) == Delivery::Closed;
+    }
+    if *refused {
+        ui.text("Command closed");
+    }
+}
+
 #[derive(Resource, Default)]
 pub(in crate::game::multiplayer) struct Award(pub(in crate::game::multiplayer) u32);
 
@@ -65,6 +77,7 @@ pub(in crate::game::multiplayer) fn two_seats() -> Game {
                 .players()
                 .spawn(|joined: Joined| (Transform2d::at(joined.player.index(), 1),));
             scene.rules(offer_to_joiners);
+            scene.each_frame(delivery_probe);
         })
 }
 

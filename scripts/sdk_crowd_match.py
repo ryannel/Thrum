@@ -10,6 +10,7 @@ import signal
 import sys
 import tempfile
 from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 import background_launch
 from sdk_outside_game import ROOT, capture, capture_matching, installed, key, process, read_json, run, wait_for, wake_display
@@ -151,6 +152,37 @@ def lobby_picture(folder, child, output, label, *text):
     return record
 
 
+def dev_reads(url, output):
+    requests = [
+        {"id": 1, "request": "entities", "group": {"by": "component", "name": "Hero"},
+         "components": ["Hero"], "limit": 4},
+        {"id": 2, "request": "pause"},
+    ]
+    answers = {}
+
+    def poll(pending=(), close=False):
+        body = json.dumps({"client": "crowd-match-proof", "requests": pending, "close": close})
+        request = Request(f"{url}/poll", data=body.encode(), headers={"Origin": url})
+        with urlopen(request, timeout=5) as response:
+            for event in json.load(response)["events"]:
+                if event.get("id") in (1, 2):
+                    answers[event["id"]] = event
+
+    poll(requests)
+
+    def ready():
+        poll()
+        return len(answers) == 2
+
+    try:
+        wait_for(ready, "live match dev read and refused pause", timeout=10)
+        assert answers[1]["result"] and answers[1]["tick"] > 0, answers
+        assert "read-only in a match" in answers[2]["error"], answers
+    finally:
+        poll(close=True)
+        output.write_text(json.dumps(answers, indent=2) + "\n")
+
+
 def windowed(tool, game, work, env, output, url):
     run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_plays_alone"], game, env)
     with ExitStack() as stack:
@@ -163,6 +195,8 @@ def windowed(tool, game, work, env, output, url):
         lobby_picture(host_folder, host, output, "fresh-mac-lobby", "Play alone", "Host", "Join")
         tap(host_folder, "H")
         ticket = announced(host, host_log, "Match ticket ")
+        tools_marker = game / "target/.thrum-tools"
+        host_tools = tools_marker.read_text().strip()
         (output / "ticket.txt").write_text(ticket + "\n")
         host_ready = capture(host_folder, "lobby", host)
         assert "Start" in host_ready["world"]["ui_text"]
@@ -172,6 +206,8 @@ def windowed(tool, game, work, env, output, url):
                       lambda row: "Wave 2" in row["ui_text"], timeout=30)
         peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder)
         lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
+        peer_tools = tools_marker.read_text().strip()
+        assert host_tools != peer_tools
         tap(peer_folder, "J")
         lobby_picture(peer_folder, peer, output, "paste-ticket-lobby", "Paste the host's ticket to join.")
         key(peer_folder, f"paste serve/{ticket.split('/', 1)[1]}")
@@ -211,6 +247,8 @@ def windowed(tool, game, work, env, output, url):
             combat = next(line for line in row["ui_text"] if line.startswith("Hits "))
             assert int(combat.split()[4]) > 0, combat
         (output / "common-crowd-state.json").write_text(json.dumps(compared, indent=2) + "\n")
+        dev_reads(host_tools, output / "host-dev.json")
+        dev_reads(peer_tools, output / "peer-dev.json")
         assert chrome.poll() in (None, 0)
         (output / "window-common.json").write_text(json.dumps(match, indent=2) + "\n")
         (output / "mac-host-trace.json").write_text(json.dumps(host_rows, indent=2) + "\n")

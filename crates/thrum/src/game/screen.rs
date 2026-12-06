@@ -208,8 +208,19 @@ impl TestGame {
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
         let empty = EventRing::default();
+        let frame_scene = state.scene;
+        #[cfg(feature = "multiplayer")]
+        let frame_scene = if matches!(screen.session.state, crate::SessionState::Closed { .. }) {
+            self.authority
+                .program
+                .names()
+                .scene::<crate::Lobby>()
+                .unwrap_or(frame_scene)
+        } else {
+            frame_scene
+        };
         screen.draw(
-            &mut self.frames[state.scene],
+            &mut self.frames[frame_scene],
             state,
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,

@@ -16,7 +16,8 @@ pub fn game() -> Game {
 fn screen(scene: &mut Scene<rules::Arena>) {
     scene.background(Color::rgb(0.030, 0.044, 0.071));
     scene.camera(Camera2d::fit(24.0, 17.0));
-    scene.each_frame((hud, upgrade_cards));
+    scene.each_frame(hud);
+    scene.each_frame(upgrade_cards);
 }
 
 fn hud(

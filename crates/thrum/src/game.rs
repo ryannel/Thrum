@@ -595,6 +595,8 @@ impl Game {
             lobby_start,
             #[cfg(feature = "multiplayer")]
             lobby_selector,
+            #[cfg(all(feature = "multiplayer", feature = "play", target_os = "macos"))]
+            lobby_checkpoint,
             #[cfg(feature = "dev")]
             dev_link: None,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
@@ -877,6 +879,8 @@ pub struct TestGame {
     lobby_start: Option<ValueRef>,
     #[cfg(feature = "multiplayer")]
     lobby_selector: Option<multiplayer::lobby::SetupSelector>,
+    #[cfg(all(feature = "multiplayer", feature = "play", target_os = "macos"))]
+    lobby_checkpoint: Option<multiplayer::lobby::Continue>,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]

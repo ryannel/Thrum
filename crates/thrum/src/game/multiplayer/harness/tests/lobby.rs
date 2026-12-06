@@ -110,6 +110,20 @@ fn routes() -> Game {
 fn ready_and_setup_travel_with_the_match_and_everyone_returns() {
     use super::super::{Link, TestMatch};
 
+    let mut solo = routes()
+        .test_setup()
+        .with_content("cave", MapChoice { number: 8 })
+        .start()
+        .unwrap();
+    solo.screen().click("Map 8").unwrap();
+    solo.step().unwrap();
+    solo.screen().click("Play alone").unwrap();
+    solo.step().unwrap();
+    assert_eq!(solo.resource::<Setup>().unwrap().0, 8);
+    assert_eq!(solo.send(Travel), Delivery::Queued);
+    solo.step().unwrap();
+    assert_eq!(solo.scene::<RegionB>().unwrap().0, 8);
+
     let mut table = TestMatch::fixture_setup(routes)
         .with_content("cave", MapChoice { number: 8 })
         .with_content("forest", MapChoice { number: 4 })

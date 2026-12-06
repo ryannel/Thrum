@@ -18,6 +18,9 @@ impl RunningGame {
                     && let Some(identity) = game.screen.session.identity
                 {
                     game.save_session_home(mode_identity(identity, true))?;
+                    if let Some(checkpoint) = &game.lobby_checkpoint {
+                        checkpoint.seed(&mut game.authority, &mut game.storage, false);
+                    }
                     let game = self.take_solo();
                     *self = Self::listen(game, identity, ([127, 0, 0, 1], 0).into(), true)?;
                 }

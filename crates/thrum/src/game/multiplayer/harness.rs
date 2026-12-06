@@ -521,6 +521,14 @@ impl TestMatch {
 
     fn edit_table<T>(&mut self, mut edit: impl FnMut(&mut TestGame) -> Result<T>) -> Result<T> {
         self.align_for_edit()?;
+        let expected = self.host.world().digest();
+        if self
+            .peers
+            .iter()
+            .any(|guest| guest.connected && guest.replica.world().digest() != expected)
+        {
+            return Err(session_error("the worlds disagree at the shared edit tick"));
+        }
         let output = edit(self.host())?;
         for guest in self.peers.iter_mut().filter(|guest| guest.connected) {
             edit(&mut guest.replica.world_mut().game)?;

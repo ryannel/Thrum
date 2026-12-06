@@ -30,6 +30,8 @@ use crate::input::frame::session::Sample;
 
 #[cfg(feature = "play")]
 mod screen;
+#[cfg(all(test, feature = "play", target_os = "macos"))]
+mod tests;
 
 #[cfg(feature = "play")]
 pub(in crate::game) struct MatchTicket {
@@ -255,17 +257,31 @@ impl Guest {
     }
 
     fn advance(&mut self, now: u64) -> Result {
-        use thrum_network::session::ClientState;
+        self.advance_with_link(now, guest_link)
+    }
+
+    fn advance_with_link(
+        &mut self,
+        now: u64,
+        connect: impl FnOnce(&Ticket) -> Result<thrum_transport::Link>,
+    ) -> Result {
+        use thrum_network::session::{ClientState, Close};
         use thrum_transport::CloseReason;
 
-        if matches!(
+        let transport_lost = matches!(
             self.session().state(),
             ClientState::Closed(CloseReason::TimedOut | CloseReason::Transport)
-        ) && let Some(token) = self.session().token().or(self.returning)
+        ) || matches!(
+            self.session().state(),
+            ClientState::Closed(CloseReason::Peer(code))
+                if *code == Close::Absent as u32 || *code == Close::Synchronization as u32
+        );
+        if transport_lost
+            && let Some(token) = self.session().token().or(self.returning)
             && now >= self.retry_at
         {
             self.retry_at = now.saturating_add(500_000);
-            if let Ok(link) = guest_link(&self.ticket) {
+            if let Ok(link) = connect(&self.ticket) {
                 let world = self.session.take().expect("guest session").into_world();
                 self.session = Some(super::prediction::connect(world, link, now).with_token(token));
                 self.returning = Some(token);

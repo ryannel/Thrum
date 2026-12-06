@@ -352,6 +352,13 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
 
     fn scheduled(interval: Seconds) -> Game {
         Game::new("Cadence")
+            .add(crate::RulesModule::declared(
+                module_path!(),
+                module_path!(),
+                Some("cadence-rehearsal"),
+                None,
+                (None, None, "cadence-rehearsal", None),
+            ))
             .resource(Age::default())
             .multiplayer(Multiplayer::players(1..=2))
             .scene(move |scene: &mut Scene| {
