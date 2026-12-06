@@ -87,8 +87,9 @@ game's own body integration.
 Read `Water::report()` for submitted resource bytes, vertex counts, sampled textures, selected
 mirrors, active wave layers, history validity and interaction and foam work. Use mailbox stats
 to count refusal, lateness, unavailable uses and blocking reads. For build-time bounds and
-individual refusal behavior, use the public profile and limit type documentation and the
-[capability table in the design](../plans/WATERS/DESIGN.md#capabilities-recipes-limits-and-knobs).
+individual refusal behavior, read the public `Profile`, `QueryLimits` and interaction `Limits`
+type documentation. Run `cargo doc -p thrum-water --no-deps` from the engine checkout to
+open the API reference locally.
 
 The host lists prepared controls and their invalidations through `FrameHost::quality_knobs`.
 A staged control commits at the next frame boundary. The governor can reduce cache reach or
@@ -105,5 +106,5 @@ For **CLOUDS**, lend cloud transmittance through the scene's direct-Sun light pa
 later volumes against post-water depth. Rain comes through the shared rain record rather than a
 per-water rain force. For **RIVERS**, the steady solve publishes the charts and fall records
 instead of another draw surface. For **PUDDLES**, supply the hollows body and wet-ground provider.
-The shared [interface contracts](../plans/ARCHITECTURE.md#interfaces) describe these handoffs and
+The [runnable water examples](../../examples/water/README.md) demonstrate these handoffs and
 the streams' and hollows' preparation rules.
