@@ -15,13 +15,20 @@ Choose **Play alone** in the lobby. Step out of the crowd with WASD or the arrow
 
 ## Start a match
 
+In a fresh Mac lobby, choose **Host**. The lobby shows a match ticket. Send the complete ticket
+to the other players. In another Mac lobby, choose **Join** and paste that ticket. If joining
+is refused, the lobby explains why and offers **Try again** or **Back**. A Chrome player can
+open the game with the ticket using the command below. Once the players are seated, the host
+presses **Start**.
+
+You can also open a Mac lobby already hosting.
+
 ```sh
 thrum run --mac --host
 ```
 
-The Mac's lobby shows its match ticket. Send the complete ticket to the other players. Once they are
-seated, the host presses **Start**. To join, run one of these commands from the same game build. Set
-`TICKET` to the entire string printed by the host.
+To join from the command line, run one of these commands from the same game build. Set `TICKET`
+to the entire string printed by the host.
 
 ```sh
 thrum run --mac --join "$TICKET"
@@ -32,10 +39,12 @@ The default host address is local to this Mac. To accept another machine on your
 `--bind` with the Mac's reachable address and an available port. A ticket identifies the particular
 host and its certificate. It does not publish the game or make a private address reachable.
 
-A windowless host uses the same game. Its first seated player presses **Start**.
+A windowless host uses the same game. Its first seated player presses **Start**. Set `--port`
+if you need the host to listen on a specific port.
 
 ```sh
 thrum serve
+thrum serve --port 7777
 ```
 
 The multiplayer template puts the renderer in its default `play` feature. `thrum serve` builds
