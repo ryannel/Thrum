@@ -139,7 +139,47 @@
     },
     "WP2": {
       "definitions": "47a1f4276c76698f84df0c1da499d31285b8fa24ed1233176219c9788ab0a42a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ef4177245d4164c6fcdfa9d836b35a9a1a417022",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Reduced shoulder fir breaks up the projecting bough at the Metal overlook",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Reduced shoulder fir breaks up the projecting bough at the Chrome overlook",
+              "item": "WP2.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails the matched overlook comparison on Mac Metal and hardware Chrome. The shoulder fir\u2019s long, rightward bough reads as a forked spray in full geometry and in the bake, but the reduced mesh opens gaps through the spray and leaves its bright tips looking detached. The walking family, opposite-Sun bake and clean restore pass their respective checks.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 218391,
+            "cached": 13461888,
+            "output": 34174,
+            "turns": 1
+          },
+          "at": "2026-12-06T18:07:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 7 Must ",
