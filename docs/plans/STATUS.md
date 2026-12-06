@@ -360,7 +360,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed (WATERS WP11): In Progress · [plan](WATERS/PLAN.md)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42): Not Started · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
-- Two foreground puddles keep their mirror views when a wall hides a larger lake (PUDDLES WP9): Not Started · [plan](PUDDLES/PLAN.md)
+- Two foreground puddles keep their mirror views when a wall hides a larger lake (PUDDLES WP9): Ready for Review · [plan](PUDDLES/PLAN.md)
 - Independent checkouts can verify concurrently and a queued check judges its requested inputs (GATE-TIME WP27): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP27-review.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it (MATCH-HOSTING WP2): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP2-review.md)
@@ -449,7 +449,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The Apple renderer prepares and records recurring commands within less render-worker time (APPLE-TILE WP16), 30 Nov · review `.orchestrate/evidence/APPLE-TILE/WP16-review.md` (cleared)
 - Horizon reuse earns its scoped saving or the shipped frame redraws the layer (V1-FRAME-COST WP3), 30 Nov · review `.orchestrate/evidence/V1-FRAME-COST/WP3-review.md` (cleared)
 - The required guards, script suites and lints take less of a landing’s wall time (GATE-TIME WP20), 29 Nov · review `.orchestrate/evidence/GATE-TIME/WP20-review.md` (cleared)
-- A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return (V1-FRAME-COST WP6), 29 Nov · review `.orchestrate/evidence/V1-FRAME-COST/WP6-review.md` (cleared)
 
 ## All modules
 
@@ -473,7 +472,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP42 of 41 · Not Started |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 13 · Blocked: Needs Context |
-| 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | WP9 of 9 · Not Started |
+| 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | WP9 of 9 · Ready for Review |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
