@@ -980,7 +980,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     "engine_time":time,"sample":sample_json(&sample),
                     "exposure_words":image.exposure_gpu_words,"submitted_elapsed":image.submitted_elapsed.as_secs_f64()});
                 record["jitter_phase"] = json!(sample.jitter_phase);
-                if matches!(settings(), Settings::Mirror(_)) {
+                let connected_island = channel_route()
+                    && std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("connected-island");
+                if matches!(settings(), Settings::Mirror(_)) || connected_island {
                     let report = fixture.report.lock().expect("water report");
                     let views = report.submitted_mirrors.expect("prepared mirrors");
                     record["mirror_levels"] = json!(
