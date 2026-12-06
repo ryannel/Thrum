@@ -36,6 +36,14 @@
     "device": "The M3 Max proof uses CPU-only rules. A spawn-call allocation counter covers the first customized spawn, a burst with disabled children up to world capacity, and reuse after cancelling a reserved spawn.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP11/index.md"
   },
+  "game_sdk_matches": {
+    "scope": "GAME-SDK WP5 the same outside crowd rules in solo play and ticketed matches",
+    "implementation": "The SDK implements the SESSION world and gives the registered local control functions and complete owned read state to SESSION prediction. Local controller poses and deduplicated emissions feed the picture only. Match startup, checkpoints, roster and profiles use the committed world.",
+    "correctness": "Mac rehearsals trace actual admitted input, the host scene clock, held frames, changed settings, re-entry to a phase, same-tick per-player dust, delayed 3D takeoff and midair correction. The installed template proof checks common confirmed ticks and digests for a Mac host, Chrome and a second Mac process.",
+    "visuals": "Fixed T2 submissions show the crowd in play on Mac and Chrome. The 3D hop qualification is a windowless sampled Pose3d and confirmed transform, not a rendered 3D capture.",
+    "device": "Mac CPU rehearsals, native Mac Metal and hardware Chrome WebGPU for the crowd. Windowless hosting qualifies only the Mac runtime graph and does not require a render device. No frame-cadence or device-performance claim.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP5/index.md"
+  },
   "game_sdk_interface": {
     "scope": "GAME-SDK WP6 screen commands, player offers, scene requests and the retained game interface",
     "implementation": "Commands and offer answers enter rules at tick boundaries. Offers draw each queued hand once when it becomes visible. Frame functions share typed parameters and describe an optional interface. The live adapter updates retained trees and input routing follows the last submitted layout.",

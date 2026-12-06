@@ -1555,3 +1555,17 @@
 - 2026-12-05 WP5 now depends on SESSION WP10 for the complete owned controller snapshot used by both the live guest and TestMatch. WP5.13 approves main-tier admission for the multiplayer/dev library tests and the corresponding guard version change. The named CPU rehearsals and the three-process acceptance proofs keep their existing entry points.
 
 - 2026-12-06 [MATCH-HOSTING design review](../../../.orchestrate/evidence/MATCH-HOSTING/design-review.md), Must Fix 3. The hosted lobby design identifies the proxy’s readable per-client refusal as `busy` and the service’s unreadable early refusal as the unreachable-service message. MATCH-HOSTING WP6.1 checks the headers on the configured proxy.
+- 2026-12-06 WP5 resumed from `822a45ebe4143` on top of SESSION WP10. The windowed and
+  windowless launches use the same crowd rules as solo play. TestMatch registers fresh frame
+  callbacks through the game factory. Replicas share one prediction-enabled SESSION client
+  and invoke the registered controller on an isolated local character. Its retained state
+  compares declared values exactly. Only the local picture uses the predicted pose and emits
+  speculative events, which reconcile by tick, player, invocation, type and ordinal.
+- The Mac rehearsal measured the two-second unlock against the host's scene entry. It observed
+  separate corrections for a held frame, a stationary setting edit and re-entry to the same phase.
+  The delayed guest displayed its 3D hop while tick 83 was confirmed and input tick 101 was not.
+  A midair correction eased height and rotation before the worlds reached the same confirmed state.
+  [WP5 target records](../../../.orchestrate/evidence/GAME-SDK/WP5/index.md)
+- Admitted only the planned `thrum-engine features=multiplayer,dev lib` line and advanced the
+  main-tier guard to version 13. The existing named CLI binary exercises CPU rehearsals in
+  simulated time, including the deliberate zero-versus-700-enemy traffic comparison.
