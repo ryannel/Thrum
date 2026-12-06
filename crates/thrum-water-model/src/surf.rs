@@ -424,7 +424,9 @@ impl Surf {
                     *offset += relative * source;
                 }
             }
-            contour.iter_mut().for_each(|offset| *offset /= total);
+            for offset in &mut contour {
+                *offset /= total;
+            }
         }
         contour
     }
