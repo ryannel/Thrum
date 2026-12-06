@@ -62,6 +62,13 @@ class WindowMatch(sockets.Match):
         self.measured = {}
         self.launches = {}
 
+    def process(self, command, stderr, stdout=None, *, append=False, env=None, own_session=True):
+        # All children of a leased match must remain drainable by the display
+        # helper after the launcher dies, including the inherited relay launch.
+        leased = background_launch.display_metadata()
+        return super().process(command, stderr, stdout, append=append, env=env,
+                               own_session=own_session and not leased)
+
     def launch_native(self, peer, arguments, stderr):
         env = background_launch.environment()
         path = stderr.with_suffix(".window.jsonl")
@@ -69,8 +76,7 @@ class WindowMatch(sockets.Match):
             env["THRUM_WINDOW_REPORT"] = str(path)
             self.windows[peer] = sockets.Log(path)
         # caffeinate is scoped to the complete proof, not another foreground app.
-        process = self.process([self.programs[sockets.MAC], *arguments], stderr, env=env,
-                               own_session=not background_launch.display_metadata(env))
+        process = self.process([self.programs[sockets.MAC], *arguments], stderr, env=env)
         self.launches[peer] = process.pid
         return process
 
@@ -132,8 +138,7 @@ class WindowMatch(sockets.Match):
                        peer.output / "control", peer.output / "page", peer.ticket,
                        self.config["bodies"], "seeded", "windowed"]
             peer.process = self.process(command, peer.output / "peer.stderr",
-                                        env=background_launch.environment(),
-                                        own_session=not background_launch.display_metadata())
+                                        env=background_launch.environment())
         else:
             capture = peer.output / "control" if self.capture else "-"
             peer.process = self.launch_native("client", ["window-client", peer.ticket, peer.log.path, capture],

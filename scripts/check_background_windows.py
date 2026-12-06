@@ -349,6 +349,49 @@ def command_display(path):
     return ready
 
 
+def physical_refusals(output, lease_env):
+    results = []
+    for mode in ("extent", "output-scale", "output-scale-mode", "fullscreen-motion"):
+        for label, env in (("role-default", clean_env(ORCHESTRATE_ROLE="build")),
+                           ("leased", lease_env),
+                           ("leased-with-attended-flag", dict(lease_env, THRUM_BACKGROUND="0"))):
+            path = output / f"refused-{mode}-{label}"
+            result = subprocess.run(
+                [sys.executable, ROOT / "scripts/apple_presentation.py", mode, "--target", "mac-metal",
+                 "--output", path], env=env, capture_output=True, text=True, timeout=12)
+            assert result.returncode == 75 and not path.exists(), result
+            assert "requires an attended built-in display" in result.stderr, result
+            results.append({"command": mode, "admission": label, "exit": result.returncode,
+                            "message": result.stderr.strip()})
+    deliberate = background_launch.physical_panel("Mac extent", clean_env(
+        THRUM_BACKGROUND="0", ORCHESTRATE_ROLE="build", THRUM_DISPLAY="2"))
+    assert deliberate["THRUM_REQUIRE_BUILTIN_DISPLAY"] == "1"
+    assert deliberate["THRUM_BACKGROUND"] == "0" and "THRUM_DISPLAY" not in deliberate
+    return results
+
+
+def standalone_mcp(output, observer, physical):
+    sdk = output / "standalone-mcp"
+    journal = output / "standalone-mcp-window.jsonl"
+    workspace = sockets.Log(output / "standalone-mcp-workspace.jsonl")
+    driver = output / "standalone-mcp-driver.log"
+    env = clean_env(THRUM_WINDOW_REPORT=str(journal))
+    with process([observer, "observe", physical["index"]], workspace.path):
+        await_observer(workspace)
+        with process([sys.executable, ROOT / "scripts/sdk_mcp.py", "mac-metal", "--output", sdk],
+                     driver, env=env) as run:
+            assert run.wait(timeout=1200) == 0, driver
+        lease = command_display(driver)
+        rows = sockets.Log(journal)
+        games = rows.events("game")
+        assert len(games) == 1 and games[0]["display"] == lease["display_id"], games
+        check_game(rows, games[0]["pid"], draw=False)
+        check_no_activation(workspace, [games[0]["pid"]])
+    pictures = json.loads((sdk / "pictures.json").read_text())
+    assert len(pictures) >= 3 and all((sdk / item["image"]).stat().st_size for item in pictures)
+    return {"lease": lease, "window": games[0], "pictures": "standalone-mcp/pictures.json"}
+
+
 def launchers(stage, output, observer, physical):
     workspace = output / "workspace.jsonl"
     log = sockets.Log(workspace)
@@ -359,6 +402,7 @@ def launchers(stage, output, observer, physical):
     assert attended["THRUM_REQUIRE_BUILTIN_DISPLAY"] == "1"
     with background_launch.virtual_display(env) as (env, lease):
         screen = display_for(observer, lease)
+        refusals = physical_refusals(output, env)
         for label, display, expected in (("physical", physical["id"], 0), ("virtual", screen["id"], 75)):
             path = output / label
             qualified = subprocess.run([sys.executable, ROOT / "scripts/qualify_mac_m2.py",
@@ -397,49 +441,69 @@ def launchers(stage, output, observer, physical):
         result = {"screen": screen, "lease": lease, "launch_services": launch_args, "sdk_children": [*observed, restart, mcp],
                 "sdk_input": "sdk/background-input.json", "owner": "interactive",
                 "attended": {"THRUM_BACKGROUND": "0", "THRUM_REQUIRE_BUILTIN_DISPLAY": "1"}}
-    return {**result, "entrypoints": window_entrypoints(stage, output)}
+    return {**result, "physical_refusals": refusals,
+            "entrypoints": window_entrypoints(stage, output, observer),
+            "standalone_mcp": standalone_mcp(output, observer, physical)}
 
 
-def window_entrypoints(stage, output):
+def window_entrypoints(stage, output, observer):
     entries = [
         ("window-check", "game_ui.py", ["window", "--target", "mac-metal"], "summary.json"),
         ("window-capture", "apple_presentation.py", ["extent", "--target", "mac-metal", "--window-only"],
          "extent.json"),
     ]
-    outputs = {}
-    for label, script, args, summary in entries:
-        # Runtime transition capture uses a raw spool. Only the compact join,
-        # hashes and checked traces belong in the shared evidence folder.
-        path = (stage if label == "window-capture" else output) / label
-        stdout = output / f"{label}.log"
-        settings = ({"CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_INCREMENTAL": "0"}
-                    if label == "window-check" else {})
-        command = [sys.executable, ROOT / "scripts" / script, *args, "--output", path]
-        with process(command, stdout, env=clean_env(**settings)) as run:
-            assert run.wait(timeout=900) == 0, stdout
-        ready = command_display(stdout)
-        record = json.loads((path / summary).read_text())
-        assert record["display_id"] == ready["display_id"] and record["refresh_timing"] == "simulated"
-        journals = sorted(path.glob("*/window.jsonl"))
-        assert journals, path
-        for journal in journals:
-            rows = sockets.Log(journal)
-            submissions = rows.events("first_submission")
-            assert submissions and submissions[0]["display"] == ready["display_id"], journal
-            # A bounded capture can finish on the first successful readback,
-            # before the occlusion admission timer used by the match.
-            check_game(rows, submissions[0]["pid"], settled=False)
-        if label == "window-capture":
-            for arm in record["rows"]:
-                raw = path / arm["arm"] / "submitted.rgba"
-                assert raw.stat().st_size == 4 * arm["window"]["backing"][0] * arm["window"]["backing"][1]
-                with raw.open("rb") as stream:
-                    assert hashlib.file_digest(stream, "sha256").hexdigest() == arm["rgba_sha256"]
-                raw.unlink()
-            shutil.copytree(path, output / label)
-        outputs[label] = {"command": list(map(str, command)), "display": ready, "summary": summary, "overrides": settings}
+    outputs = {label: window_entrypoint(stage, output, label, script, args, summary)
+               for label, script, args, summary in entries}
     assert outputs["window-check"]["display"]["name"] != outputs["window-capture"]["display"]["name"]
+    _, script, args, summary = entries[1]
+    with background_launch.virtual_display(clean_env(), hidpi=False) as (env, lease):
+        screen = display_for(observer, lease)
+        assert screen["scale"] == 1 and screen["frame"][2:] == [1280, 720], screen
+        other = [row for row in screens(observer) if row["builtin"]]
+        assert len(other) == 1 and other[0]["scale"] != screen["scale"], other
+        outputs["window-capture-1x"] = window_entrypoint(
+            stage, output, "window-capture-1x", script, args, summary, env=env, screen=screen)
     return outputs
+
+
+def window_entrypoint(stage, output, label, script, args, summary, *, env=None, screen=None):
+    # Runtime transition capture uses a raw spool. Only the compact join,
+    # hashes and checked traces belong in the shared evidence folder.
+    capture = label.startswith("window-capture")
+    path = (stage if capture else output) / label
+    stdout = output / f"{label}.log"
+    settings = ({"CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_INCREMENTAL": "0"}
+                if label == "window-check" else {})
+    command = [sys.executable, ROOT / "scripts" / script, *args, "--output", path]
+    with process(command, stdout, env=clean_env(**settings) if env is None else env,
+                 owned=env is not None) as run:
+        assert run.wait(timeout=900) == 0, stdout
+    ready = command_display(stdout) if screen is None else {"display_id": screen["id"], "name": screen["name"]}
+    record = json.loads((path / summary).read_text())
+    assert record["display_id"] == ready["display_id"] and record["refresh_timing"] == "simulated"
+    journals = sorted(path.glob("*/window.jsonl"))
+    assert journals, path
+    for journal in journals:
+        rows = sockets.Log(journal)
+        submissions = rows.events("first_submission")
+        assert submissions and submissions[0]["display"] == ready["display_id"], journal
+        # A bounded capture can finish on the first successful readback,
+        # before the occlusion admission timer used by the match.
+        check_game(rows, submissions[0]["pid"], settled=False)
+    if capture:
+        for arm in record["rows"]:
+            if screen is not None:
+                assert arm["window"]["scale"] == screen["scale"], arm
+                assert arm["window"]["monitor_backing"] == screen["frame"][2:], arm
+                assert arm["window"]["points"] == arm["window"]["backing"] == [640, 360], arm
+            raw = path / arm["arm"] / "submitted.rgba"
+            assert raw.stat().st_size == 4 * arm["window"]["backing"][0] * arm["window"]["backing"][1]
+            with raw.open("rb") as stream:
+                assert hashlib.file_digest(stream, "sha256").hexdigest() == arm["rgba_sha256"]
+            raw.unlink()
+        shutil.copytree(path, output / label)
+    return {"command": list(map(str, command)), "display": ready, "screen": screen,
+            "summary": summary, "overrides": settings}
 
 
 def live_pid(pid):
@@ -478,6 +542,71 @@ def live_wrapper(run, output, log):
         return next((sample for sample in log.events("stack")
                      if observed_on_display(sample, window, lease["display_id"])), None)
     return lease, window, wait(on_display, "outside WindowServer observer saw the live run window")
+
+
+def interrupted_match(output, log):
+    output.mkdir()
+    driver = output / "launcher.log"
+    summary = output / "match.json"
+    command = [sys.executable, ROOT / "scripts/session_match.py", "windowed", "--target", "mac-metal",
+               "--output", summary]
+    with process(command, driver, env=clean_env()) as run:
+        def active_match():
+            if run.poll() is not None:
+                raise RuntimeError(f"windowed match exited before SIGKILL proof: {driver}")
+            lines = driver.read_text().splitlines()
+            lease = next((json.loads(row) for row in lines if row.startswith('{"display_id"')
+                          and row.endswith("}") and '"result": "ready"' in row), None)
+            stage = next((Path(row.split(" in ", 1)[1]) for row in lines
+                          if row.startswith("Windowed mac-metal steady in ")), None)
+            if not (lease and stage):
+                return None
+            match = stage / "match"
+            windows = [sockets.Log(match / path).events("first_submission") for path in
+                       ("host.window.jsonl", "player-0/peer.window.jsonl")]
+            if all(windows) and sockets.Log(match / "host.jsonl").events("start"):
+                return lease, match, [rows[0] for rows in windows]
+            return None
+
+        lease, match, windows = wait(active_match, "both visible peers and active play", seconds=1200)
+        display = lease["display_id"]
+        relay = sockets.Log(match / "player-0/relay-start.jsonl").read()[0]
+        pids = {window["pid"] for window in windows} | {relay["pid"]}
+        assert len(pids) == 3 and all(window["display"] == display for window in windows)
+        try:
+            groups = {pid: os.getpgid(pid) for pid in pids}
+            assert all(live_pid(pid) for pid in pids)
+            before = wait(lambda: next((row for row in log.events("stack") if all(
+                observed_on_display(row, window, display) for window in windows)), None),
+                "outside observer saw both live match windows")
+            killed = time.monotonic()
+            run.kill()
+            assert run.wait(timeout=6) == -signal.SIGKILL
+            empty = wait(lambda: next((row for row in log.events("stack")
+                if row["time"] >= killed and display in row["online"] and not any(
+                    win["pid"] in pids or win["group"] == run.pid for win in row["windows"])), None),
+                "all match windows gone before unplug", seconds=10)
+            gone = wait(lambda: next((row for row in log.events("stack")
+                if row["time"] > empty["time"] and display not in row["online"]), None),
+                "match display removed", seconds=10)
+            wait(lambda: not any(live_pid(pid) for pid in pids | {lease["helper_pid"]}),
+                 "both peers, relay and display helper exited", seconds=10)
+            assert set(groups.values()) == {run.pid}, groups
+            assert not summary.exists()
+            for name in ("host.window.jsonl", "player-0/peer.window.jsonl", "player-0/relay-start.jsonl"):
+                shutil.copy2(match / name, output)
+            shutil.rmtree(match.parent)
+            return {"lease": lease, "windows": windows, "relay": relay, "groups": groups,
+                    "before": before, "windows_gone": empty, "display_gone": gone,
+                    "remaining_processes": [], "published_match": False}
+        finally:
+            # A failed proof must not leave the escaped relay it just detected.
+            pid = relay["pid"]
+            args = subprocess.run(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)],
+                                  capture_output=True, text=True, check=False).stdout
+            if live_pid(pid) and "scripts/transport_relay.py" in args and str(match / "player-0") in args:
+                os.kill(pid, signal.SIGTERM)
+                wait(lambda: not live_pid(pid), "failed proof relay cleanup", seconds=5)
 
 
 def lifetime(output, observer, program, physical):
@@ -532,14 +661,16 @@ def lifetime(output, observer, program, physical):
                 wait(lambda: not live_pid(lease["helper_pid"]) and not live_pid(window["pid"]) and
                      display not in background_launch.online_displays(), f"{arm} teardown", seconds=10)
                 records[arm].update(lease=lease, game=window)
+        full_match = interrupted_match(output / "windowed-match-kill", log)
         assert all(row["main"] == next(s["id"] for s in baseline_screens if s["main"])
                    for row in log.events("stack"))
-        check_no_activation(log, [record["game"]["pid"] for record in records.values()] + [peer_window["pid"]])
+        check_no_activation(log, [record["game"]["pid"] for record in records.values()] + [peer_window["pid"]]
+                            + [window["pid"] for window in full_match["windows"]])
     assert baseline <= background_launch.online_displays()
     after = {row["id"]: row for row in screens(observer)}
     for screen in baseline_screens:
         assert all(after[screen["id"]][key] == screen[key] for key in ("id", "frame", "scale", "builtin", "main"))
-    return {"before": baseline_screens, "after": list(after.values()), "runs": records}
+    return {"before": baseline_screens, "after": list(after.values()), "runs": records, "windowed_match": full_match}
 
 
 def unavailable(output, observer, physical):

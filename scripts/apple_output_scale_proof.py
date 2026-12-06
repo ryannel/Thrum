@@ -16,6 +16,7 @@ SCALED = [2592, 1676]
 
 
 def launch(arm, binary, launch_env, *, mode=False, value=None, capture=False):
+    launch_env = background_launch.physical_panel("Mac output-scale proof", launch_env)
     arm.mkdir()
     env = dict(
         launch_env,
@@ -24,7 +25,6 @@ def launch(arm, binary, launch_env, *, mode=False, value=None, capture=False):
         THRUM_MAC_TRANSITION_ARM="output-scale-mode" if mode else "output-scale-fullscreen",
         THRUM_MAC_EDR="2",
     )
-    env = background_launch.attended(env, built_in=True)
     if value is not None:
         env["THRUM_MAC_OUTPUT_SCALE"] = str(value)
     if mode:
@@ -108,9 +108,10 @@ def capture_resize(arm, binary, launch_env, scale):
 
 
 def mac_output_scale(output):
+    background_launch.physical_panel("Mac output-scale proof")
     report = {}
     with tempfile.TemporaryDirectory(prefix="output-scale-store-", dir=ROOT / "tmp") as scratch:
-        binary, env, _ = scale_environment(Path(scratch), counters=True)
+        binary, env, _ = scale_environment(Path(scratch), counters=True, build_env={"THRUM_BACKGROUND": "0"})
         report["binary_sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         report["recipes"] = {}
         with awake_display():
@@ -174,8 +175,9 @@ def mac_output_scale(output):
 
 
 def mac_output_scale_mode(output):
+    background_launch.physical_panel("Mac output-scale mode proof")
     with tempfile.TemporaryDirectory(prefix="output-scale-mode-store-", dir=ROOT / "tmp") as scratch:
-        binary, env, _ = scale_environment(Path(scratch), counters=True)
+        binary, env, _ = scale_environment(Path(scratch), counters=True, build_env={"THRUM_BACKGROUND": "0"})
         env.update(THRUM_RECIPE="apple-tile", THRUM_RECONSTRUCTION="metalfx")
         with awake_display():
             rows, frames, configures, identity = launch(output / "mode", binary, env, mode=True)

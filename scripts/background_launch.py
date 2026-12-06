@@ -50,6 +50,17 @@ def attended(base=None, *, built_in=False):
     return built_in_display(child) if built_in else child
 
 
+def physical_panel(proof, base=None):
+    """Admit an attended physical proof without changing an unattended request."""
+    child = dict(os.environ if base is None else base)
+    if requested(child) or child.get(VIRTUAL_ID):
+        raise DisplayDeferred(
+            f"{proof} requires an attended built-in display. "
+            "Run outside the temporary display wrapper with THRUM_BACKGROUND=0."
+        )
+    return built_in_display(dict(child, THRUM_BACKGROUND="0"))
+
+
 def open_background(bundle, *args, base=None):
     """LaunchServices does not reliably forward the parent's shell environment."""
     child = environment(base)
@@ -89,7 +100,7 @@ def _wait_for_removal(display_id):
 
 
 @contextmanager
-def virtual_display(base=None, *, existing=False):
+def virtual_display(base=None, *, existing=False, hidpi=True):
     """Own one extended display until this outermost native command ends.
 
     Only the launcher holds the helper's stdin writer. Its private process group
@@ -113,7 +124,8 @@ def virtual_display(base=None, *, existing=False):
         subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                         "-framework", "AppKit", "-framework", "CoreGraphics", "-framework", "IOKit", source, "-o", binary],
                        check=True)
-        helper = subprocess.Popen([binary, str(owner), name, child.get("THRUM_VIRTUAL_DISPLAY_FAULT", "")],
+        helper = subprocess.Popen([binary, str(owner), name, child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
+                                   "2" if hidpi else "1"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                                   start_new_session=True)
     except BaseException:

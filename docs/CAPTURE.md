@@ -37,8 +37,9 @@ python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum ru
 
 The wrapper and standalone unattended native check/capture entry points create a temporary extended
 display, route native children and watch replacements to it, and remove it when the run ends.
-When driving the native MCP server from a repository proof, start it under the same wrapper. No
-owner display or extra app is needed. A private API setup failure exits 75 before opening game UI
+The standalone `python3 scripts/sdk_mcp.py mac-metal` proof does the same. When driving the
+installed MCP server directly from a different repository proof, use the wrapper. No owner display
+or extra app is needed. A private API setup failure exits 75 before opening game UI
 and reports the operation, macOS version and how to retry. Receipts identify the display and label
 its refresh timing simulated. For a native backing-grid capture without a fullscreen arm, use
 `python3 scripts/apple_presentation.py extent --target mac-metal --window-only --output tmp/native-window-grid`.
@@ -61,8 +62,9 @@ manual playtests and the G5 manual browser opening keep their interactive defaul
 For the attended built-in ProMotion cadence, fullscreen/Spaces or 1× panel smoothness sitting, use
 `env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …` with the named
 qualification command. The native shell places the attended window on the built-in panel and verifies its actual display before
-qualifying it. Prefer the corresponding dedicated proof script, which sets these options itself. The
-built-in panel must be awake and active. To check a native display ID without starting a recording, run
+qualifying it. The full Mac `extent`, `output-scale`, `output-scale-mode` and `fullscreen-motion`
+checks defer before creating UI if launched unattended or inside a temporary-display lease.
+The built-in panel must be awake and active. To check a native display ID without starting a recording, run
 `python3 scripts/qualify_mac_m2.py --preflight-display ID --output tmp/panel-preflight`. A virtual display can
 prove placement, rendering and capture function, but its simulated cadence is not a measurement of the built-in panel. The separate native
 Skylark cursor-lock proof also requires an attended foreground window and refuses to start as an

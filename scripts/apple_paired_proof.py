@@ -75,6 +75,8 @@ def verify_replayed_scale(name, samples, route_frames, start, extent):
 
 def window_arm(output, binary, env, route, name, recipe, reconstruction, headroom, *,
                replay=True, fullscreen=False, capture=False, frame_rate=None, cue=None):
+    if fullscreen:
+        env = background_launch.physical_panel("Mac fullscreen motion", env)
     arm = output / name
     arm.mkdir()
     display = arm / "edr"
@@ -98,8 +100,6 @@ def window_arm(output, binary, env, route, name, recipe, reconstruction, headroo
         launch["THRUM_MAC_CAPTURE_CUE"] = json.dumps(cue)
     if frame_rate is not None:
         launch["THRUM_MAC_FRAME_RATE"] = str(frame_rate)
-    if fullscreen:
-        launch = background_launch.attended(launch, built_in=True)
     with awake_display():
         load = LoadRecord(arm)
         try:

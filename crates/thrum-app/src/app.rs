@@ -918,6 +918,9 @@ impl<G: WindowGame + 'static> App<G> {
         if physical {
             background::verify_built_in(&window)?;
         }
+        if let Some(capture) = &self.extent_capture {
+            capture.record_window(&window)?;
+        }
         Ok(window)
     }
 

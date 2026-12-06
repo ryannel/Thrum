@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 from statistics import median
 
@@ -59,7 +60,12 @@ def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
 
 
 def mac_extent(output, *, window_only=False):
-    binary, env = mac_binary()
+    if window_only:
+        binary, env = mac_binary()
+    else:
+        background_launch.physical_panel("Mac extent including fullscreen")
+        binary, env = mac_binary(build_env={"THRUM_BACKGROUND": "0"})
+        env = background_launch.physical_panel("Mac extent including fullscreen", env)
     rows = []
     console = subprocess.check_output(
         ["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True, cwd=ROOT,
@@ -71,9 +77,7 @@ def mac_extent(output, *, window_only=False):
             arm.mkdir()
             launch = dict(env, THRUM_RECIPE=recipe, THRUM_V1_FRAMES="12", THRUM_MAC_PATTERN="1",
                           THRUM_MAC_EXTENT_PROOF=str(arm), THRUM_MAC_EXTENT_WINDOW=setting)
-            if setting == "fullscreen":
-                launch = background_launch.attended(launch, built_in=True)
-            elif background_launch.display_metadata(launch):
+            if background_launch.display_metadata(launch):
                 launch["THRUM_WINDOW_REPORT"] = str(arm / "window.jsonl")
             run("/usr/bin/caffeinate", "-d", "-i", "-u", str(binary), env=launch, timeout=90)
             window = json.loads((arm / "window.json").read_text())
@@ -755,6 +759,15 @@ def main():
         parser.error("--target is required")
     if args.window_only and (args.check, args.target) != ("extent", "mac-metal"):
         parser.error("--window-only requires extent --target mac-metal")
+    physical = args.target == "mac-metal" and (args.check in {
+        "output-scale", "output-scale-mode", "fullscreen-motion",
+    } or (args.check == "extent" and not args.window_only))
+    if physical:
+        try:
+            background_launch.physical_panel(args.check)
+        except background_launch.DisplayDeferred as failure:
+            print(f"deferred: {failure}", file=sys.stderr)
+            raise SystemExit(75) from failure
     scratch = ROOT / "tmp"
     scratch.mkdir(exist_ok=True)
     if args.output is None:
@@ -811,7 +824,7 @@ def main():
     if check is None:
         parser.error(f"{args.check} is unavailable on {args.target}")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    windowed = args.target == "mac-metal" and args.check in {
+    windowed = not physical and args.target == "mac-metal" and args.check in {
         "extent", "transition", "configure-fault", "transition-capture",
         "edr", "edr-modes", "edr-headroom", "edr-route",
     }

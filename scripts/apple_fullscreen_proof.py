@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 
+import background_launch
 from apple_paired_proof import window_arm
 from apple_presentation import ROOT, scale_environment
 from capture_v1_runtime import preview
@@ -135,7 +136,8 @@ def capture_cue(output, binary, env, extent, cue):
 
 
 def mac_fullscreen_motion(output):
-    binary, env, route = scale_environment(output, counters=True)
+    background_launch.physical_panel("Mac fullscreen motion")
+    binary, env, route = scale_environment(output, counters=True, build_env={"THRUM_BACKGROUND": "0"})
     displays = json.loads(subprocess.check_output(["system_profiler", "SPDisplaysDataType", "-json"]))
     screen, = [screen for gpu in displays["SPDisplaysDataType"]
                for screen in gpu.get("spdisplays_ndrvs", [])

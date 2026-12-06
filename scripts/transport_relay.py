@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 import random
 import signal
 import time
@@ -103,7 +104,8 @@ async def run(args):
 
     host, port = args.host.rsplit(":", 1)
     front, _ = await loop.create_datagram_endpoint(Front, local_addr=("127.0.0.1", 0))
-    print(json.dumps({"address": "127.0.0.1:" + str(front.get_extra_info("sockname")[1])}), flush=True)
+    print(json.dumps({"address": "127.0.0.1:" + str(front.get_extra_info("sockname")[1]),
+                      "pid": os.getpid()}), flush=True)
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
     try:

@@ -109,7 +109,8 @@ int main(int argc, char **argv) {
             }
             return 1;
         }
-        if (argc != 4) return 64;
+        if (argc != 5 || (strcmp(argv[4], "1") && strcmp(argv[4], "2"))) return 64;
+        BOOL hiDPI = !strcmp(argv[4], "2");
         pid_t owner = atoi(argv[1]);
         if (owner <= 1 || getpgid(owner) != owner || getpgrp() == owner) return 64;
         // A killed launcher may also close the reader of stdout. Keep cleaning up.
@@ -136,8 +137,8 @@ int main(int argc, char **argv) {
             descriptor.serialNum = (unsigned int)getpid();
             if ([(id)descriptor respondsToSelector:@selector(setSerialNumber:)])
                 descriptor.serialNumber = descriptor.serialNum;
-            descriptor.maxPixelsWide = 3456;
-            descriptor.maxPixelsHigh = 2234;
+            descriptor.maxPixelsWide = hiDPI ? 3456 : 1280;
+            descriptor.maxPixelsHigh = hiDPI ? 2234 : 720;
             descriptor.sizeInMillimeters = CGSizeMake(340, 210);
             descriptor.redPrimary = CGPointMake(.64, .33);
             descriptor.greenPrimary = CGPointMake(.30, .60);
@@ -149,8 +150,9 @@ int main(int argc, char **argv) {
             displayID = [display displayID];
             operation = @"applySettings";
             id<DisplaySettings> settings = [settingsClass new];
-            settings.hiDPI = 1;
-            id mode = [(id<DisplayMode>)[modeClass alloc] initWithWidth:1728 height:1117 refreshRate:60];
+            settings.hiDPI = hiDPI;
+            id mode = [(id<DisplayMode>)[modeClass alloc] initWithWidth:hiDPI ? 1728 : 1280
+                                                               height:hiDPI ? 1117 : 720 refreshRate:60];
             if (mode && ![fault isEqualToString:@"mode"]) {
                 settings.modes = @[mode];
                 if ([display applySettings:settings]) operation = nil;

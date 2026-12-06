@@ -13,9 +13,11 @@ import subprocess
 import tempfile
 import time
 
+import background_launch
 from run_v1_showcase import read_png
 from sdk_outside_game import ROOT, installed, process, run
 from sdk_tools_page import wake_display
+from transport_link import stop
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP32"
 FIXTURE = ROOT / "tests/fixtures/game-sdk/mcp"
@@ -272,8 +274,14 @@ def drive(mcp, game, output, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=("offscreen", "mac-metal", "chrome-webgpu"))
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = EVIDENCE / args.target
+    output = (args.output or EVIDENCE / args.target).resolve()
+    with background_launch.native_entry(existing=args.target != "mac-metal"):
+        run_target(args.target, output)
+
+
+def run_target(target, output):
     output.mkdir(parents=True, exist_ok=True)
     # Native build diagnostics may embed the build directory. Keep it
     # outside the source checkout, as the installed tool proof requires.
@@ -291,7 +299,7 @@ def main():
         for stem in ("lib", "rules"):
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
         display = nullcontext()
-        if args.target != "offscreen":
+        if target != "offscreen":
             console = work / "console"
             run(build_log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift",
                             "-o", console], work)
@@ -299,16 +307,20 @@ def main():
             display = process(build_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], work, env)
         with display, (output / "tool-stderr.log").open("w") as stderr, \
                 (output / "transcript.jsonl").open("w") as transcript:
+            leased = target == "mac-metal" and background_launch.display_metadata(env)
             child = subprocess.Popen([tool, "mcp"], cwd=game, env=env, stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=stderr, start_new_session=True)
+                                     stdout=subprocess.PIPE, stderr=stderr, start_new_session=not leased)
             try:
-                drive(Mcp(child, transcript), game, output, args.target)
+                drive(Mcp(child, transcript), game, output, target)
                 child.stdin.close()
                 assert child.wait(timeout=10) == 0
             finally:
                 if child.poll() is None:
-                    os.killpg(child.pid, signal.SIGTERM)
-                    child.wait(timeout=10)
+                    if leased:
+                        stop(child)
+                    else:
+                        os.killpg(child.pid, signal.SIGTERM)
+                        child.wait(timeout=10)
 
 
 if __name__ == "__main__":

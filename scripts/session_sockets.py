@@ -161,11 +161,14 @@ class Match:
         directory.mkdir()
         version, host, fingerprint = self.config["ticket"].split("@")
         relay_log = directory / "relay-start.jsonl"
-        self.process([sys.executable, "scripts/transport_relay.py", "--host", host, "--seed", 29721 + index,
-                      "--control", directory / "relay-control", "--output", directory / "relay.json"],
-                     directory / "relay.stderr", relay_log)
+        relay_process = self.process(
+            [sys.executable, "scripts/transport_relay.py", "--host", host, "--seed", 29721 + index,
+             "--control", directory / "relay-control", "--output", directory / "relay.json"],
+            directory / "relay.stderr", relay_log)
         relay = Log(relay_log)
-        address = self.wait("relay", relay.read, 10)[0]["address"]
+        ready = self.wait("relay", relay.read, 10)[0]
+        assert ready["pid"] == relay_process.pid, ready
+        address = ready["address"]
         peer = Peer(target, directory, Log(directory / "session.jsonl"), "@".join((version, address, fingerprint)))
         self.peers.append(peer)
         if hold:

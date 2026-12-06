@@ -91,6 +91,11 @@ impl WindowExtentCapture {
                 }
             }
         }
+        Ok(())
+    }
+
+    pub(super) fn record_window(&self, window: &winit::window::Window) -> Result<(), String> {
+        use winit::platform::macos::WindowExtMacOS;
         let backing = window.inner_size();
         let scale = window.scale_factor();
         let logical = backing.to_logical::<f64>(scale);
