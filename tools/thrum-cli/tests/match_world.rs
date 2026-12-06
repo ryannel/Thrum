@@ -43,7 +43,7 @@ fn a_late_join_installs_the_current_world_and_repairs_divergence() {
 fn a_different_rule_set_is_refused_before_play() {
     rehearsal(
         "game::multiplayer::tests::baseline::the_session_refuses_a_different_identity_before_installing_a_baseline",
-        "SESSION refused the different rule-set before play",
+        "SESSION refused the same callback at a different cadence before play",
     );
 }
 

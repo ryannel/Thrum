@@ -15,3 +15,11 @@ fn person_replaces_a_bot_on_the_host_replica_and_replay() {
         "seat 1 changed from Player",
     );
 }
+
+#[test]
+fn edits_take_effect_at_one_tick_across_a_delayed_table() {
+    rehearsal(
+        "game::multiplayer::harness::tests::table_edits_share_one_boundary_with_a_delayed_peer",
+        "Table edits shared tick",
+    );
+}

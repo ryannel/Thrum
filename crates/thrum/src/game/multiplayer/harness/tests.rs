@@ -110,6 +110,10 @@ fn edited_game() -> Game {
 }
 
 #[test]
+#[expect(
+    clippy::print_stdout,
+    reason = "the named rehearsal records its readback"
+)]
 fn table_edits_share_one_boundary_with_a_delayed_peer() {
     let mut table = TestMatch::fixture(edited_game).unwrap();
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
@@ -132,15 +136,22 @@ fn table_edits_share_one_boundary_with_a_delayed_peer() {
             .position,
         vec2(3, 4)
     );
+    let mut previous = tick;
     for _ in 0..60 {
         table.step_for(seconds(1.0 / 60.0)).unwrap();
         assert!(table.digests_agree());
         let peer_game = table.peer(peer);
+        assert!(peer_game.committed_tick() >= previous);
+        previous = peer_game.committed_tick();
         assert_eq!(
             u64::from(peer_game.resource::<EditTotal>().unwrap().0),
             5 + peer_game.committed_tick() - tick
         );
     }
+    assert!(previous > tick);
+    println!(
+        "Table edits shared tick {tick}, continued through peer tick {previous}, and agreed on the resource and digest across 60 steps"
+    );
 }
 
 fn picture_game() -> Game {
