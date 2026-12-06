@@ -11,8 +11,7 @@ use std::{
 
 use mirror_scene::{Pool, PoolPlane};
 use thrum_app::sky::{
-    AnimationSample, Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement,
-    SkinnedPlacement, SkyGame,
+    Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkinnedPlacement, SkyGame,
 };
 use thrum_asset_gpu::CookedStats;
 
