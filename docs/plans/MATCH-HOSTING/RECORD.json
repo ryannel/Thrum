@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
-    "commit": "854971b26d4ebd8161a25145345cc52240650b97",
+    "commit": "546eccd59c2aa899b5118ff641efbc32b6ded764",
     "hash": "21ee68bce890cbd9cbf320af65e99ee6364a44536e9030b31983898b5169103c",
     "by": "review",
     "host": "codex",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.173.0-alpha.4.1",
     "path": "headless",
     "usage": {
-      "input": 48874,
-      "cached": 493184,
-      "output": 3244,
+      "input": 36147,
+      "cached": 318592,
+      "output": 1716,
       "turns": 1
     },
-    "at": "2026-12-06T17:22:20Z"
+    "at": "2026-12-06T17:47:08Z"
   },
   "work_packages": {
     "WP1": {
@@ -504,6 +504,29 @@
         "turns": 1
       },
       "at": "2026-12-06T16:41:37Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/MATCH-HOSTING/design-review-7.md",
+      "commit": "854971b26d4ebd8161a25145345cc52240650b97",
+      "hash": "21ee68bce890cbd9cbf320af65e99ee6364a44536e9030b31983898b5169103c",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.173.0-alpha.4.1",
+      "path": "headless",
+      "usage": {
+        "input": 48874,
+        "cached": 493184,
+        "output": 3244,
+        "turns": 1
+      },
+      "at": "2026-12-06T17:22:20Z"
     }
   ]
 }
