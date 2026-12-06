@@ -12,7 +12,7 @@ import tempfile
 from urllib.parse import urlencode
 
 import background_launch
-from sdk_outside_game import ROOT, capture, installed, key, process, read_json, run, wait_for
+from sdk_outside_game import ROOT, capture, installed, key, process, read_json, run, wait_for, wake_display
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
 NATIVE_START_TIMEOUT = 720
@@ -142,6 +142,7 @@ def windowed(tool, game, work, env, output, url):
         host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
         host_log = output / "window-host.log"
         host_log.unlink(missing_ok=True)
+        wake_display(host_log)
         recording = work / "match.run"
         host = native_window(stack, tool, host_log, game, env, host_folder, "--host", "--record", recording)
         ticket = announced(host, host_log, "Match ticket ")
@@ -215,6 +216,7 @@ def serve(tool, game, work, env, output, url):
     save = work / "source.save"
     run(log, ["cargo", "test", "--locked", "--lib", "save_fixture_when_requested"], game,
         dict(env, THRUM_MATCH_TEST_SAVE=str(save)))
+    wake_display(log)
     guest_binary = work / "mac-guest"
     for name in ("saved", "empty", "newer"):
         root, proof = work / name, output / name
