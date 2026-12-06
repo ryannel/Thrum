@@ -1272,8 +1272,8 @@
           "check": "cd scripts && python3 -m unittest test_verification_admission test_merge_verify",
           "ask": "For the caller worktree and the detached cache checkout, trace the lease from the launcher to the surviving worker. Does the contender's first use of the same checkout occur after worker exit in each fixture?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP27/WP27.2.md",
           "verdict": "",
           "review": ""
         },
@@ -1283,8 +1283,8 @@
           "check": "cd scripts && python3 -m unittest test_verification_admission",
           "ask": "In the queued caller fixture, compare request and admission with identical HEAD and ignored path names. Do the file contents, child-start events, execution directory and exit codes distinguish the changed, unchanged and unverifiable inputs?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP27/WP27.3.md",
           "verdict": "",
           "review": ""
         }
