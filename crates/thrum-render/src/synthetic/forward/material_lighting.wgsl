@@ -3,7 +3,7 @@
     let surface_base = material.base.rgb*base.rgb;
     let metalness = material.surface.z*orm.b;
     let roughness = material.surface.y*orm.g;
-    var n = shading_normal;
+    var n = select(shading_normal, -shading_normal, scene_two_sided_material && !front_facing);
     var v = vec3(0.0,0.0,-1.0);
     var h = light.half_vector_fresnel.xyz;
     var fresnel_power = light.half_vector_fresnel.w;
@@ -20,7 +20,7 @@
     // flips grazing slopes that face the Sun away from a camera looking into it.
     // Preserve real raster backfaces and the authored normal used above for
     // geometric shadow bias.
-    if front_facing {
+    if front_facing && !scene_two_sided_material {
         let behind = dot(n,v)-0.01;
         if behind < 0.0 { n = normalize(n-behind*v); }
     }

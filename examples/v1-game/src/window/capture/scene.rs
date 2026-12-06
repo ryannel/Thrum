@@ -195,6 +195,7 @@ pub(in crate::window) async fn run(
             content: None,
         }),
         exit_content: None,
+        vegetation_content: None,
         exit_content_output: None,
         output_record: None,
         hardware: Vec::new(),

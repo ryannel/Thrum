@@ -1,0 +1,271 @@
+//! The WP1 walking-height proving ground, shared by the V1 native and browser hosts.
+
+use thrum_asset::Profile;
+use thrum_asset_gpu::{
+    CookedAssets, CookedConfig, CookedDrawPath, CookedMaterial, CookedSource, FoliageBatch,
+    FoliageInstance, MeshPlacement,
+};
+
+use crate::SceneCamera;
+
+const PLANTINGS: &str = include_str!("../assets/vegetation/plantings.json");
+
+type Plant = ([f32; 3], f32, f32);
+
+#[derive(serde::Deserialize)]
+struct Plantings {
+    trees: Vec<Plant>,
+    ferns: Vec<Plant>,
+    grass: Vec<Plant>,
+    rocks: Vec<Plant>,
+    walking_crowns: WalkingCrowns,
+}
+
+#[derive(serde::Deserialize)]
+struct WalkingCrowns {
+    close_spruce: usize,
+    shoulder_fir: usize,
+}
+
+pub(crate) fn prepare(
+    source: CookedSource,
+    mode: &str,
+    wind: &str,
+) -> Result<(SceneCamera, CookedAssets), String> {
+    let (mode, coverage) = mode
+        .strip_suffix("-coverage")
+        .map_or((mode, false), |mode| (mode, true));
+    let wind = match wind {
+        "still" => [0.0, 0.0],
+        "crosswind" => [9.5, 2.5],
+        _ => return Err("vegetation wind must be still or crosswind".into()),
+    };
+    let cutout = match mode {
+        "cutout" | "off" => true,
+        "geometry" => false,
+        _ => return Err("vegetation path must be cutout, geometry or off".into()),
+    };
+    let mut plants: Plantings =
+        serde_json::from_str(PLANTINGS).map_err(|error| error.to_string())?;
+    // Retain every planting transform from the walking stand. Only these two
+    // specimens use the restored walking crown delivery.
+    let WalkingCrowns {
+        close_spruce,
+        shoulder_fir,
+    } = plants.walking_crowns;
+    if close_spruce == shoulder_fir || close_spruce.max(shoulder_fir) >= plants.trees.len() {
+        return Err("invalid or duplicate walking crown planting".into());
+    }
+    let spruce = plants.trees[close_spruce];
+    let shoulder = plants.trees[shoulder_fir];
+    plants.trees.remove(close_spruce.max(shoulder_fir));
+    plants.trees.remove(close_spruce.min(shoulder_fir));
+    let material = |base_colour, roughness| CookedMaterial {
+        base_colour,
+        roughness,
+        ..CookedMaterial::default()
+    };
+    let mut draws = vec![
+        MeshPlacement::new("meshes/earth", "textures/forest-floor")
+            .material(material([1., 1., 1., 1.], 0.93)),
+    ];
+    draws.extend(plants.rocks.into_iter().map(|(root, scale, yaw)| {
+        MeshPlacement::new("meshes/granite", "textures/granite")
+            .scale(scale)
+            .yaw_degrees(yaw)
+            .at(root)
+            .material(material([1., 1., 1., 1.], 0.94))
+    }));
+    if mode != "off" {
+        draws.extend(crown_draws("close-spruce", spruce, wind, cutout));
+        draws.extend(crown_draws("shoulder-fir", shoulder, wind, cutout));
+        for (mesh, texture, mask, alpha, plants, colour) in [
+            (
+                "conifer-wood",
+                "bark",
+                "wind",
+                false,
+                &plants.trees,
+                [1., 1., 1., 1.],
+            ),
+            (
+                if cutout {
+                    "conifer-sprays"
+                } else {
+                    "conifer-needles"
+                },
+                if cutout { "spray" } else { "needles" },
+                if cutout { "cutout-wind" } else { "wind" },
+                cutout,
+                &plants.trees,
+                [1., 1., 1., 1.],
+            ),
+            (
+                "fern",
+                "needles",
+                "wind",
+                false,
+                &plants.ferns,
+                [1.3, 1.64, 0.75, 1.],
+            ),
+            (
+                "grass",
+                "needles",
+                "wind",
+                false,
+                &plants.grass,
+                [1.35, 1.36, 0.63, 1.],
+            ),
+        ] {
+            // Fixed cells limit the main-view work without reallocating instance streams. Root
+            // identity and the wind phase do not depend on which cell is visible this frame.
+            let cells = cells(plants);
+            for instances in cells.into_values() {
+                draws.push(
+                    MeshPlacement::new(format!("meshes/{mesh}"), format!("textures/{texture}"))
+                        .material(material(colour, 0.84))
+                        .foliage(FoliageBatch {
+                            wind_mask: format!("textures/{mask}"),
+                            wind,
+                            cutout: alpha,
+                            instances,
+                        }),
+                );
+            }
+        }
+    }
+    let mut config = CookedConfig::new(source, draws);
+    config.draw_path = CookedDrawPath::Direct;
+    if coverage {
+        config.observe_foliage_coverage();
+    }
+    // Keep the paired mask bit-exact and make the representation comparison about geometry
+    // and alpha, not about which compression family the two device recipes happened to pick.
+    config.texture_preference = Some(vec![Profile::Portable]);
+    let (eye, pitch, yaw) = orbit(3.9);
+    let forward = [
+        pitch.cos() * yaw.sin(),
+        pitch.sin(),
+        -pitch.cos() * yaw.cos(),
+    ];
+    let camera = SceneCamera::perspective(
+        eye,
+        std::array::from_fn(|axis| eye[axis] + 8.0 * forward[axis]),
+        58_f32.to_radians(),
+        0.12,
+        180.0,
+    )?;
+    let cooked = CookedAssets::new(config).map_err(|error| error.to_string())?;
+    Ok((camera, cooked))
+}
+
+fn crown_draws(crown: &str, plant: Plant, wind: [f32; 2], cutout: bool) -> [MeshPlacement; 2] {
+    let instances = cells(&[plant])
+        .into_values()
+        .next()
+        .expect("one crown planting");
+    let foliage = if cutout { "cutout" } else { "geometry" };
+    [
+        (
+            "wood",
+            "crown-bark".to_string(),
+            "crown-wood-wind".to_string(),
+            false,
+        ),
+        (
+            foliage,
+            format!("{crown}-{foliage}"),
+            format!("{crown}-{foliage}-wind"),
+            cutout,
+        ),
+    ]
+    .map(|(part, colour, mask, alpha)| {
+        MeshPlacement::new(
+            format!("meshes/{crown}-{part}"),
+            format!("textures/{colour}"),
+        )
+        .material(CookedMaterial {
+            base_colour: [1., 1., 1., 1.],
+            roughness: 0.84,
+            ..CookedMaterial::default()
+        })
+        .foliage(FoliageBatch {
+            wind_mask: format!("textures/{mask}"),
+            wind,
+            cutout: alpha,
+            instances: instances.clone(),
+        })
+    })
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "checked fixture coordinates are in small signed metre cells"
+)]
+fn cells(plants: &[Plant]) -> std::collections::BTreeMap<(i32, i32), Vec<FoliageInstance>> {
+    let mut cells = std::collections::BTreeMap::<_, Vec<_>>::new();
+    for &(root, scale, yaw_degrees) in plants {
+        let [x, _, z] = root;
+        let cell = ((x / 16.0).floor() as i32, (z / 16.0).floor() as i32);
+        let id = (u64::from(x.to_bits()) << 32) | u64::from(z.to_bits());
+        cells.entry(cell).or_default().push(FoliageInstance {
+            id,
+            root,
+            scale,
+            yaw_degrees,
+        });
+    }
+    cells
+}
+
+/// Walking-height path, led round one side of the specimen and into the ferns, then
+/// looking back at the trunk and long cast shadows instead of rotating in place.
+pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "taking elapsed phase only within [0,1]"
+    )]
+    let t = ((seconds - 1.0) / 5.4).clamp(0.0, 1.0) as f32;
+    let eased = t * t * (3.0 - 2.0 * t);
+    let angle = (2.12_f32).mul_add(eased, 0.10);
+    let radius = 9.0 - 1.45 * eased;
+    let (sin, cos) = angle.sin_cos();
+    let eye = [
+        radius * sin,
+        3.27 + 0.24 * eased,
+        (-4.8_f32).mul_add(1.0, radius * cos),
+    ];
+    // Look past the close spruce as the walk ends so the shoulder fir stays in
+    // the held frame. The fixed comparison at 3.9 s keeps its original camera.
+    let toward_shoulder = ((t - 0.55) / 0.45).clamp(0.0, 1.0);
+    let look = toward_shoulder * toward_shoulder * (3.0 - 2.0 * toward_shoulder);
+    let yaw = (-eye[0]).atan2(eye[2] + 4.8) + 0.40 * look;
+    let pitch = (1.81 - 1.85 * eased).atan2(radius);
+    (eye, pitch, yaw)
+}
+
+#[cfg(feature = "proving")]
+pub(crate) fn report(
+    stats: &thrum_asset_gpu::CookedStats,
+    eye: Option<[f32; 3]>,
+    orientation: [f32; 2],
+) -> serde_json::Value {
+    serde_json::json!({
+        "drawn": stats.drawn,
+        "plantings_blake3": thrum_asset::ContentHash::of(PLANTINGS.as_bytes()).to_hex(),
+        "crown_representation": stats.foliage_draws.and_then(|draws| {
+            (draws.forward > 0).then_some(if draws.cutout > 0 { "cutout" } else { "geometry" })
+        }),
+        "camera": {"eye": eye, "orientation": orientation},
+        "cooked_root": stats.drawn_manifest_hash.map(|hash| hash.to_string()),
+        "draw_path": format!("{:?}", stats.draw_path),
+        "errors": stats.errors,
+        "draws": stats.foliage_draws.map(|draws| serde_json::json!({
+            "forward": draws.forward, "cutout": draws.cutout, "caster": draws.sun, "instances": draws.instances, "triangles": draws.triangles,
+        })),
+        "coverage": stats.foliage_coverage.map(|coverage| serde_json::json!({
+            "extent": coverage.extent, "unique_pixels": coverage.covered_pixels,
+            "raster_fragments": coverage.candidate_fragments, "shaded_fragments": coverage.covered_fragments,
+        })),
+    })
+}

@@ -30,15 +30,15 @@ const heldSetup = witness !== 'off' || atmosphere !== 'off' || chartProof;
 const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
 const clouds = query.get('clouds') ?? 'off';
 const cloudView = query.has('cloud-view');
-const cloudSpool = cloudView && clouds === 'world-light-local-volumes' && mode === 'realtime';
+const cloudSpool = cloudView && control === 'ordinary' && (clouds === 'world-light-local-volumes' || scene === 'vegetation') && mode === 'realtime';
 const configuredExportSlots = Number(query.get('export-slots'));
 const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
-const exportSlots = (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
+const exportSlots = (governed || spriteField || scene === 'exit' || cloudSpool || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
 const useUploadWorker = mode === 'realtime' && control === 'ordinary' &&
-  (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off');
+  (governed || spriteField || scene === 'exit' || cloudSpool || heldSetup || clouds !== 'off');
 const useAnimationFrame = (governed || scene === 'exit' || atmosphereMotion || chartProof || clouds !== 'off') && mode === 'realtime' &&
   (control === 'ordinary' || control === 'off');
-if (!['day', 'night', 'noon', 'exit', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(scene)) throw new Error('Unknown route scene');
+if (!['day', 'night', 'noon', 'exit', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(scene)) throw new Error('Unknown route scene');
 if (!['sdr', 'scene-linear'].includes(source)) throw new Error('Unknown capture source');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 let hidden = document.hidden;
@@ -133,7 +133,8 @@ async function runCapture() {
   if (!['off','slab','depth-only'].includes(effect)) fail('Unknown effect diagnostic');
   record.effect = effect;
   game.attach_cooked_valley(await fetch_cooked_valley(query.get('assets')),
-    effect === 'off' ? undefined : effect === 'slab', undefined, chartProof);
+    effect === 'off' ? undefined : effect === 'slab', undefined, chartProof,
+    scene === 'vegetation' ? query.get('foliage') : undefined, query.get('wind') ?? undefined);
   game.set_visible(true, 0);
   if (view && !atmosphereMotion) {
     await captureCloudView(view, route.render_extent);
@@ -632,7 +633,12 @@ async function captureCloudView(view, extent) {
     if (game.route_slot_ready()) game.frame(0);
     return false;
   }, 'cloud view did not draw the cooked valley');
-  game.set_cloud_capture_eye(...view.eye);
+  if (scene === 'vegetation') {
+    record.foliage = query.get('foliage');
+    record.wind = query.get('wind');
+    if (view.orbit_time !== undefined) game.vegetation_orbit(view.orbit_time);
+    if (control === 'off') game.enable_haze_timings();
+  } else game.set_cloud_capture_eye(...view.eye);
   const edits = JSON.parse(game.apply_parameters(JSON.stringify(view.params), 0));
   if (edits.problems.length || game.committed_tick() !== 0 || !game.paused()) fail(`invalid held cloud view: ${JSON.stringify(edits)}`);
   if (view.motion?.kind !== "day") game.hold_cloud_capture_sun();
@@ -705,6 +711,20 @@ async function captureCloudView(view, extent) {
   await ready(() => game.route_slot_ready(), 'cloud view has no free frame slot');
   record.initial_report = JSON.parse(game.route_report(0));
   record.culling = game.report();
+  if (scene === 'vegetation' && control === 'off') {
+    const start = performance.now();
+    while (performance.now() - start < 3000) {
+      await new Promise(requestAnimationFrame);
+      if (hidden) fail('vegetation timing view became hidden');
+      if (game.route_slot_ready()) game.frame(heldTime);
+    }
+    record.cost = JSON.parse(game.haze_cost());
+    record.vegetation = JSON.parse(game.vegetation_report());
+    record.final_report = JSON.parse(game.route_report(0));
+    if (record.cost.frames.length < 20) fail('missing vegetation timing samples');
+    record.complete = true;
+    return;
+  }
   record.start_before_ms = performance.now();
   if (mode === 'fixed') game.begin_fixed_submission(1);
   else game.begin_submitted_capture(1);
@@ -728,7 +748,7 @@ async function captureCloudView(view, extent) {
     let ordinal = 0;
     let discreteEditDone = false;
     const motion = view.motion;
-    if (motion && !['pan', 'walk', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind'].includes(motion.kind)) {
+    if (motion && !['pan', 'walk', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit'].includes(motion.kind)) {
       fail('unknown cloud motion');
     }
     if (motion?.kind === 'pan' && motion.seconds !== undefined &&
@@ -748,6 +768,8 @@ async function captureCloudView(view, extent) {
         const yaw = motion.from + phase(seconds, 2, motion.seconds ?? 0.8) * (motion.to - motion.from);
         game.set_camera_yaw(yaw * Math.PI / 180);
         cloudEdit = { yaw };
+      } else if (motion?.kind === 'vegetation_orbit') {
+        game.vegetation_orbit(seconds);
       } else if (motion?.kind === 'walk') {
         const eye = [originalEye[0] + 40 * phase(seconds, 1, 5), originalEye[1], originalEye[2]];
         game.move_cloud_capture_eye(...eye, false);
@@ -805,6 +827,7 @@ async function captureCloudView(view, extent) {
   record.renderer_omissions = game.submitted_capture_omissions();
   record.end_ms = performance.now();
   record.final_report = JSON.parse(game.route_report(0));
+  if (scene === 'vegetation') record.vegetation = JSON.parse(game.vegetation_report());
   if ((mode === 'fixed' ? record.images.length !== 1 : record.images.length < 2)
       || record.renderer_omissions || record.export_omissions || exportError) {
     fail(`incomplete cloud view: ${record.images.length} images, renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);

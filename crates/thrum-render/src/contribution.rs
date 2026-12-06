@@ -496,6 +496,24 @@ impl ShadowBounds {
         }
     }
 
+    /// Enlarge the box by a world-space displacement bound on either side.
+    #[must_use]
+    pub fn expanded(self, displacement: [f32; 3]) -> Option<Self> {
+        if displacement.iter().any(|value| *value < 0.0) {
+            return None;
+        }
+        Self::new(
+            std::array::from_fn(|axis| self.min[axis] - displacement[axis]),
+            std::array::from_fn(|axis| self.max[axis] + displacement[axis]),
+        )
+    }
+
+    /// Conservatively test against a prepared WebGPU clip volume.
+    #[must_use]
+    pub fn overlaps_clip(self, view_proj: [[f32; 4]; 4]) -> bool {
+        SecondaryShadowCascade::new(glam::Mat4::from_cols_array_2d(&view_proj)).overlaps(self)
+    }
+
     pub(crate) fn depth_interval(self, axis: [f32; 3]) -> (f32, f32) {
         let mut min = 0.0;
         let mut max = 0.0;

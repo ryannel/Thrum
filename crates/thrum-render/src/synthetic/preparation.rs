@@ -550,28 +550,9 @@ impl PreparedSynthetic {
             None,
             None,
         );
-        let mut entries = vec![binding::storage(
-            0,
-            wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
-            true,
-            abi::MATERIAL_BYTES as u64,
-        )];
-        for binding in 1..=4 {
-            entries.push(binding::texture(
-                binding,
-                wgpu::ShaderStages::FRAGMENT,
-                wgpu::TextureSampleType::Float { filterable: true },
-                wgpu::TextureViewDimension::D2Array,
-            ));
-        }
-        entries.push(binding::sampler(
-            5,
-            wgpu::ShaderStages::FRAGMENT,
-            wgpu::SamplerBindingType::Filtering,
-        ));
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ABI2 material table and classes"),
-            entries: &entries,
+            entries: &binding::scene_material_entries(),
         });
         if mesh_arena.buffers().is_none() {
             mesh_arena.upload(device, queue);

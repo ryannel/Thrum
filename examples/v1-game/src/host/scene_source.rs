@@ -663,7 +663,7 @@ impl GameScene {
     }
 
     /// The authored scene camera, when content selected one.
-    pub(super) fn authored_camera(&self) -> Option<SceneCamera> {
+    pub(crate) fn authored_camera(&self) -> Option<SceneCamera> {
         self.camera
     }
 

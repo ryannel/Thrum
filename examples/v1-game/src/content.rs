@@ -659,6 +659,13 @@ fn attach_selected(
         return Ok(None);
     };
     let (camera, assets) = match scene.as_deref() {
+        Ok("vegetation") => {
+            let path = launch_value("THRUM_VEGETATION_PATH").unwrap_or_else(|_| "cutout".into());
+            let wind = launch_value("THRUM_VEGETATION_WIND").unwrap_or_else(|_| "crosswind".into());
+            let (camera, assets) =
+                crate::vegetation::prepare(std::path::PathBuf::from(store).into(), &path, &wind)?;
+            (Some(camera), assets)
+        }
         Ok("valley" | "exit") => {
             let source = std::path::PathBuf::from(store).into();
             let (camera, assets) = if host.source().has_rain() {
@@ -681,7 +688,8 @@ fn attach_selected(
         }),
         _ => {
             return Err(
-                "THRUM_SCENE must be valley, exit, diagnostic, field or sprites".to_owned(),
+                "THRUM_SCENE must be valley, exit, vegetation, diagnostic, field or sprites"
+                    .to_owned(),
             );
         }
     };

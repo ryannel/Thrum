@@ -201,7 +201,9 @@
           if (!store) {
             status.textContent = "Fetching the cooked valley…";
             store = await fetch_cooked_valley(probe.get("assets"));
-            game.attach_cooked_valley(store);
+            game.attach_cooked_valley(store, undefined, undefined, undefined,
+              probe.get("scene") === "vegetation" ? probe.get("foliage") ?? "cutout" : undefined,
+              probe.get("wind") ?? undefined);
           }
           // Follow later publications: each swaps in as it uploads.
           (async () => {

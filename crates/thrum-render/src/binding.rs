@@ -124,3 +124,34 @@ pub const fn acceleration_structure(
 
 #[cfg(test)]
 mod tests;
+
+/// Entries of forward scene group 2. A contribution can extend this material group without
+/// replacing the shared view, light or instance groups.
+#[must_use]
+pub fn scene_material_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
+    let member = |slot| {
+        texture(
+            slot,
+            wgpu::ShaderStages::FRAGMENT,
+            wgpu::TextureSampleType::Float { filterable: true },
+            wgpu::TextureViewDimension::D2Array,
+        )
+    };
+    [
+        storage(
+            0,
+            wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
+            true,
+            crate::abi::MATERIAL_BYTES as u64,
+        ),
+        member(1),
+        member(2),
+        member(3),
+        member(4),
+        sampler(
+            5,
+            wgpu::ShaderStages::FRAGMENT,
+            wgpu::SamplerBindingType::Filtering,
+        ),
+    ]
+}
