@@ -346,60 +346,7 @@ fn build_scene(
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_nanos(16_666_667))?;
-    let mut meshes = vec![MeshPlacement::new(
-        "meshes/channel-island",
-        "textures/white",
-    )];
-    for ([x, z], y) in [(POST, 6.25), (WIDE_POST, 8.52)] {
-        meshes.push(
-            MeshPlacement::new("meshes/pine-bark", "textures/white")
-                .at([x, y, z])
-                .scale(0.32)
-                .material(thrum_app::sky::CookedMaterial {
-                    base_colour: [0.18, 0.084, 0.039, 1.0],
-                    roughness: 0.94,
-                    metalness: 0.0,
-                }),
-        );
-    }
-    let trees = [
-        [208.0, 18.0, 1.0],
-        [218.0, 19.0, 0.75],
-        [223.0, 16.0, 0.64],
-        [244.0, -5.0, 0.9],
-        [251.0, -4.0, 0.64],
-        [260.0, -5.0, 0.86],
-        [272.0, 18.0, 0.95],
-        [283.0, -6.0, 0.73],
-    ];
-    for [x, z, scale] in trees {
-        let ground = map
-            .lock()
-            .expect("channel map")
-            .bed()
-            .height([f64::from(x), f64::from(z)])
-            .expect("channel bank");
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "authored tree placements use GPU metres"
-        )]
-        let at = [x, ground as f32, z];
-        for (mesh, colour) in [
-            ("meshes/pine-bark", [0.17, 0.088, 0.048, 1.0]),
-            ("meshes/pine-needles", [0.049, 0.103, 0.035, 1.0]),
-        ] {
-            meshes.push(
-                MeshPlacement::new(mesh, "textures/white")
-                    .at(at)
-                    .scale(scale)
-                    .material(thrum_app::sky::CookedMaterial {
-                        base_colour: colour,
-                        roughness: 0.9,
-                        metalness: 0.0,
-                    }),
-            );
-        }
-    }
+    let meshes = channel_placements(&map.lock().expect("channel map"));
     let (game, lease) = game.with_meshes_and_texture_lease(
         meshes,
         Some(("water island", &island::island_material(0.0))),
@@ -433,6 +380,62 @@ fn build_scene(
         query,
         float,
     })
+}
+
+fn channel_placements(map: &Map) -> Vec<MeshPlacement> {
+    let mut meshes = vec![MeshPlacement::new(
+        "meshes/channel-island",
+        "textures/white",
+    )];
+    for ([x, z], y) in [(POST, 6.25), (WIDE_POST, 8.52)] {
+        meshes.push(
+            MeshPlacement::new("meshes/pine-bark", "textures/white")
+                .at([x, y, z])
+                .scale(0.32)
+                .material(thrum_app::sky::CookedMaterial {
+                    base_colour: [0.18, 0.084, 0.039, 1.0],
+                    roughness: 0.94,
+                    metalness: 0.0,
+                }),
+        );
+    }
+    let trees = [
+        [208.0, 18.0, 1.0],
+        [218.0, 19.0, 0.75],
+        [223.0, 16.0, 0.64],
+        [244.0, -5.0, 0.9],
+        [251.0, -4.0, 0.64],
+        [260.0, -5.0, 0.86],
+        [272.0, 18.0, 0.95],
+        [283.0, -6.0, 0.73],
+    ];
+    for [x, z, scale] in trees {
+        let ground = map
+            .bed()
+            .height([f64::from(x), f64::from(z)])
+            .expect("channel bank");
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "authored tree placements use GPU metres"
+        )]
+        let at = [x, ground as f32, z];
+        for (mesh, colour) in [
+            ("meshes/pine-bark", [0.17, 0.088, 0.048, 1.0]),
+            ("meshes/pine-needles", [0.049, 0.103, 0.035, 1.0]),
+        ] {
+            meshes.push(
+                MeshPlacement::new(mesh, "textures/white")
+                    .at(at)
+                    .scale(scale)
+                    .material(thrum_app::sky::CookedMaterial {
+                        base_colour: colour,
+                        roughness: 0.9,
+                        metalness: 0.0,
+                    }),
+            );
+        }
+    }
+    meshes
 }
 
 #[cfg(test)]
