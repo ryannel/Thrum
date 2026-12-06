@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",
@@ -67,7 +67,17 @@
           "item": "WP1.3",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "FOREST-ASSETS needs to deliver an accepted shoulder fir with deeper, irregular boughs and matching geometry, cutout and wind-mask pins for both targets.",
+        "work": {
+          "commit": "34c61cd0c62e26dce97da85fdd1f717a7bcb3782",
+          "branch": "build/vegetation-75c760b1",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/VEGETATION/WP1-handoff.md"
+      }
     },
     {
       "id": "WP2",
