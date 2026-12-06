@@ -897,3 +897,8 @@
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` |
 
 - 2026-12-04 WP18 reviews the four producer candidates and promotes the integrated defaults with a disposition for the native and four Chrome registered sets. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+
+- 2026-12-06 WP18 now also waits for APPLE-PRESENTATION WP26. The portable resolve can
+  draw a previously visible post through an arriving opaque beam at close depth separation.
+  WP26 qualifies that overlap before WP18 activates the reviewed shader for SHOWCASE.
+  [Crossing design](../APPLE-PRESENTATION/DESIGN.md#opaque-beam-crossing-a-post-wp26)

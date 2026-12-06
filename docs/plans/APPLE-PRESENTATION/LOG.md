@@ -986,15 +986,8 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   for APPLE-TILE WP18. [Stages and cost](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.1.md)
   · [Visual record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/replanned/WP25.2.md)
 
-- 2026-12-05 WP25 review repair. Verified continuous moving surfaces retain the signed cubic
-  history filter. Held half-draw silhouette footprints use bracketed positive support and
-  exclude outer sky taps. Where the original footprint is mixed, positive current spatial
-  support stays within the former sky/geometry colour bounds. Whole-ridge review found and
-  removed a secondary skyline pulse, not only the two reported sites. Both authored Chrome
-  days and Portable Metal preserve the inspected silhouettes; hardware reveal and moving-light
-  matrices pass, and the matched native pan keeps the ground grain through the turn.
-  The capture-off cost is a sizing record under contention. Shipping remains APPLE-TILE WP18's.
-  [Target evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/qualification/README.md)
+- 2026-12-05 WP25 restored ground grain during slow pans and reduced a second flash along the skyline.
+  The hardware reveal and moving-light checks passed. [Repair, captures and timings](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/qualification/README.md)
 
 - 2026-12-05 WP25 review repair separates supported foreground radiance from coverage.
   Confirmed layers retain a sharper footprint and sparse returns use conservative current
@@ -1008,3 +1001,24 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   matched stage pairs, two governed days and both draw scales. Portable Metal confirms the held day and
   flythrough. Capture-off timing is under recorded shared load. WP18 still owns activation.
   [Target proofs and diagnosis](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/footprint/README.md)
+
+- 2026-12-06 WP25 diagnosis. Three reviews saw the half-draw dusk flash in play. The group silhouettes
+  and pan detail recovered. The close-depth beam crossing recurred and moves to WP26.
+  [Four reviews and their evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/diagnosis-845ac63/review-history.md)
+- WP25.1 previously required correcting the undersampled ridge. Each newly discovered point could
+  fail that stage proof and the player inspection together. Bound the stage claim to the two original
+  peaks on matched submissions. Keep the pass and whole-span cost pair. The four reviews agreed
+  on the WP22 lighting transitions and shell attribution.
+- WP25.2 previously searched individual marks at both scales across two governed days, plus Metal
+  and both flythroughs. One full-view authored-rate Chrome dusk at the affected half draw now
+  judges the player-visible flash and the readability of the two groups. Softer subpixel marks or
+  a one-frame difference found only in a crop can pass. The pan and supported-detail regressions
+  are resolved. Their controls remain available if a subsequent change affects those paths.
+- WP25.3 and WP25.4 keep their registered checks and item histories. WP26.1 takes the outstanding
+  close-depth crossing. The previous post surviving *behind* an arriving beam needs a current
+  visibility decision distinct from removing an occluder. Its finite fixture runs after WP25,
+  before APPLE-TILE WP18 promotes the candidate. [Resolve and crossing design](DESIGN.md#opaque-beam-crossing-a-post-wp26)
+- Replayed the dark-beam case on hardware Chrome at `0270fea39`. The crossing centre on arrival
+  was (0.355, 0.411, 0.359) with history and (0.015, 0.100, 0.020) current-only. The registered
+  reveal and light cases both passed on this checkout. WP26 has a dedicated case so the earlier
+  separations alone cannot satisfy it. [Reviewed readbacks reproduced by the replay](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/diagnosis-845ac63/beam-dark.json)

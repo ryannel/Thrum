@@ -1530,13 +1530,13 @@
       "depends_on": [
         "ATMOSPHERE:WP22"
       ],
-      "quality_bar": "Red Dead Redemption 2 for stable distant silhouettes under moving light. The integrated Chrome held-day sequence identifies the affected scatter.",
+      "quality_bar": "Red Dead Redemption 2\u2019s New Austin vista for how distant groups read as the sun moves. Judge the full submitted view at player size and authored speed. The capture-off GPU pair records the cost of the selected look.",
       "items": [
         {
           "id": "WP25.1",
-          "statement": "The selectable portable resolve corrects the undersampled ridge at reconstruction and follows the WP22 dawn and dusk inputs. Record: matched Chrome stages and a capture-off cost pair.",
+          "statement": "The ridge correction first appears in the selectable portable resolve. Record: matched Chrome stages and a capture-off GPU cost pair for that shader.",
           "target": "chrome-webgpu",
-          "ask": "On identical scene input at the central and right ridge groups, do current and spatial-only samples show jitter variation, and do candidate-off/on reconstructions and submitted SDR locate the correction before display? Match extent, jitter, exposure and accepted predecessor at ticks 964 and 968 using the established shell records. Do consecutive dawn and dusk input/output pairs follow WP22 lighting? Does the paired record identify the candidate, pass and whole-frame cost under the recorded load?",
+          "ask": "At the two original sites (651,350) and (1148,330) on tick 964, do stock and selected have matching scene input, jitter, exposure and accepted predecessor at 640 \u00d7 360 draw into 1280 \u00d7 720? Do the scene-linear reconstruction and submitted SDR show where the selected correction enters the image? Does the capture-off pair give median and p95 for portable TAAU and the whole timed GPU span at the same extent, with load recorded?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "fail",
@@ -1544,9 +1544,9 @@
         },
         {
           "id": "WP25.2",
-          "statement": "Distant scatter keeps its silhouette across the held Chrome ridge as the authored light moves. Record: two hardware Chrome T2 realtime held days, Portable Metal controls and the moving-camera excerpt on both targets.",
+          "statement": "In the held Chrome dusk at half draw, the distant scatter reads as groups dimming with the hillside, without a distracting flash. Record: one player-size, authored-rate hardware Chrome dusk.",
           "target": "chrome-webgpu",
-          "inspect": "1. At player size and recorded 1\u00d7 speed, would the whole held-day landscape pass for the stable distant detail in Red Dead Redemption 2? 2. In both takes, do the central and far-right groups stay distinct from the hillside without a square flaring, fading away and returning across consecutive submissions at ticks 954\u2013981, including 964 and 968? Inspect native crops at half and native draw scales, using the matched controls. 3. On Portable Metal do the same groups dim with the terrain, and in both flythroughs at ticks 1109\u20131120 do the balloons keep a single contour and attached basket?",
+          "inspect": "Play the full 1280 \u00d7 720 hardware Chrome T2 view at original exposure and recorded 1\u00d7 speed, entering dusk before ticks 954\u2013981 and continuing beyond them. Use 640 \u00d7 360 draw in that interval, fixing the supported scale if needed. 1. Does the landscape through dusk read as a plausible shipped-game vista against the New Austin reference? 2. Do the central and far-right groups remain readable as the hillside dims, without a square repeatedly drawing the eye by lighting up and disappearing? Identify any failure by what caught the eye in playback and when. A crop can locate that event afterward.",
           "builder_result": "open",
           "evidence": "",
           "verdict": "fail",
@@ -1593,6 +1593,26 @@
           "repeat": true
         }
       ]
+    },
+    {
+      "id": "WP26",
+      "name": "A nearer moving beam stays in front of a thin post",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP26.1",
+          "statement": "A three-texel opaque beam moving over a one-texel post keeps the post behind it on arrival and through 45 stopped submissions. The half-draw crossing at raster depths 0.81 over 0.80 and the registered 0.84 and 0.95 controls show the nearer beam. Record: the selected production shader running with jittered depth and half-float history on hardware Chrome.",
+          "target": "chrome-webgpu",
+          "check": "node scripts/check_v1_browser.mjs --case taau-crossing",
+          "lock": "chrome",
+          "ask": "Does the hardware fixture exercise the selected production resolve with the post visible through warm-up and the beam carrying its motion? At 0.81 over 0.80, did the reviewed shader show the pale post through the dark green beam? On the repaired shader, does the covered centre read as the beam from frame 54 through 99 with valid history, as in the current-only and already-in-place controls at matching pose and jitter? Verify that the registered command requires the close case and the two earlier separations.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "quality_bar": "At the output\u2019s original size the dark green beam reads as one opaque object crossing in front of the pale post, as it does in the current-only and present-from-start controls."
     },
     {
       "id": "WP17",

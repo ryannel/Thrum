@@ -614,6 +614,7 @@
       "depends_on": [
         "APPLE-PRESENTATION:WP24",
         "APPLE-PRESENTATION:WP25",
+        "APPLE-PRESENTATION:WP26",
         "ATMOSPHERE:WP21",
         "ATMOSPHERE:WP22"
       ],

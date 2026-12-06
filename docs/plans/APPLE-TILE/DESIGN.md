@@ -615,8 +615,9 @@ Give APPLE-PRESENTATION and SHOWCASE the landed revision and the matched control
 
 ## Promoting the integrated exit repairs (WP18)
 
-Apply the [WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake) after APPLE-PRESENTATION WP24
-and WP25 and ATMOSPHERE WP21 and WP22. Compare the current registered default, each producer selection
+Apply the [WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake) after APPLE-PRESENTATION WP24, WP25
+and WP26 and ATMOSPHERE WP21 and WP22. Use the resolve that passed the opaque crossing, with its
+held-dusk inspection and capture-off cost pair. Compare the current registered default, each producer selection
 and the combined selection where they differ. Use WP17's sample identities. In particular an SDR-only
 change must reproduce the input colour and exposure exactly, and a lighting change must explain its
 scene-linear difference before any downstream display difference is accepted. Verify retained exposure
