@@ -2783,3 +2783,10 @@
   check measured water above the bed at all six former gaps. The whole
   island appearance remains open.
   [Connected island proof](../../../.orchestrate/evidence/WATERS/WP11/connected-island-review.md).
+
+- 2026-12-06 WP11.3 passed. In an Apple MetalFX stress take, all 45 loaded
+  frames exceeded the configured frame budget. GPU timings led the governor
+  to lower the water by two tiers and restore both after the load lifted.
+  The device check verified the water-local mesh reset and complete
+  body-query equality.
+  [Governor proof](../../../.orchestrate/evidence/WATERS/WP11/governor-surface-history.md).

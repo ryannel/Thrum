@@ -380,7 +380,7 @@ impl Surf {
         if swash <= 0.0 || depth >= 4.0 * map.profile.margin_height {
             return None;
         }
-        if let Some(transform) = &self.transforms[body] {
+        if let Some(transform) = self.transforms.get(body)?.as_ref() {
             return transform.contour(map.bodies[body].stage.value, point);
         }
         let [dx, dz, coverage] = self.contour_offset(map, body, point);

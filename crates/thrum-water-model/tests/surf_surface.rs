@@ -20,6 +20,13 @@ fn disabled_surf_and_off_bed_are_exact_and_the_missing_transform_is_detected() {
     let original = make();
     let mut surf = make();
     surf.enable_surf(SurfProfile::default()).unwrap();
+    let mut stale_row = surf.sample([95.0, 60.0]).unwrap();
+    stale_row.body = usize::MAX;
+    assert_eq!(
+        surf.surf_short_wave_weight([95.0, 60.0], stale_row, [0.25; 4], 0.0)
+            .to_bits(),
+        1.0_f64.to_bits()
+    );
     for p in [[-10.0, 10.0], [130.0, 30.0]] {
         for t in [0.0, 0.3, 1.7] {
             assert_eq!(
