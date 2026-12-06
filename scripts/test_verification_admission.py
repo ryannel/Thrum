@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import uuid
 
 import verification_admission as admission
 
@@ -51,9 +52,14 @@ def wait_for_holder():
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
     def launch(self, *, root=None, **overrides):
+        status = self.root.parent / f"{self.root.name}-{uuid.uuid4().hex}-status"
+        environment = self.env | overrides | {"ORCHESTRATE_CHECK_STATUS": str(status),
+                                               "ORCHESTRATE_CHECK_TOKEN": "fixture"}
         process = subprocess.Popen([sys.executable, str(self.script), "check"],
-                                   cwd=root or self.root, env=self.env | overrides,
+                                   cwd=root or self.root, env=environment,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process.status_path = status
+        self.addCleanup(lambda: status.unlink(missing_ok=True))
         def cleanup():
             if process.poll() is None:
                 process.kill()
@@ -67,31 +73,30 @@ def wait_for_holder():
             self.assertLess(time.monotonic(), until)
             time.sleep(.01)
 
+    def wait_for_snapshot(self, process):
+        self.wait(lambda: process.status_path.exists())
+        self.assertEqual(json.loads(process.status_path.read_text())["phase"], "waiting")
+
     def rows(self):
         return [json.loads(line) for line in self.events.read_text().splitlines()] if self.events.exists() else []
 
     def test_two_broad_checks_execute_in_arrival_order_without_overlap(self):
-        self.program()
-        first = self.launch()
-        self.wait(lambda: self.rows())
-        second = self.launch()
+        first, second, gate = self.gated_pair("event('begin'); wait_for_holder(); event('end')")
+        gate.touch()
         for process in (first, second):
             out, err = process.communicate(timeout=10)
             self.assertEqual(process.returncode, 0, (out, err))
         self.assertEqual([row[0] for row in self.rows()], ["begin", "end", "begin", "end"])
         ledger = self.root / ".git/orchestrate/verification-admission.jsonl"
         rows = [json.loads(line) for line in ledger.read_text().splitlines()]
-        self.assertGreater(rows[1]["waiting_s"], .05)
+        self.assertGreater(rows[1]["waiting_s"], 0)
+        self.assertGreaterEqual(rows[1]["elapsed_s"], rows[1]["waiting_s"] + rows[1]["execution_s"])
         self.assertTrue(all(row["command"] == "THRUM_MERGE_VERIFY=1 ./dev check" for row in rows))
 
     def test_changed_checkout_while_waiting_is_unjudged(self):
-        self.program()
-        first = self.launch()
-        self.wait(lambda: self.rows())
-        second = self.launch()
-        tickets = admission.queue_folder(self.root)
-        self.wait(lambda: list(tickets.glob("*.ticket")))
+        first, second, gate = self.gated_pair("event('begin'); wait_for_holder(); event('end')")
         (self.root / "new-input").write_text("changed")
+        gate.touch()
         first.communicate(timeout=10)
         out, err = second.communicate(timeout=10)
         self.assertEqual(second.returncode, 75, (out, err))
@@ -122,7 +127,7 @@ event('nested')''')
         first = self.launch(HOLDER=str(gate))
         self.wait(lambda: self.rows())
         second = self.launch()
-        self.wait(lambda: list(admission.queue_folder(self.root).glob("*.ticket")))
+        self.wait_for_snapshot(second)
         return first, second, gate
 
     def test_independent_worktrees_have_independent_admission(self):
@@ -164,7 +169,7 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
                 first = self.launch(HOLDER=str(gate))
                 self.wait(lambda: self.rows())
                 second = self.launch()
-                self.wait(lambda: list(admission.queue_folder(self.root).glob("*.ticket")))
+                self.wait_for_snapshot(second)
                 head = self.git("rev-parse", "HEAD")
                 ignored = self.git("ls-files", "--others", "--ignored", "--exclude-standard")
                 if mode == "changed":
@@ -230,7 +235,7 @@ else:
         first.kill()
         first.communicate(timeout=10)
         second = self.launch()
-        self.wait(lambda: list(admission.queue_folder(self.root).glob("*.ticket")))
+        self.wait_for_snapshot(second)
         self.assertEqual([row[0] for row in self.rows()], ["worker-start"])
         release.touch()
         out, err = second.communicate(timeout=10)

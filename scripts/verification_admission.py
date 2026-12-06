@@ -51,12 +51,6 @@ def owns():
         return False
 
 
-def admission_info():
-    if not owns():
-        return {}
-    return json.loads(os.pread(int(os.environ["THRUM_VERIFICATION_FD"]), 65536, 0))
-
-
 def git(root, *args):
     return subprocess.check_output(["git", "-c", "core.fsmonitor=false", *args], cwd=root)
 
@@ -120,8 +114,8 @@ def selection_base(root, main):
     # A missing ref or unrelated history selects everything, independently of local changes.
     if result.returncode == 1:
         return b"no common ancestor"
-    ref = subprocess.run(["git", "show-ref", "--exists", main], cwd=root, capture_output=True)
-    if ref.returncode == 2:
+    ref = subprocess.run(["git", "show-ref", "--verify", "--quiet", main], cwd=root, capture_output=True)
+    if ref.returncode == 1:
         return b"no main ref"
     result.check_returncode()
 
@@ -131,10 +125,13 @@ def checkout_identity(root, common, args):
                               ignored_output)
 
     digest = hashlib.sha256()
-    for value in (os.fsencode(root), *[os.fsencode(arg) for arg in args],
-                  git(root, "config", "--null", "--list"), selection_base(root, MAIN)):
-        tag(digest, value)
     head = git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
+    base = selection_base(root, MAIN)
+    for value in (os.fsencode(root), *[os.fsencode(arg) for arg in args],
+                  git(root, "config", "--null", "--list"), base):
+        tag(digest, value)
+    if base not in (b"no main ref", b"no common ancestor"):
+        tag(digest, git(root, "diff", "--name-only", "--no-renames", "-z", os.fsdecode(base), "--"))
 
     # The index distinguishes changes staged for commit from the same bytes
     # only in the working tree. Hash the effective files Git reports changed,
@@ -148,7 +145,7 @@ def checkout_identity(root, common, args):
         if mode == b"160000":
             raise ValueError(f"unverifiable submodule input {os.fsdecode(name)}")
         if flag != b"H" or mode == b"120000":
-            paths[Path(os.fsdecode(name))] = flag.lower() == b"s"
+            paths[Path(os.fsdecode(name))] = flag != b"H"
     status = git(root, "status", "--porcelain=v1", "--no-renames", "-z",
                  "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none")
     tag(digest, b"".join(entry + b"\0" for entry in status.split(b"\0")
@@ -168,6 +165,9 @@ def checkout_identity(root, common, args):
     cargo_home = root / os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
     for name in ("config", "config.toml"):
         fingerprint(digest, cargo_home / name, missing=True)
+    if (head != git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
+            or base != selection_base(root, MAIN)):
+        raise ValueError("revision or merge base moved while reading check inputs")
     return head, digest.hexdigest()
 
 
@@ -184,7 +184,7 @@ def live_tickets(folder):
     live = []
     for path in sorted(folder.glob("*.ticket")):
         try:
-            with path.open("a+") as stream:
+            with path.open("r+b") as stream:
                 try:
                     fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
@@ -212,70 +212,93 @@ def run(args):
         raise ValueError("admission is only for broad check and check-all")
     if owns():
         os.execv(str(root / "dev"), [str(root / "dev"), *args])
-    common = git_path(root, "--git-common-dir")
-    folder = queue_folder(root)
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        identity = checkout_identity(root, common, args)
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f"cannot establish verification inputs ({error}); check unjudged", file=sys.stderr)
-        return 75
     token = uuid.uuid4().hex
-    ticket_path = folder / f"{time.time_ns():020d}-{token}.ticket"
-    slot_path = folder / "slot.lock"
+    try:
+        common = git_path(root, "--git-common-dir")
+        folder = queue_folder(root)
+        folder.mkdir(parents=True, exist_ok=True)
+        ticket_path = folder / f"{time.monotonic_ns():020d}-{token}.ticket"
+        slot_path = folder / "slot.lock"
+        ticket = create_ticket(folder, ticket_path)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"cannot register for verification ({error}); check unjudged", file=sys.stderr)
+        return 75
     label = ("THRUM_MERGE_VERIFY=1 " if os.environ.get("THRUM_MERGE_VERIFY") == "1" else "") + "./dev " + args[0]
-    with create_ticket(folder, ticket_path), slot_path.open("a+") as slot:
+    with ticket:
         try:
+            # Register before reading the inputs so a quick snapshot cannot
+            # overtake an earlier request with more local files to fingerprint.
+            identity = checkout_identity(root, common, args)
             protocol("waiting", began)
-            limit = float(os.environ.get("ORCHESTRATE_CHECK_WAIT_SECONDS", "3600"))
-            while True:
-                with (folder / "queue.lock").open("a+") as queue:
-                    fcntl.flock(queue, fcntl.LOCK_EX)
-                    if live_tickets(folder)[:1] == [ticket_path]:
-                        try:
-                            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                            break
-                        except BlockingIOError:
-                            pass
-                if time.monotonic() - began >= limit:
-                    print("broad verification admission exhausted; check unjudged", file=sys.stderr)
-                    return 75
-                time.sleep(0.05)
-            try:
-                unchanged = identity == checkout_identity(root, common, args)
-            except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-                print(f"cannot revalidate verification inputs ({error}); check unjudged", file=sys.stderr)
-                return 75
-            if not unchanged:
-                print("checkout changed while waiting for verification; check unjudged", file=sys.stderr)
-                return 75
-            admitted = time.monotonic()
-            data = {"token": token, "command": label, "asked_s": began_wall,
-                    "admitted_s": time.time(), "waiting_s": admitted - began, "commit": identity[0],
-                    "inputs": identity[1]}
-            slot.seek(0)
-            slot.truncate()
-            json.dump(data, slot)
-            slot.flush()
-            fcntl.flock(slot, fcntl.LOCK_SH)
-            os.environ.update(THRUM_VERIFICATION_FD=str(slot.fileno()), THRUM_VERIFICATION_TOKEN=token,
-                              THRUM_VERIFICATION_LEASE=str(slot_path))
-            os.set_inheritable(slot.fileno(), True)
-            ticket_path.unlink(missing_ok=True)
-            protocol("executing", began, admitted)
-            command = [str(root / "dev"), *args]
-            if os.environ.get("THRUM_MERGE_VERIFY") == "1":
-                result = subprocess.call(command, pass_fds=inherited_fds())
-            else:
-                import merge_check_archive
-                result = merge_check_archive.run(command, label=label)
-            data.update(finished_s=time.time(), execution_s=time.monotonic() - admitted,
-                        elapsed_s=time.monotonic() - began, exit=result)
-            with (common / "orchestrate" / "verification-admission.jsonl").open("a") as ledger:
-                ledger.write(json.dumps(data) + "\n")
-            return result
+        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+            print(f"cannot establish verification inputs ({error}); check unjudged", file=sys.stderr)
+            return 75
+        else:
+            with slot_path.open("a+") as slot:
+                return admitted_check(root, common, folder, ticket_path, slot_path, slot,
+                                      identity, label, args, token, began, began_wall)
         finally:
             ticket_path.unlink(missing_ok=True)
+
+
+def admission_timeout():
+    print("broad verification admission exhausted; check unjudged", file=sys.stderr)
+    return 75
+
+
+def admitted_check(root, common, folder, ticket_path, slot_path, slot,
+                   identity, label, args, token, began, began_wall):
+    limit = float(os.environ.get("ORCHESTRATE_CHECK_WAIT_SECONDS", "3600"))
+    while time.monotonic() - began < limit:
+        with (folder / "queue.lock").open("a+") as queue:
+            fcntl.flock(queue, fcntl.LOCK_EX)
+            if live_tickets(folder)[:1] == [ticket_path]:
+                try:
+                    fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    pass
+        time.sleep(0.05)
+    else:
+        return admission_timeout()
+    try:
+        unchanged = identity == checkout_identity(root, common, args)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"cannot revalidate verification inputs ({error}); check unjudged", file=sys.stderr)
+        return 75
+    if not unchanged:
+        print("checkout changed while waiting for verification; check unjudged", file=sys.stderr)
+        return 75
+    admitted = time.monotonic()
+    if admitted - began >= limit:
+        return admission_timeout()
+    data = {"token": token, "command": label, "asked_s": began_wall,
+            "admitted_s": time.time(), "waiting_s": admitted - began, "commit": identity[0],
+            "inputs": identity[1]}
+    slot.seek(0)
+    slot.truncate()
+    json.dump(data, slot)
+    slot.flush()
+    fcntl.flock(slot, fcntl.LOCK_SH)
+    os.environ.update(THRUM_VERIFICATION_FD=str(slot.fileno()), THRUM_VERIFICATION_TOKEN=token,
+                      THRUM_VERIFICATION_LEASE=str(slot_path))
+    os.set_inheritable(slot.fileno(), True)
+    ticket_path.unlink(missing_ok=True)
+    protocol("executing", began, admitted)
+    command = [str(root / "dev"), *args]
+    if os.environ.get("THRUM_MERGE_VERIFY") == "1":
+        result = subprocess.call(command, pass_fds=inherited_fds())
+    else:
+        import merge_check_archive
+        result = merge_check_archive.run(command, label=label)
+    data.update(finished_s=time.time(), execution_s=time.monotonic() - admitted,
+                elapsed_s=time.monotonic() - began, exit=result)
+    try:
+        with (common / "orchestrate" / "verification-admission.jsonl").open("a") as ledger:
+            ledger.write(json.dumps(data) + "\n")
+    except OSError as error:
+        print(f"could not record verification admission ({error})", file=sys.stderr)
+    return 128 - result if result < 0 else result
 
 
 if __name__ == "__main__":
