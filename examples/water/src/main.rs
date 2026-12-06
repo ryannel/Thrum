@@ -205,9 +205,7 @@ fn run_water(
 fn presentation(game: thrum_app::sky::SkyGame) -> thrum_app::sky::SkyGame {
     #[cfg(target_os = "macos")]
     if std::env::var("THRUM_WATER_PRESENTATION").as_deref() == Ok("recipe") {
-        return game
-            .with_recipe_temporal_sampling()
-            .with_apple_quality_governor();
+        return game.with_apple_quality_governor();
     }
     game
 }

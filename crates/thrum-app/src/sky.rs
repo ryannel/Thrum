@@ -84,6 +84,7 @@ use std::path::PathBuf;
 use thrum_render::{
     capabilities::DeviceCapabilities,
     runtime::{FrameConfig, FrameHost},
+    synthetic::Reconstruction,
 };
 
 /// Environment variable naming a PNG file: [`run`] renders one frame there without a window.
@@ -530,8 +531,7 @@ pub struct SkyScene {
     ground: bool,
     nightglow: bool,
     overlay_medium: Option<thrum_render::atmosphere::Aerosol>,
-    temporal_sampling: bool,
-    metalfx: bool,
+    reconstruction: Reconstruction,
     overlay: DisplayOverlay,
 }
 
@@ -591,14 +591,15 @@ impl SceneSource<SourceTick> for SkyScene {
         let view = camera
             .view(extent)?
             .with_history_epoch(self.sky.camera_epoch)
-            .with_temporal_inputs(self.sky.temporal_inputs || self.temporal_sampling);
-        let view = if self.metalfx {
-            view.with_metalfx().with_jitter_sequence(0, extent)
-        } else if self.temporal_sampling {
-            view.with_reconstruction(true)
-                .with_jitter_sequence(0, extent)
-        } else {
-            view
+            .with_temporal_inputs(
+                self.sky.temporal_inputs || self.reconstruction != Reconstruction::Off,
+            );
+        let view = match self.reconstruction {
+            Reconstruction::MetalFx => view.with_metalfx().with_jitter_sequence(0, extent),
+            Reconstruction::Taau => view
+                .with_reconstruction(true)
+                .with_jitter_sequence(0, extent),
+            Reconstruction::Off | Reconstruction::Reference => view,
         };
         let lighting = match lighting {
             Some(published) => published,
@@ -705,15 +706,20 @@ impl Error for ReloadError {
 type Reload = Box<dyn FnMut() -> Result<(), ReloadError>>;
 type ReloadReport = Box<dyn FnMut() -> Vec<Result<String, ReloadError>>>;
 
+#[derive(Clone, Copy)]
+enum SkySampling {
+    Spatial,
+    Taau,
+    Recipe { governor: bool },
+}
+
 /// A still scene under the sky, hosted by the app shell. See the [module](self) example.
 pub struct SkyGame {
     tick_duration: Option<Duration>,
     fixed_update: Option<FixedUpdate>,
     presentation_camera: Option<PresentationCamera>,
     meter_medium: Option<MeterMedium>,
-    temporal_sampling: bool,
-    recipe_temporal_sampling: bool,
-    apple_quality_governor: bool,
+    sampling: SkySampling,
     nightglow: bool,
     overlay: DisplayOverlay,
     sky_overlay: bool,
@@ -820,9 +826,7 @@ impl SkyGame {
             fixed_update: None,
             presentation_camera: None,
             meter_medium: None,
-            temporal_sampling: false,
-            recipe_temporal_sampling: false,
-            apple_quality_governor: false,
+            sampling: SkySampling::Spatial,
             nightglow: false,
             overlay: DisplayOverlay::Off,
             sky_overlay: false,
@@ -897,7 +901,11 @@ impl SkyGame {
     /// this scene is prepared. The default kit scene uses spatial sampling.
     #[must_use]
     pub fn with_temporal_sampling(mut self, enabled: bool) -> Self {
-        self.temporal_sampling = enabled;
+        self.sampling = if enabled {
+            SkySampling::Taau
+        } else {
+            SkySampling::Spatial
+        };
         self
     }
     /// Prepare jittered temporal reconstruction using MetalFX on the Apple tile
@@ -905,15 +913,14 @@ impl SkyGame {
     /// resolve through the renderer's prepared TAAU twin.
     #[must_use]
     pub fn with_recipe_temporal_sampling(mut self) -> Self {
-        self.temporal_sampling = true;
-        self.recipe_temporal_sampling = true;
+        self.sampling = SkySampling::Recipe { governor: false };
         self
     }
 
-    /// Enable the governor on the Apple recipe when preparing this scene.
+    /// Use recipe-selected reconstruction, with the governor enabled on Apple.
     #[must_use]
     pub fn with_apple_quality_governor(mut self) -> Self {
-        self.apple_quality_governor = true;
+        self.sampling = SkySampling::Recipe { governor: true };
         self
     }
 
@@ -1479,6 +1486,13 @@ impl SkyGame {
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
         scene.wetness.clone_from(&self.wetness);
         scene.sun_path = self.sun_path;
+        let apple = capabilities.recipe() == Ok(thrum_render::capabilities::Recipe::AppleTile);
+        let (reconstruction, governor) = match self.sampling {
+            SkySampling::Spatial => (Reconstruction::Off, false),
+            SkySampling::Recipe { .. } if !apple => (Reconstruction::Taau, false),
+            SkySampling::Taau => (Reconstruction::Taau, false),
+            SkySampling::Recipe { governor } => (Reconstruction::MetalFx, governor),
+        };
         let mut host = FrameHost::new(
             capabilities,
             queue,
@@ -1493,10 +1507,7 @@ impl SkyGame {
                 ground: self.ground.is_some(),
                 nightglow: self.nightglow,
                 overlay_medium: self.overlay_medium,
-                temporal_sampling: self.temporal_sampling,
-                metalfx: self.temporal_sampling
-                    && self.recipe_temporal_sampling
-                    && capabilities.recipe() == Ok(thrum_render::capabilities::Recipe::AppleTile),
+                reconstruction,
                 overlay: self.overlay,
             },
             scene,
@@ -1506,8 +1517,7 @@ impl SkyGame {
         if let Some(contribution) = self.contribution.take() {
             host.set_scene_contribution(contribution)?;
         }
-        if self.apple_quality_governor
-            && capabilities.recipe() == Ok(thrum_render::capabilities::Recipe::AppleTile)
+        if governor
             && !host.enable_governor(thrum_render::governor::DisplayRecord {
                 interval: Duration::from_secs_f64(1.0 / 60.0),
                 thermal: thrum_render::governor::ThermalState::Nominal,
