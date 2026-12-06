@@ -352,7 +352,8 @@ def command_display(path):
 def physical_refusals(output, lease_env):
     results = []
     for mode in ("extent", "output-scale", "output-scale-mode", "fullscreen-motion"):
-        for label, env in (("role-default", clean_env(ORCHESTRATE_ROLE="build")),
+        for label, env in (("clean", clean_env()),
+                           ("role-default", clean_env(ORCHESTRATE_ROLE="build")),
                            ("leased", lease_env),
                            ("leased-with-attended-flag", dict(lease_env, THRUM_BACKGROUND="0"))):
             path = output / f"refused-{mode}-{label}"
@@ -376,10 +377,15 @@ def standalone_mcp(output, observer, physical):
     workspace = sockets.Log(output / "standalone-mcp-workspace.jsonl")
     driver = output / "standalone-mcp-driver.log"
     env = clean_env(THRUM_WINDOW_REPORT=str(journal))
+    command = [sys.executable, ROOT / "scripts/sdk_mcp.py", "mac-metal", "--output"]
+    denied_output = output / "standalone-mcp-denied"
+    denied = subprocess.run([*command, denied_output], capture_output=True, text=True, timeout=30,
+                            env=dict(env, THRUM_BACKGROUND="0", THRUM_VIRTUAL_DISPLAY_FAULT="api"))
+    assert denied.returncode == 75 and not denied_output.exists() and not journal.exists(), denied
+    (output / "standalone-mcp-denied.log").write_text(denied.stderr)
     with process([observer, "observe", physical["index"]], workspace.path):
         await_observer(workspace)
-        with process([sys.executable, ROOT / "scripts/sdk_mcp.py", "mac-metal", "--output", sdk],
-                     driver, env=env) as run:
+        with process([*command, sdk], driver, env=env) as run:
             assert run.wait(timeout=1200) == 0, driver
         lease = command_display(driver)
         rows = sockets.Log(journal)
@@ -389,7 +395,8 @@ def standalone_mcp(output, observer, physical):
         check_no_activation(workspace, [games[0]["pid"]])
     pictures = json.loads((sdk / "pictures.json").read_text())
     assert len(pictures) >= 3 and all((sdk / item["image"]).stat().st_size for item in pictures)
-    return {"lease": lease, "window": games[0], "pictures": "standalone-mcp/pictures.json"}
+    return {"lease": lease, "window": games[0], "pictures": "standalone-mcp/pictures.json",
+            "attended_override_refused": "standalone-mcp-denied.log"}
 
 
 def launchers(stage, output, observer, physical):

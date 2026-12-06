@@ -277,7 +277,10 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     output = (args.output or EVIDENCE / args.target).resolve()
-    with background_launch.native_entry(existing=args.target != "mac-metal"):
+    native = args.target == "mac-metal"
+    # Native MCP launches are always accessory windows in the installed SDK.
+    # An inherited attended override must not leave those windows without a lease.
+    with background_launch.native_entry(existing=not native, force_background=native):
         run_target(args.target, output)
 
 

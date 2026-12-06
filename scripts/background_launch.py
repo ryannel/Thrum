@@ -53,7 +53,7 @@ def attended(base=None, *, built_in=False):
 def physical_panel(proof, base=None):
     """Admit an attended physical proof without changing an unattended request."""
     child = dict(os.environ if base is None else base)
-    if requested(child) or child.get(VIRTUAL_ID):
+    if child.get("THRUM_BACKGROUND") != "0" or child.get(VIRTUAL_ID):
         raise DisplayDeferred(
             f"{proof} requires an attended built-in display. "
             "Run outside the temporary display wrapper with THRUM_BACKGROUND=0."
@@ -183,13 +183,16 @@ class DisplayDeferred(Exception):
 
 
 @contextmanager
-def native_entry(*, existing=False):
+def native_entry(*, existing=False, force_background=False):
     """Scope an outer CLI; imported tooling can instead pass the child environment."""
-    if not requested(environment()) or sys.platform != "darwin" or existing or display_metadata():
+    base = environment()
+    if force_background:
+        base["THRUM_BACKGROUND"] = "1"
+    if not requested(base) or sys.platform != "darwin" or existing:
         yield
         return
     try:
-        with virtual_display() as (child, _):
+        with virtual_display(base) as (child, _):
             keys = ("THRUM_BACKGROUND", "THRUM_DISPLAY", VIRTUAL_ID)
             previous = {key: os.environ.get(key) for key in keys}
             os.environ.update({key: child[key] for key in keys})
