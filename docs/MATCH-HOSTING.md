@@ -6,7 +6,8 @@ with no matches or codes. The service holds neither seats nor saves.
 
 ## The operator's package
 
-Build the service part on Linux arm64 or amd64 with Rust, Python 3 and a Debian 12-compatible build system.
+Build the service part on Linux arm64 or amd64 with the stable Rust toolchain installed through rustup,
+Python 3 and a Debian 12-compatible build system.
 From an engine checkout, run
 `python3 scripts/package_match_hosting.py ./operator-package`. It builds the locked release binary and creates
 a new directory with this layout.
@@ -97,8 +98,20 @@ comma-separated. Leave optional settings unset when unused, including both setti
 | `THRUM_MATCH_PROXY_HEADER` | Unset | Header in which the trusted proxy writes its client's IP |
 
 Counts and deadlines must be positive. The service rejects durations whose whole seconds exceed 365 days.
-Rates are counted in one-minute windows and reset when the service restarts. A cap per address does not stop
-many addresses acting together. Hosts decide seats and rejoin grace independently of these bounds.
+Hosts decide seats and rejoin grace independently of these bounds.
+
+**Fixed rate-accounting bounds.** The service keeps two separate tables, one for creates and one for
+resolves that miss. Each holds up to **65,536 distinct client IP addresses**, independently of the
+configurable per-address allowances above. An address is first tracked when a request counts against it.
+Counts use one-minute windows per address, not one shared minute boundary. A create that passes the rate
+check counts even if the match is full or the host fails to start. A resolve counts only if it returns
+`no_such_match`.
+
+When a table is full, an address not already in that table gets `too_many_requests` even on its first
+request. Tracked addresses still use their own allowance. The service checks the resolve table before
+looking up the code, so a valid invite cannot bypass either cause of refusal. Increasing the per-address
+allowances does not increase either table's capacity. Expired entries free slots for new addresses when
+the table is swept on a request, at most once per minute. A restart clears both tables.
 
 ## Requests and refusals
 
@@ -116,7 +129,7 @@ A refusal is JSON of the form `{"reason":"busy"}`. Use the reason word, not the 
 | Reason | Request | Meaning |
 | --- | --- | --- |
 | `full` | Create | No place for another host on the machine. This is not a host's seat limit |
-| `too_many_requests` | Create, resolve | Create limit or wrong-code limit for this address |
+| `too_many_requests` | Create, resolve | The address reached its create or wrong-code allowance, or is not tracked and the corresponding rate table is full |
 | `host_did_not_start` | Create | The child did not report a usable ticket in time |
 | `other_build` | Create, resolve | Rule-set identity does not match |
 | `no_such_match` | Resolve | No live match for that code. Unknown and expired codes look the same |

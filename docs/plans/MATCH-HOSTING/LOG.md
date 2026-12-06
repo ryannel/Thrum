@@ -65,3 +65,8 @@
   authority digests per Mac and Chrome player, and the stopped reason for all three players on container
   stop. The [target record](../../../.orchestrate/evidence/MATCH-HOSTING/WP2/verification.md) separates
   the CPU and memory tripwire from correctness. No rented machine or other Linux architecture was tried.
+- 2026-12-06 WP2.3 review repair documents the fixed 65,536-address capacity of each rate table,
+  distinct from the per-address allowances. On Mac the production accounting admitted tracked clients
+  below their allowance, refused fresh addresses at capacity, and recovered space on expiry sweeps.
+  The Mac guide checks and loopback rate test passed. Service and container behavior are unchanged.
+  [Review repair evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP2/review-fix/guide-review.md).

@@ -173,8 +173,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/review-fix/guide-review.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md",
           "ask": "From the delivered guide, cite the settings or passages an operator would use. Which address counts in direct and proxied operation? How does the proxy establish that address, collect the head by its deadline and cap concurrent upstream requests per client before forwarding? How is that cap set relative to the service's per-client limit, and where does the service enforce its per-client and total limits? What does a configured cross-origin lobby show for a readable busy answer, an early refusal without origin permission and a refused preflight? What do connected players see on host exit, orderly service stop, abrupt service death on a bare machine and abrupt service death in the container?"
