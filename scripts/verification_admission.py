@@ -170,7 +170,26 @@ def cargo_tool_input(digest, base, search, value):
     fingerprint(digest, path, missing=True)
 
 
-def cargo_config_inputs(digest, path, search, *, missing=True, parents=()):
+def compiler_tool_inputs(digest, base, search, flags):
+    # A linker can also be selected by a rustc or rustdoc codegen option.
+    # Leave unrelated flags alone; their arguments are not executable names.
+    if isinstance(flags, str):
+        flags = flags.split()
+    if not isinstance(flags, list) or any(not isinstance(flag, str) for flag in flags):
+        raise ValueError("unverifiable Cargo compiler flags")
+    iterator = iter(flags)
+    for flag in iterator:
+        if flag == "-C":
+            option = next(iterator, "")
+        elif flag.startswith("-C"):
+            option = flag[2:]
+        else:
+            continue
+        if option.startswith("linker="):
+            cargo_tool_input(digest, base, search, option.removeprefix("linker="))
+
+
+def cargo_config_inputs(digest, root, path, search, *, missing=True, parents=()):
     raw = fingerprint(digest, path, missing=missing, capture=True)
     if raw is None:
         return
@@ -189,7 +208,7 @@ def cargo_config_inputs(digest, path, search, *, missing=True, parents=()):
         name, optional = (entry.get("path"), entry.get("optional", False)) if isinstance(entry, dict) else (entry, False)
         if not isinstance(name, str) or not isinstance(optional, bool):
             raise ValueError("unverifiable Cargo configuration include")
-        cargo_config_inputs(digest, path.parent / name, search, missing=optional,
+        cargo_config_inputs(digest, root, path.parent / name, search, missing=optional,
                             parents=(*parents, resolved))
     base = path.parent.parent
     build = config.get("build", {})
@@ -203,6 +222,8 @@ def cargo_config_inputs(digest, path, search, *, missing=True, parents=()):
             if key == "runner" and isinstance(value, str):
                 value = value.split()
             cargo_tool_input(digest, base, search, value)
+        for key in ("rustflags", "rustdocflags"):
+            compiler_tool_inputs(digest, root, search, table.get(key, []))
 
 
 def cargo_inputs(digest, root, names):
@@ -211,7 +232,7 @@ def cargo_inputs(digest, root, names):
     configs = {*(parent / name for parent in (root, *root.parents) for name in names),
                home / "config", home / "config.toml"}
     for path in sorted(configs):
-        cargo_config_inputs(digest, path, search)
+        cargo_config_inputs(digest, root, path, search)
     tools = {key.replace("-", "_").upper() for key in BUILD_TOOLS}
     for key, value in sorted(os.environ.items()):
         if (key in tools | {"CARGO", "RUSTFMT", "THRUM_PYTHON"}
@@ -219,6 +240,11 @@ def cargo_inputs(digest, root, names):
             cargo_tool_input(digest, root, search, value)
         elif key.startswith("CARGO_TARGET_") and key.endswith(("_LINKER", "_RUNNER")):
             cargo_tool_input(digest, root, search, value.split() if key.endswith("_RUNNER") else value)
+        elif key in ("CARGO_ENCODED_RUSTFLAGS", "CARGO_ENCODED_RUSTDOCFLAGS"):
+            compiler_tool_inputs(digest, root, search, value.split("\x1f"))
+        elif (key in ("RUSTFLAGS", "RUSTDOCFLAGS", "CARGO_BUILD_RUSTFLAGS", "CARGO_BUILD_RUSTDOCFLAGS")
+              or key.startswith("CARGO_TARGET_") and key.endswith(("_RUSTFLAGS", "_RUSTDOCFLAGS"))):
+            compiler_tool_inputs(digest, root, search, value)
 
 
 def checkout_identity(root, common, args):

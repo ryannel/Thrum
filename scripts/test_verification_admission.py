@@ -281,6 +281,16 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
                                   CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="./tmp/run-test")
         self.assert_queued_change(noise, b"rewritten output does not invalidate either snapshot", expected=0)
 
+    def test_queued_rustflags_can_select_a_linker_from_build_outputs(self):
+        (self.root / ".gitignore").write_text("/target/\n")
+        (self.root / "target").mkdir()
+        linker = self.root / "target/linker"
+        linker.write_text("fixture-linker")
+        self.git("add", ".gitignore")
+        self.program("event('begin')")
+        self.assert_queued_change(linker, b"changed encoded-flag tool",
+                                  CARGO_ENCODED_RUSTFLAGS="-C\x1flinker=./target/linker")
+
     def test_merge_base_moves_without_changing_caller_head(self):
         # The request sees HEAD as the base, then origin/main backs up one commit.
         self.program()
