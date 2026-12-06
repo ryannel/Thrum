@@ -1660,7 +1660,33 @@
     },
     "WP9": {
       "definitions": "3cba8cba11780b009953805711693e799ffd6095c4a5dae39a205332bc6b5e5c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d064616ff255cc010724f956c37f4126ed1aff66",
+          "review": ".orchestrate/evidence/PUDDLES/WP9-review.md",
+          "items": {
+            "WP9.1": "pass"
+          },
+          "summary": "WP9 passes. At the specified 0.7 m camera height, a raised wall gives both foreground puddles their mirror views as soon as matching opaque depth is available. Removing the hidden lake gives the same pair on the first submission, and lowering the wall gives one view to the exposed lake and one to the left puddle.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 135637,
+            "cached": 6624640,
+            "output": 17896,
+            "turns": 1
+          },
+          "at": "2026-12-06T23:53:26Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PUDDLES at .orchestrate/evidence/PUDDLES/design-review.md asked for changes, with its 1 Must Fix fi",
@@ -1692,6 +1718,13 @@
           "output": 72764,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d064616ff255cc010724f956c37f4126ed1aff66",
+        "review": ".orchestrate/evidence/PUDDLES/WP9-review.md",
+        "checked": "054c62cab877e45464cd4661c590b4619f3396bc",
+        "at": "2026-12-06T23:53:26Z"
       }
     }
   },

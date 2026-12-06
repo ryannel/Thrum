@@ -923,7 +923,7 @@
     {
       "id": "WP9",
       "name": "Two foreground puddles keep their mirror views when a wall hides a larger lake",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "A nearby puddle keeps the off-screen scenery that gives it depth in the wet yard. The submitted mirror planes distinguish the reflection sources even where the difference in the final image is faint.",
       "items": [
@@ -936,8 +936,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP9/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PUDDLES/WP9-review.md"
         }
       ],
       "failed_reviews": 0,
