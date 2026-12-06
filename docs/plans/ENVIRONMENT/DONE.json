@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22",
@@ -54,17 +54,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "Bring forward the low-Sun cloud shaping and lighting from CLOUDS WP39, then rerun the unchanged WP1 route on both targets.",
-        "work": {
-          "commit": "79aba7dc590303aac6f384c021cfa2e11bb830d8",
-          "branch": "build/environment-c6691ca5",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/ENVIRONMENT/WP1-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",

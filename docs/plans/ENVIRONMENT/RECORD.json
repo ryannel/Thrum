@@ -25,7 +25,7 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "280da0110c7d435eeb781452cde21edbfa56b01575d59344627ae0c037ed5b38",
+      "definitions": "7c810197bed1e8633892571f4692ad0394fa5188597ce63cd2b45b63b6bef92d",
       "reviews": [
         {
           "verdict": "fail",
@@ -80,8 +80,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: CLOUDS and ATMOSPHERE need to isolate the loss ",
-        "at": "2026-12-06T02:20:00Z"
+        "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: Bring forward the low-Sun cloud shaping and lig",
+        "at": "2026-12-06T07:59:14Z"
       }
     },
     "WP2": {
@@ -111,11 +111,15 @@
     {
       "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: CLOUDS and ATMOSPHERE need to isolate the loss of depth in shade and qualify the resulting shared lighting repair on Metal and Chrome. The builder's handoff, .orchestrate/evidence/ENVIRONMENT/WP1-handoff.md (in /Users/ryannel/Workspace/thrum-environment), says what is finished, what was tried and what to do first. Its work is on branch build/environment at 75093837d69c, which isn't merged; read it with `git show`.\n\nLead's direction, from the owner's standing decisions: the visual bar is a plausible look and speed at the level of shipped high-end games, judged as a whole scene from an inspection list. Reference images diagnose; they never gate. Proof stays proportional to risk. The handoff rejects the low-Sun bar partly because the heaped clouds and mist \"cannot separate the successive slopes as in the reference\". Judge whether WP1's open items (WP1.1, WP1.2) hold Environment to a reference match rather than to plausibility, and whether the shaded-depth finding is a real defect a player would see. Several authored-control experiments have failed on this cue. Choose one: rescope WP1's items to the plausible bar and let it finish; add a bounded dependency in the owning module (CLOUDS or ATMOSPHERE) with a clear done-when; or split the shaded-depth repair into a later work package so WP1 can close. Don't open an open-ended investigation. A plan you keep ends with `KEEP ENVIRONMENT WP1: builder: <where the plan provides it>`.\n",
       "at": "2026-12-06T02:20:00Z"
+    },
+    {
+      "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: Bring forward the low-Sun cloud shaping and lighting from CLOUDS WP39, then rerun the unchanged WP1 route on both targets. The builder's handoff, .orchestrate/evidence/ENVIRONMENT/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/environment-c6691ca5 at 79aba7dc5903, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ENVIRONMENT WP1: builder: <where the plan provides it>`.\n\nLead's direction: this is Environment WP1's third stop on the same low-Sun cloud cue, so no more Environment-side experiments on it. CLOUDS just gained WP41 (noon directional light and thin edges, moved ahead of WP38) and is building it now. Decide whether the low-Sun shaping and lighting Environment needs is inside WP41, needs a bounded slice of WP39 moved ahead too, or should be a new bounded Clouds work package. Then make Environment WP1 wait on exactly that, with a clear done-when, keeping the plausible whole-scene bar (references diagnose, never gate). Don't widen Environment WP1's items.\n\nA planner limited to ENVIRONMENT stopped. The end of its report:\nP41 and before WP38. WP41 qualifies two fair-weather noon views. The remaining failure appears during dusk on both targets, when the cloud underside forms repeated parallel bands and loses depth. WP39 can retain its full daylight-to-sunset replay and shared optical-path inspection. [CLOUDS plan](docs/plans/CLOUDS/PLAN.md) \u00b7 [Builder\u2019s handoff](.orchestrate/evidence/ENVIRONMENT/WP1-handoff.md)\n\n**WP42 is done when** CLOUDS delivers a playable renderer/profile checkpoint usable by the forest ground-medium path on Mac Metal and hardware Chrome WebGPU. On each target, watch adjacent actual dusk submissions from the frozen WP1 route at 1280\u00d7720 and recorded speed. The cloud, ground light and hollow mist must read as one plausible mountain evening at shipped-game quality. As the light falls, the thin fringe transmits light, the shaded body retains depth, and repeated parallel contours no longer flatten the bank. Use fixed ticks 225, 238, 246, 275 and 282 to locate a failure. Reference images serve only to diagnose it.\n\nThe project planner should add `CLOUDS:WP42` as ENVIRONMENT WP1\u2019s sole new dependency. Once it lands, the builder can integrate it at the retained `79aba7dc5903` checkpoint, rerun the same route on both targets and refresh the paired committed trace under the existing four items.\n\nI left the plan files untouched. Creating the producer package requires CLOUDS plan edits, which this ENVIRONMENT-only session assigns to the project planner.\n\nBLOCKED: needs CLOUDS's files",
+      "at": "2026-12-06T07:59:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T02:20:00Z"
+    "at": "2026-12-06T07:59:14Z"
   },
   "design_history": [
     {
