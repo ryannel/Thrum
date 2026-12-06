@@ -3049,7 +3049,7 @@
         {
           "verdict": "fail",
           "commit": "ebcb777d0801638feab704ddfdf3c2e8684ba9a3",
-          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review-1.md",
           "items": {
             "WP27.1": "pass",
             "WP27.2": "pass",
@@ -3082,6 +3082,43 @@
             "turns": 1
           },
           "at": "2026-12-06T17:58:22Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "e067b07f1fd7c3cd9da1aed6283cb25dbe130039",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md",
+          "items": {
+            "WP27.1": "pass",
+            "WP27.2": "pass",
+            "WP27.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Queued checks omit the runner invoked by /usr/bin/env",
+              "repeat": false
+            },
+            {
+              "name": "Queued checks omit the configuration selected by CLIPPY_CONF_DIR",
+              "repeat": false
+            }
+          ],
+          "summary": "WP27 fails because a queued Mac check can still pass after a change to the caller\u2019s Cargo runner or Clippy configuration. All three written items pass, and both Must Fix findings from the first review are resolved. The two new findings break the design requirement to return 75 before starting a check whose effective inputs changed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 84629,
+            "cached": 1559936,
+            "output": 8281,
+            "turns": 1
+          },
+          "at": "2026-12-06T23:48:35Z"
         }
       ],
       "authorised": {
