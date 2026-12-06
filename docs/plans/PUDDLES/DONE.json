@@ -789,9 +789,9 @@
     {
       "id": "WP7",
       "name": "A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "status": "in_progress",
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "diagnoses": 0,
       "depends_on": [
         "WATERS:WP10",
@@ -829,10 +829,10 @@
           "lock": "gpu",
           "ask": "Is the expected reflection worked out on the CPU from the scene's geometry, as part 7 of the design proof `revision_proof.py` does, which is in the module's evidence folder under `design-proof/`, without the lookup under test? Does the test show the mean-ground plane losing the foot? Was any mirror test of `WATERS` edited?",
           "target": "mac-metal",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-2/README.md",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
-          "builder_result": "pass"
+          "builder_result": "open"
         },
         {
           "id": "WP7.3",
@@ -923,15 +923,9 @@
       ],
       "findings": [
         {
-          "name": "A puddle hidden behind a ridge takes the visible puddle\u2019s mirror view",
+          "name": "A lake hidden behind a hollows ridge takes the visible puddle\u2019s mirror view",
           "item": "WP7.12",
-          "different": "The earlier failure counted dry sheltered film. This scene has two standing puddles, no film provider and an intervening ridge. A hidden water surface wins the area comparison.",
-          "repeat": false
-        },
-        {
-          "name": "Dry ground sets a served puddle\u2019s mirror plane below its water",
-          "item": "WP7.12",
-          "different": "The earlier dry paving won a different band and displaced the puddle from its slot. Here the puddle wins its slot, but the prepared index sets that band\u2019s plane to a dry shelf 49 mm lower.",
+          "different": "The repaired two-puddle case tests fine-bed occlusion for a hollows receiver. A lake in a separate basin takes the ordinary-body branch, which skips the intervening fine bed. The dry-shelf case concerns the plane height after a band wins.",
           "repeat": false
         }
       ]

@@ -1276,7 +1276,7 @@
         {
           "verdict": "fail",
           "commit": "f9656a8b5b4246bad34f9a9c11cb2da5cf3ce291",
-          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review-2.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "pass",
@@ -1321,6 +1321,49 @@
             "turns": 1
           },
           "at": "2026-12-06T05:07:10Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "2924ea6dffd0434e473a9a9c415a7746e96c9236",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.12": "fail",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "A lake hidden behind a hollows ridge takes the visible puddle\u2019s mirror view",
+              "item": "WP7.12",
+              "different": "The repaired two-puddle case tests fine-bed occlusion for a hollows receiver. A lake in a separate basin takes the ordinary-body branch, which skips the intervening fine bed. The dry-shelf case concerns the plane height after a band wins.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 passes ten of eleven items. The yard reflections, rain transitions and reconstructed motion pass on Metal and Chrome, and the two previously failing mirror fixtures now select the right planes. WP7.12 still fails when the yard meets another body. A lake completely hidden by the yard\u2019s raised ground can take the only mirror view from a visible puddle.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 200679,
+            "cached": 12633984,
+            "output": 32303,
+            "turns": 1
+          },
+          "at": "2026-12-06T11:38:27Z"
         }
       ],
       "authorised": {
