@@ -16,6 +16,9 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
         let game = scene
             .game
             .with_recipe_temporal_sampling()
+            // These raster samples locate the former ribbon from the
+            // channel's offshore-facing view, not the finished island shot.
+            .with_presentation_camera(|_| channel::VIEWS[3])
             .with_contribution(Box::new(depth.contribution(extent)), || {
                 ContentStatus::Drawn(1)
             });
@@ -26,7 +29,7 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
         let mut view = support::Fixture::prepare((device, queue, caps), extent, game, scene.report);
         assert_eq!(view.host.reconstruction(), Reconstruction::MetalFx);
         view.warm_cooked();
-        view.parameters(r#"{"camera.channel":2,"sun.elevation":6,"sea.stage":0.45}"#);
+        view.parameters(r#"{"sun.elevation":6,"sea.stage":0.45}"#);
         for time in [10.0, 11.0] {
             view.frame_without_timings(time);
         }
