@@ -141,6 +141,12 @@ fi
                           f"merge capacity {directory}")
 
     def test_detached_worker_keeps_cache_checkout_after_driver_loss(self):
+        self.check_detached_worker(driver_survives=False)
+
+    def test_cache_maintenance_leaves_a_surviving_worker_alone(self):
+        self.check_detached_worker(driver_survives=True)
+
+    def check_detached_worker(self, *, driver_survives):
         scratch = self.root.parent
         worker, driver, release, events = (scratch / name for name in ("worker", "driver", "release", "events"))
         worker.write_text("""import json, os, time
@@ -154,19 +160,27 @@ while not Path(os.environ["FIXTURE_RELEASE"]).exists():
 mark("worker-exit")
 """)
         driver.write_text("""import os, signal, subprocess, sys
+from pathlib import Path
 fd = int(os.environ["THRUM_MERGE_CACHE_FD"])
 assert os.path.samestat(os.fstat(fd), os.stat(os.environ["THRUM_MERGE_CACHE_LEASE"]))
 subprocess.Popen([sys.executable, os.environ["FIXTURE_CACHE_WORKER"]], pass_fds=(fd,),
                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+Path("worker-checkout-state").write_text("held")
+if os.environ.get("FIXTURE_CACHE_DRIVER_SURVIVES"):
+ raise SystemExit(37)
 os.kill(os.getppid(), signal.SIGKILL)
 """)
         first = subprocess.Popen(self.check_command(), cwd=self.root, env=self.env | {
             "FIXTURE_CACHE_DRIVER": str(driver), "FIXTURE_CACHE_WORKER": str(worker),
             "FIXTURE_PYTHON": sys.executable, "FIXTURE_RELEASE": str(release), "FIXTURE_EVENTS": str(events),
+            "FIXTURE_CACHE_DRIVER_SURVIVES": "1" if driver_survives else "",
         }, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             stdout, stderr = first.communicate(timeout=FIXTURE_TIMEOUT)
-            self.assertEqual(-signal.SIGKILL, first.returncode, stdout + stderr)
+            self.assertEqual(37 if driver_survives else -signal.SIGKILL, first.returncode, stdout + stderr)
+            if driver_survives:
+                self.assertIn("maintenance deferred to the next run (busy)", stdout)
+            self.assertEqual("held", (self.checkout / "worker-checkout-state").read_text())
             limit = time.monotonic() + FIXTURE_TIMEOUT
             while not events.exists():
                 self.assertLess(time.monotonic(), limit)
@@ -175,6 +189,7 @@ os.kill(os.getppid(), signal.SIGKILL)
             self.git("commit", "-qam", "contender")
             self.assert_check(self.run_check(), 0, "(busy)", f"check cwd={self.root}")
             self.assertEqual(self.git("rev-parse", "HEAD", root=self.checkout), self.base)
+            self.assertEqual("held", (self.checkout / "worker-checkout-state").read_text())
             during = [json.loads(row) for row in events.read_text().splitlines()]
             self.assertEqual([row[0] for row in during], ["worker-start"])
             self.assertEqual(Path(during[0][3]), self.checkout)
@@ -189,10 +204,12 @@ os.kill(os.getppid(), signal.SIGKILL)
                         time.sleep(.01)
             reused = self.run_check()
             self.assert_check(reused, 0, "reset (interrupted check or maintenance)", f"check cwd={self.checkout}")
+            self.assertFalse((self.checkout / "worker-checkout-state").exists())
             self.assertEqual(self.git("rev-parse", "HEAD", root=self.checkout), self.git("rev-parse", "HEAD"))
             final = [json.loads(row) for row in events.read_text().splitlines()]
             self.assertEqual([row[0] for row in final], ["worker-start", "worker-exit"])
-            print(f"cache checkout driver loss: {final}, reset completed at {time.monotonic()}", flush=True)
+            scenario = "check exits with live worker" if driver_survives else "driver loss"
+            print(f"cache checkout {scenario}: {final}, reset completed at {time.monotonic()}", flush=True)
         finally:
             release.touch()
             if first.poll() is None:

@@ -494,6 +494,19 @@ def finish(cache, checkout, incomplete, lease):
         say(f"maintenance deferred to the next run ({error})")
 
 
+def cache_lease(cache):
+    fd = os.open(cache / "lock", os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)
+    lease = os.fdopen(fd, "r+b")
+    try:
+        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        lease.close()
+        if isinstance(error, BlockingIOError):
+            raise Unavailable("busy") from error
+        raise
+    return lease
+
+
 def cached_check(root, env, common):
     check_environment(root, env)
     env = capacity_environment(common, env)
@@ -507,19 +520,15 @@ def cached_check(root, env, common):
         real_directory(directory)
         directory.mkdir(exist_ok=True)
 
-    fd = os.open(cache / "lock", os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)
-    with os.fdopen(fd, "r+b") as lease:
-        try:
-            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise Unavailable("busy") from error
+    with cache_lease(cache) as lease:
         lease_fds = (lease.fileno(), *verification_admission.inherited_fds())
         base = prepare_checkout(root, checkout, common, commit, lease_fds)
         incomplete = cache / "incomplete"
         if incomplete.exists():
             reset(checkout, "interrupted check or maintenance")
             incomplete.unlink()
-        incomplete.touch()
+        epoch = os.urandom(16).hex()
+        incomplete.write_text(epoch)
         try:
             retained, free = admit_space(cache, checkout)
         except Unavailable:
@@ -542,8 +551,17 @@ def cached_check(root, env, common):
             return 1
         if status < 0:
             return 128 - status
-        finish(cache, checkout, incomplete, lease_fds)
-        return status
+    # The driver no longer holds its descriptor. If a surviving worker still
+    # has the old open file description, a fresh exclusive lease is impossible.
+    # A contender can also win this handoff. Its epoch then owns maintenance.
+    try:
+        with cache_lease(cache) as maintenance:
+            if incomplete.is_file() and incomplete.read_text() == epoch:
+                finish(cache, checkout, incomplete,
+                       (maintenance.fileno(), *verification_admission.inherited_fds()))
+    except (OSError, Unavailable, ValueError) as error:
+        say(f"maintenance deferred to the next run ({error})")
+    return status
 
 
 def capacity_environment(common, env):
