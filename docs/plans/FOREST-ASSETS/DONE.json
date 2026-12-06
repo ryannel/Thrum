@@ -142,8 +142,8 @@
           "statement": "The staged plant family retains its character from the understory at walking distance to the relit spruce and fir crowns seen from above.",
           "target": "mac-metal",
           "inspect": "Run the staged family on Mac and inspect T2 fixed and realtime views at normal viewing size. 1. At walking distance, do the trees and selected understory read together as a layered forest? 2. From below and alongside, do the spruce and fir leaders, branch gaps and tips distinguish them from each other and the rejected library crown? 3. Against the skyline and looking down from the overlook, select full geometry, reduced geometry and the baked view at equal projected size. Does each preserve the chosen crown's outline and gaps? 4. In each fixed view, move the Sun to the opposite side. Does the lit side of the baked crown shift with the full crown while its form holds?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP2/repair/mac-metal/index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md"
         },
@@ -152,8 +152,8 @@
           "statement": "The staged plant family retains its character from the understory at walking distance to the relit spruce and fir crowns seen from above.",
           "target": "chrome-webgpu",
           "inspect": "Run the staged family on hardware Chrome and inspect T2 fixed and realtime views at normal viewing size. 1. At walking distance, do the trees and selected understory read together as a layered forest? 2. From below and alongside, do the spruce and fir leaders, branch gaps and tips distinguish them from each other and the rejected library crown? 3. Against the skyline and looking down from the overlook, select full geometry, reduced geometry and the baked view at equal projected size. Does each preserve the chosen crown's outline and gaps? 4. In each fixed view, move the Sun to the opposite side. Does the lit side of the baked crown shift with the full crown while its form holds?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP2/repair/chrome-webgpu/index.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md"
         },
@@ -163,7 +163,7 @@
           "target": "mac-metal",
           "ask": "Trace the old and selected pins, licences and restored masters through the Blender recipe and cook. Do the full and reduced crowns, understory, paired masks, two atlases and view table match each target's family pins? On the reordered cooked mesh, sample the root, stem and two identified branch tips through their UV0 addresses. Do the values reproduce the authored sway and distinct tip weights? For the side and overhead tiles, decode a covered bough texel using the recorded frame and depth range. Does it land on the visible bough with its outward normal, with zero coverage in the marked gap where the master shows sky?",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP2/restore/index.md",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP2/repair/restore/index.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md"
         }

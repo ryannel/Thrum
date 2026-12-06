@@ -52,3 +52,11 @@
 
 - 2026-12-06 WP5 takes the shallow shoulder fir found in VEGETATION’s backlit grove through a walking audition and strict restore on both targets. WP2 keeps its skyline and overlook delivery. [Builder handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md)
 - 2026-12-07 WP5 selected a fork whose near and far limbs project across the same flank. In the unchanged grove, the nearer curtain crosses the next rank during the turn and leaves uneven openings above and below the lower bough at the hold. The builder and a fresh reader passed the walking-distance checklist on Metal and hardware Chrome. Both strict restores matched the exact T2 publication, with the WP4 spruce unchanged and the two sampled tip weights matched. No frame-budget claim. [T2 takes](../../../.orchestrate/evidence/FOREST-ASSETS/WP5/fourth/inspection.md) · [Strict restore](../../../.orchestrate/evidence/FOREST-ASSETS/WP5/fourth/restore-trace.md)
+- 2026-12-06 WP2 review repair. The old needle thinning broke the shoulder fir's projecting
+  fork under both Sun positions. The new recipe keeps the longest and widest-separated
+  blades where their attachments and tips are already close, preserving each blade's UV0 and shape.
+  The fir fork and its notch read in new Mac Metal and hardware Chrome captures. Projected coverage
+  in the reported patch returned from 18% to 63%, and the worst local loss fell at all twelve
+  sampled crown and camera combinations. Both strict restores matched the selected pins and the
+  full capture store. Only the two reduced needle mesh products changed.
+  [Repair, target captures and clean restores](../../../.orchestrate/evidence/FOREST-ASSETS/WP2/repair/index.md)
