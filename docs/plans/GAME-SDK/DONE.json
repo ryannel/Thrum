@@ -1584,7 +1584,7 @@
           "check": "python3 scripts/sdk_crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/template-proof.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-template/proof.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
