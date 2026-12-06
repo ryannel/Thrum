@@ -52,3 +52,6 @@
   streams. Regular-file, delayed-reader and permanently paused-reader tests passed on Mac, and all
   seven item checks were refreshed on Mac and Chrome.
   [Review repair and target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget.md).
+- 2026-12-06 Owner in chat: "On match hosting let's use Google cloud, but I think we should park this one. Let's do as much locally as possible but not get anything actually setup on a hosting platform."
+  This resolves the provider question. WP6 proves the operator’s proxy locally and WP7 exercises a Compute Engine stand-in.
+  WP3 stays local behind GAME-SDK WP26 and WP27. WP4 and WP5 are parked for Google Cloud setup, spending and deployment.

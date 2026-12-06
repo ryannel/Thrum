@@ -13,10 +13,8 @@ on 2 December 2026, in its `ENGINE-FEEDBACK.md` at its commit `78d7bf6`, which
 [the SDK's design](../GAME-SDK/DESIGN.md#what-the-first-outside-game-asked-for) carries whole. This module
 answers the sixth, with the part of the fourth that needs a service:
 
-> **R6. Hosting a game's matches.** `thrum serve` (R2) packages the game's headless host as a container or
-> binary for a cloud service (for example Fly.io Machines, Hetzner or Edgegap), with a small lobby that hands
-> out invite codes and starts a host per match near the players, and certificate handling for Chrome's
-> WebTransport; plus the static web export (R2) for hosting the Chrome build.
+R6 calls for a packaged headless host, a lobby that gives friends an invite code, a host started near the
+players, Chrome certificate handling and a static web export. The owner selected Google Cloud on 6 December.
 
 > **R4.** … join by invite code and rejoin after a drop. The owner wants the game hosted so friends can play
 > over the internet (2 Dec: "let's get this hosted").
@@ -32,9 +30,10 @@ where that host is. `TRANSPORT`'s plan says so: "A short code a player could typ
 which is not built." That program, how it is run on a rented machine, and the proof that a host on Linux steps
 what its players step, are this module.
 
-**When it is built.** WP0 can proceed after design review to repair the test fixture on main. The owner
-has put feature work (WP1 through WP5) on hold. Only the owner can release it. After release, V1 work
-packages retain priority for builders.
+**When it is built.** The owner’s 6 December decision releases local work up to the hosted edge.
+Use this Mac, its Linux containers or VMs, and a local stand-in for Google Cloud. WP4 (the first public
+machine) and WP5 (regional hosts allocated on Google Cloud) are parked until the owner un-parks each.
+V1 work packages retain priority for builders.
 
 ## Purpose and scope
 
@@ -49,17 +48,17 @@ host in the form the service starts. A person who runs the service for their gam
 **What exists.** A host with no window (`SESSION`), which makes a key and a certificate when it starts and
 prints a ticket: its address and the certificate's SHA-256. Clients on the three targets that connect only to
 the host a ticket's hash names, in Chrome through `serverCertificateHashes` (`TRANSPORT`). A slot that stays a
-returning player's for the match's grace period (`SESSION`). No program that starts hosts, no code shorter than
-a ticket, no build of a host for Linux that has been run, and no recipe to run any of it on another machine.
+returning player's for the match's grace period (`SESSION`). WP1 delivered the match service, local child launcher and
+invite codes. WP2 covers the Linux package.
 
-**Commissioned.** The six mechanisms below: the match service, the launch contract, the invite code, the
-re-addressed ticket, the limits, and the recipe with the operator's package, with a host proved on Linux.
+**Commissioned.** On one machine the service uses mechanisms 1 through 6: the match service, the launch contract, the invite code, the
+re-addressed ticket, the limits, and the recipe with the operator's package, with a host proved on Linux. Mechanism 7 extends the launcher to a local stand-in for Google Cloud.
 
 **Not built.** Matching strangers by skill or by region: a code names one match and that is all. Accounts,
 friends lists, presence and chat. A relay for players who cannot reach a host directly: a host has a public
 address. Host migration: a match still ends with its host
-([the SDK's entry](../GAME-SDK/DESIGN.md#smaller-entries)). Anti-cheat. Persistence: the service keeps nothing
-on disk, and its matches end with it. A saved run carried from one hosted match to a later one: a host the
+([the SDK's entry](../GAME-SDK/DESIGN.md#smaller-entries)). Anti-cheat. Persistence of a game across host exits. The single-machine launcher keeps nothing
+on disk and its matches end with the service. A saved run carried from one hosted match to a later one: a host the
 service starts [begins with no save and leaves none](#2-the-launch-contract), and friends who continue a
 run host it by hand, as [the SDK's lobby](../GAME-SDK/DESIGN.md#11-multiplayer-an-opt-in-over-input-only-networking)
 already lets them. A choice of seats for one match: a game's seats are its own line, built
@@ -67,9 +66,10 @@ into its host. Voice. A dashboard. Typing a code into the game, which waits for
 the interface's text field ([the SDK's entry](../GAME-SDK/DESIGN.md#text-fields-lists-and-more-controls)).
 
 **Limits carried from the vision and scope document.** Spending, publishing and deploying are the owner's
-(the settings' `Human decides`). So nothing here rents a machine, registers a name or puts a service on the
-internet: WP1 and WP2 run on this Mac, and the work package that deploys is planned as the owner's step. No
-GPL or share-alike code or data comes in. The simulator proves function, never speed.
+(the settings' `Human decides`). Local work needs no Google Cloud account, credentials or resources.
+Creating a project, enabling services, registering a name, renting or deploying on any hosting platform,
+and any spending belong to parked WP4 and WP5.
+No GPL or share-alike code or data comes in. The simulator proves function, never speed.
 
 ## What a player and an operator must be able to do
 
@@ -81,7 +81,7 @@ Each behaviour has its range, and the wrong substitute that would look right.
 | **H2 Join by code.** A code gives its match's ticket, and only that match's | Codes for live, ended and never-issued matches; a code in another letter case or with a mistyped look-alike character; a game built from other rules | A code that is the ticket shortened by an encoding, which still carries an address. Rejected because a code must work after the service moves a host's address behind another. A code checked only by lookup in a list a client could enumerate. Rejected by the limit on wrong guesses |
 | **H3 The right host or none.** A player who joins by code is connected to the host that code's match started, checked by its certificate's hash | A host reached at another address than the one it bound; a second host on the same machine; a stranger's host answering on the port | Trust in the address alone. Rejected by a ticket whose hash is another host's, which every client must refuse |
 | **H4 Back after a drop.** A player whose link drops, or whose page reloads, returns to their seat within the match's grace period | A drop of a few seconds; a reload of the page's tab in Chrome; a drop by the only player connected, with an empty time shorter than the grace; the same code used again while the match lives | A new seat for the returning player. Rejected by the seat's number before and after, and by the client's own row that says the token it kept was used and matched. A host that counts itself empty while a seat is still kept for someone away. Rejected by the lone player's return. Rejoining is `SESSION`'s token, which this module must not get in the way of: resolving a live code again always gives the same ticket |
-| **H5 It cleans up.** A host that ends frees its code and its port, a host nobody is in ends, and no host outlives its service | A match that ends; a host that crashes; a host nobody ever joins; the service stopped with matches running; the service killed with a match occupied; a service started again while an old host still holds a port | Ports and processes that pile up until the machine is full. Rejected by counting processes and ports after each case. A new service that counts from zero beside hosts an old one left. Rejected by the port it finds held. A host that falls over on the first line it cannot write once its service has died, so its players see a lost link and no reason. Rejected by what a connected player is told after the service is killed |
+| **H5 The single-machine launcher cleans up.** A host that ends frees its code and its port, a host nobody is in ends, and no host outlives its service | A match that ends; a host that crashes; a host nobody ever joins; the service stopped with matches running; the service killed with a match occupied; a service started again while an old host still holds a port | Ports and processes that pile up until the machine is full. Rejected by counting processes and ports after each case. A new service that counts from zero beside hosts an old one left. Rejected by the port it finds held. A host that falls over on the first line it cannot write once its service has died, so its players see a lost link and no reason. Rejected by what a connected player is told after the service is killed |
 | **H6 A stranger cannot spend the machine.** Whatever is asked of the service, it runs no more than its configured matches and answers no more than its configured rate | Requests to start matches without end, two at once for the last place included; guesses at codes; a request body of any size; a slow request, and as many slow requests at once as one client can open, directly or through the operator's proxy; a request that names another address as its own; a page from another origin that asks while the service is busy | No bound, or a bound on one of them. Rejected by a named refusal at each bound, and by a reviewer's account of what each bound covers. A count kept against an address the asker chose. Rejected by the header ignored from any connection but the operator's proxy. A count of unfinished requests kept against the proxy alone, behind which one client fills the service. Rejected by a second client's ticket while the first client's allowance is in use and its excess requests are still at the proxy |
 | **H7 The same game on Linux.** A host built for Linux steps the world its Mac, Chrome and simulator players step | The rules profile's conformance vectors; every fold and checkpoint `SIM-2D` retains, the reference crowd of 10,000 over its 36,000 ticks among them; `SIM-3D`'s vectors and walk; a match of a Linux host with a Mac and a Chrome player | Digests compared between a client and the host it joined, on one architecture. Rejected by the retained Mac values, which the Linux run must give |
 | **H8 One recipe.** An operator brings the service and its hosts up on a Linux machine from one file, and reads how in one guide | The recipe run in a container on this Mac, standing in for a rented machine, from [the operator's package](#6-the-recipe-the-operators-package-and-a-host-on-linux) copied to a folder outside the engine's checkout | A recipe that builds from the engine's checkout, or a guide that names commands from it. Rejected by running the recipe from a folder that holds only the package: this module's part, and a host in the place a game's exported host takes |
@@ -111,7 +111,7 @@ seat count, the service gives a host none, and "full" from the service means onl
 place for another match. A lobby learns a match is full from the host it tried to join, as it does with no
 service.
 
-The service holds its matches in memory: for each, the code, the ticket, the rule-set identity the creator
+With the single-machine launcher the service holds its matches in memory: for each, the code, the ticket, the rule-set identity the creator
 gave, the host's process and port, and when it started. It keeps nothing on disk, and holds no player's name,
 address or token. It never touches a match's traffic: players talk to the host directly, so a slow or busy
 service slows only starting and finding matches. A service that stops takes its matches with it, and tells
@@ -121,8 +121,7 @@ It is a crate of its own with a binary, registered in `.config/architecture.toml
 no renderer, no window and no part of a game. Its HTTP stack is the builder's choice among what the workspace
 already holds; a new outside dependency is registered at an exact version with its reason.
 
-**The service speaks HTTP and leaves TLS to what stands in front of it**: the rented machine's proxy or the
-provider's edge. It needs no certificate of its own. A browser page reaches it from another origin, so it
+**The service speaks HTTP and leaves TLS to what stands in front of it**: the operator’s HTTPS proxy locally or on Google Cloud. It needs no certificate of its own. A browser page reaches it from another origin, so it
 answers the browser's cross-origin preflight for the origins the operator configures, and for no others.
 
 **What a page from another origin can read.** A browser lets a page read an answer only when the answer
@@ -146,8 +145,7 @@ module's proofs. A stand-in program is used only where a proof needs a host that
 
 **What the service gives.** It starts a host as a child process through a **launcher**. The one built here
 runs the host's command on the service's own machine: a program and any fixed arguments, which the operator
-configures. A launcher that asks a provider for a machine near the players is
-[a later work package](#the-work-packages), and plugs in here without changing a request. The launcher sets
+configures. The [Google Cloud launcher](#7-the-google-cloud-launcher-on-this-mac) plugs in here. Both launchers use the same public requests and host contract. The launcher sets
 three values in the host's environment, and their presence is what tells a host it was started under the
 contract:
 
@@ -221,9 +219,7 @@ rule covers both ways, because closing a pipe is what the operating system does 
 
 A host that hangs and ignores the stop is killed by a living service. If its service was killed too, the
 container ends it with everything else. On a bare machine it stays until the operator ends it, and its port
-keeps it counted. Matches that carry on while their service
-restarts come with the provider's launcher of [WP5](#the-work-packages), where the provider keeps the record
-of what is running. They are not built here.
+keeps it counted. With the Google Cloud launcher, an independent supervisor holds the host’s input during a service restart. WP7 proves that lifecycle on this Mac.
 
 ### 3. The invite code
 
@@ -349,7 +345,7 @@ the Mac, in Chrome and on the simulator, by its exactly rounded operations
 
 A difference stops this module and goes to `SIM-2D`'s log as a fault in the profile, since a host that steps
 another world repairs its players for ever. WP2 proves the architecture of the container this Mac runs. A
-rented machine of another architecture runs the same two commands first, as the opening step of WP4.
+Google Cloud machine runs the same two commands on its architecture first in parked WP4.
 
 **The guide** for an operator is one page, `docs/MATCH-HOSTING.md`: what the package holds and where a game's
 host goes, running the service beside a host on one machine, the recipe, the three requests with their
@@ -360,6 +356,41 @@ It distinguishes a readable refusal from the lobby's retry message and gives the
 ending, an orderly service stop, a bare-machine service kill and a container kill.
 It links to nothing under `docs/plans` or `docs/design`.
 
+### 7. The Google Cloud launcher on this Mac
+
+The player still sends only a rule-set identity. Placement uses the creator as the representative of the group
+at create time. The operator maps the client address established by mechanism 5 to a configured zone, with a
+default zone for an unmapped address. Two fixture localities can therefore exercise different placement
+decisions on this Mac. Round-trip time and reachability from other networks need the hosted run.
+
+The launcher reserves one place before requesting an instance in the chosen zone. Google Cloud Compute
+Engine models instance creation and deletion as zonal operations. Retry an uncertain allocation with the same
+instance name and request ID. Keep its place reserved until the outcome and any cleanup are known. Poll an
+outstanding operation within the configured start wait. On expiry refuse the create and reconcile the
+allocation. Operation completion and host readiness are separate events.
+[Compute Engine insert](https://docs.cloud.google.com/compute/docs/reference/rest/v1/instances/insert) ·
+[zonal operation](https://docs.cloud.google.com/compute/docs/reference/rest/v1/zoneOperations/get).
+
+An independent supervisor on the instance starts the game under mechanism 2, owns its standard input, drains
+its output and makes its first report available privately to the launcher. Instance inspection supplies the
+reachable address. Before answering create, the service checks the reported rule set and re-addresses the
+ticket with its hash intact. Players then talk directly to that host.
+
+In this mode the service owns a private, restartable directory of launch reservations and live invite
+mappings. Record the reservation and stable instance identity before requesting a host and the checked
+ticket before giving out the code. Google Cloud’s instance inventory and the supervisor’s host report tell
+the service which entries still live. On restart it reconciles them before admitting new creates. A live
+match retains its code and counts against capacity. A dead host retires its code, and its allocated place
+is reusable after the instance is released. The directory holds no game saves, seat tokens or private
+certificate keys. A service restart leaves the supervisor running. The host still enforces the empty and
+longest times. The independent supervisor handles a host that ignores its stop.
+
+WP7 runs the adapter against a loopback Compute Engine stand-in using fixture project and zone identifiers.
+The stand-in answers instance and operation requests and runs the supervisor and proof host locally.
+The adapter receives only a local endpoint in this work package. Live authentication, instance setup,
+public UDP and regional reachability are qualified only in parked WP5. Allocation and reconciliation run
+on create, host exit and service recovery, outside the simulation tick.
+
 ## The system as it runs
 
 ### State and owners
@@ -368,7 +399,7 @@ It links to nothing under `docs/plans` or `docs/design`.
 |---|---|---|
 | The match, its roster, its tokens and grace period | `SESSION`, inside each host | None. It starts the process and reads one line from it |
 | The host's key and certificate, the ticket's form and what a client checks | `TRANSPORT` | Re-addresses a ticket, through the addition of mechanism 4 |
-| Which matches are running: code, ticket, identity, process, port, start time | **The match service**, in memory | The one authority. Gone when the service ends, as its matches are |
+| Which matches are running: code, ticket, identity, process, port, start time | **The match service** | In memory for child hosts. With the Google Cloud launcher its private directory survives a service restart and is reconciled with instance and host liveness |
 | How many seats a match has, and who is admitted to one | `GAME-SDK`, in the game's host, over `SESSION`'s slots | None. The service is told no seat count and passes none |
 | Whether a host is empty | The host, from `SESSION`'s roster: no player connected and none away inside the grace | Gives the empty time and the longest time, and reads the host's exit |
 | The service's bounds | The match service, in memory | Counts direct and forwarded requests. Its counts reset on restart |
@@ -445,13 +476,12 @@ an operator can size a machine from. Nothing here is a budget.
    passes only with the Chrome page joined to the host inside the container through the published port, and
    seeing its match end when the container stops. A host run outside the container proves neither, and earns
    nothing. If Docker's networking on this Mac stands in the way, the builder writes the trace in the log and
-   ends `BLOCKED`, and a planner moves the Chrome part of the item, whole, to the work package that will
-   prove it, which is WP4's rented machine. Until then it stays due and is recorded nowhere as proved.
+   ends `BLOCKED`. A planner checks whether the same container and published-port route can be exercised
+   in a local Linux VM. A proof that genuinely needs the public machine stays due in parked WP4.
 3. **An open service is abused.** The bounds of mechanism 5 cap the damage at the operator's configured
    matches, and the reviewer's question in WP1 asks what each bound leaves uncovered. Accounts are the answer
    if the bounds prove too coarse, and are not planned.
-4. **A provider that gives no public UDP port for each host.** The launcher is the seam for it, and the
-   provider is the owner's choice, so that work package is planned after the choice.
+4. **Google Cloud public UDP reachability.** A loopback host proves ticket pinning and launcher behaviour. Only parked WP4 and WP5 can establish that friends on other networks reach the advertised Google Cloud endpoint.
 
 ## Proof
 
@@ -468,22 +498,25 @@ an operator can size a machine from. Nothing here is a budget.
   a busy service, reads no word, and joins on its next try.
 - **Linux**: the retained values, then a match of a Linux host with Mac and Chrome players, run from the
   operator's package in a folder outside the checkout.
+- **Local Google Cloud launcher**: the adapter’s requests and refusals against the stand-in, then the original invite, pinned ticket, live client and released allocation across a service restart.
 - **The stranger**: a reviewer's question on what each bound covers, in WP1.
 - **Cost**: tripwire records.
 
 ## The work packages
 
-[The plan](PLAN.md) lists the test-fixture repair ahead of the five feature work packages.
-[The done-when file](DONE.json) holds the items for WP0, WP1 and WP2.
+[The plan](PLAN.md) gives the build order. [The done-when file](DONE.json) holds the local checks and the
+owner’s parking decision for both hosted work packages.
 
 | Work package | Builds | Waits for |
 |---|---|---|
 | WP0 | A fresh run folder for each match test, including when a previous run left the first candidate occupied | Design review only |
 | WP1 | Mechanisms 1 to 5 on this Mac: the service, the launcher that runs hosts beside it, codes, the re-addressed ticket and the bounds, with the engine's proof host started under the launch contract | `SESSION:WP7` and `TRANSPORT:WP2`, both Done |
 | WP2 | Mechanism 6: the profile proved on Linux, the operator's package with the proof host in the game's place, the image and the recipe run from a copy of it, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
-| WP3 | An SDK game end to end under the recipe: its exported host started by the service, its exported website joined by the invite link its lobby copies, and two matches of it that save to one slot name and share nothing | `GAME-SDK`'s hosted-play and export work packages |
-| WP4 | The recipe on a rented machine, behind the proxy that serves HTTPS for it, with friends on other networks in one match, using the guide's proxy settings. Repeat WP1.2's two admission cases through that proxy. Verify the friend's ticket arrives while the first client's allowance is in use and its excess requests are still being handled locally. Record the peak upstream count for that client and the service's busy refusal when admitted requests from distinct clients fill the total. It opens with the conformance runs on that machine's architecture. **The owner's step**: it needs the owner's choice of provider, an account, payment and a name | WP3, and the owner |
-| WP5 | A launcher that asks a provider for a host near the players, with matches that carry on while the service restarts | WP4, and the provider the owner chose |
+| WP6 | Run the guide’s HTTPS proxy against the local Linux recipe and prove its admission behaviour | WP2 |
+| WP7 | Place a host and recover a live invite across a service restart using the Google Cloud stand-in | WP1’s launch contract and proof host, available locally |
+| WP3 | Run an SDK game locally under the recipe. A friend follows the exported website’s invite link to its exported host. Two matches save to the same slot name and share nothing | `GAME-SDK:WP26` and `GAME-SDK:WP27` |
+| WP4 (parked) | Run Linux conformance on the Google Cloud machine’s architecture, then the recipe behind public HTTPS. Verify clients on other networks reach the same host and repeat WP6’s two admission cases | WP3 and the owner un-parking the first deployment |
+| WP5 (parked) | Allocate and release a regional host on Google Cloud. Friends reach its UDP endpoint and stay in the match across a service restart | WP4 and the owner un-parking live regional allocation |
 
 ## Open questions
 

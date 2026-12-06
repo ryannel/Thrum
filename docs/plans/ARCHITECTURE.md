@@ -3534,6 +3534,13 @@ exact. Once built, each belongs to its owner.
 
 ### Module planning input (track 8)
 
+**MATCH-HOSTING update, 6 December.** The owner chose Google Cloud and parked only the hosted edge.
+This decision supersedes the earlier provider question in decision 47 and the module-wide hold noted in
+the forest plan. After WP2, WP6 proves the operator’s HTTPS proxy locally and WP7 exercises regional
+allocation and service restart against a local Google Cloud stand-in. WP3 stays local behind GAME-SDK
+WP26 and WP27. WP4 (the public machine) and WP5 (live regional allocation) each require the owner to
+unpark setup, rental or deployment on Google Cloud and any spending. [Current build order](MATCH-HOSTING/PLAN.md#local-work-and-the-hosted-edge)
+
 `MATCH-HOSTING` WP3 is planned when `GAME-SDK` WP26 and WP27 have their items: it is one SDK game, exported,
 run end to end under the recipe. WP4 is planned from the owner's choice of a provider, and is theirs to run.
 It opens with the conformance runs of ruling 16 on the rented machine's architecture, which WP2 proves only
