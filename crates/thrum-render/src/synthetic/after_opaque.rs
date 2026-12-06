@@ -529,6 +529,8 @@ impl SceneContext<'_> {
             pass.set_bind_group(0, &self.target.view_bind_group, &offsets[..count]);
             pass.set_bind_group(1, &self.target.effects.groups[index], &[]);
             contribution.encode_after_opaque(index, &mut pass, &self.contribution_frame);
+            drop(pass);
+            contribution.encode_after_opaque_readback(index, self.encoder);
         }
         Ok(())
     }

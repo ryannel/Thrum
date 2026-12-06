@@ -204,6 +204,8 @@ pub struct WaterReport {
     /// Viewports requested by the last submitted water surface, in slot order.
     /// The outer option is absent when mirror resources were omitted.
     pub submitted_mirrors: Option<[Option<MirrorViewDraw>; 2]>,
+    /// Whether the last submitted mirror selection used matching opaque depth.
+    pub submitted_mirror_visibility: bool,
 }
 
 /// A single contribution containing the ambient passes and the displaced surface.
@@ -722,6 +724,9 @@ impl Water {
             if let Some(mirrors) = &p.mirrors {
                 resources.extend(mirrors.resource_bytes());
             }
+            if let Some(visibility) = &p.mirror_visibility {
+                resources.push(("water mirror opaque visibility".into(), visibility.bytes()));
+            }
             if let Some(gather) = &p.gather {
                 resources.push(("water gather regions".into(), gather.bytes()));
             }
@@ -989,6 +994,7 @@ impl SceneContribution for Water {
             submitted_forcing_witness: None,
             submitted_surface_indices: None,
             submitted_mirrors: None,
+            submitted_mirror_visibility: false,
         };
         self.previous = None;
         self.submitted_cache_levels = 0;
@@ -1234,7 +1240,12 @@ impl SceneContribution for Water {
                     displayed_hollows,
                 ),
                 &self.opaque,
-                quality,
+                (
+                    quality,
+                    p.mirror_visibility
+                        .as_mut()
+                        .expect("prepared mirror visibility"),
+                ),
             );
         }
         if self.recorded_overlay == FieldOverlay::Queries as u32
@@ -1714,12 +1725,12 @@ impl SceneContribution for Water {
                 return;
             }
             let gather_index = p.gather_index();
-            if index < gather_index {
+            if (p.sheet_offset()..gather_index).contains(&index) {
                 p.sheet.as_ref().expect("waterfall pass").draw(
                     pass,
                     frame,
                     &p.environment,
-                    index == 1,
+                    index == p.sheet_offset() + 1,
                 );
                 return;
             }
@@ -1801,6 +1812,10 @@ impl SceneContribution for Water {
                 self.recorded_overlay != 0
             } else if p.overlay_depth_index() == Some(index) {
                 self.recorded_overlay != 0 && self.recorded_overlay != FieldOverlay::Queries as u32
+            } else if p.mirror_visibility_index() == Some(index) {
+                p.mirror_visibility
+                    .as_ref()
+                    .is_some_and(optics::mirror::visibility::Visibility::active)
             } else if p.mirror_index() == Some(index) {
                 p.mirrors
                     .as_ref()
@@ -1828,7 +1843,12 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
-            if p.mirror_index() == Some(index) {
+            if p.mirror_visibility_index() == Some(index) {
+                p.mirror_visibility
+                    .as_ref()
+                    .expect("prepared mirror visibility")
+                    .encode(pass);
+            } else if p.mirror_index() == Some(index) {
                 p.mirrors
                     .as_ref()
                     .expect("prepared water mirrors")
@@ -1869,6 +1889,15 @@ impl SceneContribution for Water {
             }
         }
     }
+    fn encode_after_opaque_readback(&mut self, index: usize, encoder: &mut wgpu::CommandEncoder) {
+        if let Some(p) = &mut self.prepared
+            && p.mirror_visibility_index() == Some(index)
+            && let Some(visibility) = &mut p.mirror_visibility
+        {
+            visibility.copy(encoder);
+        }
+    }
+
     fn submitted(&mut self, history_advanced: bool) {
         if history_advanced {
             self.previous_crest = Some(self.recorded_crest);
@@ -1876,7 +1905,12 @@ impl SceneContribution for Water {
         if let Some(p) = &mut self.prepared {
             if let Some(mirrors) = &mut p.mirrors {
                 mirrors.submitted(history_advanced);
-                self.report.lock().expect("water report").submitted_mirrors = Some(mirrors.draws);
+                let mut report = self.report.lock().expect("water report");
+                report.submitted_mirrors = Some(mirrors.draws);
+                report.submitted_mirror_visibility = mirrors.used_visibility;
+            }
+            if let Some(visibility) = &mut p.mirror_visibility {
+                visibility.submitted(history_advanced);
             }
             if let Some(ambient) = &mut p.ambient {
                 ambient.display_submitted();

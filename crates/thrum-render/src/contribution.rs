@@ -574,6 +574,8 @@ pub struct ContributionFrame {
     /// the separately bound unjittered matrices. In 2D it is unjittered and maps
     /// world X and Y to the sprite view's output pixels.
     pub view_proj: [[f32; 4]; 4],
+    /// The same world-to-clip projection without raster jitter.
+    pub unjittered_view_proj: [[f32; 4]; 4],
     /// Main receiver influence before fitting caster depth, when Sun maps exist.
     pub sun_casters: Option<SunCasterVolume>,
     /// Pixel extent rasterized into the top-left of the scene attachments.
@@ -776,6 +778,10 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         _pass: &mut wgpu::ComputePass<'_>,
         _frame: &ContributionFrame,
     ) {
+    }
+    /// Record copies from a late compute pass into effect-owned readback buffers.
+    /// Called only for a recorded pass, on its tentative encoder after the compute pass ends.
+    fn encode_after_opaque_readback(&mut self, _index: usize, _encoder: &mut wgpu::CommandEncoder) {
     }
     /// Runtime controls available to a caller without effect-specific knowledge.
     fn quality_knobs(&self) -> Vec<QualityKnob> {

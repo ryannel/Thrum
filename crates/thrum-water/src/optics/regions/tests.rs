@@ -26,6 +26,7 @@ fn frame(height: f32) -> ContributionFrame {
         exposure_side: 0,
         environment: None,
         view_proj: view.view_proj_columns(),
+        unjittered_view_proj: view.view_proj_columns(),
         render_extent: [853, 479],
         view_uniform_offset: 0,
         camera: eye.to_array(),

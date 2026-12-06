@@ -963,3 +963,16 @@ mod visibility {
         );
     }
 }
+
+thrum_test_support::macos_gpu_test! {
+fn opaque_wall_mirror_allocation() {
+    let Some(gpu) = thrum_test_support::gpu("opaque wall mirror allocation", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    opaque_wall::check(&gpu);
+}
+}
+
+#[cfg(target_os = "macos")]
+#[path = "rain_mirror_gpu/opaque_wall.rs"]
+mod opaque_wall;

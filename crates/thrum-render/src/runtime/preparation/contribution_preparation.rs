@@ -221,6 +221,7 @@ fn assert_routing(list: &SceneContributions, routed: bool) {
         exposure_side: 0,
         environment: None,
         view_proj: [[0.0; 4]; 4],
+        unjittered_view_proj: [[0.0; 4]; 4],
         view_uniform_offset: 0,
         camera: [0.0; 3],
         render_extent: [1, 1],

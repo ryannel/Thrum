@@ -60,6 +60,7 @@ pub(super) struct Prepared {
     pub(super) environment: EnvironmentProducts,
     pub(super) gather: Option<Gather>,
     pub(super) mirrors: Option<Mirrors>,
+    pub(super) mirror_visibility: Option<optics::mirror::visibility::Visibility>,
     #[cfg(not(target_arch = "wasm32"))]
     mirror_bindings: Option<MirrorBindings>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -371,13 +372,21 @@ impl Prepared {
     }
 
     pub(super) fn mirror_index(&self) -> Option<usize> {
-        self.mirrors
+        self.mirrors.as_ref().map(|_| 0)
+    }
+
+    pub(super) fn mirror_visibility_index(&self) -> Option<usize> {
+        self.mirror_visibility
             .as_ref()
-            .map(|_| 2 * usize::from(self.sheet.is_some()))
+            .map(|_| usize::from(self.mirrors.is_some()))
+    }
+
+    pub(super) fn sheet_offset(&self) -> usize {
+        usize::from(self.mirrors.is_some()) + usize::from(self.mirror_visibility.is_some())
     }
 
     pub(super) fn gather_index(&self) -> usize {
-        2 * usize::from(self.sheet.is_some()) + usize::from(self.mirrors.is_some())
+        self.sheet_offset() + 2 * usize::from(self.sheet.is_some())
     }
 
     pub(super) fn graph(&self) -> EffectGraph {
@@ -426,6 +435,14 @@ impl Prepared {
             .as_ref()
             .zip(caustic_reads.as_ref())
             .and_then(|(caustics, reads)| caustics.declare(&mut graph, reads));
+        if let Some(mirrors) = &self.mirrors {
+            surface.accesses.extend(mirrors.declare(&mut graph));
+        }
+        // The mirror filter only reads secondary views. Sample main opaque
+        // depth before the sheet or the water surface can write to it.
+        if let Some(visibility) = &self.mirror_visibility {
+            visibility.declare(&mut graph);
+        }
         if self.sheet.is_some() {
             let mut sheet = falls::declaration(false);
             sheet.accesses.extend(wake);
@@ -433,9 +450,6 @@ impl Prepared {
             let mut translucent = falls::declaration(true);
             translucent.accesses.clone_from(&sheet.accesses);
             graph.after_opaque.extend([sheet, translucent]);
-        }
-        if let Some(mirrors) = &self.mirrors {
-            surface.accesses.extend(mirrors.declare(&mut graph));
         }
         if self.gather.is_some() {
             graph.after_opaque.push(optics::declaration());
@@ -1049,6 +1063,9 @@ pub(super) fn new(
         foam,
         environment,
         gather,
+        mirror_visibility: mirrors
+            .as_ref()
+            .map(|_| optics::mirror::visibility::Visibility::new(surface)),
         mirrors,
         #[cfg(not(target_arch = "wasm32"))]
         mirror_bindings,

@@ -1,5 +1,8 @@
 //! Select mirror views using the area of the first visible receiver in each screen cell.
-use super::COUNT;
+use super::{
+    COUNT,
+    visibility::{GRID, Sample},
+};
 use crate::map_gpu::BODY_LIMIT;
 use crate::wet_ground::{FilmIndex, MirrorFilm};
 use glam::{DVec3, Mat4, Vec3, Vec4};
@@ -8,7 +11,6 @@ use thrum_water_model::{Bed, BodyKind, Hollows, Map};
 
 const PLANE_TOLERANCE: f64 = 1.0;
 const HOLLOWS_BAND_HEIGHT: f64 = 0.05;
-const GRID: [u32; 2] = [32, 18];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct LevelKey {
@@ -246,9 +248,10 @@ pub(super) fn select(
     film: Option<&MirrorFilm<'_>>,
     (previous, count): ([Option<LevelKey>; COUNT], usize),
     bands: &mut Bands,
-) -> [Option<Pick>; COUNT] {
+    sample: Option<&Sample>,
+) -> ([Option<Pick>; COUNT], bool) {
     if count == 0 {
-        return std::array::from_fn(|_| None);
+        return ([None; COUNT], false);
     }
     let eye = Vec3::from_array(frame.camera);
     let hollows = hollow_receivers(map, hollow_display);
@@ -265,14 +268,25 @@ pub(super) fn select(
     for level in &mut *levels {
         level.pixels = 0;
     }
-    let world_from_clip = Mat4::from_cols_array_2d(&frame.view_proj).inverse();
+    let competing = levels.len() > count;
+    let sample = sample.filter(|_| competing);
+    let world_from_clip = sample
+        .map_or_else(
+            || Mat4::from_cols_array_2d(&frame.view_proj),
+            Sample::raster,
+        )
+        .inverse();
     for y in 0..GRID[1] {
         for x in 0..GRID[0] {
             let ndc = |index: u32, count: u32| (index as f32 + 0.5) * 2.0 / count as f32 - 1.0;
-            let near = world_from_clip * Vec4::new(ndc(x, GRID[0]), ndc(y, GRID[1]), 1.0, 1.0);
+            let [u, v] = sample.map_or_else(
+                || [ndc(x, GRID[0]), ndc(y, GRID[1])],
+                |sample| sample.ndc(x, y),
+            );
+            let near = world_from_clip * Vec4::new(u, v, 1.0, 1.0);
             let ray = near.truncate() / near.w - eye;
             if ray.y <= -f32::EPSILON
-                && let Some(first) = first_water(
+                && let Some((first, hit)) = first_water(
                     map,
                     levels,
                     &hollows,
@@ -282,17 +296,19 @@ pub(super) fn select(
                     eye.as_dvec3(),
                     ray.as_dvec3(),
                 )
+                && !sample.is_some_and(|sample| sample.hides(x, y, eye, ray, hit))
             {
                 levels[first].pixels += 1;
             }
         }
     }
-    choose(levels, previous, count).map(|level| {
+    let picks = choose(levels, previous, count).map(|level| {
         level.map(|level| Pick {
             key: level.key,
             height: level.height,
         })
-    })
+    });
+    (picks, competing)
 }
 
 fn hollow_receivers<'a>(map: &'a Map, mut display: &'a [[u32; 2]]) -> HollowReceivers<'a> {
@@ -345,7 +361,7 @@ fn first_water(
     film: Option<&MirrorFilm<'_>>,
     eye: DVec3,
     ray: DVec3,
-) -> Option<usize> {
+) -> Option<(usize, f64)> {
     // One point per equal-area screen cell, assigned to its first visible water.
     let mut first = None;
     let mut closest = f64::INFINITY;
@@ -410,7 +426,7 @@ fn first_water(
     {
         return None;
     }
-    Some(index)
+    Some((index, closest))
 }
 
 fn lattice_interval(
@@ -699,7 +715,7 @@ mod tests {
             let eye = DVec3::new(19.0 + f64::from(i) / 8.0, 1.7, 22.0);
             let started = std::time::Instant::now();
             assert!(!bands.prepare(&map, &hollows, &display, eye.y, None, Some(&film)));
-            let index = first_water(
+            let (index, _) = first_water(
                 &map,
                 &bands.levels,
                 &hollows,
@@ -839,7 +855,7 @@ mod tests {
             (6.5, 0.25, 6),
         ] {
             let ray = (DVec3::new(x, height, 0.5) - eye) * 0.5;
-            let index = first_water(&map, &bands, &hollows, &bounds, None, None, eye, ray)
+            let (index, _) = first_water(&map, &bands, &hollows, &bounds, None, None, eye, ray)
                 .expect("visible standing water at the submitted height");
             bands[index].pixels += area;
         }

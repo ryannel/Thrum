@@ -435,3 +435,8 @@
   three independent wall seams were within 0.429 mirror texels, including the rerun in this checkout.
   The ten unchanged items keep their evidence. The opaque-wall allocation case remains WP9.
   [Metal records and checkout verification](../../../.orchestrate/evidence/PUDDLES/WP7/replanned/README.md)
+
+- 2026-12-06 WP9 uses a 32 × 18 sample of submitted opaque depth to refine competing mirror bands. The
+  terrain estimate remains the initial and unmatched-view path. Metal verifies that the raised wall leaves both
+  views with the puddles, with or without the lake, and the lowered wall gives a view back to the lake.
+  [Independent ray counts and submitted planes](../../../.orchestrate/evidence/PUDDLES/WP9/README.md)

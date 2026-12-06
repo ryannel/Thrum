@@ -1,6 +1,7 @@
 mod bands;
 mod history;
 mod texture;
+pub(crate) mod visibility;
 
 use super::{BODY_CAPACITY, OpticsBodies};
 use crate::wet_ground::MirrorFilm;
@@ -125,6 +126,7 @@ pub(crate) struct Mirrors {
     eye: Option<[f32; 3]>,
     pending_eye: [f32; 3],
     accepted_draws: [Option<crate::MirrorViewDraw>; COUNT],
+    pub(crate) used_visibility: bool,
     pub(crate) draws: [Option<crate::MirrorViewDraw>; COUNT],
 }
 
@@ -155,6 +157,7 @@ impl Mirrors {
             eye: None,
             pending_eye: [0.0; 3],
             accepted_draws: [None; COUNT],
+            used_visibility: false,
             draws: [None; COUNT],
         })
     }
@@ -205,7 +208,7 @@ impl Mirrors {
         map: &Map,
         (open_sea, film, hollow_display): (Option<usize>, Option<&PreparedWetness>, &[[u32; 2]]),
         opaque: &OpticsBodies,
-        quality: &QualitySettings,
+        (quality, visibility): (&QualitySettings, &mut visibility::Visibility),
     ) {
         let [count, extent] = quality.knobs() else {
             unreachable!("the mirror declares two controls")
@@ -215,6 +218,7 @@ impl Mirrors {
         } else {
             self.selected
         };
+        let sample = visibility.begin(frame);
         let mut select = |film: Option<&MirrorFilm<'_>>| {
             bands::select(
                 frame,
@@ -224,9 +228,10 @@ impl Mirrors {
                 film,
                 (previous, count.value as usize),
                 &mut self.bands,
+                sample,
             )
         };
-        let selected = if let Some(field) = film {
+        let (selected, competing) = if let Some(field) = film {
             field.read_field(|rows, immutable| {
                 let ground = MirrorFilm::new(rows, immutable);
                 select(ground.as_ref())
@@ -234,6 +239,10 @@ impl Mirrors {
         } else {
             select(None)
         };
+        self.used_visibility = competing && sample.is_some();
+        if competing {
+            visibility.arm(queue, frame);
+        }
         self.pending = [None; COUNT];
         self.mask = 0;
         self.draws = [None; COUNT];
@@ -325,6 +334,7 @@ impl Mirrors {
                 eye,
                 pending_eye: [0.0; 3],
                 accepted_draws,
+                used_visibility: false,
                 draws: [None; COUNT],
             })
         }

@@ -923,7 +923,7 @@
     {
       "id": "WP9",
       "name": "Two foreground puddles keep their mirror views when a wall hides a larger lake",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "A nearby puddle keeps the off-screen scenery that gives it depth in the wet yard. The submitted mirror planes distinguish the reflection sources even where the difference in the final image is faint.",
       "items": [
@@ -934,8 +934,8 @@
           "lock": "gpu",
           "ask": "Does the fixture determine which water the camera sees from the authored geometry independently of the selector, with the wall present only as ordinary opaque scenery? Does each arm reach its measured submission in a bounded run?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP9/README.md",
           "verdict": "",
           "review": ""
         }
