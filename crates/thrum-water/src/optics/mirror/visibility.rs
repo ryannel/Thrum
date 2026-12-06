@@ -79,8 +79,10 @@ impl Sample {
         }
         // Give the water a centimetre of allowance for the nominal receiver
         // height and numerical error at a meeting edge, not a clip-depth bias.
-        let t = (hit as f32 - 0.01 / ray.length()).max(1.0);
-        let clip: Vec4 = self.source.raster * (eye + t * ray).extend(1.0);
+        let ray = ray.as_dvec3();
+        let t = (hit - 0.01 / ray.length()).max(1.0);
+        let water = (eye.as_dvec3() + t * ray).as_vec3();
+        let clip: Vec4 = self.source.raster * water.extend(1.0);
         depth > clip.z / clip.w
     }
 }
@@ -101,6 +103,8 @@ pub(crate) struct Visibility {
 
 impl Visibility {
     pub(crate) fn new(surface: &SceneSurface<'_>) -> Self {
+        use wgpu::BufferUsages as Usage;
+
         let device = surface.device;
         let buffer = |size, usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -110,7 +114,6 @@ impl Visibility {
                 mapped_at_creation: false,
             })
         };
-        use wgpu::BufferUsages as Usage;
         let storage = buffer(BYTES, Usage::STORAGE | Usage::COPY_SRC);
         let readback = buffer(BYTES, Usage::MAP_READ | Usage::COPY_DST);
         let extent = buffer(8, Usage::UNIFORM | Usage::COPY_DST);

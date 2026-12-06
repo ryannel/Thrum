@@ -173,9 +173,9 @@ pub(super) fn check(gpu: &thrum_test_support::Gpu) {
     let render_device = device(gpu);
     let view = camera(EYE, [0.0, -0.05, 1.3], 0.86, 1.0 / 16_000.0);
     for (arm, wall_top, lake, expected) in [
-        ("raised, no lake", 1.45, false, [-260, -150]),
-        ("raised, lake present", 1.45, true, [-260, -150]),
-        ("lowered, lake present", 0.02, true, [-150, -20]),
+        ("raised, no lake", 1.45, false, [-0.26, -0.15]),
+        ("raised, lake present", 1.45, true, [-0.26, -0.15]),
+        ("lowered, lake present", 0.02, true, [-0.15, -0.02]),
     ] {
         let panels = panels(wall_top);
         let pixels = visible_pixels(&view, &panels, lake);
@@ -225,19 +225,22 @@ pub(super) fn check(gpu: &thrum_test_support::Gpu) {
                 return None;
             }
             let mut planes = report.submitted_mirrors.expect("submitted mirrors").map(|slot| {
-                (slot.expect("active mirror slot").level * 1000.0).round() as i32
+                slot.expect("active mirror slot").level
             });
-            planes.sort_unstable();
+            planes.sort_unstable_by(f32::total_cmp);
             eprintln!(
-                "{arm}: visible pixels left/right/lake {pixels:?}, frame {frame}, submission {}, used opaque depth {used_depth}, planes in mm {planes:?}",
+                "{arm}: visible pixels left/right/lake {pixels:?}, frame {frame}, submission {}, used opaque depth {used_depth}, planes in m {planes:?}",
                 submission.submission_order,
             );
             Some(planes)
         });
-        assert_eq!(
-            measured.expect("no matching submitted visibility within eight frames"),
-            expected,
-            "{arm}"
+        let actual = measured.expect("no matching submitted visibility within eight frames");
+        assert!(
+            actual
+                .into_iter()
+                .zip(expected)
+                .all(|(a, b)| (a - b).abs() < 0.0005),
+            "{arm}: submitted {actual:?}, expected {expected:?}",
         );
     }
 }
