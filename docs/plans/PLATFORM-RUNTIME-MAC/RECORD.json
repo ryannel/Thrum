@@ -436,7 +436,60 @@
     },
     "WP6": {
       "definitions": "57a53e690f7494872dc778c1678deb226cac788a0dea7686825c2fa68a135261",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "3e7215e4cb0672fd83ebaca3f3aa1b5a9e973b22",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "fail",
+            "WP6.4": "pass",
+            "WP6.5": "fail",
+            "WP6.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Unattended extent check switches to built-in fullscreen",
+              "item": "WP6.3",
+              "repeat": false
+            },
+            {
+              "name": "Standalone native MCP driver opens on the built-in panel",
+              "item": "WP6.3",
+              "repeat": false
+            },
+            {
+              "name": "Window capture records the original monitor\u2019s backing scale",
+              "item": "WP6.3",
+              "repeat": false
+            },
+            {
+              "name": "Windowed match relay survives launcher SIGKILL",
+              "item": "WP6.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails two of six items. The ordinary Mac shell and the two-peer match draw on a temporary display without taking focus, but the normal extent check switches an unattended run to built-in fullscreen, and the standalone native MCP driver opens its game on the owner's panel. Capture also records the wrong backing scale on a secondary display, and killing the match launcher leaves its relay running.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 175910,
+            "cached": 10909184,
+            "output": 23765,
+            "turns": 1
+          },
+          "at": "2026-12-06T05:00:18Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",

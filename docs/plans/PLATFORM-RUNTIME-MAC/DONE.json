@@ -228,7 +228,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "An unattended native window run needs no owner setup or free area on the built-in panel. Its real Metal windows draw on a temporary extended display without interrupting the owner's work. When the run ends, its display disappears. Physical refresh and smoothness evidence comes from the built-in panel.",
       "items": [
         {
@@ -240,8 +240,8 @@
           "ask": "Does the probe join actual submissions to the covered interval, both game PIDs and their observed window screen IDs? Does it observe built-in coverage, workspace activation from before spawn to exit, key-window transitions, activation policy and window order by number, while allowing the owner to switch apps without giving the witness focus or requesting desktop recording?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/native/20261205-142110/result.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         },
         {
           "id": "WP6.2",
@@ -251,8 +251,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/displays/20261205-143404/result.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         },
         {
           "id": "WP6.3",
@@ -261,10 +261,10 @@
           "check": "python3 scripts/check_background_windows.py launchers",
           "lock": "chrome",
           "ask": "Do the observed child arguments, environments and window receipts cover direct builder launches through the wrapper, standalone checks and captures, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe F1 opening the tools page and a click response? Do the operator instructions show background launch, explicit screen selection and physical-panel qualification, with the original proof assertions preserved?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/launchers-combined.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         },
         {
           "id": "WP6.4",
@@ -274,18 +274,18 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/match/20261205-143234/result.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         },
         {
           "id": "WP6.5",
           "statement": "After normal exit, a forced game crash or launcher SIGKILL, the run's helper, game processes and virtual display disappear within the check's bounded timeout without a subsequent run or manual cleanup. For SIGKILL, an observer outside the run records a live game window on the run's display before the kill. After the kill it must observe that none of the run's windows remain on any display while the OS still lists the run's display ID, then observe that ID disappear. A concurrent run keeps its own display through its neighbour's teardown and releases it on exit. Pre-existing displays retain their IDs and arrangement, including the physical main display.",
           "target": "mac-metal",
           "check": "python3 scripts/check_background_windows.py lifetime",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/lifetime/20261205-142937/result.json",
-          "verdict": "",
-          "review": "",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
           "lock": "gpu",
           "ask": "Is private display creation and teardown confined to repository test/capture tooling, with both the helper and private API excluded from engine builds, installed SDK tools and exported games?"
         },
@@ -296,12 +296,34 @@
           "check": "python3 scripts/check_background_windows.py unavailable",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/unavailable/20261205-144407/result.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Unattended extent check switches to built-in fullscreen",
+          "item": "WP6.3",
+          "repeat": false
+        },
+        {
+          "name": "Standalone native MCP driver opens on the built-in panel",
+          "item": "WP6.3",
+          "repeat": false
+        },
+        {
+          "name": "Window capture records the original monitor\u2019s backing scale",
+          "item": "WP6.3",
+          "repeat": false
+        },
+        {
+          "name": "Windowed match relay survives launcher SIGKILL",
+          "item": "WP6.5",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
