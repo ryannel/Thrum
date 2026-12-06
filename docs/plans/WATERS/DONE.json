@@ -2633,7 +2633,7 @@
     {
       "id": "WP32",
       "name": "Temporal polish for the moving staircase on a still-water silhouette under TAAU",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As in WP14's dawn lake, the bank and its reflection read as one steady landscape while the craft passes. Judge the full view at normal size and playback speed.",
       "items": [
         {
@@ -2643,8 +2643,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP32/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP32-review.md"
         }
       ],
       "failed_reviews": 0,
