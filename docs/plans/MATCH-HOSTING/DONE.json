@@ -185,19 +185,21 @@
     },
     {
       "id": "WP6",
-      "name": "A friend can resolve an invite through the operator’s HTTPS proxy on this Mac while another client is at its limit",
+      "name": "A friend can resolve an invite through the operator\u2019s HTTPS proxy on this Mac while another client is at its limit",
       "status": "not_started",
-      "quality_bar": "Through the operator’s configured proxy, a friend with room gets the same ticket as a direct caller. The proxy and service each enforce the allowance they own in mechanism 5.",
+      "quality_bar": "Through the operator\u2019s configured proxy, a friend with room gets the same ticket as a direct caller. The proxy and service each enforce the allowance they own in mechanism 5.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Run the operator guide’s HTTPS proxy configuration and the Linux recipe locally. With the service total set to three and the proxy allowance to two per client, one client holds two forwarded requests open. While the proxy is handling two additional requests from that client and the original requests remain held, a friend resolves a live code. Both excess responses come from the proxy and name busy. The peak forwarded for the first client is two. With three admitted requests held by distinct clients, the next resolve receives the service’s early busy response. Once the slots are released, the same resolve gets the original ticket. Record: the proxy configuration, client address counts, upstream admissions and responses from each side of the proxy.",
+          "statement": "Run the operator guide\u2019s HTTPS proxy configuration and the Linux recipe locally. With the service total set to three and the proxy allowance to two per client, one client holds two forwarded requests open. While the proxy is handling two additional requests from that client and the original requests remain held, a friend resolves a live code. Both excess responses come from the proxy and name busy. The peak forwarded for the first client is two. With three admitted requests held by distinct clients, the next resolve receives the service\u2019s early busy response. Once the slots are released, the same resolve gets the original ticket. Record: the proxy configuration, client address counts, upstream admissions and responses from each side of the proxy.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP6/check.py proxy-admission",
           "target": "stand_in:linux-host",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
@@ -217,29 +219,33 @@
           "id": "WP7.2",
           "statement": "At a limit of one match, a native client joins the proof host started by the local Google Cloud stand-in. Kill the service and start a fresh service process while the host and stand-in keep running. The connected client exchanges match traffic across the restart, the original code resolves to the same pinned ticket, and a new create receives full. When the host ends, its code receives no-such-match, the instance is released and a new create succeeds. Record: the selected zone, instance and host identities, client and host tick digests across the restart, resolves, capacity and final instance inventory.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py surviving-match",
-          "ask": "Which process owns the host’s input during the restart, which private record restores the invite, and which local endpoints received the adapter’s requests?",
+          "ask": "Which process owns the host\u2019s input during the restart, which private record restores the invite, and which local endpoints received the adapter\u2019s requests?",
           "target": "stand_in:google-cloud",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
       "name": "Friends on different networks join the same match on one Google Cloud machine",
       "status": "parked",
       "park_reason": "Parked by the owner on 6 December. Renting or configuring the Google Cloud machine, public networking, DNS, certificates and deploying the recipe require the owner to unpark WP4 and authorize the resources and spend.",
-      "quality_bar": "Friends on separate networks can use the exported game’s invite link and reach the Linux host on its published UDP port.",
+      "quality_bar": "Friends on separate networks can use the exported game\u2019s invite link and reach the Linux host on its published UDP port.",
       "items": [
         {
           "id": "WP4.1",
-          "statement": "On the owner-authorized Google Cloud machine, run the retained Linux conformance checks on its architecture first. Through the public HTTPS proxy, a Chrome player and a friend on another network use the exported game’s invite to join one host and step the same match. The two proxy admission cases of WP6 hold on that route. Record: the conformance result, network routes, client and host digests, proxy and service admission counts, and disposition of rented resources.",
-          "ask": "In the owner’s hosted run record, what establishes the Linux comparisons, the two independent client networks, the common match and both admission outcomes on the public proxy?",
+          "statement": "On the owner-authorized Google Cloud machine, run the retained Linux conformance checks on its architecture first. Through the public HTTPS proxy, a Chrome player and a friend on another network use the exported game\u2019s invite to join one host and step the same match. The two proxy admission cases of WP6 hold on that route. Record: the conformance result, network routes, client and host digests, proxy and service admission counts, and disposition of rented resources.",
+          "ask": "In the owner\u2019s hosted run record, what establishes the Linux comparisons, the two independent client networks, the common match and both admission outcomes on the public proxy?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
@@ -250,13 +256,15 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "With the owner’s authorized Google Cloud resources, a create starts a host in the selected region. A Chrome player joins its advertised UDP endpoint by invite, stays connected through a service restart, and a resolve returns the original pinned ticket. Ending the match retires its code and releases the allocated instance and its per-match resources. Record: placement input, Google Cloud instance and zone, host and player observations across the restart, and inventory after cleanup.",
+          "statement": "With the owner\u2019s authorized Google Cloud resources, a create starts a host in the selected region. A Chrome player joins its advertised UDP endpoint by invite, stays connected through a service restart, and a resolve returns the original pinned ticket. Ending the match retires its code and releases the allocated instance and its per-match resources. Record: placement input, Google Cloud instance and zone, host and player observations across the restart, and inventory after cleanup.",
           "ask": "Which Google Cloud allocation served the player, what shows the same match survived the restart, and which inventory confirms release?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
