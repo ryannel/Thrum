@@ -321,6 +321,9 @@ def prepare_checkout(root, checkout, common, commit, lease):
         raise Unavailable("caller and cache inputs differ")
     verify_tracked_contents(root, commit)
     verify_tracked_contents(checkout, commit)
+    if (verification_admission.tracked_content_identity(root)
+            != verification_admission.tracked_content_identity(checkout)):
+        raise Unavailable("caller and cache working bytes differ")
     check_cargo_layout(root)
     check_cargo_layout(checkout)
     return base.decode().strip()

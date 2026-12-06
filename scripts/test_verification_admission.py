@@ -208,6 +208,79 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
                       f"path={ignored.decode().strip()} exit={expected} child starts={queued} "
                       f"stderr={err.decode().strip()}", flush=True)
 
+    def assert_queued_change(self, path, edited, *, stage=False, expected=75, **overrides):
+        # A separate holder lets the test alter exactly one input after the
+        # request fingerprint, without relying on process-start timing.
+        slot = admission.queue_folder(self.root) / "slot.lock"
+        slot.parent.mkdir(parents=True, exist_ok=True)
+        with slot.open("a") as holder:
+            fcntl.flock(holder, fcntl.LOCK_EX)
+            queued = self.launch(**overrides)
+            self.wait_for_snapshot(queued)
+            status = self.git("status", "--porcelain", "--ignored=matching")
+            index = self.git("ls-files", "--stage")
+            head = self.git("rev-parse", "HEAD")
+            path.write_bytes(edited)
+            if stage:
+                self.git("add", str(path.relative_to(self.root)))
+            self.assertEqual(self.git("status", "--porcelain", "--ignored=matching"), status)
+            self.assertEqual(self.git("ls-files", "--stage"), index)
+            self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        out, err = queued.communicate(timeout=FIXTURE_WAIT_SECONDS)
+        self.assertEqual(queued.returncode, expected, (out, err))
+        self.assertEqual([row[0] for row in self.rows()], ["begin"] if expected == 0 else [])
+        if expected == 75:
+            self.assertIn(b"checkout changed", err)
+        print(f"queued {path.relative_to(self.root)}: same HEAD, index and status, "
+              f"exit={queued.returncode}, child starts={len(self.rows())}", flush=True)
+
+    def test_queued_clean_paths_bind_raw_bytes_under_git_conversion(self):
+        changes = (
+            ("contract.md text eol=lf", b"pinned\r\n", b"pinned\n"),
+            ("contract.md filter=fixture", b"pinned local\n", b"pinned\n"),
+        )
+        for attributes, original, edited in changes:
+            with self.subTest(attributes=attributes):
+                self.git("config", "filter.fixture.clean", "sed 's/ local$//'")
+                (self.root / ".gitattributes").write_text(attributes + "\n")
+                contract = self.root / "contract.md"
+                contract.write_bytes(original)
+                self.git("add", ".gitattributes", "contract.md")
+                self.program("event('begin')")
+                self.assertEqual(self.git("status", "--porcelain"), b"")
+                self.assert_queued_change(contract, edited, stage=True)
+
+    def test_queued_cargo_tools_and_includes_are_inputs_under_build_outputs(self):
+        (self.root / ".gitignore").write_text("/target/\n/tmp/\n")
+        for directory in ("target", "tmp", ".cargo"):
+            (self.root / directory).mkdir()
+        config = self.root / ".cargo/config.toml"
+        linker = self.root / "target/local.cfg"
+        runner = self.root / "tmp/run-test"
+        include = self.root / "tmp/local.toml"
+        config.write_text('include = ["../tmp/local.toml"]\n[target.aarch64-apple-darwin]\n'
+                          'linker = "./target/local.cfg"\n')
+        # Cargo's executable paths are anchored two levels up from the
+        # defining file, including for files brought in via include.
+        include.write_text('[target.aarch64-apple-darwin]\nrunner = ["./tmp/run-test", "arg"]\n')
+        linker.write_text("fixture-linker")
+        runner.write_text("fixture-runner")
+        noise = self.root / "target/build-output"
+        noise.touch()
+        self.git("add", ".gitignore", ".cargo")
+        self.program("event('begin')")
+        self.assert_queued_change(linker, b"changed linker")
+        self.assert_queued_change(runner, b"changed runner")
+        self.assert_queued_change(include, b"# changed included config\n")
+        self.assert_queued_change(runner, b"environment-selected runner",
+                                  CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="./tmp/run-test arg")
+        real_runner = self.root / "target/runner-contents"
+        runner.rename(real_runner)
+        runner.symlink_to("../target/runner-contents")
+        self.assert_queued_change(real_runner, b"changed referent of a selected tool",
+                                  CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="./tmp/run-test")
+        self.assert_queued_change(noise, b"rewritten output does not invalidate either snapshot", expected=0)
+
     def test_merge_base_moves_without_changing_caller_head(self):
         # The request sees HEAD as the base, then origin/main backs up one commit.
         self.program()

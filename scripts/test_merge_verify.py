@@ -572,6 +572,17 @@ os.kill(os.getppid(), signal.SIGKILL)
         self.assert_check(self.run_check(root=caller), 0, "checkout-local Cargo tool or build configuration",
                           f"check cwd={caller}")
 
+    def test_same_git_blob_with_different_working_bytes_takes_fallback(self):
+        (self.root / ".gitattributes").write_text("input text eol=lf\n")
+        self.git("add", ".gitattributes")
+        self.git("commit", "-qm", "Pin normalized input")
+        self.assert_check(self.run_check(), 0, "cold", f"check cwd={self.checkout}")
+        (self.root / "input").write_bytes(b"pass\r\n")
+        self.git("add", "input")
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+        self.assert_check(self.run_check(), 0, "caller and cache working bytes differ",
+                          f"check cwd={self.root}")
+
     def start_retained(self, root, label, **overrides):
         gate = self.root.parent / label
         gate.mkdir()

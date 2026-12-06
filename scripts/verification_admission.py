@@ -5,11 +5,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import uuid
 
 
@@ -74,9 +76,10 @@ def file_stamp(info):
             info.st_mtime_ns, info.st_ctime_ns)
 
 
-def fingerprint(digest, path, *, missing=False, ancestors=()):
+def fingerprint(digest, path, *, missing=False, ancestors=(), anchor=None, capture=False):
     """Read effective contents, including symlink referents, without opening special files."""
-    tag(digest, os.fsencode(path))
+    name = path.relative_to(anchor) if anchor is not None and path.is_relative_to(anchor) else path
+    tag(digest, os.fsencode(name))
     try:
         info = path.lstat()
     except (FileNotFoundError, NotADirectoryError):
@@ -88,23 +91,30 @@ def fingerprint(digest, path, *, missing=False, ancestors=()):
     if identity in ancestors:
         raise OSError(f"cyclic check input {path}")
     tag(digest, str(info.st_mode).encode())
+    data = None
     if stat.S_ISLNK(info.st_mode):
         tag(digest, os.fsencode(path.readlink()))
-        fingerprint(digest, path.resolve(strict=True), ancestors=(*ancestors, identity))
-    elif stat.S_ISDIR(info.st_mode):
+        data = fingerprint(digest, path.resolve(strict=True), ancestors=(*ancestors, identity),
+                           anchor=anchor, capture=capture)
+    elif stat.S_ISDIR(info.st_mode) and not capture:
         for child in sorted(path.iterdir()):
-            fingerprint(digest, child, ancestors=(*ancestors, identity))
+            fingerprint(digest, child, ancestors=(*ancestors, identity), anchor=anchor)
     elif stat.S_ISREG(info.st_mode):
         # Nonblocking and no-follow avoid opening a replacement FIFO or symlink.
         fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
         with os.fdopen(fd, "rb") as stream:
             if file_stamp(os.fstat(fd)) != file_stamp(info):
                 raise OSError(f"check input changed while opening {path}")
-            tag(digest, hashlib.file_digest(stream, "sha256").digest())
+            if capture:
+                data = stream.read()
+                tag(digest, hashlib.sha256(data).digest())
+            else:
+                tag(digest, hashlib.file_digest(stream, "sha256").digest())
     else:
         raise OSError(f"unsupported check input {path}")
     if file_stamp(path.lstat()) != file_stamp(info):
         raise OSError(f"check input changed while reading {path}")
+    return data
 
 
 def selection_base(root, main):
@@ -118,6 +128,97 @@ def selection_base(root, main):
     if ref.returncode == 1:
         return b"no main ref"
     result.check_returncode()
+
+
+def tracked_paths(index):
+    for entry in filter(None, index.split(b"\0")):
+        fields, _, name = entry.partition(b"\t")
+        flag, mode, _, _ = fields.split()
+        if mode == b"160000":
+            raise ValueError(f"unverifiable submodule input {os.fsdecode(name)}")
+        yield Path(os.fsdecode(name)), flag != b"H"
+
+
+def tracked_content_identity(root):
+    """Compare raw caller and detached bytes independently of Git filters."""
+    digest = hashlib.sha256()
+    for path, missing in tracked_paths(git(root, "ls-files", "--cached", "--stage", "-v", "-z")):
+        fingerprint(digest, root / path, missing=missing, anchor=root)
+    return digest.digest()
+
+
+BUILD_TOOLS = ("rustc", "rustc-wrapper", "rustc-workspace-wrapper", "rustdoc")
+TARGET_TOOLS = ("linker", "runner")
+
+
+def cargo_tool_input(digest, base, search, value):
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    if not value:
+        return
+    if not isinstance(value, str):
+        raise ValueError("unverifiable Cargo tool path")
+    if "/" in value:
+        path = base / value
+    else:
+        # Preserve Cargo's distinction between a path and a command on PATH.
+        found = shutil.which(value, path=search)
+        if found is None:
+            tag(digest, b"missing Cargo tool")
+            return
+        path = Path(found)
+    fingerprint(digest, path, missing=True)
+
+
+def cargo_config_inputs(digest, path, search, *, missing=True, parents=()):
+    raw = fingerprint(digest, path, missing=missing, capture=True)
+    if raw is None:
+        return
+    resolved = path.resolve()
+    if resolved in parents:
+        raise ValueError("cyclic Cargo configuration include")
+    try:
+        config = tomllib.loads(raw.decode("utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeError):
+        # Cargo can judge an unchanged invalid configuration itself.
+        return
+    includes = config.get("include", [])
+    if not isinstance(includes, list):
+        raise ValueError("unverifiable Cargo configuration include")
+    for entry in includes:
+        name, optional = (entry.get("path"), entry.get("optional", False)) if isinstance(entry, dict) else (entry, False)
+        if not isinstance(name, str) or not isinstance(optional, bool):
+            raise ValueError("unverifiable Cargo configuration include")
+        cargo_config_inputs(digest, path.parent / name, search, missing=optional,
+                            parents=(*parents, resolved))
+    base = path.parent.parent
+    build = config.get("build", {})
+    targets = config.get("target", {})
+    if (not isinstance(build, dict) or not isinstance(targets, dict)
+            or any(not isinstance(table, dict) for table in targets.values())):
+        raise ValueError("unverifiable Cargo tool configuration")
+    for table, keys in [(build, BUILD_TOOLS), *((t, TARGET_TOOLS) for t in targets.values())]:
+        for key in keys:
+            value = table.get(key)
+            if key == "runner" and isinstance(value, str):
+                value = value.split()
+            cargo_tool_input(digest, base, search, value)
+
+
+def cargo_inputs(digest, root, names):
+    search = os.pathsep.join(str(root / path) for path in os.get_exec_path())
+    home = root / os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
+    configs = {*(parent / name for parent in (root, *root.parents) for name in names),
+               home / "config", home / "config.toml"}
+    for path in sorted(configs):
+        cargo_config_inputs(digest, path, search)
+    tools = {key.replace("-", "_").upper() for key in BUILD_TOOLS}
+    for key, value in sorted(os.environ.items()):
+        if (key in tools | {"CARGO", "RUSTFMT", "THRUM_PYTHON"}
+                or key.startswith("CARGO_BUILD_") and key.removeprefix("CARGO_BUILD_") in tools):
+            cargo_tool_input(digest, root, search, value)
+        elif key.startswith("CARGO_TARGET_") and key.endswith(("_LINKER", "_RUNNER")):
+            cargo_tool_input(digest, root, search, value.split() if key.endswith("_RUNNER") else value)
 
 
 def checkout_identity(root, common, args):
@@ -134,18 +235,11 @@ def checkout_identity(root, common, args):
         tag(digest, git(root, "diff", "--name-only", "--no-renames", "-z", os.fsdecode(base), "--"))
 
     # The index distinguishes changes staged for commit from the same bytes
-    # only in the working tree. Hash the effective files Git reports changed,
-    # including paths where index changes cancel out in a diff from HEAD.
+    # only in the working tree. It is not proof of working bytes: Git can
+    # normalize line endings and apply clean filters even on a clean path.
     index = git(root, "ls-files", "--cached", "--stage", "-v", "-z")
     tag(digest, index)
-    paths = {}
-    for entry in filter(None, index.split(b"\0")):
-        fields, _, name = entry.partition(b"\t")
-        flag, mode, _, _ = fields.split()
-        if mode == b"160000":
-            raise ValueError(f"unverifiable submodule input {os.fsdecode(name)}")
-        if flag != b"H" or mode == b"120000":
-            paths[Path(os.fsdecode(name))] = flag != b"H"
+    paths = dict(tracked_paths(index))
     status = git(root, "status", "--porcelain=v1", "--no-renames", "-z",
                  "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none")
     tag(digest, b"".join(entry + b"\0" for entry in status.split(b"\0")
@@ -158,13 +252,12 @@ def checkout_identity(root, common, args):
     for path, missing in sorted(paths.items()):
         fingerprint(digest, root / path, missing=missing)
 
-    # Cargo, rustfmt and Clippy can read configuration above the checkout.
+    # Explicit tools selected by Cargo are inputs even under an otherwise
+    # excluded build directory. Do not fingerprint the rest of that directory.
+    cargo_inputs(digest, root, CARGO_CONFIG)
     for parent in root.parents:
-        for name in (*CARGO_CONFIG, *RUSTFMT_CONFIG, *CLIPPY_CONFIG):
+        for name in (*RUSTFMT_CONFIG, *CLIPPY_CONFIG):
             fingerprint(digest, parent / name, missing=True)
-    cargo_home = root / os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
-    for name in ("config", "config.toml"):
-        fingerprint(digest, cargo_home / name, missing=True)
     if (head != git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
             or base != selection_base(root, MAIN)):
         raise ValueError("revision or merge base moved while reading check inputs")
