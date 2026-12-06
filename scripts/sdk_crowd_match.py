@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 import background_launch
 from sdk_outside_game import ROOT, capture, capture_matching, installed, key, process, read_json, run, wait_for, wake_display
+from t2_writer_probe import package as rgba_to_png
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
 NATIVE_START_TIMEOUT = 720
@@ -274,6 +275,15 @@ def windowed(tool, game, work, env, output, url):
     assert picture["tick"] == selected, picture
     shutil.copyfile(fixed / "frames.json", output / "native-fixed.json")
     shutil.copyfile(fixed / picture["file"], output / "native-fixed.png")
+    chrome_picture = read_json(output / "chrome-play.json")["record"]
+    width, height = (chrome_picture[key] for key in ("width", "height"))
+    rgba = (output / "chrome-play.rgba").read_bytes()
+    assert len(rgba) == width * height * 4
+    rgba_to_png(rgba, output / "chrome-play.png", width, height)
+    (output / "picture-ticks.json").write_text(json.dumps({
+        "common_tick": selected, "digest": match[0]["digest"],
+        "mac_picture_tick": picture["tick"], "chrome_picture_tick": chrome_picture["tick"],
+    }, indent=2) + "\n")
 
 
 
