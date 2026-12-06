@@ -424,3 +424,8 @@
 - 2026-12-06 WP7.12 keeps its ID for the saved finding and closes on the existing post and film geometry proof.
   WP9.1 takes the wall allocation case with three comparisons at the default two slots. WP7.1 through WP7.10 keep their proofs.
   [Geometry measurements and WP9 controls](../../../.orchestrate/evidence/PUDDLES/WP7/diagnosis-2026-12-06.md)
+
+- 2026-12-06 Planner, WP9.1 design review. Removing the lake leaves two puddle bands for two views.
+  The design and item now judge that control directly from the submitted planes. With the lake present,
+  both wall positions use the first selection after matching visibility is ready. All three runs stay bounded.
+  [Design review](../../../.orchestrate/evidence/PUDDLES/design-review.md)

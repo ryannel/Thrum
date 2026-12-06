@@ -624,6 +624,8 @@ requests go out during upload, before that submission draws opaque scenery. Star
 and use matching visibility from a completed submission for the next eligible choice. Keep the samples
 bounded by the existing grid and make them available asynchronously. A camera cut discards the old view's
 samples. This uses the existing after-opaque depth input and secondary-view requests in the water contribution.
+With the lake removed, both puddle bands fit the two views. Their submitted planes settle that control
+directly, whether or not the renderer samples opaque depth.
 
 What that delivers, from part 7, from 0.3 m, 1.7 m and 15 m up:
 
