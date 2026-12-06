@@ -211,7 +211,10 @@ def windowed(tool, game, work, env, output, url):
         (host_folder / "trace.request").write_text("trace")
         wait_for_rows(host_folder, output, host, "the host to reach the next wave before joining",
                       lambda row: "Wave 2" in row["ui_text"], timeout=30)
-        peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder)
+        # Two development windows each own their cooked store. Both use the
+        # same generated sources, but the second tool must have its own store.
+        peer_env = dict(env, CARGO_TARGET_DIR=str(work / "peer-target"))
+        peer = native_window(stack, tool, output / "second-mac.log", game, peer_env, peer_folder)
         lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
         peer_tools = tools_marker.read_text().strip()
         assert host_tools != peer_tools
