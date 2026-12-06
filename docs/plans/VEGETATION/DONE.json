@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",
@@ -45,17 +45,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_hardware",
-        "what": "Book a quiet M3 Max window for the prepared Metal and hardware Chrome timing runs, then rerun the merge gate.",
-        "work": {
-          "commit": "8423087a9908c8786a4f43eb7047b1ee0a96ab8e",
-          "branch": "build/vegetation-75c760b1",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/VEGETATION/WP1-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
