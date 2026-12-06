@@ -3569,6 +3569,13 @@
         "device": "Apple M3 Max Metal and hardware Chrome WebGPU. Evidence covers engine submissions, not physical-display cadence or a frame budget.",
         "record": "../../.orchestrate/evidence/CLOUDS/WP37/closeout/README.md"
       },
+      "dusk_bank_evidence": {
+        "implementation": "CLOUDS WP42 shapes the shared plume flanks, retains the leading updraft join and applies bounded Sun refinement and thickness-dependent directional fill as direct light falls.",
+        "correctness": "The preserved leading feet, recess and join pass the cloud-model regressions. The four common atlas profiles match the frozen combined playable byte for byte.",
+        "visuals": "Fresh builder takes on the frozen forest-day route pass the cloud-only dusk inspection. The warm fringe contrasts with the darker body and the shaded bank keeps its depth into blue hour. ENVIRONMENT WP1 owns the whole-scene look.",
+        "device": "Apple M3 Max native Apple Tile Metal and hardware Chrome WebGPU, unmarked 1280 × 720 T2 realtime SDR at 67% TAAU. Engine submissions only, with no display cadence or frame-budget claim.",
+        "record": "../../.orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md"
+      },
       "weather_shade_evidence": {
         "implementation": "CLOUDS M1/M13 CPU model and M2 Weather/Shade contribution",
         "correctness": "Mac Metal weather, integer cell, Sun-path, continuity and game integration probes; display-phase prediction through ramps matches real ticks, and submitted GPU mapping follows consumed targets without repeated-tick product writes; measured approximation limits are recorded separately",
