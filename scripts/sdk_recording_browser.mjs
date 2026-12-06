@@ -117,12 +117,18 @@ try {
       await paced();
       await game.key(config.start, false);
     }
+    let intermission = false;
     const initial = await waitFor(async () => {
       const row = await paced();
-      return row.match?.scene_type.endsWith('::Arena')
-        && row.ui_text.some(text => text.startsWith('Wave '))
-        && (!config.upgrade || !row.ui_text.includes('More damage'))
-        && row;
+      if (!row.match?.scene_type.endsWith('::Arena')
+        || !row.ui_text.some(text => text.startsWith('Wave '))) return null;
+      if (!config.upgrade) return row;
+      // Start the three movement inputs with a complete wave ahead. A guest
+      // can arrive just before a modal locks movement in the current wave.
+      intermission ||= row.ui_text.some(text => text.endsWith('/ 0 followers'));
+      return intermission
+        && row.ui_text.some(text => /\/ [1-9]\d* followers$/.test(text))
+        && !row.ui_text.includes('More damage') && row;
     }, 'first confirmed play picture');
     await fs.writeFile(path.join(output, 'chrome-in-play'), '');
     const trace = config.waitForPeerMs ? [admitted, initial] : [initial];
