@@ -40,3 +40,12 @@
   before the selector switches. The three invalid inputs and four corrupted retained publications
   left both selectors readable at their prior pins. This does not qualify the integrated river or cadence.
   [Target inspections and publication proof](../../../.orchestrate/evidence/FOREST-ASSETS/WP1/relief/index.md)
+
+- 2026-12-06 WP2 restores the selected spruce, fir and woodland fern to the same portable
+  root on both targets. The retained walking products are unchanged. The reduced meshes
+  retain the larger openings by thinning needles in place. The bake matches the
+  source needle winding and decoded front boughs and gaps were checked against fresh master rays.
+  Inspected the walking, skyline and overlook takes on Mac Metal and hardware Chrome.
+  Holding full-crown Sun occlusion common brings the baked highlight reversal into agreement
+  with geometry. The test does not qualify production impostor transitions, casters or cadence.
+  [Target captures and clean restores](../../../.orchestrate/evidence/FOREST-ASSETS/WP2/index.md)

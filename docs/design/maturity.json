@@ -12,6 +12,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720 with still wind. This is neither a wind-motion nor a frame-cost qualification.",
     "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md"
   },
+  "forest_assets_plant_family": {
+    "scope": "FOREST-ASSETS WP2 staged understory and matched trail-to-skyline crown representations",
+    "implementation": "The retained spruce and fir masters add reduced needle geometry, paired colour and depth-normal atlases, and 18 octahedral views. They stage beside the selected woodland fern.",
+    "correctness": "Two strict clean restores match the portable family root. Cooked UV0 samples preserve the zero root, stem sway and two distinct tip weights. Fresh master rays confirm first-hit depth, the visible-side normal and empty gaps.",
+    "visuals": "Submitted trail walks and matched skyline and overlook endpoints retain the two crown identities and major branch gaps. The baked and full surfaces respond to the opposite Sun with the same full geometry held in the Sun pass. This does not qualify production impostor integration.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720. No device performance, display cadence or baked caster claim.",
+    "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP2/index.md"
+  },
   "fauna_cooked_skinning": {
     "scope": "FAUNA WP1 portable cooked skinning and the articulated clearing fixture",
     "implementation": "C05 skeleton, skin and in-place clip products switch as one publication. The draw union shares each sampled pose between colour, secondary views and Sun shadows. Skins admit the same named detail normal as ordinary placements. The light-extruded receiver volumes select off-camera casters before palette sampling.",
