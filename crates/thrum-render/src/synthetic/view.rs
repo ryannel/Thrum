@@ -52,6 +52,13 @@ impl ViewDiscontinuity {
     }
 }
 
+#[cfg(feature = "creation-counters")]
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SunShadowReadback {
+    Disabled,
+    Enabled,
+}
+
 /// One checked, unjittered camera sample with an explicit cut flag. A future
 /// V2 view packet owns the broader identity and history contract.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,7 +85,7 @@ pub struct SyntheticView {
     render_scale: super::RenderScale,
     sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "creation-counters")]
-    pub(super) sun_shadow_readback: bool,
+    sun_shadow_readback: SunShadowReadback,
     low_sun_continuity: bool,
 }
 
@@ -116,7 +123,7 @@ impl Default for SyntheticView {
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
             #[cfg(feature = "creation-counters")]
-            sun_shadow_readback: false,
+            sun_shadow_readback: SunShadowReadback::Disabled,
             low_sun_continuity: false,
         }
     }
@@ -262,7 +269,7 @@ impl SyntheticView {
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
             #[cfg(feature = "creation-counters")]
-            sun_shadow_readback: false,
+            sun_shadow_readback: SunShadowReadback::Disabled,
             low_sun_continuity: false,
         })
     }
@@ -290,8 +297,13 @@ impl SyntheticView {
     #[cfg(feature = "creation-counters")]
     #[must_use]
     pub fn with_sun_shadow_readback(mut self) -> Self {
-        self.sun_shadow_readback = true;
+        self.sun_shadow_readback = SunShadowReadback::Enabled;
         self
+    }
+
+    #[cfg(feature = "creation-counters")]
+    pub(super) fn sun_shadow_readback(&self) -> bool {
+        self.sun_shadow_readback == SunShadowReadback::Enabled
     }
 
     /// Select the candidate low-Sun terrain filter and aerial freshness bound.

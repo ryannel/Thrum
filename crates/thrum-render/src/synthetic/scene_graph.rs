@@ -1262,7 +1262,7 @@ impl super::SyntheticTargetInputs {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         #[cfg(feature = "creation-counters")]
         let usage = if cfg!(test)
-            || self.view_sample.sun_shadow_readback
+            || self.view_sample.sun_shadow_readback()
             || self
                 .capabilities
                 .features()
