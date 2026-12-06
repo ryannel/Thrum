@@ -408,3 +408,10 @@
   pair now times the same submitted walk and stone disturbance in both arms. Both cost runs recorded
   shared load and make no panel-cadence claim.
   [Repair evidence and commands](../../../.orchestrate/evidence/PUDDLES/WP7/review-fix/README.md)
+
+- 2026-12-06 WP7 second review repair. Mirror ranking tests the actual authored hollows bed
+  for occlusion. Film uses its reachable interpolated stores after relief loss before it
+  can set a band's floor. Metal keeps the near plane with the far pool hidden, leaves a dry
+  shelf out, and admits it when the supplying stores wet it. The prepared index still
+  reuses its membership through camera motion.
+  [Metal controls and retained proofs](../../../.orchestrate/evidence/PUDDLES/WP7/review-2/README.md)
