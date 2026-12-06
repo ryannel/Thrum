@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22"
@@ -18,8 +18,8 @@
           "inspect": "Inspect the shared route on Mac Metal at normal viewing size. Watch the T2 realtime take at recorded speed and use the T2 fixed take to locate transitions. 1. Seen as a player sees it, do the changing sky, ground light and moving valley mist read as one plausible mountain evening at shipped high-end game quality? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold their world direction as the camera moves at held sunset? 3. As time accelerates into dusk, do daylight and cloud cover change and can you follow the cooling mist in the hollow as the shadow crosses it? Does the stationary ridge keep a continuous silhouette? 4. In the clear patch above that ridge, do the same stars move continuously past it across the committed phases bracketing midnight? 5. Does the jump restore dawn light on the first new view, with the Sun advancing at ordinary speed on resume?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -28,64 +28,32 @@
           "inspect": "Inspect the shared route on hardware Chrome at normal viewing size. Watch the T2 realtime take at recorded speed and use the T2 fixed take to locate transitions. 1. Seen as a player sees it, do the changing sky, ground light and moving valley mist read as one plausible mountain evening at shipped high-end game quality? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold their world direction as the camera moves at held sunset? 3. As time accelerates into dusk, do daylight and cloud cover change and can you follow the cooling mist in the hollow as the shadow crosses it? Does the stationary ridge keep a continuous silhouette? 4. In the clear patch above that ridge, do the same stars move continuously past it across the committed phases bracketing midnight? 5. Does the jump restore dawn light on the first new view, with the Sun advancing at ordinary speed on resume?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.3",
           "statement": "The two proving-ground clients take solar phase, cloud travel and lighting inputs from the same world-tick source.",
           "target": "mac-metal",
           "ask": "Trace the recorded held sunset, fastest preset and jump to dawn in both clients. Do their phases, cloud travel and lighting inputs agree at matching ticks through a skipped draw and F1 resume, with a single writer and bounded work per tick?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/WP1.3.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.4",
           "statement": "At 60 Hz with a steady 10 m/s east wind, the public cloud-height sample stays 10 m/s east and cloud travel advances 1/6 m east on each side of the change from 1\u00d7 to 60\u00d7. Cloud evolution advances by 1/60 s then 1 s, and solar phase by 1/18,000 then 1/300 of a day. Across midnight the latter increment wraps modulo one day. Replay reproduces phase and travel through that rate change, a held hour, a jump and F1 pause/resume. Guard: the small CPU replay and rate-conversion test.",
           "check": "rg -q 'mod forest_phase;' crates/thrum-cloud-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-cloud-model --test it -E 'test(/^forest_phase::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/wp1.4-check.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Metal twilight sky breaks through the stationary ridgeline",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome twilight sky breaks through the stationary ridgeline",
-          "item": "WP1.2",
-          "repeat": false
-        },
-        {
-          "name": "Metal sunset cloud and valley mist lack visible depth",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome sunset cloud and valley mist lack visible depth",
-          "item": "WP1.2",
-          "repeat": false
-        }
-      ],
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "CLOUDS and ATMOSPHERE need to isolate the loss of depth in shade and qualify the resulting shared lighting repair on Metal and Chrome.",
-        "work": {
-          "commit": "75093837d69ca57e9ee6c79f6f41d87c3506f84b",
-          "branch": "build/environment",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/ENVIRONMENT/WP1-handoff.md"
-      }
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",

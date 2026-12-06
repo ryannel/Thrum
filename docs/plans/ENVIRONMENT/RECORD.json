@@ -25,7 +25,7 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "d1f1f79959733827d64d0ba2e1d375e80758467e9dff071987a51d5ace30d4e1",
+      "definitions": "280da0110c7d435eeb781452cde21edbfa56b01575d59344627ae0c037ed5b38",
       "reviews": [
         {
           "verdict": "fail",
@@ -80,34 +80,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Mus",
-        "at": "2026-12-05T08:51:16Z"
-      },
-      "ready_for_review": {
-        "commit": "669c36c81aa40bd8c9035ed145a653076d3e96db",
-        "checked": "669c36c81aa40bd8c9035ed145a653076d3e96db",
-        "at": "2026-12-05T20:40:50Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 1824118,
-          "cached": 272939520,
-          "output": 364501,
-          "turns": 8
-        },
-        "session_usage": {
-          "input": 1824118,
-          "cached": 272939520,
-          "output": 364501,
-          "turns": 8
-        }
+        "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: CLOUDS and ATMOSPHERE need to isolate the loss ",
+        "at": "2026-12-06T02:20:00Z"
       }
     },
     "WP2": {
@@ -133,11 +107,15 @@
     {
       "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Must Fix findings.",
       "at": "2026-12-05T08:51:16Z"
+    },
+    {
+      "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: CLOUDS and ATMOSPHERE need to isolate the loss of depth in shade and qualify the resulting shared lighting repair on Metal and Chrome. The builder's handoff, .orchestrate/evidence/ENVIRONMENT/WP1-handoff.md (in /Users/ryannel/Workspace/thrum-environment), says what is finished, what was tried and what to do first. Its work is on branch build/environment at 75093837d69c, which isn't merged; read it with `git show`.\n\nLead's direction, from the owner's standing decisions: the visual bar is a plausible look and speed at the level of shipped high-end games, judged as a whole scene from an inspection list. Reference images diagnose; they never gate. Proof stays proportional to risk. The handoff rejects the low-Sun bar partly because the heaped clouds and mist \"cannot separate the successive slopes as in the reference\". Judge whether WP1's open items (WP1.1, WP1.2) hold Environment to a reference match rather than to plausibility, and whether the shaded-depth finding is a real defect a player would see. Several authored-control experiments have failed on this cue. Choose one: rescope WP1's items to the plausible bar and let it finish; add a bounded dependency in the owning module (CLOUDS or ATMOSPHERE) with a clear done-when; or split the shaded-depth repair into a later work package so WP1 can close. Don't open an open-ended investigation. A plan you keep ends with `KEEP ENVIRONMENT WP1: builder: <where the plan provides it>`.\n",
+      "at": "2026-12-06T02:20:00Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T08:51:16Z"
+    "at": "2026-12-06T02:20:00Z"
   },
   "design_history": [
     {
