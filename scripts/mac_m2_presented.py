@@ -153,7 +153,8 @@ def timebase():
     return value.numer, value.denom
 
 
-def analyse(rows, surface, requests, low, high, markers, numer=125, denom=3, hz=120):
+def analyse(rows, surface, requests, low, high, markers, numer=125, denom=3, hz=120, *,
+            control_column='yaw_degrees'):
     # Instruments treats the already-nanosecond CA value as mach ticks, scales it,
     # then subtracts recording origin. Undo those operations using independently
     # bracketed OS signposts. The delta column is deliberately unused.
@@ -161,7 +162,9 @@ def analyse(rows, surface, requests, low, high, markers, numer=125, denom=3, hz=
     factor = D(denom) / D(numer)
     by_id = {int(r['submission_id']): r for r in surface if r['presented'] == 'true'}
     request_by_sequence = {int(r['sequence']): r for r in requests}
-    yaw = {seq:r['accepted_yaw_degrees'] for seq,r in request_by_sequence.items()}
+    # Keep the qualified V1 report field stable while admitting other window controls.
+    control_key = 'yaw' if control_column == 'yaw_degrees' else control_column
+    accepted = {seq:r[f'accepted_{control_column}'] for seq,r in request_by_sequence.items()}
     values, unmatched, seen = [], [], set()
     for row in rows:
         ordinal = int(row['drawable_id'])
@@ -190,7 +193,7 @@ def analyse(rows, surface, requests, low, high, markers, numer=125, denom=3, hz=
                        'handler_lag_ms': float((handler-trace_ns)/D(10**6)),
                        'present_call_media_seconds': submission['media_seconds'],
                        'call_to_present_ms': float((media_ns-call)/D(10**6)),
-                       'sequence': int(submission['sequence']), 'yaw': yaw.get(int(submission['sequence'])),
+                       'sequence': int(submission['sequence']), control_key: accepted.get(int(submission['sequence'])),
                        'opportunity_media_seconds': request_by_sequence[int(submission['sequence'])]['media_seconds'],
                        'callback_target_media_seconds': request_by_sequence[int(submission['sequence'])]['target_media_seconds']})
     values.sort(key=lambda r:r['drawable'])
@@ -204,7 +207,7 @@ def analyse(rows, surface, requests, low, high, markers, numer=125, denom=3, hz=
         intervals.append({'from':a['drawable'],'to':b['drawable'],'interval_ns':float(dt),
                           'refresh_periods':float(dt/period),'over_one_period':dt>period,'missed_refresh':int((dt/period).to_integral_value())>1,
                           'present_call_gap_ms':float((D(b['present_call_media_seconds'])-D(a['present_call_media_seconds']))*1000),
-                          'presented_trace_ns':b['presented_trace_ns'],'yaw':b['yaw']})
+                          'presented_trace_ns':b['presented_trace_ns'],control_key:b[control_key]})
     whole_start,pan_start,pan_end,whole_end = markers
     expected = [i for i,r in by_id.items() if whole_start <= D(r['media_seconds'])*NS-offset <= whole_end]
     joined_by_id = {v['drawable']: v for v in values}
@@ -253,6 +256,8 @@ def main():
     p.add_argument('--arm',type=Path,required=True,help='game surface/requests/markers/window records')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--process-name', default='v1-game', help='expected executable name of the recorded app')
+    p.add_argument('--control-column', choices=('yaw_degrees', 'speed_mps'), default='yaw_degrees',
+                   help='suffix of the accepted control column in requests.tsv')
     p.add_argument('--refresh-hz',type=float,help='override only with separately retained display-mode evidence')
     p.add_argument('--measured-interval',action='store_true',
                    help='use the exact interval in refresh-interval.tsv with same-process trace calibration')
@@ -280,7 +285,8 @@ def main():
         markers = [marker - shift for marker in markers]
         replay = {'source_events': a.source_events.name, 'origin_shift_ns': shift,
                   'matched_handlers': matched}
-    result=analyse(rows,table(a.arm/'surface.tsv'),table(a.arm/'requests.tsv'),low,high,markers,numer,denom,hz)
+    result=analyse(rows,table(a.arm/'surface.tsv'),table(a.arm/'requests.tsv'),low,high,markers,numer,denom,hz,
+                   control_column=a.control_column)
     result.update(pid=pid,input=str(a.input),arm=str(a.arm),measured_interval=a.measured_interval,
                   offline_modeling=replay)
     a.output.write_text(json.dumps(result,indent=2)+'\n')

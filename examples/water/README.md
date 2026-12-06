@@ -310,6 +310,8 @@ with the following environment on each recipe:
 
 | Setting | Value |
 | --- | --- |
+| `THRUM_BACKGROUND` | `0` |
+| `THRUM_REQUIRE_BUILTIN_DISPLAY` | `1` |
 | `THRUM_WATER_CADENCE` | Fresh witness output directory for this recipe |
 | `THRUM_ASSET_STORE` | Cooked water-scene store |
 | `THRUM_WATER_PRESENTATION` | `recipe` |
@@ -320,6 +322,8 @@ with the following environment on each recipe:
 | `THRUM_PARAMS` | File containing `{"sun.elevation":6}` |
 
 The window asks for 120 Hz and brackets 20 seconds of the running route. Leave
-`THRUM_CAPTURE_PNG` and the frame profiler off. Supply `--process-name water-scene`
-to `scripts/mac_m2_presented.py` when joining the trace to the game records.
+`THRUM_CAPTURE_PNG` and the frame profiler off. Supply `--process-name water-scene`,
+`--control-column speed_mps`, and `--measured-interval` to `scripts/mac_m2_presented.py`
+when joining the trace to the game records. If Instruments models the presented
+events offline, add `--source-events` with the live event export from the same launch.
 Use the OS-reported presented intervals, not offscreen completion or display-link callbacks.

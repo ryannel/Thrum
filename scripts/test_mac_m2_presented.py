@@ -42,6 +42,19 @@ class PresentedWitness(unittest.TestCase):
         changed=witness.analyse(*args)
         self.assertEqual(original['intervals'],changed['intervals'])
 
+    def test_water_route_preserves_accepted_speed_without_changing_cadence(self):
+        args = list(self.retained('off'))
+        original = witness.analyse(*args)
+        for request in args[2]:
+            request.pop('accepted_yaw_degrees')
+            request['accepted_speed_mps'] = '12.000000000'
+        result = witness.analyse(*args, control_column='speed_mps')
+        self.assertEqual([row['interval_ns'] for row in original['intervals']],
+                         [row['interval_ns'] for row in result['intervals']])
+        for row in result['drawables'] + result['missed_refreshes']:
+            self.assertEqual(row['speed_mps'], '12.000000000')
+            self.assertNotIn('yaw', row)
+
     def test_zero_absent_unknown_and_duplicate_are_unmatched(self):
         for field,value in [('requested_time_raw','0'),('requested_time_raw',None),('status','99')]:
             args=list(self.retained('off'))
