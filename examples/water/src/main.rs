@@ -173,7 +173,7 @@ fn main() {
 
 fn run_water(
     config: thrum_app::Config,
-    game: impl FnOnce() -> Result<thrum_app::sky::SkyGame, thrum_app::sky::SkyBuildError>,
+    game: impl FnOnce() -> Result<thrum_app::sky::SkyGame, thrum_app::sky::SkyBuildError> + 'static,
 ) {
     #[cfg(target_os = "macos")]
     if let Some(output) = std::env::var_os("THRUM_WATER_CADENCE") {
