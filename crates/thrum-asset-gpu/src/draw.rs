@@ -447,7 +447,7 @@ impl Pipelines {
         let foliage = foliage_leases
             .iter()
             .any(Option::is_some)
-            .then(|| foliage::Pipelines::new(surface, target, config.foliage_coverage));
+            .then(|| foliage::Pipelines::new(surface, target, config.replays_foliage_coverage()));
         Self {
             #[cfg(feature = "draw-probe")]
             probe: None,

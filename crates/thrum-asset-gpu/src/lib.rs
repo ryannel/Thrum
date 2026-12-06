@@ -250,6 +250,12 @@ impl From<PathBuf> for CookedSource {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+enum FoliageCoverageReplay {
+    Disabled,
+    Enabled,
+}
+
 /// What to load and how fast to upload it. [`CookedConfig::new`] fills in the defaults.
 #[derive(Clone, Debug)]
 pub struct CookedConfig {
@@ -278,7 +284,7 @@ pub struct CookedConfig {
     retired_loaders: Option<Sender<JoinHandle<()>>>,
     /// Additional sampled products, resident under the same publication and upload budget.
     pub leased: Vec<LeaseRequest>,
-    foliage_coverage: bool,
+    foliage_coverage: FoliageCoverageReplay,
     sheet_leases: std::collections::BTreeSet<String>,
     font_leases: std::collections::BTreeSet<String>,
     font_scale: FontScale,
@@ -330,7 +336,7 @@ impl CookedConfig {
             #[cfg(feature = "fault-probe")]
             retired_loaders: None,
             leased: Vec::new(),
-            foliage_coverage: false,
+            foliage_coverage: FoliageCoverageReplay::Disabled,
             sheet_leases: std::collections::BTreeSet::new(),
             font_leases: std::collections::BTreeSet::new(),
             font_scale: FontScale::default(),
@@ -348,7 +354,11 @@ impl CookedConfig {
     /// Enable one diagnostic replay to count projected candidates and cutout coverage.
     /// Keep disabled when measuring steady rendering cost.
     pub fn observe_foliage_coverage(&mut self) {
-        self.foliage_coverage = true;
+        self.foliage_coverage = FoliageCoverageReplay::Enabled;
+    }
+
+    fn replays_foliage_coverage(&self) -> bool {
+        matches!(self.foliage_coverage, FoliageCoverageReplay::Enabled)
     }
 
     /// Request the page array and frame table of one cooked sprite sheet.
