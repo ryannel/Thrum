@@ -38,19 +38,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         use match_proof::sockets::native;
         use std::path::Path;
         let args: Vec<_> = arguments.iter().map(String::as_str).collect();
+        let hosted_bodies = match args.as_slice() {
+            ["hosted", bodies] => Some(bodies.parse()?),
+            [] if std::env::var_os("THRUM_HOST_BIND").is_some() => Some(10_000),
+            _ => None,
+        };
+        if let Some(bodies) = hosted_bodies {
+            let launch = native::HostedConfig {
+                bind: std::env::var("THRUM_HOST_BIND")?.parse()?,
+                empty: std::time::Duration::from_secs(
+                    std::env::var("THRUM_HOST_EMPTY_SECONDS")?.parse()?,
+                ),
+                longest: std::time::Duration::from_secs(
+                    std::env::var("THRUM_HOST_LONGEST_SECONDS")?.parse()?,
+                ),
+            };
+            return native::hosted(bodies, &launch);
+        }
         match args.as_slice() {
-            ["hosted", bodies] => {
-                let launch = native::HostedConfig {
-                    bind: std::env::var("THRUM_HOST_BIND")?.parse()?,
-                    empty: std::time::Duration::from_secs(
-                        std::env::var("THRUM_HOST_EMPTY_SECONDS")?.parse()?,
-                    ),
-                    longest: std::time::Duration::from_secs(
-                        std::env::var("THRUM_HOST_LONGEST_SECONDS")?.parse()?,
-                    ),
-                };
-                return native::hosted(bodies.parse()?, &launch);
-            }
             [
                 "socket-host",
                 bodies,

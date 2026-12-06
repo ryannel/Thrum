@@ -2,5 +2,6 @@
 
 mod bounds;
 mod fixture;
+mod guide;
 mod launcher;
 mod service;

@@ -1,0 +1,189 @@
+# Operating the match service
+
+The match service starts one headless host per match and lets a game find that host by invite code. Clients
+send create and resolve requests to the service, then play over UDP directly with the host. A restart starts
+with no matches or codes. The service holds neither seats nor saves.
+
+## The operator's package
+
+Build the service part on Linux arm64 or amd64 with Rust and Python 3. From an engine checkout, run
+`python3 scripts/package_match_hosting.py ./operator-package`. It builds the locked release binary and creates
+a new directory with this layout.
+
+```text
+operator-package/
+  .dockerignore
+  .env
+  compose.yaml
+  Dockerfile
+  thrum-matches
+  host/
+    host
+    … game files …
+```
+
+Copy the game's exported `host/` folder into it, or pass `--host-dir /path/to/host` to the package command.
+The export supplies the executable at `host/host` and everything game-specific it reads beside it, with no
+path out of that folder. Use an export for the `THRUM_PACKAGE_PLATFORM` named in `.env` and compatible with the
+image's Debian 12 C runtime. The service starts the executable with no arguments by default. A host should
+locate its game files relative to its executable, since the service's working directory is the package root.
+
+### Run in a container
+
+From the package directory, edit `.env` for the reachable address, ports and game origin, then run
+`docker compose up --build -d`. The build reads the two program paths from the package and pulls its runtime
+base image if needed. It has no compiler, build inputs, credentials or engine checkout in its context or
+runtime. The match service is PID 1 and runs as UID and GID 65532, as do the hosts it starts. Run
+`docker compose stop` for an orderly stop and `docker compose logs matches` for diagnostics.
+
+The Compose file fixes the service listener to `0.0.0.0:8080` and the hosts' bind IP to `0.0.0.0` inside the
+container. It publishes these ports, using the same UDP port numbers inside and outside.
+
+| Recipe setting | Default | What it controls |
+| --- | --- | --- |
+| `THRUM_PACKAGE_PLATFORM` | Set by the package command | `linux/arm64` or `linux/amd64`, matching both programs |
+| `THRUM_HTTP_BIND_IP` | `127.0.0.1` | Where the machine publishes the service's TCP port |
+| `THRUM_HTTP_PORT` | `8080` | TCP port published on the machine, forwarding to container port 8080 |
+| `THRUM_UDP_BIND_IP` | `127.0.0.1` | Where the machine publishes the hosts' UDP range. Use its reachable interface or `0.0.0.0` for all IPv4 interfaces |
+| `THRUM_MATCH_PORTS` | `47000-47031` | Both the host allocation range and the published UDP range |
+
+### Run beside the host on a bare machine
+
+From the same directory on Linux, run `./thrum-matches` as a regular user. The bare command ignores the
+Compose file and does not read `.env`. Set the service's environment in your shell or service manager.
+For a loopback test, the unmodified defaults are enough. Extra arguments after `./thrum-matches` are fixed
+arguments to its host program. Send `SIGTERM` or `SIGINT` for an orderly stop.
+
+### Open the ports
+
+- For local HTTP testing, keep the service on loopback. For web games on the internet, give the service an
+  HTTPS endpoint, normally TCP 443 at your proxy. The service itself only speaks HTTP. Keep the upstream
+  TCP listener accessible to the proxy, not exposed to the internet.
+- Publish, open and, if needed, forward the whole `THRUM_MATCH_PORTS` range as **UDP**, port for port. On a
+  bare machine set `THRUM_MATCH_BIND_IP` to an interface that accepts this traffic. In both forms set
+  `THRUM_MATCH_PUBLIC_IP` to the IP players actually reach. The service replaces the address in each
+  ticket and keeps that host's certificate hash. The host generates its certificate at startup, and
+  players pin the hash. No HTTPS proxy, CA certificate or TCP port is required for each host. See
+  [Transport](TRANSPORT.md).
+
+## Service settings
+
+These are the service's defaults before the recipe overrides its listener and host bind IP. Lists are
+comma-separated. Leave optional settings unset when unused, including both settings for a trusted proxy.
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| `THRUM_MATCH_LISTEN` | `127.0.0.1:8080` | HTTP address and TCP port to bind |
+| `THRUM_MATCH_BIND_IP` | `127.0.0.1` | IP on which each child binds its assigned UDP port |
+| `THRUM_MATCH_PUBLIC_IP` | `127.0.0.1` | Reachable IP in the tickets. Must not be a wildcard |
+| `THRUM_MATCH_PORTS` | `47000-47031` | Inclusive nonzero UDP range, `FIRST-LAST` |
+| `THRUM_MATCH_HOST` | `host/host` | Host executable |
+| `THRUM_MATCH_MAX_MATCHES` | `8` | Hosts in use, including those still starting and ports in the range held by other processes |
+| `THRUM_MATCH_CREATES_PER_MINUTE` | `3` | Create requests per client address per minute |
+| `THRUM_MATCH_MISSES_PER_MINUTE` | `10` | Wrong codes per client address per minute. At the limit all resolves from that address are refused, even for correct codes |
+| `THRUM_MATCH_REQUEST_BYTES` | `4096` | Maximum request size, including HTTP head and body |
+| `THRUM_MATCH_REQUEST_MS` | `3000` | Time from accepting a connection to receiving the whole request |
+| `THRUM_MATCH_UNFINISHED` | `64` | Unfinished requests across the whole service |
+| `THRUM_MATCH_UNFINISHED_PER_IP` | `8` | Unfinished requests per client address, strictly below the total |
+| `THRUM_MATCH_EMPTY_SECONDS` | `60` | Time a host can stand with no seat held |
+| `THRUM_MATCH_LONGEST_SECONDS` | `14400` | Longest match lifetime |
+| `THRUM_MATCH_REPORT_MS` | `3000` | Time allowed for the host's first line |
+| `THRUM_MATCH_STOP_MS` | `6000` | Time between closing host stdin and killing a child still present. Keep it over 5000 ms and below the recipe's 10-second stop grace |
+| `THRUM_MATCH_HOST_LOGS` | `true` | Forward host stdout and stderr diagnostics to the service log, tagged by port |
+| `THRUM_MATCH_REQUEST_LOGS` | `false` | Log request-admission diagnostics |
+| `THRUM_MATCH_ORIGINS` | Unset | List of allowed browser origins, with scheme and port if nondefault, no trailing slash |
+| `THRUM_MATCH_PROXIES` | Unset | Trusted connecting IPs or CIDRs for the proxy |
+| `THRUM_MATCH_PROXY_HEADER` | Unset | Header in which the trusted proxy writes its client's IP |
+
+Counts and deadlines must be positive. The service rejects durations whose whole seconds exceed 365 days.
+Rates are counted in one-minute windows and reset when the service restarts. A cap per address does not stop
+many addresses acting together. Hosts decide seats and rejoin grace independently of these bounds.
+
+## Requests and refusals
+
+The service accepts one HTTP request per connection. For the two POSTs, send `Content-Type: application/json`
+with a content length. Pass the game's rule-set identity as 64 lowercase hexadecimal characters.
+
+| Request | JSON body | JSON success |
+| --- | --- | --- |
+| `POST /create` | `{"rule_set":"…"}` | `{"code":"…","ticket":"…"}` |
+| `POST /resolve` | `{"code":"…","rule_set":"…"}` | `{"ticket":"…"}` |
+| `GET /health` | No body | `{"in_use":0,"allowed":8}` |
+
+A refusal is JSON of the form `{"reason":"busy"}`. Use the reason word, not the status, in the lobby.
+
+| Reason | Request | Meaning |
+| --- | --- | --- |
+| `full` | Create | No place for another host on the machine. This is not a host's seat limit |
+| `too_many_requests` | Create, resolve | Create limit or wrong-code limit for this address |
+| `host_did_not_start` | Create | The child did not report a usable ticket in time |
+| `other_build` | Create, resolve | Rule-set identity does not match |
+| `no_such_match` | Resolve | No live match for that code. Unknown and expired codes look the same |
+| `too_large` | Any | Request exceeded the byte limit |
+| `too_slow` | Any | Request missed the deadline |
+| `not_understood` | Any | Unrecognized method, path, malformed input or invalid preflight |
+| `busy` | Any | Total or per-client unfinished-request allowance reached |
+
+For a configured origin the service handles the browser's preflight and permits it to read replies once the
+request head is read. A readable `busy` displays the lobby's busy message. An early refusal, such as a
+total-limit refusal before the head is read, lacks origin permission. The browser gives the page no readable
+answer, so the lobby tells the player it could not reach the service and to try again shortly. A refused
+preflight produces the same retry message, without the game request being sent. A native lobby is not
+subject to this browser rule.
+
+## Direct admission or an HTTPS proxy
+
+**Direct.** Leave `THRUM_MATCH_PROXIES` and `THRUM_MATCH_PROXY_HEADER` unset. The service counts the connecting
+IP and ignores address headers. It checks both the total and the per-client unfinished counts before
+reading the request head.
+
+**Proxied.** Set `THRUM_MATCH_PROXIES` to only the proxy IPs or CIDRs as seen by the service, and
+`THRUM_MATCH_PROXY_HEADER` to the field the proxy sets, for example `X-Thrum-Client-IP`. Allow only the
+proxy to reach the upstream listener. The service counts the last IP in that header only from a trusted
+connection. From any other connection it counts the peer address. Configure the proxy as follows.
+
+1. Use the original client connection IP, not any value the client supplied. Overwrite the selected
+   header with that IP, or append it as the last comma-separated IP to the header the service reads.
+2. Collect the complete request head at the proxy before opening an upstream connection. Apply an
+   absolute head deadline, for example 3 seconds from admission, including partial reads. A sender that
+   has not completed its head by the deadline never opens an upstream connection.
+3. Before forwarding, reserve an unfinished-request slot for that IP in one shared counter across this
+   service's proxy workers, connections and streams. Set the allowance equal to
+   `THRUM_MATCH_UNFINISHED_PER_IP` (8 by default). Reserve atomically and release only when the upstream
+   request finishes or is abandoned, including error paths. A limit on client sockets alone is not
+   sufficient when one connection carries concurrent streams.
+4. At that limit answer HTTP 503 with `{"reason":"busy"}` locally. For configured origins give local replies
+   the same read permission as the service. Pass through upstream responses and their origin headers
+   unchanged, including early upstream refusals that have none.
+
+The service enforces its total limit on every upstream connection before reading the head, and its
+per-client limit again once a trusted head supplies the IP. The proxy's shared reservation protects the
+time before that IP is available to the service. With room in the total, one client's excess requests stay
+at the proxy so another client can get through.
+
+## What a host must do
+
+| Environment value set by the launcher | Contract |
+| --- | --- |
+| `THRUM_HOST_BIND` | Bind exactly this address and UDP port or fail without reporting |
+| `THRUM_HOST_EMPTY_SECONDS` | End when no seat has been held for this long |
+| `THRUM_HOST_LONGEST_SECONDS` | Stop at this deadline even when players are seated |
+
+The host starts its own match without a control file or second message. Once it can be joined, its first
+stdout line must be newline-terminated JSON, at most 4096 bytes including the newline, of the form
+`{"event":"host","ticket":"…","rule_set":"…"}`. The service reads stdout and stderr for the host's lifetime.
+Later writes are only diagnostics. The host must keep serving its links even if that output no longer has
+a reader. Each host starts without a prior save and leaves no save for another match.
+
+Empty time starts when the host reports, or when the last held seat is released. A disconnected player's
+seat held for rejoining is not empty. When stdin closes the host sends the session's stopped reason to
+connected players before exiting, within five seconds. The host also uses that reason at its longest
+deadline. See [Session](SESSION.md) for what the player receives.
+
+| Event | Players and codes |
+| --- | --- |
+| Host ends on its own | A host completing its session sends its session end. A host that crashes drops the link with no reason. Its code stops resolving once the service reaps it |
+| Service stops normally, including `docker compose stop` | The service closes each child's stdin. Connected players see the stopped reason. The service waits for the hosts, kills any that overrun the stop wait, and exits |
+| Service dies abruptly on a bare machine | The OS closes the child's stdin and output pipes. A conforming host sends the stopped reason then exits. If a broken host hangs, end it manually before reusing its port |
+| Service dies abruptly as the container's main process | The container ends all its processes immediately. Players lose the link like a host crash, without a stopped reason |
+| Service starts again | Old codes find no match. A port still held by another process is not reused until free |

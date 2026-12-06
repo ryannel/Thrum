@@ -1,0 +1,13 @@
+services:
+  matches:
+    platform: "${THRUM_PACKAGE_PLATFORM:?use the .env from the operator's package}"
+    build: .
+    env_file: .env
+    environment:
+      THRUM_MATCH_LISTEN: "0.0.0.0:8080"
+      THRUM_MATCH_BIND_IP: "0.0.0.0"
+      THRUM_MATCH_PORTS: "${THRUM_MATCH_PORTS:-47000-47031}"
+    ports:
+      - "${THRUM_HTTP_BIND_IP:-127.0.0.1}:${THRUM_HTTP_PORT:-8080}:8080/tcp"
+      - "${THRUM_UDP_BIND_IP:-127.0.0.1}:${THRUM_MATCH_PORTS:-47000-47031}:${THRUM_MATCH_PORTS:-47000-47031}/udp"
+    stop_grace_period: 10s
