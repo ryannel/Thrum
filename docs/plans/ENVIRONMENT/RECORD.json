@@ -96,7 +96,35 @@
     },
     "WP3": {
       "definitions": "dbbf39f6b497e20087d74eb051ce5914a92801702c7fd60113195ab5c001d632",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "316917af4b2fdde4998995f8f4fd6ca8adfac999",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass"
+          },
+          "summary": "WP3 passes all three items. In four fresh realtime takes, the mist at the cliff foot lost its warm light with the surrounding ground and reached the same subdued blue-hour appearance on Metal and hardware Chrome across the two submission rates. The shader takes its solar and ambient coefficients from the current submission while retaining extinction and air-shadow history.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 124342,
+            "cached": 6287104,
+            "output": 16682,
+            "turns": 1
+          },
+          "at": "2026-12-06T16:47:19Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP42 needs something no plan provides yet. The builder wrote: ENVIRONMENT must supply a checkpoint with stable ne",
@@ -127,6 +155,13 @@
           "output": 62947,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "316917af4b2fdde4998995f8f4fd6ca8adfac999",
+        "review": ".orchestrate/evidence/ENVIRONMENT/WP3-review.md",
+        "checked": "85983a02f22d2cec7fe475bdb17f58b5f24dd336",
+        "at": "2026-12-06T16:47:19Z"
       }
     }
   },
