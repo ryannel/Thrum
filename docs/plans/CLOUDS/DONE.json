@@ -2234,7 +2234,7 @@
     {
       "id": "WP42",
       "name": "The cloud bank keeps its depth as dusk crosses the forest hollow",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "At 1280\u00d7720 and recorded speed, the upper cloud, ground light and mist in the hollow read together as one plausible mountain evening at shipped high-end game quality. Red Dead Redemption 2's mountain weather and the earlier route captures are diagnostic references.",
       "items": [
         {
@@ -2262,7 +2262,17 @@
       "failed_reviews_with_repeat": 0,
       "depends_on": [
         "ENVIRONMENT:WP3"
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "Should WP42 wait for a revised ENVIRONMENT checkpoint, or should ENVIRONMENT WP1 own the whole-scene check while WP42 qualifies the cloud cues?",
+        "work": {
+          "commit": "27216d22f1181a65fbe8c1ccc715b3c5de69a512",
+          "branch": "build/clouds-35c3c214",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP42-handoff.md"
+      }
     },
     {
       "id": "WP41",
