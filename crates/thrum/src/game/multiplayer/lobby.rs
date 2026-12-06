@@ -302,10 +302,10 @@ fn picture(
             .as_ref()
             .is_some_and(|marks| marks.ready(player));
         ui.text(format!(
-            "Player {} · {:?}{}",
+            "Player {} / {:?}{}",
             player.index() + 1,
             players.status(player),
-            if ready { " · Ready" } else { "" }
+            if ready { " / Ready" } else { "" }
         ));
     }
     if let Some(ready) = panel
