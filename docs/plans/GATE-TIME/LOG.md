@@ -522,3 +522,12 @@
 - 2026-12-06 Design review, Must Fix 2. WP27 binds a queued request to the check's effective inputs,
   including ignored caller configuration. WP27.3 distinguishes changed or unverifiable inputs
   (unjudged before execution) from an unchanged configuration that produces the caller's own verdict.
+
+- 2026-12-06 WP27 Mac qualification. A targeted `thrum-audio` case ran before the
+  hourly whole-workspace check exited. In a separate passing pair, the busy-cache
+  fallback tested concurrently with the detached checkout, peaked at 14 combined
+  active units, and started its weight-eight case with 170 A first-pass cases still pending.
+  The driver-loss and queued-input fixtures passed on the same implementation.
+  [Overlap proof](../../../.orchestrate/evidence/GATE-TIME/WP27/WP27.1.md) ·
+  [Checkout leases](../../../.orchestrate/evidence/GATE-TIME/WP27/WP27.2.md) ·
+  [Queued inputs](../../../.orchestrate/evidence/GATE-TIME/WP27/WP27.3.md)

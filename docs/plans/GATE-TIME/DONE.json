@@ -1261,8 +1261,8 @@
           "statement": "On the Mac, a one-package configured merge starts after the hourly whole-workspace check starts and executes a selected case before the hourly check exits. In a second trial, two configured merges in separate worktrees execute first-pass cases concurrently, with one using the busy-cache fallback. Their combined active weight stays within 14 and B's weight-eight case starts while A still has cases queued. Both trials time each merge from dispatch through exit, including admission.",
           "ask": "From the ordinary ./dev check-all and THRUM_MERGE_VERIFY=1 ./dev check logs, verify the first trial's selection, overlapping case and passing exits. For the merge pair, identify the cache routes, passing exits, overlapping case intervals, peak combined weight and A's remaining queue when B's weight-eight case starts. Do the recorded merge durations include the wait before execution?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP27/WP27.1.md",
           "verdict": "",
           "review": ""
         },
