@@ -493,6 +493,7 @@ def showcase_gale_pair(take, extent, resolved):
     assert take['extent'] == extent
     assert (take['resolved_recipe'], take['reconstruction']) == resolved
     assert take['water_kernels'] == 'portable-wgsl'
+    assert take['shadow_calibration']
     full, dry = take['arms']
     def chronology(arm):
         return [(row['tick'], row['alpha'], row['tick_frame']) for row in arm['frames']]

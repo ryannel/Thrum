@@ -282,3 +282,37 @@ The floats start at the spring and just below the lake outlet.
 The Mac prepares the two keyed river files beside the cooked store and prints a line for each cold
 solve. An unchanged key reuses its file. The web build packages those keyed files into its WebAssembly
 bundle. Open its printed URL with `?river=trade`.
+
+## Mac Apple presentation
+
+Set `THRUM_WATER_PRESENTATION=recipe` on a Mac water launch. With
+`THRUM_RECIPE=apple-tile` it requests MetalFX and enables the governor. With
+`THRUM_RECIPE=portable` it requests TAAU and leaves the governor off. The portable
+water and wave kernels are shared. Without this selection the earlier example
+and its reference captures retain their original presentation settings.
+
+For a capture-off Gale timing pair at the Showcase render extent, run
+`python3 scripts/water_cost.py check --scene gale --extent showcase --recipes`
+under the GPU lock. The check saves the two recipe receipts independently and
+rejects missing pass timestamps. It is not a built-in display measurement.
+
+To prepare the attended display witness, build `water-scene` in release and
+cook the scene's assets. Launch that release binary under the
+[Mac presented-time witness](../../docs/plans/PLATFORM-RUNTIME-MAC/DESIGN.md)
+with the following environment on each recipe:
+
+| Setting | Value |
+| --- | --- |
+| `THRUM_WATER_CADENCE` | Fresh witness output directory for this recipe |
+| `THRUM_ASSET_STORE` | Cooked water-scene store |
+| `THRUM_WATER_PRESENTATION` | `recipe` |
+| `THRUM_RECIPE` | `apple-tile` or `portable` |
+| `THRUM_WATER_FOAM` | `gale` |
+| `THRUM_WATER_SPEED` | `12` |
+| `THRUM_WATER_VIEW` | `chase` |
+| `THRUM_PARAMS` | File containing `{"sun.elevation":6}` |
+
+The window asks for 120 Hz and brackets 20 seconds of the running route. Leave
+`THRUM_CAPTURE_PNG` and the frame profiler off. Supply `--process-name water-scene`
+to `scripts/mac_m2_presented.py` when joining the trace to the game records.
+Use the OS-reported presented intervals, not offscreen completion or display-link callbacks.

@@ -2668,8 +2668,8 @@
           "statement": "The governor and the MetalFX reconstructor the water closes on exist: `APPLE-PRESENTATION`'s WP7 and WP8 are Done.",
           "check": "python3 -c 'import json,sys; r=json.load(open(\"docs/plans/APPLE-PRESENTATION/RECORD.json\"))[\"work_packages\"]; bad=[m for m in (\"WP7\",\"WP8\") if not (r.get(m) or {}).get(\"done\")]; print(\"not Done:\", bad); sys.exit(1 if bad else 0)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP11/prerequisites.log",
           "verdict": "",
           "review": ""
         },
@@ -2699,8 +2699,8 @@
           "statement": "Each Apple-tile variant of a water or wave kernel that was tried is on record as a paired run against the portable kernel, with stills of the same views that show no visible difference and the body query's tests still passing. One is in use only if its win is beyond the spread of repeated runs.",
           "ask": "Does this work package's evidence give each variant's paired rows and the decision, and does the Apple recipe report which kernels it resolved?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP11/kernel-selection.md",
           "verdict": "",
           "review": ""
         },
@@ -2755,8 +2755,8 @@
           "statement": "A game maker can add water to a scene from the public documentation: the profile and its capabilities, bodies and the bed, stages, surf and its breaker section, mirror views, the view from under water, caustics and shafts, the light factor a camera's meter takes, body records, impulses, the query and its mailbox, the limits, counters and knobs.",
           "ask": "Could a game maker, and the planners of `CLOUDS`, `RIVERS` and `PUDDLES`, use the water from the documentation and the design alone? Does the documentation say what the water writes to scene depth and where an effect after it must stop?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP11/docs-and-provenance.md",
           "verdict": "",
           "review": ""
         },
@@ -2765,8 +2765,8 @@
           "statement": "The maturity ledger's `E1.water` row and the module's provenance record, tracked under `docs/provenance`, are current: implementation, correctness, visuals and device kept apart, the parked spikes and device runs owed are listed, and every file copied or translated from Broadsides is named with its source commit and path, with the licence of any material that came into Broadsides from elsewhere.",
           "ask": "Does the ledger claim anything for a device or a recipe that was not run? Does the provenance record match the files in the water's packages, and is any listed material GPL or share-alike?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP11/docs-and-provenance.md",
           "verdict": "",
           "review": ""
         }

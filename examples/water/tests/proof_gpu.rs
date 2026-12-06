@@ -200,6 +200,26 @@ fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedRepor
     }
 }
 
+/// Keep the same authored mesh submissions in the wet and dry cost arms.
+#[cfg(target_os = "macos")]
+fn shadow_calibration() -> Vec<thrum_app::sky::MeshPlacement> {
+    // The open sea has almost no opaque casters. Metal can return inverted
+    // or zero counters for its empty Sun passes and discard the whole batch.
+    // Submerged casters at several scales leave the real graph and timing
+    // validation active. They belong to the cost witness, not the visitable sea.
+    [
+        8.0, 25.0, 55.0, 120.0, 250.0, 500.0, 1_000.0, 2_000.0, 5_000.0,
+    ]
+    .into_iter()
+    .map(|distance| {
+        let scale = (distance * 0.06_f32).max(1.0);
+        thrum_app::sky::MeshPlacement::new("meshes/rock", "textures/white")
+            .at([150.0 + distance * 0.58, -2.0 * scale, 32.0 - distance * 0.8])
+            .scale(scale)
+    })
+    .collect()
+}
+
 /// Build one arm of the floating scene: `wake` and `foam` switch the producers off for a paired arm.
 #[cfg(target_os = "macos")]
 fn floating_game(
@@ -548,6 +568,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
             let beach = island_wind().is_some();
             let gale = mode != "cost";
             let recipe_cost = mode == "gale-recipe-cost";
+            if recipe_cost {
+                result["shadow_calibration"] =
+                    json!("shared submerged rock casters keep the Sun passes nonempty");
+            }
             drop(fixture);
             let variants: &[(bool, bool, bool)] = if gale {
                 assert!(wake && whitewater && !beach, "gale craft cost route");
@@ -571,7 +595,14 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 let mut fixture = if let Some(floating) = floating() {
                     // Keep the authored craft, camera and cooked scene in the
                     // dry control. Only its water contribution is removed.
-                    let scene = floating_game(floating, present, interaction || gale, foam || gale);
+                    let mut scene =
+                        floating_game(floating, present, interaction || gale, foam || gale);
+                    if recipe_cost {
+                        scene.game = scene
+                            .game
+                            .with_meshes(shadow_calibration())
+                            .expect("Gale timing calibration casters");
+                    }
                     let mut fixture =
                         support::Fixture::from_game(gpu, extent, scene.game, scene.report);
                     if (foam || gale) && std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some()
