@@ -24,6 +24,14 @@
       "bytes": 1456,
       "sha256": "e2b0ee7c0c5ecbc0b6b06a2009c6cc0481b1e51cd0ab0d1f3c5755f06c80f043"
     },
+    "bank-floor-loose.bin": {
+      "bytes": 4562568,
+      "sha256": "b3b141d2fcbd18f820db36cd22eb2b1e47596198f6ca7ed5d0315c81b687b162"
+    },
+    "bank-floor-loose.gltf": {
+      "bytes": 1532,
+      "sha256": "6ed5b840ba0625624a672138ee9d40f311e5acd8a22e201e54fd7f2b0f95eca5"
+    },
     "bank-floor.bin": {
       "bytes": 2413696,
       "sha256": "182f2e7e5ff4fc62937c1703a975a998acd825bf977d4dfdba8a0396f8da40bd"
@@ -100,6 +108,10 @@
       "bytes": 3522953,
       "sha256": "187a8e33773473939c0e85b5e10ae94eb9e8d91463ab8b74e122d833d2d84dc6"
     },
+    "floor-loose-colour.png": {
+      "bytes": 117,
+      "sha256": "00966631b8710f6f7aa5fabbb22f2be16488b38053db879399df3b48482d6614"
+    },
     "floor-normal.linear.jpg": {
       "bytes": 6812765,
       "sha256": "dcc26b4fd27a8e1f1f14558214fbaf1d68a61d9b569eee805793498e4b30098c"
@@ -119,11 +131,15 @@
   },
   "cooked": {
     "generation": 1,
-    "root": "e55d281647369d8bbaf690afe18034659b21ad94ef26a56c99a934fce7cb294e",
+    "root": "4bd6a0e538ee0d85907bcc6c524550a53f235e57512ca617e905f94a2aed9fc1",
     "cas": {
       "01/017114c0d1bd55cb1b211db30aab11930e8766baed73c7447719b332deea7cd9": {
         "bytes": 1398528,
         "sha256": "c13d76663cddab9e42c56175350740f7d7538338a42359cd86ab1d44f205acff"
+      },
+      "0a/0a9a265bf65321bb73b32e429490b1a0cf10d74f820e1cb71d55bbad55cd2393": {
+        "bytes": 400,
+        "sha256": "b2f95bdf04ad34b3130c7032afefe65e360fd194e08fd9eefe9e9a8cd48d19f7"
       },
       "0d/0d590909a2739f82f1ea5839b16a0de4aa35485d3b5da2d0d3de1af92bf169e9": {
         "bytes": 5592848,
@@ -172,6 +188,14 @@
       "44/44d601b577c07ed6d678558d6d37f5388bb4147021e4b3a0e5f6543a30fbef7b": {
         "bytes": 22370080,
         "sha256": "d73d06a5d001185fccfa18f15cfe9e5bf9f92669293c6eb68653e62688bfe9ea"
+      },
+      "4b/4bd6a0e538ee0d85907bcc6c524550a53f235e57512ca617e905f94a2aed9fc1": {
+        "bytes": 3533,
+        "sha256": "e21f7a7a93900e6d793e4abeaa16cc14464b29083a8268280bddc47e11aa01d9"
+      },
+      "52/52e9dc86b776751c254fd674dfbee51a4ce959940b543d5eb7e8425da4c93248": {
+        "bytes": 640,
+        "sha256": "fd4ed12716200467ea3efe41e0e54f20d4a2f6600ad003d28089b358e3489b6f"
       },
       "58/58224931ef68636e8fff2399e4c7b9a529320a08f235deb99d3bd550b00ba88c": {
         "bytes": 5592848,
@@ -241,6 +265,10 @@
         "bytes": 304,
         "sha256": "283d83289b493d42b81a5f2dc740b92015bc3204a4222b37da9672a9b71b799c"
       },
+      "bf/bf2be8bda5a473fe89ef87b5b118c7dbc18e2ad350271102eb7838da05bdb18d": {
+        "bytes": 4311824,
+        "sha256": "61d11483a588e73ec215224a193552369920c6a86036d37395baf8c9fe0ef81b"
+      },
       "c0/c0bc944056acd041ca12b756602e25f20a463fa6e3b9899afbb1f0cd371886a7": {
         "bytes": 2638800,
         "sha256": "a5526d13b02da3677fdcfdb3193290e4d794c7e04f2d93ff7e56b9e15f3fb81b"
@@ -261,6 +289,10 @@
         "bytes": 314576,
         "sha256": "11d01f4e1fabed9b73a1a8b6cd7fa2ac8d9de824844764d27f6a2a357bcd0659"
       },
+      "cf/cfa31603573258db0282fd921ad08b1593f003463680fc1a1a6e8d20cb5e56dd": {
+        "bytes": 400,
+        "sha256": "4e858eb8bd8f275771ae1f1eeda613f8bc98b813be73a82635f36fdc7bcd80e2"
+      },
       "d6/d6a5952b07d1dc0b1222bd1459bce409462417e529dd1988bf7993d9ea8905fa": {
         "bytes": 12583376,
         "sha256": "3ad2b33822956b53a25d488ce1197004ee5802a618cd74d37f0c0ff7eb028b0a"
@@ -272,10 +304,6 @@
       "e3/e3a04bcd277d89e9725f02cd2a78d825f22fb5f9e6296e74e4ac661712b25b26": {
         "bytes": 69904,
         "sha256": "f807b4b47c877556245ca5ae4e8057d8763dba73af8ef1d8c889b7f3191f49fe"
-      },
-      "e5/e55d281647369d8bbaf690afe18034659b21ad94ef26a56c99a934fce7cb294e": {
-        "bytes": 3243,
-        "sha256": "fb088ff1f4df265fe1a0c3a837509fa2c29a918eced981deeae22902985d30ca"
       },
       "ef/ef2efb6764d1fa4345619596a066c962c1adfdae37ec5fb558c1ace041a21dec": {
         "bytes": 12583376,
@@ -323,6 +351,19 @@
         ],
         "triangles": 7616
       }
+    },
+    "floor_loose": {
+      "min_m": [
+        -5.407094955444336,
+        -0.7435178160667419,
+        -7.904623031616211
+      ],
+      "max_m": [
+        5.16535758972168,
+        0.24231484532356262,
+        2.312467098236084
+      ],
+      "triangles": 42246
     },
     "audition_stand": {
       "min_m": [

@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import zlib
 
+import loose_floor
+
 HERE = Path(__file__).resolve().parent
 TARGETS = ("mac-metal", "chrome-webgpu")
 
@@ -195,6 +197,30 @@ def floor(source, tile_m):
                 indices.extend((v,) for v in (a,b,c,c,b,d))
         result[name] = mesh(source,name,positions,normals,uv,indices)
     return result
+
+
+def close_floor_surface(x, z):
+    """Height of the actual 25 cm floor triangles, not the pre-mesh surface."""
+    x0 = math.floor(x*4)/4
+    z0 = math.floor(z*4)/4
+    u, v = (x-x0)*4, (z-z0)*4
+    b = floor_height(x0, z0+.25)
+    c = floor_height(x0+.25, z0)
+    if u+v <= 1:
+        return (1-u-v)*floor_height(x0, z0) + v*b + u*c
+    d = floor_height(x0+.25, z0+.25)
+    return (u+v-1)*d + (1-u)*b + (1-v)*c
+
+
+def loose_bank_floor(source):
+    colours = bytes(channel for colour in loose_floor.PIGMENTS for channel in colour)
+    def chunk(tag, data):
+        return struct.pack(">I",len(data)) + tag + data + struct.pack(">I",zlib.crc32(tag+data))
+    (source / "floor-loose-colour.png").write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR",struct.pack(">IIBBBBB",len(loose_floor.PIGMENTS),4,8,2,0,0,0))
+        + chunk(b"IDAT",zlib.compress((b"\0"+colours)*4)) + chunk(b"IEND",b""))
+    return mesh(source, "bank-floor-loose", *loose_floor.render_mesh(close_floor_surface))
 
 
 def stand_context(source):
@@ -449,6 +475,7 @@ def author(paths, source, recipe):
     matrix = read(paths["deadwood_rest"])["rotationRows"]
     stats = {
         "floor": floor(source, recipe["floor_tile_m"]),
+        "floor_loose": loose_bank_floor(source),
         "audition_stand": stand_context(source),
         "audition_ground_cover": ground_cover(source),
         "audition_gravel": stones(source),
@@ -485,11 +512,21 @@ def closure(directory):
             for p in sorted(directory.rglob("*")) if p.is_file()}
 
 
-def cooked(store):
-    head = (store / "HEAD").read_bytes()
-    if len(head) != 64 or head[:8] != b"THRMHEAD" or struct.unpack_from("<Q", head, 16)[0] != 1:
+def read_publication(store, cooker):
+    # Use the runtime decoder for the HEAD format/check and manifest generation,
+    # including for retained stores. The receipt is deliberately epoch-independent.
+    result = subprocess.run([cooker, "read-publication", store], capture_output=True, text=True)
+    if result.returncode:
+        raise Refused(f"unreadable cooked publication at {store}: {result.stderr.strip()}")
+    generation, root, entries = result.stdout.split()
+    return {"generation": int(generation), "root": root, "manifest_entries": int(entries)}
+
+
+def cooked(store, cooker):
+    publication = read_publication(store, cooker)
+    if publication["generation"] != 1:
         raise Refused("not a clean generation-1 publication")
-    root = head[24:56].hex()
+    root = publication["root"]
     products = closure(store / "cas")
     if f"{root[:2]}/{root}" not in products:
         raise Refused("cooked manifest missing")
@@ -513,7 +550,7 @@ def publish(library, staging, cooker, candidate=None, *, trial=False):
         result = subprocess.run([cooker, "cook", source, store], capture_output=True, text=True)
         if result.returncode or "generation 1" not in result.stdout or not (store / "HEAD").exists():
             raise Refused(f"cooker did not publish the kit: {result.stdout}{result.stderr}")
-        products = cooked(store)
+        products = cooked(store, cooker)
         record = {"source": closure(source), "cooked": products, "geometry": stats}
         if trial:
             delivery.rename(staging / "audition-candidate")
@@ -525,7 +562,8 @@ def publish(library, staging, cooker, candidate=None, *, trial=False):
         deliveries.mkdir(exist_ok=True)
         destination = deliveries / root
         if destination.exists():
-            if closure(destination / "source") != record["source"] or cooked(destination / "store") != products:
+            if (cooked(destination / "store", cooker) != products
+                    or closure(destination / "source") != record["source"]):
                 raise Refused("existing accepted delivery is not usable")
         else:
             delivery.rename(destination)

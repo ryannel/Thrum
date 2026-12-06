@@ -2,6 +2,7 @@
 //!
 //! - `thrum-cook demo <source>` writes the deterministic demo sources;
 //! - `thrum-cook cook <source> <store> [--final]` runs one incremental cycle;
+//! - `thrum-cook read-publication <store>` reads HEAD and its manifest without changing the store;
 //! - `thrum-cook metallib <stage> <blob>` compiles one Metal stage (macOS);
 //! - `thrum-cook watch <source> <store> [--serve <address> [--allow-origin <origin>]...]` cooks
 //!   on every change and optionally serves the store over HTTP (use a loopback address unless
@@ -19,7 +20,7 @@ use thrum_cook::{
     demo, watch,
 };
 
-const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
+const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] | read-publication <store> | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -61,6 +62,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut cooker = Cooker::open(config()?)?;
             let report = cooker.cook_all()?;
             describe(&mut out, &report)?;
+        }
+        Some("read-publication") if args.len() == 2 => {
+            let store = AssetStore::new(arg(1)?);
+            let head = store.read_head()?.ok_or("store has no publication")?;
+            let manifest = store.load_manifest(&head)?;
+            writeln!(
+                out,
+                "{} {} {}",
+                head.generation,
+                head.manifest.to_hex(),
+                manifest.entries().count(),
+            )?;
         }
         #[cfg(target_os = "macos")]
         Some("metallib") if args.len() == 3 => {

@@ -71,6 +71,10 @@ The recorded cook used Python 3.15.2 and the locked release cooker at recipe rev
 The near floor bakes the four world-scaled scans into a 3072 × 3072 colour and
 linear-normal pair in Blender 5.2.3 LTS and its NumPy 2.3.4. The mix feathers back to the
 2 m duff at the adjoining floor's vertices. The geometry is one surface at that join.
+The Thrum-authored near floor supplement uses a deterministic mesh and opaque pigment strip
+for curled dry leaves, diverging pine needles and embedded gravel. It adds no library input.
+Its contact heights are sampled from the actual triangulated close floor so the millimetre-scale
+details lift out of the soil instead of hovering over the pre-mesh height field.
 The runtime binds the existing cooked detail-normal path. The audition uses the source
 recipes' measured mean roughness factors, not per-texel roughness maps. The area-weighted roughness factors stay explicit. The baked ground places dry litter,
 moss around the prop margins and damp exposed stone along the runnel.
