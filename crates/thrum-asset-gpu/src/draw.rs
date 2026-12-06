@@ -746,7 +746,25 @@ impl Pipelines {
             .as_ref()
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
-        let skins = self.skin.as_ref().map_or_else(Vec::new, |pipelines| {
+        Bound {
+            skins: self.bind_skins(set, skinned),
+            meshes,
+            foliage,
+            shadow_bounds,
+            volume,
+            visible,
+            continued: Cell::new(false),
+            draw_counts,
+            indirect_meshlets,
+        }
+    }
+
+    fn bind_skins(
+        &self,
+        set: &ResidentSet,
+        skinned: &[crate::SkinnedPlacement],
+    ) -> Vec<crate::skin::draw::Instance> {
+        self.skin.as_ref().map_or_else(Vec::new, |pipelines| {
             set.skins
                 .iter()
                 .zip(skinned)
@@ -769,18 +787,7 @@ impl Pipelines {
                     )
                 })
                 .collect()
-        });
-        Bound {
-            skins,
-            meshes,
-            foliage,
-            shadow_bounds,
-            volume,
-            visible,
-            continued: Cell::new(false),
-            draw_counts,
-            indirect_meshlets,
-        }
+        })
     }
 
     fn bind_material(

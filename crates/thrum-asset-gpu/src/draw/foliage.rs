@@ -542,6 +542,7 @@ mod tests {
             render_extent: [1, 1],
             view_uniform_offset: 0,
             camera: [0.; 3],
+            sun_casters: None,
             generation: 1,
             history_reset: false,
         }
