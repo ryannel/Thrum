@@ -2790,3 +2790,11 @@
   The device check verified the water-local mesh reset and complete
   body-query equality.
   [Governor proof](../../../.orchestrate/evidence/WATERS/WP11/governor-surface-history.md).
+
+- 2026-12-06 WP11 separated another stripe from a depth fault. In the 2 m
+  upstream view, reverse-Z confirms a covered slope. The gathered terrain
+  was nearly level with the water but metres farther along the view ray.
+  Bounding the shallow edge fade by that ray distance keeps the surface
+  visible and still lets real shallow ground show through. The fixed
+  MetalFX pair removes the stripe, and all 33 gather and lens tests passed.
+  [Connected island proof](../../../.orchestrate/evidence/WATERS/WP11/connected-island-review.md).

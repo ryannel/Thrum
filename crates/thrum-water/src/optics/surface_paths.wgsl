@@ -65,13 +65,18 @@ fn water_optical_paths(
         if sample.distance > surface_distance && sample.point.y <= world.y + 0.005
             && !registered_source(sample) {
             straight = sample;
-            edge_depth = min(edge_depth, max(0.0, world.y - sample.point.y));
+            // The opaque sample is on the view ray, not under this point.
+            // At grazing incidence a sloped bed can be metres away with
+            // nearly the same world Y. Only a short visible path can
+            // feather the sheet into that background pixel.
+            edge_depth = min(edge_depth, sample.distance - surface_distance);
         }
     }
     var thickness = depth / max(0.08, -refracted_ray.y);
     var behind = vec3(0.0);
     var moved = empty_hit();
-    if SEE_THROUGH_WATER && through.distance == 0.0 && (mask & GATHER_SHALLOW) != 0u
+    let body_hit = through.distance > 0.0;
+    if SEE_THROUGH_WATER && !body_hit && (mask & GATHER_SHALLOW) != 0u
         && depth < optics.extinction_sight.w {
         if straight.distance > 0.0 {
             through = straight;
@@ -90,7 +95,7 @@ fn water_optical_paths(
     if through.distance > 0.0 {
         thickness = length(through.point - world);
         let down = max(0.0, world.y - through.point.y);
-        edge_depth = min(edge_depth, down);
+        if body_hit { edge_depth = min(edge_depth, down); }
         behind = hit_light(through) * exp(-optics.downwelling_mirror.xyz * down);
         if moved.distance > 0.0 && any(moved.pixel != through.pixel) {
             let separation = abs(moved.point.y - through.point.y);
