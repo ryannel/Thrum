@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "a72eddc829b0983f194e4f20c400e9b24a503555",
-          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -86,6 +86,46 @@
             "turns": 1
           },
           "at": "2026-12-05T21:54:00Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "c436e38a734831bf88435db8054673421bb460c6",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Rigid detail shading prevents skinned scenes from drawing",
+              "repeat": false
+            },
+            {
+              "name": "Blending an in-place clip introduces root heading",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails because a scene combining a detail-normal floor with animated deer cannot draw its first frame on Metal. A separate pose-blending defect introduces root yaw into a valid in-place walk. All six named items pass, including the repaired footing on Metal and Chrome, and all six earlier Must Fix findings are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 190782,
+            "cached": 14444032,
+            "output": 26724,
+            "turns": 1
+          },
+          "at": "2026-12-06T18:00:48Z"
         }
       ],
       "authorised": {
