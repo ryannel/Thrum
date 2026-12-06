@@ -1114,12 +1114,12 @@
       }
     },
     "WP18": {
-      "definitions": "22e079b6c9450be830fcaba463587c7e6b1e9d47cdc869ae9725b518e37bed9c",
+      "definitions": "d6d5d5360abc46ab8fedacdb912ac4e577efe1cff30baeb680c23d8f98830961",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
-        "at": "2026-12-04T23:06:59Z"
+        "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
+        "at": "2026-12-06T17:16:26Z"
       },
       "ends_stretch": true
     }
@@ -1203,11 +1203,15 @@
     {
       "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SDR highlight and lighting fixes before SHOWCASE can retest the five open items. The builder's handoff, .orchestrate/evidence/SHOWCASE/WP8-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/showcase-29afac37 at ccf6279a8b7a, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP8: builder: <where the plan provides it>`.",
       "at": "2026-12-04T23:06:59Z"
+    },
+    {
+      "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-4.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-5.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-6.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md. What failed in each review: review 1 (2026-12-05): Distant scatter still flashes in the authored Chrome held day (WP25.2), new; Fine terrain texture blurs during a slow camera pan (outside the items), new; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), new | review 2 (2026-12-05): Pale ridge groups lose their silhouettes at governed half draw (WP25.2), new; Held reconstruction suppresses continuously supported bright detail (WP25.1), new | review 3 (2026-12-06): A nearer opaque beam disappears where it crosses a previously visible post (outside the items), new; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), repeated; Distant scatter still flashes in the authored Chrome held day (WP25.2), repeated | review 4 (2026-12-06): A nearer opaque beam disappears where it crosses a previously visible post (outside the items), repeated; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), repeated; Distant scatter still flashes in the authored Chrome held day (WP25.2), repeated. A plan you keep ends with `KEEP APPLE-PRESENTATION WP25: ...`. Lead direction: the bar is a plausible shipped high-end game look and speed, not reference accuracy. Judge each persistent finding by whether a player would notice it in play. Where a finding keeps recurring and isn't a player-visible defect at that bar, change or drop the item; where it is, but its fix lies outside this work package's reach (for example the opaque beam crossing a post, or the pale-ridge silhouettes at half draw), split it into a bounded later work package with its own items rather than holding WP25 open. Keep WP25 small enough to pass on its next review.\n\nAn earlier turn on this stopped on the host.",
+      "at": "2026-12-06T17:16:26Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-04T23:06:59Z"
+    "at": "2026-12-06T17:16:26Z"
   },
   "design_history": [
     {

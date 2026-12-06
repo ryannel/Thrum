@@ -21,7 +21,10 @@
       "output": 5048,
       "turns": 1
     },
-    "at": "2026-12-05T09:24:54Z"
+    "at": "2026-12-05T09:24:54Z",
+    "items_owed": [
+      "WP26"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2837,7 +2840,7 @@
       }
     },
     "WP25": {
-      "definitions": "557951b85e5ae86e2fbab04783e3ee9cb70a1cff7371de1afc5da2e320cee477",
+      "definitions": "d93a71f12f2ecf2f7834225031e547fd77d819d2a29f1479fee6e0c2d5c8a456",
       "reviews": [
         {
           "verdict": "fail",
@@ -3137,34 +3140,17 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "APPLE-PRESENTATION WP25 (Distant scatter stays steady in the held Chrome view) has failed review four times, most recent",
-        "at": "2026-12-05T09:21:19Z"
-      },
-      "ready_for_review": {
-        "commit": "edefb4e6979f16b9e274b274b20ec45317abe81a",
-        "checked": "edefb4e6979f16b9e274b274b20ec45317abe81a",
-        "at": "2026-12-06T16:28:30Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.173.0-alpha.4.1",
-        "path": "headless",
-        "usage": {
-          "input": 770002,
-          "cached": 141441920,
-          "output": 147889,
-          "turns": 5
-        },
-        "session_usage": {
-          "input": 770002,
-          "cached": 141441920,
-          "output": 147889,
-          "turns": 5
-        }
+        "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
+        "at": "2026-12-06T17:16:26Z"
+      }
+    },
+    "WP26": {
+      "definitions": "e401886b81f1ad441a5f2b6e81862aa44a151a05435fb531e60ce1778ed568c1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
+        "at": "2026-12-06T17:16:26Z"
       }
     }
   },
@@ -3336,11 +3322,15 @@
     {
       "task": "APPLE-PRESENTATION WP25 (Distant scatter stays steady in the held Chrome view) has failed review four times, most recently e9b8def58, with the same findings returning: 'Stationary coverage retains a vanished occluder across a depth discontinuity' and 'A translating light leaves its colour on a stationary receiver' (earlier: 'Distant scatter still flashes in the authored Chrome held day'). Read the reviews under .orchestrate/evidence/APPLE-PRESENTATION/ and the branch build/apple-presentation-4677b76c. Diagnose why the builder's successive fixes keep failing: whether the held-coverage/history approach is the wrong technique, whether the items demand contradictory things, or whether the work package is too large. Choose the modern state-of-the-art approach for temporally stable distant scatter and history rejection (for example depth- and motion-aware disocclusion and lighting-change rejection), not the one the branch happens to have. Re-plan WP25 accordingly: correct its items, split it, or give the builder a clear technique and order, so the next builder can pass. Keep the SHOWCASE WP8 dependency intact. If a fix needs a C4 contract change or an owner decision, leave a decides: human ask with your recommendation.",
       "at": "2026-12-05T09:21:19Z"
+    },
+    {
+      "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-4.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-5.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review-6.md, .orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md. What failed in each review: review 1 (2026-12-05): Distant scatter still flashes in the authored Chrome held day (WP25.2), new; Fine terrain texture blurs during a slow camera pan (outside the items), new; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), new | review 2 (2026-12-05): Pale ridge groups lose their silhouettes at governed half draw (WP25.2), new; Held reconstruction suppresses continuously supported bright detail (WP25.1), new | review 3 (2026-12-06): A nearer opaque beam disappears where it crosses a previously visible post (outside the items), new; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), repeated; Distant scatter still flashes in the authored Chrome held day (WP25.2), repeated | review 4 (2026-12-06): A nearer opaque beam disappears where it crosses a previously visible post (outside the items), repeated; The matched reconstruction control leaves a recurring ridge pulse (WP25.1), repeated; Distant scatter still flashes in the authored Chrome held day (WP25.2), repeated. A plan you keep ends with `KEEP APPLE-PRESENTATION WP25: ...`. Lead direction: the bar is a plausible shipped high-end game look and speed, not reference accuracy. Judge each persistent finding by whether a player would notice it in play. Where a finding keeps recurring and isn't a player-visible defect at that bar, change or drop the item; where it is, but its fix lies outside this work package's reach (for example the opaque beam crossing a post, or the pale-ridge silhouettes at half draw), split it into a bounded later work package with its own items rather than holding WP25 open. Keep WP25 small enough to pass on its next review.\n\nAn earlier turn on this stopped on the host.",
+      "at": "2026-12-06T17:16:26Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T09:21:19Z"
+    "at": "2026-12-06T17:16:26Z"
   },
   "design_history": [
     {
