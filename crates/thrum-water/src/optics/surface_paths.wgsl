@@ -11,13 +11,12 @@ fn water_optical_paths(
     let mirror = mirror_slot(row.level, hollow_surface);
     var mirror_weight = 0.0;
     if mirror >= 0 {
-        mirror_weight = 1.0;
-        if hollow_surface { mirror_weight = mirror_band_weight(mirror, row.level); }
+        mirror_weight = mirror_surface_weight(mirror, row.level, hollow_surface);
     }
     var reflected = empty_hit();
     var through = empty_hit();
     if BODY_OPTICS && (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {
-        if mirror < 0 { reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0); }
+        if mirror_weight < 1.0 { reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0); }
         through = trace_bodies(world, refracted_ray, optics.extinction_sight.w, mask, 0.0);
     }
     let depth = max(0.0, world.y - row.bed);

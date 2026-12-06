@@ -3,13 +3,15 @@
 @group(3) @binding(44) var mirror_sampler: sampler;
 @group(3) @binding(45) var<storage, read> mirrors: WaterMirrors;
 
+const MIRROR_LEVEL_REACH: f32 = 1.0;
+
 fn mirror_slot(level: f32, hollows: bool) -> i32 {
     var best = -1;
     var difference = 2.0;
     for (var slot = 0u; slot < 2u; slot++) {
         if mirrors.levels[slot + 2u] == 0.0 || (mirrors.hollows[slot] != 0u) != hollows { continue; }
         let offset = level - mirrors.levels[slot];
-        let accepts = select(abs(offset) <= 1.0, offset >= -0.001 && offset <= 0.05, hollows);
+        let accepts = select(abs(offset) <= MIRROR_LEVEL_REACH, offset >= -0.001 && offset <= 0.05, hollows);
         if accepts && abs(offset) < difference {
             best = i32(slot);
             difference = abs(offset);
@@ -20,6 +22,14 @@ fn mirror_slot(level: f32, hollows: bool) -> i32 {
 
 fn mirror_band_weight(slot: i32, level: f32) -> f32 {
     return 1.0 - smoothstep(0.04, 0.05, level - mirrors.levels[u32(slot)]);
+}
+
+// On a graded sheet the candidate mirror can drop out between adjacent
+// samples. Fade to the local reflection paths before that happens.
+fn mirror_surface_weight(slot: i32, level: f32, hollows: bool) -> f32 {
+    if hollows { return mirror_band_weight(slot, level); }
+    let departure = abs(level - mirrors.levels[u32(slot)]);
+    return 1.0 - smoothstep(0.10, MIRROR_LEVEL_REACH, departure);
 }
 
 // Only a still plane shares the surface motion vector. A moving source
