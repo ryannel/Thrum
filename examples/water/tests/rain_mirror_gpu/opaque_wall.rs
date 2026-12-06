@@ -170,6 +170,7 @@ fn visible_pixels(view: &SyntheticView, panels: &[Panel], lake: bool) -> [u32; 3
 )]
 pub(super) fn check(gpu: &thrum_test_support::Gpu) {
     const MAX_FRAMES: usize = 8;
+    let render_device = device(gpu);
     let view = camera(EYE, [0.0, -0.05, 1.3], 0.86, 1.0 / 16_000.0);
     for (arm, wall_top, lake, expected) in [
         ("raised, no lake", 1.45, false, [-260, -150]),
@@ -201,7 +202,7 @@ pub(super) fn check(gpu: &thrum_test_support::Gpu) {
         .expect("mapped water");
         let report = water.report();
         let mut rig = Rig::with_scene(
-            device(&gpu.fresh_adapter()),
+            render_device.clone(),
             &view,
             sun(1.0, 0.0),
             &panels,

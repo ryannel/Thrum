@@ -51,7 +51,6 @@ struct Source {
 
 struct Mapping {
     source: Option<Source>,
-    state: Arc<AtomicU8>,
 }
 
 pub(super) struct Sample {
@@ -93,6 +92,7 @@ pub(crate) struct Visibility {
     storage: wgpu::Buffer,
     readback: wgpu::Buffer,
     mapping: Option<Mapping>,
+    map_state: Arc<AtomicU8>,
     sample: Option<Sample>,
     pending: Option<Source>,
     copied: bool,
@@ -164,6 +164,7 @@ impl Visibility {
             extent,
             readback,
             mapping: None,
+            map_state: Arc::new(AtomicU8::new(PENDING)),
             sample: None,
             pending: None,
             copied: false,
@@ -260,11 +261,10 @@ impl Visibility {
             }
         }
         if self.copied {
-            let state = Arc::new(AtomicU8::new(PENDING));
-            let complete = Arc::clone(&state);
+            self.map_state.store(PENDING, Ordering::Release);
+            let complete = Arc::clone(&self.map_state);
             self.mapping = Some(Mapping {
                 source: self.pending.take(),
-                state,
             });
             self.readback
                 .slice(..)
@@ -279,7 +279,7 @@ impl Visibility {
 
     fn reap(&mut self) {
         let Some(mapping) = &self.mapping else { return };
-        let state = mapping.state.load(Ordering::Acquire);
+        let state = self.map_state.load(Ordering::Acquire);
         if state == PENDING {
             return;
         }
