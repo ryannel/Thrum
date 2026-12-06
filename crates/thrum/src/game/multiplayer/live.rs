@@ -54,7 +54,7 @@ impl MatchTicket {
 
 pub(in crate::game) enum RunningGame {
     #[cfg(feature = "play")]
-    Solo(TestGame),
+    Solo(Box<TestGame>),
     #[cfg(target_os = "macos")]
     Listen(Box<Listen>),
     #[cfg(feature = "play")]

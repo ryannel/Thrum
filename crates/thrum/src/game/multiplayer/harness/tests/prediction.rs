@@ -40,7 +40,6 @@ struct Dust {
 
 const WALL: Layer = Layer::new("wall");
 
-#[expect(clippy::needless_pass_by_value, reason = "rule parameter loans")]
 fn change(
     mut commands: Commands<'_, Change>,
     mut feel: ResMut<'_, Feel>,
@@ -72,7 +71,10 @@ struct Reads<'a> {
     feel: Res<'a, Feel>,
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "rule parameter loans")]
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the control borrows the character Player component"
+)]
 fn steer(
     at: &mut Transform2d,
     player: &Player,
@@ -112,6 +114,10 @@ fn steer(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are value loans"
+)]
 fn picture(events: Events<'_, Dust>, mut observed: Screen<'_, Vec<(Player, Vec2, bool)>>) {
     observed.extend(
         events
@@ -247,7 +253,7 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
                         equal: true,
                         ..
                     } if corrected => equal_after = true,
-                    _ => {}
+                    PredictionEvent::Compared { .. } => {}
                 }
             }
             if equal_after {

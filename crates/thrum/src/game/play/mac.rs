@@ -236,10 +236,13 @@ pub(super) fn launch(mut game: Game) -> Result {
     Ok(())
 }
 
-fn start_match(game: Game, _local: bool) -> Result<crate::TestGame> {
-    #[cfg(feature = "multiplayer")]
-    return game.start_live_match(_local, _local);
-    #[cfg(not(feature = "multiplayer"))]
+#[cfg(feature = "multiplayer")]
+fn start_match(game: Game, local: bool) -> Result<crate::TestGame> {
+    game.start_live_match(local, local)
+}
+
+#[cfg(not(feature = "multiplayer"))]
+fn start_match(game: Game, _: bool) -> Result<crate::TestGame> {
     game.test()
 }
 

@@ -199,10 +199,6 @@ struct ShotBy(Player);
 #[derive(Resource, Default)]
 struct Filled(bool);
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the SDK supplies rule parameters as value loans"
-)]
 fn populate(
     mut filled: ResMut<'_, Filled>,
     mut players: PlayersMut<'_>,

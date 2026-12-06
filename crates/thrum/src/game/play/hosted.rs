@@ -148,7 +148,7 @@ impl Hosted {
         cooked: Option<CookedSource>,
     ) -> crate::Result<Self> {
         #[cfg(feature = "multiplayer")]
-        let game = RunningGame::Solo(game);
+        let game = RunningGame::Solo(Box::new(game));
         Self::with_game(game, assets, cooked)
     }
 
@@ -884,12 +884,14 @@ pub(super) struct World {
 }
 
 impl World {
-    fn write_witness(&self, _tick: u64) {
+    fn write_witness(&self, tick: u64) {
+        #[cfg(not(target_os = "macos"))]
+        let _ = tick;
         #[cfg(target_os = "macos")]
         if let Some(folder) = &self.proof_input {
             let mut witness = None;
             for request in ["capture.request", "trace.request"] {
-                if let Some(path) = super::scene_entry::witness_path(folder, request, _tick) {
+                if let Some(path) = super::scene_entry::witness_path(folder, request, tick) {
                     let row = witness.get_or_insert_with(|| self.witness().to_string());
                     super::scene_entry::write(&path, row);
                 }
@@ -898,6 +900,10 @@ impl World {
     }
 
     #[cfg(feature = "multiplayer")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the fraction is clamped to 0..=1"
+    )]
     fn match_alpha(&self, lead: Duration) -> Option<f32> {
         let game = self.game.lock().expect("SDK world");
         if !game.is_match() {

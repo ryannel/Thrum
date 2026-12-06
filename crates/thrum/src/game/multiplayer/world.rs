@@ -268,7 +268,7 @@ impl TestGame {
         self.screen.requested_restore.get_mut().take();
         self.screen.last_page = None;
         self.screen.reset_pose_cuts();
-        self.screen.prediction = Default::default();
+        self.screen.prediction = super::prediction::Presentation::default();
         self.screen.predicted_events.reset();
         self.sampler.resume(&self.authority.state.input);
         self.sync_input_state();
