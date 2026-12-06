@@ -32,6 +32,7 @@ fn offer_to_joiners(
 
 pub(in crate::game::multiplayer) fn two_seats() -> Game {
     Game::new("Two seats")
+        .max_entities(4)
         .multiplayer(Multiplayer::players(1..=2))
         .resource(Arrivals::default())
         .scene(|scene: &mut Scene| {

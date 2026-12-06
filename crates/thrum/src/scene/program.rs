@@ -915,6 +915,8 @@ impl Program {
             world: Some(call.world),
             #[cfg(feature = "multiplayer")]
             controller: None,
+            #[cfg(feature = "multiplayer")]
+            controller_resources: None,
             bindings: &call.slot.bindings,
             candidate: call.candidate,
             columns: &self.columns,
@@ -1001,6 +1003,8 @@ impl Program {
             world: Some(call.world),
             #[cfg(feature = "multiplayer")]
             controller: None,
+            #[cfg(feature = "multiplayer")]
+            controller_resources: None,
             bindings: &call.slot.bindings,
             candidate,
             columns: &self.columns,
@@ -1133,6 +1137,8 @@ impl Program {
             world: Some(call.world),
             #[cfg(feature = "multiplayer")]
             controller: None,
+            #[cfg(feature = "multiplayer")]
+            controller_resources: None,
             bindings: &call.slot.bindings,
             candidate: call.candidate,
             columns: &self.columns,

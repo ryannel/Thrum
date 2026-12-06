@@ -244,6 +244,8 @@ macro_rules! functions {
                             loans: None,
                             #[cfg(feature = "multiplayer")]
                             controller: context.controller.as_deref(),
+                            #[cfg(feature = "multiplayer")]
+                            controller_resources: context.controller_resources,
                             columns: context.columns,
                             bindings: context.bindings,
                             candidate: context.candidate,

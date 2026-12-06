@@ -206,7 +206,7 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
     let stationary = table.host().get::<Transform2d>(hero)?;
     for order in [Change::Dust, Change::ResetPhase] {
         let resource = matches!(order, Change::Dust);
-        assert_eq!(table.host().send(order), crate::Delivery::Queued);
+        assert_eq!(table.host().send(order), Delivery::Queued);
         let mut corrected = false;
         let mut equal_after = false;
         for _ in 0..80 {
@@ -220,13 +220,11 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
                         let changed = if resource {
                             correction
                                 .before
-                                .state
                                 .resources
                                 .get::<Feel>()
                                 .is_some_and(|feel| !feel.extra_dust)
                                 && correction
                                     .after
-                                    .state
                                     .resources
                                     .get::<Feel>()
                                     .is_some_and(|feel| feel.extra_dust)
@@ -276,7 +274,7 @@ fn two_players_predict_own_dust_and_only_unseen_emissions_confirm() -> Result {
     let at_b = vec2(0, player_b.index());
     // Change the resource through an ordered command. The first speculative
     // picture of the same input tick still reads the old value.
-    assert_eq!(table.host().send(Change::Dust), crate::Delivery::Queued);
+    assert_eq!(table.host().send(Change::Dust), Delivery::Queued);
     table.peer(a).press(Walk::DUST);
     table.peer(b).press(Walk::DUST);
     table.pulse()?;

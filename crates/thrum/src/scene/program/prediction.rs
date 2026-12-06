@@ -76,6 +76,11 @@ impl ControllerRules {
         } else {
             self.run(snapshot, &mut candidate)
         };
+        candidate
+            .space
+            .get_mut()
+            .expect("prediction paths")
+            .cuts(&mut candidate.state.cuts);
         snapshot.state = candidate.state;
         if result.is_ok() {
             snapshot.emissions.record(
@@ -175,13 +180,15 @@ impl ControllerRules {
         let mut context = Context {
             world: None,
             controller: Some(&mut snapshot.columns),
+            controller_resources: Some(&snapshot.resources),
             bindings: &Bindings::default(),
             candidate,
             columns: &[],
             changes,
             name: invocation.name,
         };
-        let output = invocation.call(&mut context, &parts)?;
+        let output = catch_unwind(AssertUnwindSafe(|| invocation.call(&mut context, &parts)))
+            .unwrap_or_else(|_| Err(Error::invalid(invocation.name, "predicted rule panicked")))?;
         if let Some(error) = candidate
             .requests
             .lock()

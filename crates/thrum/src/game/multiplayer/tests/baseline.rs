@@ -82,6 +82,7 @@ fn tick(
 
 fn game() -> Game {
     let mut game = Game::new("Match baseline")
+        .max_entities(8)
         .multiplayer(Multiplayer::players(1..=4))
         .component::<Hero>()
         .resource(Age::default())

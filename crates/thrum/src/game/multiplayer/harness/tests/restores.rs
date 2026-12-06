@@ -46,6 +46,7 @@ fn restored(save: Restored<'_, Checkpoint>, mut read: ResMut<'_, Readback>) {
 
 fn running() -> Game {
     Game::new("In-play restore")
+        .max_entities(8)
         .multiplayer(Multiplayer::players(1..=4))
         .resource(Live::default())
         .resource(Readback::default())

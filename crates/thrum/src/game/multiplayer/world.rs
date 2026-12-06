@@ -83,7 +83,7 @@ pub(super) struct MatchWorld {
     pub(super) game: TestGame,
     pub(super) identity: RuleSetIdentity,
     pub(super) limit: usize,
-    pub(super) controller_rules: std::sync::Arc<crate::scene::ControllerRules>,
+    pub(super) controller_rules: Option<std::sync::Arc<crate::scene::ControllerRules>>,
     role: Role,
     local_stay: Option<crate::Player>,
     profile_send: Option<(Vec<u8>, usize)>,
@@ -161,7 +161,10 @@ impl MatchWorld {
     }
 
     pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {
-        let controller_rules = std::sync::Arc::new(game.authority.program.controller_rules());
+        let controller_rules = matches!(role, Role::Replica { .. })
+            .then(|| game.authority.program.controller_rules())
+            .filter(crate::scene::ControllerRules::enabled)
+            .map(std::sync::Arc::new);
         let mut world = Self {
             game,
             controller_rules,
@@ -177,7 +180,7 @@ impl MatchWorld {
             Role::Replica { .. } => super::MatchScreen::Loading,
         });
         world.game.screen.match_saves.role = role.screen_saves();
-        if matches!(role, Role::Replica { .. }) && world.controller_rules.enabled() {
+        if world.controller_rules.is_some() {
             world.game.candidate.control_emissions = Some(Vec::new());
         }
         #[cfg(feature = "dev")]

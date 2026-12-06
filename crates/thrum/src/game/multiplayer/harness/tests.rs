@@ -8,6 +8,7 @@ struct Arena;
 
 fn picture_game() -> Game {
     Game::new("Pictures")
+        .max_entities(4)
         .multiplayer(Multiplayer::players(1..=4))
         .scene(|scene: &mut Scene| {
             let mut pictures = 0;

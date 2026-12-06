@@ -60,6 +60,7 @@ fn add_bot(mut edits: Commands<'_, AddBot>, mut players: PlayersMut<'_>) {
 
 fn lobby() -> Game {
     Game::new("A player's book")
+        .max_entities(8)
         .multiplayer(Multiplayer::players(1..=4).grace(seconds(1.5)))
         .profile::<Book>(SLOT)
         .resource(Greetings::default())

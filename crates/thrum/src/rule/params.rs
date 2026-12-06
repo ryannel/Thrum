@@ -101,6 +101,8 @@ pub struct ReadContext<'a> {
     pub(crate) loans: Option<&'a Loans>,
     #[cfg(feature = "multiplayer")]
     pub(crate) controller: Option<&'a crate::game::multiplayer::prediction::Columns>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) controller_resources: Option<&'a crate::runtime::Resources>,
     pub(crate) columns: &'a [super::access::Column],
     pub(crate) bindings: &'a Bindings,
     pub(crate) entities: &'a LiveDirectory,
@@ -193,6 +195,8 @@ pub struct Context<'a, 'w> {
     pub(crate) world: Option<&'a mut WorldTxn<'w>>,
     #[cfg(feature = "multiplayer")]
     pub(crate) controller: Option<&'a mut crate::game::multiplayer::prediction::Columns>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) controller_resources: Option<&'a crate::runtime::Resources>,
     pub(crate) bindings: &'a Bindings,
     pub(crate) candidate: &'a mut Candidate,
     pub(crate) columns: &'a [super::access::Column],
@@ -489,10 +493,14 @@ unsafe impl<T: Data> Param for Res<'_, T> {
         list.resource::<T>(name, false);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        *state = Some(get_resource(
-            context.candidate.state.resource::<T>(),
-            context.name,
-        )?);
+        let value = context.candidate.state.resource::<T>();
+        #[cfg(feature = "multiplayer")]
+        let value = value.or_else(|| {
+            context
+                .controller_resources
+                .and_then(crate::runtime::Resources::get::<T>)
+        });
+        *state = Some(get_resource(value, context.name)?);
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Res<'t, T> {

@@ -40,17 +40,17 @@ fn roll(at: &mut Transform3d, ball: &mut Ball, drive: &Drive, tick: Tick) {
 }
 
 #[derive(Command)]
-struct LandEarly;
+struct Lift;
 
-fn early_landing(
-    mut commands: Commands<'_, LandEarly>,
+fn lift(
+    mut commands: Commands<'_, Lift>,
     mut characters: Query<'_, (&mut Transform3d, &mut Ball)>,
 ) {
     for _ in commands.read() {
-        for (mut at, mut ball) in &mut characters {
+        for (at, ball) in &mut characters {
             if at.position.y > num(0.65) {
-                at.position.y -= num(0.12);
-                ball.rise = num(-1.5);
+                at.position.y += num(0.35);
+                ball.rise += num(2.0);
             }
         }
     }
@@ -61,7 +61,7 @@ fn game() -> Game {
         .max_entities(8)
         .multiplayer(Multiplayer::players(1..=4))
         .scene(|scene: &mut Scene| {
-            scene.rules(early_landing);
+            scene.rules(lift);
             scene.players().spawn(ball).control(roll);
         })
 }
@@ -141,7 +141,7 @@ fn the_delayed_guests_hop_is_shown_before_confirmation_and_eases_correction() ->
     while table.host().committed_tick() < input_tick + 6 {
         table.pulse()?;
     }
-    assert_eq!(table.host().send(LandEarly), crate::Delivery::Queued);
+    assert_eq!(table.host().send(Lift), Delivery::Queued);
     let mut corrected = false;
     for _ in 0..35 {
         let prior = table.peer(peer).shown::<Pose3d>(hero)?;

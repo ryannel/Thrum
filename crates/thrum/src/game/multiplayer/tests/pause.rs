@@ -54,6 +54,7 @@ fn play(mut run: ResMut<'_, Run>, mut ready: Commands<'_, Ready>) {
 
 fn game() -> Game {
     Game::new("Paused match")
+        .max_entities(8)
         .add(crate::RulesModule::declared(
             module_path!(),
             module_path!(),

@@ -11,7 +11,7 @@ use super::world::MatchWorld;
 use crate::{
     Data, Entity, Player, PlayerStatus,
     input::frame::session::{Sample, Wire, admitted},
-    runtime::{State, ValueRef},
+    runtime::{Resources, State, ValueRef},
     scene::ControllerRules,
 };
 
@@ -60,6 +60,7 @@ pub(crate) struct Snapshot {
     pub(crate) player: Player,
     pub(crate) state: State,
     pub(crate) columns: Columns,
+    pub(crate) resources: Arc<Resources>,
     pub(super) failed: bool,
     pub(crate) emissions: EventHistory,
 }
@@ -100,9 +101,8 @@ pub(super) type Replica = Client<MatchWorld, Wire, Controller>;
 
 pub(super) fn connect(world: MatchWorld, link: thrum_transport::Link, now: u64) -> Replica {
     let wire = world.wire();
-    let rules = Arc::clone(&world.controller_rules);
-    let enabled = rules.enabled();
-    Replica::with_controller(world, wire, link, now, None, enabled.then_some(rules))
+    let rules = world.controller_rules.clone();
+    Replica::with_controller(world, wire, link, now, None, rules)
 }
 
 impl PredictedController<MatchWorld> for Controller {
@@ -117,7 +117,7 @@ impl PredictedController<MatchWorld> for Controller {
             .character
             .filter(|_| occupant.status == PlayerStatus::Here)?;
         let handle = game.runtime.handle(entity.stable())?;
-        let reads = world.controller_rules.reads(confirmed.scene);
+        let reads = world.controller_rules.as_ref()?.reads(confirmed.scene);
         let bindings = game.authority.program.bindings();
         let view = game.runtime.read();
         let columns = Columns(
@@ -127,7 +127,7 @@ impl PredictedController<MatchWorld> for Controller {
                 .map(|column| (column.type_id, (column.keep)(bindings, &view, handle)))
                 .collect(),
         );
-        let mut state = State {
+        let state = State {
             scene: confirmed.scene,
             scene_entry: confirmed.scene_entry,
             scene_entered: confirmed.scene_entered,
@@ -148,9 +148,10 @@ impl PredictedController<MatchWorld> for Controller {
                 .collect(),
             ..State::default()
         };
+        let mut resources = Resources::default();
         for kind in &reads.resources {
             if let Some(value) = confirmed.resources.value(*kind) {
-                state.resources.install(value, false);
+                resources.install(value, false);
             }
         }
         let player = occupant.player;
@@ -160,6 +161,7 @@ impl PredictedController<MatchWorld> for Controller {
             player,
             state,
             columns,
+            resources: Arc::new(resources),
             failed: false,
             emissions: EventHistory::default(),
         })
@@ -209,7 +211,8 @@ impl PredictedController<MatchWorld> for Controller {
             && a.phase_clock.same_encoding(&b.phase_clock)
             && a.pause == b.pause
             && a.seed == b.seed
-            && a.resources == b.resources
+            && (Arc::ptr_eq(&first.resources, &second.resources)
+                || first.resources == second.resources)
             && a.input.controller_matches(&b.input, first.player.seat())
             && (Arc::ptr_eq(&a.level, &b.level) || a.level.same_recipe(&b.level))
     }

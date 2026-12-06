@@ -80,6 +80,7 @@ fn outside(checkpoint: &Checkpoint) -> RegionB {
 
 fn describe(lobby: StandardLobby) -> Game {
     Game::new("Routes")
+        .max_entities(8)
         .add(crate::RulesModule::declared(
             module_path!(),
             "crate::game::multiplayer::harness::tests::lobby::rules",
