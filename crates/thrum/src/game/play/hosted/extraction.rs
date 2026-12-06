@@ -214,18 +214,12 @@ impl Retained {
         game: &'a TestGame,
         looks: &'a Looks,
     ) -> impl Iterator<Item = PictureSprite> + 'a {
+        #[cfg(feature = "multiplayer")]
         let local = game.my_character().ok().filter(|entity| {
-            #[cfg(feature = "multiplayer")]
-            {
-                game.screen.prediction.pose2d(*entity).is_some()
-                    && !looks.dressing.contains_key(entity)
-            }
-            #[cfg(not(feature = "multiplayer"))]
-            {
-                let _ = entity;
-                false
-            }
+            game.screen.prediction.pose2d(*entity).is_some() && !looks.dressing.contains_key(entity)
         });
+        #[cfg(not(feature = "multiplayer"))]
+        let local = None;
         self.clips
             .iter()
             .filter_map(|&slot| self.sprites[slot as usize])

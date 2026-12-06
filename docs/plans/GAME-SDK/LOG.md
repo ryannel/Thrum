@@ -1569,3 +1569,7 @@
 - Admitted only the planned `thrum-engine features=multiplayer,dev lib` line and advanced the
   main-tier guard to version 13. The existing named CLI binary exercises CPU rehearsals in
   simulated time, including the deliberate zero-versus-700-enemy traffic comparison.
+- The merge check caught a solo compile error in sprite extraction. The local predicted
+  sprite lookup now compiles only with multiplayer enabled. Solo extraction still uses the
+  same clip and dressing rows. This does not change match rules or prediction.
+  [Feature-boundary checks](../../../.orchestrate/evidence/GAME-SDK/WP5/solo-feature-boundary.log)
