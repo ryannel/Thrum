@@ -789,9 +789,9 @@
     {
       "id": "WP7",
       "name": "A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "status": "in_progress",
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "diagnoses": 0,
       "depends_on": [
         "WATERS:WP10",
@@ -819,7 +819,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp72-scenery-joined-to-the-waterline",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
@@ -829,10 +829,10 @@
           "lock": "gpu",
           "ask": "Is the expected reflection worked out on the CPU from the scene's geometry, as part 7 of the design proof `revision_proof.py` does, which is in the module's evidence folder under `design-proof/`, without the lookup under test? Does the test show the mean-ground plane losing the foot? Was any mirror test of `WATERS` edited?",
           "target": "mac-metal",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp712-mirror-geometry-and-prepared-membership",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
-          "builder_result": "pass"
+          "builder_result": "open"
         },
         {
           "id": "WP7.3",
@@ -853,7 +853,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp74-reconstruction-in-motion",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
@@ -897,7 +897,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp78-disturbed-yard-and-valley-cost",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PUDDLES/WP7-review.md"
         },
         {
@@ -923,27 +923,15 @@
       ],
       "findings": [
         {
-          "name": "Dry sheltered paving displaces a visible puddle from its mirror view",
+          "name": "A puddle hidden behind a ridge takes the visible puddle\u2019s mirror view",
           "item": "WP7.12",
+          "different": "The earlier failure counted dry sheltered film. This scene has two standing puddles, no film provider and an intervening ridge. A hidden water surface wins the area comparison.",
           "repeat": false
         },
         {
-          "name": "Standing-height pothole reflection is unreadable with the post top off screen",
-          "item": "WP7.2",
-          "repeat": false
-        },
-        {
-          "name": "The growing puddle exposes a moving sawtooth edge in Metal TAAU",
-          "item": "WP7.4",
-          "repeat": false
-        },
-        {
-          "name": "The combined yard cost pair never activates a footfall or stone impulse",
-          "item": "WP7.8",
-          "repeat": false
-        },
-        {
-          "name": "Mirror ranking rebuilds and sorts the entire wet ground lattice on every frame",
+          "name": "Dry ground sets a served puddle\u2019s mirror plane below its water",
+          "item": "WP7.12",
+          "different": "The earlier dry paving won a different band and displaced the puddle from its slot. Here the puddle wins its slot, but the prepared index sets that band\u2019s plane to a dry shelf 49 mm lower.",
           "repeat": false
         }
       ]

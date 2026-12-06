@@ -1215,7 +1215,7 @@
         {
           "verdict": "fail",
           "commit": "175318624b8ff0dec88a1eb061bdafa6f220604d",
-          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review-1.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "fail",
@@ -1272,6 +1272,55 @@
             "turns": 1
           },
           "at": "2026-12-05T22:34:33Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "f9656a8b5b4246bad34f9a9c11cb2da5cf3ce291",
+          "review": ".orchestrate/evidence/PUDDLES/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.12": "fail",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "A puddle hidden behind a ridge takes the visible puddle\u2019s mirror view",
+              "item": "WP7.12",
+              "different": "The earlier failure counted dry sheltered film. This scene has two standing puddles, no film provider and an intervening ridge. A hidden water surface wins the area comparison.",
+              "repeat": false
+            },
+            {
+              "name": "Dry ground sets a served puddle\u2019s mirror plane below its water",
+              "item": "WP7.12",
+              "different": "The earlier dry paving won a different band and displaced the puddle from its slot. Here the puddle wins its slot, but the prepared index sets that band\u2019s plane to a dry shelf 49 mm lower.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 passes ten of eleven items. The standing-height post reflection, growing waterline and live-disturbance cost pair pass on this revision, and repeat frames reuse the prepared ground index. WP7.12 fails on Metal because a completely hidden puddle can win the only mirror view, and dry ground can set the mirror plane 4.9 cm below the water it serves.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 188949,
+            "cached": 13856512,
+            "output": 33430,
+            "turns": 1
+          },
+          "at": "2026-12-06T05:07:10Z"
         }
       ],
       "authorised": {
