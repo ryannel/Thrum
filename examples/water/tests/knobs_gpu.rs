@@ -67,7 +67,7 @@ fn display_cadence_preserves_all_body_answers() {
         let mesh = "water.surface_mesh_density";
         let knob = rig.host.quality_knobs().into_iter().find(|knob| knob.name == mesh).expect("listed mesh density");
         assert_eq!(knob.range, 1..=2);
-        assert_eq!(knob.invalidation, thrum_render::contribution::QualityInvalidation::ViewHistory);
+        assert_eq!(knob.invalidation, EffectHistory);
         rig.host.set_quality_knob(mesh, 3 - cadence).expect("stage mesh density");
         for _ in 0..4 {
             rig.frame();

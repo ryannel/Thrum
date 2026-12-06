@@ -93,10 +93,13 @@ individual refusal behavior, use the public profile and limit type documentation
 The host lists prepared controls and their invalidations through `FrameHost::quality_knobs`.
 A staged control commits at the next frame boundary. The governor can reduce cache reach or
 cadence, foam extent or cadence, reflection and gather work, mirror count and extent, and
-caustic and shaft budgets, then restore them. A surface mesh density change resets view
-history, so it remains an explicit edit and is not stepped by the governor. A cascade is
-eligible for display-only cadence only when its longest wavelength is strictly below the
-prepared force cutoff. The body's admitted wave field and queries are unchanged.
+caustic and shaft budgets. It can also reduce the outer sea mesh density, increase the
+rendered waterfall's tessellation spacing and lower rain or flow display cadence when
+those capabilities are prepared. A change to outer mesh density invalidates the first
+water motion submission at the new density. Opaque scene history keeps its predecessor.
+A cascade is eligible for display-only cadence only when its longest wavelength is
+strictly below the prepared force cutoff. These steps preserve the body's admitted wave
+field and queries.
 
 For **CLOUDS**, lend cloud transmittance through the scene's direct-Sun light path and composite
 later volumes against post-water depth. Rain comes through the shared rain record rather than a

@@ -257,6 +257,7 @@ pub struct Water {
     foam_quality: Option<QualitySettings>,
     cache_quality: QualitySettings,
     submitted_cache_levels: u32,
+    submitted_mesh_density: u32,
     cache_cadence: wave_quality::Cadence,
     cascade_cadence: wave_quality::Cadence,
     flow: Option<flow::Flow>,
@@ -566,6 +567,7 @@ impl Water {
             foam_quality: None,
             cache_quality: wave_quality::settings(),
             submitted_cache_levels: 0,
+            submitted_mesh_density: 0,
             cache_cadence: wave_quality::Cadence::default(),
             cascade_cadence: wave_quality::Cadence::default(),
             flow,
@@ -1001,6 +1003,7 @@ impl SceneContribution for Water {
         };
         self.previous = None;
         self.submitted_cache_levels = 0;
+        self.submitted_mesh_density = 0;
         self.cache_cadence = wave_quality::Cadence::default();
         self.cascade_cadence = wave_quality::Cadence::default();
         self.flow_query_pending = None;
@@ -1193,7 +1196,10 @@ impl SceneContribution for Water {
             });
         let cache_levels = self.cache_quality.knobs()[0].value;
         let cache_changed = self.submitted_cache_levels != cache_levels;
-        self.invalid |= cache_changed;
+        let mesh_density = self.cache_quality.knobs()[3].value;
+        // A different triangulation can invalidate water reprojection even
+        // while the camera and opaque scene still have a valid predecessor.
+        self.invalid |= cache_changed || self.submitted_mesh_density != mesh_density;
         let refresh = frame.history_reset || frame.time.capture || gale_hitch;
         let anchor = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
         let (rebuild_cache, cache_age) = self.cache_cadence.record(
@@ -1972,6 +1978,7 @@ impl SceneContribution for Water {
         if history_advanced {
             if let Some(p) = &mut self.prepared {
                 self.submitted_cache_levels = self.cache_quality.knobs()[0].value;
+                self.submitted_mesh_density = self.cache_quality.knobs()[3].value;
                 let (pattern, changed) = p.submit_pattern();
                 let mut report = self.report.lock().expect("water report");
                 report.submitted_wind_bands = p.ambient.as_ref().map(|_| {

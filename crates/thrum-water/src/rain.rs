@@ -15,7 +15,7 @@ pub(super) fn quality() -> QualitySettings {
         value: 1,
         range: 1..=4,
         invalidation: QualityInvalidation::EffectHistory,
-        governor_steps: None,
+        governor_steps: Some([1, 2, 4]),
     }])
     .expect("rain cadence declaration")
 }

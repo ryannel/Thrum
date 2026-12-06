@@ -27,9 +27,8 @@ pub(super) fn settings() -> QualitySettings {
             effect: "Outer sea mesh triangle density (1 reduced, 2 full)",
             value: 2,
             range: 1..=2,
-            invalidation: QualityInvalidation::ViewHistory,
-            // A topology change resets view history. The governor may only reset effect history.
-            governor_steps: None,
+            invalidation: QualityInvalidation::EffectHistory,
+            governor_steps: Some([2, 1, 1]),
         },
     ])
     .expect("water wave quality declaration")

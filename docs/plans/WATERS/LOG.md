@@ -2767,3 +2767,10 @@
   The finished appearance remains open. The built-in display still needs the
   attended capture-off sitting on both recipes.
   [Finished-Gale inspection](../../../.orchestrate/evidence/WATERS/WP11/finished-gale-review.md).
+
+- 2026-12-06 WP11 moved outer sea mesh density under the governor. A density
+  transition invalidates only water motion for the first new submission.
+  The scene keeps its history predecessor, then the water resumes its own
+  chain. The Apple MetalFX test exercised 21 admitted budgets, including
+  active rain, and preserved the complete body-point answers.
+  [Governor and water history](../../../.orchestrate/evidence/WATERS/WP11/governor-surface-history.md).

@@ -84,7 +84,7 @@ impl Falls {
                 value: 200,
                 range: 100..=1200,
                 invalidation: QualityInvalidation::None,
-                governor_steps: None,
+                governor_steps: Some([200, 300, 450]),
             }])
             .expect("fall path spacing"),
         }
