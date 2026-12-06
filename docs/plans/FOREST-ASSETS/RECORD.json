@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/FOREST-ASSETS/design-review.md",
-    "commit": "de8c1a5838d017bf845305f26080605dc529c457",
-    "hash": "6bf3a34c1fe78834add0882e7c767a47430aaa8ffbd0771dbb631612184570c3",
+    "commit": "054c62cab877e45464cd4661c590b4619f3396bc",
+    "hash": "fd88e1b42ab66118c7aec325638b74da0df6468417d8da8e464d1e3f973120dd",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -13,18 +13,15 @@
       "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.173.0-alpha.4.1",
     "path": "headless",
     "usage": {
-      "input": 38799,
-      "cached": 329472,
-      "output": 2232,
+      "input": 58409,
+      "cached": 608896,
+      "output": 3710,
       "turns": 1
     },
-    "at": "2026-12-05T15:48:06Z",
-    "items_owed": [
-      "WP5"
-    ]
+    "at": "2026-12-06T23:44:11Z"
   },
   "work_packages": {
     "WP1": {
@@ -441,6 +438,32 @@
         "turns": 1
       },
       "at": "2026-12-05T15:42:05Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/FOREST-ASSETS/design-review-5.md",
+      "commit": "de8c1a5838d017bf845305f26080605dc529c457",
+      "hash": "6bf3a34c1fe78834add0882e7c767a47430aaa8ffbd0771dbb631612184570c3",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 38799,
+        "cached": 329472,
+        "output": 2232,
+        "turns": 1
+      },
+      "at": "2026-12-05T15:48:06Z",
+      "items_owed": [
+        "WP5"
+      ]
     }
   ]
 }
