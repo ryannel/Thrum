@@ -56,4 +56,8 @@ leave each test a test on every target.
 
 ## WP7 A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome
 
-WP7 starts after [`WATERS` WP33](../WATERS/DESIGN.md#held-frames-repeat-wp33): until then the yard in a gale does not submit the same picture twice at one held time and camera, and `wet_provider_gpu`'s gale case fails on main now and then. If `RIVERS` or `WATERS` already gives the surface's Sun lobe the lent Sun visibility, WP7.3 adds only the film's. Ruling 8 changes the mirror's choice of levels and its lookup in `thrum-water`, behind a hollows body; part 7 of `revision_proof.py` is WP7.12's model. A defect in the reconstructor, and not in what the water writes, goes to `APPLE-PRESENTATION`'s log.
+WP7 follows [`WATERS` WP33](../WATERS/DESIGN.md#held-frames-repeat-wp33). The fourth review passed WP7.1 through WP7.10, including the yard route in WP7.2. WP7.12 closes from the [post-foot counts](../../../.orchestrate/evidence/PUDDLES/WP7-review/f263693/metal-mirror.log) and the [paving-film seam measurements](../../../.orchestrate/evidence/PUDDLES/WP7-review-3/2924ea6/wall-results.txt). WP9 takes the outstanding slot-allocation finding.
+
+## WP9 Two foreground puddles keep their mirror views when a wall hides a larger lake
+
+Use the fourth review's [two-view Metal fixture](../../../.orchestrate/evidence/PUDDLES/WP7-review/f263693/two-slots.rs) and [measured selections](../../../.orchestrate/evidence/PUDDLES/WP7-review/f263693/two-slots.log). The flat-ground wall, the same wall with the hidden lake removed, and the open sightline give three decisive comparisons at one camera. Only the submitted draws establish which water received the off-screen scenery. The independent camera rays establish which water was visible.

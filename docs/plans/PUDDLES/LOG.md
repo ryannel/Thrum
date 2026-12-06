@@ -399,14 +399,8 @@
   added wet forward work apart from same-algorithm timestamp variation.
   [Paired records and tripwire notes](../../../.orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp78-paired-cost-records)
 
-- 2026-12-06 WP7 review repair. Mirror ranking now admits film from its local exposure and supplied
-  class store and retains a prepared height index across repeated submissions. The standing-height
-  Metal pair resolves the post below its foot with its top out of shot. Its reflected face is fainter
-  under the opposite Sun. The moving teeth were isolated in the direct Sun input, including without
-  reconstruction. Sampling the scene's existing shifted outlines removes that pattern in the final
-  Metal filling sequence. Metal and Chrome were retaken at both ends of a camera cut. The 1440p yard
-  pair now times the same submitted walk and stone disturbance in both arms. Both cost runs recorded
-  shared load and make no panel-cadence claim.
+- 2026-12-06 WP7 review repair. Dry sheltered film stopped taking a mirror slot, and repeat frames reused the height index.
+  The standing-height post, filling rim and cost pair with active footfalls and a stone passed review.
   [Repair evidence and commands](../../../.orchestrate/evidence/PUDDLES/WP7/review-fix/README.md)
 
 - 2026-12-06 WP7 second review repair. Mirror ranking tests the actual authored hollows bed
@@ -422,3 +416,11 @@
   Lowering the ridge returns the view to the larger lake, even with a coarse ridge underneath the
   fine bed. The ranking still estimates authored-bed visibility from equal-area screen rays.
   [Metal controls and carried proofs](../../../.orchestrate/evidence/PUDDLES/WP7/review-3/README.md)
+
+- 2026-12-06 Planner, WP7 diagnosis. The earlier repairs held. A freestanding wall hid a lake from the camera,
+  but the lake still won a mirror view. Neither the forest nor the racer has a documented player view with this defect.
+  [Four reviews and scope decision](../../../.orchestrate/evidence/PUDDLES/WP7/diagnosis-2026-12-06.md)
+
+- 2026-12-06 WP7.12 keeps its ID for the saved finding and closes on the existing post and film geometry proof.
+  WP9.1 takes the wall allocation case with three comparisons at the default two slots. WP7.1 through WP7.10 keep their proofs.
+  [Geometry measurements and WP9 controls](../../../.orchestrate/evidence/PUDDLES/WP7/diagnosis-2026-12-06.md)

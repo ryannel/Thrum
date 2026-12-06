@@ -3726,7 +3726,7 @@
       "id": "E1.rain",
       "name": "Rain and puddles",
       "design": "../plans/PUDDLES/DESIGN.md",
-      "current_design_sha256": "dae5eb2c5acc6bf5fab35d0dcf529610184560f72fa315365737cc6f778e81dd",
+      "current_design_sha256": "44922a06c1736ccde641d9bf27f94cf60f6e72adbc857dfbef58e98e6328b438",
       "parent": "E1",
       "contracts": ["C08", "C09"],
       "implementation": "partial",

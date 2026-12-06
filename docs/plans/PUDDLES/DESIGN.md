@@ -614,6 +614,17 @@ lies below that height, which then takes the environment as any refused sample d
 band the mirror's share gives way to the screen's reflection, so nothing switches at a band's edge. Rain
 water in no band with a view takes the screen's reflection, as `WATERS`' third level does.
 
+WP7 estimates screen area with a 32 × 18 grid of camera rays. The first wet receiver along a ray gets its
+vote if the intervening fine hollows bed and the coarse bed outside it leave it visible. A freestanding wall
+has no height in either bed. It can hide a lake while the lake still wins a mirror view.
+
+WP9 addresses the held view with a solid wall on flat ground. In a scene with competing bands, compare
+the candidate water depths on that grid with the scene's opaque depth before water writes to it. Mirror
+requests go out during upload, before that submission draws opaque scenery. Start with the terrain estimate
+and use matching visibility from a completed submission for the next eligible choice. Keep the samples
+bounded by the existing grid and make them available asynchronously. A camera cut discards the old view's
+samples. This uses the existing after-opaque depth input and secondary-view requests in the water contribution.
+
 What that delivers, from part 7, from 0.3 m, 1.7 m and 15 m up:
 
 - Water at its band's plane is exact: every ray that should find the post's foot finds it. A pothole 15 cm
@@ -756,7 +767,7 @@ Estimates, unmeasured, but for the rain's share of a query, which part 12 times 
 | Rain in the query | Tick, on the CPU, in the game's drain, while the last second held rain | One list of the live drops of both bands: 5,900 at the design's count and 11,800 at the island's. Then, for each station and departure, two table reads for each drop whose ring reaches its disc: 90 to 180 at the example's radii, 740 at the ladder's end. The ladder is prepared with the ring table, which takes about half a second on one core as built | Part 12, on the shared Mac, one thread, with stand-in reads: 0.4 to 0.8 ms a tick for the example's 54 stations, 1.0 to 1.9 ms with every footprint at the ladder's end, and the stations' part twice that where two departures blend. As first built, 30 to 57 ms. WP4.10 records the drain in rain and dry. A filtered ring is smooth at its footprint's scale and needs fewer radii and wavenumbers than the ring, so the ladder's preparation and bytes are expected under the ring table's own; the builder records both in the log |
 | The fine level | Tick, while a source is in the window | 256²; one solve for each region and ladder depth in use, up to the profile's count | A few tenths of a millisecond; WP8 records it with the count of solves |
 | The wetness function | Frame, every forward fragment in a scene with wet ground | One read of the canopy grid's two layers and arithmetic on a small table | One texture more in the forward stage, the second with `WATERS`' caustics; WP5 records the pair |
-| The mirror's bands | Frame, on the CPU | The levels of the hollows in view, sorted and grouped; no view beyond the profile's | Negligible; a band's view costs what any mirror view does, and WP7.8 records it |
+| The mirror's bands | Per frame, with band membership reused across camera movement | 32 × 18 screen samples rank the bands. WP9 can refine those samples with opaque depth when bands compete. | The profile caps the number of views. WP7.8 records their draw and filter costs. |
 | The film | Frame, over a hollows body's ground with surface water | The film's pixels: the function, a pattern read, the reflection | Of the order of the surface on those pixels; WP5 records it |
 
 Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#cost-account): `scripts/water_cost.py`, with scenes
@@ -797,8 +808,9 @@ where it starts, before it is a stall. It is investigated as any wire is and dec
 11. **Exposure's edge is a ruled line.** Early sign: WP5's captures under the roof. The soft edge's width is
     the remedy.
 12. **Mirror bands swap as the camera moves, or a puddle's reflection breaks behind a post.** Early sign:
-    WP7.2's pan and WP7.12's ranking. The designed remedies are `WATERS`' hysteresis, the fade at a band's
-    top and a smaller tolerance. The wrong fix is one plane for the yard, which part 7 fails either way.
+    WP7.2's pan and the post-foot record in WP7.12. WP9.1 isolates slot allocation behind a wall.
+    The designed remedies for switching are `WATERS`' hysteresis, the fade at a band's top and a smaller
+    tolerance. The wrong fix is one plane for the yard, which part 7 fails either way.
 13. **A real scene stacks three shelters in a column**, a crown over a porch under an eave. Early sign: a
     refusal at preparation. The remedy is a third layer in the grid, a profile value; the wrong fix is
     dropping the refusal.
@@ -861,5 +873,5 @@ dependencies. In addition:
 | Do 128 rings a square metre a second read as heavy rain, and what moments do the rest need? | WP4; [risks 2 and 3](#risks) |
 | What `p` reads right for each ground, and does the film carry wet paving? | WP5; [risk 6](#risks) |
 | How many sampled textures do the surface and the forward stage need with rain, in Chrome? | WP3 and WP5 count against the record |
-| Do two mirror views serve a yard whose water stands at several heights, and is 5 cm the right band? | WP7.2 and WP7.12; [risk 12](#risks) |
+| Do two mirror views serve a yard whose water stands at several heights, and is 5 cm the right band? | WP7.2, the [reviewed band geometry](../../../.orchestrate/evidence/PUDDLES/WP7-review/f263693/metal-mirror.log) and WP9.1's wall case ([risk 12](#risks)) |
 | Does a rainy scene need rain in the air to meet its bar? | WP4's and WP7's reviews; the owner ([plan](PLAN.md#open-for-the-human)) |
