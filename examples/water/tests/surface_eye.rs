@@ -123,10 +123,6 @@ pub(super) fn place(
         fixture.parameters(&controls.to_string());
     }
     let probe = fixture.frame_without_timings(time);
-    assert!(
-        probe.jitter_phase.is_none(),
-        "fixed surface probe uses unjittered depth"
-    );
     let frame = fixture
         .host
         .source()
@@ -138,7 +134,7 @@ pub(super) fn place(
         )
         .expect("probe view");
     let [x, y, z] = frame.view.camera_position();
-    let matrix = glam::Mat4::from_cols_array_2d(&frame.view.view_proj_columns());
+    let matrix = depth.projection();
     let [width, height] = fixture.extent;
     let depths = depth.read(fixture);
     let hit = |pixel: [u32; 2]| {
@@ -232,17 +228,7 @@ fn lake_section(
         view.presentation_alpha.to_bits(),
         nadir.presentation_alpha.to_bits()
     );
-    let frame = fixture
-        .host
-        .source()
-        .frame(
-            fixture.host.world().source(),
-            view.presentation_alpha,
-            fixture.extent,
-            None,
-        )
-        .expect("lake section view");
-    let matrix = glam::Mat4::from_cols_array_2d(&frame.view.view_proj_columns());
+    let matrix = depth.projection();
     let [width, height] = fixture.extent;
     let samples = depth.read(fixture);
     (0..height)

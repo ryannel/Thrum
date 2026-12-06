@@ -11,7 +11,13 @@ use thrum_render::{
 };
 
 #[derive(Clone, Default)]
-pub(crate) struct DepthTap(Arc<Mutex<Option<wgpu::Buffer>>>);
+pub(crate) struct DepthTap(Arc<Mutex<Readout>>);
+
+#[derive(Default)]
+struct Readout {
+    buffer: Option<wgpu::Buffer>,
+    projection: Option<glam::Mat4>,
+}
 
 impl DepthTap {
     pub(crate) fn contribution(&self, extent: [u32; 2]) -> impl SceneContribution + use<> {
@@ -23,8 +29,19 @@ impl DepthTap {
     }
 
     pub(crate) fn read(&self, scene: &super::Fixture) -> Vec<f32> {
-        let buffer = self.0.lock().expect("depth tap");
-        super::foam_buffer(scene, buffer.as_ref().expect("submitted depth observer"))
+        let readout = self.0.lock().expect("depth tap");
+        super::foam_buffer(
+            scene,
+            readout.buffer.as_ref().expect("submitted depth observer"),
+        )
+    }
+
+    pub(crate) fn projection(&self) -> glam::Mat4 {
+        self.0
+            .lock()
+            .expect("depth tap")
+            .projection
+            .expect("submitted raster projection")
     }
 }
 
@@ -147,7 +164,10 @@ impl SceneContribution for DepthProbe {
             cache: None,
         });
         self.prepared = Some((pipeline, group));
-        *self.output.0.lock().expect("depth tap") = Some(buffer);
+        *self.output.0.lock().expect("depth tap") = Readout {
+            buffer: Some(buffer),
+            projection: None,
+        };
         Ok(())
     }
 
@@ -157,8 +177,10 @@ impl SceneContribution for DepthProbe {
         &mut self,
         _: usize,
         pass: &mut wgpu::ComputePass<'_>,
-        _: &ContributionFrame,
+        frame: &ContributionFrame,
     ) {
+        self.output.0.lock().expect("depth tap").projection =
+            Some(glam::Mat4::from_cols_array_2d(&frame.view_proj));
         let (pipeline, group) = self.prepared.as_ref().expect("depth observer");
         pass.set_pipeline(pipeline);
         pass.set_bind_group(2, group, &[]);
