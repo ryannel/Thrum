@@ -1,6 +1,6 @@
 # Trail-to-skyline plant family
 
-WP2 adds a woodland fern, the far-view colour and data atlases, and the octahedral view table to
+WP2 adds reduced geometry, a woodland fern, the far-view colour and data atlases, and the octahedral view table to
 the accepted WP4 close spruce and shoulder fir. The previous walking root and every existing crown
 product are checked before the new family is pinned. The two targets deliberately use the portable
 products. No absolute library path is needed for either target's delivery.
@@ -42,15 +42,18 @@ the HEAD to the view-table SHA-256 and exact mesh, texture and mask products. St
 arbitrary JSON file the cooker pretends to support. Do not copy the optional `proof-store/` to a
 game. Keep the prior selection until the new delivery restores.
 
-The full geometry and the reduced 3D assembly of clipped shoot cards share their trunk and
-original branch-weight masks. The full needles and wood supply all 18 views. The 32 oriented
+The full and reduced geometry share their trunk and wind mask. The reduced representation
+selects about one third of the original needle pairs at varying radial phases, retains the
+two named branch tips intact, and widens the middle of retained blades to restore coverage
+without moving their attachments or tips. It does not replace the walking cutouts. The full
+needles and wood supply all 18 views. The 32 oriented
 triangles are the faces of the subdivided octahedron. Adjacent faces share exact view indices
 even at the fold. Each atlas tile is 256 × 256 plus a four-texel guard. RGB is source albedo,
 not shaded output. Coverage is estimated from four offset BVH samples per texel with a center
 ray retained for fine features and preferred when choosing depth. When the center misses,
 the first covered offset samples supply the nearest surviving depth and its surface normal.
 The decoded position is on the nominal centre ray, so offset samples can introduce up to
-0.27 texel lateral error per axis. The retained comparison landmarks require a center hit.
+0.27 texel lateral error per axis. The retained bough landmarks require a center hit.
 Data is linear and must be sampled coverage-aware at the base level. Do not average its
 depth/normal mips across disocclusions. Sample only inside each tile's declared rectangle.
 
@@ -91,7 +94,14 @@ python3 -B "$family/capture.py" retain --target "$target" \
   --output "tmp/$target" --store "$work/$target/proof-store" --evidence "$work/$target-views"
 ```
 
+To compare the decoded normal and depth with a fresh ray into each restored full master:
+
+```sh
+/opt/homebrew/bin/blender --background --factory-startup --threads 1 --python-exit-code 1 \
+  --python "$family/audit_master.py" -- "$work/mac-metal" "$work/master-audit.json"
+```
+
 Keep full, reduced and baked arms at the same planting, camera and light. The east and west
 takes use 07:36 and 16:24 solar time, so solar elevation is held and the east-west component
-reverses. The trail take uses an elapsed walking camera with still wind. Capture cadence is
+reverses. The 15:00 trail take uses an elapsed walking camera with still wind. Capture cadence is
 not a performance result.

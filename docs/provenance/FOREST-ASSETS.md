@@ -41,8 +41,8 @@ qualification. The two crowns are not a full far-view family.
 
 WP2 retains the exact WP4 spruce and fir geometry, cutouts, wood and masks. The
 [plant family source and delivery records](../../examples/v1-game/assets/forest-family-source/)
-add an original folded woodland fern, two atlases per crown and the matched octahedral
-view table. All additions to the admitted delivery are Thrum-owned and use the repository's
+add reduced geometry, an original folded woodland fern, two atlases per crown and the
+matched octahedral view table. All additions to the admitted delivery are Thrum-owned and use the repository's
 [MIT licence](../../LICENSE). No external flora geometry or pixels went into any admitted
 product. The retained grass, stand and terrain remain the provenance-scoped VEGETATION
 proving-ground context. The proof-only mountain layers and atlas validation meshes are
@@ -59,8 +59,11 @@ or control meshes are tracked or present in the two published family closures.
 The deterministic Blender background recipe runs with Blender 5.2.3 LTS
 (`e13b728c6880`), its bundled Python 3.13.13, NumPy 2.3.4 and zlib 1.3.1.
 It recovers the first visible surface by orthographic BVH rays from the full WP4 geometry
-and cooks the results with the same retained cooker source as WP4. The restored descriptors
-carry the product lengths, hashes and sampled UV and atlas landmarks. Git is the durable
+and cooks the results with the same retained cooker source as WP4. The two cleared target descriptors resolve to portable root
+`1f6e17e968aaab45be771f3080a1fe8d8b22edd6d113ba0c8623952ec2da86db`.
+The reduced foliage has 128,830 spruce and 58,842 fir triangles before wood, compared
+with the unchanged full counts of 386,484 and 176,520. That is an authoring count, not a
+runtime budget. The restored descriptors carry the product lengths, hashes and sampled UV and atlas landmarks. Git is the durable
 recovery source for the admitted family. The owner's library is only the recovery source
 for the rejected control. The local native and web packages use the same portable
 variant. No external showcase manifest changed.

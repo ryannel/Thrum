@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 from read_views import atlas_pair, audit_view, entries, inventory, read_product, require
-from inspect_delivery import CROWNS, TARGETS, audit, landmark, sha
+from inspect_delivery import CROWNS, TARGETS, audit, landmark, sections, sha
 
 HERE = Path(__file__).resolve().parent
 WALK = HERE.parent/'forest-crowns-source'
@@ -78,6 +78,19 @@ def check_table(family):
         boxes.append((x, y, x+dx, y+dy))
 
 
+def audit_reduced(store, table, name, original, samples, selection):
+    key = f'meshes/{name}-reduced'
+    reduced = read_product(store, table, key)
+    mask = read_product(store, table, f'textures/{name}-geometry-wind')
+    count, = struct.unpack_from('<I', sections(reduced, b'THRMMESH')[b'META'][1], 28)
+    require(count//3 == selection['triangles'] and selection['compared_to'] == original,
+            f'{name}: reduced crown triangle count changed')
+    reduced_samples = {n: landmark(reduced, mask, arms['geometry'])
+                       for n, arms in samples.items() if 'geometry' in arms}
+    return {'product': key, 'mask': f'textures/{name}-geometry-wind',
+            'triangles': count//3, 'tip_samples': reduced_samples}
+
+
 def audit_family(folder, walking, atlas_file, old, target):
     store = folder/'store'
     root, table, products = store_products(store)
@@ -87,6 +100,7 @@ def audit_family(folder, walking, atlas_file, old, target):
         require(atlas_file.read_bytes() == reference.read_bytes(),
                 'regenerated frame, atlas tile or bough landmark differs from the selected table')
     report = audit(store, walking, target)['crowns']
+    reduced = json.loads((folder/'reduced-inventory.json').read_text())
     result = {}
     for crown in CROWNS:
         family = metadata[crown]
@@ -103,6 +117,9 @@ def audit_family(folder, walking, atlas_file, old, target):
                                     for name in (f'textures/{crown}-views', f'textures/{crown}-view-data')}
         require(meshes['products'] == old['crowns'][crown]['products'],
                 f'{crown}: WP4 products changed while adding the far family')
+        authored = json.loads((walking/'crown-landmarks.json').read_text())[crown]
+        meshes['reduced'] = audit_reduced(store, table, crown, meshes['triangles']['geometry'],
+                                           authored['landmarks'], reduced[crown])
         result[crown] = meshes
     fern_mesh = read_product(store, table, 'meshes/woodland-fern')
     fern_mask = read_product(store, table, 'textures/woodland-fern-wind')
@@ -142,6 +159,8 @@ def stage(args):
     blender(args, 'proof_mesh.py', '--fern', fern)
     copy_products(fern, source)
     shutil.copyfile(fern/'fern-landmarks.json', folder/'fern-landmarks.json')
+    blender(args, 'proof_mesh.py', '--reduce', walking, '--output', source)
+    shutil.copyfile(source/'reduced-inventory.json', folder/'reduced-inventory.json')
     atlas_file = folder/'crown-views.json'
     shutil.copyfile(views/'crown-views.json', atlas_file)
     cook(args, source, folder/'store')
@@ -156,6 +175,7 @@ def stage(args):
                 'T2 expansion changed the delivered family')
         receipt['proof'] = {'root': proof_root, 'added': {name: value for name, value in proof_products.items()
                                                         if name not in receipt['portable_products']}}
+    receipt = json.loads(json.dumps(receipt, allow_nan=False))
     if not args.candidate:
         reference = json.loads(SELECTION.read_text())
         record = {**reference['portable'], 'target': args.target,

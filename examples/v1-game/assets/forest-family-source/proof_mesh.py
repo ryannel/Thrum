@@ -14,6 +14,7 @@ from read_views import atlas_pair, entries, surface, texel
 from bake import Mesh
 from bake_views import CROWNS, VIEWS
 from bake_fern import bake_fern
+from bake_reduced import bake_reduced
 from proof_ridge import bake_ridge
 
 
@@ -40,12 +41,16 @@ def proof_tile(folder, name, view, pivot, colour, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fern', type=Path)
+    parser.add_argument('--reduce', type=Path)
     parser.add_argument('--store', type=Path)
     parser.add_argument('--views', type=Path)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     if args.fern:
         bake_fern(args.fern)
+        return
+    if args.reduce:
+        bake_reduced(args.reduce, args.output)
         return
     bake_ridge(args.output)
     _, table = entries(args.store)

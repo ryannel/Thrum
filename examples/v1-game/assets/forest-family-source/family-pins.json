@@ -2,10 +2,10 @@
   "schema": 1,
   "targets": {
     "mac-metal": {
-      "root": "53117286bc2baa09ba4ba762c29dfb35d5890b4ac8905c9fb36a4a081a3a3243"
+      "root": "1f6e17e968aaab45be771f3080a1fe8d8b22edd6d113ba0c8623952ec2da86db"
     },
     "chrome-webgpu": {
-      "root": "53117286bc2baa09ba4ba762c29dfb35d5890b4ac8905c9fb36a4a081a3a3243"
+      "root": "1f6e17e968aaab45be771f3080a1fe8d8b22edd6d113ba0c8623952ec2da86db"
     }
   },
   "portable": {
@@ -368,6 +368,51 @@
             "kind": 2,
             "file_sha256": "c67f73cdfe1c9c870d2461b0d6b7cd428ceee42d00ec9bd078c768e304c5b8ec"
           }
+        },
+        "reduced": {
+          "product": "meshes/close-spruce-reduced",
+          "mask": "textures/close-spruce-geometry-wind",
+          "triangles": 128830,
+          "tip_samples": {
+            "lower-bough-tip": {
+              "cooked_point_m": [
+                -1.3738818168640137,
+                2.351393699645996,
+                0.261352002620697
+              ],
+              "cooked_uv0": [
+                0.7965105772018433,
+                0.40625
+              ],
+              "texel": [
+                203,
+                104
+              ],
+              "linear_rg_u8": [
+                204,
+                102
+              ]
+            },
+            "side-bough-tip": {
+              "cooked_point_m": [
+                0.2633281946182251,
+                2.529996633529663,
+                -1.1120778322219849
+              ],
+              "cooked_uv0": [
+                0.8012499809265137,
+                0.90625
+              ],
+              "texel": [
+                205,
+                232
+              ],
+              "linear_rg_u8": [
+                204,
+                238
+              ]
+            }
+          }
         }
       },
       "shoulder-fir": {
@@ -726,6 +771,51 @@
             "kind": 2,
             "file_sha256": "0ad6c3e3488bee7e24a9edffa2002d6bb39b7b8097414ee42d12f11d96bfb47a"
           }
+        },
+        "reduced": {
+          "product": "meshes/shoulder-fir-reduced",
+          "mask": "textures/shoulder-fir-geometry-wind",
+          "triangles": 58842,
+          "tip_samples": {
+            "lower-bough-tip": {
+              "cooked_point_m": [
+                2.865034341812134,
+                2.1234095096588135,
+                0.6555467844009399
+              ],
+              "cooked_uv0": [
+                0.7840496897697449,
+                0.40625
+              ],
+              "texel": [
+                200,
+                104
+              ],
+              "linear_rg_u8": [
+                204,
+                102
+              ]
+            },
+            "side-bough-tip": {
+              "cooked_point_m": [
+                0.5957844257354736,
+                2.403754949569702,
+                3.202150583267212
+              ],
+              "cooked_uv0": [
+                0.7919055819511414,
+                0.90625
+              ],
+              "texel": [
+                202,
+                232
+              ],
+              "linear_rg_u8": [
+                204,
+                238
+              ]
+            }
+          }
         }
       }
     },
@@ -783,6 +873,13 @@
         "bytes": 28214032,
         "kind": 1,
         "file_sha256": "827309821c7584238e94fb2ec3287c8f3c9e4f7238671eb8b97192a25566c975"
+      },
+      "meshes/close-spruce-reduced": {
+        "profile": "portable",
+        "hash": "8b2d6990ce4bcb6a6fc116579f5cade6466fd2e8061f5a4e16e537ecd82240c3",
+        "bytes": 9405264,
+        "kind": 1,
+        "file_sha256": "2871f10c2aebe81feee69a58afea0e0377ccb224f0def3f4dd1b88672ecc9ef9"
       },
       "meshes/close-spruce-wood": {
         "profile": "portable",
@@ -853,6 +950,13 @@
         "bytes": 12886608,
         "kind": 1,
         "file_sha256": "392a4c7ae60ae6d41dbb779a363e540a0e4355628f12ee74c9f3a645b826b24e"
+      },
+      "meshes/shoulder-fir-reduced": {
+        "profile": "portable",
+        "hash": "59507066b02fe44877950f4273d0e4b143c8efa0aa18133337a0fadd772cb48f",
+        "bytes": 4296144,
+        "kind": 1,
+        "file_sha256": "c82d3c0b74037736546254e319c8c1a93b826a8f307c91f69191cfb490d46247"
       },
       "meshes/shoulder-fir-wood": {
         "profile": "portable",
@@ -1038,7 +1142,7 @@
       }
     },
     "proof": {
-      "root": "4a53f5ffb14b669be64170f793c154a38f70733a083bf5cb342510cebe747b2e",
+      "root": "56bed35d1a080a5026e1e5ab826542ab7dbcc78502140718b8040e52f598b8c8",
       "added": {
         "meshes/close-spruce-baked-overlook": {
           "profile": "portable",
@@ -1056,31 +1160,31 @@
         },
         "meshes/forest-ridge-0": {
           "profile": "portable",
-          "hash": "dbc37cb6f8c42c2f8e6203f27ab4461af491a3a1a77bdb1230c2a85afbd79a0e",
-          "bytes": 229840,
+          "hash": "0910ddca4a1ae91b61662d60b6d092fbca0af7615aa304d42959857965d6dcca",
+          "bytes": 1035088,
           "kind": 1,
-          "file_sha256": "1865b0281c4f44543a770bd2b3a09ca53d679461c2c707290d94767e7c64e921"
+          "file_sha256": "02d12c0a7e93154cd54f4b8548d91e945df6af5d525931b0834601bb6c68a405"
         },
         "meshes/forest-ridge-1": {
           "profile": "portable",
-          "hash": "2086abfa2141e07158328510124492ee61496db68ed98c74ac88be9f34199dd6",
-          "bytes": 229904,
+          "hash": "6e8e36637e08098a01b392a319b1446d94c6dc8a60e3a9550a5fbb415c8fb5e9",
+          "bytes": 834640,
           "kind": 1,
-          "file_sha256": "4d4edf446b9c23d8fe3ec500478722a407d73d5e3137fc4bcacfc0cbaa5c11eb"
+          "file_sha256": "56a84bee52b406b6cf051518fd0fe303e9c992ae6fe29aa7daeeb1851633be79"
         },
         "meshes/forest-ridge-2": {
           "profile": "portable",
-          "hash": "e8fde05a758741be6384f334f96ff0dc4c9079dd4008386a10bb1268bee7e453",
-          "bytes": 230096,
+          "hash": "b76bbbf2692a1c68ca1954bb934d4538e3319ffb1ba7b9a2360deb0574949baf",
+          "bytes": 834576,
           "kind": 1,
-          "file_sha256": "5f854c7038c7bc4e11850336c83a9e1871f8e2d24536dd00e96da2b8e634fdd5"
+          "file_sha256": "33e44ea453d713bfeff41c0d37eaabbed3689443518e2f1304b572187524adf2"
         },
         "meshes/forest-ridge-3": {
           "profile": "portable",
-          "hash": "d978c43c9d2cb5524cee617a6b5ea25bde79619b403a741bcae4ee5ba564aa23",
-          "bytes": 230096,
+          "hash": "82172e7a8a6df2f86059c0ccc412ca84c762a5bf871bff89d1dc5e90ad631343",
+          "bytes": 834768,
           "kind": 1,
-          "file_sha256": "1cc14fd614ee83cb9dfbf4f3c51413f3da95e05963dbd879fa06d90c03c41713"
+          "file_sha256": "f593a213503a135f4d4d419d188f645e0c3d851b5bdc4e92f638d9d81e3666ae"
         },
         "meshes/shoulder-fir-baked-overlook": {
           "profile": "portable",
@@ -1098,10 +1202,10 @@
         },
         "textures/forest-ridge": {
           "profile": "portable",
-          "hash": "dc8e88a67d028997ed20b6dcd0fa525e8f8e0e295caed17b543d680019c06297",
-          "bytes": 5776,
+          "hash": "e0b6abf6a68ee07a70c88a1485a85ffb131bf991a4967da76e798aa3169c80f0",
+          "bytes": 1398544,
           "kind": 2,
-          "file_sha256": "2c57922644975fa81310d5ec685e0f056c4443bb043b353608ac93646558d731"
+          "file_sha256": "0790faeb137ded928f0faecef3bada66cee7aa56846d0179f4ac33c67d273668"
         }
       }
     }

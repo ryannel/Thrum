@@ -13,19 +13,19 @@ from read_views import entries, require
 from inspect_delivery import sha
 
 EXTENT = (1280, 720)
-HOURS = {'east': 7.6, 'west': 16.4}
+HOURS = {'east': 7.6, 'west': 16.4, 'trail': 15.0}
 
 
 def takes(has_control):
-    yield 'trail-hold', 'cutout@trail', 'west', 'fixed'
-    yield 'trail-walk', 'cutout@trail', 'west', 'realtime'
+    yield 'trail-hold', 'cutout@trail', 'trail', 'fixed'
+    yield 'trail-walk', 'cutout@trail', 'trail', 'realtime'
     for view in ('below', 'alongside'):
         yield view, f'cutout@{view}', 'west', 'fixed'
         if has_control:
             yield f'{view}-rejected', f'rejected@{view}', 'west', 'fixed'
     for view in ('skyline', 'overlook'):
-        for light in HOURS:
-            for arm in ('geometry', 'cutout', 'baked'):
+        for light in ('east', 'west'):
+            for arm in ('geometry', 'reduced', 'baked'):
                 yield f'{view}-{light}-{arm}', f'{arm}@{view}', light, 'fixed'
 
 
@@ -103,6 +103,7 @@ def retain(args):
 
     args.evidence.mkdir(parents=True, exist_ok=True)
     witnesses = read(args.output/'takes.json')
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     for name, witness in witnesses.items():
         path = args.output/name
         native = witness['target'] == 'mac-metal'
@@ -114,6 +115,8 @@ def retain(args):
         runtime = read(path/'runtime.json')
         records = manifest['records']
         require(manifest['complete'] and runtime['complete'] and records, f'{name}: incomplete capture')
+        require(manifest['source_revision'] == revision and args.target == witness['target'],
+                f'{name}: wrong capture source or target')
         veg = runtime['vegetation']
         require(veg['drawn'] == 1 and veg['draw_path'] == 'Some(Direct)' and not veg['errors']
                 and veg['cooked_root'] == witness['cooked_root'], f'{name}: wrong submitted forest')
@@ -124,8 +127,10 @@ def retain(args):
             require(runtime['backend'] == 'Metal', f'{name}: not Mac Metal')
         else:
             # The capture driver independently refuses CPU/WebGPU fallbacks.
-            adapter = manifest.get('capability_witness', runtime.get('adapter'))
-            require('Apple' in str(adapter) or 'apple' in str(adapter), f'{name}: no hardware WebGPU witness')
+            adapters = manifest['gpu']['gpu']['devices']
+            require(manifest['gpu']['gpu']['featureStatus']['webgpu'].startswith('enabled') and
+                    any('Apple' in d['deviceString'] and 'Metal' in d['deviceString'] for d in adapters),
+                    f'{name}: no hardware WebGPU witness')
         if realtime and native:
             origin = records[0]['submit_ns']
             for label, t in (('start', .7), ('near', 3.9), ('approach', 5.2), ('held', 7.6)):
@@ -141,11 +146,18 @@ def retain(args):
         else:
             with gzip.open(path/records[0]['file']) as image:
                 to_png(image.read(), args.evidence/f'{name}.png')
+        exported = sorted(p for p in args.evidence.glob(f'{name}*')
+                          if p.is_file() and p.suffix in ('.png', '.mp4')
+                          and (p.stem == name or realtime))
         report = {**witness, 'source_revision': manifest['source_revision'],
                   'artifact_sha256': binary_hash, 'runtime': veg, 'frames': len(records),
-                  'device': runtime.get('device', runtime.get('adapter')),
+                  'first_submitted_sample': records[0], 'last_submitted_sample': records[-1],
+                  'retained_images_sha256': {p.name: sha(p) for p in exported},
+                  'device': runtime.get('adapter') if native else adapters,
                   'products': manifest.get('cooked_hashes', manifest.get('cooked')),
-                  'capability_witness': manifest.get('capability_witness'), 'stage': manifest.get('stage')}
+                  'capability_witness': (None if native else
+                                         manifest['gpu']['gpu']['featureStatus']['webgpu']),
+                  'stage': (manifest.get('stage') or runtime.get('pixel_source'))}
         write(args.evidence/f'{name}.json', report)
     shutil.copytree(args.output/'recipes', args.evidence/'recipes', dirs_exist_ok=True)
 
