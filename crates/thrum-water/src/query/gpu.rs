@@ -497,7 +497,8 @@ impl Readback {
     ) -> Self {
         let count = u64::from(mailbox.limits.points);
         let surf_source = if let Some((map, surf)) = &surf {
-            map.source(SURF_GROUP) + &SurfGpu::query_source(SURF_GROUP, SURF_BINDING, surf.has_joins())
+            map.source(SURF_GROUP)
+                + &SurfGpu::query_source(SURF_GROUP, SURF_BINDING, surf.has_joins())
         } else {
             PLAIN_QUERY.to_owned()
         };
