@@ -137,7 +137,7 @@
     {
       "id": "WP2",
       "name": "The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A host on Linux is held as SIM-2D holds the other three targets: every retained fold and checkpoint, equal. The recipe is as plain to run as a Fly.io or Docker Compose quick start: one folder, one file, one command, and a guide that names every setting. No reference game is named for a look, because nothing here is drawn.",
       "items": [
         {
@@ -145,8 +145,8 @@
           "statement": "In a Linux container built from this commit, SIM-2D's and SIM-3D's conformance runs pass under the target name linux-host, which builds and runs the native runner where the script runs, against the Mac's retained values with none changed. The profile's vectors equal the retained file. For the crowd and the mixed trace at 2,000, 5,000 and 10,000 bodies, the fold of the whole timeline and every retained checkpoint equal the retained ones, which for the reference crowd of 10,000 is one fold over 36,000 ticks and 300 checkpoints. SIM-3D's vectors equal its retained files, and its walk equals every retained walk digest. Record: the target name, the container's platform and architecture, and the counts of vectors, folds, checkpoints and walk digests compared.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP2/check.py linux-conformance",
           "target": "stand_in:linux-host",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/linux-review.md",
           "verdict": "",
           "review": ""
         },
@@ -157,8 +157,8 @@
           "ask": "Read the recipe, the package's listing and the image's listing. What runs as root? Which ports are published? What does the image hold beyond the two programs and what they link? Is any secret or any value of this Mac built into it? Does the package hold, or does making the image read, anything from the engine's checkout? Could a game's exported host be put at host/host with no other change?",
           "target": "stand_in:linux-host",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/verification.md",
           "verdict": "",
           "review": ""
         },
@@ -173,8 +173,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP2/guide-review.md",
           "verdict": "",
           "review": "",
           "ask": "From the delivered guide, cite the settings or passages an operator would use. Which address counts in direct and proxied operation? How does the proxy establish that address, collect the head by its deadline and cap concurrent upstream requests per client before forwarding? How is that cap set relative to the service's per-client limit, and where does the service enforce its per-client and total limits? What does a configured cross-origin lobby show for a readable busy answer, an early refusal without origin permission and a refused preflight? What do connected players see on host exit, orderly service stop, abrupt service death on a bare machine and abrupt service death in the container?"

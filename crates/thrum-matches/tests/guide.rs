@@ -114,7 +114,7 @@ fn operator_links_do_not_require_the_design_library() {
         .skip(1)
         .map(|rest| rest.split_once(')').expect("link target").0)
         .collect::<Vec<_>>();
-    assert_ne!(targets, [] as [&str; 0]);
+    assert_ne!(targets, Vec::<&str>::new());
     for target in targets {
         assert!(
             !target.contains("plans/") && !target.contains("design/"),

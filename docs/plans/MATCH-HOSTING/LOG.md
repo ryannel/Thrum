@@ -58,3 +58,10 @@
 - 2026-12-06 [Design review at `25ec0a573049`](../../../.orchestrate/evidence/MATCH-HOSTING/design-review.md), Must Fix 1. Mechanism 7 persists the reservation, insert identity and start deadline before allocation. WP7.3 restarts with an accepted insert and a lost reply, checks admission while it is unresolved and during cleanup, and reuses the place after confirmed deletion.
 - 2026-12-06 Must Fix 2. Mechanism 7 makes the supervisor answer for its own host across service downtime. WP7.4 keeps the instance and supervisor running after the host exits and requires the old code to receive the no-such-match refusal before cleanup finishes. WP7.2 covers the surviving host.
 - 2026-12-06 Must Fix 3. WP6.1 checks both client-facing HTTPS responses after a successful preflight. The proxy’s own 503 grants the game origin read permission. The service’s early 503 passes through without that permission. The SDK lobby design names the corresponding player messages.
+- 2026-12-06 WP2 built the Linux operator's package, its standalone non-root Compose recipe and the
+  [operator's guide](../../MATCH-HOSTING.md). The default proof host now starts the 10,000-body crowd
+  under the launch contract without arguments. Verified on Linux arm64 in Docker on this Mac: the
+  unchanged SIM-2D and SIM-3D references, two matches through the published UDP ports, 600 consecutive
+  authority digests per Mac and Chrome player, and the stopped reason for all three players on container
+  stop. The [target record](../../../.orchestrate/evidence/MATCH-HOSTING/WP2/verification.md) separates
+  the CPU and memory tripwire from correctness. No rented machine or other Linux architecture was tried.

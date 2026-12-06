@@ -301,6 +301,14 @@
     "device": "Apple Silicon Mac and desktop Chrome on loopback. On the Mac kill proof the orphaned host exited successfully within five seconds, with its UDP port freed. No throughput, Linux container or Internet deployment qualification is claimed.",
     "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP1/verification.md"
   },
+  "match_hosting_wp2": {
+    "scope": "MATCH-HOSTING WP2 standalone operator's package and Linux arm64 match host",
+    "implementation": "The package command builds the Linux match service and supplies a Compose recipe and sample settings. The recipe runs the service as non-root PID 1 with one child per match, with UDP ports published port for port.",
+    "correctness": "Linux matched the unchanged SIM-2D and SIM-3D references. Two Linux proof hosts ran 10,000-body crowds. The Mac and Chrome clients in one match and the Mac client in the other each matched 600 consecutive authority digests. All three saw Stopped on Compose stop, and both hosts and the container exited successfully.",
+    "visuals": "No rendered scene is part of this headless proof.",
+    "device": "Linux arm64 Docker container on an Apple Silicon Mac, joined by native Mac clients and desktop Chrome through published UDP. The evidence records host RSS and CPU under load. No other Linux architecture or Internet deployment is qualified.",
+    "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP2/verification.md"
+  },
   "mac_unattended_launch": {
     "scope": "PLATFORM-RUNTIME-MAC WP6 background windows and display routing",
     "implementation": "Repository native window checks and captures create a temporary extended display and pass its name to accessory AppKit windows. A supervised lease drains those children before releasing the display. Browser automation uses owned headless profiles or returns the tools URL. Physical-panel qualification remains attended.",
