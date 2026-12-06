@@ -1,11 +1,18 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 use thrum_matches::Config;
 
-const GUIDE: &str = include_str!("../../../docs/MATCH-HOSTING.md");
+fn guide() -> String {
+    let package = Path::new(env!("CARGO_MANIFEST_DIR"));
+    fs::read_to_string(package.join("../../docs/MATCH-HOSTING.md")).expect("operator's guide")
+}
 
-fn table(section: &str) -> BTreeMap<&str, &str> {
-    let sections = GUIDE.split_once(section).expect("guide section");
+fn table<'a>(guide: &'a str, section: &str) -> BTreeMap<&'a str, &'a str> {
+    let sections = guide.split_once(section).expect("guide section");
     sections
         .1
         .split("\n## ")
@@ -52,7 +59,8 @@ fn settings_table_matches_service_defaults() {
     assert!(
         default.origins.is_empty() && default.proxies.is_empty() && default.proxy_header.is_none()
     );
-    let documented = table("## Service settings\n");
+    let guide = guide();
+    let documented = table(&guide, "## Service settings\n");
     let actual = expected
         .iter()
         .map(|(key, value)| (format!("THRUM_MATCH_{key}"), value.as_str()))
@@ -93,13 +101,15 @@ fn refusal_table_lists_every_wire_word() {
         })
         .collect::<BTreeSet<_>>();
     assert!(!words.is_empty());
-    let documented = table("A refusal is JSON of the form");
+    let guide = guide();
+    let documented = table(&guide, "A refusal is JSON of the form");
     assert_eq!(documented.keys().copied().collect::<BTreeSet<_>>(), words);
 }
 
 #[test]
 fn operator_links_do_not_require_the_design_library() {
-    let targets = GUIDE
+    let guide = guide();
+    let targets = guide
         .split("](")
         .skip(1)
         .map(|rest| rest.split_once(')').expect("link target").0)

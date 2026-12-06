@@ -188,3 +188,14 @@ deadline. See [Session](SESSION.md) for what the player receives.
 | Service dies abruptly on a bare machine | The OS closes the child's stdin and output pipes. A conforming host sends the stopped reason then exits. If a broken host hangs, end it manually before reusing its port |
 | Service dies abruptly as the container's main process | The container ends all its processes immediately. Players lose the link like a host crash, without a stopped reason |
 | Service starts again | Old codes find no match. A port still held by another process is not reused until free |
+
+## Reproduce the engine's Linux proof
+
+On an Apple Silicon Mac with Docker running, maintainers can replay the engine's target checks from a
+committed checkout. They use a Linux arm64 builder, and the second command runs the standalone package
+and joins its hosts from the Mac and Chrome. Use an evidence directory outside Git.
+
+```sh
+python3 scripts/match_hosting_linux.py linux-conformance --evidence /path/to/records
+python3 scripts/match_hosting_linux.py container-match --evidence /path/to/records
+```
