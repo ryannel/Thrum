@@ -21,7 +21,10 @@
       "output": 2232,
       "turns": 1
     },
-    "at": "2026-12-05T15:48:06Z"
+    "at": "2026-12-05T15:48:06Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -293,6 +296,15 @@
         "checked": "376a025dfc7b4e32afe96ffbc123650068ad2b28",
         "at": "2026-12-05T18:24:03Z"
       }
+    },
+    "WP5": {
+      "definitions": "4d157de1743a1c01e75273c17bc2b53194f1363eca4519c8bee31feadb64f982",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoul",
+        "at": "2026-12-06T22:10:39Z"
+      }
     }
   },
   "tasks": [
@@ -327,11 +339,15 @@
     {
       "task": "The design review of FOREST-ASSETS at .orchestrate/evidence/FOREST-ASSETS/design-review.md asked for changes, with its 1 Must Fix findings. Revise FOREST-ASSETS and VEGETATION wherever those findings call for a plan change.",
       "at": "2026-12-05T15:46:00Z"
+    },
+    {
+      "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoulder fir with deeper, irregular boughs and matching geometry, cutout and wind-mask pins for both targets. The builder's handoff, .orchestrate/evidence/VEGETATION/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/vegetation-75c760b1 at 34c61cd0c62e, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP VEGETATION WP1: builder: <where the plan provides it>`. Lead direction: give FOREST-ASSETS a bounded work package for the improved shoulder fir, with items judged at the plausible shipped-game bar in play, and make VEGETATION WP1 depend on it rather than wait open-ended. Keep the rest of VEGETATION WP1 moving where it doesn't need the new fir.",
+      "at": "2026-12-06T22:10:39Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T15:46:00Z"
+    "at": "2026-12-06T22:10:39Z"
   },
   "design_history": [
     {

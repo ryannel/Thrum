@@ -21,11 +21,14 @@
       "output": 1934,
       "turns": 1
     },
-    "at": "2026-12-05T14:11:14Z"
+    "at": "2026-12-05T14:11:14Z",
+    "items_owed": [
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
-      "definitions": "0bbd15d267725fab77953aff4d6607dfae54bf4b82a373c75f46559c0cdc6960",
+      "definitions": "f08310878ece6e45ca92d35017e79f3b18f916269995ecd6b2b320bd624f23e3",
       "reviews": [
         {
           "verdict": "fail",
@@ -79,34 +82,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
-        "at": "2026-12-05T13:55:48Z"
-      },
-      "ready_for_review": {
-        "commit": "055432e8bcb60a2ca6f116882af3a1922836dcd1",
-        "checked": "055432e8bcb60a2ca6f116882af3a1922836dcd1",
-        "at": "2026-12-06T20:46:59Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.173.0-alpha.4.1",
-        "path": "visible",
-        "usage": {
-          "input": 908808,
-          "cached": 181107456,
-          "output": 188986,
-          "turns": 8
-        },
-        "session_usage": {
-          "input": 908808,
-          "cached": 181107456,
-          "output": 188986,
-          "turns": 8
-        }
+        "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoul",
+        "at": "2026-12-06T22:10:39Z"
       }
     },
     "WP2": {
@@ -118,6 +95,15 @@
         "at": "2026-12-05T09:33:20Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "ae4cdc9413ae9ab291ee755de2253fbb90d10cae81d1b6f8934221688129f570",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoul",
+        "at": "2026-12-06T22:10:39Z"
+      }
     }
   },
   "tasks": [
@@ -140,11 +126,15 @@
     {
       "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-05T13:55:48Z"
+    },
+    {
+      "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoulder fir with deeper, irregular boughs and matching geometry, cutout and wind-mask pins for both targets. The builder's handoff, .orchestrate/evidence/VEGETATION/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/vegetation-75c760b1 at 34c61cd0c62e, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP VEGETATION WP1: builder: <where the plan provides it>`. Lead direction: give FOREST-ASSETS a bounded work package for the improved shoulder fir, with items judged at the plausible shipped-game bar in play, and make VEGETATION WP1 depend on it rather than wait open-ended. Keep the rest of VEGETATION WP1 moving where it doesn't need the new fir.",
+      "at": "2026-12-06T22:10:39Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T13:55:48Z"
+    "at": "2026-12-06T22:10:39Z"
   },
   "design_history": [
     {
