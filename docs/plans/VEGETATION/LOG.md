@@ -26,10 +26,17 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   the two existing planted roots. Reframed the end of the walk so the fir stays visible during
   the hold. Inspected fixed and elapsed T2 in still air and crosswind on both named targets.
   Root, bough and ground-shadow variation are recorded separately. WP1.3 still needs the
-  reserved capture-off measurement. [Target inspection and receipts](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md)
+  reserved capture-off measurement. [Target inspection and receipts](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand-6b7202ffc/inspection.md)
 
 - 2026-12-06. The quiet capture-off comparison on `6b7202ffc` matched all eight visual receipts.
   The cutout arm covered 1.024× geometry on M3 Max Metal and 1.025× on hardware Chrome WebGPU.
   Median cutout GPU frame spans were 30.30 ms and 29.00 ms, within the 33.33 ms limit on both targets.
-  [Timing record](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json)
-  · [Checker output](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/quiet-stand-check.log)
+  [Timing record](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand-6b7202ffc/stand.json)
+  · [Checker output](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand-6b7202ffc/quiet-stand-check.log)
+
+- 2026-12-06. The integrated build at `9130c91bc` uses the fitted Sun callback for plants and skins
+  and preserves the cooked detail-material path. Both visual inspections passed again. The quiet retake
+  matched all eight new receipts and measured cutout GPU frame spans of 21.72 ms on Metal and 21.89 ms
+  on Chrome WebGPU, with the same projected coverage ratios.
+  [Target inspection](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md)
+  · [Timing record](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json)
