@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import stat
 import tempfile
 
 from stage import HERE, Refused, TARGETS, closure, cooked, publish, read, read_publication
@@ -63,6 +64,9 @@ def retained_proof(library, restored, prior, output, cooker, baseline):
             path = store / name
             good = path.read_bytes()
             corrupt = mutate(good)
+            # Only the disposable fixture is writable. Cooked CAS products
+            # in the restored inputs keep their original read-only mode.
+            path.chmod(path.stat().st_mode | stat.S_IWUSR)
             path.write_bytes(corrupt)
             try:
                 publish(library, stage, cooker)
