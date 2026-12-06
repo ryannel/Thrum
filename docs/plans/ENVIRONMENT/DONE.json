@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22"
@@ -75,7 +75,17 @@
           "item": "WP1.2",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "CLOUDS and ATMOSPHERE need to isolate the loss of depth in shade and qualify the resulting shared lighting repair on Metal and Chrome.",
+        "work": {
+          "commit": "75093837d69ca57e9ee6c79f6f41d87c3506f84b",
+          "branch": "build/environment",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/ENVIRONMENT/WP1-handoff.md"
+      }
     },
     {
       "id": "WP2",
