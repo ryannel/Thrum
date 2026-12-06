@@ -645,6 +645,18 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                             assert_eq!(sample.render_extent, extent);
                         }
                         let mut record = sample_json(&sample);
+                        if recipe_cost && let Some(segment) = &sample.native_segment {
+                            use thrum_render::synthetic::NativeOutcome;
+                            let outcome = segment.outcome();
+                            let milliseconds = match outcome {
+                                NativeOutcome::Timed([start, end]) => Some((end - start) * 1000.0),
+                                _ => None,
+                            };
+                            record["native_segment"] = json!({
+                                "pass": segment.pass_name(), "submission": segment.submission,
+                                "outcome": format!("{outcome:?}"), "ms": milliseconds
+                            });
+                        }
                         record["completion_upper_ms"] =
                             json!(fixture.last_elapsed.as_secs_f64() * 1000.0);
                         let report = fixture.report.lock().expect("report");

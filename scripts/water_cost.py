@@ -509,6 +509,11 @@ def showcase_gale_pair(take, extent, resolved):
         for row in (wet, absent):
             assert row['timestamped_samples'] == row['samples'] > 0, (resolved, phase, row)
         assert 'water surface' in wet['passes_ms'] and 'water surface' not in absent['passes_ms']
+    for name, arm in (('full', full), ('absent', dry)):
+        for phase, is_tick in (('step', True), ('repeat', False)):
+            segments = [row['native_segment']['ms'] for row in arm['frames']
+                        if row['tick_frame'] == is_tick and row.get('native_segment', {}).get('ms') is not None]
+            arms[name][phase]['native_segment_ms'] = statistics.median(segments) if segments else None
     investigations = []
     for phase in ('step', 'repeat'):
         wet, absent = (arms[name][phase] for name in ('full', 'absent'))
