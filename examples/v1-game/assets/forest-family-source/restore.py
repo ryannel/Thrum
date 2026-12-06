@@ -91,12 +91,12 @@ def audit_reduced(store, table, name, original, samples, selection):
             'triangles': count//3, 'tip_samples': reduced_samples}
 
 
-def audit_family(folder, walking, atlas_file, old, target):
+def audit_family(folder, walking, atlas_file, old, target, *, candidate):
     store = folder/'store'
     root, table, products = store_products(store)
     metadata = json.loads(atlas_file.read_text())
     reference = HERE/'crown-views.json'
-    if reference.is_file():
+    if not candidate:
         require(atlas_file.read_bytes() == reference.read_bytes(),
                 'regenerated frame, atlas tile or bough landmark differs from the selected table')
     report = audit(store, walking, target)['crowns']
@@ -164,7 +164,7 @@ def stage(args):
     atlas_file = folder/'crown-views.json'
     shutil.copyfile(views/'crown-views.json', atlas_file)
     cook(args, source, folder/'store')
-    receipt = audit_family(folder, walking, atlas_file, old, args.target)
+    receipt = audit_family(folder, walking, atlas_file, old, args.target, candidate=args.candidate)
     if args.proof:
         proof = folder/'proof-source'
         shutil.copytree(source, proof)

@@ -142,10 +142,14 @@ class Master:
         bary = np.stack((1-s-t, s, t), axis=1)
         normal = np.einsum('ij,ijk->ik', bary, n[v])
         normal /= np.linalg.norm(normal, axis=1)[:, None]
-        # Needles are two-sided. Store the visible face orientation just as
-        # the full geometry's shaded side is chosen in the audition.
-        if group:
-            normal[(normal @ eye) < 0] *= -1
+        # Match the full foliage material's two-sided shading. The artist
+        # normal points along the needle's radial light response, which need
+        # not have the same camera-facing sign as the narrow blade's winding.
+        front = (np.cross(ab, ac) @ eye) >= 0
+        normal[~front] *= -1
+        lift = front * np.maximum(.01-normal @ eye, 0)
+        normal += lift[:, None]*eye
+        normal /= np.linalg.norm(normal, axis=1)[:, None]
         tex = self.colour[group]
         y, x, _ = tex.shape
         uvs = np.einsum('ij,ijk->ik', bary, uv[v])

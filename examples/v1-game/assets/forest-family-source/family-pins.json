@@ -2,15 +2,15 @@
   "schema": 1,
   "targets": {
     "mac-metal": {
-      "root": "1f6e17e968aaab45be771f3080a1fe8d8b22edd6d113ba0c8623952ec2da86db"
+      "root": "002c85d6afa13cd64617c2756853291ab315c177b019e6bdaa15a4c4821da160"
     },
     "chrome-webgpu": {
-      "root": "1f6e17e968aaab45be771f3080a1fe8d8b22edd6d113ba0c8623952ec2da86db"
+      "root": "002c85d6afa13cd64617c2756853291ab315c177b019e6bdaa15a4c4821da160"
     }
   },
   "portable": {
     "previous_walking_root": "2542a3f5393815154bf108377461cfa3de59ff3998dde4e91b9b3cf77b52feff",
-    "crown_views_sha256": "819fbb7e58fa6f71650a50cec72878a9d2b56e25c052a9b6226cf07ff595ef1a",
+    "crown_views_sha256": "5d033cc31fce596289fa341ab351510b304e2996b25ef63b330e5cdc944b4b0d",
     "crowns": {
       "close-spruce": {
         "pivot_m": [
@@ -304,18 +304,18 @@
           },
           "overlook": {
             "covered_texel": [
-              142,
+              149,
               596
             ],
             "master_front_m": [
-              0.21443834900856018,
-              7.751330375671387,
-              0.1393871307373047
+              0.35739725828170776,
+              7.0878496170043945,
+              -0.5240935683250427
             ],
             "master_behind_m": [
-              0.21443834900856018,
-              7.642068386077881,
-              0.030125170946121216
+              0.35739725828170776,
+              7.025683403015137,
+              -0.5862596035003662
             ],
             "gap_texel": [
               126,
@@ -327,29 +327,29 @@
               -2.1331995049294967
             ],
             "atlas_colour_srgba8": [
-              114,
-              122,
-              75,
+              157,
+              162,
+              98,
               255
             ],
             "atlas_data_rgba8": [
-              33,
-              145,
-              211,
-              36
+              179,
+              182,
+              230,
+              70
             ],
             "decoded_front_m": [
-              0.2144383504986763,
-              7.74405771774294,
-              0.1321143143463248
+              0.35739725083112717,
+              7.090030817728448,
+              -0.5219125856681678
             ],
-            "front_error_m": 0.010285203527451516,
+            "front_error_m": 0.003084529453297,
             "decoded_normal": [
-              -0.7422616908312312,
-              0.13745586867245016,
-              0.6558608590942623
+              0.4055149537829775,
+              0.42913718410043267,
+              0.8070928691797128
             ],
-            "normal_dot_eye": 0.5609596378325645,
+            "normal_dot_eye": 0.8741466537809978,
             "gap_coverage_u8": 0
           }
         },
@@ -363,10 +363,10 @@
           },
           "textures/close-spruce-view-data": {
             "profile": "portable",
-            "hash": "29e10963a07d0a4198a849efb9a3a3233424fec8190917316a590354d8c0137a",
+            "hash": "1a19f83712898dd2218392a6ac5b766291073dabf658532ea804837af54270b2",
             "bytes": 6690752,
             "kind": 2,
-            "file_sha256": "c67f73cdfe1c9c870d2461b0d6b7cd428ceee42d00ec9bd078c768e304c5b8ec"
+            "file_sha256": "3e50144e1b85766cd50cf2dfb92b186d2dc352ff4ec866d85de48560a591428f"
           }
         },
         "reduced": {
@@ -657,18 +657,18 @@
         "atlas_landmarks": {
           "skyline": {
             "covered_texel": [
-              681,
+              682,
               332
             ],
             "master_front_m": [
-              0.6294482946395874,
+              0.6587249040603638,
               8.439092636108398,
-              -0.07951927185058594
+              -0.08317232131958008
             ],
             "master_behind_m": [
-              0.6294482946395874,
+              0.6587249040603638,
               8.439092636108398,
-              -0.2676335871219635
+              -0.23766568303108215
             ],
             "gap_texel": [
               603,
@@ -680,45 +680,45 @@
               0.0
             ],
             "atlas_colour_srgba8": [
-              101,
-              123,
-              67,
+              125,
+              146,
+              80,
               255
             ],
             "atlas_data_rgba8": [
-              57,
-              190,
-              214,
+              180,
+              156,
+              240,
               122
             ],
             "decoded_front_m": [
-              0.6294482655078173,
+              0.6587249290198088,
               8.439093055427074,
               -0.08432954189824127
             ],
-            "front_error_m": 0.004810270066019871,
+            "front_error_m": 0.0011572206549003792,
             "decoded_normal": [
-              -0.5512061560653123,
-              0.48865793977421307,
-              0.6763025886475108
+              0.41216422818039505,
+              0.2237462952979288,
+              0.8832090603865607
             ],
-            "normal_dot_eye": 0.6763025886475108,
+            "normal_dot_eye": 0.8832090603865607,
             "gap_coverage_u8": 0
           },
           "overlook": {
             "covered_texel": [
-              79,
+              84,
               596
             ],
             "master_front_m": [
-              -1.5370248556137085,
-              9.670539855957031,
-              0.6279927492141724
+              -1.3906415700912476,
+              10.098541259765625,
+              1.0559940338134766
             ],
             "master_behind_m": [
-              -1.5370248556137085,
-              9.01517105102539,
-              -0.027376234531402588
+              -1.3906415700912476,
+              9.598852157592773,
+              0.5563043355941772
             ],
             "gap_texel": [
               105,
@@ -730,29 +730,29 @@
               -2.3991386264587304
             ],
             "atlas_colour_srgba8": [
-              101,
-              123,
-              67,
+              107,
+              129,
+              70,
               255
             ],
             "atlas_data_rgba8": [
-              210,
-              203,
-              189,
-              40
+              105,
+              141,
+              252,
+              22
             ],
             "decoded_front_m": [
-              -1.5370248343795538,
-              9.659113900173162,
-              0.616567013010229
+              -1.3906415168195965,
+              10.109977382817377,
+              1.0674304956544434
             ],
-            "front_error_m": 0.016158586366928324,
+            "front_error_m": 0.016173359882768138,
             "decoded_normal": [
-              0.6464129817080777,
-              0.5915658196237559,
-              0.48187149545511254
+              -0.17683810808129194,
+              0.1061028648487752,
+              0.9785041980498151
             ],
-            "normal_dot_eye": 0.7590348046709484,
+            "normal_dot_eye": 0.7669330090984174,
             "gap_coverage_u8": 0
           }
         },
@@ -766,10 +766,10 @@
           },
           "textures/shoulder-fir-view-data": {
             "profile": "portable",
-            "hash": "6df2b348f0e31a818ee5ec50f93cc9421f8bac607cc571fc4255f5ff331f7d5a",
+            "hash": "0bc385cffed813257f190f8863e3cb5624249f34dacf7019b74cbfde3caab6ad",
             "bytes": 6690752,
             "kind": 2,
-            "file_sha256": "0ad6c3e3488bee7e24a9edffa2002d6bb39b7b8097414ee42d12f11d96bfb47a"
+            "file_sha256": "21f3db13d36f29509818dfc90c13c3334edaaac6b290480f5fdf85c19b182b19"
           }
         },
         "reduced": {
@@ -1009,10 +1009,10 @@
       },
       "textures/close-spruce-view-data": {
         "profile": "portable",
-        "hash": "29e10963a07d0a4198a849efb9a3a3233424fec8190917316a590354d8c0137a",
+        "hash": "1a19f83712898dd2218392a6ac5b766291073dabf658532ea804837af54270b2",
         "bytes": 6690752,
         "kind": 2,
-        "file_sha256": "c67f73cdfe1c9c870d2461b0d6b7cd428ceee42d00ec9bd078c768e304c5b8ec"
+        "file_sha256": "3e50144e1b85766cd50cf2dfb92b186d2dc352ff4ec866d85de48560a591428f"
       },
       "textures/close-spruce-views": {
         "profile": "portable",
@@ -1100,10 +1100,10 @@
       },
       "textures/shoulder-fir-view-data": {
         "profile": "portable",
-        "hash": "6df2b348f0e31a818ee5ec50f93cc9421f8bac607cc571fc4255f5ff331f7d5a",
+        "hash": "0bc385cffed813257f190f8863e3cb5624249f34dacf7019b74cbfde3caab6ad",
         "bytes": 6690752,
         "kind": 2,
-        "file_sha256": "0ad6c3e3488bee7e24a9edffa2002d6bb39b7b8097414ee42d12f11d96bfb47a"
+        "file_sha256": "21f3db13d36f29509818dfc90c13c3334edaaac6b290480f5fdf85c19b182b19"
       },
       "textures/shoulder-fir-views": {
         "profile": "portable",
@@ -1142,21 +1142,21 @@
       }
     },
     "proof": {
-      "root": "56bed35d1a080a5026e1e5ab826542ab7dbcc78502140718b8040e52f598b8c8",
+      "root": "ef6bfe89141375dff1453f9797419683ae036789f4bd73e1cf7b680daaba3ec9",
       "added": {
         "meshes/close-spruce-baked-overlook": {
           "profile": "portable",
-          "hash": "4a9fb2f4ae7d5ab761821f920243604a0377f070bb578b4d5e75a72a3d31e0a3",
+          "hash": "85a6df2192cf11d31b7ac407a46958bc86bfbe1b0857c45a34f290b568e81403",
           "bytes": 3079376,
           "kind": 1,
-          "file_sha256": "5019088a2ccfd9b9c82f2dbf52421ff435bfb8df5ce77ab4e6e35e6110d1ed1f"
+          "file_sha256": "01b7a6c51266e5395b2f496ccddf4f81ddefe4734cd9de50760e9f98726eb5ed"
         },
         "meshes/close-spruce-baked-skyline": {
           "profile": "portable",
-          "hash": "ad4c40e2e8760e1476a79775fec134c93079f3114e7d2f7757de790f68039017",
+          "hash": "33f2ad392213b73e06fe070741c2da1311c3d3b15f4bceddc20531a9df70fd6b",
           "bytes": 2807312,
           "kind": 1,
-          "file_sha256": "4851b03b2b708278ff4cd9a12b3afaaa0fb313280f400834f77c762539519499"
+          "file_sha256": "65dac49b899b350be54fb4979ad3db21aec4fdb7320553d6f4b6b0b4adfe6a30"
         },
         "meshes/forest-ridge-0": {
           "profile": "portable",
@@ -1188,17 +1188,17 @@
         },
         "meshes/shoulder-fir-baked-overlook": {
           "profile": "portable",
-          "hash": "54a5c8824c3d0f845c1bdd0bed5b05f6f1c6937f6aafed4b68a39da65905ca84",
+          "hash": "32a6296fba533af76b6d0faf327b3010223b49d9a9f0f410642d70fb375da164",
           "bytes": 3696784,
           "kind": 1,
-          "file_sha256": "9fa464f6921b1c990dcc7ab131137ca46009b6bb7548e4bc72251667471c3c13"
+          "file_sha256": "ac43eec6787d034deac199f0d89282485054bf07c8fb203346a61ca07686e0b6"
         },
         "meshes/shoulder-fir-baked-skyline": {
           "profile": "portable",
-          "hash": "30ba7d63dad4d98dc5b08a34dcc665a411e88f21576fd16cf211afffa1f91326",
+          "hash": "b5af9d1ff01095bf23af4293510e3f8f0cfd5047d8eb596c015aa5ddb70aae74",
           "bytes": 2934928,
           "kind": 1,
-          "file_sha256": "98f9dc351dd8df5776317d2e277ac041fdeab626701d06d4e4326d29c4617b3e"
+          "file_sha256": "327d8e85c3e977e09fa08aed5b9a807f2da95605ccf39e46801bbf43ad6b26a9"
         },
         "textures/forest-ridge": {
           "profile": "portable",

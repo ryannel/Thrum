@@ -36,13 +36,16 @@ def verify(master, raw, pivot, colour, data):
     covered = lm['covered_texel']
     p, _, index, _ = cast(covered)
     require(index is not None and index >= master.wood_count, 'master ray missed the marked bough')
-    _, normals, _, faces = master.foliage
+    points, normals, _, faces = master.foliage
     shade_normals = normals[faces[index-master.wood_count]]
     # The retained opaque needles use one shading normal on all three corners.
     require(np.all(shade_normals == shade_normals[0]), 'the marked needle is no longer flat-shaded')
     outward = unit(shade_normals[0])
-    if np.dot(outward, eye) < 0:
+    a, b, c = points[faces[index-master.wood_count]]
+    if np.dot(np.cross(b-a, c-a), eye) < 0:
         outward = -outward
+    else:
+        outward = unit(outward+eye*max(.01-np.dot(outward, eye), 0.))
     decoded, normal = surface(view, pivot, covered, texel(data, covered))
     normal_error_degrees = float(np.degrees(np.arccos(np.clip(np.dot(outward, normal), -1, 1))))
     require(normal_error_degrees < .45, 'baked normal differs from the restored visible needle')

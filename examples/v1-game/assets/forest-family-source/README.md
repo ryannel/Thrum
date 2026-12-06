@@ -23,7 +23,7 @@ git worktree add --detach "$work/audition" d8f9af0579a8
   cd "$work/audition"
   git apply "$repo/examples/v1-game/assets/forest-crowns-source/walking-stand.patch"
   git apply "$family/audition.patch"
-  git add examples/v1-game/src/vegetation.rs scripts/capture_v1_browser.mjs
+  git add -u
   git commit -m 'FOREST-ASSETS WP2: Restore the forest-family audition'
   cargo build --locked --offline --release -p v1-game -p thrum-cook --features v1-game/proving
   sh examples/v1-game/web/build.sh --proving
@@ -54,6 +54,8 @@ ray retained for fine features and preferred when choosing depth. When the cente
 the first covered offset samples supply the nearest surviving depth and its surface normal.
 The decoded position is on the nominal centre ray, so offset samples can introduce up to
 0.27 texel lateral error per axis. The retained bough landmarks require a center hit.
+The visible-side normal uses the source triangle's winding and the foliage material's
+front-face lift. It is not automatically flipped toward the eye.
 Data is linear and must be sampled coverage-aware at the base level. Do not average its
 depth/normal mips across disocclusions. Sample only inside each tile's declared rectangle.
 
@@ -63,8 +65,10 @@ The [audition patch](audition.patch) only changes the retained proving ground. T
 camera and lighting controls run on Mac Metal and hardware Chrome. The baked arm materializes
 covered texels from the **cooked** colour and data pair into tiny fixed-view quads.
 It submits the decoded depth and normal to the existing lit foliage draw with the same
-roughness as the other arms. This checks the baked endpoint in the scene Sun without installing
-a second runtime impostor system. It does not qualify parallax outside the selected view,
+roughness as the other arms. The full trees remain in the Sun pass only while the
+baked texels supply their visible surfaces. This fixes the source occlusion across
+the full/baked comparison, so the change in light on the rendered surface can be
+judged independently of the shadow representation. It does not qualify parallax outside the selected view,
 shadow reconstruction, view interpolation, motion, wind, reflections or runtime cost.
 VEGETATION owns the production consumer.
 

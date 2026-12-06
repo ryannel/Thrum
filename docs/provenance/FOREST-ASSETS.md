@@ -60,7 +60,7 @@ The deterministic Blender background recipe runs with Blender 5.2.3 LTS
 (`e13b728c6880`), its bundled Python 3.13.13, NumPy 2.3.4 and zlib 1.3.1.
 It recovers the first visible surface by orthographic BVH rays from the full WP4 geometry
 and cooks the results with the same retained cooker source as WP4. The two cleared target descriptors resolve to portable root
-`1f6e17e968aaab45be771f3080a1fe8d8b22edd6d113ba0c8623952ec2da86db`.
+`002c85d6afa13cd64617c2756853291ab315c177b019e6bdaa15a4c4821da160`.
 The reduced foliage has 128,830 spruce and 58,842 fir triangles before wood, compared
 with the unchanged full counts of 386,484 and 176,520. That is an authoring count, not a
 runtime budget. The restored descriptors carry the product lengths, hashes and sampled UV and atlas landmarks. Git is the durable

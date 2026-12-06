@@ -1,5 +1,36 @@
+diff --git a/crates/thrum-asset-gpu/src/draw/foliage.rs b/crates/thrum-asset-gpu/src/draw/foliage.rs
+index 590d5996a..d3e247894 100644
+--- a/crates/thrum-asset-gpu/src/draw/foliage.rs
++++ b/crates/thrum-asset-gpu/src/draw/foliage.rs
+@@ -93,6 +93,7 @@ pub(super) struct Batch {
+     sample: wgpu::Buffer,
+     bounds: Option<ShadowBounds>,
+     casts_shadows: bool,
++    audition_shadow_only: bool,
+     cutout: bool,
+     wind: [f32; 2],
+     visible: std::cell::Cell<bool>,
+@@ -393,6 +394,9 @@ impl Pipelines {
+             sample: buffer,
+             bounds,
+             casts_shadows: placement.casts_shadows,
++            // Audition-only control. Draw the same full-geometry occlusion
++            // while isolating the visible representation's response to Sun.
++            audition_shadow_only: placement.material.base_colour[3] == 0.,
+             cutout: foliage.cutout,
+             wind: foliage.wind,
+             visible: std::cell::Cell::new(false),
+@@ -507,7 +511,7 @@ impl Batch {
+     }
+
+     pub(super) fn visible(&self) -> bool {
+-        self.visible.get()
++        self.visible.get() && !self.audition_shadow_only
+     }
+
+     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
 diff --git a/examples/v1-game/src/vegetation.rs b/examples/v1-game/src/vegetation.rs
-index adbd2493f..85154eb2d 100644
+index adbd2493f..1c2097520 100644
 --- a/examples/v1-game/src/vegetation.rs
 +++ b/examples/v1-game/src/vegetation.rs
 @@ -23,6 +23,7 @@ pub(crate) fn prepare(
@@ -21,7 +52,7 @@ index adbd2493f..85154eb2d 100644
          _ => return Err("vegetation path must be cutout, geometry or off".into()),
      };
      let mut plants: Plantings =
-@@ -59,9 +60,48 @@ pub(crate) fn prepare(
+@@ -59,9 +60,54 @@ pub(crate) fn prepare(
              .at(root)
              .material(material([1., 1., 1., 1.], 0.94))
      }));
@@ -48,6 +79,12 @@ index adbd2493f..85154eb2d 100644
 +            for (name, plant) in ["close-spruce", "shoulder-fir"].into_iter().zip(ridge_pair) {
 +                if mode == "baked" {
 +                    draws.push(baked_crown(name, view, plant));
++                    draws.extend(
++                        crown_draws(name, plant, wind, "geometry").map(|mut caster| {
++                            caster.material.base_colour[3] = 0.;
++                            caster
++                        }),
++                    );
 +                } else {
 +                    draws.extend(crown_draws(name, plant, wind, crown_part));
 +                }
@@ -72,7 +109,7 @@ index adbd2493f..85154eb2d 100644
          for (mesh, texture, mask, alpha, plants, colour) in [
              (
                  "conifer-wood",
-@@ -72,24 +112,44 @@ pub(crate) fn prepare(
+@@ -72,24 +118,44 @@ pub(crate) fn prepare(
                  [1., 1., 1., 1.],
              ),
              (
@@ -124,7 +161,7 @@ index adbd2493f..85154eb2d 100644
              ),
              (
                  "grass",
-@@ -125,7 +185,14 @@ pub(crate) fn prepare(
+@@ -125,7 +191,14 @@ pub(crate) fn prepare(
      // Keep the paired mask bit-exact and make the representation comparison about geometry
      // and alpha, not about which compression family the two device recipes happened to pick.
      config.texture_preference = Some(vec![Profile::Portable]);
@@ -140,7 +177,7 @@ index adbd2493f..85154eb2d 100644
      let forward = [
          pitch.cos() * yaw.sin(),
          pitch.sin(),
-@@ -134,20 +201,255 @@ pub(crate) fn prepare(
+@@ -134,20 +207,257 @@ pub(crate) fn prepare(
      let camera = SceneCamera::perspective(
          eye,
          std::array::from_fn(|axis| eye[axis] + 8.0 * forward[axis]),
@@ -343,7 +380,7 @@ index adbd2493f..85154eb2d 100644
 +}
 +
 +fn baked_crown(name: &str, view: &str, plant: Plant) -> MeshPlacement {
-+    MeshPlacement::new(
++    let mut surface = MeshPlacement::new(
 +        format!("meshes/{name}-baked-{view}"),
 +        format!("textures/{name}-views"),
 +    )
@@ -356,7 +393,9 @@ index adbd2493f..85154eb2d 100644
 +        wind: [0., 0.],
 +        cutout: true,
 +        instances: cells(&[plant]).into_values().flatten().collect(),
-+    })
++    });
++    surface.casts_shadows = false;
++    surface
 +}
 +
 +// The owner's mid-detail rejected Douglas fir. This mode only runs
@@ -400,7 +439,7 @@ index adbd2493f..85154eb2d 100644
      [
          (
              "wood",
-@@ -157,9 +459,9 @@ fn crown_draws(crown: &str, plant: Plant, wind: [f32; 2], cutout: bool) -> [Mesh
+@@ -157,9 +467,9 @@ fn crown_draws(crown: &str, plant: Plant, wind: [f32; 2], cutout: bool) -> [Mesh
          ),
          (
              foliage,
@@ -413,7 +452,7 @@ index adbd2493f..85154eb2d 100644
          ),
      ]
      .map(|(part, colour, mask, alpha)| {
-@@ -218,8 +520,8 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
+@@ -218,8 +528,8 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
          3.27 + 0.24 * eased,
          (-4.8_f32).mul_add(1.0, radius * cos),
      ];

@@ -33,8 +33,15 @@ def proof_tile(folder, name, view, pivot, colour, data):
                             zip(p, view['right'], view['up']))
                       for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             uv = ((x+.5)/colour[0], (y+.5)/colour[1])
+            # Reproduce the two-sided material's behavior after the bake
+            # has oriented the authored source normal. A shading normal on
+            # the visible back side must not pass through the front lift.
+            back = sum(n*e for n, e in zip(normal, view['direction'])) < 0
+            authored = [-v for v in normal] if back else normal
             for i, j, k in ((0, 1, 2), (0, 2, 3)):
-                mesh.tri((points[i], points[j], points[k]), [uv]*3, [normal]*3)
+                if back:
+                    j, k = k, j
+                mesh.tri((points[i], points[j], points[k]), [uv]*3, [authored]*3)
     mesh.write(folder/'meshes', f'{name}-baked-{view["label"]}')
 
 
