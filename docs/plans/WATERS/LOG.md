@@ -2818,8 +2818,14 @@
   At the 2 m sea join, the pale slivers vanish with the water draw, but stay
   when surface foam and crest spray are suppressed. Disabling the planar
   mirror removes a separate dark band and leaves the slivers. The Gale retake
-  still shows folded blades and a narrow wake. No Apple cadence was measured:
-  the wake preflight listed only the Screen Sharing display.
+  still shows folded blades and a narrow wake. No Apple cadence was measured.
   [Island controls](../../../.orchestrate/evidence/WATERS/WP11/connected-low-sun-control/production-ridge-review.md)
-  · [Gale retake](../../../.orchestrate/evidence/WATERS/WP11/closeout-current-gale.md)
-  · [Panel admission](../../../.orchestrate/evidence/WATERS/WP11/panel-preflight-current.json).
+  · [Gale retake](../../../.orchestrate/evidence/WATERS/WP11/closeout-current-gale.md).
+
+
+- 2026-12-07 WP11 isolated the pale sea-mouth slivers to shore film on Apple
+  MetalFX. Film now follows the opaque bed normal and feathers the bed match.
+  The Mac film check retained unchanged ground depth and motion, dry query
+  answers and stranded-foam coverage. The separate dark reflection handoff
+  remains open. Neither mirror trial was retained.
+  [Paired film controls and mirror trials](../../../.orchestrate/evidence/WATERS/WP11/mouth-depth-uphill/README.md).

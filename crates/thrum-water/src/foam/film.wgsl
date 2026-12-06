@@ -81,10 +81,16 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
 @fragment fn film_fragment(@builtin(position) pixel: vec4<f32>) -> Output {
     let uv = pixel.xy * view_aux.viewport_inv_viewport.zw;
     let depth = textureLoad(shore_depth, vec2<i32>(pixel.xy), 0);
-    if depth < 1e-7 { discard; }
     let clip = vec4(uv * vec2(2.0, -2.0) + vec2(-1.0, 1.0), depth, 1.0);
     let homogeneous = view_aux.inverse_view_proj * clip;
     let ground = homogeneous.xyz / max(homogeneous.w, 1e-9);
+    let plane = cross(dpdx(ground), dpdy(ground));
+    let plane_length = length(plane);
+    let bed_normal = select(vec3(0.0, 1.0, 0.0),
+        plane * select(-1.0, 1.0, plane.y >= 0.0) / max(plane_length, 1e-15),
+        plane_length > 1e-15);
+    let bank_grade = length(bed_normal.xz) / max(bed_normal.y, 1e-5);
+    if depth < 1e-7 { discard; }
     let footprint = length(ground - view.camera_xyz_time.xyz) * view_aux.viewport_inv_viewport.w;
     let answer = map_sample(ground.xz);
     if answer.body == NO_BODY || !answer.has_bed { discard; }
@@ -96,7 +102,9 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     if reach <= 0.0 || above >= reach || above <= seaward_fade { discard; }
     // The depth already on screen must belong to the ground. A hull, a hill
     // in front of the beach, or the visible sheet above the bed masks the film.
-    if abs(ground.y - row.bed) > 0.06 { discard; }
+    let bed_error = abs(ground.y - row.bed);
+    if bed_error >= 0.06 { discard; }
+    let grounded = 1.0 - smoothstep(0.02, 0.06, bed_error);
     // Surf draws its displaced sheet over the beach film in the next pass.
     // Only the plain surface uses the iteration to mask the film in advance.
     if !SURF_CACHE_ENABLED && shore_is_wet(ground.xz, row.gains, -above) { discard; }
@@ -107,13 +115,16 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     let openings = foam_noise(ground.xz * vec2(0.87, 1.53));
     let porous = mix(0.10, 0.60, smoothstep(0.22, 0.76, openings));
     let stranded = vec4(stocks.x, stocks.yz * vec2(0.54, 1.0) * porous, stocks.w);
-    let foam = ranked_cover(stranded, ground.xz, footprint) * sheen;
+    let foam = ranked_cover(stranded, ground.xz, footprint) * sheen * grounded;
     let v = normalize(view.camera_xyz_time.xyz - ground);
-    let ray = reflect(-v, vec3(0.0, 1.0, 0.0));
+    let ray = reflect(-v, bed_normal);
     let sky = environment_sky_radiance(ray);
-    let fresnel = water_fresnel(v.y);
+    let fresnel = water_fresnel(max(0.0, dot(v, bed_normal)));
     let incident = environment_diffuse(vec3(0.0, 1.0, 0.0)) + water_sun(ground) * max(0.0, environment_sun_direction().y);
-    let reflection = sheen * fresnel * 0.72 * (1.0 - foam);
+    // The thin film follows the drawn bed, and does not pool on a cut bank.
+    // Fade its reflection on grades steeper than the 1:5 beach range.
+    let retained_film = 1.0 - smoothstep(0.20, 0.34, bank_grade);
+    let reflection = sheen * fresnel * 0.72 * (1.0 - foam) * retained_film * grounded;
     let opacity = reflection + foam;
     let light = (reflection * sky + foam * 0.24 * incident) / max(1e-6, opacity);
     let air = environment_aerial(ground, uv);
