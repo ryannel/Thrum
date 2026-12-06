@@ -146,6 +146,13 @@ try {
           && row.ui_text.includes('Damage [1, 1, 2, 0]')
           && !row.ui_text.includes('More damage');
       }, 'the same guest’s confirmed damage upgrade', 15000);
+      // The intermission has no followers. Submit the upgraded hero with
+      // the next crowd in play, rather than a cleared arena.
+      await waitFor(async () => {
+        const row = await paced();
+        trace.push(row);
+        return row.ui_text.some(text => /\/ [1-9]\d* followers$/.test(text));
+      }, 'the next combat wave with the confirmed upgrade', 25000);
       for (let frame = 0; frame < 8; ++frame) trace.push(await paced());
     }
 
