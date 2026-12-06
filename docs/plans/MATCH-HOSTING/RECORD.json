@@ -117,7 +117,7 @@
         {
           "verdict": "fail",
           "commit": "5192e096b9651976897fa8c00a5ac30563ca6cb4",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review-3.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -150,6 +150,37 @@
             "turns": 1
           },
           "at": "2026-12-06T04:50:01Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "adc5347075dd764cb467666db40874817db711df",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass"
+          },
+          "summary": "WP1 passes all seven items. The rebuilt service preserved the previously lost 94,632-byte host diagnostic on both streams, kept tickets out of its log and released the host even when the log reader stayed stalled. Native and Chrome player records matched the right hosts, and occupied matches delivered the session's stopped reason on shutdown.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 85377,
+            "cached": 1915776,
+            "output": 9692,
+            "turns": 1
+          },
+          "at": "2026-12-06T12:04:45Z"
         }
       ],
       "authorised": {
@@ -182,6 +213,13 @@
           "output": 98560,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "adc5347075dd764cb467666db40874817db711df",
+        "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md",
+        "checked": "50a5966d8d1825a531784d364eb90026903bb0c0",
+        "at": "2026-12-06T12:04:45Z"
       }
     },
     "WP2": {
