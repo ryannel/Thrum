@@ -789,7 +789,7 @@
     {
       "id": "WP7",
       "name": "A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -807,8 +807,8 @@
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_controls_gpu && node scripts/check_water_browser.mjs --case rain-controls",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#wp71-live-control-witnesses",
           "verdict": "",
           "review": ""
         },
@@ -817,8 +817,8 @@
           "statement": "With `WATERS`' mirror views, the puddles and the film mirror the post, the wall, the roof and the tree on the lake's bank where their tops are off the screen, each joined to its foot at the waterline, the post in its pothole below the paving included, sharp on still water and softened by the rain. Water in no band with a view shows what is on the screen, and nothing switches or swims as the camera pans.",
           "inspect": "`fixed` stills of the yard from 0.3 m, 0.5 m and 1.7 m looking down at puddles and at wet paving so that the reflected things' tops are out of frame, two of them framed on the post in its pothole with the paving's film beside it, with no rain, at 10 mm/h and just after it; a `realtime` pan across the yard at 1.7 m that takes the pothole and the paving in and out of view.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp72-scenery-joined-to-the-waterline",
           "verdict": "",
           "review": ""
         },
@@ -839,8 +839,8 @@
           "ask": "Is the visibility read through the lent operation `WATERS` WP16 built, once for each direct-Sun term, with no shadow map sampled by the water itself? If `RIVERS` or `WATERS` had already built it for the surface, was only the film's added?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp73-and-wp75-lent-sun-and-approved-day-phases",
           "verdict": "",
           "review": ""
         },
@@ -849,8 +849,8 @@
           "statement": "Under reconstruction the rain's water holds up in motion: no shimmer in the rings near or far, no crawl along a waterline as a puddle grows, no ghost behind the marker or its rings, no swim in the film's reflections as the camera pans, and a clean reset on a cut.",
           "inspect": "`realtime` sequences under TAAU on the Mac and in Chrome: a walk across the yard at 1.7 m in rain at 10 mm/h, a still camera on a filling puddle, a pan over wet paving at a grazing view, and a cut between two of them.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp74-reconstruction-in-motion",
           "verdict": "",
           "review": ""
         },
@@ -859,8 +859,8 @@
           "statement": "From dawn to night the puddles and the wet ground are lit only by the engine's sky: at a waterline their light joins the ground's, wet paving glares toward a low Sun and nowhere else, and at night nothing glows.",
           "inspect": "`fixed` stills of the soaked yard at dawn, noon, sunset and night, toward the Sun and away from it, each whole and cropped at native size at a waterline and on the film.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp73-and-wp75-lent-sun-and-approved-day-phases",
           "verdict": "",
           "review": ""
         },
@@ -870,8 +870,8 @@
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test rain_capabilities_gpu",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/metal-capabilities-e1096e798.log",
           "verdict": "",
           "review": ""
         },
@@ -881,8 +881,8 @@
           "check": "node scripts/check_water_browser.mjs --case rain-all",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/browser-e1096e798/all/run.json",
           "verdict": "",
           "review": ""
         },
@@ -893,8 +893,8 @@
           "ask": "Is the record paired, taken on this work package's work, with the load on the machine? Does each tripped wire's investigation say what was measured to find the cause and what was fixed or logged?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/review-fix/README.md#wp78-disturbed-yard-and-valley-cost",
           "verdict": "",
           "review": ""
         },
@@ -903,8 +903,8 @@
           "statement": "The creator docs say how a game declares a hollows body and its ground classes, gives the triangles that shelter, keeps and steps a rain state, sets the rain and the drying rate, names the capabilities in its profile and posts a footfall, with what is refused and why.",
           "ask": "Could an agent that has read only the public docs add a yard with puddles and a roof to a scene that already has water? Do the docs say that puddles stand only inside a hollows body and that ground elsewhere only wets?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
           "verdict": "",
           "review": ""
         },
@@ -913,8 +913,8 @@
           "statement": "The ledger's `E1.rain` row, the provenance file and the log are current, and the log lists what this module does not build: rain in the air and its splashes, slanted rain, runoff seen running, rain that feeds other water, tracks, and drying that knows shade.",
           "ask": "Does the ledger claim no more than the items proved, with visuals and device apart? Does the log name each thing not built?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/current-notes.md#source-inspection",
           "verdict": "",
           "review": ""
         }
