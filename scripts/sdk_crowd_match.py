@@ -19,10 +19,11 @@ EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
 NATIVE_START_TIMEOUT = 720
 
 
-def new_game(tool, log, work, env):
+def new_game(tool, log, work, env, *, fresh_resolution=False):
     game = work / "swarm"
     run(log, [tool, "new", game, "--template", "multiplayer"], work, env)
-    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
+    if not fresh_resolution:
+        shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     run(log, [tool, "check"], game, env)
     return game
 
@@ -156,7 +157,7 @@ def dev_reads(url, output):
     requests = [
         {"id": 1, "request": "entities", "group": {"by": "component", "name": "Hero"},
          "components": ["Hero"], "limit": 4},
-        {"id": 2, "request": "pause"},
+        {"id": 2, "request": "set_resource", "name": "Wave", "field": ["kills"], "value": 999999},
     ]
     answers = {}
 
@@ -175,7 +176,7 @@ def dev_reads(url, output):
         return len(answers) == 2
 
     try:
-        wait_for(ready, "live match dev read and refused pause", timeout=10)
+        wait_for(ready, "live match dev read and refused edit", timeout=10)
         assert answers[1]["result"] and answers[1]["tick"] > 0, answers
         assert "read-only in a match" in answers[2]["error"], answers
     finally:
@@ -377,7 +378,7 @@ def main():
         if binding:
             add = Path(env["PATH"]) / "wasm-bindgen"
             add.symlink_to(binding)
-        game = new_game(tool, log, work, env)
+        game = new_game(tool, log, work, env, fresh_resolution=mode == "template")
         if "template" in cases:
             template(tool, log, game, env, EVIDENCE / "template")
             passed(revision, "template")

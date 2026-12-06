@@ -82,6 +82,12 @@ pub(super) fn advance_replica(
         replica.state(),
         ClientState::Refused(_) | ClientState::Ended(..) | ClientState::Closed(_)
     );
+    // Welcome reserves a slot before installing its world image. A fresh
+    // guest can still have a solo occupant in that slot, not the admitted stay.
+    let seated = matches!(
+        replica.state(),
+        ClientState::Playing | ClientState::Behind | ClientState::Ended(..)
+    );
     use super::SessionState;
     let status = match replica.state() {
         ClientState::Refused(reason) => SessionState::Closed {
@@ -132,7 +138,7 @@ pub(super) fn advance_replica(
     if authored.is_some() {
         world.game.sampler.finish();
     }
-    let player = world.bind_local(slot);
+    let player = world.bind_local(slot.filter(|_| seated));
     world.game.screen.player = player;
     world.game.match_screen = Some(
         slot.filter(|_| player.is_some())
