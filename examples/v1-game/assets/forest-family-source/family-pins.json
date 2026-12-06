@@ -1,0 +1,1109 @@
+{
+  "schema": 1,
+  "targets": {
+    "mac-metal": {
+      "root": "53117286bc2baa09ba4ba762c29dfb35d5890b4ac8905c9fb36a4a081a3a3243"
+    },
+    "chrome-webgpu": {
+      "root": "53117286bc2baa09ba4ba762c29dfb35d5890b4ac8905c9fb36a4a081a3a3243"
+    }
+  },
+  "portable": {
+    "previous_walking_root": "2542a3f5393815154bf108377461cfa3de59ff3998dde4e91b9b3cf77b52feff",
+    "crown_views_sha256": "819fbb7e58fa6f71650a50cec72878a9d2b56e25c052a9b6226cf07ff595ef1a",
+    "crowns": {
+      "close-spruce": {
+        "pivot_m": [
+          0,
+          0,
+          0
+        ],
+        "height_m": 9.55,
+        "triangles": {
+          "wood": 3234,
+          "geometry": 386484,
+          "cutout": 43860
+        },
+        "bounds_m": {
+          "wood": [
+            [
+              -2.028935670852661,
+              0.0,
+              -1.4719654321670532
+            ],
+            [
+              1.7739454507827759,
+              9.550246238708496,
+              1.7392185926437378
+            ]
+          ],
+          "cutout": [
+            [
+              -2.5069873332977295,
+              1.3324530124664307,
+              -1.8064147233963013
+            ],
+            [
+              2.089184284210205,
+              9.325385093688965,
+              2.2550137042999268
+            ]
+          ],
+          "geometry": [
+            [
+              -2.4943323135375977,
+              1.3559714555740356,
+              -1.7970478534698486
+            ],
+            [
+              2.0787501335144043,
+              9.321054458618164,
+              2.2287280559539795
+            ]
+          ]
+        },
+        "products": {
+          "meshes/close-spruce-cutout": {
+            "profile": "portable",
+            "hash": "f45dc2740f1c3c2f460758de62211745425346c062de2a3fd410bcac1e1c70e9",
+            "bytes": 4476496,
+            "kind": 1,
+            "file_sha256": "226135f792cd3caa3d0e9afcecd417ea2f0efa8a88030eb8150ba43b1c80bd5b"
+          },
+          "meshes/close-spruce-geometry": {
+            "profile": "portable",
+            "hash": "316379a8938b6dbcd56a66df30ce5c0bd798fe2232438ca01ca4b722a299745a",
+            "bytes": 28214032,
+            "kind": 1,
+            "file_sha256": "827309821c7584238e94fb2ec3287c8f3c9e4f7238671eb8b97192a25566c975"
+          },
+          "meshes/close-spruce-wood": {
+            "profile": "portable",
+            "hash": "cd1428b42248a614bdf561f5cad264c9ff21f3814e64aadf7e7782cf5a345dac",
+            "bytes": 107408,
+            "kind": 1,
+            "file_sha256": "c6ebb52a549a4c66927a0137b9dd3d45981adef10e903852ce4dd9f707840942"
+          },
+          "textures/close-spruce-cutout": {
+            "profile": "portable",
+            "hash": "b2d281c296e6c7168ae085bcd55c46228f036f05b71cece2535b210a3670622c",
+            "bytes": 22370080,
+            "kind": 2,
+            "file_sha256": "c6cb6cc678a42c65fd590fbc44de0386e70679a2adbb23045d87d421333b0dab"
+          },
+          "textures/close-spruce-cutout-wind": {
+            "profile": "portable",
+            "hash": "41c13c2ff0b4d6ea062bcb967aad02efd414c42b78e7236e54aac9ae58566c4f",
+            "bytes": 22370080,
+            "kind": 2,
+            "file_sha256": "8e496b9cff69a567e667a70bf5c983b7bb41e632c6d815c5663647a08bf42bdd"
+          },
+          "textures/close-spruce-geometry": {
+            "profile": "portable",
+            "hash": "8a0aa43a9fb850bba7613776b6042bc9326e75d05c738ce40e0e3a0d6439ec95",
+            "bytes": 349912,
+            "kind": 2,
+            "file_sha256": "0f27e523559f29e9d0272e2d97f4fe3fe46f8d1c80ce46c2db64b65dbfa64318"
+          },
+          "textures/close-spruce-geometry-wind": {
+            "profile": "portable",
+            "hash": "addb2daa70b6ff50ae84a8e2f8ad4bf3465d3b3ca351252035133c86f54325f2",
+            "bytes": 349912,
+            "kind": 2,
+            "file_sha256": "d77291a07cbe4278d6d4259ad652e2f1d31c5932c972bea8982440e76bdfe67c"
+          },
+          "textures/crown-bark": {
+            "profile": "portable",
+            "hash": "cd67694cc5d337cf9918572123bbc1f3799bab52012f442b1c57b8d2651ae639",
+            "bytes": 699464,
+            "kind": 2,
+            "file_sha256": "24f1dadb3a0ab1f8d57aee216544a05a24484202d28f766c31b0a7e36618eb6b"
+          },
+          "textures/crown-wood-wind": {
+            "profile": "portable",
+            "hash": "607d3e8225bf89ecd9094e456575b73110945bef30c3ec108e23ea497bac17bb",
+            "bytes": 699464,
+            "kind": 2,
+            "file_sha256": "3cc4a4dac411cef10f1cb3c6d8bd71c7b672baba5fba535b976e5e580d249a29"
+          }
+        },
+        "samples": {
+          "lower-bough-tip": {
+            "geometry": {
+              "cooked_point_m": [
+                -1.3738818168640137,
+                2.351393699645996,
+                0.261352002620697
+              ],
+              "cooked_uv0": [
+                0.7965105772018433,
+                0.40625
+              ],
+              "texel": [
+                203,
+                104
+              ],
+              "linear_rg_u8": [
+                204,
+                102
+              ]
+            },
+            "cutout": {
+              "cooked_point_m": [
+                -1.3786873817443848,
+                2.3655359745025635,
+                0.27972620725631714
+              ],
+              "cooked_uv0": [
+                0.1491699069738388,
+                0.2155762016773224
+              ],
+              "texel": [
+                305,
+                441
+              ],
+              "linear_rg_u8": [
+                204,
+                102
+              ]
+            }
+          },
+          "side-bough-tip": {
+            "geometry": {
+              "cooked_point_m": [
+                0.2633281946182251,
+                2.529996633529663,
+                -1.1120778322219849
+              ],
+              "cooked_uv0": [
+                0.8012499809265137,
+                0.90625
+              ],
+              "texel": [
+                205,
+                232
+              ],
+              "linear_rg_u8": [
+                204,
+                238
+              ]
+            },
+            "cutout": {
+              "cooked_point_m": [
+                0.2482362985610962,
+                2.5362253189086914,
+                -1.1125341653823853
+              ],
+              "cooked_uv0": [
+                0.4064941108226776,
+                0.9274901747703552
+              ],
+              "texel": [
+                832,
+                1899
+              ],
+              "linear_rg_u8": [
+                204,
+                238
+              ]
+            }
+          },
+          "root": {
+            "wood": {
+              "cooked_point_m": [
+                0.0,
+                0.0,
+                -0.30360960960388184
+              ],
+              "cooked_uv0": [
+                0.0020000000949949026,
+                0.03200000151991844
+              ],
+              "texel": [
+                1,
+                8
+              ],
+              "linear_rg_u8": [
+                0,
+                0
+              ]
+            }
+          },
+          "stem": {
+            "wood": {
+              "cooked_point_m": [
+                0.09725569933652878,
+                5.7271599769592285,
+                -0.1942896991968155
+              ],
+              "cooked_uv0": [
+                0.0020000000949949026,
+                0.5929999947547913
+              ],
+              "texel": [
+                1,
+                151
+              ],
+              "linear_rg_u8": [
+                119,
+                0
+              ]
+            }
+          }
+        },
+        "atlas_landmarks": {
+          "skyline": {
+            "covered_texel": [
+              692,
+              332
+            ],
+            "master_front_m": [
+              0.6637377738952637,
+              7.2487101554870605,
+              1.0229500532150269
+            ],
+            "master_behind_m": [
+              0.6637377738952637,
+              7.2487101554870605,
+              0.9298980832099915
+            ],
+            "gap_texel": [
+              654,
+              300
+            ],
+            "gap_pivot_plane_m": [
+              -0.11232485026121139,
+              8.495242089778184,
+              0.0
+            ],
+            "atlas_colour_srgba8": [
+              131,
+              138,
+              84,
+              255
+            ],
+            "atlas_data_rgba8": [
+              102,
+              95,
+              248,
+              77
+            ],
+            "decoded_front_m": [
+              0.6637377515435219,
+              7.248710078746081,
+              1.0230035656573726
+            ],
+            "front_error_m": 5.3512502040041475e-05,
+            "decoded_normal": [
+              -0.20018171602156215,
+              -0.25513355963532436,
+              0.9459567364940488
+            ],
+            "normal_dot_eye": 0.9459567364940488,
+            "gap_coverage_u8": 0
+          },
+          "overlook": {
+            "covered_texel": [
+              142,
+              596
+            ],
+            "master_front_m": [
+              0.21443834900856018,
+              7.751330375671387,
+              0.1393871307373047
+            ],
+            "master_behind_m": [
+              0.21443834900856018,
+              7.642068386077881,
+              0.030125170946121216
+            ],
+            "gap_texel": [
+              126,
+              564
+            ],
+            "gap_pivot_plane_m": [
+              -0.11232485026121139,
+              6.908322624283745,
+              -2.1331995049294967
+            ],
+            "atlas_colour_srgba8": [
+              114,
+              122,
+              75,
+              255
+            ],
+            "atlas_data_rgba8": [
+              33,
+              145,
+              211,
+              36
+            ],
+            "decoded_front_m": [
+              0.2144383504986763,
+              7.74405771774294,
+              0.1321143143463248
+            ],
+            "front_error_m": 0.010285203527451516,
+            "decoded_normal": [
+              -0.7422616908312312,
+              0.13745586867245016,
+              0.6558608590942623
+            ],
+            "normal_dot_eye": 0.5609596378325645,
+            "gap_coverage_u8": 0
+          }
+        },
+        "atlas_products": {
+          "textures/close-spruce-views": {
+            "profile": "portable",
+            "hash": "9fa2723c520d345aaa5921e48e6a69cd4bd7501016639391f997faa56da8a286",
+            "bytes": 6690752,
+            "kind": 2,
+            "file_sha256": "c2c21bc690f1cf72d88ecc6c9f8764307305b68cfcdbb683aa8f241c2325d5cb"
+          },
+          "textures/close-spruce-view-data": {
+            "profile": "portable",
+            "hash": "29e10963a07d0a4198a849efb9a3a3233424fec8190917316a590354d8c0137a",
+            "bytes": 6690752,
+            "kind": 2,
+            "file_sha256": "c67f73cdfe1c9c870d2461b0d6b7cd428ceee42d00ec9bd078c768e304c5b8ec"
+          }
+        }
+      },
+      "shoulder-fir": {
+        "pivot_m": [
+          0,
+          0,
+          0
+        ],
+        "height_m": 11.12,
+        "triangles": {
+          "wood": 3426,
+          "geometry": 176520,
+          "cutout": 4176
+        },
+        "bounds_m": {
+          "wood": [
+            [
+              -2.7175588607788086,
+              0.0,
+              -3.479203701019287
+            ],
+            [
+              3.3324203491210938,
+              11.120737075805664,
+              3.0499424934387207
+            ]
+          ],
+          "cutout": [
+            [
+              -2.982663869857788,
+              1.2505534887313843,
+              -3.810211181640625
+            ],
+            [
+              3.690244436264038,
+              10.972970008850098,
+              3.435338020324707
+            ]
+          ],
+          "geometry": [
+            [
+              -2.9357821941375732,
+              1.3518431186676025,
+              -3.8314645290374756
+            ],
+            [
+              3.5840508937835693,
+              10.966140747070312,
+              3.3508243560791016
+            ]
+          ]
+        },
+        "products": {
+          "meshes/shoulder-fir-cutout": {
+            "profile": "portable",
+            "hash": "b1127e749cdad613d656f139e7adaaee2d393f108877812ecff52687d06211dc",
+            "bytes": 426704,
+            "kind": 1,
+            "file_sha256": "d2e35b11f2ce29821701f69258896a3cd2e6b99c6eb492db335ccd7d9247fbd6"
+          },
+          "meshes/shoulder-fir-geometry": {
+            "profile": "portable",
+            "hash": "f865d3ff40b4281739c28cf82b45896839fe06effa56598db2b4e80d275e072a",
+            "bytes": 12886608,
+            "kind": 1,
+            "file_sha256": "392a4c7ae60ae6d41dbb779a363e540a0e4355628f12ee74c9f3a645b826b24e"
+          },
+          "meshes/shoulder-fir-wood": {
+            "profile": "portable",
+            "hash": "fe436fe0b61b19e7a8a12398b481e3398715241babd4b6cf296b2e8b2b8a072f",
+            "bytes": 113936,
+            "kind": 1,
+            "file_sha256": "9b43c3f2a1cc5941a4f4c51bcd80b824d6d381962ac250ae4a336a5a8af0bda8"
+          },
+          "textures/crown-bark": {
+            "profile": "portable",
+            "hash": "cd67694cc5d337cf9918572123bbc1f3799bab52012f442b1c57b8d2651ae639",
+            "bytes": 699464,
+            "kind": 2,
+            "file_sha256": "24f1dadb3a0ab1f8d57aee216544a05a24484202d28f766c31b0a7e36618eb6b"
+          },
+          "textures/crown-wood-wind": {
+            "profile": "portable",
+            "hash": "607d3e8225bf89ecd9094e456575b73110945bef30c3ec108e23ea497bac17bb",
+            "bytes": 699464,
+            "kind": 2,
+            "file_sha256": "3cc4a4dac411cef10f1cb3c6d8bd71c7b672baba5fba535b976e5e580d249a29"
+          },
+          "textures/shoulder-fir-cutout": {
+            "profile": "portable",
+            "hash": "dabcc7d80268fe3eb0404e9f3112e0f11554e38199939fb92c73176a1df10a13",
+            "bytes": 5592840,
+            "kind": 2,
+            "file_sha256": "50fabdc2050f46c9f62f932d9adeedfb402b2313e6c43324d4cb19e95eb7f585"
+          },
+          "textures/shoulder-fir-cutout-wind": {
+            "profile": "portable",
+            "hash": "a7fe3bc5e9ae1cea3f8dd5bf1f2c51723aad911c155afd976ec5937018b134e9",
+            "bytes": 5592840,
+            "kind": 2,
+            "file_sha256": "5c6e84780c2173e91d95324b26d52b46985f21955d32b3222cb3c0d7871afc75"
+          },
+          "textures/shoulder-fir-geometry": {
+            "profile": "portable",
+            "hash": "2e4ed5ef6c5d560757fe5cb71f8a22c8730369a7e793870acb787fd22ca9d872",
+            "bytes": 349912,
+            "kind": 2,
+            "file_sha256": "2e832450706a7286fe63f0df67bc58aef1d0df44daa7d1dcbc0afb0ff5d5a971"
+          },
+          "textures/shoulder-fir-geometry-wind": {
+            "profile": "portable",
+            "hash": "addb2daa70b6ff50ae84a8e2f8ad4bf3465d3b3ca351252035133c86f54325f2",
+            "bytes": 349912,
+            "kind": 2,
+            "file_sha256": "d77291a07cbe4278d6d4259ad652e2f1d31c5932c972bea8982440e76bdfe67c"
+          }
+        },
+        "samples": {
+          "lower-bough-tip": {
+            "geometry": {
+              "cooked_point_m": [
+                2.865034341812134,
+                2.1234095096588135,
+                0.6555467844009399
+              ],
+              "cooked_uv0": [
+                0.7840496897697449,
+                0.40625
+              ],
+              "texel": [
+                200,
+                104
+              ],
+              "linear_rg_u8": [
+                204,
+                102
+              ]
+            },
+            "cutout": {
+              "cooked_point_m": [
+                2.964623212814331,
+                2.1958882808685303,
+                0.7346255779266357
+              ],
+              "cooked_uv0": [
+                0.49755859375,
+                0.13037109375
+              ],
+              "texel": [
+                509,
+                133
+              ],
+              "linear_rg_u8": [
+                204,
+                102
+              ]
+            }
+          },
+          "side-bough-tip": {
+            "geometry": {
+              "cooked_point_m": [
+                0.5957844257354736,
+                2.403754949569702,
+                3.202150583267212
+              ],
+              "cooked_uv0": [
+                0.7919055819511414,
+                0.90625
+              ],
+              "texel": [
+                202,
+                232
+              ],
+              "linear_rg_u8": [
+                204,
+                238
+              ]
+            },
+            "cutout": {
+              "cooked_point_m": [
+                0.657923698425293,
+                2.525204658508301,
+                3.2156941890716553
+              ],
+              "cooked_uv0": [
+                0.8090819716453552,
+                0.6284180283546448
+              ],
+              "texel": [
+                828,
+                643
+              ],
+              "linear_rg_u8": [
+                204,
+                238
+              ]
+            }
+          },
+          "root": {
+            "wood": {
+              "cooked_point_m": [
+                0.0,
+                0.0,
+                -0.31018659472465515
+              ],
+              "cooked_uv0": [
+                0.0020000000949949026,
+                0.03200000151991844
+              ],
+              "texel": [
+                1,
+                8
+              ],
+              "linear_rg_u8": [
+                0,
+                0
+              ]
+            }
+          },
+          "stem": {
+            "wood": {
+              "cooked_point_m": [
+                -0.36778929829597473,
+                6.679131984710693,
+                0.32760369777679443
+              ],
+              "cooked_uv0": [
+                0.0020000000949949026,
+                0.5929999947547913
+              ],
+              "texel": [
+                1,
+                151
+              ],
+              "linear_rg_u8": [
+                119,
+                0
+              ]
+            }
+          }
+        },
+        "atlas_landmarks": {
+          "skyline": {
+            "covered_texel": [
+              681,
+              332
+            ],
+            "master_front_m": [
+              0.6294482946395874,
+              8.439092636108398,
+              -0.07951927185058594
+            ],
+            "master_behind_m": [
+              0.6294482946395874,
+              8.439092636108398,
+              -0.2676335871219635
+            ],
+            "gap_texel": [
+              603,
+              300
+            ],
+            "gap_pivot_plane_m": [
+              -1.65413148842752,
+              9.889788875281809,
+              0.0
+            ],
+            "atlas_colour_srgba8": [
+              101,
+              123,
+              67,
+              255
+            ],
+            "atlas_data_rgba8": [
+              57,
+              190,
+              214,
+              122
+            ],
+            "decoded_front_m": [
+              0.6294482655078173,
+              8.439093055427074,
+              -0.08432954189824127
+            ],
+            "front_error_m": 0.004810270066019871,
+            "decoded_normal": [
+              -0.5512061560653123,
+              0.48865793977421307,
+              0.6763025886475108
+            ],
+            "normal_dot_eye": 0.6763025886475108,
+            "gap_coverage_u8": 0
+          },
+          "overlook": {
+            "covered_texel": [
+              79,
+              596
+            ],
+            "master_front_m": [
+              -1.5370248556137085,
+              9.670539855957031,
+              0.6279927492141724
+            ],
+            "master_behind_m": [
+              -1.5370248556137085,
+              9.01517105102539,
+              -0.027376234531402588
+            ],
+            "gap_texel": [
+              105,
+              572
+            ],
+            "gap_pivot_plane_m": [
+              -0.7758315830677748,
+              7.959507164361563,
+              -2.3991386264587304
+            ],
+            "atlas_colour_srgba8": [
+              101,
+              123,
+              67,
+              255
+            ],
+            "atlas_data_rgba8": [
+              210,
+              203,
+              189,
+              40
+            ],
+            "decoded_front_m": [
+              -1.5370248343795538,
+              9.659113900173162,
+              0.616567013010229
+            ],
+            "front_error_m": 0.016158586366928324,
+            "decoded_normal": [
+              0.6464129817080777,
+              0.5915658196237559,
+              0.48187149545511254
+            ],
+            "normal_dot_eye": 0.7590348046709484,
+            "gap_coverage_u8": 0
+          }
+        },
+        "atlas_products": {
+          "textures/shoulder-fir-views": {
+            "profile": "portable",
+            "hash": "ab771854cfc24ef95251713d6288bab9f57e737f8b55081126e24063abe7ebc5",
+            "bytes": 6690752,
+            "kind": 2,
+            "file_sha256": "1966c2e8d5ab1b81e8ddc8244e95a8a97074543a21e6a1776575a4af997e44d9"
+          },
+          "textures/shoulder-fir-view-data": {
+            "profile": "portable",
+            "hash": "6df2b348f0e31a818ee5ec50f93cc9421f8bac607cc571fc4255f5ff331f7d5a",
+            "bytes": 6690752,
+            "kind": 2,
+            "file_sha256": "0ad6c3e3488bee7e24a9edffa2002d6bb39b7b8097414ee42d12f11d96bfb47a"
+          }
+        }
+      }
+    },
+    "fern_samples": {
+      "root": {
+        "cooked_point_m": [
+          0.0004850999976042658,
+          0.0,
+          -0.005980399902909994
+        ],
+        "cooked_uv0": [
+          0.02085000090301037,
+          0.03125
+        ],
+        "texel": [
+          5,
+          8
+        ],
+        "linear_rg_u8": [
+          0,
+          0
+        ]
+      },
+      "tip": {
+        "cooked_point_m": [
+          0.622003972530365,
+          0.32471171021461487,
+          -0.2626993954181671
+        ],
+        "cooked_uv0": [
+          0.15552760660648346,
+          0.78125
+        ],
+        "texel": [
+          39,
+          200
+        ],
+        "linear_rg_u8": [
+          34,
+          204
+        ]
+      }
+    },
+    "portable_products": {
+      "meshes/close-spruce-cutout": {
+        "profile": "portable",
+        "hash": "f45dc2740f1c3c2f460758de62211745425346c062de2a3fd410bcac1e1c70e9",
+        "bytes": 4476496,
+        "kind": 1,
+        "file_sha256": "226135f792cd3caa3d0e9afcecd417ea2f0efa8a88030eb8150ba43b1c80bd5b"
+      },
+      "meshes/close-spruce-geometry": {
+        "profile": "portable",
+        "hash": "316379a8938b6dbcd56a66df30ce5c0bd798fe2232438ca01ca4b722a299745a",
+        "bytes": 28214032,
+        "kind": 1,
+        "file_sha256": "827309821c7584238e94fb2ec3287c8f3c9e4f7238671eb8b97192a25566c975"
+      },
+      "meshes/close-spruce-wood": {
+        "profile": "portable",
+        "hash": "cd1428b42248a614bdf561f5cad264c9ff21f3814e64aadf7e7782cf5a345dac",
+        "bytes": 107408,
+        "kind": 1,
+        "file_sha256": "c6ebb52a549a4c66927a0137b9dd3d45981adef10e903852ce4dd9f707840942"
+      },
+      "meshes/conifer-needles": {
+        "profile": "portable",
+        "hash": "b92e96b666ff71de2bf3424a5fa55b758754f2882dffb1666716dbe719949e51",
+        "bytes": 13509648,
+        "kind": 1,
+        "file_sha256": "32382ba034a8d8c2c2ef6b108938d9fa1b1696c69f1e3371913a3c88ea71dc6d"
+      },
+      "meshes/conifer-sprays": {
+        "profile": "portable",
+        "hash": "b6d3a3d109b6b4ccbc55dcc215717504a74d31a4b7203e97e71fdddf1d161f0d",
+        "bytes": 1198416,
+        "kind": 1,
+        "file_sha256": "cfcf8fea7b39b8f738443ae52197e5358da82105bc1baa183692650ff8f6614f"
+      },
+      "meshes/conifer-wood": {
+        "profile": "portable",
+        "hash": "a33fe9239c9552d552610fe9587df2471a74d7bf3d9c9dd9dd045151b1f25bde",
+        "bytes": 457424,
+        "kind": 1,
+        "file_sha256": "8bf172918be257affea93fa8b696dc9edf94541d71c1077befa6094901eeac1d"
+      },
+      "meshes/earth": {
+        "profile": "portable",
+        "hash": "d8eda5dcbae249003802d4171189c5ba262c332d8bfa010951a7a3b713261744",
+        "bytes": 2811472,
+        "kind": 1,
+        "file_sha256": "6592b51e69ce92189c5126b54558abf3e01e91990c7778c7d78c02ac01f4ae8f"
+      },
+      "meshes/fern": {
+        "profile": "portable",
+        "hash": "8810a414227587e9fd60283132859be2f6cab5de0cdcf4b77fbe93b7d5869917",
+        "bytes": 28176,
+        "kind": 1,
+        "file_sha256": "6cd0f6871a36f314db9d26e55f7762ba49c7a157be7f8d2a1327a6ac03b43b42"
+      },
+      "meshes/granite": {
+        "profile": "portable",
+        "hash": "b180fe1b3b3a0596c8849fa1e2a90d431d3751f0a1f36735f331247c560f2018",
+        "bytes": 10768,
+        "kind": 1,
+        "file_sha256": "1f585cac54be14a5c3ce52e2ba2c104bb7ba8e369c2bdae821e184de60f2e39a"
+      },
+      "meshes/grass": {
+        "profile": "portable",
+        "hash": "abd2be6ae33ffac39d93973bc8c84829de8400c07fc773561826b78846216bd4",
+        "bytes": 21520,
+        "kind": 1,
+        "file_sha256": "d7082ed3bb07baae9d1d80261fdd734a3690aba9a88c20dc4c3b1548e2e2f2b1"
+      },
+      "meshes/shoulder-fir-cutout": {
+        "profile": "portable",
+        "hash": "b1127e749cdad613d656f139e7adaaee2d393f108877812ecff52687d06211dc",
+        "bytes": 426704,
+        "kind": 1,
+        "file_sha256": "d2e35b11f2ce29821701f69258896a3cd2e6b99c6eb492db335ccd7d9247fbd6"
+      },
+      "meshes/shoulder-fir-geometry": {
+        "profile": "portable",
+        "hash": "f865d3ff40b4281739c28cf82b45896839fe06effa56598db2b4e80d275e072a",
+        "bytes": 12886608,
+        "kind": 1,
+        "file_sha256": "392a4c7ae60ae6d41dbb779a363e540a0e4355628f12ee74c9f3a645b826b24e"
+      },
+      "meshes/shoulder-fir-wood": {
+        "profile": "portable",
+        "hash": "fe436fe0b61b19e7a8a12398b481e3398715241babd4b6cf296b2e8b2b8a072f",
+        "bytes": 113936,
+        "kind": 1,
+        "file_sha256": "9b43c3f2a1cc5941a4f4c51bcd80b824d6d381962ac250ae4a336a5a8af0bda8"
+      },
+      "meshes/woodland-fern": {
+        "profile": "portable",
+        "hash": "bb2d2e3760e7049a4db4966bf6e1813368f728bb1c6b7c4a6fa8b0c08d515fe8",
+        "bytes": 138064,
+        "kind": 1,
+        "file_sha256": "07139540796dd4275f9c0f56c41b5806c04d053bcb8ee174c58dac84cc11c89c"
+      },
+      "textures/bark": {
+        "profile": "portable",
+        "hash": "7a09e8a19ae8990d8edd06b068353f9a35745990fe280d38c608a0e5a6bbbe0b",
+        "bytes": 1398512,
+        "kind": 2,
+        "file_sha256": "7dff60837af85b15bd2fca9aec63362171f5da5848da79cf914fb5f2e52911c6"
+      },
+      "textures/close-spruce-cutout": {
+        "profile": "portable",
+        "hash": "b2d281c296e6c7168ae085bcd55c46228f036f05b71cece2535b210a3670622c",
+        "bytes": 22370080,
+        "kind": 2,
+        "file_sha256": "c6cb6cc678a42c65fd590fbc44de0386e70679a2adbb23045d87d421333b0dab"
+      },
+      "textures/close-spruce-cutout-wind": {
+        "profile": "portable",
+        "hash": "41c13c2ff0b4d6ea062bcb967aad02efd414c42b78e7236e54aac9ae58566c4f",
+        "bytes": 22370080,
+        "kind": 2,
+        "file_sha256": "8e496b9cff69a567e667a70bf5c983b7bb41e632c6d815c5663647a08bf42bdd"
+      },
+      "textures/close-spruce-geometry": {
+        "profile": "portable",
+        "hash": "8a0aa43a9fb850bba7613776b6042bc9326e75d05c738ce40e0e3a0d6439ec95",
+        "bytes": 349912,
+        "kind": 2,
+        "file_sha256": "0f27e523559f29e9d0272e2d97f4fe3fe46f8d1c80ce46c2db64b65dbfa64318"
+      },
+      "textures/close-spruce-geometry-wind": {
+        "profile": "portable",
+        "hash": "addb2daa70b6ff50ae84a8e2f8ad4bf3465d3b3ca351252035133c86f54325f2",
+        "bytes": 349912,
+        "kind": 2,
+        "file_sha256": "d77291a07cbe4278d6d4259ad652e2f1d31c5932c972bea8982440e76bdfe67c"
+      },
+      "textures/close-spruce-view-data": {
+        "profile": "portable",
+        "hash": "29e10963a07d0a4198a849efb9a3a3233424fec8190917316a590354d8c0137a",
+        "bytes": 6690752,
+        "kind": 2,
+        "file_sha256": "c67f73cdfe1c9c870d2461b0d6b7cd428ceee42d00ec9bd078c768e304c5b8ec"
+      },
+      "textures/close-spruce-views": {
+        "profile": "portable",
+        "hash": "9fa2723c520d345aaa5921e48e6a69cd4bd7501016639391f997faa56da8a286",
+        "bytes": 6690752,
+        "kind": 2,
+        "file_sha256": "c2c21bc690f1cf72d88ecc6c9f8764307305b68cfcdbb683aa8f241c2325d5cb"
+      },
+      "textures/crown-bark": {
+        "profile": "portable",
+        "hash": "cd67694cc5d337cf9918572123bbc1f3799bab52012f442b1c57b8d2651ae639",
+        "bytes": 699464,
+        "kind": 2,
+        "file_sha256": "24f1dadb3a0ab1f8d57aee216544a05a24484202d28f766c31b0a7e36618eb6b"
+      },
+      "textures/crown-wood-wind": {
+        "profile": "portable",
+        "hash": "607d3e8225bf89ecd9094e456575b73110945bef30c3ec108e23ea497bac17bb",
+        "bytes": 699464,
+        "kind": 2,
+        "file_sha256": "3cc4a4dac411cef10f1cb3c6d8bd71c7b672baba5fba535b976e5e580d249a29"
+      },
+      "textures/cutout-wind": {
+        "profile": "portable",
+        "hash": "85c2e26203b4c6eae6516738f25bf9bb93e3b7f0d25a2ec6b03da28cf5ec0b8e",
+        "bytes": 22370080,
+        "kind": 2,
+        "file_sha256": "3427134b636fc8757db7833674b1832743fc87ff7057b91eb67cfa0efa189556"
+      },
+      "textures/forest-floor": {
+        "profile": "portable",
+        "hash": "78258841eb72c84c95455e8757af91276a378681eccfe8dad0ff07d0a5dd7898",
+        "bytes": 1398512,
+        "kind": 2,
+        "file_sha256": "18bb9c6fdc2bf1032fd562927f74f88f3e62cd8ff205e5d15d0a1e14b862beb1"
+      },
+      "textures/forest-still": {
+        "profile": "portable",
+        "hash": "7955dc90dc9c95a9db37ed08e8768587585c174b8892251bab4d317de6f99272",
+        "bytes": 328,
+        "kind": 2,
+        "file_sha256": "9e96a598c6d6f569b5393ffa3ee59b5d7ae538ebdc7cdc95812995d0ac1aab60"
+      },
+      "textures/granite": {
+        "profile": "portable",
+        "hash": "aae1ebd6c502a99100a542a7e179efe85d385e1d128acfcb78df3e03ee6d957a",
+        "bytes": 1398512,
+        "kind": 2,
+        "file_sha256": "3fe5a568b8f0e109983413cf0fe972e04c4e01300fc8da29dac736fc297a1969"
+      },
+      "textures/needles": {
+        "profile": "portable",
+        "hash": "c1b720bf48c4c4cafa9ff151be60a256e8b33caad4932a393ca897b934a31326",
+        "bytes": 1398512,
+        "kind": 2,
+        "file_sha256": "a308a67b4dcc616e423f3f5ed02340ba2926b1e2ab45108b9fa7cefba21d5266"
+      },
+      "textures/shoulder-fir-cutout": {
+        "profile": "portable",
+        "hash": "dabcc7d80268fe3eb0404e9f3112e0f11554e38199939fb92c73176a1df10a13",
+        "bytes": 5592840,
+        "kind": 2,
+        "file_sha256": "50fabdc2050f46c9f62f932d9adeedfb402b2313e6c43324d4cb19e95eb7f585"
+      },
+      "textures/shoulder-fir-cutout-wind": {
+        "profile": "portable",
+        "hash": "a7fe3bc5e9ae1cea3f8dd5bf1f2c51723aad911c155afd976ec5937018b134e9",
+        "bytes": 5592840,
+        "kind": 2,
+        "file_sha256": "5c6e84780c2173e91d95324b26d52b46985f21955d32b3222cb3c0d7871afc75"
+      },
+      "textures/shoulder-fir-geometry": {
+        "profile": "portable",
+        "hash": "2e4ed5ef6c5d560757fe5cb71f8a22c8730369a7e793870acb787fd22ca9d872",
+        "bytes": 349912,
+        "kind": 2,
+        "file_sha256": "2e832450706a7286fe63f0df67bc58aef1d0df44daa7d1dcbc0afb0ff5d5a971"
+      },
+      "textures/shoulder-fir-geometry-wind": {
+        "profile": "portable",
+        "hash": "addb2daa70b6ff50ae84a8e2f8ad4bf3465d3b3ca351252035133c86f54325f2",
+        "bytes": 349912,
+        "kind": 2,
+        "file_sha256": "d77291a07cbe4278d6d4259ad652e2f1d31c5932c972bea8982440e76bdfe67c"
+      },
+      "textures/shoulder-fir-view-data": {
+        "profile": "portable",
+        "hash": "6df2b348f0e31a818ee5ec50f93cc9421f8bac607cc571fc4255f5ff331f7d5a",
+        "bytes": 6690752,
+        "kind": 2,
+        "file_sha256": "0ad6c3e3488bee7e24a9edffa2002d6bb39b7b8097414ee42d12f11d96bfb47a"
+      },
+      "textures/shoulder-fir-views": {
+        "profile": "portable",
+        "hash": "ab771854cfc24ef95251713d6288bab9f57e737f8b55081126e24063abe7ebc5",
+        "bytes": 6690752,
+        "kind": 2,
+        "file_sha256": "1966c2e8d5ab1b81e8ddc8244e95a8a97074543a21e6a1776575a4af997e44d9"
+      },
+      "textures/spray": {
+        "profile": "portable",
+        "hash": "330d3c0c22e92aec6ee6aa6fea09d7ba08a441f0492a202ac94c2d13a1f78a17",
+        "bytes": 22370080,
+        "kind": 2,
+        "file_sha256": "ac9861f2651ec9677dc721f3af41a8dfc31f0747fc6465ca08df94ff79275816"
+      },
+      "textures/wind": {
+        "profile": "portable",
+        "hash": "d2cb7c7aee46cfd5119f84b9d1d855728820190dc1562443fdd851f9922dcf31",
+        "bytes": 1398512,
+        "kind": 2,
+        "file_sha256": "6fd9d29861bc0e553fc13b59ec0008bf28341a99c7d2983ed22217ab29e19b28"
+      },
+      "textures/woodland-fern": {
+        "profile": "portable",
+        "hash": "643bf2b483ae6ef931d9d174c3b0ea56ad73e34ff9d8a61457fee3c223dd3570",
+        "bytes": 349912,
+        "kind": 2,
+        "file_sha256": "2f1d2c31e1c200f48c177e501e65f13537a327e374b932a24edfd840edf6be5a"
+      },
+      "textures/woodland-fern-wind": {
+        "profile": "portable",
+        "hash": "addb2daa70b6ff50ae84a8e2f8ad4bf3465d3b3ca351252035133c86f54325f2",
+        "bytes": 349912,
+        "kind": 2,
+        "file_sha256": "d77291a07cbe4278d6d4259ad652e2f1d31c5932c972bea8982440e76bdfe67c"
+      }
+    },
+    "proof": {
+      "root": "4a53f5ffb14b669be64170f793c154a38f70733a083bf5cb342510cebe747b2e",
+      "added": {
+        "meshes/close-spruce-baked-overlook": {
+          "profile": "portable",
+          "hash": "4a9fb2f4ae7d5ab761821f920243604a0377f070bb578b4d5e75a72a3d31e0a3",
+          "bytes": 3079376,
+          "kind": 1,
+          "file_sha256": "5019088a2ccfd9b9c82f2dbf52421ff435bfb8df5ce77ab4e6e35e6110d1ed1f"
+        },
+        "meshes/close-spruce-baked-skyline": {
+          "profile": "portable",
+          "hash": "ad4c40e2e8760e1476a79775fec134c93079f3114e7d2f7757de790f68039017",
+          "bytes": 2807312,
+          "kind": 1,
+          "file_sha256": "4851b03b2b708278ff4cd9a12b3afaaa0fb313280f400834f77c762539519499"
+        },
+        "meshes/forest-ridge-0": {
+          "profile": "portable",
+          "hash": "dbc37cb6f8c42c2f8e6203f27ab4461af491a3a1a77bdb1230c2a85afbd79a0e",
+          "bytes": 229840,
+          "kind": 1,
+          "file_sha256": "1865b0281c4f44543a770bd2b3a09ca53d679461c2c707290d94767e7c64e921"
+        },
+        "meshes/forest-ridge-1": {
+          "profile": "portable",
+          "hash": "2086abfa2141e07158328510124492ee61496db68ed98c74ac88be9f34199dd6",
+          "bytes": 229904,
+          "kind": 1,
+          "file_sha256": "4d4edf446b9c23d8fe3ec500478722a407d73d5e3137fc4bcacfc0cbaa5c11eb"
+        },
+        "meshes/forest-ridge-2": {
+          "profile": "portable",
+          "hash": "e8fde05a758741be6384f334f96ff0dc4c9079dd4008386a10bb1268bee7e453",
+          "bytes": 230096,
+          "kind": 1,
+          "file_sha256": "5f854c7038c7bc4e11850336c83a9e1871f8e2d24536dd00e96da2b8e634fdd5"
+        },
+        "meshes/forest-ridge-3": {
+          "profile": "portable",
+          "hash": "d978c43c9d2cb5524cee617a6b5ea25bde79619b403a741bcae4ee5ba564aa23",
+          "bytes": 230096,
+          "kind": 1,
+          "file_sha256": "1cc14fd614ee83cb9dfbf4f3c51413f3da95e05963dbd879fa06d90c03c41713"
+        },
+        "meshes/shoulder-fir-baked-overlook": {
+          "profile": "portable",
+          "hash": "54a5c8824c3d0f845c1bdd0bed5b05f6f1c6937f6aafed4b68a39da65905ca84",
+          "bytes": 3696784,
+          "kind": 1,
+          "file_sha256": "9fa464f6921b1c990dcc7ab131137ca46009b6bb7548e4bc72251667471c3c13"
+        },
+        "meshes/shoulder-fir-baked-skyline": {
+          "profile": "portable",
+          "hash": "30ba7d63dad4d98dc5b08a34dcc665a411e88f21576fd16cf211afffa1f91326",
+          "bytes": 2934928,
+          "kind": 1,
+          "file_sha256": "98f9dc351dd8df5776317d2e277ac041fdeab626701d06d4e4326d29c4617b3e"
+        },
+        "textures/forest-ridge": {
+          "profile": "portable",
+          "hash": "dc8e88a67d028997ed20b6dcd0fa525e8f8e0e295caed17b543d680019c06297",
+          "bytes": 5776,
+          "kind": 2,
+          "file_sha256": "2c57922644975fa81310d5ec685e0f056c4443bb043b353608ac93646558d731"
+        }
+      }
+    }
+  }
+}

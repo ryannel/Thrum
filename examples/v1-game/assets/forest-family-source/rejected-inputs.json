@@ -1,0 +1,29 @@
+{
+  "maximumHeightM": 28.71839714050293,
+  "pins": {
+    "factory/environments/clearing-conifers/exports/geometry/fir-mature-secondary-mid.glb": {
+      "bytes": 16908052,
+      "sha256": "8148ecc2a4a3c91539ab41d0fd2091ebdbbda4075896afb16b67db73370d287a"
+    },
+    "browser/vendor/three/examples/jsm/libs/meshopt_decoder.module.js": {
+      "bytes": 24850,
+      "sha256": "01f48524f4bac6141eaba07e94cc36e7ee56f311796fa6117c159842941b0468"
+    },
+    "factory/environments/clearing-conifers/exports/textures/339010ceff49d9f03c6d.png": {
+      "bytes": 3794400,
+      "sha256": "339010ceff49d9f03c6d6ab07b2f64a0bc47b961b5fb9e72837af85b55614865"
+    },
+    "factory/environments/clearing-conifers/exports/textures/cabb08b5222a4e7ed9e0.png": {
+      "bytes": 4226955,
+      "sha256": "cabb08b5222a4e7ed9e01307250cde8e89df7bf760e2662ed604062d75f2c23d"
+    },
+    "factory/environments/clearing-conifers/exports/textures/7d093baefeb0b7fabad6.png": {
+      "bytes": 3806110,
+      "sha256": "7d093baefeb0b7fabad67b951c472623ae4a20427e6b359d115d11e7b1437253"
+    },
+    "factory/environments/clearing-conifers/exports/textures/98d54b6c2681a7a26b35.png": {
+      "bytes": 8378308,
+      "sha256": "98d54b6c2681a7a26b35fbfae41181ab867486482aa93c27ba22837c4a633e92"
+    }
+  }
+}

@@ -37,6 +37,34 @@ foliage base-colour textures and their paired linear weight textures have base e
 not a device timing or canopy draw budget. VEGETATION still owns wind, caster and stand-cost
 qualification. The two crowns are not a full far-view family.
 
+## Trail-to-skyline plant family
+
+WP2 retains the exact WP4 spruce and fir geometry, cutouts, wood and masks. The
+[plant family source and delivery records](../../examples/v1-game/assets/forest-family-source/)
+add an original folded woodland fern, two atlases per crown and the matched octahedral
+view table. All additions to the admitted delivery are Thrum-owned and use the repository's
+[MIT licence](../../LICENSE). No external flora geometry or pixels went into any admitted
+product. The retained grass, stand and terrain remain the provenance-scoped VEGETATION
+proving-ground context. The proof-only mountain layers and atlas validation meshes are
+also Thrum-owned. They are not a dependency of the family.
+
+The prior portable walking root is
+`2542a3f5393815154bf108377461cfa3de59ff3998dde4e91b9b3cf77b52feff`.
+The original rejected comparison is the secondary mature mid-detail Douglas fir in
+the owner's clearing-conifers library. The local archive and each base-colour dependency
+are identified in the [private control input record](../../examples/v1-game/assets/forest-family-source/rejected-inputs.json).
+They are only comparison inputs, with no redistribution grant assumed. No library bytes
+or control meshes are tracked or present in the two published family closures.
+
+The deterministic Blender background recipe runs with Blender 5.2.3 LTS
+(`e13b728c6880`), its bundled Python 3.13.13, NumPy 2.3.4 and zlib 1.3.1.
+It recovers the first visible surface by orthographic BVH rays from the full WP4 geometry
+and cooks the results with the same retained cooker source as WP4. The restored descriptors
+carry the product lengths, hashes and sampled UV and atlas landmarks. Git is the durable
+recovery source for the admitted family. The owner's library is only the recovery source
+for the rejected control. The local native and web packages use the same portable
+variant. No external showcase manifest changed.
+
 ## Riverbank kit
 
 WP1 uses [CC0 1.0 scans from Poly Haven](https://polyhaven.com/license) and
