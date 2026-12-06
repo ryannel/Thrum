@@ -3,7 +3,7 @@
     let surface_base = material.base.rgb*base.rgb;
     let metalness = material.surface.z*orm.b;
     let roughness = material.surface.y*orm.g;
-    var n = normalize(input.normal);
+    var n = shading_normal;
     var v = vec3(0.0,0.0,-1.0);
     var h = light.half_vector_fresnel.xyz;
     var fresnel_power = light.half_vector_fresnel.w;

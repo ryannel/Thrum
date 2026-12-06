@@ -182,3 +182,30 @@ fn finite_axes_turn_however_long_or_short() {
         assert_eq!(placement.transform, turned, "{axis:?}");
     }
 }
+
+#[test]
+fn detail_scale_and_strength_validate_independently() {
+    let rock = || MeshPlacement::new("rock", "stone").detail_normal("strata");
+    let muted = rock().detail_relief(2.0, 0.0);
+    assert!(muted.check(0).is_ok());
+    assert!(!muted.shades_detail(), "zero strength samples no normal");
+    assert!(rock().detail_relief(4.0, 0.5).shades_detail());
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::from_bits(1)] {
+        assert!(matches!(
+            rock().detail_relief(bad, 1.0).check(0),
+            Err(PlacementError {
+                fault: PlacementFault::DetailRepeat(_),
+                ..
+            })
+        ));
+    }
+    for bad in [-1.0, f32::NAN, f32::INFINITY] {
+        assert!(matches!(
+            rock().detail_relief(2.0, bad).check(0),
+            Err(PlacementError {
+                fault: PlacementFault::DetailStrength(_),
+                ..
+            })
+        ));
+    }
+}

@@ -1,0 +1,27 @@
+[package]
+name = "cooked-cliff"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Authored cooked cliff with a world-projected rock detail normal"
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-app = { path = "../../crates/thrum-app" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "=0.3.106", features = ["Window", "Location"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+pollster = "=1.0.1"
+thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu" }
+thrum-render = { path = "../../crates/thrum-render" }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
+
+[[bin]]
+name = "cooked-cliff"
+path = "src/main.rs"
+test = false

@@ -20,6 +20,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU. A shared-machine isolated Metal pass measured 2,304 versus 512 sampled joints and 294,912 versus 126,976 palette bytes for matched near and far takes, with p95 GPU spans of 2.97 and 4.45 ms including attachment overhead. No display-cadence claim.",
     "evidence": "../../.orchestrate/evidence/FAUNA/WP1-review-fix/index.md"
   },
+  "cooked_placement_relief": {
+    "scope": "COOKED-DRAW WP2, slope-aligned normal relief on a bare authored cliff. The full forest walk belongs to TERRAIN.",
+    "implementation": "Cooked placements select shared world-space detail normals at independently authored repeat and strength. Footprint-filtered chart perturbations feed the existing forward light step with the G6-adjusted factors. Shading does not change geometric shadow, coverage, depth or motion inputs.",
+    "correctness": "Two-target fixed captures show the local lighting response reversing under opposite grazing Suns. World-axis measurements recover the authored repeat and a weaker response at the original positions. Pre-change neutral controls and the unbound neighbour match submitted pixels exactly.",
+    "visuals": "Reconstructed walks over the uphill shoulder and tile join retain the broken ledges and soften fine shading as the camera recedes. The bare cliff is a material witness, not a finished forest scene.",
+    "device": "Apple M3 Max native Metal and hardware Chrome WebGPU at 1280 × 720. Loaded capture-off pairs and selected product and upload counts are retained separately. No production panel or whole-forest budget is claimed.",
+    "evidence": "../../.orchestrate/evidence/COOKED-DRAW/WP2/index.md"
+  },
   "game_sdk": {
     "scope": "GAME-SDK WP11 prefab definitions, spawn inputs and entity hierarchy",
     "implementation": "The SDK resolves linked prefab declarations and variants before play. Structural edits land between rules. The tentative world carries hierarchy and disable state through commit and rewind, with prefab origin stored on spawned entities.",

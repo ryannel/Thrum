@@ -240,7 +240,17 @@ pub(crate) const INSTANCE_BYTES: u64 = size_of::<crate::records::Instance>() as 
 
 /// The ABI revision 2 material record (80 bytes) of one placement: its base factor times the
 /// cooked base-colour texture, its roughness and metalness, no emission, full occlusion.
-fn material_record(material: &CookedMaterial) -> crate::records::Material {
+fn material_record(placement: &MeshPlacement) -> crate::records::Material {
+    let mut record = neutral_material_record(&placement.material);
+    if placement.shades_detail() {
+        record.surface[3] = placement.detail_relief_strength;
+        // The cooked variant uses the reserved second flags lane for metres per repeat.
+        record.flags[1] = placement.detail_metres_per_repeat.to_bits();
+    }
+    record
+}
+
+fn neutral_material_record(material: &CookedMaterial) -> crate::records::Material {
     crate::records::Material {
         base_rgba: material.base_colour,
         emissive_cutoff: [0.0; 4],
@@ -249,6 +259,7 @@ fn material_record(material: &CookedMaterial) -> crate::records::Material {
         textures: [0; 4],
     }
 }
+
 impl Pipelines {
     /// Pipelines for the scene surface and its cooked contribution.
     pub(crate) fn new(
@@ -259,8 +270,8 @@ impl Pipelines {
         fallback: &mut Option<String>,
     ) -> Self {
         let device = surface.device;
-        let cooked = cooked_source(surface.shader_source, surface.sun_optical_depth);
-        let source = format!("{}\n{cooked}", surface.shader_source);
+        let cooked = cooked_source(&target.scene_source, surface.sun_optical_depth);
+        let source = format!("{}\n{cooked}", target.scene_source);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cooked scene entries"),
             source: wgpu::ShaderSource::Wgsl(source.as_str().into()),
@@ -517,8 +528,11 @@ impl Pipelines {
                     .detail
                     .as_ref()
                     .map_or(&self.defaults[0], |detail| &detail.array_view);
-                let (material, material_buffer) =
-                    self.bind_material(&placed.base_colour, normal, &placement.material);
+                let (material, material_buffer) = self.bind_material_record(
+                    &placed.base_colour,
+                    normal,
+                    &material_record(placement),
+                );
                 #[cfg(not(feature = "draw-probe"))]
                 drop(material_buffer);
                 let model = crate::placement::placed_model(placement, &mesh.rest_points);
@@ -673,6 +687,15 @@ impl Pipelines {
         normal: &wgpu::TextureView,
         factors: &CookedMaterial,
     ) -> (wgpu::BindGroup, wgpu::Buffer) {
+        self.bind_material_record(texture, normal, &neutral_material_record(factors))
+    }
+
+    fn bind_material_record(
+        &self,
+        texture: &crate::load::GpuTexture,
+        normal: &wgpu::TextureView,
+        record: &crate::records::Material,
+    ) -> (wgpu::BindGroup, wgpu::Buffer) {
         let base = texture.texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
@@ -682,11 +705,8 @@ impl Pipelines {
             thrum_render::abi::MATERIAL_BYTES as u64,
             wgpu::BufferUsages::STORAGE,
         );
-        self.queue.write_buffer(
-            &material_buffer,
-            0,
-            bytemuck::bytes_of(&material_record(factors)),
-        );
+        self.queue
+            .write_buffer(&material_buffer, 0, bytemuck::bytes_of(record));
         let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cooked material"),
             layout: &self.material_layout,

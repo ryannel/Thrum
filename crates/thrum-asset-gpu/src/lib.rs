@@ -863,8 +863,8 @@ impl CookedAssets {
     /// Prepare; nothing runs until the frame host first rebuilds it for a scene.
     ///
     /// # Errors
-    /// Refuses a mesh placement whose transform is not rigid with one uniform positive scale,
-    /// naming the placement, the cause and the fix.
+    /// Refuses invalid placement transforms and detail normal settings, naming the placement,
+    /// the cause and the fix.
     pub fn new(config: CookedConfig) -> Result<Self, PlacementError> {
         for (index, placement) in config.meshes.iter().enumerate() {
             placement.check(index)?;
@@ -1062,7 +1062,11 @@ impl CookedAssets {
 
     fn stage_rebuild(&self, surface: &SceneSurface<'_>) -> PreparedCooked {
         let (indexed_path, mut fallback) = self.config.draw_path.resolve(surface);
-        let mut target = material::Target::new(surface, self.epoch + 1);
+        let mut target = material::Target::new(
+            surface,
+            self.epoch + 1,
+            self.config.meshes.iter().any(MeshPlacement::shades_detail),
+        );
         let pipelines = draw::Pipelines::new(
             surface,
             &mut target,

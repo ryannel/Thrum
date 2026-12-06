@@ -263,6 +263,10 @@ manifest = "examples/lighthouse/Cargo.toml"
 # G6 creator trial: the third fresh-agent scene (a lighthouse), kept compiling against the kit.
 allowed_workspace_dependencies = ["thrum-app"]
 
+[packages.cooked-cliff]
+manifest = "examples/cooked-cliff/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-app", "thrum-asset-gpu", "thrum-render"]
+
 [packages.mirror-scene]
 manifest = "examples/mirror/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-render", "thrum-test-support"]

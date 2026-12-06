@@ -218,3 +218,30 @@ fn a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_d
         "the cloud layer's Sun optical depth did not reach the cooked volume"
     );
 }
+
+#[test]
+fn placed_material_keeps_legacy_lanes_when_detail_is_neutral() {
+    use crate::{CookedMaterial, MeshPlacement};
+
+    let material = CookedMaterial {
+        base_colour: [0.4, 0.3, 0.2, 1.0],
+        roughness: 0.71,
+        metalness: 0.13,
+    };
+    let placement = MeshPlacement::new("rock", "stone").material(material);
+    let neutral = super::material_record(&placement);
+    assert_eq!(neutral.base_rgba, material.base_colour);
+    assert_eq!(neutral.surface, [1.0, 0.71, 0.13, 1.0]);
+    assert_eq!(neutral.flags, [0; 4]);
+    let detail = super::material_record(
+        &placement
+            .clone()
+            .detail_normal("strata")
+            .detail_relief(4.0, 0.6),
+    );
+    assert_eq!(detail.base_rgba, neutral.base_rgba);
+    assert_eq!(detail.surface, [1.0, 0.71, 0.13, 0.6]);
+    assert_eq!(detail.flags, [0, 4.0_f32.to_bits(), 0, 0]);
+    let muted = super::material_record(&placement.detail_normal("strata").detail_relief(4.0, 0.0));
+    assert_eq!(bytemuck::bytes_of(&muted), bytemuck::bytes_of(&neutral));
+}

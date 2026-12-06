@@ -219,7 +219,7 @@ impl ContributionCandidate {
 }
 
 /// The scene forward shader's material hook point: the fragment's one read of its material
-/// record, inside the scene's `shade(input: VertexOutput, ..)` body before any texture sample.
+/// record, inside `read_surface_material` before the shared shading step samples any texture.
 /// A wrapper `fn(MaterialRecord, VertexOutput) -> MaterialRecord` may replace it. The renderer
 /// keeps these names stable for it: `MaterialRecord.base`, `.emissive_cutoff` and `.surface`
 /// (`vec4<f32>`; roughness in `surface.y`, metalness in `surface.z`) and `VertexOutput.uv`,

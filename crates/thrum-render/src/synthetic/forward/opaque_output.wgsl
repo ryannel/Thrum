@@ -24,12 +24,23 @@ fn motion_vector(input: VertexOutput) -> vec2<f32> {
     return clamp(difference * vec2(0.5, -0.5) * view_aux.viewport_inv_viewport.xy,
         vec2(-MAX_FINITE_HALF), vec2(MAX_FINITE_HALF));
 }
-@fragment fn fragment(input:VertexOutput, @builtin(front_facing) front_facing: bool)->OpaqueFragmentOutput {
-    let receiver = ShadowReceiver(input.world_position,vec3(0.0),vec3(0.0),input.normal);
-    return OpaqueFragmentOutput(shade(input,receiver,front_facing,false), motion_vector(input), select(0.0, 1.0, input.history_valid == 0u), 0xffffffffu);
+fn unshadowed_receiver(input: VertexOutput) -> ShadowReceiver {
+    return ShadowReceiver(input.world_position,vec3(0.0),vec3(0.0),input.normal);
 }
-@fragment fn shadowed_fragment(input:VertexOutput, @builtin(front_facing) front_facing: bool)->OpaqueFragmentOutput {
-    let receiver = ShadowReceiver(input.world_position,dpdx(input.world_position),
+
+fn forward_shadow_receiver(input: VertexOutput) -> ShadowReceiver {
+    return ShadowReceiver(input.world_position,dpdx(input.world_position),
         dpdy(input.world_position),normalize(input.normal));
-    return OpaqueFragmentOutput(shade(input,receiver,front_facing,true), motion_vector(input), select(0.0, 1.0, input.history_valid == 0u), 0xffffffffu);
+}
+
+fn opaque_fragment_output(input: VertexOutput, colour: vec4<f32>) -> OpaqueFragmentOutput {
+    return OpaqueFragmentOutput(colour, motion_vector(input), select(0.0, 1.0, input.history_valid == 0u), 0xffffffffu);
+}
+
+@fragment fn fragment(input:VertexOutput, @builtin(front_facing) front_facing: bool)->OpaqueFragmentOutput {
+    return opaque_fragment_output(input, shade(input, unshadowed_receiver(input), front_facing, false));
+}
+
+@fragment fn shadowed_fragment(input:VertexOutput, @builtin(front_facing) front_facing: bool)->OpaqueFragmentOutput {
+    return opaque_fragment_output(input, shade(input, forward_shadow_receiver(input), front_facing, true));
 }

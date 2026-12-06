@@ -66,3 +66,18 @@
   - Took the reference suggestion. PDF page 122 shows lit rock faces against trees for judging scale. Page 96 illustrates cliff tiling.
 
 - 2026-12-05 The independent design review of `812f5d293a53` returned `DESIGN OK` and closed both Must Fix findings. The WP2 plan now puts the three authored bindings beside their expected ridge spacing and relief, and identifies the enabled placement used to trace hook composition. Runtime appearance, neutral pixel equivalence and cost are still due in the build. [Review](../../../.orchestrate/evidence/COOKED-DRAW/design-review.md)
+
+- 2026-12-05 WP2 adds world-projected shading relief on the cooked forward paths with the G6
+  factors and original shadow geometry. Two-target fixed captures measured repeat and strength
+  independently and matched the pre-change neutral pixels. The selected scan-and-shelf witness
+  stays attached through the native and hardware Chrome reconstructed walks. Loaded capture-off
+  pairs are diagnostic rather than a device budget. [Builder evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP2/index.md)
+
+- 2026-12-06 The checked merge exposed a static normal-texture reference in neutral secondary
+  shaders. The cooked pipeline now adds the detail code only when an authored binding enables
+  it. Ordinary shaders stay byte-for-byte unchanged. The edited cooked source is shared by
+  built-in, hooked, dry and secondary cooked draws. [Integration evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP2/resume-verification.md)
+
+- 2026-12-06 Moved the cooked-only variant to explicit forward and secondary fragment entries
+  after the shader-text guard refused source rewrites. Both paths use one material reader and
+  light step, while receiver inputs, coverage and motion still come from the original geometry.

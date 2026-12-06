@@ -658,21 +658,22 @@ mod tests {
     }
 
     #[test]
-    fn every_forward_variant_holds_the_material_hook_point_once_in_shade() {
+    fn every_forward_variant_reads_its_hooked_material_before_shading() {
         for atmosphere in [false, true] {
             for air_shadow in [false, true] {
                 let source = compose(atmosphere, air_shadow, false);
                 let variant = format!("atmosphere {atmosphere}, air shadow {air_shadow}");
                 let point = material_hook_point(&source)
                     .unwrap_or_else(|error| panic!("{variant}: {error}"));
-                let shade = function_body(&source, "fn shade(input: VertexOutput,");
-                let first_sample = shade.start
-                    + source[shade.clone()]
-                        .find("textureSample")
-                        .expect("shade samples textures");
+                let read = function_body(&source, "fn read_surface_material(");
                 assert!(
-                    shade.start <= point.start && point.end <= first_sample,
-                    "{variant}: the hook point is not in shade()'s body before its texture samples"
+                    read.start <= point.start && point.end <= read.end,
+                    "{variant}: the hook point is not in the shared material reader"
+                );
+                let shade = function_body(&source, "fn shade(input: VertexOutput,");
+                assert!(
+                    source[shade].contains("read_surface_material(input)"),
+                    "{variant}: shading no longer uses the shared material reader"
                 );
                 let record = struct_body(&source, "MaterialRecord");
                 for field in [

@@ -299,22 +299,51 @@ impl MeshSurface {
     }
 }
 
+/// Pair each scene forward entry with the cooked entry of the same view and shadow kind.
+fn fragment_entry(scene: &'static str, detail: bool) -> &'static str {
+    if !detail {
+        return scene;
+    }
+    match scene {
+        "fragment" => "cooked_detail_fragment",
+        "shadowed_fragment" => "cooked_detail_shadowed_fragment",
+        "secondary_fragment" => "cooked_detail_secondary_fragment",
+        "secondary_shadowed_fragment" => "cooked_detail_secondary_shadowed_fragment",
+        _ => unreachable!("unknown scene forward entry {scene}"),
+    }
+}
+
+fn cooked_scene(source: &str, detail: bool, secondary: bool) -> Arc<str> {
+    if !detail {
+        return source.into();
+    }
+    let entries = if secondary {
+        include_str!("material/detail_secondary.wgsl")
+    } else {
+        include_str!("material/detail_forward.wgsl")
+    };
+    let normal = include_str!("material/detail_normal.wgsl");
+    format!("{source}\n{normal}\n{entries}").into()
+}
+
 impl Target {
-    pub(crate) fn new(surface: &SceneSurface<'_>, epoch: u64) -> Self {
+    pub(crate) fn new(surface: &SceneSurface<'_>, epoch: u64, detail: bool) -> Self {
         Self {
             generation: surface.generation,
             epoch,
             device: surface.device.clone(),
-            scene_source: surface.shader_source.into(),
-            dry_source: surface.dry_shader_source.map(Into::into),
+            scene_source: cooked_scene(surface.shader_source, detail, false),
+            dry_source: surface
+                .dry_shader_source
+                .map(|source| cooked_scene(source, detail, false)),
             stages: None,
             secondary_source: surface
                 .secondary_surfaces
                 .first()
-                .map(|view| view.shader_source.into()),
+                .map(|view| cooked_scene(view.shader_source, detail, true)),
             main: MeshSurface::new(
                 surface.pipeline_layout.clone(),
-                surface.fragment_entry,
+                fragment_entry(surface.fragment_entry, detail),
                 &surface.color_formats,
                 surface.depth_format,
             ),
@@ -346,7 +375,7 @@ impl Target {
                             });
                     MeshSurface::new(
                         layout,
-                        view.fragment_entry,
+                        fragment_entry(view.fragment_entry, detail),
                         &[view.colour_format],
                         view.depth_format,
                     )

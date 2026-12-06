@@ -50,6 +50,10 @@ pub struct MeshPlacement {
     pub texture: String,
     /// Optional manifest name for the linear RGB detail normal in this mesh's publication.
     pub detail_normal: Option<String>,
+    /// World metres covered by one repeat of the detail normal. Ignored without a detail normal.
+    pub detail_metres_per_repeat: f32,
+    /// Relative strength of the detail normal. Zero keeps geometric shading.
+    pub detail_relief_strength: f32,
     /// Column-major object-to-world transform: rotation, one uniform positive scale and
     /// translation, in metres.
     pub transform: [[f32; 4]; 4],
@@ -75,6 +79,8 @@ impl MeshPlacement {
             mesh: mesh.into(),
             texture: texture.into(),
             detail_normal: None,
+            detail_metres_per_repeat: 1.0,
+            detail_relief_strength: 1.0,
             transform: glam::Mat4::IDENTITY.to_cols_array_2d(),
             material: CookedMaterial::default(),
             rest_on_ground: false,
@@ -90,6 +96,21 @@ impl MeshPlacement {
     pub fn detail_normal(mut self, name: impl Into<String>) -> Self {
         self.detail_normal = Some(name.into());
         self
+    }
+
+    /// Author the scale and strength of the bound detail normal independently.
+    ///
+    /// The repeat must be positive with a finite reciprocal. Strength must be nonnegative and
+    /// finite. The placement is checked when the cooked contribution is created.
+    #[must_use]
+    pub fn detail_relief(mut self, metres_per_repeat: f32, strength: f32) -> Self {
+        self.detail_metres_per_repeat = metres_per_repeat;
+        self.detail_relief_strength = strength;
+        self
+    }
+
+    pub(crate) fn shades_detail(&self) -> bool {
+        self.detail_normal.is_some() && self.detail_relief_strength > 0.0
     }
 
     /// Put the mesh's origin at `position`, in metres. Rotation and scale are kept.
@@ -176,6 +197,16 @@ impl MeshPlacement {
                 fault,
             })
         };
+        if self.detail_normal.is_some() {
+            let repeat = self.detail_metres_per_repeat;
+            let strength = self.detail_relief_strength;
+            if !repeat.is_finite() || !(1.0 / repeat).is_finite() || repeat <= 0.0 {
+                return refuse(PlacementFault::DetailRepeat(repeat));
+            }
+            if !strength.is_finite() || strength < 0.0 {
+                return refuse(PlacementFault::DetailStrength(strength));
+            }
+        }
         if let Some((axis, degrees)) = self.refused_turn {
             return refuse(PlacementFault::NoTurn(axis, degrees));
         }
@@ -226,7 +257,7 @@ impl MeshPlacement {
     }
 }
 
-/// A mesh placement whose transform cooked meshes cannot draw. Its message names the placement,
+/// A mesh placement cooked meshes cannot draw. Its message names the placement,
 /// the cause and the fix.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacementError {
@@ -238,9 +269,13 @@ pub struct PlacementError {
     pub fault: PlacementFault,
 }
 
-/// Transform correction required before a cooked mesh can be placed.
+/// Correction required before a cooked mesh can be placed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlacementFault {
+    /// Supply positive, finite metres per repeat with a finite reciprocal.
+    DetailRepeat(f32),
+    /// Supply finite, nonnegative relief strength.
+    DetailStrength(f32),
     /// Supply a finite nonzero rotation axis and finite angle.
     NoTurn([f32; 3], f32),
     /// Supply finite transform elements.
@@ -315,6 +350,18 @@ impl fmt::Display for PlacementError {
         let Self { index, mesh, fault } = self;
         write!(f, "mesh placement {index} ({mesh:?}) ")?;
         match fault {
+            PlacementFault::DetailRepeat(value) => {
+                return write!(
+                    f,
+                    "has detail repeat {value} m; supply positive, finite metres per repeat with a finite reciprocal"
+                );
+            }
+            PlacementFault::DetailStrength(value) => {
+                return write!(
+                    f,
+                    "has detail relief strength {value}; supply a finite, nonnegative strength"
+                );
+            }
             PlacementFault::NoTurn(axis, degrees) => {
                 return write!(
                     f,
