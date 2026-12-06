@@ -531,3 +531,10 @@
   [Overlap proof](../../../.orchestrate/evidence/GATE-TIME/WP27/WP27.1.md) ·
   [Checkout leases](../../../.orchestrate/evidence/GATE-TIME/WP27/WP27.2.md) ·
   [Queued inputs](../../../.orchestrate/evidence/GATE-TIME/WP27/WP27.3.md)
+
+- 2026-12-06 WP27 review repair. Admission binds tracked working bytes as well as the Git index,
+  and includes explicitly selected Cargo tools even when their paths are beneath ignored build
+  roots. Detached reuse also checks for differing tracked working bytes. The native Mac review
+  probes now reject both the clean CRLF edit and the replaced linker before check start. The
+  Mac fixtures also exercise conversion filters, Cargo includes, tool selection and ordinary
+  output churn. [Review repair evidence](../../../.orchestrate/evidence/GATE-TIME/WP27-repair/WP27.3.md)
