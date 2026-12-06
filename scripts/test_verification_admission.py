@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,8 @@ import unittest
 import uuid
 
 import verification_admission as admission
+
+FIXTURE_WAIT_SECONDS = 60
 
 
 class Admission(unittest.TestCase):
@@ -57,18 +60,27 @@ def wait_for_holder():
                                                "ORCHESTRATE_CHECK_TOKEN": "fixture"}
         process = subprocess.Popen([sys.executable, str(self.script), "check"],
                                    cwd=root or self.root, env=environment,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   start_new_session=True)
         process.status_path = status
         self.addCleanup(lambda: status.unlink(missing_ok=True))
         def cleanup():
             if process.poll() is None:
-                process.kill()
-            process.communicate(timeout=10)
+                # The driver can be waiting on a fixture child that is itself
+                # waiting on a gate. Kill the owned group so it cannot keep
+                # the inherited pipes open after the driver dies.
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            process.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.addCleanup(cleanup)
         return process
 
     def wait(self, predicate):
-        until = time.monotonic() + 10
+        # This is a harness watchdog for process and Git startup on the loaded
+        # check host, not a limit on the behavior being asserted.
+        until = time.monotonic() + FIXTURE_WAIT_SECONDS
         while not predicate():
             self.assertLess(time.monotonic(), until)
             time.sleep(.01)
@@ -84,7 +96,7 @@ def wait_for_holder():
         first, second, gate = self.gated_pair("event('begin'); wait_for_holder(); event('end')")
         gate.touch()
         for process in (first, second):
-            out, err = process.communicate(timeout=10)
+            out, err = process.communicate(timeout=FIXTURE_WAIT_SECONDS)
             self.assertEqual(process.returncode, 0, (out, err))
         self.assertEqual([row[0] for row in self.rows()], ["begin", "end", "begin", "end"])
         ledger = self.root / ".git/orchestrate/verification-admission.jsonl"
@@ -97,8 +109,8 @@ def wait_for_holder():
         first, second, gate = self.gated_pair("event('begin'); wait_for_holder(); event('end')")
         (self.root / "new-input").write_text("changed")
         gate.touch()
-        first.communicate(timeout=10)
-        out, err = second.communicate(timeout=10)
+        first.communicate(timeout=FIXTURE_WAIT_SECONDS)
+        out, err = second.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.assertEqual(second.returncode, 75, (out, err))
         self.assertEqual([row[0] for row in self.rows()], ["begin", "end"])
 
@@ -108,7 +120,7 @@ assert subprocess.call([sys.executable, {str(self.script)!r}, '--owns'],
  pass_fds=(int(os.environ['THRUM_VERIFICATION_FD']),)) == 0
 event('nested')''')
         process = self.launch()
-        out, err = process.communicate(timeout=10)
+        out, err = process.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.assertEqual(process.returncode, 0, (out, err))
         self.assertEqual(self.rows()[0][0], "nested")
 
@@ -139,11 +151,11 @@ event('nested')''')
             first = self.launch(HOLDER=str(gate))
             self.wait(lambda: self.rows())
             second = self.launch(root=other)
-            self.assertEqual(second.communicate(timeout=10), (b"", b""))
+            self.assertEqual(second.communicate(timeout=FIXTURE_WAIT_SECONDS), (b"", b""))
             self.assertEqual(second.returncode, 0)
             self.assertIsNone(first.poll())
             gate.touch()
-            first.communicate(timeout=10)
+            first.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.assertEqual(first.returncode, 0)
         self.assertEqual([row[0] for row in self.rows()], ["begin", "begin", "end", "end"])
 
@@ -180,8 +192,8 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
                 self.assertEqual(self.git("rev-parse", "HEAD"), head)
                 self.assertEqual(self.git("ls-files", "--others", "--ignored", "--exclude-standard"), ignored)
                 gate.touch()
-                first.communicate(timeout=10)
-                out, err = second.communicate(timeout=10)
+                first.communicate(timeout=FIXTURE_WAIT_SECONDS)
+                out, err = second.communicate(timeout=FIXTURE_WAIT_SECONDS)
                 self.assertEqual(first.returncode, 0)
                 self.assertEqual(second.returncode, expected, (out, err))
                 queued = self.rows()[1:]
@@ -203,8 +215,8 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
         first, second, gate = self.gated_pair("event('begin'); wait_for_holder()")
         self.git("update-ref", "refs/remotes/origin/main", previous)
         gate.touch()
-        first.communicate(timeout=10)
-        _, err = second.communicate(timeout=10)
+        first.communicate(timeout=FIXTURE_WAIT_SECONDS)
+        _, err = second.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.assertEqual(second.returncode, 75, err)
         self.assertEqual(len(self.rows()), 1)
 
@@ -233,12 +245,12 @@ else:
         first = self.launch(WORKER_RELEASE=str(release))
         self.wait(lambda: self.rows())
         first.kill()
-        first.communicate(timeout=10)
+        first.communicate(timeout=FIXTURE_WAIT_SECONDS)
         second = self.launch()
         self.wait_for_snapshot(second)
         self.assertEqual([row[0] for row in self.rows()], ["worker-start"])
         release.touch()
-        out, err = second.communicate(timeout=10)
+        out, err = second.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.assertEqual(second.returncode, 0, (out, err))
         self.assertEqual([row[0] for row in self.rows()], ["worker-start", "worker-exit", "contender-start"])
         print(f"caller checkout driver loss: {self.rows()}", flush=True)
