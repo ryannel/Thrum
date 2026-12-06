@@ -12,19 +12,14 @@ CHECKPOINT = 'd8f9af0579a84bd9ba93adde5a05113db8722dbb'
 BASE_ASSETS = 'examples/v1-game/assets/vegetation'
 
 
-def restore(args):
-    folder = args.output.resolve()
-    folder.mkdir()
-    generated = folder/'delivery'
-    subprocess.run([args.blender, '--background', '--factory-startup', '--threads', '1',
-                    '--python-exit-code', '1', '--python', HERE/'bake.py', '--', generated],
-                   check=True)
+def cook_delivery(folder, generated, checkpoint, cooker):
+    """Combine the editable delivery with the unchanged contextual products."""
     source = folder/'source'
     for kind in ('meshes', 'textures'):
-        base = args.checkpoint/BASE_ASSETS/kind
+        base = checkpoint/BASE_ASSETS/kind
         for path in sorted(base.iterdir()):
             comparison = subprocess.run(
-                ['git', '-C', args.checkpoint, 'show', f'{CHECKPOINT}:{BASE_ASSETS}/{kind}/{path.name}'],
+                ['git', '-C', checkpoint, 'show', f'{CHECKPOINT}:{BASE_ASSETS}/{kind}/{path.name}'],
                 capture_output=True, check=True).stdout
             require(comparison == path.read_bytes(), f'different checkpoint input {path.name}')
         shutil.copytree(base, source/kind)
@@ -34,7 +29,18 @@ def restore(args):
             shutil.copyfile(path, staged)
 
     store = folder/'store'
-    subprocess.run([args.cooker.resolve(), 'cook', source, store], check=True)
+    subprocess.run([cooker.resolve(), 'cook', source, store], check=True)
+    return store
+
+
+def restore(args):
+    folder = args.output.resolve()
+    folder.mkdir()
+    generated = folder/'delivery'
+    subprocess.run([args.blender, '--background', '--factory-startup', '--threads', '1',
+                    '--python-exit-code', '1', '--python', HERE/'bake.py', '--', generated],
+                   check=True)
+    store = cook_delivery(folder, generated, args.checkpoint, args.cooker)
     receipt = audit(store, generated, args.target)
     serialized = json.dumps(receipt, indent=2)+'\n'
     pins = HERE/'walking-crown-pins.json'

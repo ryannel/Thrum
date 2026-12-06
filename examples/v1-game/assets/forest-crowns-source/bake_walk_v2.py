@@ -9,12 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bake
 
 
-def weights(packet, axial):
-    phase = min(1., max(0., axial/.86))
-    return (round(15*(.36+.42*phase))/15,
-            round(15*(.42, .62, .76, .9, .46, .87)[packet]*(.24+.76*phase))/15)
-
-
 def bend(root, heading, reach, pitch, arch, breadth, elbow):
     side = (-heading[2], 0., heading[0])
 
@@ -31,11 +25,11 @@ def heading(degrees):
     return math.cos(angle), 0., math.sin(angle)
 
 
-def branch_tube(mesh, branch, reach, base_weight, tip_weight, radius):
+def branch_tube(mesh, branch, path_weights, radius):
     ts = (0., .20, .39, .54, .77, 1.)
     bake.tube(mesh, [branch(t, 0., 0.) for t in ts],
               [radius*((1-t)**1.39+.036) for t in ts],
-              [bake.add(base_weight, bake.sub(tip_weight, base_weight), t) for t in ts], 6)
+              [path_weights(t) for t in ts], 6)
 
 
 def fir(folder, retained, master):
@@ -49,9 +43,28 @@ def fir(folder, retained, master):
     rng = random.Random(retained['seed'])
     templates = [bake.needles(retained['seed'], hanging, i)
                  for i, hanging in enumerate((.52, .69, .58, .77))]
-    templates.extend(bake.needles(retained['seed']+902, limb['hanging'], i)
+    templates.extend(bake.needles(retained['seed']+902, 0., i, fork[limb['clusters']])
                      for i, limb in enumerate(fork['limbs']))
+
+    def weights(packet, axial):
+        phase = min(1., max(0., axial/.86))
+        if packet >= 4:
+            tier, bough = fork['bough']
+            base = weights((tier+3*bough)%4, fork['attachment'])
+            raw = bake.add(base, bake.sub((.78, (.42, .87)[packet-4]), base), phase)
+        else:
+            raw = (.36+.42*phase, (.42, .62, .76, .9)[packet]*(.24+.76*phase))
+        return tuple(round(15*w)/15 for w in raw)
+
     rgba, wind, cards = bake.mini_packets(templates, palette, weights, True)
+    # Discard the unused lower atlas rows without resizing a single tile.
+    # remap_v is an exact power of two, so texture/mask samples stay paired.
+    height_used = (wind.nonzero()[0].max().item()+1)
+    atlas_height = 1 << (height_used-1).bit_length()
+    remap_v = len(wind)//atlas_height
+    rgba, wind = rgba[:atlas_height], wind[:atlas_height]
+    cards = [[tuple((point, (u, v*remap_v)) for point, (u, v) in card) for card in packet]
+             for packet in cards]
     bake.png(textures/f'{name}-cutout.cutout.png', rgba)
     bake.png(textures/f'{name}-cutout-wind.linear.png', wind)
     rgb, lut_mask = bake.lut(palette)
@@ -124,10 +137,15 @@ def fir(folder, retained, master):
             arch = rng.uniform(.055, .15)
             elbow = rng.uniform(-.21, .19)
             branch = bend(stem(base_height), heading(azimuth), reach, pitch, arch, breadth, elbow)
-            basal = (.55*(base_height/height)**1.2, 0.)
-            tip = (.57, .51)
-            branch_tube(wood, branch, reach, basal, tip, .021+.028*reach)
-            emit(branch, (tier+3*j)%4)
+            packet = (tier+3*j)%4
+            basal = (.88*(base_height/height)**1.3, 0.)
+
+            def branch_weights(t):
+                blend = min(1., t/.3)
+                return bake.add(basal, bake.sub(weights(packet, t), basal), blend)
+
+            branch_tube(wood, branch, branch_weights, .021+.028*reach)
+            emit(branch, packet)
             if [tier, j] == fork['bough']:
                 attach = fork['attachment']
                 junction = branch(attach, 0., 0.)
@@ -137,10 +155,12 @@ def fir(folder, retained, master):
                     axis = heading(azimuth+limb['azimuth_offset'])
                     shoot = bend(junction, axis, length_m, limb['pitch'], limb['arch'],
                                  limb['breadth'], (-1)**i*.14)
-                    branch_tube(wood, shoot, length_m, bake.add(basal, bake.sub(tip, basal), attach),
-                                weights(i, 1.), .064)
+                    branch_tube(wood, shoot, lambda t: weights(i, t), .064)
                     emit(shoot, i, limb['name'])
-                    skeleton['limbs'][limb['name']] = shoot(1., 0., 0.)
+                    skeleton['limbs'][limb['name']] = {
+                        'end_m': shoot(1., 0., 0.),
+                        'stations_m': [shoot(t, 0., 0.) for t in (.38, .77)],
+                    }
 
     return {
         'height_m': height,
