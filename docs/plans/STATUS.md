@@ -454,8 +454,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14), 29 Nov · review `.orchestrate/evidence/ATMOSPHERE/WP14-review.md` (cleared)
 - A walk through a small 3D world steps the same on the Mac, in Chrome and on the iPhone simulator, its cost is on record, and a game maker can use 3D queries from the guide (SIM-3D WP5), 29 Nov · review `.orchestrate/evidence/SIM-3D/WP5-review.md` (cleared)
 - The native matrices can run exact checkpoints and elapsed motion separately (APPLE-TILE WP14), 29 Nov · review `.orchestrate/evidence/APPLE-TILE/WP14-review.md` (cleared)
-- A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does (GAME-SDK WP2), 29 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
-- A character walks over hills, climbs steps, is stopped by walls and steep slopes, keeps to the ground downhill, and says what it touched (SIM-3D WP4), 29 Nov
 
 ## All modules
 
