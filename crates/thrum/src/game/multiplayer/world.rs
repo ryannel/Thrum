@@ -179,6 +179,16 @@ impl MatchWorld {
             Role::Headless => super::MatchScreen::NoWindow,
             Role::Replica { .. } => super::MatchScreen::Loading,
         });
+        world.game.screen.session.state = match role {
+            Role::Listen => super::SessionState::Hosting {
+                ticket: None,
+                players: world.game.players().count(),
+            },
+            Role::Headless => super::SessionState::Playing,
+            Role::Replica { .. } => super::SessionState::Joining {
+                progress: "Contacting the host",
+            },
+        };
         world.game.screen.match_saves.role = role.screen_saves();
         if world.controller_rules.is_some() {
             world.game.candidate.control_emissions = Some(Vec::new());

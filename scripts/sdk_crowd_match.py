@@ -198,7 +198,7 @@ def windowed(tool, game, work, env, output, url):
         tools_marker = game / "target/.thrum-tools"
         host_tools = tools_marker.read_text().strip()
         (output / "ticket.txt").write_text(ticket + "\n")
-        host_ready = capture(host_folder, "lobby", host)
+        host_ready = lobby_picture(host_folder, host, output, "hosting-lobby", "Start")
         assert "Start" in host_ready["world"]["ui_text"]
         tap(host_folder, "F")
         (host_folder / "trace.request").write_text("trace")
@@ -211,8 +211,9 @@ def windowed(tool, game, work, env, output, url):
         tap(peer_folder, "J")
         lobby_picture(peer_folder, peer, output, "paste-ticket-lobby", "Paste the host's ticket to join.")
         key(peer_folder, f"paste serve/{ticket.split('/', 1)[1]}")
-        lobby_picture(peer_folder, peer, output, "refused-lobby", "This game uses a different rule set.",
-                      "Try again", "Back")
+        refused = lobby_picture(peer_folder, peer, output, "refused-lobby", "This game uses a different rule set.",
+                                "Try again", "Back")
+        assert refused["world"]["match"]["local_seat"] is None
         tap(peer_folder, "B")
         lobby_picture(peer_folder, peer, output, "recovered-lobby", "Join", "Play alone")
         tap(peer_folder, "J")
@@ -239,7 +240,7 @@ def windowed(tool, game, work, env, output, url):
         after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
         assert after[0][0] < before[0][0] and after[1][0] > before[1][0] and after[2][1] > before[2][1], (before, after)
         selected = match[0]["commit_tick"]
-        compared = [next(row for row in trace if row["match"]["commit_tick"] == selected),
+        compared = [next(row for row in reversed(trace) if row["match"]["commit_tick"] == selected),
                     host_rows[selected], peer_rows[selected]]
         for row in compared:
             assert "Upgrades [0, 0, 1, 0]" in row["ui_text"], row

@@ -119,7 +119,10 @@ try {
     }
     const initial = await waitFor(async () => {
       const row = await paced();
-      return row.match?.scene_type.endsWith('::Arena') && row.ui_text.some(text => text.startsWith('Wave ')) && row;
+      return row.match?.scene_type.endsWith('::Arena')
+        && row.ui_text.some(text => text.startsWith('Wave '))
+        && (!config.upgrade || !row.ui_text.includes('More damage'))
+        && row;
     }, 'first confirmed play picture');
     await fs.writeFile(path.join(output, 'chrome-in-play'), '');
     const trace = config.waitForPeerMs ? [admitted, initial] : [initial];
@@ -143,6 +146,7 @@ try {
           && row.ui_text.includes('Damage [1, 1, 2, 0]')
           && !row.ui_text.includes('More damage');
       }, 'the same guest’s confirmed damage upgrade', 15000);
+      for (let frame = 0; frame < 8; ++frame) trace.push(await paced());
     }
 
     const capture = await game.evaluate('thrum.capture(); true');
