@@ -4,8 +4,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
-    "commit": "72073f46643251a0c1932ddc9e681d34e993f389",
-    "hash": "728549fc20a6f46a6036c558f819358370b10a3066e9b26ad3ff42538f36b75e",
+    "commit": "854971b26d4ebd8161a25145345cc52240650b97",
+    "hash": "62d18ad6bda8b646bac9595ddf631c6dc392fbd46bc384ad3b38b0601dee31bc",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -14,15 +14,15 @@
       "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.173.0-alpha.4.1",
     "path": "headless",
     "usage": {
-      "input": 58228,
-      "cached": 602496,
-      "output": 3453,
+      "input": 38878,
+      "cached": 340480,
+      "output": 2245,
       "turns": 1
     },
-    "at": "2026-12-04T23:09:22Z"
+    "at": "2026-12-06T17:21:51Z"
   },
   "work_packages": {
     "WP0": {
@@ -1475,6 +1475,29 @@
       "items_owed": [
         "WP18"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-TILE/design-review-3.md",
+      "commit": "72073f46643251a0c1932ddc9e681d34e993f389",
+      "hash": "728549fc20a6f46a6036c558f819358370b10a3066e9b26ad3ff42538f36b75e",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 58228,
+        "cached": 602496,
+        "output": 3453,
+        "turns": 1
+      },
+      "at": "2026-12-04T23:09:22Z"
     }
   ]
 }
