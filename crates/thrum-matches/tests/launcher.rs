@@ -136,14 +136,18 @@ fn assert_host_log(log: &str, port: u16) {
             rows.next(),
             Some("Ticket format is thrum1@<address>@<hash>")
         );
-        assert_eq!(rows.next(), Some("after oversized row"));
+        let wide = format!("wide {}  ", "z".repeat(128 * 1024));
+        assert_eq!(rows.next(), Some(wide.as_str()));
+        let larger = format!("larger {}  ", "aB7!".repeat(288 * 1024));
+        assert_eq!(rows.next(), Some(larger.as_str()));
+        assert_eq!(rows.next(), Some("after large diagnostics"));
         assert_eq!(rows.next(), None);
     }
     assert_eq!(log.matches("thrum1@").count(), 2);
-    assert!(log.lines().any(|line| line.starts_with("log dropped ")));
+    assert!(!log.lines().any(|line| line.starts_with("log dropped ")));
     writeln!(
         std::io::stdout().lock(),
-        "port {port}: both streams kept 10,000 numbered rows and the full 24,000-byte payload; no ticket leaked"
+        "port {port}: both streams kept 10,000 numbered rows and all diagnostics up to 1,179,648 payload bytes; no ticket leaked"
     )
     .expect("record host rows");
 }

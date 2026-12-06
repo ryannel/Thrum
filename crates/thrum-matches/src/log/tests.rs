@@ -9,7 +9,10 @@ fn paused_sink_keeps_a_bounded_backlog_across_host_lifetimes() {
     let payload = vec![b'x'; 65_536];
     for port in 1..=4 {
         for _ in 0..128 {
-            log.host(port, "stdout", &payload);
+            let prefix = format!("host {port} stdout ");
+            let mut row = log.host(prefix.as_bytes());
+            row.append(&payload);
+            row.enqueue();
         }
     }
     {
@@ -53,4 +56,36 @@ fn shutdown_discards_queued_data_if_the_sink_never_responds() {
         assert!(queue.rows.is_empty() && queue.bytes == 0 && queue.closed);
     }
     resume.send(()).expect("writer did not block shutdown");
+}
+
+#[test]
+fn unfinished_host_lines_share_the_queue_budget_until_admitted_or_discarded() {
+    let shared = Arc::new(Shared::default());
+    let log = Log(Arc::clone(&shared));
+    let chunk = [b'x'; 8192];
+    let mut unfinished = log.host(b"first ");
+    for _ in 0..384 {
+        unfinished.append(&chunk);
+    }
+    assert_eq!(unfinished.body().expect("first partial").len(), 3 << 20);
+    let mut second = log.host(b"second ");
+    for _ in 0..160 {
+        second.append(&chunk);
+    }
+    assert!(
+        second.body().is_none(),
+        "shared budget refuses the second row"
+    );
+    {
+        let queue = shared.queue.lock().expect("log queue");
+        assert!(queue.assembling <= BACKLOG_BYTES);
+        assert!(queue.assembling >= 3 << 20);
+        assert_eq!(queue.lost, 1, "one loss for the entire second row");
+    }
+    unfinished.enqueue();
+    let (row, lost) = shared.next();
+    assert_eq!(row.expect("admitted long row").bytes.len(), (3 << 20) + 7);
+    assert_eq!(lost, 1);
+    let queue = shared.queue.lock().expect("log queue");
+    assert_eq!(queue.assembling + queue.bytes, 0);
 }

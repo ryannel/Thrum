@@ -73,8 +73,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for sink in sinks {
                 writeln!(sink, "Ticket format is thrum1@<address>@<hash>")?;
                 writeln!(sink, "{report}")?;
-                writeln!(sink, "{}", "z".repeat(128 * 1024))?;
-                writeln!(sink, "after oversized row")?;
+                writeln!(sink, "wide {}  ", "z".repeat(128 * 1024))?;
+                writeln!(sink, "larger {}  ", "aB7!".repeat(288 * 1024))?;
+                writeln!(sink, "{} {report}", "hidden".repeat(12 * 1024))?;
+                writeln!(sink, "after large diagnostics")?;
             }
             std::fs::write(folder.join(format!("{port}.noisy")), b"all lines written")?;
         }

@@ -17,7 +17,6 @@ use crate::{Service, http::Refusal};
 
 const HOUSEKEEPING: Duration = Duration::from_millis(10);
 const REPORT_BYTES: usize = 4096;
-const HOST_LOG_LINE: usize = 64 * 1024;
 const TICKET_PREFIX: &[u8] = b"thrum1@";
 
 #[cfg(test)]
@@ -92,6 +91,44 @@ fn contains_ticket(line: &[u8]) -> bool {
         })
 }
 
+fn drain_log(mut reader: impl BufRead, log: &crate::log::Log, prefix: &[u8]) {
+    let mut row = log.host(prefix);
+    let mut partial = false;
+    loop {
+        let buffer = match reader.fill_buf() {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        };
+        if buffer.is_empty() {
+            if partial {
+                enqueue_diagnostic(row);
+            }
+            break;
+        }
+        if let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
+            row.append(&buffer[..end]);
+            enqueue_diagnostic(row);
+            row = log.host(prefix);
+            reader.consume(end + 1);
+            partial = false;
+        } else {
+            row.append(buffer);
+            let len = buffer.len();
+            reader.consume(len);
+            partial = true;
+        }
+    }
+}
+
+fn enqueue_diagnostic(row: crate::log::HostRow<'_>) {
+    // Defer all writes until the entire line has been examined. A ticket
+    // near the end must not leak part of a diagnostic or the ticket itself.
+    if row.body().is_some_and(|body| !contains_ticket(body)) {
+        row.enqueue();
+    }
+}
+
 fn drain(
     pipe: impl Read,
     report: Option<SyncSender<Option<ReportLine>>>,
@@ -112,16 +149,8 @@ fn drain(
         drop(report.try_send(complete));
     }
     if service.config.host_logs {
-        while let Some(fits) = bounded_line(&mut reader, &mut bytes, HOST_LOG_LINE) {
-            // Ignore actual tickets even when embedded in other output. A row
-            // that cannot fit is discarded whole, never emitted as a prefix.
-            if !fits {
-                service.log.dropped();
-            } else if !contains_ticket(&bytes) {
-                let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
-                service.log.host(port, stream, line);
-            }
-        }
+        let prefix = format!("host {port} {stream} ");
+        drain_log(reader, &service.log, prefix.as_bytes());
     } else {
         drop(std::io::copy(&mut reader, &mut std::io::sink()));
     }
