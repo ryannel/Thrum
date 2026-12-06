@@ -49,14 +49,17 @@ def packet(kind, source, output):
         path.write_bytes(gzip.compress(raw, 4, mtime=0))
         records[name].append({**row, "payload": path.name, "elapsed_ms": elapsed,
                               "sha256": hashlib.sha256(raw).hexdigest()})
-    assert len(records) == 6 and all(len(rows) >= 13 for rows in records.values())
+    fixed = {f"{shot}-fixed" for shot in ("side", "silhouette", "mirror", "departure", "arrival")}
+    realtime = {f"{shot}-realtime" for shot in ("side", "silhouette", "mirror", "arrival")}
+    assert set(records) == fixed | realtime and all(len(rows) >= 13 for rows in records.values())
     for name, rows in records.items():
         folder = output / name
         (folder / "frames.json").write_text(json.dumps(rows, indent=2) + "\n")
         if name.endswith("-realtime"):
             encode(folder, rows)
         else:
-            for i in [0, 3, 6, 9, 12, *range(13, len(rows))]:
+            checkpoints = range(len(rows)) if name in {"departure-fixed", "arrival-fixed"} else [0, 3, 6, 9, 12, *range(13, len(rows))]
+            for i in checkpoints:
                 convert(gzip.decompress((folder / rows[i]["payload"]).read_bytes()), folder / f"{i:03}.png")
     if kind == "metal":
         (output / "adapter.txt").write_text((source / "adapter.txt").read_text())

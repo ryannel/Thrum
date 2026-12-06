@@ -19,11 +19,9 @@ use thrum_asset_gpu::CookedStats;
 #[cfg(target_os = "macos")]
 mod inspection;
 
-const MIRROR_X: f32 = 12.0;
-const CYCLE: f32 = 1.2;
-const IDLE_START: f32 = 1.25;
-const IDLE_CYCLE: f32 = 1.1;
-const SPEED: f32 = 0.35 / (0.66 * CYCLE);
+mod gait;
+
+use gait::{MIRROR_X, gait};
 
 #[cfg_attr(
     target_os = "macos",
@@ -178,47 +176,6 @@ fn camera(shot: Shot) -> Camera {
         Shot::Silhouette => Camera::look_at([-0.78, 0.42, 7.98], [-0.73, 0.81, 0.9], 41.0),
         Shot::Far => Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0),
         Shot::Side => Camera::look_at([-0.68, 1.52, 7.2], [-0.62, 0.79, 0.25], 39.0),
-    }
-}
-
-fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
-    if mirror {
-        return AnimationSample {
-            clip_seconds: seconds.rem_euclid(CYCLE),
-            blend: 1.0,
-            translation: [MIRROR_X - 0.08, 3.0, -4.18],
-            active: animal == 1,
-            casts_shadows: false,
-        };
-    }
-    let elapsed = seconds.max(0.0);
-    let walk = (elapsed - 0.72).clamp(0.0, 10.4);
-    let start = (walk * 4.0).clamp(0.0, 1.0);
-    let end = ((10.4 - walk) * 4.0).clamp(0.0, 1.0);
-    let (initial_x, z, offset) = if animal == 0 {
-        (-3.70, 0.23, 0.0)
-    } else {
-        (-1.70, 0.80, 0.43)
-    };
-    let walking = walk > 0.0 && walk < 10.4;
-    let idle = if walk == 0.0 {
-        (0.72 - elapsed) * 5.0
-    } else {
-        (elapsed - 11.12) * 5.0
-    };
-    AnimationSample {
-        clip_seconds: if walking {
-            (offset + walk).rem_euclid(CYCLE)
-        } else {
-            IDLE_START + (elapsed + offset).rem_euclid(IDLE_CYCLE)
-        },
-        blend: if walking {
-            start * end
-        } else {
-            idle.clamp(0.0, 1.0)
-        },
-        translation: [initial_x + walk * SPEED, 0.0, z],
-        ..AnimationSample::default()
     }
 }
 

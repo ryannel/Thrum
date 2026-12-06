@@ -48,11 +48,17 @@ pub(super) fn run(output: &Path) -> Outcome {
             byte_allowance: 32 * 1024 * 1024,
         },
     )?;
-    for (shot, name) in ["side", "silhouette", "mirror"].into_iter().enumerate() {
+    for (shot, name, start) in [
+        (0, "side", Some(0.0)),
+        (1, "silhouette", Some(0.0)),
+        (2, "mirror", Some(0.0)),
+        (0, "departure", None),
+        (0, "arrival", Some(8.7)),
+    ] {
         let directory = output.join(format!("{name}-fixed"));
         fs::create_dir(&directory)?;
         let mut ledger = ledger(&directory)?;
-        for (frame, time) in fixed_samples(shot).into_iter().enumerate() {
+        for (frame, time) in fixed_samples(name).into_iter().enumerate() {
             parameters(&mut scene, shot, time)?;
             let requested = Instant::now();
             while !scene.step()?.submitted {
@@ -72,13 +78,16 @@ pub(super) fn run(output: &Path) -> Outcome {
             )?;
             scene.recycle(image);
         }
-        realtime(
-            &mut scene,
-            &device,
-            &stats,
-            &output.join(format!("{name}-realtime")),
-            shot,
-        )?;
+        if let Some(start) = start {
+            realtime(
+                &mut scene,
+                &device,
+                &stats,
+                &output.join(format!("{name}-realtime")),
+                shot,
+                start,
+            )?;
+        }
     }
     if scene.omissions() != 0 {
         return Err(format!("{} submitted images omitted", scene.omissions()).into());
@@ -111,10 +120,15 @@ fn warm(scene: &mut Scene, device: &wgpu::Device, stats: &Mutex<CookedStats>) ->
     Ok(())
 }
 
-fn fixed_samples(shot: usize) -> Vec<f32> {
-    let start = if shot == 2 { 0.0 } else { 1.2 };
-    let mut samples: Vec<_> = (0..=12).map(|i| start + i as f32 * 0.10).collect();
-    if shot != 2 {
+fn fixed_samples(shot: &str) -> Vec<f32> {
+    let (start, step) = match shot {
+        "mirror" => (0.0, 0.1),
+        "departure" => (0.65, 0.125),
+        "arrival" => (9.55, 0.15),
+        _ => (2.4, 0.1),
+    };
+    let mut samples: Vec<_> = (0..=12).map(|i| start + i as f32 * step).collect();
+    if matches!(shot, "side" | "silhouette") {
         samples.extend([0.0, 0.35, 7.3, 10.1]);
     }
     samples
@@ -126,6 +140,7 @@ fn realtime(
     stats: &Mutex<CookedStats>,
     directory: &Path,
     shot: usize,
+    start: f32,
 ) -> Outcome {
     fs::create_dir(directory)?;
     let mut ledger = ledger(directory)?;
@@ -138,14 +153,14 @@ fn realtime(
         drain(scene, directory, &mut ledger, &mut pending)?;
         // Leave headroom in the tap. A busy readback costs a real opportunity.
         if pending.len() < 3 {
-            parameters(scene, shot, elapsed)?;
+            parameters(scene, shot, start + elapsed)?;
             if scene.step_for(&next)?.submitted {
                 let order = scene.last_submission().ok_or("missing submission number")?;
                 pending.insert(
                     order,
                     (
                         next.index as usize,
-                        elapsed,
+                        start + elapsed,
                         next.skipped_before,
                         animation(stats)?,
                     ),

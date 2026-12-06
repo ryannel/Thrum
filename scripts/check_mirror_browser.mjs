@@ -223,15 +223,20 @@ try {
     })(${JSON.stringify(plan)})`);
   };
   if (clearing) {
-    for (const [shot, name] of [[0, 'side'], [1, 'silhouette'], [2, 'mirror']]) {
-      const start = shot === 2 ? 0 : 1.2;
-      const fixed = Array.from({length: 13}, (_, i) => start + i / 10);
-      if (shot !== 2) fixed.push(0, 0.35, 7.3, 10.1);
+    for (const [shot, name, start, step, realtimeStart] of [
+      [0, 'side', 2.4, 0.1, 0], [1, 'silhouette', 2.4, 0.1, 0],
+      [2, 'mirror', 0, 0.1, 0], [0, 'departure', 0.65, 0.125, null],
+      [0, 'arrival', 9.55, 0.15, 8.7],
+    ]) {
+      const fixed = Array.from({length: 13}, (_, i) => start + i * step);
+      if (name === 'side' || name === 'silhouette') fixed.push(0, 0.35, 7.3, 10.1);
       const params = time => ({'clearing.shot': shot, 'clearing.sample': time});
       for (const [index, time] of fixed.entries()) {
         assert.equal(await runArm(`${name}-fixed-${String(index).padStart(2, '0')}`, params(time)), 1);
       }
-      assert(await runArm(`${name}-realtime`, params(0), 'gait') >= 12, `incomplete ${name} motion`);
+      if (realtimeStart !== null) {
+        assert(await runArm(`${name}-realtime`, params(realtimeStart), 'gait') >= 12, `incomplete ${name} motion`);
+      }
     }
   } else for (const [hour, elevation, azimuth] of [['noon', 51, 130], ['dusk', -5, 262]]) {
     const pose = (height, tilt) => ({

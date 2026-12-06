@@ -91,22 +91,119 @@ def quat(a):
     return [0, 0, math.sin(a/2), math.cos(a/2)]
 
 
+# Timeline shared with src/gait.rs. The packed clip runs at 80 authored keys/s.
+KEY_RATE = 80
+CYCLE, STANCE, STEP = 1.2, .66, .35
+SPEED = STEP / (STANCE * CYCLE)
+WALK_TIME, TRANSITION, RAMP = 10.4, 1.6, .6
+OFFSETS = (0, .43)
+TRANSITION_BASE = 2.5
+SLOT = 1.75
+
+
 def solve(dx, dy, upper, lower, knee_sign):
-    reach = min(math.hypot(dx, dy), upper + lower - .001)
+    reach = math.hypot(dx, dy)
     a = math.atan2(dx, -dy) + knee_sign * math.acos(
         max(-1, min(1, (upper*upper + reach*reach - lower*lower)/(2*upper*reach))))
     b = math.atan2(dx-upper*math.sin(a), -(dy+upper*math.cos(a)))
     return a, b - a
 
 
-def gait(phase):
-    stance, step = .66, .35
-    if phase < stance:
-        return step * (.5 - phase/stance), 0
-    swing = (phase-stance)/(1-stance)
+def smooth(u):
+    u = min(1, max(0, u))
+    return u*u*(3-2*u)
+
+
+def ramp_distance(seconds):
+    u = min(1, seconds/RAMP)
+    return SPEED * (RAMP * u**3 * (1-.5*u) + max(0, seconds-RAMP))
+
+
+def route(seconds):
+    braking = max(0, seconds-(WALK_TIME-RAMP))
+    return ramp_distance(seconds) - SPEED*braking + ramp_distance(RAMP) - ramp_distance(RAMP-braking)
+
+
+def swing(u):
+    lift = math.sin(math.pi*u)**2
+    return .115*lift, .25*math.sin(math.tau*u)*lift
+
+
+def walk_foot(phase):
+    if phase < STANCE:
+        return STEP * (.5 - phase/STANCE), 0, 0
+    u = (phase-STANCE)/(1-STANCE)
     # Match the stance derivative across contact, with soft lift and drop.
-    ease = swing*swing*(3-2*swing)
-    return step * (-.5+ease) - step*(1-stance)/stance * swing*(1-swing)*(1-2*swing), .115*math.sin(math.pi*swing)**2
+    return STEP * (-.5+smooth(u)) - SPEED*CYCLE*(1-STANCE)*u*(1-u)*(1-2*u), *swing(u)
+
+
+def transfer(seconds, phase, arrival):
+    """World foot track relative to the hip's rest X. Change anchors in swing only."""
+    first = WALK_TIME - TRANSITION if arrival else 0
+    last = first + TRANSITION
+    swing_time = (1-STANCE)*CYCLE
+    # Give a clipped boundary step at least 260 ms. A fragment shorter
+    # than 100 ms belongs to the neighbouring stride instead.
+    if arrival:
+        release = (math.floor((last-.10)/CYCLE+phase-STANCE)+STANCE-phase)*CYCLE
+        lift_at, land_at = min(release, last-.26), min(last, release+swing_time)
+        old, new = SPEED*(release-RAMP/2) - STEP/2, route(WALK_TIME)
+    else:
+        touch = (math.ceil((first+.10)/CYCLE+phase)-phase)*CYCLE
+        lift_at, land_at = max(first, touch-swing_time), max(first+.26, touch)
+        old, new = 0, SPEED*(touch-RAMP/2) + STEP/2
+    if seconds <= lift_at and not arrival:
+        return old, 0, 0
+    if seconds >= land_at and arrival:
+        return new, 0, 0
+    if lift_at < seconds < land_at:
+        u = (seconds-lift_at)/(land_at-lift_at)
+        return old + (new-old)*smooth(u), *swing(u)
+    stride, lift, toe = walk_foot((seconds/CYCLE+phase) % 1)
+    return SPEED*(seconds-RAMP/2) + stride, lift, toe
+
+
+def stride_pose(feet, p, targets, weight=1):
+    t = math.tau*p
+    bob = weight * (.027 * math.cos(2*t) - .056)
+    pitch = weight * (.045 * math.sin(t) + .018 * math.sin(2*t))
+    rock = weight * .024 * math.sin(2*t)
+    c, s = math.cos(pitch), math.sin(pitch)
+    pose = [j["rest"] for j in J]
+    # Lower the torso only if a planted anchor would otherwise be out of
+    # reach. Resolve all four before solving any leg, so they share the hip shift.
+    body_y = .92+bob
+    legs = []
+    for (upper, lower, hoof, l1, l2, _, knee), (stride, lift, toe) in zip(feet, targets, strict=True):
+        x, y, _ = J[upper]["rest"][0]
+        dx = x+stride - (rock+c*x-s*y)
+        sole_y = .070+lift-s*x-c*y
+        reach = l1+l2-.001*weight
+        assert abs(dx) < reach
+        body_y = min(body_y, sole_y + math.sqrt(reach**2-dx**2))
+        legs.append((upper, lower, hoof, l1, l2, knee, dx, sole_y, toe))
+    pose[1] = [[rock,body_y,0], quat(pitch), ONE]
+    pose[2] = [J[2]["rest"][0], quat(weight*(.073*math.cos(2*t+.45) - .48*pitch)), ONE]
+    pose[3] = [J[3]["rest"][0], quat(weight*(-.083*math.cos(2*t+.25) - .34*pitch)), ONE]
+    for upper, lower, hoof, l1, l2, knee, dx, sole_y, toe in legs:
+        dy = sole_y-body_y
+        a, b = solve(c*dx+s*dy, -s*dx+c*dy, l1, l2, knee)
+        pose[upper] = [J[upper]["rest"][0], quat(a), ONE]
+        pose[lower] = [J[lower]["rest"][0], quat(b), ONE]
+        pose[hoof] = [J[hoof]["rest"][0], quat(toe - pitch - a - b), ONE]
+    return pose
+
+
+def transition_pose(feet, seconds, offset, arrival):
+    weight = smooth((WALK_TIME-seconds if arrival else seconds)/RAMP)
+    if weight == 0:
+        return [j["rest"] for j in J]
+    p = (seconds+offset)/CYCLE
+    targets = []
+    for _, _, _, _, _, phase, _ in feet:
+        x, lift, toe = transfer(seconds, phase+offset/CYCLE, arrival)
+        targets.append((x-route(seconds), lift, toe))
+    return stride_pose(feet, p, targets, weight)
 
 
 def animal():
@@ -143,34 +240,9 @@ def animal():
             leg(x, .762, z, upper, lower, hoof, front)
             feet.append((upper, lower, hoof, L1, L2, phase+side_phase, knee))
     poses = []
-    for i in range(96):
-        p = i/96
-        t = 2*math.pi*p
-        bob = .027 * math.cos(2*t) - .056
-        pitch = .045 * math.sin(t) + .018 * math.sin(2*t)
-        rock = .024 * math.sin(2*t)
-        c, s = math.cos(pitch), math.sin(pitch)
-        pose = [j["rest"] for j in J]
-        pose[1] = [[rock,.92+bob,0], quat(pitch), ONE]
-        pose[2] = [J[2]["rest"][0], quat(.073*math.cos(2*t+.45) - .48*pitch), ONE]
-        pose[3] = [J[3]["rest"][0], quat(-.083*math.cos(2*t+.25) - .34*pitch), ONE]
-        for upper, lower, hoof, L1, L2, phase, knee in feet:
-            foot_phase = (p+phase) % 1
-            stride, lift = gait(foot_phase)
-            offset_x, offset_y, _ = J[upper]["rest"][0]
-            hip_x = rock + c*offset_x - s*offset_y
-            hip_y = .92 + bob + s*offset_x + c*offset_y
-            # Compute the contact in model space, then solve in the rocking torso frame.
-            # During stance, stride exactly opposes the separately authored world travel.
-            dx, dy = offset_x+stride-hip_x, .070+lift-hip_y
-            assert .01 < math.hypot(dx, dy) < L1 + L2 - .001, (p, upper, dx, dy)
-            a, b = solve(c*dx+s*dy, -s*dx+c*dy, L1, L2, knee)
-            pose[upper] = [J[upper]["rest"][0], quat(a), ONE]
-            pose[lower] = [J[lower]["rest"][0], quat(b), ONE]
-            swing = max(0, (foot_phase-.66)/.34)
-            toe = .25 * math.sin(math.tau*swing) * math.sin(math.pi*swing)**2
-            pose[hoof] = [J[hoof]["rest"][0], quat(toe - pitch - a - b), ONE]
-        poses.append(pose)
+    for i in range(round(KEY_RATE*CYCLE)):
+        p = i/(KEY_RATE*CYCLE)
+        poses.append(stride_pose(feet, p, [walk_foot((p+leg[5]) % 1) for leg in feet]))
     # Explicit closure at key 96 lets the game replay the 1.2 s walk range.
     # Keys 100 through 188 form the second loop: a listening head and neck
     # while the bearing feet stay in the rest pose. Its start at 1.25 s
@@ -184,7 +256,16 @@ def animal():
         pose[3] = [J[3]["rest"][0], quat(.028*math.sin(t+.62) + .022*math.sin(2*t)), ONE]
         poses.append(pose)
     poses.extend([poses[-1]]*3)
-    return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=2.4, poses=poses)
+    for i, offset in enumerate(OFFSETS):
+        for arrival in (False, True):
+            key = round(KEY_RATE*(TRANSITION_BASE + SLOT*(2*i + arrival)))
+            poses.extend([poses[-1]]*(key-len(poses)))
+            for sample in range(round(KEY_RATE*TRANSITION)+1):
+                seconds = (WALK_TIME-TRANSITION if arrival else 0) + sample/KEY_RATE
+                poses.append(transition_pose(feet, seconds, offset, arrival))
+    duration = math.ceil(len(poses)/KEY_RATE*4)/4
+    poses.extend([poses[-1]]*(round(KEY_RATE*duration)-len(poses)))
+    return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=duration, poses=poses)
 
 
 def png(path, width, height, rgb):

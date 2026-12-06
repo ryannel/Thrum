@@ -34,7 +34,7 @@ pub(crate) fn run(output: &Path) -> Outcome {
             "sample,seconds,submission,instances,joints,sampled_joints,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns"
         )?;
         for sample in 0..72 {
-            let time = 1.2 + sample as f32 / 60.0;
+            let time = 2.4 + sample as f32 / 60.0;
             parameters(&mut scene, shot, time)?;
             let start = Instant::now();
             while !scene.step()?.submitted {
