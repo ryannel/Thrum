@@ -201,12 +201,12 @@ fn pack_fine(fraction: f32, age: u32) -> f32 {
 }
 fn shown_fraction(stable: f32, coarse: f32, age: u32) -> f32 {
     // When the raster only occasionally sees a layer, do not emit its
-    // instantaneous high-resolution peak. Use the current area estimate
-    // until repeated phase observations support the narrower aperture.
+    // instantaneous high-resolution peak. Restore the narrower aperture
+    // with repeated phase observations or substantial current area.
     let continuity = smoothstep(12.0,28.0,f32(age));
     let area = smoothstep(0.20,0.42,coarse);
     let supported = min(stable,mix(0.62,1.0,area)*coarse);
-    return mix(supported,stable,continuity);
+    return mix(supported,stable,max(continuity,area));
 }
 fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f32> {
     if !history_position(p,extent) { return vec4(0.0); }
