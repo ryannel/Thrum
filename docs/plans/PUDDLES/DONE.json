@@ -827,10 +827,10 @@
           "statement": "At the two served heights in the yard geometry fixture, the pothole 15 cm below the paving reflects the post down to its foot and the paving film reflects the wall within one mirror texel. Record: the submitted Metal post and film witnesses, the mean-ground negative control and the independent wall-seam measurement from reviews 3 and 4.",
           "ask": "In the existing Metal records, does the correct plane recover the CPU-predicted post-foot witnesses that the mean-ground plane loses, and does the largest wall-seam error on the paving film fall within one mirror texel?",
           "target": "mac-metal",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/PUDDLES/WP7/replanned/README.md#wp712-metal-geometry",
           "verdict": "",
           "review": "",
-          "builder_result": "open"
+          "builder_result": "pass"
         },
         {
           "id": "WP7.3",

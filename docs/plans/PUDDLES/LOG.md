@@ -429,3 +429,9 @@
   The design and item now judge that control directly from the submitted planes. With the lake present,
   both wall positions use the first selection after matching visibility is ready. All three runs stay bounded.
   [Design review](../../../.orchestrate/evidence/PUDDLES/design-review.md)
+
+- 2026-12-06 WP7 evidence against the revised item. The submitted Metal record recovers all 359
+  post-foot witnesses at the pothole plane and none at the mean-ground plane. The paving film's
+  three independent wall seams were within 0.429 mirror texels, including the rerun in this checkout.
+  The ten unchanged items keep their evidence. The opaque-wall allocation case remains WP9.
+  [Metal records and checkout verification](../../../.orchestrate/evidence/PUDDLES/WP7/replanned/README.md)
