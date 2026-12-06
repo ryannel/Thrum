@@ -25,7 +25,7 @@ Stage the source endpoint, receiver stores, exchange ledger and stream cursor/di
 
 ## Proving ground
 
-WP1 runs a real dry-to-misty day. Judge the low Sun, daylight shadow direction and mist against Red Dead Redemption 2. Hold sunset while the camera moves. Show cloud cover changing during time-lapse, then frame a clear patch of stars against the ridge with a stationary camera across midnight. Use the committed solar phases either side of the wrap to locate it in the take.
+WP1 runs a real dry-to-misty day. Judge how the low Sun, clouds, ground shadows and mist read together as the light changes. Red Dead Redemption 2 illustrates the shipped-game quality of the lighting. Its mountain views can help diagnose a cue that looks wrong in the running scene. Hold sunset while the camera moves. Show cloud cover changing during time-lapse, then frame a clear patch of stars against the ridge with a stationary camera across midnight. Use the committed solar phases either side of the wrap to locate it in the take.
 
 WP2 runs the five public weather selections over wettable ground. Compare low mist and fog at the same hour and viewpoint with a low valley floor and a landmark seen through the bank. Judge the shower and lingering wet ground against the same game's mountain weather. Record the input sequence and compare committed values and rain receipts through F1 pause/resume and replay.
 
