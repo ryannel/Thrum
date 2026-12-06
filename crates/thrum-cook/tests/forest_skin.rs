@@ -1,9 +1,107 @@
 use std::{fs, path::Path};
 
+use glam::{Quat, Vec3};
 use serde_json::json;
-use thrum_asset::{AssetStore, Profile};
+use thrum_asset::{
+    AssetStore, Profile,
+    animation::{Clip, Skeleton, Skin, SkinnedProduct},
+};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality};
 use thrum_test_support::Scratch;
+
+#[test]
+fn forest_skin_keeps_world_heading_through_keys_wrap_and_rest_blend() {
+    let source = fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/fauna/strip.thanim"),
+    )
+    .expect("authored twelve-joint fixture");
+    for (heading, keys) in [
+        (0.0, [(25.0, 30.0); 2]),
+        (0.7, [(-42.0, 70.0), (55.0, -40.0)]),
+    ] {
+        let scratch = Scratch::new("forest-root-tilt");
+        let assets = scratch.join("assets");
+        fs::create_dir(&assets).expect("source folder");
+        let mut document: serde_json::Value = serde_json::from_slice(&source).expect("fixture");
+        let heading = Quat::from_rotation_y(heading);
+        document["joints"][0]["rest"][1] = json!(heading.to_array());
+        for (pose, (pitch, roll)) in document["poses"]
+            .as_array_mut()
+            .expect("poses")
+            .iter_mut()
+            .zip(keys)
+        {
+            pose[0][1] = json!(
+                (heading
+                    * Quat::from_rotation_z(f32::to_radians(pitch))
+                    * Quat::from_rotation_x(f32::to_radians(roll)))
+                .to_array()
+            );
+        }
+        fs::write(
+            assets.join("strip.thanim"),
+            serde_json::to_vec(&document).expect("JSON"),
+        )
+        .expect("source");
+        let root = scratch.join("store");
+        let mut cooker = Cooker::open(CookConfig {
+            source: assets,
+            store: root.clone(),
+            profiles: vec![Profile::Portable],
+            quality: Quality::Fast,
+            durability: Durability::Process,
+        })
+        .expect("cooker");
+        let report = cooker.cook_all().expect("cook");
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        let store = AssetStore::new(root);
+        let manifest = store
+            .load_manifest(&report.published.expect("published rig"))
+            .expect("manifest");
+        let map = |name| {
+            store
+                .map(
+                    &manifest
+                        .resolve(name, &[Profile::Portable])
+                        .expect("product")
+                        .product,
+                )
+                .expect("map")
+        };
+        let product = SkinnedProduct::new(
+            Skeleton::open(map("strip/skeleton")).expect("skeleton"),
+            Skin::open(map("strip/skin")).expect("skin"),
+            Clip::open(map("strip/clip")).expect("clip"),
+        )
+        .expect("admitted root tilt");
+        let mut global = Vec::new();
+        let mut palette = Vec::new();
+        for time in [-0.125, 0.0, 0.125, 0.25, 0.5, 0.75, 0.875, 1.0, 1.125] {
+            let phase = f32::rem_euclid(time, 1.0);
+            let weight = 1.0 - (2.0 * phase - 1.0).abs();
+            let expected = |a: f32, b: f32, blend: f32| (a + (b - a) * weight).to_radians() * blend;
+            for blend in [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0] {
+                product.sample(time, blend, &mut global, &mut palette);
+                let expected = heading
+                    * Quat::from_rotation_z(expected(keys[0].0, keys[1].0, blend))
+                    * Quat::from_rotation_x(expected(keys[0].1, keys[1].1, blend));
+                for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+                    let actual = global[0].transform_vector3(axis);
+                    assert!(
+                        actual.abs_diff_eq(expected * axis, 0.000_02),
+                        "time={time}, blend={blend}, axis={axis:?}: {actual:?}"
+                    );
+                }
+                assert!(
+                    global[0]
+                        .w_axis
+                        .truncate()
+                        .abs_diff_eq(Vec3::ZERO, 0.000_02)
+                );
+            }
+        }
+    }
+}
 
 #[test]
 fn forest_skin_cooks_in_place_and_refuses_invalid_replacements() {

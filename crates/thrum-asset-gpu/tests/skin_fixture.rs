@@ -94,6 +94,31 @@ pub(super) fn host_detail(
     detail: Option<&str>,
     sun_shadows: bool,
 ) -> (Host, Arc<Mutex<CookedStats>>) {
+    host_with_mesh(
+        device,
+        root,
+        placements,
+        static_mesh.then(ground),
+        detail,
+        sun_shadows,
+    )
+}
+
+pub(super) fn ground() -> MeshPlacement {
+    MeshPlacement::new("meshes/ground", "white")
+        .scale(0.06)
+        .rotate_degrees([1.0, 0.0, 0.0], 90.0)
+        .at([0.0, -0.8, 0.0])
+}
+
+pub(super) fn host_with_mesh(
+    device: &Opened,
+    root: PathBuf,
+    placements: &[([f32; 3], Driver)],
+    static_mesh: Option<MeshPlacement>,
+    detail: Option<&str>,
+    sun_shadows: bool,
+) -> (Host, Arc<Mutex<CookedStats>>) {
     let view = if sun_shadows {
         view()
             .with_sun_shadow_profile(1, 8.0)
@@ -129,18 +154,7 @@ pub(super) fn host_detail(
         1.0,
     ))
     .expect("host");
-    let mut config = CookedConfig::new(
-        root,
-        static_mesh
-            .then(|| {
-                MeshPlacement::new("meshes/ground", "white")
-                    .scale(0.06)
-                    .rotate_degrees([1.0, 0.0, 0.0], 90.0)
-                    .at([0.0, -0.8, 0.0])
-            })
-            .into_iter()
-            .collect(),
-    );
+    let mut config = CookedConfig::new(root, static_mesh.into_iter().collect());
     config.draw_path = CookedDrawPath::Direct;
     config.skinned = placements
         .iter()

@@ -71,6 +71,40 @@ impl JointTransform {
     }
 }
 
+fn ground_forward(rotation: Quat) -> Vec3 {
+    let forward = rotation * Vec3::X;
+    Vec3::new(forward.x, 0.0, forward.z)
+}
+
+#[derive(Clone, Copy)]
+struct RootTilt {
+    pitch: f32,
+    roll: Quat,
+}
+
+impl RootTilt {
+    fn new(heading: Quat, rotation: [f32; 4]) -> Self {
+        let tilt = heading.conjugate() * Quat::from_array(rotation).normalize();
+        let forward = tilt * Vec3::X;
+        let pitch = forward.y.atan2(forward.x);
+        let roll = Quat::from_rotation_z(-pitch) * tilt;
+        // Drop the residual yaw allowed by the authored key tolerance.
+        let roll = Quat::from_xyzw(roll.x, 0.0, 0.0, roll.w).normalize();
+        Self { pitch, roll }
+    }
+
+    fn interpolate(self, to: Self, fraction: f32) -> Self {
+        Self {
+            pitch: self.pitch + (to.pitch - self.pitch) * fraction,
+            roll: self.roll.slerp(to.roll, fraction),
+        }
+    }
+
+    fn rotation(self, heading: Quat) -> [f32; 4] {
+        (heading * Quat::from_rotation_z(self.pitch) * self.roll).to_array()
+    }
+}
+
 /// One ordered joint. Its stable authored identity is hashed separately from its palette slot.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -344,26 +378,16 @@ impl Clip {
         let orientation = Quat::from_array(rest.rotation).normalize();
         // The root's local +X is forward. Compare its heading in the Y-up
         // ground plane, not the whole rotation. A vertical forward has no heading.
-        let forward = |rotation: Quat| {
-            let x = rotation * Vec3::X;
-            Vec3::new(x.x, 0.0, x.z)
-        };
-        let heading = forward(orientation).normalize_or_zero();
+        let heading = ground_forward(orientation).normalize_or_zero();
         let keeps_heading = |root: Quat| {
-            let direction = forward(root);
+            let direction = ground_forward(root);
             direction.dot(heading) > 0.000_01
                 && direction.cross(heading).length() <= 0.000_01 * direction.length()
         };
-        let frames = self.samples().chunks_exact(self.joints);
-        let next = frames.clone().cycle().skip(1);
-        if frames.zip(next).any(|(frame, next)| {
+        if self.samples().chunks_exact(self.joints).any(|frame| {
             let root = frame[0];
-            let a = Quat::from_array(root.rotation).normalize();
-            let b = Quat::from_array(next[0].rotation).normalize();
-            route(root) != route(rest) || !keeps_heading(a)
-                // Heading must also survive the shortest-arc sampling between
-                // keys and between the last and first key.
-                || !keeps_heading(a.slerp(b, 0.5))
+            route(root) != route(rest)
+                || !keeps_heading(Quat::from_array(root.rotation).normalize())
         }) {
             return Err(AssetError::Malformed(
                 "in-place clip carries route travel or heading",
@@ -381,6 +405,7 @@ pub struct SkinnedProduct {
     skin: Skin,
     clip: Clip,
     radius: f32,
+    root_heading: Quat,
 }
 
 impl SkinnedProduct {
@@ -395,11 +420,15 @@ impl SkinnedProduct {
         if !radius.is_finite() || radius <= 0.0 {
             return Err(AssetError::Malformed("skin animated envelope"));
         }
+        let forward =
+            ground_forward(Quat::from_array(skeleton.joints()[0].rest.rotation).normalize());
+        let root_heading = Quat::from_rotation_y((-forward.z).atan2(forward.x));
         Ok(Self {
             skeleton,
             skin,
             clip,
             radius,
+            root_heading,
         })
     }
 
@@ -451,17 +480,31 @@ impl SkinnedProduct {
         let frame = (phase as usize).min(count - 1);
         let fraction = (phase - frame as f32).clamp(0.0, 1.0);
         let next = (frame + 1) % count;
+        let blend = blend.clamp(0.0, 1.0);
         for (index, joint) in joints.iter().enumerate() {
-            let animated = samples[frame * joints.len() + index]
-                .interpolate(samples[next * joints.len() + index], fraction);
+            let start = samples[frame * joints.len() + index];
+            let end = samples[next * joints.len() + index];
+            let mut local = joint
+                .rest
+                .interpolate(start.interpolate(end, fraction), blend);
+            // A whole-quaternion interpolation can add yaw even when both
+            // ends face the same way. Interpolate root tilt at fixed heading
+            // both between keys (including wrap) and from the rest pose.
+            if index == 0
+                && blend > 0.0
+                && (start.rotation != joint.rest.rotation || end.rotation != joint.rest.rotation)
+            {
+                let tilt = |pose: JointTransform| RootTilt::new(self.root_heading, pose.rotation);
+                let animated = tilt(start).interpolate(tilt(end), fraction);
+                local.rotation = tilt(joint.rest)
+                    .interpolate(animated, blend)
+                    .rotation(self.root_heading);
+            }
             let world = global
                 .get(joint.parent as usize)
                 .copied()
                 .unwrap_or(Mat4::IDENTITY)
-                * joint
-                    .rest
-                    .interpolate(animated, blend.clamp(0.0, 1.0))
-                    .matrix();
+                * local.matrix();
             global.push(world);
             palette.push(world * Mat4::from_cols_array_2d(&joint.inverse_bind));
         }

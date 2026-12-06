@@ -122,6 +122,71 @@ fn assert_pose_pixels(image: &[u8]) {
     assert_ne!(flex, missing, "the second instance draws its bent limb");
 }
 
+#[test]
+fn rigid_relief_draws_with_independently_posed_skins() {
+    let Some(gpu) = fixture::open("rigid relief beside animated skins") else {
+        return;
+    };
+    let scratch = Scratch::new("mixed-rigid-and-skin");
+    fixture::cook(&scratch, &fixture::source());
+    thrum_cook::demo::write_checker_png(
+        &scratch.join("assets/normal.linear.png"),
+        4,
+        [42, 153, 216],
+    )
+    .expect("linear normal");
+    let (store, good) = fixture::cook_current(&scratch);
+    let poses = [
+        (
+            [-0.40, 0.31, 0.0],
+            Arc::new(Mutex::new(AnimationSample {
+                blend: 0.0,
+                ..Default::default()
+            })),
+        ),
+        (
+            [0.22, -0.31, 0.0],
+            Arc::new(Mutex::new(AnimationSample {
+                clip_seconds: 0.5,
+                ..Default::default()
+            })),
+        ),
+    ];
+    let capture = |strength| {
+        let floor = fixture::ground()
+            .detail_normal("normal")
+            .detail_relief(1.0, strength);
+        let (mut host, stats) = fixture::host_with_mesh(
+            &gpu,
+            store.root().to_path_buf(),
+            &poses,
+            Some(floor),
+            None,
+            true,
+        );
+        await_drawn(&mut host, &stats, Drawn::Generation(good.generation)).expect("mixed draw");
+        let image = host.capture_pixels().expect("submitted mixed draw");
+        assert_pose_pixels(&image);
+        let stats = stats.lock().expect("stats");
+        assert_eq!(stats.indexed_direct_draws, 1);
+        assert_eq!((stats.animation.instances, stats.animation.joints), (2, 24));
+        image
+    };
+    let neutral = capture(0.0);
+    let detailed = capture(1.0);
+    assert_ne!(
+        neutral, detailed,
+        "the rigid placement still shades its detail"
+    );
+    for point in [
+        glam::Vec3::new(0.10, 0.51, 0.0),
+        glam::Vec3::new(0.632, 0.102, 0.0),
+    ] {
+        let projected = fixture::pixel(point);
+        assert_eq!(pixel(&neutral, projected), pixel(&detailed, projected));
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

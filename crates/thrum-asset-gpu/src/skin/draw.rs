@@ -64,14 +64,33 @@ impl Pipelines {
             bind_group_layouts: &groups,
             immediate_size: 0,
         });
-        let main = forward(device, &main_layout, &targets.main, surface.shader_source);
-        let dry = surface
-            .dry_shader_source
-            .map(|source| forward(device, &main_layout, &targets.main, source));
-        let receiver = targets
-            .receiver
-            .as_ref()
-            .map(|target| forward(device, &main_layout, target, surface.shader_source));
+        // Use the entry from each original scene shader. A rigid placement may
+        // select the detail variant on the shared attachment target.
+        let main = forward(
+            device,
+            &main_layout,
+            &targets.main,
+            surface.shader_source,
+            surface.fragment_entry,
+        );
+        let dry = surface.dry_shader_source.map(|source| {
+            forward(
+                device,
+                &main_layout,
+                &targets.main,
+                source,
+                surface.fragment_entry,
+            )
+        });
+        let receiver = targets.receiver.as_ref().map(|target| {
+            forward(
+                device,
+                &main_layout,
+                target,
+                surface.shader_source,
+                target.fragment_entry,
+            )
+        });
         let secondary = surface
             .secondary_surfaces
             .iter()
@@ -88,7 +107,13 @@ impl Pipelines {
                         ],
                         immediate_size: 0,
                     });
-                forward(device, &pipeline_layout, target, view.shader_source)
+                forward(
+                    device,
+                    &pipeline_layout,
+                    target,
+                    view.shader_source,
+                    view.fragment_entry,
+                )
             })
             .collect();
         let shadow = surface
@@ -209,6 +234,7 @@ fn forward(
     layout: &wgpu::PipelineLayout,
     target: &crate::material::MeshSurface,
     source: &str,
+    fragment_entry: &str,
 ) -> wgpu::RenderPipeline {
     let source = format!(
         "{source}\n{}\n{DEFORM}\n{FORWARD}",
@@ -232,7 +258,7 @@ fn forward(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &module,
-            entry_point: Some(target.fragment_entry),
+            entry_point: Some(fragment_entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &target.color_formats,
         }),
