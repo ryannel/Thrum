@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-20 of 46 modules done · 23 in progress · 3 to come
+20 of 46 modules done · 24 in progress · 2 to come
 
 ### Needs you now
 
@@ -365,7 +365,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Independent checkouts can verify concurrently and a queued check judges its requested inputs (GATE-TIME WP27): In Progress · [plan](GATE-TIME/PLAN.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): Not Started · [plan](GAME-SDK/PLAN.md)
 - Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code (MATCH-HOSTING WP1): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP1-review.md)
-- Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): Not Started · [plan](ENVIRONMENT/PLAN.md) · [latest review](../../.orchestrate/evidence/ENVIRONMENT/WP1-review.md)
+- ENVIRONMENT WP1 Hold a sunset, change the weather and watch midnight pass: Blocked: Needs Dependency: Bring forward the low-Sun cloud shaping and lighting from CLOUDS WP39, then rerun the unchanged WP1 route on both targets. A planner adds it to the module that owns it
 - See an articulated animal walk in a lit clearing (FAUNA WP1): In Progress · [plan](FAUNA/PLAN.md) · [latest review](../../.orchestrate/evidence/FAUNA/WP1-review.md)
 - See replacement conifer crowns in the forest light (FOREST-ASSETS WP2): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 
@@ -508,7 +508,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 2 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 6 · In Progress |
-| 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | WP1 of 2 · Not Started |
+| 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, PUDDLES WP6 and WATERS WP9 for rain | WP1 of 2 · Blocked: Needs Dependency |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP1 of 2 · Blocked: Needs Hardware |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP1 of 2 · In Progress |
