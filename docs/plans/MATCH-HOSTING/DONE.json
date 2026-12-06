@@ -47,8 +47,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget-WP1.1.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
@@ -62,8 +62,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget-exact-native-retry.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
@@ -77,8 +77,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
@@ -92,8 +92,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget-WP1.4.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
@@ -104,8 +104,8 @@
           "ask": "What can someone who knows only the service's address make it do, and which bound of the design's table stops each thing? Name anything no bound covers. Which address is a request counted against in each of the two ways the service is reached, and can the asker choose it in either? Where do an invite code's forty bits come from, and what happens when a drawn code equals a live match's? Does any answer or log line let a third party join a match without its code, or tell the code of an ended match from one never issued?",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
@@ -114,8 +114,8 @@
           "statement": "The service, run on this Mac with no container, starts the engine's proof host under the launch contract from one create, and a Mac program joins by the ticket a resolve of the code returns. The match steps for 300 ticks, and the host's row for each of them reaches the service's log. The service is then killed outright, with no chance to stop its hosts. Within five seconds of the kill the Mac program sees its match ended with the session's stopped reason, and not a link lost or timed out, and the host's process has exited and its port is free. Record: when the service was killed, the player's close reason and when it came, when the host exited and with what status, and the last of the host's rows in the service's log.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP1/check.py service-killed",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/service-killed/20261206T050210.727743Z-a022d476a1/receipt.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         },
@@ -125,8 +125,8 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP1/check.py page-busy",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP1/page-busy/20261206T050303.215229Z-a022d476a1/receipt.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP1-review.md"
         }

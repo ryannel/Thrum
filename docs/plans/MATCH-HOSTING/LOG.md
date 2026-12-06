@@ -46,3 +46,9 @@
   tickets without hiding format help. The drain never blocks on a log sink: an oversized row or a full 4 MiB
   queue drops whole rows with a count when the sink recovers. Record that overload behavior in the WP2 operator guide. All seven item checks were refreshed on the
   Mac and Chrome. [Target evidence and bounds review](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/wp1-current.md).
+- 2026-12-06 WP1 review repair: unfinished host diagnostics now share the existing log backlog budget.
+  Removed the separate 64 KiB diagnostic cutoff without loosening memory or shutdown bounds or logging
+  ticket-bearing rows. Real 256-, 512- and 2,048-body snapshots arrived byte-for-byte on both host
+  streams. Regular-file, delayed-reader and permanently paused-reader tests passed on Mac, and all
+  seven item checks were refreshed on Mac and Chrome.
+  [Review repair and target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP1/wp1-log-budget.md).
