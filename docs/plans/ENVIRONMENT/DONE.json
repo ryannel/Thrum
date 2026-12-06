@@ -2,6 +2,48 @@
   "module": "ENVIRONMENT",
   "work_packages": [
     {
+      "id": "WP3",
+      "name": "The mist in the hollow follows the dusk light on repeat runs",
+      "status": "not_started",
+      "depends_on": [
+        "CLOUDS:WP16",
+        "ATMOSPHERE:WP22"
+      ],
+      "quality_bar": "On the frozen forest-day passage the hollow mist cools with the terrain into blue hour. Its visible brightness relative to the nearby ground agrees across repeat realtime takes at the same solar phase. The WP42 current-medium diagnostic isolates the cue on each target.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "On Mac Metal the hollow mist follows the fading incident light at both fine and coarse submitted Sun steps.",
+          "target": "mac-metal",
+          "inspect": "Play two unmarked T2 realtime takes of the same repaired build at 1280\u00d7720 and recorded speed on the frozen forest-day route. (1) Does the hollow mist dim with the terrain through blue hour in both takes? (2) Do the submission traces show a run of Sun steps below 2\u00b0 through the affected passage in one take and steps crossing above 2\u00b0 there in the other? (3) Compare the hollow against the same nearby ground around source ticks 292 and 318, using matching ticks or the nearest bracketing submissions. Does its relative brightness agree across takes without a lingering glow on the smaller steps? Record the build and route identities, actual source ticks, Sun steps and paired views.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "On hardware Chrome WebGPU the hollow mist follows the fading incident light at both fine and coarse submitted Sun steps.",
+          "target": "chrome-webgpu",
+          "inspect": "Play two unmarked T2 realtime takes of the same repaired build at 1280\u00d7720 and recorded speed on the frozen forest-day route. (1) Does the hollow mist dim with the terrain through blue hour in both takes? (2) Do the submission traces show a run of Sun steps below 2\u00b0 through the affected passage in one take and steps crossing above 2\u00b0 there in the other? (3) Compare the hollow against the same nearby ground around source ticks 292 and 318, using matching ticks or the nearest bracketing submissions. Does its relative brightness agree across takes without a lingering glow on the smaller steps? Record the build and route identities, actual source ticks, Sun steps and paired views.",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "The view volume keeps light-dependent near-medium coefficients current while preserving unrelated history.",
+          "target": "mac-metal",
+          "ask": "Trace the repaired volume blend through a sub-2\u00b0 dusk step with changing absolute incident light. What keeps the previous light from contributing stale coefficients? Do valid air and shadow histories still follow their existing reuse rules, with the original exposure and authored mist inputs?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
       "status": "not_started",

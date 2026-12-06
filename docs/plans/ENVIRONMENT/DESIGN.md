@@ -23,6 +23,12 @@ Solar phase wraps continuously at midnight. An explicit hour jump resets affecte
 
 Stage the source endpoint, receiver stores, exchange ledger and stream cursor/digest in the world transaction and publish them together with X[n+1]. A failure retains X[n] for retry, including pending edits. An identical duplicate has no further effect. A source-off tick advances the cursor with a zero-input receipt and the ordinary drainage step. On an hour jump the exchange still accounts for the one elapsed world tick, including its rain or drainage. Save and replay restore the source and receiver state at the same tick. C08 applies a Sun path and each extinction constituent once. [Shared contracts](../../design/CONTRACTS.md)
 
+## Near-medium history during dusk (WP3)
+
+On the forest route, the view volume blends the current near-medium coefficients with a reprojected sample. During dusk the absolute incident light can fall sharply even when the submitted Sun directions are less than two degrees apart. A valid reprojection then brings brighter mist into a hollow that is already in shade.
+
+Keep the light-dependent contribution valid for the current submission before integrating the near medium. Reuse a previous contribution only while it represents the current incident light, or evaluate that contribution with the current light. Apply this decision locally to the near medium. Air and shadow history retain their existing reprojection and cut rules. The committed weather, authored mist and exposure provide the same inputs to both takes. [Current-medium diagnostic and same-build comparisons](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md)
+
 ## Proving ground
 
 WP1 runs a real dry-to-misty day. Judge how the low Sun, clouds, ground shadows and mist read together as the light changes. Red Dead Redemption 2 illustrates the shipped-game quality of the lighting. Its mountain views can help diagnose a cue that looks wrong in the running scene. Hold sunset while the camera moves. Show cloud cover changing during time-lapse, then frame a clear patch of stars against the ridge with a stationary camera across midnight. Use the committed solar phases either side of the wrap to locate it in the take.
@@ -31,4 +37,4 @@ WP2 runs the five public weather selections over wettable ground. Compare low mi
 
 By the end of WP2, record environment CPU time per world tick and GPU execution time for the weather passes per drawn frame, including the shower, on native Mac and hardware Chrome. Run the fastest preset in rain across midnight, hold the solar hour in rain, switch rain off and skip a draw. Identify the skipped draw as a tick with no GPU frame. Label the target, backend, preset, measured work and concurrent load. Apply the project's under-load tripwire for a missing measurement or a performance collapse. [Target timing policy](../../../ORCHESTRATE.md#targets)
 
-Both work packages use T2 fixed and realtime output on each host. CREATOR WP6 judges the live controls. SHOWCASE WP16 judges weather with the forest and wildlife in place, and WP17 qualifies full-screen display refresh.
+WP1 and WP2 use T2 fixed and realtime output on each host. CREATOR WP6 judges the live controls. SHOWCASE WP16 judges weather with the forest and wildlife in place, and WP17 qualifies full-screen display refresh.

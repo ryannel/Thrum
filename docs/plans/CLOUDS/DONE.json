@@ -2240,7 +2240,7 @@
         {
           "id": "WP42.1",
           "statement": "On Mac Metal the forest ground-medium path shows a transmitting cloud fringe and a shaded body with visible depth as the bank loses direct light.",
-          "inspect": "Do the cloud, ground light and hollow mist read as one plausible mountain evening? Independently run the WP42 playable built from retained CLOUDS candidate 36828e7ec and ENVIRONMENT checkpoint 79aba7dc5903 on the frozen forest-day route with forest-ground selected. Watch the unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. (1) In the last direct light, does light pass through the thin fringe while the thicker body stays shaded? (2) Across adjacent actual submissions into blue hour, does the bank retain depth without repeated parallel contours flattening its underside? The earlier Metal take showed the bands at ticks 273\u2013293. Use fixed ticks 225, 238, 246, 275 and 282 to locate a giveaway. Record the whole-scene verdict, playable revisions, launch settings and timestamped take.",
+          "inspect": "Do the cloud, ground light and hollow mist read as one plausible mountain evening? Independently run the WP42 playable combining the CLOUDS renderer resumed from 50b1c7332 with the repaired ENVIRONMENT WP3 checkpoint on the frozen forest-day route with forest-ground selected. Watch the unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. (1) In the last direct light, does light pass through the thin fringe while the thicker body stays shaded? (2) Across adjacent actual submissions into blue hour, does the bank retain depth without repeated parallel contours flattening its underside? The earlier Metal take showed the bands at ticks 273\u2013293. Use fixed ticks 225, 238, 246, 275 and 282 to locate a giveaway. Record the whole-scene verdict, playable revisions, launch settings and timestamped take.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2250,7 +2250,7 @@
         {
           "id": "WP42.2",
           "statement": "On hardware Chrome WebGPU the forest ground-medium path shows a transmitting cloud fringe and a shaded body with visible depth as the bank loses direct light.",
-          "inspect": "Do the cloud, ground light and hollow mist read as one plausible mountain evening? Independently run the WP42 playable built from retained CLOUDS candidate 36828e7ec and ENVIRONMENT checkpoint 79aba7dc5903 on the frozen forest-day route with forest-ground selected. Watch the unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. (1) In the last direct light, does light pass through the thin fringe while the thicker body stays shaded? (2) Across adjacent actual submissions into blue hour, does the bank retain depth without repeated parallel contours flattening its underside? The earlier Chrome take showed the bands at ticks 265\u2013297. Use fixed ticks 225, 238, 246, 275 and 282 to locate a giveaway. Record the whole-scene verdict, playable revisions, launch settings and timestamped take.",
+          "inspect": "Do the cloud, ground light and hollow mist read as one plausible mountain evening? Independently run the WP42 playable combining the CLOUDS renderer resumed from 50b1c7332 with the repaired ENVIRONMENT WP3 checkpoint on the frozen forest-day route with forest-ground selected. Watch the unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. (1) In the last direct light, does light pass through the thin fringe while the thicker body stays shaded? (2) Across adjacent actual submissions into blue hour, does the bank retain depth without repeated parallel contours flattening its underside? The earlier Chrome take showed the bands at ticks 265\u2013297. Use fixed ticks 225, 238, 246, 275 and 282 to locate a giveaway. Record the whole-scene verdict, playable revisions, launch settings and timestamped take.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2269,7 +2269,10 @@
           "pushed": true
         },
         "handoff": ".orchestrate/evidence/CLOUDS/WP42-handoff.md"
-      }
+      },
+      "depends_on": [
+        "ENVIRONMENT:WP3"
+      ]
     },
     {
       "id": "WP41",

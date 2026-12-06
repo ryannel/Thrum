@@ -108,7 +108,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP42 The cloud bank keeps its depth as dusk crosses the forest hollow
 
-Bring forward WP39’s low-Sun shaping and lighting for the upper bank on the forest ground-medium path. Start from the retained WP41 candidate `36828e7ec` while its two noon inspections remain open. For proof, combine the renderer with a copy of the unmerged ENVIRONMENT checkpoint `build/environment-c6691ca5` at `79aba7dc5903` and replay its `examples/v1-game/routes/forest-day.json`. Give ENVIRONMENT the CLOUDS revision it can integrate directly, the combined playable revision used for proof, and the settings that select the cloud profile on both targets. [Low-Sun bank design](DESIGN.md#low-sun-bank-over-the-forest-hollow-wp42) · [Frozen route and target recipes](../../../.orchestrate/evidence/ENVIRONMENT/WP1/tempered-bank/record.sh)
+After ENVIRONMENT WP3 delivers the repaired checkpoint, resume the CLOUDS renderer at `50b1c7332` on `build/clouds-63be004e` (handoff commit `8388e1d53625`). Use the WP3 checkpoint with that renderer for both target inspections on the frozen forest-day route. The handoff identifies the retained bank and the remaining read of its hanging lobes and lower roll. Give ENVIRONMENT WP1 the qualified CLOUDS revision, combined playable revision and launch settings. [WP42 handoff and replay recipe](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md) · [Low-Sun bank design](DESIGN.md#low-sun-bank-over-the-forest-hollow-wp42)
 
 ## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them
 
