@@ -1,4 +1,4 @@
-"""Decimate individual needles without moving the branch systems that carry them."""
+"""Thin crowded needles while retaining the reach and spread of sparse sprays."""
 
 import json
 
@@ -8,33 +8,25 @@ from bake import Mesh, write_json
 from bake_views import CROWNS, streams
 
 
-def spread_blade(points, scale):
-    # Widen at the middle of the needle rather than lengthening its tip.
-    # This recovers coverage while keeping the outline anchors in place.
-    axis = points[2]-points[0]
-    axis2 = float(axis @ axis)
-    q = points[1]-points[0]
-    radial = q-axis*(float(q @ axis)/axis2)
-    result = points.copy()
-    result[1] += radial*(scale-1)
-    return result
+# Group only needles that start and end in the same small volumes. The
+# endpoints distinguish needles that grow in different directions. At the
+# proving-ground crown size, a cell edge is about 1.5 screen pixels.
+NEEDLE_CELL_M = .05
 
 
-def emit_needles(mesh, positions, normals, uvs, pairs, selected, width):
-    for i in np.flatnonzero(selected):
-        a, b = pairs[i]
-        # WP4 emits the same attachment and tip on both sides of each blade.
-        # Order the second triangle from its own root toward its own tip.
-        p, q = positions[a], positions[b][[0, 2, 1]]
-        if not (np.array_equal(p[0], q[0]) and np.array_equal(p[2], q[2])):
-            raise ValueError(f'needle {i} no longer shares a root and a tip')
-        if np.linalg.norm(p[2]-p[0]) > 1e-8:
-            p = spread_blade(p, width[i])
-            q = spread_blade(q, width[i])[[0, 2, 1]]
-        else:
-            q = positions[b]
-        mesh.tri(p, uvs[a], normals[a])
-        mesh.tri(q, uvs[b], normals[b])
+def select_needles(attachments, ends):
+    endpoints = np.concatenate((attachments, ends), axis=1)
+    cells = np.floor(endpoints / NEEDLE_CELL_M).astype(np.int32)
+    reach2 = ((ends - attachments)**2).sum(axis=1)
+    # Keep the longest blade and the one with endpoints farthest from it.
+    # This retains the local spread of a spray even in groups of similar blades.
+    by_reach = np.argsort(-reach2, kind='stable')
+    _, longest, group = np.unique(cells[by_reach], axis=0, return_index=True, return_inverse=True)
+    offsets = endpoints[by_reach] - endpoints[by_reach[longest[group]]]
+    separation2 = (offsets**2).sum(axis=1)
+    by_spread = np.lexsort((by_reach, -separation2, group))
+    _, widest = np.unique(group[by_spread], return_index=True)
+    return by_reach[np.concatenate((longest, by_spread[widest]))]
 
 
 def reduce_crown(source, output, name, master):
@@ -46,18 +38,19 @@ def reduce_crown(source, output, name, master):
     for tip in tips:
         delta = np.linalg.norm(points-np.asarray(tip['point']), axis=-1)
         featured |= (delta < .00002).any(axis=(1, 2))
-    n = np.arange(len(pairs), dtype=np.uint32)
-    # Choose one needle per three along each shoot, with a different
-    # radial phase in successive groups to avoid a striped angular bias.
-    group = n//3
-    pick = ((group*1664525+1013904223) >> 29) % 3
-    keep = (n%3 == pick)
-    width = np.where(featured, 1., 2.45)
+    first = points[:, 0]
+    second = points[:, 1]
+    if not (np.array_equal(first[:, 0], second[:, 0]) and
+            np.array_equal(first[:, 2], second[:, 1])):
+        raise ValueError(f'{name}: source blade pairs no longer share attachments and tips')
+    keep = featured
+    keep[select_needles(first[:, 0], first[:, 2])] = True
     reduced = Mesh()
-    emit_needles(reduced, positions, normals, uv, pairs, keep | featured, width)
+    for indices in faces[np.repeat(keep, 2)]:
+        reduced.tri(positions[indices], uv[indices], normals[indices])
     count = reduced.write(output/'meshes', f'{name}-reduced')
-    if not .30 <= count/len(faces) <= .37:
-        raise ValueError(f'{name}: unexpected reduction ratio')
+    if not 0 < count < len(faces):
+        raise ValueError(f'{name}: expected fewer needle triangles than full geometry')
     return {'triangles': count, 'compared_to': len(faces)}
 
 

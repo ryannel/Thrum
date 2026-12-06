@@ -80,10 +80,12 @@ The deterministic Blender background recipe runs with Blender 5.2.3 LTS
 (`e13b728c6880`), its bundled Python 3.13.13, NumPy 2.3.4 and zlib 1.3.1.
 It recovers the first visible surface by orthographic BVH rays from the full WP4 geometry
 and cooks the results with the same retained cooker source as WP4. The two cleared target descriptors resolve to portable root
+`6bf1be47ae395d3cb0d8b1892c1b1cba42750aba842c3bf51e9c088171ab4551`. The fir
+and spruce reductions supersede the original WP2 root
 `002c85d6afa13cd64617c2756853291ab315c177b019e6bdaa15a4c4821da160`.
-The reduced foliage has 128,830 spruce and 58,842 fir triangles before wood, compared
-with the unchanged full counts of 386,484 and 176,520. That is an authoring count, not a
-runtime budget. The restored descriptors carry the product lengths, hashes and sampled UV and atlas landmarks. Git is the durable
+Only the two reduced needle mesh products changed. The new meshes have 299,786 spruce and
+161,444 fir triangles before wood, compared with the full meshes’ 386,484 and 176,520.
+The restored descriptors carry the product lengths, hashes and sampled UV and atlas landmarks. Git is the durable
 recovery source for the admitted family. The owner's library is only the recovery source
 for the rejected control. The local native and web packages use the same portable
 variant. No external showcase manifest changed.

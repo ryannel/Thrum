@@ -2,10 +2,10 @@
   "schema": 1,
   "targets": {
     "mac-metal": {
-      "root": "002c85d6afa13cd64617c2756853291ab315c177b019e6bdaa15a4c4821da160"
+      "root": "6bf1be47ae395d3cb0d8b1892c1b1cba42750aba842c3bf51e9c088171ab4551"
     },
     "chrome-webgpu": {
-      "root": "002c85d6afa13cd64617c2756853291ab315c177b019e6bdaa15a4c4821da160"
+      "root": "6bf1be47ae395d3cb0d8b1892c1b1cba42750aba842c3bf51e9c088171ab4551"
     }
   },
   "portable": {
@@ -372,7 +372,7 @@
         "reduced": {
           "product": "meshes/close-spruce-reduced",
           "mask": "textures/close-spruce-geometry-wind",
-          "triangles": 128830,
+          "triangles": 299786,
           "tip_samples": {
             "lower-bough-tip": {
               "cooked_point_m": [
@@ -775,7 +775,7 @@
         "reduced": {
           "product": "meshes/shoulder-fir-reduced",
           "mask": "textures/shoulder-fir-geometry-wind",
-          "triangles": 58842,
+          "triangles": 161444,
           "tip_samples": {
             "lower-bough-tip": {
               "cooked_point_m": [
@@ -876,10 +876,10 @@
       },
       "meshes/close-spruce-reduced": {
         "profile": "portable",
-        "hash": "8b2d6990ce4bcb6a6fc116579f5cade6466fd2e8061f5a4e16e537ecd82240c3",
-        "bytes": 9405264,
+        "hash": "1b73bf09a2ddd0fddbf33eb58c3159e3bc4380699978a1b6894749fd1d0ab072",
+        "bytes": 21885072,
         "kind": 1,
-        "file_sha256": "2871f10c2aebe81feee69a58afea0e0377ccb224f0def3f4dd1b88672ecc9ef9"
+        "file_sha256": "1ea054632e3e1cfd910378feb0d64ea07a402ea3ac2219dbf1b3a7f0629661eb"
       },
       "meshes/close-spruce-wood": {
         "profile": "portable",
@@ -953,10 +953,10 @@
       },
       "meshes/shoulder-fir-reduced": {
         "profile": "portable",
-        "hash": "59507066b02fe44877950f4273d0e4b143c8efa0aa18133337a0fadd772cb48f",
-        "bytes": 4296144,
+        "hash": "2a7d26b815f11bcac5749dd580050feadc1ac5fffa5692e3f2a4ce70be5ae0fd",
+        "bytes": 11786128,
         "kind": 1,
-        "file_sha256": "c82d3c0b74037736546254e319c8c1a93b826a8f307c91f69191cfb490d46247"
+        "file_sha256": "97b01cbe3a76aa718b372277aec56806f25db89360cf7fd60c88bbf6c83c7099"
       },
       "meshes/shoulder-fir-wood": {
         "profile": "portable",
@@ -1142,7 +1142,7 @@
       }
     },
     "proof": {
-      "root": "ef6bfe89141375dff1453f9797419683ae036789f4bd73e1cf7b680daaba3ec9",
+      "root": "9290b06a76225154ceaf2cc305e40a36a1364c42293be5ae2bc44b687233efe9",
       "added": {
         "meshes/close-spruce-baked-overlook": {
           "profile": "portable",

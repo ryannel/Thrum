@@ -42,11 +42,11 @@ the HEAD to the view-table SHA-256 and exact mesh, texture and mask products. St
 arbitrary JSON file the cooker pretends to support. Do not copy the optional `proof-store/` to a
 game. Keep the prior selection until the new delivery restores.
 
-The full and reduced geometry share their trunk and wind mask. The reduced representation
-selects about one third of the original needle pairs at varying radial phases, retains the
-two named branch tips intact, and widens the middle of retained blades to restore coverage
-without moving their attachments or tips. It does not replace the walking cutouts. The full
-needles and wood supply all 18 views. The 32 oriented
+The full and reduced geometry share their trunk and wind mask. The reduced recipe groups
+original needles by their attachment and tip in five-centimetre object-space cells. It
+keeps the longest blade and the one with endpoints farthest from it in each group, and
+preserves the two named branch tips intact. Removing overlapping needles this way keeps
+sparse sprays and their openings without widening blades. The full needles and wood supply all 18 views. The 32 oriented
 triangles are the faces of the subdivided octahedron. Adjacent faces share exact view indices
 even at the fold. Each atlas tile is 256 × 256 plus a four-texel guard. RGB is source albedo,
 not shaded output. Coverage is estimated from four offset BVH samples per texel with a center
