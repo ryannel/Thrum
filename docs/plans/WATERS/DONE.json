@@ -2711,8 +2711,8 @@
           "ask": "Is the extent the one `SHOWCASE`'s Mac rows use, and are both recipes and both frame kinds in the record, with the load on the machine? Does each tripped wire's investigation say what was measured to find the cause, and what was fixed or logged as a follow-up?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP11/cost-investigation.md",
           "verdict": "",
           "review": ""
         },

@@ -2748,3 +2748,22 @@
   hull colour. Bypassing shallow contact recovery did not change the peak step. The held ridge
   reads steady as a whole with a single craft reflection in the retained take.
   [Matched takes, native crops and edge measurements](../../../.orchestrate/evidence/WATERS/WP32/README.md).
+
+- 2026-12-06 WP11 Apple presentation checkpoint. Water selects the native MetalFX
+  provider on Apple tile and TAAU on the portable recipe. Both use the same water
+  kernels. The Metal governor test stepped 19 effect budgets down and back up and
+  returned identical body-query answers. The surface-mesh edit still resets view
+  history and remains outside the governor's permitted invalidations.
+  [Governor proof and boundary](../../../.orchestrate/evidence/WATERS/WP11/governor-scope.md).
+- 2026-12-06 WP11 capture-off cost. At the 1280 × 720 Showcase extent, identical
+  submerged casters recovered all timestamp batches on both recipes and both
+  arms. The water surface and crest spray are the largest timed water passes.
+  Water-absent runs stay inside 8.33 ms on the independent completion bracket.
+  No native water-kernel variant or refresh-rate claim is made.
+  [Paired measurement and tripwires](../../../.orchestrate/evidence/WATERS/WP11/cost-investigation.md).
+- 2026-12-06 WP11 visual and device limits. The Apple and portable low-Sun chase
+  sequences show the same angular crest failure. The connected island attempt
+  still exposes a hard-edged patch at the mouth, including at the higher tide.
+  The finished appearance remains open. The built-in display still needs the
+  attended capture-off sitting on both recipes.
+  [Finished-Gale inspection](../../../.orchestrate/evidence/WATERS/WP11/finished-gale-review.md).
