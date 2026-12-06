@@ -1341,6 +1341,8 @@ impl TestGame {
         let tick = self.runtime.tick();
         let entering = matches!(self.candidate.transition, Some(Transition::Scene(..)));
         if entering {
+            #[cfg(feature = "multiplayer")]
+            self.screen.predicted_events.reset();
             let before = events.counts_through(tick.checked_sub(1));
             for callback in &mut self.frames[self.authority.state.scene] {
                 callback.enter_scene(tick, &before);

@@ -893,12 +893,15 @@ impl Program {
         let entities = Arc::clone(&call.candidate.entities);
         let mut scratch = call.slot.scratch.lock().expect("rule scratch");
         scratch.reset();
-        let run =
-            if call.world.system_id().0 != 0 && invocation.signature.random_parameter().is_some() {
-                call.candidate.state.count_random_run(invocation.name)
-            } else {
-                0
-            };
+        let run = if invocation.signature.random_parameter().is_none() {
+            0
+        } else if call.controlling {
+            call.player.expect("control player").0.control_stream()
+        } else if call.world.system_id().0 != 0 {
+            call.candidate.state.count_random_run(invocation.name)
+        } else {
+            0
+        };
         let parts = ReadContextParts {
             entities: &entities,
             executor: call.executor,
@@ -1771,6 +1774,7 @@ impl Program {
                             .saturating_sub(call.candidate.state.scene_entered)
                     };
                     if rule.control {
+                        call.controlling = true;
                         for player in crate::Players(&call.candidate.state.roster).iter() {
                             if let Some(character) =
                                 crate::Players(&call.candidate.state.roster).character(player)
@@ -1798,6 +1802,7 @@ impl Program {
                             }
                         }
                         call.player = None;
+                        call.controlling = false;
                     } else {
                         self.rule(rule, Landing::Rules, elapsed, call)?;
                     }
@@ -2081,6 +2086,7 @@ struct Call<'a, 'w, 'e> {
     candidate: &'a mut Candidate,
     edits: &'a mut EditWriter<'e, Candidate>,
     marked_reader: bool,
+    controlling: bool,
     #[cfg(feature = "dev")]
     profile: Option<&'a crate::dev::Profile>,
     player: Option<(crate::Player, Option<crate::Entity>)>,
@@ -2125,6 +2131,7 @@ fn dispatch(
             candidate,
             edits,
             marked_reader: false,
+            controlling: false,
             player: None,
             #[cfg(feature = "dev")]
             profile: authority.profile.as_ref().filter(|profile| profile.active),

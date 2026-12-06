@@ -55,8 +55,11 @@ fn change(
     }
 }
 
+#[derive(Component)]
+struct Roll(u32);
+
 fn hero(joined: Joined) -> impl Spawn {
-    (Transform2d::at(0, joined.player.index()),)
+    (Transform2d::at(0, joined.player.index()), Roll(0))
 }
 
 fn wall(mut level: LevelMut2d<'_>) {
@@ -69,6 +72,7 @@ struct Reads<'a> {
     phase: Phase<'a, Stage>,
     level: Level2d<'a>,
     feel: Res<'a, Feel>,
+    random: Random,
 }
 
 #[expect(
@@ -80,6 +84,7 @@ fn steer(
     player: &Player,
     walk: &Walk,
     reads: Reads<'_>,
+    roll: &mut Roll,
     mut dust: Emit<'_, Dust>,
 ) {
     let Reads {
@@ -87,7 +92,9 @@ fn steer(
         phase,
         level,
         feel,
+        mut random,
     } = reads;
+    roll.0 = random.below(u32::MAX);
     if tick.in_scene() >= seconds(2) && phase.is(Stage::Playing) {
         let next = level
             .move_shape(
@@ -181,6 +188,11 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
             .count();
     }
     assert!(equal > 5);
+    let first = table.host().my_character()?;
+    assert_ne!(
+        table.host().get::<Roll>(first)?.0,
+        table.host().get::<Roll>(hero)?.0
+    );
     assert!(table.host().get::<Transform2d>(hero)?.position.x > Num::ZERO);
     println!(
         "Scene entered at {entered}, movement unlocked at host tick {release}; {equal} admitted predictions agree exactly"

@@ -172,12 +172,7 @@ impl ControllerRules {
         candidate: &mut Candidate,
         changes: &mut Changes,
     ) -> Result<O> {
-        let state = &mut candidate.state;
-        let run = if invocation.signature.random_parameter().is_some() {
-            state.count_random_run(invocation.name)
-        } else {
-            0
-        };
+        let state = &candidate.state;
         let parts = ReadContextParts {
             entities: &Arc::default(),
             executor: Executor::serial(),
@@ -190,7 +185,7 @@ impl ControllerRules {
             seed: state.seed,
             stage: Landing::Rules,
             stream: invocation.stream,
-            run,
+            run: snapshot.player.control_stream(),
             names: &self.names,
             read_answers: crate::input::offer::ReadAnswers::None,
             player: Some((snapshot.player, Some(snapshot.entity))),

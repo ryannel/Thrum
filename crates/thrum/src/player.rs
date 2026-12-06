@@ -60,6 +60,11 @@ impl Player {
         self.seat as u32
     }
 
+    pub(crate) fn control_stream(self) -> u64 {
+        // Keep player stays distinct and in a separate domain from per-tick run counts.
+        (1 << 63) | (u64::from(self.stay) << 8) | u64::from(self.seat)
+    }
+
     pub(crate) const fn seat(self) -> usize {
         self.seat as usize
     }
